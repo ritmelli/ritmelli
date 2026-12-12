@@ -144,16 +144,21 @@ def main() -> None:
             if re.search(r"\bpra\b", v, re.IGNORECASE):
                 pra_hits.append(f"{s}.{k}={v}")
 
-    # Check placeholders and accelerators vs Default.isl and official BrazilianPortuguese.isl
+    # Check placeholders vs Default.isl (authoritative) and accelerators vs official BrazilianPortuguese.isl
     ph_mismatches = []
+    ph_fixed_vs_off = []
     accel_mismatches = []
     for s in ("Messages", "CustomMessages"):
         for k, v in sec_pt[s].items():
             p_pt = sorted(placeholders(v))
             p_def = sorted(placeholders(sec_def[s][k]))
             p_off = sorted(placeholders(sec_off[s][k]))
-            if p_pt != p_def or p_pt != p_off:
+            if p_pt != p_def:
                 ph_mismatches.append(
+                    {"section": s, "key": k, "pt": p_pt, "def": p_def, "off": p_off}
+                )
+            elif p_pt != p_off:
+                ph_fixed_vs_off.append(
                     {"section": s, "key": k, "pt": p_pt, "def": p_def, "off": p_off}
                 )
             has_acc_pt = "&" in v.replace("&&", "")
@@ -250,7 +255,8 @@ def main() -> None:
         "missing_vs_pas": missing_vs_pas,
         "extra_vs_pas": extra_vs_pas,
         "pra_hits": pra_hits,
-        "placeholder_mismatches": ph_mismatches,
+        "placeholder_mismatches_vs_default": ph_mismatches,
+        "placeholder_fixed_vs_official_pt": ph_fixed_vs_off,
         "accelerator_mismatches": accel_mismatches,
         "iss_pt_wired": iss_pt_wired,
         "pt_overrides_count": len(pt_overrides),
