@@ -47,7 +47,7 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
 ## Install
 
 Ritmelli needs 64-bit Windows 10 or 11 on a PC with an Intel or AMD processor. On a PC with an ARM processor (such as
-Snapdragon), the microphone filter can't run, so the installer stops with a message that says so. To check your PC, open
+Snapdragon), the microphone filter can't run, so the installer stops. To check your PC, open
 **Settings > System > About** in Windows: **System type** must say *64-bit operating system, x64-based processor*.
 
 Install Ritmelli when you aren't in a game or call. The installer adds Ritmelli's microphone filter to every
@@ -182,9 +182,9 @@ Ritmelli runs on your computer, and your phone talks to it directly on your netw
   voice changer voices from [ritmelli/ritmelli-voices](https://github.com/ritmelli/ritmelli-voices), sending none of
   your data.
 
-Ritmelli asks and saves your preference for usage data and error reports in **Mic and headphones**, but this version
-does not send usage data or error reports even when that option is turned on. When sending returns, the privacy policy
-will be updated first, in the same version.
+Ritmelli asks and saves your preference for usage data and error reports locally (you can change it later in
+**Mic and headphones**), but this version does not send usage data or error reports even when that option is turned on.
+When sending returns, the privacy policy will be updated first, in the same version.
 
 YouTube and YouTube Music are Google services, covered by
 [Google's privacy policy](https://policies.google.com/privacy). GitHub is a Microsoft service, covered by the

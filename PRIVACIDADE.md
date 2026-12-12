@@ -30,7 +30,7 @@ que preveem a coleta de dados de uso pela Microsoft.
 ## Dados de uso e relatórios de erro
 
 A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e relatórios de erro (que
-você pode alterar depois em **Microfone e fone**); o instalador desta versão não exibe essa página.
+você pode alterar depois em **Microfone e fone**).
 
 Nesta versão, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada. Quando o envio
 voltar, este texto será atualizado antes, na mesma versão.
@@ -74,7 +74,7 @@ Ritmelli folder), which provide for Microsoft collecting usage data.
 ## Usage data and error reports
 
 Ritmelli's interface asks and saves your choice about sending usage data and error reports locally (you can change it
-later in **Mic and headphones**); this version's installer does not show that page.
+later in **Mic and headphones**).
 
 In this version, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
 sending returns, this policy will be updated first, in the same version.
