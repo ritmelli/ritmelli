@@ -33,6 +33,9 @@ public static class WinGui {
     public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
     [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
@@ -63,6 +66,26 @@ public static class WinGui {
     public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
     public const uint BM_CLICK = 0x00F5;
+
+    public static IntPtr FindWizard() {
+        IntPtr h = FindWindow("TWizardForm", null);
+        if (h != IntPtr.Zero && IsWindowVisible(h)) return h;
+        return IntPtr.Zero;
+    }
+
+    public static List<string> DumpTopWindows() {
+        var list = new List<string>();
+        EnumWindows((h, l) => {
+            if (!IsWindowVisible(h)) return true;
+            var cls = new StringBuilder(256);
+            GetClassName(h, cls, cls.Capacity);
+            var txt = new StringBuilder(512);
+            GetWindowText(h, txt, txt.Capacity);
+            list.Add(String.Format("top hwnd={0} class={1} title={2}", h.ToInt64(), cls, txt));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
 
     public static string CaptureWindow(IntPtr hWnd, string printPath, string screenPath) {
         ShowWindow(hWnd, 9);
@@ -146,10 +169,12 @@ function Wait-Until([int]$Seconds, [string]$Desc, [scriptblock]$Cond) {
     if ($res) { return $res }
     Start-Sleep -Milliseconds 250
   }
+  "Visible top windows at timeout:"
+  [WinGui]::DumpTopWindows() | ForEach-Object { $_ }
   throw "Timed out after $Seconds s waiting for: $Desc"
 }
 
-function Dump-UI([IntPtr]$hwnd, [string]$tag) {
+function Get-UIText([IntPtr]$hwnd) {
   $lines = [WinGui]::DumpChildren($hwnd)
   $el = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
   $all = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
@@ -163,12 +188,24 @@ function Dump-UI([IntPtr]$hwnd, [string]$tag) {
       }
     } catch {}
   }
-  $combined = @("=== Win32 Visible Children ($tag) ===") + $lines + @("", "=== UIA Visible Descendants ($tag) ===") + $uia
+  return @("=== Win32 Visible Children ===") + $lines + @("", "=== UIA Visible Descendants ===") + $uia
+}
+
+function Dump-UI([IntPtr]$hwnd, [string]$tag) {
+  $combined = Get-UIText $hwnd
   $utf8NoBom = [Text.UTF8Encoding]::new($false)
   [IO.File]::WriteAllLines((Join-Path $OutDir "$tag-ui.txt"), $combined, $utf8NoBom)
   "--- $tag ---"
   $combined | ForEach-Object { $_ }
   return $combined -join "`n"
+}
+
+function Wait-PageText([IntPtr]$hwnd, [int]$Seconds, [string]$Needle) {
+  $null = Wait-Until $Seconds "page containing '$Needle'" {
+    $txt = ([WinGui]::DumpChildren($hwnd)) -join "`n"
+    if ($txt -like "*$Needle*") { return $true }
+    return $false
+  }
 }
 
 function Click-Button([IntPtr]$hwnd, [string]$label) {
@@ -194,6 +231,7 @@ $aa = [char]0x00E1  # a-acute
 $at = [char]0x00E3  # a-tilde
 $ii = [char]0x00ED  # i-acute
 $avancar = "Avan${cc}ar"
+$licenca = "Licen${cc}a"
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
@@ -210,19 +248,21 @@ try {
   $null = $proc.Handle
 
   $hwnd = Wait-Until 60 'TWizardForm window' {
-    $h = [WinGui]::FindWindow('TWizardForm', $null)
-    if ($h -ne [IntPtr]::Zero -and [WinGui]::IsWindowVisible($h)) { return $h }
+    $h = [WinGui]::FindWizard()
+    if ($h -ne [IntPtr]::Zero) { return $h }
     return $null
   }
   "Found TWizardForm hwnd=$($hwnd.ToInt64())"
 
   # Page 1: InfoBefore (Licenca)
-  Start-Sleep -Milliseconds 600
+  Wait-PageText $hwnd 30 $licenca
+  Start-Sleep -Milliseconds 400
   $null = Dump-UI $hwnd 'page1-infobefore'
   Click-Button $hwnd $avancar
 
   # Page 2: License (Licenca das vozes) - select "Eu aceito o contrato"
-  Start-Sleep -Milliseconds 600
+  Wait-PageText $hwnd 30 "${licenca} das vozes"
+  Start-Sleep -Milliseconds 400
   $null = Dump-UI $hwnd 'page2-license'
   $radio = Wait-Until 30 "radio 'Eu aceito'" {
     $r = [WinGui]::FindVisibleChildByText($hwnd, 'Radio', 'Eu aceito')
@@ -241,11 +281,13 @@ try {
   Click-Button $hwnd $avancar
 
   # Page 3: Select Additional Tasks (Selecionar tarefas adicionais)
-  Start-Sleep -Milliseconds 600
+  Wait-PageText $hwnd 30 'Selecionar tarefas adicionais'
+  Start-Sleep -Milliseconds 400
   $null = Dump-UI $hwnd 'page3-tasks'
   Click-Button $hwnd $avancar
 
   # Page 4: Ready to Install (Pronto para instalar) - SCREENSHOT 1
+  Wait-PageText $hwnd 30 'Pronto para instalar'
   $null = Wait-Until 30 "Instalar button on Ready page" {
     $b = [WinGui]::FindVisibleChildByText($hwnd, 'Button', 'Instalar')
     if ($b -ne [IntPtr]::Zero -and [WinGui]::IsWindowEnabled($b)) { return $b }
