@@ -1,7 +1,7 @@
 [project]
 name = "ritmelli"
 version = "0.0.0"
-description = "Ritmelli, the next version: work repository"
+description = "Pixel-art turntables that play music into your game or voice-chat mic, with live voice effects"
 license = "GPL-3.0-only"
 requires-python = "==3.12.*"
 dependencies = [

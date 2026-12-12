@@ -62,6 +62,9 @@ pt.WizardLicense=Licença das vozes
 en.WizardLicense=Voices License
 pt.LicenseLabel3=O pedal de troca de voz usa vozes que o instalador baixa do GitHub (cerca de {#VoicesMB} MB). Elas têm uma licença própria, separada da do Ritmelli. Aceite-a para continuar.
 en.LicenseLabel3=The voice changer pedal uses voices that the installer downloads from GitHub (about {#VoicesMB} MB). They have their own license, separate from Ritmelli's. The Portuguese text is the binding one, and the English translation follows it. Accept it to continue.
+; non-x64 Windows (ARM or 32-bit): refuse at startup with the reason
+pt.OnlyOnTheseArchitectures=O Ritmelli precisa do Windows de 64 bits em um PC com processador Intel ou AMD. Em um PC com processador ARM (como o Snapdragon), o filtro do microfone não funciona, e a música não chegaria ao seu microfone.
+en.OnlyOnTheseArchitectures=Ritmelli needs 64-bit Windows on a PC with an Intel or AMD processor. On a PC with an ARM processor (such as Snapdragon), the microphone filter can't run, so the music would never reach your microphone.
 
 [CustomMessages]
 pt.Open=Abrir o Ritmelli
