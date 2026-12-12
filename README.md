@@ -38,10 +38,10 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
 - **Play similar songs:** keeps the queue full with similar songs, ordered by tempo and marked **Auto**.
 - **Automatic volume:** plays every song at a similar loudness. It's on by default; turn it off in
   **Mic and headphones**.
-- **Quick sounds:** pads that play short sounds over the music. They start empty. To add a sound, search for it and
-  click the **⊕** next to the result: that saves it to your shelf without playing it. If it's 15 seconds or shorter,
-  it goes to the pads by itself. For a longer one, choose **Add to Quick sounds** in its **⋯** menu on the shelf; its
-  pad plays only the first 2 minutes.
+- **Quick sounds:** pads that play short sounds over the music. The box appears once your shelf has a quick sound: a
+  saved sound of 15 seconds or shorter goes there by itself, and for a longer one you choose **Add to Quick sounds** in
+  its **⋯** menu (its pad plays only the first 2 minutes). To save a sound to your shelf without playing it, search for
+  it and click the **⊕** next to the result.
 - **Voice effects:** police radio, megaphone, FM voice, echo, bathroom, cathedral, robot, deep voice, chipmunk, demon,
   blown speaker, and either alien or (on PCs with a graphics card) the **Voice changer** pedal, applied live to your
   voice.

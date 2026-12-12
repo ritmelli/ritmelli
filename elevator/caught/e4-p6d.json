@@ -1,0 +1,11 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/audio/transition/both_plan_test.py", "rule": "uv run pytest", "time": "2026-12-12T18:25:38+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-12T18:25:38+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/model_plan_test.py", "rule": "uv run pytest", "time": "2026-12-12T18:25:38+00:00", "tool": "pytest"},
+    {"file": "migration/beat_golden_script_test.py", "rule": "uv run pytest", "time": "2026-12-12T18:25:38+00:00", "tool": "pytest"},
+    {"file": "INTERNALERROR>", "rule": "uv run pytest", "time": "2026-12-12T18:25:38+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-12T18:31:13+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "f33d339d4daddd2042745b18f19df9205a502fd6abe91fe248964bcf37f9067e"
+}
