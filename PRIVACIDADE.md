@@ -1,0 +1,87 @@
+# Política de privacidade do Ritmelli
+
+[English below](#ritmelli-privacy-policy)
+
+O Ritmelli é executado no seu computador, e o seu celular se comunica diretamente com ele na sua rede local. O Ritmelli
+e o seu instalador acessam a internet nas seguintes situações:
+
+- **YouTube e YouTube Music:** quando você busca, ouve, baixa ou pede músicas parecidas (e, para links colados de outros
+  sites, o site do link); quando ele busca a faixa de álbum no YouTube Music para clipes da fila automática e para as
+  capas dos discos da prateleira (pelo título, com o nome do canal na frente quando o título não o traz, exceto em
+  envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; ao preparar a conexão com
+  o YouTube (`youtube.com/robots.txt`) e ao abrir um vídeo público do YouTube em uma instância temporária e sem janela
+  do Microsoft Edge para obter um identificador de visitante para a reprodução; e quando você escolhe **Abrir no
+  YouTube** na prateleira. O YouTube e o YouTube Music são serviços do Google, sujeitos à
+  [política de privacidade do Google](https://policies.google.com/privacy?hl=pt-BR).
+- **Atualizações no GitHub:** a tarefa de atualização consulta no
+  [ritmelli-releases](https://github.com/ritmelli/ritmelli-releases) o manifesto público das versões e a assinatura dele
+  e, se houver uma versão nova, baixa o instalador listado no manifesto, sem enviar nenhum dado seu.
+- **Vozes do pedal de troca de voz no GitHub:** o instalador baixa do
+  [ritmelli-voices](https://github.com/ritmelli/ritmelli-voices) os arquivos do motor e das vozes, verificados por
+  SHA-256, também sem enviar nenhum dado seu. O GitHub é um serviço da Microsoft, sujeito à
+  [declaração de privacidade do GitHub](https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement).
+
+A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e só vai para onde o
+seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
+telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
+conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
+que preveem a coleta de dados de uso pela Microsoft.
+
+## Dados de uso e relatórios de erro
+
+A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e relatórios de erro (que
+você pode alterar depois em **Microfone e fone**); o instalador desta versão não exibe essa página.
+
+Nesta versão, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada. Quando o envio
+voltar, este texto será atualizado antes, na mesma versão.
+
+## Controlador dos dados
+
+Behling Informática Ltda., que publica o Ritmelli. Para tirar dúvidas sobre privacidade ou solicitar a exclusão de dados
+enviados por versões anteriores da linha 0.x (informando o código da instalação em
+`%LOCALAPPDATA%\Ritmelli\metricas.json`, se o arquivo existir),
+[abra uma issue](https://github.com/ritmelli/ritmelli/issues) sem incluir dados pessoais; a resposta será dada na
+própria issue.
+
+---
+
+# Ritmelli privacy policy
+
+Ritmelli runs on your computer, and your phone talks to it directly on your local network. Ritmelli and its installer
+connect to the internet in the following situations:
+
+- **YouTube and YouTube Music:** when you search for, listen to, download, or request similar songs (and, for pasted
+  links from other sites, the site of the link); when it looks up the album track on YouTube Music for music videos in
+  autoplay and for record covers on your shelf (by title, with the channel name in front when the title doesn't include
+  it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; to warm up the
+  connection to YouTube (`youtube.com/robots.txt`) and open a public YouTube video in a temporary headless Microsoft
+  Edge instance to obtain a visitor ID for playback; and when you choose **Open on YouTube** on the shelf. YouTube and
+  YouTube Music are Google services, covered by [Google's privacy policy](https://policies.google.com/privacy).
+- **Updates on GitHub:** the update task checks the public release manifest and its signature in
+  [ritmelli-releases](https://github.com/ritmelli/ritmelli-releases) and, if there is a new version, downloads the
+  installer listed in the manifest, without sending any of your data.
+- **Voice changer voices on GitHub:** the installer downloads the engine and voice files from
+  [ritmelli-voices](https://github.com/ritmelli/ritmelli-voices), verified by SHA-256, also without sending any of your
+  data. GitHub is a Microsoft service, covered by the
+  [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+The voice changer works on your computer: your voice is converted right there, on the graphics card, and only goes
+where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
+comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
+runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
+Ritmelli folder), which provide for Microsoft collecting usage data.
+
+## Usage data and error reports
+
+Ritmelli's interface asks and saves your choice about sending usage data and error reports locally (you can change it
+later in **Mic and headphones**); this version's installer does not show that page.
+
+In this version, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
+sending returns, this policy will be updated first, in the same version.
+
+## Data controller
+
+Behling Informática Ltda., the publisher of Ritmelli. For questions about privacy, or to request the deletion of data
+sent by earlier 0.x versions (please include the installation ID from `%LOCALAPPDATA%\Ritmelli\metricas.json`, if that
+file exists), [open an issue](https://github.com/ritmelli/ritmelli/issues) without including any personal data; we will
+reply there.
