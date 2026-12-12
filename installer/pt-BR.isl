@@ -1,5 +1,9 @@
 ; *** Inno Setup version 6.5.0+ Brazilian Portuguese messages made by Cesar82 cesar.zanetti.82@gmail.com ***
 ;
+; Modified for Ritmelli from official Inno Setup 6.7.3 Files/Languages/BrazilianPortuguese.isl:
+; 174 messages rewritten without "pra" or mid-sentence capitals, as in v0.7.0
+; (reason in installer/ritmelli.iss:58).
+;
 ; To download user-contributed translations of this file, go to:
 ;   https://jrsoftware.org/files/istrans/
 ;
