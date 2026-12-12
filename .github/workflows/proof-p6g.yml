@@ -1,0 +1,89 @@
+name: Proof P6G (throwaway)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  proof-p6g:
+    name: Proof P6G (ISCC + pt-BR GUI + table)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/inno-setup
+      - name: Verify pt-BR.isl and 174-row corrections table
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROOF_OUT: ${{ runner.temp }}\proof-out
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python .github\proof_p6g\verify_isl.py
+          if ($LASTEXITCODE -ne 0) { throw "verify_isl.py exited with $LASTEXITCODE" }
+      - name: Compile installer/ritmelli.iss with ISCC 6.7.3 without /Q
+        shell: powershell
+        env:
+          PROOF_OUT: ${{ runner.temp }}\proof-out
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:PROOF_OUT | Out-Null
+          $stub = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\iscc-stub"
+          $app = New-Item -ItemType Directory -Force "$stub\ritmelli"
+          New-Item -ItemType Directory -Force "$app\_internal\icone" | Out-Null
+          Copy-Item installer\ritmelli.ico "$app\_internal\icone\ritmelli.ico"
+          Set-Content -Path "$app\ritmelli.exe" -Value 'stub' -NoNewline
+          Set-Content -Path "$stub\TERCEIROS.txt" -Value 'stub'
+          Set-Content -Path "$stub\voices-license.txt" -Value 'stub'
+          @"
+          #define VoicesMB "325"
+          #define VoicesUrl "https://example.invalid"
+          #define VoicesList ""
+          "@ | Set-Content -Path "$stub\voices.iss" -Encoding UTF8
+          $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          $isccLog = Join-Path $env:PROOF_OUT 'iscc.log'
+          $before = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+          try {
+            & $iscc "/DVersion=0.900.0" "/DApp=$app" "/O$stub" /DTestBuild installer\ritmelli.iss 2>&1 |
+              ForEach-Object { "$_" } | Tee-Object -FilePath $isccLog
+          } finally { $ErrorActionPreference = $before }
+          if ($LASTEXITCODE -ne 0) { throw "ISCC exited with $LASTEXITCODE" }
+          $warnings = @(Select-String -LiteralPath $isccLog -Pattern 'Warning:')
+          if ($warnings.Count -gt 0) {
+            $warnings | ForEach-Object { $_.Line }
+            throw "ISCC emitted $($warnings.Count) warning(s)"
+          }
+          "ISCC 6.7.3 compiled installer/ritmelli.iss without /Q with 0 warnings"
+      - name: Download built setup from PR 1550 run 49027359722 and capture Portuguese screenshots
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROOF_OUT: ${{ runner.temp }}\proof-out
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $buildDir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\build-1550"
+          gh run download 49027359722 --repo ritmelli/ritmelli -n build-0.900.0 -D $buildDir
+          if ($LASTEXITCODE -ne 0) { throw "gh run download exited with $LASTEXITCODE" }
+          $info = Get-Content -LiteralPath "$buildDir\build-info.json" -Raw | ConvertFrom-Json
+          $name = "Ritmelli-$($info.version)-setup.exe"
+          $setup = Join-Path $buildDir $name
+          $got = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+          if ($got -ne $info.artifacts.$name.sha256) { throw "SHA256 mismatch for $name" }
+          "Verified $name sha256=$got (commit $($info.commit))"
+          .github\proof_p6g\gui_proof.ps1 -SetupExe $setup -OutDir $env:PROOF_OUT
+      - name: Upload proof artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: proof-p6g-out
+          path: ${{ runner.temp }}\proof-out
+          retention-days: 1
+          if-no-files-found: warn
