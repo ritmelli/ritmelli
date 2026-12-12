@@ -1,6 +1,6 @@
 ---
 name: stage
-description: Run a stage of ritmelli-next with the workflows of .claude/workflows/: plan it, put the plan to a council, open the PRs of each wave, send ready PRs to the final review, fix a HOLD or a PR that main moved past, and resume a stage on a new machine. Use when asked to plan, run, continue or resume a stage, or to handle a PR of a stage.
+description: Run a stage of ritmelli with the workflows of .claude/workflows/: plan it, put the plan to a council, open the PRs of each wave, send ready PRs to the final review, fix a HOLD or a PR that main moved past, and resume a stage on a new machine. Use when asked to plan, run, continue or resume a stage, or to handle a PR of a stage.
 ---
 
 # Run a stage
@@ -114,7 +114,7 @@ For each id of the plan, run what the first matching row says:
 The merge queue, for PR `<n>`:
 
 ```sh
-gh api graphql -f query='query { repository(owner: "ritmelli", name: "ritmelli-next") { pullRequest(number: <n>) { isInMergeQueue } } }'
+gh api graphql -f query='query { repository(owner: "ritmelli", name: "ritmelli") { pullRequest(number: <n>) { isInMergeQueue } } }'
 ```
 
 Before a workflow runs on an open PR, rebuild its worktree from GitHub: `git fetch origin <headRefName>`, then

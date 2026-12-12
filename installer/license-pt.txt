@@ -1,6 +1,6 @@
 ﻿Você pode usar, estudar, copiar, modificar e distribuir o Ritmelli nos termos da Licença Pública Geral GNU, versão 3 (GPLv3), publicada pela Free Software Foundation.
 
-O código-fonte do aplicativo e deste instalador está disponível em https://github.com/ritmelli/ritmelli-next.
+O código-fonte do aplicativo e deste instalador está disponível em https://github.com/ritmelli/ritmelli.
 
 As condições da licença se aplicam a quem copia, modifica ou distribui o Ritmelli.
 
