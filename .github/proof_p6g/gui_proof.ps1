@@ -254,30 +254,25 @@ try {
   }
   "Found TWizardForm hwnd=$($hwnd.ToInt64())"
 
-  # Page 1: InfoBefore (Licenca)
-  Wait-PageText $hwnd 30 $licenca
-  Start-Sleep -Milliseconds 400
-  $null = Dump-UI $hwnd 'page1-infobefore'
-  Click-Button $hwnd $avancar
-
-  # Page 2: License (Licenca das vozes) - select "Eu aceito o contrato"
+  # Page 1: License (Licenca das vozes) - select "Eu aceito os termos do contrato"
   Wait-PageText $hwnd 30 "${licenca} das vozes"
   Start-Sleep -Milliseconds 400
-  $null = Dump-UI $hwnd 'page2-license'
+  $null = Dump-UI $hwnd 'page1-license'
   $radio = Wait-Until 30 "radio 'Eu aceito'" {
     $r = [WinGui]::FindVisibleChildByText($hwnd, 'Radio', 'Eu aceito')
     if ($r -ne [IntPtr]::Zero) { return $r }
     return $null
   }
   "Selecting radio 'Eu aceito' (hwnd=$($radio.ToInt64()))"
-  $rEl = [System.Windows.Automation.AutomationElement]::FromHandle($radio)
-  $selPat = $null
-  if ($rEl.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selPat)) {
-    $selPat.Select()
-  } else {
-    [WinGui]::SendMessage($radio, [WinGui]::BM_CLICK, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
-  }
+  [WinGui]::SetForegroundWindow($hwnd) | Out-Null
+  [WinGui]::SendMessage($radio, [WinGui]::BM_CLICK, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
   Start-Sleep -Milliseconds 300
+  Click-Button $hwnd $avancar
+
+  # Page 2: InfoBefore (Licenca - GPLv3)
+  Wait-PageText $hwnd 30 'software livre'
+  Start-Sleep -Milliseconds 400
+  $null = Dump-UI $hwnd 'page2-infobefore'
   Click-Button $hwnd $avancar
 
   # Page 3: Select Additional Tasks (Selecionar tarefas adicionais)
