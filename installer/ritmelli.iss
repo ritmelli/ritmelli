@@ -55,7 +55,9 @@ ChangesAssociations=yes
 ; the license of Ritmelli on an information page: the GPLv3 needs no accepting. The
 ; license of the voices asks for it, on the license page
 Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "license-en.txt"; LicenseFile: "{#App}\..\voices-license.txt"
-Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"; InfoBeforeFile: "license-pt.txt"; LicenseFile: "{#App}\..\voices-license.txt"
+; the corrected pt-BR translation of Inno (the official one uses "pra" and capital letters
+; mid-sentence): pt-BR.isl, next to this file
+Name: "pt"; MessagesFile: "pt-BR.isl"; InfoBeforeFile: "license-pt.txt"; LicenseFile: "{#App}\..\voices-license.txt"
 
 [Messages]
 ; the license page (InfoBefore) says it is the license and needs no accepting; the Ready page
