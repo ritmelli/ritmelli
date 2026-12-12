@@ -58,10 +58,25 @@ Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "license-en.tx
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"; InfoBeforeFile: "license-pt.txt"; LicenseFile: "{#App}\..\voices-license.txt"
 
 [Messages]
+; the license page (InfoBefore) says it is the license and needs no accepting; the Ready page
+; warns that the sound may cut out (Inno hides Welcome: DisableWelcomePage defaults to yes)
+pt.WizardInfoBefore=Licença
+en.WizardInfoBefore=License
+pt.InfoBeforeLabel=O Ritmelli é software livre. Não é necessário aceitar esta licença para instalar ou usar o Ritmelli.
+en.InfoBeforeLabel=Ritmelli is free software. You do not need to accept this license to install or use Ritmelli.
 pt.WizardLicense=Licença das vozes
 en.WizardLicense=Voices License
 pt.LicenseLabel3=O pedal de troca de voz usa vozes que o instalador baixa do GitHub (cerca de {#VoicesMB} MB). Elas têm uma licença própria, separada da do Ritmelli. Aceite-a para continuar.
 en.LicenseLabel3=The voice changer pedal uses voices that the installer downloads from GitHub (about {#VoicesMB} MB). They have their own license, separate from Ritmelli's. The Portuguese text is the binding one, and the English translation follows it. Accept it to continue.
+pt.ReadyLabel2a=Durante a instalação, o som do computador pode ser interrompido por alguns segundos. Se você estiver em uma partida ou em uma chamada de voz, conclua-a primeiro.%n%nClique em Instalar para continuar a instalação ou em Voltar para revisar ou alterar alguma configuração.
+en.ReadyLabel2a=During installation, your computer's sound may cut out for a few seconds. If you are in a match or a voice call, finish it first.%n%nClick Install to continue with the installation, or click Back if you want to review or change any settings.
+pt.ReadyLabel2b=Durante a instalação, o som do computador pode ser interrompido por alguns segundos. Se você estiver em uma partida ou em uma chamada de voz, conclua-a primeiro.%n%nClique em Instalar para continuar a instalação.
+en.ReadyLabel2b=During installation, your computer's sound may cut out for a few seconds. If you are in a match or a voice call, finish it first.%n%nClick Install to continue with the installation.
+; uninstalling leaves the data folder in %LOCALAPPDATA% in place
+pt.ConfirmUninstall=Tem certeza de que deseja remover o %1 deste computador? Os discos da prateleira e as suas escolhas continuam guardados e voltam a aparecer se você o instalar novamente. Durante a remoção, o som do computador pode ser interrompido por alguns segundos.
+en.ConfirmUninstall=Are you sure you want to remove %1 from this computer? Your records on the shelf and your settings will be kept and will reappear if you reinstall it. During removal, your computer's sound may cut out for a few seconds.
+pt.FinishedLabel=O Ritmelli foi instalado e está disponível no menu Iniciar.%n%nNo jogo e nas chamadas de voz, continue usando o seu microfone habitual: o Ritmelli toca a música nele. No Discord, selecione Estúdio em Perfil de entrada, pois os outros perfis podem cortar a música.
+en.FinishedLabel=Ritmelli has been installed and is available in the Start menu.%n%nIn games and voice calls, keep using your usual microphone: Ritmelli plays the music through it. In Discord, select Studio under Input Profile. The other profiles can cut out the music.
 
 [CustomMessages]
 pt.Open=Abrir o Ritmelli
