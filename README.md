@@ -55,7 +55,7 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
 ## Install
 
 Ritmelli needs 64-bit Windows 10 or 11 on a PC with an Intel or AMD processor. On a PC with an ARM processor (such as
-Snapdragon), the microphone filter can't run, so the installer stops with a message that says so. To check your PC, open
+Snapdragon), the microphone filter can't run, so the installer stops. To check your PC, open
 **Settings > System > About** in Windows: **System type** must say *64-bit operating system, x64-based processor*.
 
 Install Ritmelli when you aren't in a game or call. The installer adds Ritmelli's microphone filter to every
