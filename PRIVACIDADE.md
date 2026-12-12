@@ -32,8 +32,13 @@ que preveem a coleta de dados de uso pela Microsoft.
 A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e relatórios de erro (que
 você pode alterar depois em **Microfone e fone**).
 
-Nesta versão, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada. Quando o envio
-voltar, este texto será atualizado antes, na mesma versão.
+A partir da versão 1.0.0, o Ritmelli **não envia dados de uso nem relatórios de erro**, mesmo com a escolha ligada.
+Quando o envio voltar, este texto será atualizado antes, na mesma versão.
+
+As versões até a 0.7.0 enviavam, com a escolha ligada, dados anônimos de uso (como uso diário, efeitos de voz, saúde do
+som e código aleatório da instalação) para o PostHog (mantidos por até 1 ano) e relatórios de erro para o Sentry
+(mantidos por até 90 dias), ambos armazenados na União Europeia; os detalhes completos estão na
+[política da versão 0.7.0](https://github.com/ritmelli/ritmelli/blob/v0.7.0/PRIVACIDADE.md).
 
 ## Controlador dos dados
 
@@ -76,8 +81,13 @@ Ritmelli folder), which provide for Microsoft collecting usage data.
 Ritmelli's interface asks and saves your choice about sending usage data and error reports locally (you can change it
 later in **Mic and headphones**).
 
-In this version, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
+From version 1.0.0, Ritmelli **does not send usage data or error reports**, even when that option is turned on. When
 sending returns, this policy will be updated first, in the same version.
+
+Versions up to 0.7.0 sent, when that option was turned on, anonymous usage data (such as daily use, voice effects, sound
+health, and a random installation ID) to PostHog (kept for up to 1 year) and error reports to Sentry (kept for up to 90
+days), both stored in the European Union; full details are in the
+[version 0.7.0 policy](https://github.com/ritmelli/ritmelli/blob/v0.7.0/PRIVACIDADE.md#ritmelli-privacy-policy).
 
 ## Data controller
 

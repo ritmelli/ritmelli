@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="Ritmelli icon: a pixel-art turntable">
+</p>
+
 <h1 align="center">Ritmelli</h1>
 
 <p align="center">
@@ -13,6 +17,10 @@
 <p align="center">
   <a href="https://github.com/ritmelli/ritmelli-releases/releases/latest"><img src="https://img.shields.io/github/v/release/ritmelli/ritmelli-releases?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License: GPLv3"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="The Ritmelli window: two turntables, a mixer, the Quick sounds pads and two boards of voice effect pedals">
 </p>
 
 Ritmelli is a free, open-source Windows app whose interface is a 1970s stereo rack drawn in pixel art. Everyone in
