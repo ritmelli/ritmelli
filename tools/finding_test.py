@@ -6,7 +6,7 @@ from typing import Any
 import finding
 import pytest
 
-ISSUES = "https://github.com/ritmelli/ritmelli-next/issues"
+ISSUES = "https://github.com/ritmelli/ritmelli/issues"
 
 
 class FakeGh:

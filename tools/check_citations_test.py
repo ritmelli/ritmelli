@@ -87,7 +87,7 @@ def test_the_proof_and_the_review_are_read() -> None:
 def test_an_address_and_a_repo_are_not_citations() -> None:
     body = (
         "serves the test manifests on `127.0.0.1:8765` and `example.com:8443`, as"
-        " `ritmelli/ritmelli:app/server.py:2414-2420` does"
+        " `ritmelli/ritmelli-legado:app/server.py:2414-2420` does"
     )
     assert wrong(body) == []
 

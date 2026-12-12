@@ -169,7 +169,7 @@ number of before, since the Body step reads `review.toml` of the base.
 
 | Rule | The case | Where it lives now |
 |---|---|---|
-| A fixed number of review rounds | ritmelli/ritmelli#229 and ritmelli/ritmelli#233 ran 17 and 16 rounds; ritmelli/ritmelli#284 reached round 64 | `review.toml`; `REVIEW.md` |
+| A fixed number of review rounds | ritmelli/ritmelli-legado#229 and ritmelli/ritmelli-legado#233 ran 17 and 16 rounds; ritmelli/ritmelli-legado#284 reached round 64 | `review.toml`; `REVIEW.md` |
 | A finding only with its command and output, run again before the fix | reviews without proof planted guards for cases that never happen | "Findings" of `REVIEW.md`; `.claude/agents/reviewer.md` |
 | The proof run by a verifier who did not write the code | #143 | `.claude/agents/verifier.md`; `pr-proof` |
 | A core PR names the owner's request | #58 went in as `Kind: core` with no request, merged by hand | "Core" of `docs/CONTRIBUTING.md`; the Body step |

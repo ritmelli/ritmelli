@@ -11,8 +11,8 @@ The finding commands also need [gh](https://cli.github.com/), logged in with `gh
 The blocks here are for a POSIX shell. On Windows, use Git Bash.
 
 ```sh
-git clone -c core.longpaths=true https://github.com/ritmelli/ritmelli-next.git
-cd ritmelli-next
+git clone -c core.longpaths=true https://github.com/ritmelli/ritmelli.git
+cd ritmelli
 uv sync --locked
 ```
 
@@ -136,10 +136,11 @@ version tag as the ref. For example `server.py:2636` of `v0.7.0` for `--port`. I
 and so does a group with and, such as `pastas.py:18-19` and `:42-43` at `8cacd23`: cite each range with its path and
 its own for, since a bare `:42-43` is not read. A citation of the head takes for and code too. A citation with for
 also fails when its tree lacks the file, the line or the code on the cited lines. A citation of another repo starts
-with the repo: `ritmelli/ritmelli:app/server.py:2414`. A `name.ext:N` whose `.ext` no file at the head has, such as
-the address `example.com:8443`, is not read. The step reads the head, a commit of the clone, or a version tag it clones
-from ritmelli/ritmelli. It does not read the code for a commit the clone lacks. A citation right after cites or cited
-reports another text: the step does not read its code, and it needs no for.
+with the repo: `ritmelli/ritmelli-legado:app/server.py:2414`. A `name.ext:N` whose `.ext` no file at the head has, such
+as the address `example.com:8443`, is not read. The step reads the head, a commit of the clone, or a version tag it
+clones from `ritmelli/ritmelli` (this repo, which also holds the `v0.x` tags). It does not read the code for a commit
+the clone lacks. A citation right after cites or cited reports another text: the step does not read its code, and it
+needs no for.
 
 Never in the body: a local path of a PC (`C:\Users\...`), a secret, or an output that carries one.
 

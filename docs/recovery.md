@@ -35,8 +35,8 @@ claude --version
 ## What to bring back
 
 ```sh
-git clone -c core.longpaths=true https://github.com/ritmelli/ritmelli-next.git
-cd ritmelli-next
+git clone -c core.longpaths=true https://github.com/ritmelli/ritmelli.git
+cd ritmelli
 uv sync --locked
 uv run python tools/check.py
 ```

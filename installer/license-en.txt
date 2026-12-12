@@ -1,6 +1,6 @@
 ﻿You can use, study, copy, modify, and distribute Ritmelli under the terms of the GNU General Public License, version 3 (GPLv3), as published by the Free Software Foundation.
 
-The source code of the app and of this installer is available at https://github.com/ritmelli/ritmelli-next.
+The source code of the app and of this installer is available at https://github.com/ritmelli/ritmelli.
 
 The license conditions apply to anyone who copies, modifies, or distributes Ritmelli.
 
