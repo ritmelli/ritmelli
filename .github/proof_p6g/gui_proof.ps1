@@ -195,9 +195,9 @@ function Dump-UI([IntPtr]$hwnd, [string]$tag) {
   $combined = Get-UIText $hwnd
   $utf8NoBom = [Text.UTF8Encoding]::new($false)
   [IO.File]::WriteAllLines((Join-Path $OutDir "$tag-ui.txt"), $combined, $utf8NoBom)
-  "--- $tag ---"
-  $combined | ForEach-Object { $_ }
-  return $combined -join "`n"
+  Write-Host "--- $tag ---"
+  $combined | ForEach-Object { Write-Host $_ }
+  return ($combined -join "`n")
 }
 
 function Wait-PageText([IntPtr]$hwnd, [int]$Seconds, [string]$Needle) {
@@ -293,7 +293,7 @@ try {
   $readyInfo = [WinGui]::CaptureWindow($hwnd, (Join-Path $OutDir 'ready.png'), (Join-Path $OutDir 'ready-screen.png'))
   "Captured ready.png: $readyInfo"
 
-  $wantReady1 = "O instalador est${aa} pronto para come${cc}ar a instalar o Ritmelli no seu computador."
+  $wantReady1 = "O instalador est${aa} pronto para come${cc}ar a instala${cc}${at}o do Ritmelli no seu computador."
   $wantReady2 = "Durante a instala${cc}${at}o, o som do computador pode ser interrompido por alguns segundos."
   if ($readyDump -notmatch [regex]::Escape('Pronto para instalar')) { throw "Ready page missing 'Pronto para instalar'" }
   if ($readyDump -notmatch [regex]::Escape($wantReady1)) { throw "Ready page missing corrected ReadyLabel1" }
