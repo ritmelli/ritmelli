@@ -101,7 +101,7 @@ def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
     ],
     ids=["no card", "two files missing"],
 )
-def test_with_no_card_or_a_voice_file_missing_the_alien_stays_and_the_log_says_why(
+def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_says_why(
     cards: list[str],
     missing: list[str],
     blocker: str,
@@ -115,7 +115,7 @@ def test_with_no_card_or_a_voice_file_missing_the_alien_stays_and_the_log_says_w
     run.served(0).close()
     [started] = seen.started
     ids = [each.id for each in started.effects]
-    assert (started.pedal, "alien" in ids) == (None, True)
+    assert (started.pedal, "voice-changer" in ids) == (None, False)
     assert capsys.readouterr().err == f"voice changer pedal off: {blocker}\n"
 
 

@@ -14,15 +14,15 @@ PEDAL = {"voice": {"pedal": {"voices": ["deep", "high"]}}}
 
 
 @pytest.mark.parametrize(
-    ("seed", "count", "last", "delay"),
-    [({}, 12, "estourado", None), (PEDAL, 13, "voice-changer", 380.0)],
+    ("seed", "count", "after", "delay"),
+    [({}, 12, [], None), (PEDAL, 13, ["voice-changer"], 380.0)],
 )
 def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     seed: Any,
     count: int,
-    last: str,
+    after: list[str],
     delay: float | None,
 ) -> None:
     file = tmp_path / "seed.json"
@@ -43,6 +43,6 @@ def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     assert (
         len(listed),
         listed[10]["id"],
-        listed[-1]["id"],
+        [each["id"] for each in listed[12:]],
         delays.get("voice-changer"),
-    ) == (count, "alien", last, delay)
+    ) == (count, "alien", after, delay)

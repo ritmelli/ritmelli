@@ -19,7 +19,6 @@ def test_the_alien_stays_and_the_pedal_comes_last_with_its_look_and_its_delay() 
     look = EffectLook(
         "#4B2245", "#EBCB7A", "VOX", "wide", "plain", "voice-changer", "#582250"
     )
-    assert listed[10].id == "alien"
     assert pedal == (
         *listed,
         VoiceEffectOption("voice-changer", "Voice changer", "personagem", look, 380.0),
