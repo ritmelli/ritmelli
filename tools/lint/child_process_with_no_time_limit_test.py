@@ -59,7 +59,7 @@ def test_it_flags_each_occurrence(pr: str) -> None:
 
 def test_it_flags_each_call_that_waits_for_the_child_and_names_it() -> None:
     names = ("call", "check_call", "check_output")
-    found = flagged("migration/judge.py", 1, WAITING)
+    found = flagged("tools/ui.py", 1, WAITING)
     assert found == [(n, rule.MESSAGE.format(name)) for n, name in enumerate(names, 1)]
 
 

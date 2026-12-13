@@ -4,7 +4,7 @@ from pathlib import Path
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
 HERE = Path(__file__).resolve().relative_to(ROOT)
-FOLDERS = ("src", "installer", "tools", "migration")
+FOLDERS = ("src", "installer", "tools")
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 MESSAGE = "no code in the repo reads {}. Delete it, or add it with its reader."
 

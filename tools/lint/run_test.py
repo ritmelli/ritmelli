@@ -20,7 +20,6 @@ def check(path, tree, source):
 """
 SOURCES = (
     "installer/ritmelli.spec",
-    "migration/a.py",
     "src/a.py",
     "tools/a.py",
     "typings/sounddevice.pyi",

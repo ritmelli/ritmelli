@@ -1,5 +1,5 @@
 """Check our lint rules, then run each one on the .py, .pyi and .spec files of src/,
-installer/, tools/, typings/ and migration/.
+installer/, tools/ and typings/.
 
 A rule is tools/lint/<name>.py with check(path, tree, source) -> [(line, message)].
 The path is relative to the repository root; the tree is the ast of the source.
@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
-FOLDERS = ("src", "installer", "tools", "typings", "migration")
+FOLDERS = ("src", "installer", "tools", "typings")
 SOURCES = (".py", ".pyi", ".spec")
 MODULES = {"ast", "re", "tokenize", "pathlib", "dataclasses", "typing", "collections"}
 MAX_LINES = 60

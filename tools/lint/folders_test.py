@@ -10,7 +10,7 @@ SIZE = "def size(n: int = 1) -> int:\n    return n\n"
 CALLER = "import size\n\nsize.size(2)\nsize.size()\n"
 
 
-@pytest.mark.parametrize("folder", ["installer", "migration", "tools"])
+@pytest.mark.parametrize("folder", ["installer", "tools"])
 def test_a_reader_and_callers_in_a_folder_of_scripts_count(
     folder: str, tmp_path: Path
 ) -> None:
