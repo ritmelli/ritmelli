@@ -16,8 +16,9 @@ let watched = 0;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog, a popover
- * or the off card covers the page, only a record in flight goes back, and the key goes on: the browser closes the
- * dialog or the popover, unless the key went to the search field, which cancels it to keep its text.
+ * or the off card covers the page, only a record in flight goes back, and the key goes on to the browser, which closes
+ * the dialog or an auto popover such as the record menu, and leaves a manual one such as the closing card open. When
+ * the key went to the search field, the field cancels it to keep its text, and the browser closes nothing.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close

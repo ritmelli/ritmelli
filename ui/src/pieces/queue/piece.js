@@ -112,7 +112,9 @@ export function mount(root, { send, mirror, t }) {
     const on = mirror.state.autoplay?.on;
     autoplay.hidden = on === undefined;
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
+    const hiddenWithFocus = !items.length && document.activeElement === clear;
     clear.hidden = !items.length;
+    if (hiddenWithFocus) autoplay.focus();
     const n = items.length.toLocaleString(document.documentElement.lang);
     const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
     if (count.textContent !== counted) count.textContent = counted;
