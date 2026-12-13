@@ -3,6 +3,7 @@ import { popBack, pushBack } from "./back.js";
 const STEPS = /** @type {const} */ (["flight", "stage", "search"]);
 export const MODAL = "dialog:modal, #offline:not([hidden])";
 const COVERS = `${MODAL}, :popover-open`;
+const TAKERS = "dialog:modal, :popover-open";
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
@@ -15,7 +16,8 @@ let watched = 0;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog, a popover
- * or the off card covers the page, only a record in flight goes back, and the browser closes the dialog or popover.
+ * or the off card covers the page, only a record in flight goes back, and the key goes on: the browser closes the
+ * dialog or the popover, unless the key went to the search field, which cancels it to keep its text.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close
@@ -30,12 +32,27 @@ export function onEscape(step, open, close) {
  */
 export function covered(target = null) {
   const open = STEPS.some((step) => step !== "flight" && steps.get(step)?.open());
-  return Boolean(document.querySelector(COVERS)) || open || (target instanceof Element && target.closest(TYPED) !== null);
+  return Boolean(document.querySelector(COVERS)) || open || typed(target);
+}
+
+/**
+ * Whether the browser keeps what a key does: a dialog or a popover is open, whose controls take the key, or the key
+ * went to a text field.
+ * @param {EventTarget | null} target
+ */
+export function browserKeeps(target) {
+  return Boolean(document.querySelector(TAKERS)) || typed(target);
+}
+
+/** @param {EventTarget | null} target */
+function typed(target) {
+  return target instanceof Element && target.closest(TYPED) !== null;
 }
 
 /**
  * Opens a dialog over the page: a click on its veil or the back button of Android closes it, and when it closes with
- * the focus fallen to the page, the focus goes back to the control that opened it, such as the button of a menu.
+ * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
+ * of a menu.
  * @param {HTMLDialogElement} dialog
  * @param {HTMLElement | null} opener
  */
@@ -67,7 +84,8 @@ function watch(dialog) {
   });
   dialog.addEventListener("close", () => {
     popBack(key);
-    if (document.activeElement === document.body) from?.focus();
+    const at = document.activeElement;
+    if (at === document.body || dialog.contains(at)) from?.focus();
   });
   /** @param {HTMLElement | null} opener */
   const open = (opener) => {

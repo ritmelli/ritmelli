@@ -369,7 +369,15 @@ export function mount(root, { send, mirror, t }) {
       drawn = shown;
       labelsDrawn = labels;
       menu.hidePopover();
+      const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
+      const part = document.activeElement?.matches(".more") ? ".more" : ".play";
+      const at = kept ? [...records.children].indexOf(kept) : -1;
       records.replaceChildren(...shelf.map(record), ...downloadItems);
+      if (kept) {
+        const same = records.querySelector(`li[data-id="${CSS.escape(kept.getAttribute("data-id") ?? "")}"]`);
+        const near = same ?? records.children[Math.min(at, shelf.length - 1)];
+        /** @type {HTMLElement | null | undefined} */ (near?.querySelector(part))?.focus({ preventScroll: true });
+      }
       syncDrag();
       cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
