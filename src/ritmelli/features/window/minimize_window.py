@@ -4,9 +4,12 @@ bar."""
 
 from dataclasses import dataclass
 
-from ritmelli.kernel import Command, Role, command
+from ritmelli.kernel import Command, Outcome, Result, Role, State, command
+from ritmelli.ports.window import effects as window
 
 
-@command(roles={Role.PC}, example=None)
+@command(roles={Role.PC}, example={})
 @dataclass(frozen=True)
-class MinimizeWindow(Command): ...
+class MinimizeWindow(Command):
+    def apply(self, state: State, /) -> Outcome[Result]:
+        return Outcome(state, effects=(window.MinimizeWindow(),))
