@@ -154,9 +154,22 @@ export function mount(root, { send, mirror, t }) {
     return t(n === 1 ? one : many, { n: n.toLocaleString(document.documentElement.lang) });
   }
 
+  /**
+   * A control of a record after the shelf is drawn again: in that record, or in the one now in its place.
+   * @param {string} id
+   * @param {number} at
+   * @param {string} control
+   */
+  function again(id, at, control) {
+    const same = records.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+    const near = same ?? records.children[Math.min(at, shelf.length - 1)];
+    return /** @type {HTMLElement | null | undefined} */ (near?.querySelector(control));
+  }
+
   /** @param {LibraryRecord} each */
   function opened(each) {
-    const from = opener;
+    const at = shelf.indexOf(each);
+    const more = () => again(each.id, at, ".more");
     toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
     toResume.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
@@ -178,7 +191,7 @@ export function mount(root, { send, mirror, t }) {
         }
       };
       renaming.returnValue = "";
-      openModal(renaming, from);
+      openModal(renaming, more);
       field.select();
     };
     toDelete.onclick = () => {
@@ -187,7 +200,7 @@ export function mount(root, { send, mirror, t }) {
         if (deleting.returnValue === "delete") ask("delete", { id: each.id }, t("shelf.deleted"));
       };
       deleting.returnValue = "";
-      openModal(deleting, from);
+      openModal(deleting, more);
     };
   }
 
@@ -373,11 +386,7 @@ export function mount(root, { send, mirror, t }) {
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
       records.replaceChildren(...shelf.map(record), ...downloadItems);
-      if (kept) {
-        const same = records.querySelector(`li[data-id="${CSS.escape(kept.getAttribute("data-id") ?? "")}"]`);
-        const near = same ?? records.children[Math.min(at, shelf.length - 1)];
-        /** @type {HTMLElement | null | undefined} */ (near?.querySelector(part))?.focus({ preventScroll: true });
-      }
+      if (kept) again(kept.getAttribute("data-id") ?? "", at, part)?.focus({ preventScroll: true });
       syncDrag();
       cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));

@@ -10,7 +10,8 @@ const TYPED = [
 ].join(", ");
 /** @type {Map<string, {open: () => boolean, close: () => void}>} */
 const steps = new Map();
-/** @type {WeakMap<HTMLDialogElement, (opener: HTMLElement | null) => void>} */
+/** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
+/** @type {WeakMap<HTMLDialogElement, (opener: Opener) => void>} */
 const modals = new WeakMap();
 let watched = 0;
 
@@ -53,9 +54,10 @@ function typed(target) {
 /**
  * Opens a dialog over the page: a click on its veil or the back button of Android closes it, and when it closes with
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
- * of a menu.
+ * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
+ * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it.
  * @param {HTMLDialogElement} dialog
- * @param {HTMLElement | null} opener
+ * @param {Opener} opener
  */
 export function openModal(dialog, opener) {
   (modals.get(dialog) ?? watch(dialog))(opener);
@@ -74,7 +76,7 @@ function onVeil(dialog, event) {
 /** @param {HTMLDialogElement} dialog */
 function watch(dialog) {
   const key = `dialog-${(watched += 1)}`;
-  /** @type {HTMLElement | null} */
+  /** @type {Opener} */
   let from = null;
   let pressed = false;
   dialog.addEventListener("pointerdown", (event) => {
@@ -86,9 +88,10 @@ function watch(dialog) {
   dialog.addEventListener("close", () => {
     popBack(key);
     const at = document.activeElement;
-    if (at === document.body || dialog.contains(at)) from?.focus();
+    const control = typeof from === "function" ? from() : from;
+    if (at === document.body || dialog.contains(at)) control?.focus();
   });
-  /** @param {HTMLElement | null} opener */
+  /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
     dialog.showModal();

@@ -215,7 +215,7 @@ export function mount(root, { send, mirror, t }) {
   });
   clear.addEventListener("click", () => {
     asked.returnValue = "";
-    openModal(asked, clear);
+    openModal(asked, () => (clear.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));
