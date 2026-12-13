@@ -1,17 +1,17 @@
+from collections import Counter
 from dataclasses import replace
-from operator import itemgetter
 
 from ritmelli.features.voice.ops.pedal import PEDAL
 from ritmelli.features.voice.state import VoiceState
 from ritmelli.storage.effects import SaveSettings
 
 
-def _counts(used: str, /) -> dict[str, int]:
-    counts: dict[str, int] = {}
+def _counts(used: str, /) -> Counter[str]:
+    counts: Counter[str] = Counter()
     for each in used.split(","):
         effect_id, _, times = each.rpartition(":")
         if not (effect_id and times.isdecimal()):
-            return {}
+            return Counter()
         counts[effect_id] = int(times)
     return counts
 
@@ -26,7 +26,6 @@ def counted(
     if chosen in ("none", PEDAL, voice.effect):
         return voice, ()
     counts = _counts(voice.used)
-    counts[chosen] = counts.get(chosen, 0) + 1
-    by_use = sorted(counts.items(), key=itemgetter(1), reverse=True)
-    used = ",".join(f"{effect_id}:{times}" for effect_id, times in by_use)
+    counts[chosen] += 1
+    used = ",".join(f"{effect_id}:{times}" for effect_id, times in counts.most_common())
     return replace(voice, used=used), (SaveSettings("voice.used", used),)

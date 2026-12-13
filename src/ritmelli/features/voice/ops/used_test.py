@@ -26,6 +26,8 @@ def test_none_the_voice_changer_and_the_effect_already_on_count_nothing() -> Non
 
 
 def test_a_count_that_does_not_read_starts_again_empty() -> None:
-    unread = [counted(VoiceState(used=used), "robo") for used in ("eco:x", ":3")]
+    unread = [
+        counted(VoiceState(used=used), "robo") for used in ("eco:2,robo:x", "eco:2,:3")
+    ]
     again = (VoiceState(used="robo:1"), (SaveSettings("voice.used", "robo:1"),))
     assert unread == [again] * 2
