@@ -27,8 +27,8 @@ MOST = Constant(
 
 @on(AudioFound)
 def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
-    if event.of.lane in ("playback.waveform.desk", "playback.waveform.phone"):
-        return draw_waveform(state, event.stream, event.of.lane)
+    if (lane := event.of.lane or "").startswith("playback.waveform."):
+        return draw_waveform(state, event.stream, lane)
     if event.of.lane == "playback.swap":
         return _swapped(state, event)
     shelf = state[LibraryState].shelf
