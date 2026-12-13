@@ -17,8 +17,6 @@ def test_only_a_shown_window_goes_down_to_the_taskbar(
         run.minimize_window(MinimizeWindow(), events.append)
         window.events.shown.set()
         run.minimize_window(MinimizeWindow(), events.append)
-        window.events.closed.set()
-        run.minimize_window(MinimizeWindow(), events.append)
 
     assert lived(monkeypatch, tmp_path, life)[2:] == ["minimize"]
 

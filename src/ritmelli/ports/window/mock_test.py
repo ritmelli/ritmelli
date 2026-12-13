@@ -30,7 +30,7 @@ def test_the_mock_keeps_each_minimize_and_answers_a_maximize_with_its_state() ->
     minimizing = MinimizeWindow()
     events: list[Event] = []
     minimize_window(minimizing, events.append)
-    maximize_window(MaximizeWindow(True), events.append)
-    maximize_window(MaximizeWindow(False), events.append)
-    assert events == [WindowResized(True), WindowResized(False)]
+    for on in (True, True, False, False, True):
+        maximize_window(MaximizeWindow(on), events.append)
+    assert events == [WindowResized(on) for on in (True, True, False, False, True)]
     assert minimizes[-1] is minimizing
