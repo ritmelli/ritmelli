@@ -2,7 +2,7 @@
 #mix > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; }
 #mix label { min-width: 0; font-weight: 600; font-size: .875rem; line-height: 1.2; overflow-wrap: break-word; }
 #mix small { margin-left: 6px; font-weight: 400; font-size: .8125rem; color: var(--ivory-2); }
-#mix output { font-variant-numeric: tabular-nums; font-size: .875rem; }
+#mix output { font-size: .875rem; }
 #mix p { font-size: .8125rem; color: var(--ivory-2); }
 
 #mix input {
@@ -73,8 +73,8 @@
   position: absolute; top: 6px; left: 28px; right: 28px; height: 14px; display: flex; align-items: center; gap: 8px;
   font-size: .625rem; line-height: 1; white-space: nowrap; color: var(--ink-2);
 }
-#mix:not(.desk *) > .brand b { font-weight: 850; font-stretch: 125%; letter-spacing: .18em; color: var(--ink); }
-#mix:not(.desk *) > .brand span { font-weight: 600; font-stretch: 88%; letter-spacing: .12em; font-size: .92em; }
+#mix:not(.desk *) > .brand b { font-weight: 850; letter-spacing: .18em; color: var(--ink); }
+#mix:not(.desk *) > .brand span { font-weight: 600; letter-spacing: .12em; font-size: .92em; }
 #mix:not(.desk *) > .brand::after {
   content: ""; flex: 1; height: 1px; margin-left: 4px;
   background: color-mix(in srgb, var(--ink) 28%, transparent); box-shadow: 0 1px 0 rgba(255, 255, 255, .5);
@@ -189,7 +189,7 @@
 #mix .automatic[data-lit] .lamp { background: #84EC56; box-shadow: 0 0 6px #84EC56; }
 #mix .automatic[data-blinking] .lamp { animation: mix-blink 1.1s steps(1) infinite; }
 @keyframes mix-blink { 50% { opacity: .2; } }
-#mix .countdown { margin-left: auto; font-variant-numeric: tabular-nums; }
+#mix .countdown { margin-left: auto; }
 
 /* The pixel art of ui/src/pixel/sheets/mix.js, once piece.js laid its canvas in the piece on the receiver of the desk.
    The faders stand upright side by side, as on the mixer of v0.7.0, between the meters and the crossfader. The canvas
