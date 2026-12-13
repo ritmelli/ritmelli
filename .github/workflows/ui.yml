@@ -25,12 +25,14 @@ jobs:
           version: "0.12.15"
           enable-cache: false
       - run: uv sync --locked
-      - name: The desk and the phone at three sizes
+      - name: The desk at the sizes of the pc window, and the phone at its own
         run: |
           mkdir shots
           failed=0
-          for size in 1366x768 1920x1080 390x844; do
+          for size in 1366x768 1920x1080 999x540 720x540; do
             uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
+          done
+          for size in 1366x768 1920x1080 390x844; do
             uv run python tools/shot.py --seed ui/shots/phone.json --role phone --size "$size" --out "shots/phone-$size.png" || failed=1
           done
           exit "$failed"
