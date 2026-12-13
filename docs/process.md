@@ -122,7 +122,7 @@ An account that cannot write to the repository records no finding: the round lin
 | Step | Model | Provider |
 |---|---|---|
 | Map, plan, refuters and fix (`stage-plan`) | Opus, or the model the `model` argument names | Anthropic |
-| The council | Opus (`claude-opus-5-5`), GPT Sol (`gpt-6.2-sol`) and Gemini (`gemini-4-neon`), at high effort | Anthropic, OpenAI and Google, each through its provider in T3 Code (Claude, Codex, Antigravity) |
+| The council | Opus (`claude-opus-5-5`), GPT Astra (`gpt-6.3-astra`) and Gemini (`gemini-4-neon`), at high effort | Anthropic, OpenAI and Google, each through its provider in T3 Code (Claude, Codex, Antigravity) |
 | The pass after the council | Opus, at xhigh effort | Anthropic |
 | Author, reviewers and verifier (`pr`, `pr-round`, `pr-proof`, `pr-fix`) | Opus, or the model the `model` argument names | Anthropic |
 | The gate of `final-review` | the model of the session, at medium effort | Anthropic |

@@ -35,7 +35,7 @@ From inside T3 Code, with its three providers set up. There is no other way: no 
 
 1. Check the three with `orchestrator_capabilities`. One of them missing: stop and say which. Never swap a member.
 2. Send one request, the same to the three, each by a new `delegate_task` with `role: "review"` and high effort, in
-   parallel: Claude Opus (`claude-opus-5-5`), GPT Sol (`gpt-6.2-sol`, in Codex) and Gemini (`gemini-4-neon`, in
+   parallel: Claude Opus (`claude-opus-5-5`), GPT Astra (`gpt-6.3-astra`, in Codex) and Gemini (`gemini-4-neon`, in
    Antigravity). The request, in this order:
    - "Review only. Do not edit a file, commit, push, comment on GitHub, run the app or start a subagent."
    - What is reviewed, and where.
