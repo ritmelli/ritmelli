@@ -5,7 +5,7 @@ const DRAWINGS = {
 
 /**
  * The markup of a line drawing of the icon set, by its name, with the stroke of the approved prototype in the color of
- * the text around it. Its size is the CSS of the piece that shows it.
+ * the text around it. Its size is the CSS of the piece or the layout that shows it.
  * @param {keyof typeof DRAWINGS} name
  */
 export function icon(name) {
