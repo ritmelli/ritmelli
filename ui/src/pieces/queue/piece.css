@@ -7,8 +7,8 @@
 }
 #queue .count { font-size: .8125rem; font-weight: 700; color: var(--ivory-2); white-space: nowrap; }
 #queue .count:not(:empty)::before { content: "· "; }
-/* Under 900 px on the desk, the empty line (and the plain list when case.js is not bound) sits on the wall of the
-   house (ui/src/layouts/desk.css), in the cream that v0.7.0 gave the small texts on its wall. */
+/* Under 900 px on the desk, the empty line (and the plain list when case.js is not bound) sits on the ambient
+   (ui/src/pieces/ambient/), in the cream that v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
   .desk #queue :is(.count, .clear, .empty, li:not(.similar) .about) { color: var(--cream); }
 }

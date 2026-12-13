@@ -20,6 +20,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - automático = autoplay (while it is on, similar tracks sit at the end of the queue: those of the last YouTube video a person chose, until none of them is left to add, then those of the last similar track that started playing, and so on)
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bloco = block (480 frames at 48 kHz, 10 ms)
+- brilho de fundo = ambient (the cover of the track on the deck, blurred and dimmed behind the whole page)
 - caixa de entrada = inbox
 - cartão de prova = proof card (the verifier's report under `## Proof`, ending with the Verdict line)
 - casca = shell (a command of the catalog with no `apply` yet)
@@ -67,6 +68,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - geração = generation (the number of each load of a deck: a block of an older one never plays)
 - golpe final = last hit (the last strong beat of the outgoing track, where the next one's first beat falls)
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
+- grafite = graphite (the dark background of the page with no cover behind it)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
@@ -92,7 +94,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
-- peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, piece.css and texts.toml)
+- peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)
 - pedal de efeito = stompbox (the button and the drawing of one voice effect on the effect board)
 - pedal de troca de voz = voice changer pedal (the stompbox of the effect `voice-changer`, with its voices and its display; `pedal` in the voice slice)
 - pedaleira = effect board (the piece `effects`, with the stompboxes of the voice effects)
@@ -131,6 +133,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - sobreposição = overlap (the time both tracks sound, inside the splice)
 - som rápido = quick sound (a short record of the shelf that plays on top of the music)
 - sorteio = draw (a value taken at random: a code or a key by the `Draw` effect of `ports/secret/`, or a place in the queue from its seed)
+- teto de luz = light ceiling (the lower brightness the ambient takes from a light cover, so white text reads over it)
 - thread do som = sound thread (the one thread that mixes and writes the ring)
 - tique = pump (the thread that brings the events of the sound thread to the keeper 15 times a second)
 - token = token (the number that ties a message of the sound to its effect)
