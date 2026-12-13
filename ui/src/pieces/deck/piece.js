@@ -125,8 +125,6 @@ export function mount(root, { send, mirror, t }) {
     tick();
   }
 
-  }
-
   /** The side of the deck on the two-deck desk, as the visor reads it: B while the next deck is on the left, else A. */
   function readSide() {
     part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
