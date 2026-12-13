@@ -6,6 +6,7 @@ import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
+import { onEscape } from "../pieces/overlay.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { encase } from "../pieces/queue/case.js";
 import { mount as queue } from "../pieces/queue/piece.js";
@@ -255,12 +256,7 @@ export function mount(root, tools) {
     show(true);
   }
   open.addEventListener("click", raise);
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !stage.hasAttribute("data-open")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    shut();
-  }, true);
+  onEscape("stage", () => stage.hasAttribute("data-open"), shut);
   close.addEventListener("click", shut);
   const land = lifted(strip, stage, head, raise, syncHalo);
   pulled(stage, shut, land, syncHalo);

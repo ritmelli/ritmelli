@@ -1,6 +1,7 @@
 import { notice, noticeDone } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { cover } from "../cover.js";
+import { openModal } from "../overlay.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
@@ -212,7 +213,7 @@ export function mount(root, { send, mirror, t }) {
   });
   clear.addEventListener("click", () => {
     asked.returnValue = "";
-    asked.showModal();
+    openModal(asked, clear);
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));

@@ -2,6 +2,7 @@ import { notice } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
+import { covered } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { paintSave, pressSave, saveButton, showsSave, videoOf, videoOn } from "../save/button.js";
 import { bpmText, speedText, tempoOf } from "../tempo.js";
@@ -18,7 +19,6 @@ const MARQUEE_PAUSE_S = 2;
 const KEY_STEPS_S = new Map([["ArrowRight", 5], ["ArrowUp", 5], ["ArrowLeft", -5], ["ArrowDown", -5], ["PageUp", 30], ["PageDown", -30]]);
 const END_KEY_S = 3;
 const KEY_ROOM_S = 0.5;
-const UNTYPED = ["range", "checkbox", "radio", "button", "submit"];
 const ACTIONS = {
   idle: "deck.play", loading: "deck.pause", playing: "deck.pause", paused: "deck.resume", ended: "deck.play_again",
 };
@@ -45,15 +45,6 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-
-/** @param {EventTarget | null} target */
-export function elsewhere(target) {
-  if (document.querySelector("dialog[open], :popover-open")) return true;
-  if (!(target instanceof Element)) return false;
-  if (target.closest("textarea, select, [contenteditable='true']")) return true;
-  const field = target.closest("input");
-  return field !== null && !UNTYPED.includes(field.type);
-}
 
 /**
  * @param {Reply} reply
@@ -235,17 +226,17 @@ export function mount(root, { send, mirror, t }) {
     }, SETTLE_MS);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || elsewhere(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || covered(event.target)) return;
     if (event.code === "Space") {
       event.preventDefault();
       if (!event.repeat) toggle();
-    } else if (event.key === "Escape" && mirror.state.playback?.track && !document.querySelector("#offline:not([hidden])")) {
+    } else if (event.key === "Escape" && mirror.state.playback?.track) {
       event.preventDefault();
       send("stop", {}).then(told);
     }
   });
   document.addEventListener("keyup", (event) => {
-    if (event.code === "Space" && !elsewhere(event.target)) event.preventDefault();
+    if (event.code === "Space" && !covered(event.target)) event.preventDefault();
   });
   new ResizeObserver(() => requestAnimationFrame(measure)).observe(heading);
   reducedMotion.addEventListener("change", measure);

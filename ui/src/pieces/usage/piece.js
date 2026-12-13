@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
+import { openModal } from "../overlay.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -44,7 +45,7 @@ export function mount(root, { send, mirror, t }) {
     const older = choice === "on" && Number(version) < TEXT_VERSION;
     if (asked || mirror.rev < 0 || !mirror.online || (choice && !older) || document.querySelector("dialog[open]")) return;
     asked = true;
-    dialog.showModal();
+    openModal(dialog, null);
     if (older) yes.focus();
   }
 
