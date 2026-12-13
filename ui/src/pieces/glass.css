@@ -39,10 +39,10 @@
 }
 
 /* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
-   the panel leave them to the layer. */
+   the panel leave them to the layer. The panel isolates the layer, so it paints over what lies behind the panel. */
 @media (prefers-reduced-transparency: no-preference) {
   html[data-refraction] .glass-floating {
-    border-color: transparent; background: none; box-shadow: none; backdrop-filter: none;
+    border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; isolation: isolate;
   }
 }
 @media (prefers-reduced-transparency: reduce) {

@@ -63,7 +63,8 @@ function displacementMap(w, h, r, bezel) {
 }
 
 /**
- * Gives the glass its refraction, with the optics of its tier. The layer is a span.refraction that glass.css places.
+ * Gives the glass its refraction, with the optics of its tier. The layer is a span.refraction that glass.css places
+ * over the whole glass, so the glass must be positioned.
  * @param {HTMLElement} surface
  * @param {keyof typeof KINDS} kind
  */
@@ -72,7 +73,7 @@ export function refract(surface, kind) {
   const { blur, light, k1, k4, scale, bezel } = KINDS[kind];
   const id = `refraction-${++made}`;
   document.documentElement.dataset.refraction = "";
-  if (!filters.isConnected) document.body.append(filters);
+  document.body.append(filters);
   const gains = ["R", "G", "B"].map((c) => `<feFunc${c} type="table" tableValues="${light}"/>`).join("");
   filters.insertAdjacentHTML(
     "beforeend",
@@ -101,5 +102,5 @@ export function refract(surface, kind) {
       node.setAttribute("height", String(h));
     }
     map.setAttribute("href", displacementMap(w, h, radius, bezel));
-  }).observe(surface);
+  }).observe(surface, { box: "border-box" });
 }
