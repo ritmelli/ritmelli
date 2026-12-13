@@ -20,6 +20,7 @@ class PairingState:
     burned: bool = False
     home_url: str | None = None
     misses: int = 0
+    online: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
