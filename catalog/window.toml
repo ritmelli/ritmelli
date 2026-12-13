@@ -4,9 +4,18 @@ roles = ["pc"]
 [command.focus_window]
 roles = ["pc"]
 
+[command.maximize_window]
+roles = ["pc"]
+args.on = {type = "bool"}
+
+[command.minimize_window]
+roles = ["pc"]
+
 [command.shutdown]
 roles = ["pc"]
 
 [slice]
 welcome_seen = {type = "bool", default = "False"}
 closing = {type = "bool", default = "False"}
+chromeless = {type = "bool", default = "False"}
+maximized = {type = "bool", default = "False"}
