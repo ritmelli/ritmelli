@@ -5,6 +5,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - abaixar = duck (lowering the music the game hears for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
+- alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
 - alimentador = feeder (the thread of one deck that reads the decoder and puts blocks in the deck)
 - alvo = target (the hash of the microphone the filter acts on; 0 is none)
 - análise = analysis (the --analyze child: the loudness of a whole record file and the tempo of its start and end, one record per process, below normal priority)
@@ -21,6 +22,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bloco = block (480 frames at 48 kHz, 10 ms)
 - caixa de entrada = inbox
+- camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page; while one is open, the keys of the page wait)
 - cartão de prova = proof card (the verifier's report under `## Proof`, ending with the Verdict line)
 - casca = shell (a command of the catalog with no `apply` yet)
 - catálogo = catalog (the frozen names of commands and fields, in `catalog/`)
@@ -69,6 +71,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
+- ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
@@ -116,6 +119,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
 - reação = reaction
+- realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
 - registro M1 = M1 log (one line per dry-out, with its lap, state and level)
 - reprodução = playback (the feature that holds the deck, its track and its anchor)
@@ -145,5 +149,6 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - vaga = slot (one effect place in the FxProperties of a microphone)
 - verificador = verifier (an agent that wrote no commit of the PR and runs its proof card)
 - versão nova = new version (a version the update task found, before it is installed)
+- véu = veil (the dark layer behind an open dialog)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz pelo app = voice by app (a voice effect the filter does not run, that the app runs through `voz.dll` and sends to the game in place of the raw voice)
