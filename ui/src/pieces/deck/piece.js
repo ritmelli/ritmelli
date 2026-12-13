@@ -2,21 +2,17 @@ import { notice } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
-import { pressUnderFinger } from "../press.js";
 import { paintSave, pressSave, saveButton, showsSave, videoOf, videoOn } from "../save/button.js";
 import { bpmText, speedText, tempoOf } from "../tempo.js";
 import { clock, position, since, speedAt } from "./air.js";
+import { marquee } from "./marquee.js";
 import { seekBar } from "./seek.js";
+import { transport } from "./transport.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
-const MARQUEE_PX_S = 36;
-const MARQUEE_PAUSE_S = 2;
 const UNTYPED = ["range", "checkbox", "radio", "button", "submit"];
-const ACTIONS = {
-  idle: "deck.play", loading: "deck.pause", playing: "deck.pause", paused: "deck.resume", ended: "deck.play_again",
-};
 const MARKUP = `<p class="status"></p>
 <h2 class="title"><span class="marquee"></span></h2>
 <p class="channel"><span></span></p>
@@ -36,7 +32,6 @@ const MARKUP = `<p class="status"></p>
 <span class="side" aria-hidden="true"></span>
 <p class="error" role="alert" hidden><span class="lamp" aria-hidden="true"></span><span></span></p>`;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
@@ -70,9 +65,8 @@ export function mount(root, { send, mirror, t }) {
   const errorText = /** @type {HTMLElement} */ (error.lastElementChild);
   const bar = /** @type {HTMLInputElement} */ (part("bar"));
   const seeking = seekBar(bar, elapsed, { send, mirror, t }, () => scale.factor);
-  const toggler = /** @type {HTMLButtonElement} */ (part("toggle"));
-  const previous = /** @type {HTMLButtonElement} */ (part("previous"));
-  const next = /** @type {HTMLButtonElement} */ (part("next"));
+  const buttons = transport(root, { send, mirror, t });
+  const write = marquee(heading, line);
   const [tempo, speedPart] = ["tempo", "speed"].map(part);
   const save = saveButton("", "");
   part("channel").append(save);
@@ -80,21 +74,6 @@ export function mount(root, { send, mirror, t }) {
   const videos = new Map();
   const bpmPart = /** @type {HTMLElement} */ (tempo.querySelector("b"));
   let named = "";
-
-  function measure() {
-    for (const running of line.getAnimations()) running.cancel();
-    const first = Object.assign(document.createElement("span"), { textContent: named });
-    line.replaceChildren(first);
-    if (reducedMotion.matches || heading.scrollWidth <= heading.clientWidth + 1) return;
-    const copy = /** @type {HTMLElement} */ (first.cloneNode(true));
-    copy.setAttribute("aria-hidden", "true");
-    line.append(copy);
-    const step = copy.offsetLeft - first.offsetLeft;
-    const total = step / MARQUEE_PX_S + MARQUEE_PAUSE_S;
-    const start = { transform: "translateX(0)" };
-    const frames = [start, { ...start, offset: MARQUEE_PAUSE_S / total }, { transform: `translateX(${-step}px)` }];
-    line.animate(frames, { duration: total * 1000, iterations: Infinity });
-  }
 
   function pace() {
     const deck = mirror.state.playback;
@@ -121,7 +100,7 @@ export function mount(root, { send, mirror, t }) {
     if (title !== named) {
       named = title;
       heading.title = deck?.track ? title : "";
-      measure();
+      write(title);
     }
     const hint = mirror.state.library?.shelf.length ? "deck.hint" : "deck.hint_empty";
     const channel = /** @type {Element} */ (part("channel").firstElementChild);
@@ -130,15 +109,7 @@ export function mount(root, { send, mirror, t }) {
     bar.max = String(length);
     bar.disabled = !length;
     part("length").textContent = clock(length);
-    const quick = Boolean(deck?.on_top.length);
-    root.toggleAttribute("data-pausing", quick || status === "playing" || status === "loading");
-    toggler.title = t("deck.with_space", { action: t(quick ? "deck.pause" : ACTIONS[status]) });
-    next.disabled = !mirror.state.queue?.items.length;
-    const empty = !deck?.track && !mirror.state.queue?.history.length;
-    previous.disabled = empty;
-    toggler.disabled = empty && !quick;
-    part("shuffle").setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
-    part("repeat").setAttribute("aria-pressed", String(Boolean(deck?.repeat)));
+    buttons.draw();
     const ref = deck?.track?.ref ?? "";
     const onTrack = deck?.track?.video ?? "";
     const found = videoOn(mirror.state, ref, onTrack);
@@ -154,8 +125,6 @@ export function mount(root, { send, mirror, t }) {
     tick();
   }
 
-  function toggle() {
-    send(mirror.state.playback?.on_top.length ? "pause" : "toggle", {}).then(told);
   }
 
   /** The side of the deck on the two-deck desk, as the visor reads it: B while the next deck is on the left, else A. */
@@ -163,22 +132,15 @@ export function mount(root, { send, mirror, t }) {
     part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
   }
 
-  for (const name of ["previous", "next", "shuffle", "repeat"]) part(name).title = t(`deck.${name}`);
   part("unit").textContent = t("deck.bpm");
   tempo.hidden = !root.closest(".desk");
   bar.setAttribute("aria-label", t("deck.position"));
-  previous.addEventListener("click", () => send("previous", {}).then(told));
-  next.addEventListener("click", () => send("skip", {}).then(told));
-  part("shuffle").addEventListener("click", () => send("shuffle", { on: !mirror.state.queue?.shuffle }).then(told));
-  part("repeat").addEventListener("click", () => send("repeat", { on: !mirror.state.playback?.repeat }).then(told));
-  toggler.addEventListener("click", toggle);
-  pressUnderFinger(part("buttons"), "button");
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || elsewhere(event.target)) return;
     if (event.code === "Space") {
       event.preventDefault();
-      if (!event.repeat) toggle();
+      if (!event.repeat) buttons.toggle();
     } else if (event.key === "Escape" && mirror.state.playback?.track && !document.querySelector("#offline:not([hidden])")) {
       event.preventDefault();
       send("stop", {}).then(told);
@@ -187,9 +149,6 @@ export function mount(root, { send, mirror, t }) {
   document.addEventListener("keyup", (event) => {
     if (event.code === "Space" && !elsewhere(event.target)) event.preventDefault();
   });
-  new ResizeObserver(() => requestAnimationFrame(measure)).observe(heading);
-  reducedMotion.addEventListener("change", measure);
-  document.fonts.ready.then(measure);
   new MutationObserver(readSide).observe(document, { subtree: true, attributeFilter: ["data-left"] });
   readSide();
   mirror.subscribe(draw);

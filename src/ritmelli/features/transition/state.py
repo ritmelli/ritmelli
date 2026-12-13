@@ -3,7 +3,7 @@ from typing import Literal
 
 from ritmelli.audio.effects import Plan
 from ritmelli.features.queue.state import Entry
-from ritmelli.kernel import Event, slice_
+from ritmelli.kernel import Event, Role, shown, slice_
 
 
 @dataclass(frozen=True)
@@ -15,12 +15,12 @@ class Armed:
 @slice_
 @dataclass(frozen=True)
 class TransitionState:
-    coming: Plan | None = None
-    done: Plan | None = None
+    coming: Plan | None = shown(None, to={Role.PHONE})
+    done: Plan | None = shown(None, to={Role.PHONE})
     stage: Literal[
         "idle", "waiting", "due", "finding", "planning", "armed", "overlap"
-    ] = "idle"
-    qid: str | None = None
+    ] = shown("idle", to={Role.PHONE})
+    qid: str | None = shown(None, to={Role.PHONE})
     armed: Armed | None = None
 
 
