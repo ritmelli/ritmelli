@@ -7,6 +7,7 @@ roles = ["pc", "phone"]
 args.id = {type = "str"}
 args.title = {type = "str | None", default = "None"}
 args.quick = {type = "bool | None", default = "None"}
+args.short_title = {type = "str | None", default = "None"}
 
 [command.save]
 roles = ["pc", "phone"]
@@ -61,6 +62,7 @@ album_artist = {type = "str | None", default = "None"}
 video_thumb = {type = "str | None", default = "None"}
 cover_looked_up = {type = "bool", default = "False"}
 tempo = {type = "Tempo | None", default = "None"}
+short_title = {type = "str | None", default = "None"}
 
 [type.Tempo]
 start = {type = "float | None"}
