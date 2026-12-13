@@ -2,7 +2,7 @@
 
 One English name per concept. The Portuguese term is on the left. Use the English name in code and docs.
 
-- aba = tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
+- aba = compact tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
 - abaixar = duck (lowering the music the game hears for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
@@ -73,7 +73,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - herói = hero (the big block at the top of the left column of the desk: the cover, the title and the time of the track on air)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
-- janela compacta = compact window (the desk below 1000 px wide: one column with tabs)
+- janela compacta = compact window (the desk below 1000 px wide: one column with compact tabs)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
 - lote = batch (3,840 frames at 48 kHz, 80 ms: what the converter turns at a time; eight blocks)
