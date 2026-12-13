@@ -6,18 +6,13 @@ import { pressUnderFinger } from "../press.js";
 import { paintSave, pressSave, saveButton, showsSave, videoOf, videoOn } from "../save/button.js";
 import { bpmText, speedText, tempoOf } from "../tempo.js";
 import { clock, position, since, speedAt } from "./air.js";
+import { seekBar } from "./seek.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
-const SETTLE_MS = 350;
-const THUMB_PX = 16;
-const FINGER_PX = 24;
 const MARQUEE_PX_S = 36;
 const MARQUEE_PAUSE_S = 2;
-const KEY_STEPS_S = new Map([["ArrowRight", 5], ["ArrowUp", 5], ["ArrowLeft", -5], ["ArrowDown", -5], ["PageUp", 30], ["PageDown", -30]]);
-const END_KEY_S = 3;
-const KEY_ROOM_S = 0.5;
 const UNTYPED = ["range", "checkbox", "radio", "button", "submit"];
 const ACTIONS = {
   idle: "deck.play", loading: "deck.pause", playing: "deck.pause", paused: "deck.resume", ended: "deck.play_again",
@@ -74,6 +69,7 @@ export function mount(root, { send, mirror, t }) {
   const [heading, line, elapsed, error] = ["title", "marquee", "elapsed", "error"].map(part);
   const errorText = /** @type {HTMLElement} */ (error.lastElementChild);
   const bar = /** @type {HTMLInputElement} */ (part("bar"));
+  const seeking = seekBar(bar, elapsed, { send, mirror, t }, () => scale.factor);
   const toggler = /** @type {HTMLButtonElement} */ (part("toggle"));
   const previous = /** @type {HTMLButtonElement} */ (part("previous"));
   const next = /** @type {HTMLButtonElement} */ (part("next"));
@@ -84,10 +80,6 @@ export function mount(root, { send, mirror, t }) {
   const videos = new Map();
   const bpmPart = /** @type {HTMLElement} */ (tempo.querySelector("b"));
   let named = "";
-  let seen = "";
-  let settle = 0;
-  let grabbed = true;
-  let dragging = false;
 
   function measure() {
     for (const running of line.getAnimations()) running.cancel();
@@ -114,31 +106,14 @@ export function mount(root, { send, mirror, t }) {
     if (speedPart.textContent !== speed) speedPart.textContent = speed;
   }
 
-  function share() {
-    return Number(bar.max) ? bar.valueAsNumber / Number(bar.max) : 0;
-  }
-
-  function fill() {
-    bar.style.setProperty("--f", share().toFixed(4));
-    const spoken = t("deck.time_of", { elapsed: clock(bar.valueAsNumber), length: clock(Number(bar.max)) });
-    if (bar.getAttribute("aria-valuetext") !== spoken) bar.setAttribute("aria-valuetext", spoken);
-  }
-
   function tick() {
     if (!tempo.hidden) pace();
-    if (dragging) return;
-    const seconds = position(mirror);
-    const text = clock(seconds);
-    if (elapsed.textContent !== text) elapsed.textContent = text;
-    if (bar.valueAsNumber !== seconds) bar.value = String(seconds);
-    fill();
+    seeking.tick();
   }
 
   function draw() {
     const deck = mirror.state.playback;
     const status = deck?.status ?? "idle";
-    const key = JSON.stringify([deck?.track?.ref, status, deck?.starting, deck?.anchor]);
-    if (key !== seen) [seen, dragging] = [key, false];
     const shown = deck?.error && status !== "playing" ? "error" : status;
     root.dataset.status = shown;
     part("status").textContent = t(`deck.status.${shown}`);
@@ -183,13 +158,6 @@ export function mount(root, { send, mirror, t }) {
     send(mirror.state.playback?.on_top.length ? "pause" : "toggle", {}).then(told);
   }
 
-  /** @param {number} x */
-  function near(x) {
-    const box = bar.getBoundingClientRect();
-    const thumb = (parseFloat(getComputedStyle(bar).getPropertyValue("--thumb-width")) || THUMB_PX) * scale.factor;
-    return Math.abs(x - box.left - thumb / 2 - share() * (box.width - thumb)) <= FINGER_PX;
-  }
-
   /** The side of the deck on the two-deck desk, as the visor reads it: B while the next deck is on the left, else A. */
   function readSide() {
     part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
@@ -206,34 +174,6 @@ export function mount(root, { send, mirror, t }) {
   toggler.addEventListener("click", toggle);
   pressUnderFinger(part("buttons"), "button");
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
-  bar.addEventListener("pointerdown", (event) => {
-    grabbed = event.pointerType !== "touch" || near(event.clientX);
-  });
-  bar.addEventListener("keydown", (event) => {
-    grabbed = true;
-    const step = KEY_STEPS_S.get(event.key);
-    const length = Number(bar.max);
-    const seconds = event.key === "End" ? length - END_KEY_S : step === undefined ? null : bar.valueAsNumber + step;
-    if (seconds === null || event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    bar.value = String(Math.min(seconds, length - KEY_ROOM_S));
-    for (const type of ["input", "change"]) bar.dispatchEvent(new Event(type));
-  });
-  bar.addEventListener("input", () => {
-    clearTimeout(settle);
-    dragging = grabbed;
-    if (grabbed) {
-      elapsed.textContent = clock(bar.valueAsNumber);
-      fill();
-    } else tick();
-  });
-  bar.addEventListener("change", () => {
-    if (!grabbed) return;
-    send("seek", { seconds: bar.valueAsNumber }).then(told);
-    settle = setTimeout(() => {
-      dragging = false;
-    }, SETTLE_MS);
-  });
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || elsewhere(event.target)) return;
     if (event.code === "Space") {
