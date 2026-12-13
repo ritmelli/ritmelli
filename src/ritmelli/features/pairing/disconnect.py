@@ -22,6 +22,8 @@ class Disconnect(Command):
         kept = tuple(phone for phone in pairing.phones if phone.id != self.id)
         if kept == pairing.phones:
             return Outcome(state, rejected=Rejected("pairing.already_disconnected"))
+        online = tuple(each for each in pairing.online if each != self.id)
         return Outcome(
-            state.put(replace(pairing, phones=kept)), effects=(SavePhones(kept),)
+            state.put(replace(pairing, phones=kept, online=online)),
+            effects=(SavePhones(kept),),
         )

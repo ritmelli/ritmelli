@@ -6,7 +6,7 @@ from aiohttp.test_utils import make_mocked_request
 
 from ritmelli.features.pairing.disconnect import Disconnect
 from ritmelli.features.pairing.ops.hashed import hashed
-from ritmelli.features.pairing.state import PairingState, Phone, PhoneSeen
+from ritmelli.features.pairing.state import PairingState, Phone, PhoneOnline, PhoneSeen
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.contract import contract
@@ -14,10 +14,10 @@ from ritmelli.kernel.effect import executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.transports import phone
-from ritmelli.transports.events_test import EVENTS, heard
+from ritmelli.transports.events_test import EVENTS, heard, leaving
 from ritmelli.transports.http_local import COOKIE, PHONE
 from ritmelli.transports.http_local_test import Client, served
-from ritmelli.transports.phone import by_address, by_cookie
+from ritmelli.transports.phone import by_address, by_cookie, online
 
 TWO = (Phone("p1", "", "", "", hashed("one")), Phone("p2", "", "", "", hashed("two")))
 
@@ -104,3 +104,37 @@ def test_the_events_of_a_disconnected_phone_say_so_and_end_and_another_phones_go
     said = served((keeper, contract(registry)), by_cookie(keeper), talk)
     assert said[:2] == [("disconnected", {}), b""]
     assert said[2] == ("state", {"rev": 1, "state": {"pairing": {}}})
+
+
+def test_a_phone_is_online_from_its_first_open_events_to_the_last_one_it_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry = Registry({}, (PairingState,), {})
+    keeper = Keeper(registry, {}, State().put(PairingState(phones=TWO)))
+    posted: list[object] = []
+    monkeypatch.setattr(keeper, "post", posted.append)
+
+    async def talk(client: Client) -> list[list[object]]:
+        left = leaving(keeper, monkeypatch)
+        said: list[list[object]] = []
+
+        def mark() -> None:
+            said.append([each for each in posted if isinstance(each, PhoneOnline)])
+
+        url = client.make_url(EVENTS)
+        async with ClientSession(cookie_jar=DummyCookieJar()) as tabs:
+            stranger = await tabs.get(url)
+            first = await tabs.get(url, headers=keyed("one"))
+            mark()
+            second = await tabs.get(url, headers=keyed("one"))
+            mark()
+            for each in (first, second, stranger):
+                each.close()
+                await left.get()
+                mark()
+        return said
+
+    up, down = PhoneOnline("p1", True), PhoneOnline("p1", False)
+    given = (keeper, contract(registry))
+    talked = served(given, by_cookie(keeper), talk, online(keeper))
+    assert talked == [[up], [up], [up], [up, down], [up, down]]
