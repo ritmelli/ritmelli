@@ -1,7 +1,6 @@
 import http.server
 import ssl
 import threading
-import time
 import urllib.error
 import urllib.request
 from typing import NoReturn
@@ -17,10 +16,6 @@ class Answering(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/drop":
             self.wfile.write(b"HTTP/1.1 2")
-        elif self.path == "/slow":
-            for byte in b"HTTP/1.1 204 No Content\r\n\r\n":
-                time.sleep(0.1)
-                self.wfile.write(bytes([byte]))
         else:
             self.send_response(204 if self.path == "/ok" else 403)
             self.end_headers()
@@ -44,7 +39,7 @@ def test_an_answer_gives_its_status_and_an_error_status_is_an_answer_too() -> No
         assert events == [Got(sent, status)]
 
 
-def test_a_reply_cut_halfway_fails_with_what_the_server_sent() -> None:
+def test_a_reply_cut_in_its_status_line_fails_with_what_the_server_sent() -> None:
     sent, events = answers(f"{BASE}/drop")
     assert events == [GetFailed(sent, "HTTP/1.1 2")]
 
@@ -52,10 +47,19 @@ def test_a_reply_cut_halfway_fails_with_what_the_server_sent() -> None:
 def test_an_answer_still_coming_when_the_get_timeout_passes_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    held = threading.Event()
+
+    def still_coming(url: str, *, timeout: float, context: ssl.SSLContext) -> NoReturn:
+        held.wait(5)
+        raise TimeoutError
+
     monkeypatch.setattr(run, "GET_TIMEOUT", 0.2)
-    sent, events = answers(f"{BASE}/slow")
-    [failed] = events
-    assert isinstance(failed, GetFailed) and failed.of is sent
+    monkeypatch.setattr(urllib.request, "urlopen", still_coming)
+    try:
+        sent, events = answers("https://example.com/")
+    finally:
+        held.set()
+    assert events == [GetFailed(sent, "no answer in 0.2 s")]
 
 
 def test_a_get_asks_on_a_daemon_thread_with_tls_roots_and_3_s_and_a_refusal_fails(
