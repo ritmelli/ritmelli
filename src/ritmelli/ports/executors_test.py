@@ -25,6 +25,8 @@ RAIL_OF = {
     win_volume.SetMicVolume: "devices",
     window.RaiseWindow: "general",
     window.CloseWindow: "general",
+    window.MinimizeWindow: "general",
+    window.MaximizeWindow: "general",
 }
 FEATURE_OF = {
     analysis.TrackAnalyzed: None,
@@ -47,6 +49,7 @@ FEATURE_OF = {
     win_volume.MicVolumeRead: "voice",
     window.WindowRaised: None,
     window.WindowMissing: None,
+    window.WindowResized: "window",
 }
 
 
