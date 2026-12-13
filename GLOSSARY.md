@@ -21,6 +21,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - automático = autoplay (while it is on, similar tracks sit at the end of the queue: those of the last YouTube video a person chose, until none of them is left to add, then those of the last similar track that started playing, and so on)
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bloco = block (480 frames at 48 kHz, 10 ms)
+- botões da janela = window controls (the minimize, maximize and close buttons that the page draws at the top right of the app window when the window has no Windows title bar)
 - caixa de entrada = inbox
 - camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page, or a panel drawn over it, such as the open search results; while a dialog or a menu is open, the keys of the page wait)
 - cartão de prova = proof card (the verifier's report under `## Proof`, ending with the Verdict line)
@@ -52,6 +53,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - evento = event
 - executor = executor
 - faixa de álbum = album track (the YouTube Music track that is the same song as a video, with its square cover)
+- faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
 - fatia = slice
 - ficha = kind (a kind of change, in kinds.toml)
 - filho = child (the same exe in a process of its own, running the code of one source in `--source` or the voice changer in `--voice-changer`, so the app never imports it)
@@ -72,6 +74,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound)
+- ícone do app = app icon (the night-blue square with the white R: the icon of the exe, of the setup, of the browser tab and of the phone's home screen)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
@@ -131,6 +134,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - roteiro de prova = proof script
 - seca = dry-out
 - seguir o volume = loudness match (the gain that brings the loudness of a converted batch to that of the one who speaks, with a ceiling of -1 dBFS)
+- sem barra = chromeless (the app window with no Windows title bar: the page reaches the top edge and draws the window controls; the window keeps the borders, the shadow and the snap of Windows)
 - semente = seed (the slices an app in --mock starts with: the `[seed.<subject>]` of a proof script, passed as `--seed`; in the queue state, also the number its shuffle draws from, with no effect)
 - sobreposição = overlap (the time both tracks sound, inside the splice)
 - som rápido = quick sound (a short record of the shelf that plays on top of the music)
