@@ -2,6 +2,7 @@ import { notice, noticeDone } from "../notice.js";
 import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
+import { icon } from "../pieces/icons.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as nextDeck } from "../pieces/next_deck/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
@@ -34,9 +35,6 @@ const AREAS = {
   wall: ["queue", "shelf"],
 };
 const OVER = ["welcome", "usage", "offline"];
-const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/>
-<path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16" stroke-width="2.2"/></svg>`;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -140,12 +138,16 @@ function placeSearch(desk, places) {
  * @param {Tools} tools
  */
 function muteVoice(place, { send, mirror, t }) {
-  const button = Object.assign(document.createElement("button"), { type: "button", innerHTML: `${MIC}<span></span>` });
-  const label = /** @type {HTMLElement} */ (button.querySelector("span"));
+  const button = Object.assign(document.createElement("button"), { type: "button" });
+  const label = document.createElement("span");
   place.append(button);
   function draw() {
     const muted = Boolean(mirror.state.voice?.muted);
     const text = t(muted ? "top.muted" : "bar.mute");
+    if (button.getAttribute("aria-pressed") !== String(muted)) {
+      button.innerHTML = icon(muted ? "mic-off" : "mic");
+      button.append(label);
+    }
     button.setAttribute("aria-pressed", String(muted));
     button.title = t(muted ? "top.muted_click" : "bar.mute");
     if (label.textContent !== text) label.textContent = text;
