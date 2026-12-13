@@ -1,5 +1,6 @@
 import http.client
 import ssl
+import threading
 import urllib.request
 from urllib.error import HTTPError
 
@@ -35,16 +36,23 @@ def post(effect: Post, emit: Emit, /) -> None:
         emit(Posted(effect, status))
 
 
-@runs(Get, rail="general")
-def get(effect: Get, emit: Emit, /) -> None:
+def _ask(effect: Get, /) -> Got | GetFailed:
     try:
         with urllib.request.urlopen(
             effect.url, timeout=GET_TIMEOUT, context=tls()
         ) as reply:
             status: int = reply.status
     except HTTPError as answer:
-        emit(Got(effect, answer.code))
+        return Got(effect, answer.code)
     except (OSError, http.client.HTTPException) as error:
-        emit(GetFailed(effect, str(error)))
-    else:
-        emit(Got(effect, status))
+        return GetFailed(effect, str(error))
+    return Got(effect, status)
+
+
+@runs(Get, rail="general")
+def get(effect: Get, emit: Emit, /) -> None:
+    told: list[Got | GetFailed] = []
+    asking = threading.Thread(target=lambda: told.append(_ask(effect)), daemon=True)
+    asking.start()
+    asking.join(GET_TIMEOUT)
+    emit(told[0] if told else GetFailed(effect, f"no answer in {GET_TIMEOUT:g} s"))
