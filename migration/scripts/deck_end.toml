@@ -1,8 +1,0 @@
-observe = ["deck.title", "deck.status", "queue.titles", "reply.title"]
-[setup]
-deck = "r2"
-queue = ["ends", "r1"]
-expect = {"deck.title" = "Two", "deck.status" = "playing", "queue.titles" = ["Ends", "One"]}
-[[step]]
-action = "skip"
-expect = {"reply.title" = "Ends", "deck.title" = "One", "deck.status" = "playing", "queue.titles" = []}

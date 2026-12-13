@@ -101,7 +101,7 @@ The `Title` step of the Budget check enforces these rules. It runs again when th
 | `revert` | Undoes a merged PR. The title the Revert button of GitHub writes, `Revert "<title>"`, passes as it is. |
 
 The scope is the folder the PR is about: `machine`, `update`, `audio`, `features`, `kernel`, `storage`, `sources`,
-`ports` or `transports` in `src/ritmelli/`, or `installer`, `filter`, `migration`, `ui` or `tools` at the root. Use
+`ports` or `transports` in `src/ritmelli/`, or `installer`, `filter`, `ui` or `tools` at the root. Use
 `lint` for `tools/lint/`, and the name of the workflow for `ci`. Leave the scope out when the PR spans the repo.
 
 Write the description in plain words, in the imperative (`port the silent device check`). In a `fix`, say what is true

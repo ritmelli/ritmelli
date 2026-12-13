@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
-FOLDERS = ("src", "installer", "tools", "migration")
+FOLDERS = ("src", "installer", "tools")
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 SCRIPT_CALL = re.compile(r"(\w+)\.(\w+)\(|(\w+) import (\w+)")
 CALLER_NAME = re.compile(r"\b[A-Za-z_]\w*\b(?!\()")

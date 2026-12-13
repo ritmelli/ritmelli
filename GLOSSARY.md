@@ -70,7 +70,6 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
-- juiz = judge (the replay of judge scripts against v0.7.0 in --mock, in `migration/`)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
 - lote = batch (3,840 frames at 48 kHz, 80 ms: what the converter turns at a time; eight blocks)
@@ -84,7 +83,6 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - montagem do som = sound start (the function outside audio/ that joins the Windows parts to the sound and starts it)
 - motor das vozes = voice engine (the release of ritmelli-voices with the models every voice uses; each voice has a release of its own)
 - no ar = on air (the deck the music plays from now)
-- observação = observation (what a judge script compares, read on each side in its own way, such as the title on the deck)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
 - papel = role
@@ -127,7 +125,6 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rodada = round (one run of the update task)
 - rodada de revisão = review round (one pass of reviewers over a PR; `review.toml` says how many per PR)
 - roteiro de prova = proof script
-- roteiro do juiz = judge script (the steps the judge runs on both sides, each with the observations both must reach)
 - seca = dry-out
 - seguir o volume = loudness match (the gain that brings the loudness of a converted batch to that of the one who speaks, with a ceiling of -1 dBFS)
 - semente = seed (the slices an app in --mock starts with: the `[seed.<subject>]` of a proof script, passed as `--seed`; in the queue state, also the number its shuffle draws from, with no effect)
