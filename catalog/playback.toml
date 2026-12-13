@@ -37,8 +37,9 @@ roles = ["pc", "phone"]
 roles = ["pc", "phone"]
 
 [command.waveform]
-roles = ["pc"]
+roles = ["pc", "phone"]
 args.ref = {type = "str"}
+args.layout = {type = "Literal['desk', 'phone']", default = "'desk'"}
 
 [slice]
 track = {type = "Track | None", default = "None", shown = ["phone", "remote"]}

@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/window/maximize_window.py", "rule": "W505", "time": "2026-12-13T21:29:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/window/minimize_window.py", "rule": "W505", "time": "2026-12-13T21:29:00+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "52ffd4620552a4fb582f7274c42eb754d30c3c5fec1936387857b340795bfb97"
+}

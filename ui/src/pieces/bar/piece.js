@@ -1,5 +1,6 @@
 import { notice, noticeDone } from "../../notice.js";
 import { cover } from "../cover.js";
+import { icon } from "../icons.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { State } from "../../contract.js" */
@@ -16,9 +17,7 @@ const SHAPE = `<button class="open" type="button"></button>
 <button class="effect" type="button" hidden><span></span><svg viewBox="0 0 8 8" shape-rendering="crispEdges"
 aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v2h-4zM1
 5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg></button>
-<button class="mute" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/>
-<path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16" stroke-width="2.2"/></svg></button>
+<button class="mute" type="button"></button>
 <button class="play" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg></button>
 <span class="progress" aria-hidden="true"><span></span></span>`;
 
@@ -54,7 +53,7 @@ export function mount(root, { send, mirror, t }) {
   const [open, label, title, sub, mute, progress, effect, effectName] =
     [".open", ".label", ".title", ".sub", ".mute", ".progress span", ".effect", ".effect span"].map(pick);
   const play = /** @type {HTMLButtonElement} */ (pick(".play"));
-  const icon = /** @type {SVGElement} */ (play.firstElementChild);
+  const playDrawing = /** @type {SVGElement} */ (play.firstElementChild);
   let mark = "";
   let since = 0;
   let covered = "";
@@ -86,7 +85,9 @@ export function mount(root, { send, mirror, t }) {
       covered = shown;
       label.replaceChildren(...(track ? [cover(track, true)] : []));
     }
-    mute.setAttribute("aria-pressed", String(Boolean(voice?.muted)));
+    const pressed = String(Boolean(voice?.muted));
+    if (mute.getAttribute("aria-pressed") !== pressed) mute.innerHTML = icon(voice?.muted ? "mic-off" : "mic");
+    mute.setAttribute("aria-pressed", pressed);
     mute.title = t(voice?.muted ? "bar.muted_tap" : "bar.mute");
     const on = voice?.effect ?? "none";
     effectName.textContent = t(`effect.${on}.name`).replaceAll("\u00AD", "");
@@ -99,7 +100,7 @@ export function mount(root, { send, mirror, t }) {
     play.title = t(word);
     root.toggleAttribute("data-pausing", word === "bar.pause");
     root.toggleAttribute("data-turning", busy(playback));
-    icon.innerHTML = word === "bar.pause" ? PAUSE : PLAY;
+    playDrawing.innerHTML = word === "bar.pause" ? PAUSE : PLAY;
     const anchored = `${status} ${playback?.anchor?.frame} ${playback?.anchor?.seconds}`;
     if (anchored !== mark) {
       mark = anchored;

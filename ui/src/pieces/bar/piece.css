@@ -42,7 +42,6 @@
 #bar svg { width: 24px; height: 24px; }
 #bar button:disabled { opacity: .4; }
 #bar .mute[aria-pressed="true"] { color: #8E1E14; background: color-mix(in srgb, var(--signal) 22%, transparent); }
-#bar .mute[aria-pressed="false"] .slash { display: none; }
 #bar .mute:is(:active, .down) { transform: scale(.9); }
 #bar .mute:is(:active, .down)::after { content: ""; position: absolute; inset: calc(50% - 50% / .9); border-radius: 50%; }
 #bar .progress {
