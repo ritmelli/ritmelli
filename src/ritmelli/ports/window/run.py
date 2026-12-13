@@ -9,6 +9,8 @@ import webview
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.window.effects import (
     CloseWindow,
+    MaximizeWindow,
+    MinimizeWindow,
     RaiseWindow,
     WindowMissing,
     WindowRaised,
@@ -129,3 +131,18 @@ def close_window(_effect: CloseWindow, _emit: Emit, /) -> None:
     for window in windows:
         window.destroy()
     close_asked.set()
+
+
+@runs(MinimizeWindow, rail="general")
+def minimize_window(_effect: MinimizeWindow, _emit: Emit, /) -> None:
+    for window in windows:
+        window.minimize()
+
+
+@runs(MaximizeWindow, rail="general")
+def maximize_window(effect: MaximizeWindow, _emit: Emit, /) -> None:
+    for window in windows:
+        if effect.on:
+            window.maximize()
+        else:
+            window.restore()
