@@ -1,16 +1,17 @@
 /**
  * The ambient behind every page: the cover of the track on the deck, warped, blurred and dimmed, and the graphite with
- * no track, or with a cover that does not load. A light cover takes the light ceiling. A cover that loads without CORS
- * cannot be measured: it counts as dark on the pc, where the vignette keeps the text readable, and as light on the
+ * no track, or with a cover that does not load. A cover that did not load loads again when the track on the deck
+ * changes, so its host coming back brings it back. A light cover takes the light ceiling. A cover that loads without
+ * CORS cannot be measured: it counts as dark on the pc, where the vignette keeps the text readable, and as light on the
  * phone, where a dark cover stays near full light.
- * A new cover takes the place of the one before, which fades out over it. While the tracks cross, the cover coming in
- * lights up over the one going out along the crossfader, at LEAST_CROSSED at least. The one going out is the cover of
- * the track on air in the last state before a new plan of the transition, kept at each state, as two states can come
- * in one frame; with none seen, as when the page opens during the overlap, it is the cover of the last track of the
- * history.
+ * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
+ * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least; a
+ * plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one going out is the cover of the track on
+ * air in the last state before a new plan of the transition, kept at each state, as two states can come in one frame;
+ * with none seen, as when the page opens during the overlap, it is the cover of the last track of the history.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
- * section says the state in data-state, cover or graphite, data-light and data-crossing. It draws at most once a frame,
- * and never while the page is hidden.
+ * section says the state in data-state, cover or graphite, and data-crossing, and each cover layer in data-light. It
+ * draws at most once a frame, and never while the page is hidden.
  */
 
 import { mirror } from "../../mirror.js";
@@ -100,11 +101,10 @@ function paint() {
   const { playback, queue, transition } = mirror.state;
   const thumb = playback?.track?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const done = transition?.done;
+  const done = transition?.stage === "overlap" ? transition.done : null;
   const share = cover !== null && done ? crossed(done, since(done, position(mirror))) : null;
   const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
   root.dataset.state = cover === null ? "graphite" : "cover";
-  root.toggleAttribute("data-light", light(cover));
   root.toggleAttribute("data-crossing", share !== null);
   if (share !== null) {
     show(under, left ? left.thumb : (queue?.history.at(-1)?.thumb ?? null));
@@ -125,10 +125,15 @@ function paint() {
 
 function changed() {
   const { playback, transition } = mirror.state;
+  const thumb = playback?.track?.thumb ?? null;
+  if (thumb !== null && thumb !== (seen?.thumb ?? null) && tones.get(thumb)?.failed) {
+    tones.delete(thumb);
+    for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
+  }
   const now = JSON.stringify(transition?.done ?? null);
-  if (now !== plan && transition?.done) left = seen;
+  if (now !== plan) left = seen;
   plan = now;
-  seen = playback?.track ? { thumb: playback.track.thumb } : null;
+  seen = playback?.track ? { thumb } : null;
   schedule();
 }
 

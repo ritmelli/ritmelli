@@ -1,7 +1,8 @@
-/* The ambient behind every page: the graphite, and over it two layers of cover and the vignette. A cover repeats along
-   the long side of the window, warped by the filter of piece.js and dimmed by --cover-brightness, less when it is light.
-   The pc takes a lighter graphite and its own vignette. While the tracks cross, the over layer lights the cover coming
-   in over the one going out, and on the wide pc both take one brightness; under 1000 px each keeps its own. */
+/* The ambient behind every page: the graphite, and over it two layers of cover and the vignette. A cover repeats down
+   the page on the phone, across it on the pc from 1000 px wide and both ways under 1000 px, warped by the filter of
+   piece.js and dimmed by --cover-brightness, less when it is light. The pc takes a lighter graphite and its own
+   vignette. While the tracks cross, the over layer lights the cover coming in over the one going out, and on the wide
+   pc both take one brightness; under 1000 px each keeps its own. */
 #ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(circle at 26% 18%, #1a2232 0%, #0d111a 55%, #080b12 100%);

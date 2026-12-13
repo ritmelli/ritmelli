@@ -8,8 +8,9 @@ const LUMA = [0.2126, 0.7152, 0.0722];
 const samples = new Map();
 
 /**
- * The pixels of a picture drawn at 16 x 16, as RGBA, read once an address. The picture loads with CORS, so a canvas can
- * read it: null when it does not load, which is also what a server that sends no CORS header gives.
+ * The pixels of a picture drawn at 16 x 16, as RGBA, read once an address, and again after it did not load. The picture
+ * loads with CORS, so a canvas can read it: null when it does not load, which is also what a server that sends no CORS
+ * header gives.
  * @param {string} src
  */
 export function sampled(src) {
@@ -24,7 +25,10 @@ export function sampled(src) {
       pen.drawImage(picture, 0, 0, SIDE, SIDE);
       done(pen.getImageData(0, 0, SIDE, SIDE).data);
     };
-    picture.onerror = () => done(null);
+    picture.onerror = () => {
+      samples.delete(src);
+      done(null);
+    };
     picture.src = src;
   });
   samples.set(src, sample);
