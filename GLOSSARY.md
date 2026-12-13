@@ -73,7 +73,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
-- ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound)
+- ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound; not the app icon)
 - ícone do app = app icon (the night-blue square with the white R: the icon of the exe, of the setup, of the browser tab and of the phone's home screen)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
 - leitor = reader (an instance of the filter that reads the ring)
