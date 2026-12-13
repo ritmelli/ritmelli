@@ -19,13 +19,7 @@
  * at their top edge, so the wires end there, behind the felt; the receiver stands over it, where the plugs go in. A
  * plug is a body of 13 x 9 px turned by its angle from its tip: the steel, lit on the side of the light, the ring in the
  * body color of its wire, and the cap in its light shade, with the outline around.
- * On the one-deck desk, deskCables lays the pair of v0.7.0 from 900 px, with a plug at each end, under the turntable
- * and the mix. On the two-deck desk, it lays the red and white RCA pair of v0.7.0 (cabosDaMesa) in 2 px cells from the
- * bottom of the quick sounds box into two steel jacks on the right side of the mix.
  */
-
-import { CELL } from "../engine.js";
-import { DESK_HEIGHT, EPS, bspline, cableGrid, even, mixerPlug, paintedBox, rightJacks } from "./board.js";
 
 /** @typedef {[number, number]} Point */
 /** @typedef {[number, number, number]} Color */
@@ -40,13 +34,8 @@ const WIRES = {
   white: /** @type {Color[]} */ ([[255, 252, 245], [240, 234, 226], [205, 201, 188], [130, 132, 126]]),
   red: /** @type {Color[]} */ ([[250, 90, 88], [246, 50, 50], [214, 16, 18], [128, 0, 0]]),
 };
-const DESK_WIRES = {
-  red: /** @type {readonly Color[]} */ ([[246, 122, 106], [226, 66, 58], [196, 36, 32], [128, 16, 14]]),
-  white: /** @type {readonly Color[]} */ ([[255, 253, 248], [242, 237, 228], [222, 215, 203], [168, 161, 148]]),
-};
 const METAL = /** @type {Color[]} */ ([[238, 236, 230], [200, 198, 192], [140, 138, 132]]);
 const TURNTABLE_GAP = 24;
-const CASE_SHADOW = 2;
 const CANVAS = "position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated";
 const LOOP_CANVAS = `${CANVAS}; right: 14px; top: -35px; clip-path: inset(0 0 21px)`;
 
@@ -140,9 +129,9 @@ function untooth(d, W) {
  * @param {number} height
  * @param {{points: Point[], colors: Color[]}[]} wires
  * @param {Plug[]} [plugs]
- * @param {number} [cell]
  */
-function draw(canvas, width, height, wires, plugs = [], cell = WIRE_CELL) {
+function draw(canvas, width, height, wires, plugs = []) {
+  const cell = WIRE_CELL;
   const W = Math.ceil(width / cell), H = Math.ceil(height / cell);
   const px = new Uint8ClampedArray(W * H * 4);
   /**
@@ -230,160 +219,5 @@ export function cables(stage, deck, mix, effects) {
     if (document.hidden) return;
     measure();
     paintLoop();
-  });
-}
-
-/**
- * The RCA pair of the desk, as v0.7.0 drew it from 900 px:
- * - on the one-deck desk, each wire leaves a plug in the right side of the turntable, hangs in the gap, under what
- *   stands there, and goes into a plug in the left side of the mix. The turntable is the top of the case of the deck,
- *   5 by 4 as the turntable of v0.7.0; the case ends CASE_SHADOW cells of the engine inside the whole cells of the deck,
- *   where its hard shadow begins. The curves are shares of the gap, so the pair always reaches both sides, and with a
- *   narrow gap the plugs go further in. On a window just wide enough for the desk the mix wraps under the effects,
- *   lower than v0.7.0 ever laid its receiver, and the canvas reaches down to its plugs; when the receiver scrolls, the
- *   pair tracks the mix, stays inside the top and bottom of the receiver, and hides while the mix's plugs lie outside
- *   the receiver's visible bounds. The cell is the whole px of the screen nearest to 4/3 px, and the corner of the
- *   canvas falls on the grid of the screen;
- * - on the two-deck desk, the red and white wires (cabosDaMesa of v0.7.0) leave cream ribbed plugs under the quick
- *   sounds box in 2 px cells, drop with slack without crossing, and enter two steel jacks on the right side of the mix;
- *   when no quick sounds are shown, the canvas clears to 0 x 0.
- * The sheet measures again when the window, the deck, the mix, the quick sounds or the first half of the effects
- * changes size, when the receiver scrolls, when the fonts arrive, and when the sheet of the deck moves it to its grid;
- * it paints only when the measure changes, as v0.7.0, and again as the pair of the stage does. desk.css hides the
- * canvas under 900 px.
- * @param {HTMLElement} desk
- * @param {HTMLElement} deck
- * @param {HTMLElement} mix
- * @param {HTMLElement} shelf
- */
-export function deskCables(desk, deck, mix, shelf) {
-  const receiver = /** @type {HTMLElement} */ (mix.parentElement);
-  const quick = /** @type {HTMLElement} */ (shelf.querySelector(".quick"));
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = CANVAS;
-  desk.append(canvas);
-  let drawn = "";
-  /** @param {string} state */
-  const clear = (state) => {
-    if (drawn === state) return;
-    drawn = state;
-    Object.assign(canvas, { width: 0, height: 0 });
-    Object.assign(canvas.style, { left: "0px", top: "0px", width: "0px", height: "0px" });
-  };
-  const measure = () => {
-    if (document.hidden || !canvas.checkVisibility()) return;
-    if (getComputedStyle(desk).getPropertyValue("--desk-width")) {
-      if (!quick.offsetWidth) {
-        clear("empty");
-        return;
-      }
-      const P = paintedBox(quick), M = paintedBox(mix);
-      const { v, b } = rightJacks(M, P);
-      const measured = ["two", Math.round(P.left), Math.round(P.width), Math.round(P.bottom), Math.round(M.right), v].join();
-      if (measured === drawn) return;
-      drawn = measured;
-      const x0 = even(M.right - 10), x1 = even(P.left + P.width * 0.5), y0 = even(P.bottom - 6);
-      const W = (x1 - x0) / CELL, H = (DESK_HEIGHT - y0) / CELL;
-      const T = cableGrid(W, H);
-      /** @param {number} px */
-      const cx = (px) => Math.floor((px - x0) / CELL + EPS);
-      /** @param {number} px */
-      const cy = (px) => Math.floor((px - y0) / CELL + EPS);
-      T.jack(cx(M.right) - 5, cy(v));
-      T.jack(cx(M.right) - 5, cy(b));
-      /** @type {readonly [number, number, readonly Color[], number][]} */
-      const pair = [
-        [0.15, v, DESK_WIRES.red, 6],
-        [0.29, b, DESK_WIRES.white, 8],
-      ];
-      for (const [share, jackY, colors, dip] of pair) {
-        const a = mixerPlug(T, cx(P.left + P.width * share), cy(P.bottom), 1);
-        const plug = mixerPlug(T, cx(M.right), cy(jackY), 2);
-        const yb = plug.y + dip;
-        const wireId = T.piece(T.wire(bspline([
-          [a.x, a.y], [a.x, a.y + 4], [a.x - 1, yb - 3], [a.x - 6, yb],
-          [plug.x + 9, yb - 1], [plug.x + 3, plug.y + 1], [plug.x, plug.y],
-        ]), colors));
-        T.piece(a.m, [wireId]);
-        T.piece(plug.m, [wireId]);
-      }
-      T.shadow();
-      Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px`, width: `${W * CELL}px`, height: `${H * CELL}px` });
-      T.commit(canvas);
-      return;
-    }
-    const o = desk.getBoundingClientRect(), t = deck.getBoundingClientRect(), m = mix.getBoundingClientRect();
-    const r = receiver.getBoundingClientRect();
-    const ratio = devicePixelRatio, cell = Math.max(1, Math.round(ratio * WIRE_CELL)) / ratio;
-    /** @param {number} px */
-    const whole = (px) => Math.round(px * ratio) / ratio;
-    const width = (Math.floor(deck.clientWidth / CELL) - CASE_SHADOW) * CELL, height = width * 0.8;
-    const right = t.left - o.left + width, top = t.top - o.top, left = m.left - o.left, mixTop = m.top - o.top;
-    const recTop = r.top - o.top, recBottom = r.bottom - o.top;
-    const clipped = mixTop + 44 < recTop || mixTop + 61 > recBottom;
-    if (clipped) {
-      clear("hidden");
-      return;
-    }
-    const low = top + Math.min(190, Math.max(120, height * 0.3));
-    const bottom = Math.min(recBottom, Math.max(low, mixTop + 61) + 32);
-    const measured = [right, top, width, left, mixTop, bottom, ratio].join();
-    if (measured === drawn) return;
-    drawn = measured;
-    const x0 = whole(right - 32), y0 = whole(Math.max(recTop, Math.min(top, mixTop) + 20));
-    const into = Math.max(3, (78 - (left - right)) / 2);
-    /**
-     * A plug by the middle of its tip, with its tail, where its wire leaves.
-     * @param {number} x
-     * @param {number} y
-     * @param {number} angle
-     * @param {Color[]} colors
-     */
-    const plug = (x, y, angle, colors) => {
-      const a = (angle * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
-      return {
-        tip: /** @type {Point} */ ([x - x0 + 4.5 * sn, y - y0 - 4.5 * cs]), angle, colors,
-        tail: /** @type {Point} */ ([x - x0 + 18 * cs, y - y0 + 18 * sn]),
-      };
-    };
-    /**
-     * From the tail of `from` down to `y` and on to the tail of `to`, through shares of the gap between them.
-     * @param {{tail: Point, colors: Color[]}} from
-     * @param {{tail: Point}} to
-     * @param {number} y
-     * @param {[number, number, number, number, number]} shares
-     */
-    const wire = ({ tail: [xa, ya], colors }, { tail: [xb, yb] }, y, [k1, k2, k3, k4, k5]) => {
-      /** @param {number} k */
-      const x = (k) => xa + k * (xb - xa);
-      return { points: [...bezier([xa, ya], [x(k1), ya + 1], [x(k2), y], [x(k3), y]), ...bezier([x(k3), y], [x(k4), y], [x(k5), yb + 2], [xb, yb])], colors };
-    };
-    const plugs = [
-      plug(right - into, top + 40, 8, WIRES.white), plug(right - into, top + 58, 8, WIRES.red),
-      plug(left + into, mixTop + 44, 172, WIRES.white), plug(left + into, mixTop + 61, 170, WIRES.red),
-    ];
-    Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px` });
-    draw(canvas, left + 32 - x0, bottom - y0, [
-      wire(plugs[0], plugs[2], low - y0, [0.37, 0.29, 0.58, 0.81, 0.76]),
-      wire(plugs[1], plugs[3], low + 18 - y0, [0.26, 0.18, 0.52, 0.82, 0.79]),
-    ], plugs, cell);
-  };
-  const again = () => {
-    drawn = "";
-    measure();
-  };
-  const resized = new ResizeObserver(measure);
-  resized.observe(deck);
-  resized.observe(mix);
-  resized.observe(quick);
-  resized.observe(/** @type {HTMLElement} */ (receiver.querySelector(".half")));
-  receiver.addEventListener("scroll", measure, { passive: true });
-  new MutationObserver(measure).observe(deck, { attributeFilter: ["style"] });
-  document.fonts.ready.then(measure);
-  addEventListener("resize", measure);
-  canvas.addEventListener("contextrestored", again);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) again();
   });
 }

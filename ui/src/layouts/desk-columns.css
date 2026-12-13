@@ -1,0 +1,51 @@
+/* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
+   left column and the side panel of 376 px, each scrolling inside, so the page never scrolls. The lid of the deck
+   takes the height that the top, the parts of the deck and the visor leave (--rest), so its keys stay in the window.
+   The scroll boxes keep 8 px around what they hold, the room of the focus ring. */
+.desk {
+  --rest: calc(405px + 100dvh * .0675);
+  position: relative; display: grid; height: 100dvh;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 376px;
+  grid-template-areas: "top top" "column side-panel";
+  column-gap: 22px; padding: 0 30px 0 40px;
+}
+.desk > .top {
+  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
+}
+.desk > .top > #pairing { margin-left: auto; }
+.desk > .column { grid-area: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desk > .side-panel { grid-area: side-panel; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
+.desk > :is(.column, .side-panel) { padding: 8px 8px 24px; }
+.desk #next_deck { display: none; }
+.desk #queue ol { max-height: none; overflow-y: visible; }
+
+/* The field of the search sits in the top. Its results take the place of the left column, which hides while they
+   are open, and scroll inside. From 900 px the back arrow in the field hides, and Escape closes the results. */
+.desk #search { display: contents; }
+.desk #search form { flex: 1 1 420px; }
+.desk #search .found {
+  position: absolute; grid-area: column; inset: 0; display: flex; flex-direction: column; margin: 0; padding: 8px 8px 0;
+}
+.desk #search .roll { max-height: none; overflow-y: auto; }
+.desk:has(#search .found:not([hidden])) > .column { visibility: hidden; }
+@media (min-width: 900px) { .desk #search .back { display: none; } }
+
+#mute > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px; white-space: nowrap;
+  background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
+}
+#mute > button svg { width: 1.125rem; height: 1.125rem; }
+#mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
+@media (hover: hover) {
+  #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
+}
+
+/* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
+   layouts/desk.js moves them. The side panel gives up its box rather than hiding, so a piece it holds keeps its focus
+   until the move. */
+@media (max-width: 999.98px) {
+  .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: 16px; }
+  .desk > .side-panel { display: contents; }
+}

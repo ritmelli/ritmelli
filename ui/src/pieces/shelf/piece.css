@@ -6,8 +6,7 @@
 #shelf > h2, #shelf > .plate > h2, #shelf section > h2 {
   font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-2);
 }
-/* Under 900 px the shelf of the desk has no art, and its small texts sit on the wall of the house
-   (ui/src/layouts/desk.css), in the cream that v0.7.0 gave the small texts on its wall. */
+/* Under 900 px the small texts of the shelf of the desk take the cream that v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
   .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
 }
