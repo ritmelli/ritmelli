@@ -11,10 +11,11 @@ const END_KEY_S = 3;
 const KEY_ROOM_S = 0.5;
 
 /**
- * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck; a drag or
- * a key moves the clock at once and seeks on release, and holds the bar until the track, its status or its anchor
- * changes, or SETTLE_MS after the seek. A touch takes the thumb only within FINGER_PX of its middle. Call it before
- * the caller subscribes its own draw, and call tick from that draw once the bar has its max.
+ * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
+ * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
+ * track, its status, its starting flag or its anchor changes, or SETTLE_MS after the seek. A touch takes the thumb
+ * only within FINGER_PX of its middle. Call it before the caller subscribes its own draw, and call tick from that draw
+ * once the bar has its max.
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
@@ -23,7 +24,7 @@ const KEY_ROOM_S = 0.5;
 export function seekBar(bar, elapsed, { send, mirror, t }, thumbScale) {
   const held = () => {
     const deck = mirror.state.playback;
-    return JSON.stringify([deck?.track?.ref, deck?.status ?? "idle", deck?.starting, deck?.anchor]);
+    return JSON.stringify([deck?.track?.ref, deck?.status, deck?.starting, deck?.anchor]);
   };
   let seen = held();
   let settle = 0;
