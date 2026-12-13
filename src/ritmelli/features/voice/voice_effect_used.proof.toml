@@ -1,0 +1,20 @@
+[[step]]
+role = "pc"
+command = "voice_effect"
+args = {id = "eco"}
+
+[[step]]
+role = "phone"
+command = "voice_effect"
+args = {id = "robo"}
+
+[[step]]
+role = "pc"
+command = "voice_effect"
+args = {id = "eco"}
+
+[[step]]
+restart = true
+
+[[step]]
+state = {"voice.used" = "eco:2,robo:1"}
