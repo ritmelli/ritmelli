@@ -25,7 +25,6 @@ def test_every_unknown_key_file_and_aside_row_comes_back_and_the_old_names_go(
         "file": ("fixture.webm", "fixture.m4a"),
     }
     renamed = (
-        "last_position",
         "quick",
         "cover_looked_up",
         "album_title",

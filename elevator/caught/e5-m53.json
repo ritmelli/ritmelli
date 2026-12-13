@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/shelf/run_property_test.py", "rule": "json-round-trip", "time": "2026-12-13T22:46:13+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "e3524869c7fc50d5a8c1a8d9a89473fb5bfec15a11bd4f82ad322ce1abf73a77"
+  "fingerprint": "b3258d41ab65fc2910a73ff0631e956149790b9d153e9139f63a479eae1b446f"
 }
