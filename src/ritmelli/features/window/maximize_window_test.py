@@ -5,9 +5,10 @@ from ritmelli.ports.window import effects as window
 from ritmelli.testing import run, sent
 
 
-def test_the_example_asks_the_window_to_maximize_and_leaves_maximized_to_it() -> None:
-    assert run(WindowState(), sent(MaximizeWindow)) == Outcome(
-        State().put(WindowState()), effects=(window.MaximizeWindow(True),)
+def test_the_example_from_maximized_asks_to_maximize_and_not_to_restore() -> None:
+    maximized = WindowState(maximized=True)
+    assert run(maximized, sent(MaximizeWindow)) == Outcome(
+        State().put(maximized), effects=(window.MaximizeWindow(True),)
     )
 
 
