@@ -43,8 +43,7 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
   its **⋯** menu (its pad plays only the first 2 minutes). To save a sound to your shelf without playing it, search for
   it and click the **⊕** next to the result.
 - **Voice effects:** police radio, megaphone, FM voice, echo, bathroom, cathedral, robot, deep voice, chipmunk, demon,
-  blown speaker, and either alien or (on PCs with a graphics card) the **Voice changer** pedal, applied live to your
-  voice.
+  alien and blown speaker, plus the **Voice changer** pedal on PCs with a graphics card, applied live to your voice.
 - **Mute voice:** silences your voice in the game or call while the music keeps playing.
 - **Phone remote:** control Ritmelli from your phone's browser, on the same network as the computer, so you can
   change songs and play Quick sounds without leaving your game.
