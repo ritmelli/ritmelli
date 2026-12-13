@@ -1,0 +1,15 @@
+[seed.queue]
+items = [
+    {qid = "q1", ref = "mock:one", title = "One"},
+    {qid = "q2", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q3", ref = "mock:three", title = "Three", similar = true},
+]
+shuffle = true
+built_order = ["q1", "q2", "q3"]
+
+[[step]]
+role = "pc"
+command = "clear"
+args = {keep_similar = true}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q2"}, {qid = "q3"}], "queue.built_order" = ["q2", "q3"], "autoplay.refused" = []}
