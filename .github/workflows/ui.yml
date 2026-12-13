@@ -5,6 +5,7 @@ on:
     paths:
       - ui/**
       - src/ritmelli/transports/**
+      - src/ritmelli/ports/window/run.py
       - tools/shot.py
       - .github/workflows/ui.yml
 
@@ -29,7 +30,8 @@ jobs:
         run: |
           mkdir shots
           failed=0
-          for size in 1366x768 1920x1080 999x540 720x540; do
+          smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; print('%dx%d' % SMALLEST)")
+          for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
           done
           for size in 1366x768 1920x1080 390x844; do
