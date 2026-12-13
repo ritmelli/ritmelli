@@ -346,7 +346,7 @@
 @media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
   .desk #shelf .play { -webkit-touch-callout: none; }
   .desk #shelf li.lifted { opacity: .35; }
-  body.dragging-record, body.dragging-record * { cursor: grabbing !important; user-select: none; }
+  body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
   body > .flying-record { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
   body > .flying-record.returning { transition: transform .18s ease-in, opacity .18s ease-in; opacity: .4; }
   body > .flying-record > .cover {
