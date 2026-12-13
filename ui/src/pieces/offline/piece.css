@@ -13,5 +13,5 @@
   overflow-wrap: anywhere;
 }
 #offline p { font-size: .9375rem; color: #3f2f24; }
-#offline code { font-family: inherit; font-weight: 700; font-stretch: 92%; background: color-mix(in srgb, var(--ink) 10%, transparent); padding: 1px 6px; }
+#offline code { font-family: inherit; font-weight: 700; background: color-mix(in srgb, var(--ink) 10%, transparent); padding: 1px 6px; }
 #offline .retrying { font-size: .8125rem; color: var(--ink-2); }

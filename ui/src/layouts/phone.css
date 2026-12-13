@@ -90,7 +90,7 @@
   box-shadow: 0 0 0 1.5px var(--ink), 0 0 6px 1px color-mix(in srgb, var(--amber) 60%, transparent);
 }
 #stage > header .brand {
-  margin-right: -.18em; font-size: .6875rem; font-weight: 850; font-stretch: 125%; letter-spacing: .18em; line-height: 1;
+  margin-right: -.18em; font-size: .6875rem; font-weight: 850; letter-spacing: .18em; line-height: 1;
   color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
 }
 #stage > header .mute {

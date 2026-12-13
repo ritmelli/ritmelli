@@ -17,7 +17,7 @@
 :is(#deck, #next_deck) .channel > span { overflow-wrap: anywhere; }
 :is(#deck, #next_deck) .tempo {
   display: flex; place-self: start; gap: 6px; padding: 0 8px; border-radius: 3px; background: var(--vinyl);
-  color: var(--ivory-2); font-size: .875rem; font-variant-numeric: tabular-nums;
+  color: var(--ivory-2); font-size: .875rem;
 }
 :is(#deck, #next_deck) .tempo b { font-weight: 600; color: var(--amber); }
 :is(#deck, #next_deck) .tempo .speed { color: #7FE3F5; }
@@ -45,7 +45,7 @@
 #deck:not(.desk *) > .status { display: none; }
 #deck:not(.desk *) > :is(.title, .channel) { margin-inline: 7px; padding-inline: 11px; }
 #deck:not(.desk *) > .title {
-  grid-area: 1 / 1; margin-top: 7px; padding-top: 7px; font-size: 1.375rem; font-weight: 600; font-stretch: 92%;
+  grid-area: 1 / 1; margin-top: 7px; padding-top: 7px; font-size: 1.375rem; font-weight: 600;
   line-height: 1.18; letter-spacing: -.005em; color: #FBEFD9; text-shadow: 0 2px 0 #000; text-overflow: ellipsis;
 }
 #deck:not(.desk *) > .channel { grid-area: 2 / 1; margin-top: calc(4px - .5rem); margin-bottom: 7px; padding-bottom: 8px; }
@@ -59,7 +59,7 @@
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 22px), transparent);
 }
-#deck .time { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+#deck .time { display: flex; align-items: center; gap: .75rem; }
 /* On both screens, the bar shows the hand, and the arrow when disabled, with its focus ring 2 px off: the rules v0.7.0
    set on every range. */
 #deck .bar { flex: 1; min-width: 0; margin: 0; accent-color: var(--amber); cursor: pointer; }
@@ -234,8 +234,8 @@
   padding: .4em .6em .35em; border: 1px solid; border-image: var(--mold-tag); background: #E9E3D8;
   box-shadow: 0 0 0 4px #E3DCCD; color: var(--ink); line-height: 1;
 }
-#deck .nameplate b { font-weight: 800; font-stretch: 125%; letter-spacing: .16em; }
-#deck .nameplate span { font-weight: 600; font-stretch: 85%; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
+#deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
+#deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
 /* The side of each deck, which only the two-deck desk shows (ui/src/layouts/desk.css): the tag of v0.7.0 above the
    status, in the pixel mold of its tags, and where the sheet draws its plaque (data-plaque, on a deck with a lid), out
    of the flow and see through, under it. */
