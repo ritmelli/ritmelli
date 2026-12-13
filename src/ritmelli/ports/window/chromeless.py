@@ -1,0 +1,155 @@
+"""The window with no title bar of Windows, by a subclass that answers WM_NCCALCSIZE.
+
+frameless=True of pywebview sets the border style of the form to None. A window with no
+border has no thick frame: Windows neither resizes it by its edges nor snaps it to the
+edges of the display. The subclass keeps the style of the window, and with it the
+borders and the snap: Windows works out the page as it would, and the page's top goes
+back to the top of the window.
+"""
+
+import ctypes
+from collections.abc import Callable, Sequence
+from ctypes.wintypes import BOOL, DWORD, HMONITOR, HWND, LPARAM, RECT, UINT, WPARAM
+
+from ritmelli.ports.window.tuning import AUTOHIDE_GAP
+
+SUBCLASS = 1
+WM_NCDESTROY = 0x82
+WM_NCCALCSIZE = 0x83
+SWP_FRAMECHANGED_IN_PLACE = 0x37
+SM_CYFRAME = 33
+SM_CXPADDEDBORDER = 92
+MONITOR_DEFAULTTONEAREST = 2
+ABM_GETAUTOHIDEBAREX = 11
+EDGES = 4
+
+subclasses: dict[int, Callable[..., int]] = {}
+retired: list[Callable[..., int]] = []
+
+
+class _DisplayInfo(ctypes.Structure):
+    """MONITORINFO."""
+
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("rcMonitor", RECT),
+        ("rcWork", RECT),
+        ("dwFlags", DWORD),
+    ]
+
+
+class _AppBarData(ctypes.Structure):
+    """APPBARDATA."""
+
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("hWnd", HWND),
+        ("uCallbackMessage", UINT),
+        ("uEdge", UINT),
+        ("rc", RECT),
+        ("lParam", LPARAM),
+    ]
+
+
+def page(given: RECT, top: int, gaps: Sequence[int], /) -> tuple[int, int, int, int]:
+    """The page from the RECT Windows gave: its top moved to top, and each side moved in
+    by its gap, the gaps in the order of a RECT."""
+    left, above, right, below = gaps
+    return given.left + left, top + above, given.right - right, given.bottom - below
+
+
+def _maximized(
+    user32: ctypes.CDLL, shell32: ctypes.CDLL, window: int, /
+) -> tuple[int, list[int]]:
+    """The border Windows puts past the display at the DPI of the window, and the gap
+    on each edge of the display, in the order of a RECT, which the ABE_ edges count in:
+    AUTOHIDE_GAP where a taskbar hides itself, 0 elsewhere."""
+    dpi = ctypes.WINFUNCTYPE(UINT, HWND)(("GetDpiForWindow", user32))
+    metric = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int, UINT)(
+        ("GetSystemMetricsForDpi", user32)
+    )
+    nearest = ctypes.WINFUNCTYPE(HMONITOR, HWND, DWORD)(("MonitorFromWindow", user32))
+    read = ctypes.WINFUNCTYPE(BOOL, HMONITOR, ctypes.POINTER(_DisplayInfo))(
+        ("GetMonitorInfoW", user32)
+    )
+    ask = ctypes.WINFUNCTYPE(ctypes.c_size_t, DWORD, ctypes.POINTER(_AppBarData))(
+        ("SHAppBarMessage", shell32)
+    )
+    display = _DisplayInfo(ctypes.sizeof(_DisplayInfo))
+    read(nearest(window, MONITOR_DEFAULTTONEAREST), display)
+    bars = (
+        _AppBarData(ctypes.sizeof(_AppBarData), uEdge=edge, rc=display.rcMonitor)
+        for edge in range(EDGES)
+    )
+    gaps = [int(AUTOHIDE_GAP) if ask(ABM_GETAUTOHIDEBAREX, bar) else 0 for bar in bars]
+    scale = dpi(window)
+    return metric(SM_CYFRAME, scale) + metric(SM_CXPADDEDBORDER, scale), gaps
+
+
+def take_off_title_bar(handle: int, /) -> Callable[[], None]:
+    """Takes the title bar off the window of the handle and gives the undo, which puts
+    it back. Maximized, the page's top goes down by the border Windows puts past the
+    display. It runs on the thread of the window, as the subclass functions of Windows
+    ask. When Windows refuses the subclass, it raises OSError and the title bar stays.
+
+    The function of the subclass stays in subclasses, by the handle, while Windows can
+    call it, then in retired until the process ends: it leaves inside a call of its
+    own, on the WM_NCDESTROY of the window. The undo finds it by the handle, so it does
+    not fail once the window took it off.
+    """
+    user32 = ctypes.WinDLL("user32")
+    comctl32 = ctypes.WinDLL("comctl32")
+    shell32 = ctypes.WinDLL("shell32")
+    procedure = ctypes.WINFUNCTYPE(
+        LPARAM, HWND, UINT, WPARAM, LPARAM, ctypes.c_size_t, ctypes.c_size_t
+    )
+    install = ctypes.WINFUNCTYPE(
+        BOOL, HWND, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t
+    )(("SetWindowSubclass", comctl32))
+    remove = ctypes.WINFUNCTYPE(BOOL, HWND, ctypes.c_void_p, ctypes.c_size_t)(
+        ("RemoveWindowSubclass", comctl32)
+    )
+    default = ctypes.WINFUNCTYPE(LPARAM, HWND, UINT, WPARAM, LPARAM)(
+        ("DefSubclassProc", comctl32)
+    )
+    place = ctypes.WINFUNCTYPE(
+        BOOL, HWND, HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, UINT
+    )(("SetWindowPos", user32))
+    zoomed = ctypes.WINFUNCTYPE(BOOL, HWND)(("IsZoomed", user32))
+
+    def retire(window: int, /) -> None:
+        if (subclass := subclasses.pop(window, None)) is not None:
+            remove(window, subclass, SUBCLASS)
+            retired.append(subclass)
+
+    def answer(
+        window: int, message: int, wparam: int, lparam: int, _id: int, _data: int
+    ) -> int:
+        if message == WM_NCDESTROY:
+            retire(window)
+        if message != WM_NCCALCSIZE:
+            return default(window, message, wparam, lparam)
+        given = RECT.from_address(lparam)
+        top = given.top
+        answered = default(window, message, wparam, lparam)
+        border, gaps = (
+            _maximized(user32, shell32, window) if zoomed(window) else (0, [0, 0, 0, 0])
+        )
+        given.left, given.top, given.right, given.bottom = page(
+            given, top + border, gaps
+        )
+        return answered
+
+    def redraw() -> None:
+        place(handle, None, 0, 0, 0, 0, SWP_FRAMECHANGED_IN_PLACE)
+
+    def undo() -> None:
+        retire(handle)
+        redraw()
+
+    subclass = procedure(answer)
+    if not install(handle, subclass, SUBCLASS, 0):
+        raise OSError(f"Windows did not subclass the window {handle:#x}")
+    subclasses[handle] = subclass
+    redraw()
+    return undo
