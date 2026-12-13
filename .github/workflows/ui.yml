@@ -5,6 +5,7 @@ on:
     paths:
       - ui/**
       - src/ritmelli/transports/**
+      - src/ritmelli/ports/window/run.py
       - tools/shot.py
       - .github/workflows/ui.yml
 
@@ -25,12 +26,15 @@ jobs:
           version: "0.12.15"
           enable-cache: false
       - run: uv sync --locked
-      - name: The desk and the phone at three sizes
+      - name: The desk at the sizes of the pc window, and the phone at its own
         run: |
           mkdir shots
           failed=0
-          for size in 1366x768 1920x1080 390x844; do
+          smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; print('%dx%d' % SMALLEST)")
+          for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
+          done
+          for size in 1366x768 1920x1080 390x844; do
             uv run python tools/shot.py --seed ui/shots/phone.json --role phone --size "$size" --out "shots/phone-$size.png" || failed=1
           done
           exit "$failed"

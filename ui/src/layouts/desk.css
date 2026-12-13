@@ -20,7 +20,6 @@
   background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
 }
 #mute > button svg { width: 1.125rem; height: 1.125rem; }
-#mute > button[aria-pressed="false"] .slash { display: none; }
 #app #mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
 @media (hover: hover) {
   #app #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
