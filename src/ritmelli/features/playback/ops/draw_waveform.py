@@ -4,8 +4,6 @@ from ritmelli.kernel import Outcome, State
 
 
 def draw_waveform(
-    state: State, stream: str, /, *, kept: bool = False
+    state: State, stream: str, lane: str, /, *, kept: bool = False
 ) -> Outcome[Columns]:
-    return Outcome(
-        state, reply_on=DrawWaveform(stream, kept=kept, lane="playback.waveform")
-    )
+    return Outcome(state, reply_on=DrawWaveform(stream, kept=kept, lane=lane))

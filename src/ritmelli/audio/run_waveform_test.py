@@ -25,9 +25,10 @@ from ritmelli.audio.waveform import columns
 from ritmelli.audio.waveform_test import noise
 from ritmelli.kernel import Emit, Event
 
-A = DrawWaveform("a.webm")
-B = DrawWaveform("b.webm")
-C = DrawWaveform("c.webm")
+A = DrawWaveform("a.webm", lane="playback.waveform.desk")
+B = DrawWaveform("b.webm", lane="playback.waveform.desk")
+C = DrawWaveform("c.webm", lane="playback.waveform.desk")
+PHONE = DrawWaveform("p.webm", lane="playback.waveform.phone")
 
 
 class StuckPipe(Frozen):
@@ -73,11 +74,11 @@ def test_the_executor_frees_its_rail_and_a_stop_fails_each_waveform_asked_once(
     stuck, spare = ClosedAfterTheReader(), Tape(music(0.5), None)
     emitted = list[Event]()
     sound = attached(request, opener(), drawer(stuck, spare), list[Event]().append)
+    run.draw_waveform(A, emitted.append)
+    run.draw_waveform(PHONE, emitted.append)
     sound.start()
     ours = [t for t in threading.enumerate() if t.name == "ritmelli-waveform"]
-    run.draw_waveform(A, emitted.append)
     assert stuck.reading.wait(1)
-    run.draw_waveform(B, emitted.append)
     run.draw_waveform(C, emitted.append)
     waiting, began = list(emitted), time.monotonic()
     sound.stop()
@@ -86,8 +87,8 @@ def test_the_executor_frees_its_rail_and_a_stop_fails_each_waveform_asked_once(
     assert (waiting, took < 1, alive, spare_closed) == ([], True, [False], False)
     assert sorted(emitted, key=str) == [
         WaveformFailed(A, "stopped"),
-        WaveformFailed(B, "stopped"),
         WaveformFailed(C, "stopped"),
+        WaveformFailed(PHONE, "stopped"),
     ]
 
 
@@ -145,6 +146,21 @@ def test_of_three_waveforms_asked_before_the_thread_took_one_the_two_older_fail(
         WaveformFailed(A, "superseded"),
         WaveformFailed(B, "superseded"),
         WaveformDrawn(C, ""),
+    ]
+
+
+def test_two_waveforms_of_two_lanes_asked_before_the_thread_took_one_both_come_drawn(
+    request: pytest.FixtureRequest,
+) -> None:
+    events = SimpleQueue[Event]()
+    drawn = drawer(Tape(music(), None), Tape(music(), None))
+    sound = attached(request, opener(), drawn, list[Event]().append)
+    for each in (A, PHONE):
+        run.draw_waveform(each, events.put)
+    sound.start()
+    assert [events.get(timeout=1) for _ in range(2)] == [
+        WaveformDrawn(A, ""),
+        WaveformDrawn(PHONE, ""),
     ]
 
 

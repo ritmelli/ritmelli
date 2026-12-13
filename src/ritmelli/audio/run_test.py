@@ -65,7 +65,7 @@ class Recorded:
         self.decks.append(deck)
         self.calls.append((feed, before))
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, lane: str | None) -> None:
         self.calls.append((stream, kept))
 
     def meter(self) -> Meter | None:
