@@ -46,3 +46,4 @@ class VoiceState:
     speaker_hz: float | None = None
     rate: int = 48000
     asked: str | None = None
+    used: str = ""

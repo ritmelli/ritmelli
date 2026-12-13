@@ -1,3 +1,6 @@
+[command.check_youtube]
+roles = ["pc", "phone"]
+
 [command.delete]
 roles = ["pc", "phone"]
 args.id = {type = "str"}
@@ -7,6 +10,7 @@ roles = ["pc", "phone"]
 args.id = {type = "str"}
 args.title = {type = "str | None", default = "None"}
 args.quick = {type = "bool | None", default = "None"}
+args.icon = {type = "str | None", default = "None"}
 
 [command.save]
 roles = ["pc", "phone"]
@@ -31,6 +35,7 @@ listen_left = {type = "float", default = "0.0"}
 analyzed = {type = "tuple[str, ...]", default = "()"}
 analyzing = {type = "str | None", default = "None"}
 loudness = {type = "tuple[VideoLoudness, ...]", default = "()"}
+youtube_down = {type = "bool", default = "False", shown = ["phone"]}
 
 [type.Download]
 id = {type = "str"}

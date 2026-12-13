@@ -1,4 +1,5 @@
 /** @typedef {{readonly ref: string, readonly title: string, readonly thumb: string | null}} Covered */
+/** @typedef {{src: string, cut: string}} Picture */
 
 const COLORS = [
   ["#F3A73C", "#2A1812", "#23382E"],
@@ -7,6 +8,18 @@ const COLORS = [
   ["#CFC7B8", "#2A1812", "#5E1C25"],
   ["#1E4A52", "#EEE3CF", "#F3A73C"],
 ];
+const YOUTUBE_PICTURE = /^https:\/\/i\.ytimg\.com\/vi\/([^/]+)\//;
+const SIZES = ["maxresdefault", "sddefault", "hqdefault", "mqdefault"];
+const PLACEHOLDER_PX = 120;
+const MEASURED_PX = 160;
+const SAME_COLOR = 36;
+const LEAST_ROWS = 0.04;
+const LEAST_COLUMNS = 0.06;
+const MOST_BANDS = 0.8;
+/** @type {Map<string, Picture | Set<HTMLImageElement>>} */
+const pictures = new Map();
+/** @type {WeakMap<HTMLImageElement, {id: string, src: string}>} */
+const originals = new WeakMap();
 
 /** @param {string} text */
 function hashed(text) {
@@ -73,4 +86,108 @@ export function cover(track, short) {
   image.src = track.thumb;
   box.append(image);
   return box;
+}
+
+/**
+ * The bands YouTube puts around the picture of a video, as an inset that cuts them: the rows, then the columns, of the
+ * color of the middle of their edge. A band under 4% of the height is no band. The side bands are cut only when both
+ * reach 6% of the width. Bands that would cut more than 80% stay.
+ * @param {HTMLImageElement} picture
+ */
+function bands(picture) {
+  const w = MEASURED_PX;
+  const h = Math.round((w * picture.naturalHeight) / picture.naturalWidth);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
+  pen.drawImage(picture, 0, 0, w, h);
+  const { data } = pen.getImageData(0, 0, w, h);
+  /** @type {(x: number, y: number) => number} */
+  const at = (x, y) => (y * w + x) * 4;
+  /** @type {(i: number, ref: number) => boolean} */
+  const same = (i, ref) =>
+    Math.abs(data[i] - data[ref]) + Math.abs(data[i + 1] - data[ref + 1]) + Math.abs(data[i + 2] - data[ref + 2]) <= SAME_COLOR;
+  /** @type {(y: number, ref: number) => boolean} */
+  const row = (y, ref) => {
+    for (let x = 0; x < w; x += 2) if (!same(at(x, y), ref)) return false;
+    return true;
+  };
+  let [top, bottom, left, right] = [0, 0, 0, 0];
+  while (top < h / 2 && row(top, at(w >> 1, 0))) top++;
+  while (bottom < h / 2 && row(h - 1 - bottom, at(w >> 1, h - 1))) bottom++;
+  if (top < h * LEAST_ROWS) top = 0;
+  if (bottom < h * LEAST_ROWS) bottom = 0;
+  if (top + bottom > h * MOST_BANDS) top = bottom = 0;
+  const middle = (top + h - bottom) >> 1;
+  /** @type {(x: number, ref: number) => boolean} */
+  const column = (x, ref) => {
+    for (let y = top; y < h - bottom; y += 2) if (!same(at(x, y), ref)) return false;
+    return true;
+  };
+  while (left < w / 2 && column(left, at(0, middle))) left++;
+  while (right < w / 2 && column(w - 1 - right, at(w - 1, middle))) right++;
+  if (left < w * LEAST_COLUMNS || right < w * LEAST_COLUMNS || left + right > w * MOST_BANDS) left = right = 0;
+  /** @type {(n: number, of: number) => string} */
+  const share = (n, of) => (n ? `${(((n + 1) / of) * 100).toFixed(2)}%` : "0");
+  return top || bottom || left || right ? `inset(${share(top, h)} ${share(right, w)} ${share(bottom, h)} ${share(left, w)})` : "";
+}
+
+/**
+ * @param {HTMLImageElement} img
+ * @param {Picture} picture
+ */
+function shown(img, picture) {
+  if (picture.src && img.src !== picture.src) {
+    img.removeAttribute("src");
+    Object.assign(img, { crossOrigin: "anonymous", src: picture.src });
+  }
+  img.style.setProperty("object-view-box", picture.cut);
+}
+
+/**
+ * The cover of a record in the case is as wide as the record, where the 320 px picture of the queue blurs: it takes the
+ * biggest picture YouTube has, loaded once a video, with CORS so its bands can be measured and cut.
+ * @param {HTMLImageElement} img
+ */
+export function whole(img) {
+  const id = YOUTUBE_PICTURE.exec(img.src)?.[1];
+  if (!id) return;
+  if (!originals.has(img)) originals.set(img, { id, src: img.src });
+  const known = pictures.get(id);
+  if (known instanceof Set) {
+    known.add(img);
+    return;
+  }
+  if (known) return shown(img, known);
+  const waiting = new Set([img]);
+  pictures.set(id, waiting);
+  /** @type {(sizes: string[]) => void} */
+  const tried = ([size, ...rest]) => {
+    const probe = Object.assign(new Image(), { crossOrigin: "anonymous", referrerPolicy: "no-referrer" });
+    probe.onload = () => {
+      if (probe.naturalWidth <= PLACEHOLDER_PX && rest.length) return tried(rest);
+      const found = { src: probe.src, cut: bands(probe) };
+      pictures.set(id, found);
+      for (const each of waiting) if (each.isConnected) shown(each, found);
+    };
+    probe.onerror = () => (rest.length ? tried(rest) : pictures.set(id, { src: "", cut: "" }));
+    probe.src = `https://i.ytimg.com/vi/${id}/${size}.jpg`;
+  };
+  tried(SIZES);
+}
+
+/**
+ * Undoes whole() on a cover when its queue leaves both the record case and the two-deck desk: drops it from any pending
+ * probe, clears the inline crop, and restores its original thumbnail without CORS.
+ * @param {HTMLImageElement} img
+ */
+export function restore(img) {
+  const original = originals.get(img);
+  if (!original) return;
+  const known = pictures.get(original.id);
+  if (known instanceof Set) known.delete(img);
+  img.style.removeProperty("object-view-box");
+  if (img.src !== original.src) {
+    img.removeAttribute("src");
+    Object.assign(img, { crossOrigin: null, src: original.src });
+  }
 }
