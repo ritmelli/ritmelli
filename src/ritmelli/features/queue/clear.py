@@ -1,8 +1,6 @@
 """Clear: the queue and the built order of shuffle empty. The similar entries of
 autoplay that were in it do not come back in this session, and autoplay fills its room
-again. See `server.py:1402-1406` of `v0.7.0`. With keep_similar, only the entries a
-person chose leave: the similar entries stay in the queue and in the built order, and
-none of them is refused.
+again. See `server.py:1402-1406` of `v0.7.0`.
 """
 
 from dataclasses import dataclass, replace
@@ -17,7 +15,8 @@ from ritmelli.kernel import Command, Outcome, Result, Role, State, command
 @command(roles={Role.PC, Role.PHONE}, example={})
 @dataclass(frozen=True)
 class Clear(Command):
-    """keep_similar keeps the similar entries of autoplay in the queue."""
+    """keep_similar keeps the similar entries of autoplay in the queue and in the built
+    order, and refuses none of them."""
 
     keep_similar: bool = False
 
