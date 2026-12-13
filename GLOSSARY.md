@@ -2,6 +2,7 @@
 
 One English name per concept. The Portuguese term is on the left. Use the English name in code and docs.
 
+- aba = tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
 - abaixar = duck (lowering the music the game hears for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
@@ -36,6 +37,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)
 - disco = record (one item of the shelf, with its audio file in the data folder)
 - disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or one that says "not a bot")
+- doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
 - dono do estado = keeper (the one thread that changes the state)
 - eco do corte = cut echo (the last beat of the outgoing track, without bass, six times, from the last hit on)
 - efeito = effect
@@ -68,8 +70,10 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - golpe final = last hit (the last strong beat of the outgoing track, where the next one's first beat falls)
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
+- herói = hero (the big block at the top of the left column of the desk: the cover, the title and the time of the track on air)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
+- janela compacta = compact window (the desk below 1000 px wide: one column with tabs)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
 - lote = batch (3,840 frames at 48 kHz, 80 ms: what the converter turns at a time; eight blocks)
@@ -84,7 +88,9 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - motor das vozes = voice engine (the release of ritmelli-voices with the models every voice uses; each voice has a release of its own)
 - no ar = on air (the deck the music plays from now)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
+- ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
+- painel da direita = side panel (the glass column on the right of the wide desk: the mix, the quick sounds, the voice effects and the voice changer)
 - papel = role
 - parecida = similar (a track the source finds for the autoplay; in the queue, a similar entry)
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
@@ -93,9 +99,9 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, piece.css and texts.toml)
-- pedal de efeito = stompbox (the button and the drawing of one voice effect on the effect board)
-- pedal de troca de voz = voice changer pedal (the stompbox of the effect `voice-changer`, with its voices and its display; `pedal` in the voice slice)
-- pedaleira = effect board (the piece `effects`, with the stompboxes of the voice effects)
+- pedal de efeito = stompbox (the button of one voice effect on the effect board)
+- pedal de troca de voz = voice changer pedal (the voice changer as the effect board offers it: its voices and the steps that measure the pitch; `pedal` in the voice slice)
+- pedaleira = effect board (the piece `effects`: the voice effects a person picks from)
 - pedido = request (a text to play now or put in the queue: the app searches it and picks one hit)
 - pedido do dono = owner's request (the line after `Kind: core`: Type 1 to Type 4)
 - pista da voz = voice track (the part of the ring where the voice changer writes the converted voice; the filter puts it in place of the voice of the microphone)
@@ -133,6 +139,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - sorteio = draw (a value taken at random: a code or a key by the `Draw` effect of `ports/secret/`, or a place in the queue from its seed)
 - thread do som = sound thread (the one thread that mixes and writes the ring)
 - tique = pump (the thread that brings the events of the sound thread to the keeper 15 times a second)
+- tocado em = played at (when a record of the shelf last counted a listen)
 - token = token (the number that ties a message of the sound to its effect)
 - tom da voz = voice pitch (the pitch at which a voice sounds right, `tom_hz` in the `voz.json` of its release)
 - tom de quem fala = speaker pitch (the 20th percentile of the pitched frames of the pitch measure)
@@ -147,3 +154,4 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - versão nova = new version (a version the update task found, before it is installed)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz pelo app = voice by app (a voice effect the filter does not run, that the app runs through `voz.dll` and sends to the game in place of the raw voice)
+- YouTube fora = YouTube down (the app could not reach YouTube at its last try; what is local still works)
