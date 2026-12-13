@@ -44,7 +44,7 @@ UninstallDisplayIcon={app}\ritmelli.exe
 UninstallDisplayName=Ritmelli
 SetupLogging=yes
 SetupIconFile={#App}\_internal\icone\ritmelli.ico
-; the images of v0.7.0, at 100% and 200%
+; the images of the app icon, at 100% and 200%
 WizardSmallImageFile=wizard-small-55.png,wizard-small-110.png
 WizardImageFile=wizard-large-164.png,wizard-large-328.png
 ; Explorer keeps the icon of a shortcut by the path of the exe, which stays the same:
