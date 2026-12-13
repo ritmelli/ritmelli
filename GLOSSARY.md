@@ -22,7 +22,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bloco = block (480 frames at 48 kHz, 10 ms)
 - caixa de entrada = inbox
-- camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page; while one is open, the keys of the page wait)
+- camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page, or a panel drawn over it, such as the open search results; while one is open, the keys of the page wait)
 - cartão de prova = proof card (the verifier's report under `## Proof`, ending with the Verdict line)
 - casca = shell (a command of the catalog with no `apply` yet)
 - catálogo = catalog (the frozen names of commands and fields, in `catalog/`)
@@ -149,6 +149,6 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - vaga = slot (one effect place in the FxProperties of a microphone)
 - verificador = verifier (an agent that wrote no commit of the PR and runs its proof card)
 - versão nova = new version (a version the update task found, before it is installed)
-- véu = veil (the dark layer behind an open dialog)
+- véu = veil (the dark layer behind an open dialog or the open search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz pelo app = voice by app (a voice effect the filter does not run, that the app runs through `voz.dll` and sends to the game in place of the raw voice)
