@@ -90,8 +90,8 @@ export function cover(track, short) {
 
 /**
  * The bands YouTube puts around the picture of a video, as an inset that cuts them: the rows, then the columns, of the
- * color of the middle of their edge. A band under 4% of the height, or a side band under 6% of the width, is no band,
- * and bands that would cut more than 80% stay.
+ * color of the middle of their edge. A band under 4% of the height is no band. The side bands are cut only when both
+ * reach 6% of the width. Bands that would cut more than 80% stay.
  * @param {HTMLImageElement} picture
  */
 function bands(picture) {
