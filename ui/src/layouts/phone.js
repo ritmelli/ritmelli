@@ -80,7 +80,6 @@ export function mount(root, tools) {
     (on ? stage : open).focus({ preventScroll: true });
   }
   function shut() {
-    if (!stage.hasAttribute("data-open")) return;
     show(false);
     popBack("stage");
   }
