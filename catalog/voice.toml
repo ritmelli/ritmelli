@@ -34,6 +34,7 @@ pedal_voice = {type = "str | None", default = "None", shown = ["phone"]}
 speaker_hz = {type = "float | None", default = "None"}
 rate = {type = "int", default = "48000"}
 asked = {type = "str | None", default = "None"}
+used = {type = "str", default = "''"}
 
 [type.EffectLook]
 color = {type = "str"}
