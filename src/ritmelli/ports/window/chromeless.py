@@ -1,8 +1,8 @@
 """The window with no title bar of Windows, by a subclass that answers WM_NCCALCSIZE.
 
 frameless=True of pywebview sets the border style of the form to None. A window with no
-border has no thick frame: Windows neither resizes it by its edges nor snaps it to the
-edges of the display. The subclass keeps the style of the window, and with it the
+border has no resize border: Windows neither resizes it by its edges nor snaps it to the
+edges of the screen. The subclass keeps the style of the window, and with it the
 borders and the snap: Windows works out the page as it would, and the page's top goes
 back to the top of the window.
 """
@@ -27,7 +27,7 @@ subclasses: dict[int, Callable[..., int]] = {}
 retired: list[Callable[..., int]] = []
 
 
-class _DisplayInfo(ctypes.Structure):
+class ScreenInfo(ctypes.Structure):
     """MONITORINFO."""
 
     _fields_ = [
@@ -38,7 +38,7 @@ class _DisplayInfo(ctypes.Structure):
     ]
 
 
-class _AppBarData(ctypes.Structure):
+class AppBarData(ctypes.Structure):
     """APPBARDATA."""
 
     _fields_ = [
@@ -61,24 +61,24 @@ def page(given: RECT, top: int, gaps: Sequence[int], /) -> tuple[int, int, int, 
 def _maximized(
     user32: ctypes.CDLL, shell32: ctypes.CDLL, window: int, /
 ) -> tuple[int, list[int]]:
-    """The border Windows puts past the display at the DPI of the window, and the gap
-    on each edge of the display, in the order of a RECT, which the ABE_ edges count in:
+    """The border Windows puts past the screen at the DPI of the window, and the gap
+    on each edge of the screen, in the order of a RECT, which the ABE_ edges count in:
     AUTOHIDE_GAP where a taskbar hides itself, 0 elsewhere."""
     dpi = ctypes.WINFUNCTYPE(UINT, HWND)(("GetDpiForWindow", user32))
     metric = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int, UINT)(
         ("GetSystemMetricsForDpi", user32)
     )
     nearest = ctypes.WINFUNCTYPE(HMONITOR, HWND, DWORD)(("MonitorFromWindow", user32))
-    read = ctypes.WINFUNCTYPE(BOOL, HMONITOR, ctypes.POINTER(_DisplayInfo))(
+    read = ctypes.WINFUNCTYPE(BOOL, HMONITOR, ctypes.POINTER(ScreenInfo))(
         ("GetMonitorInfoW", user32)
     )
-    ask = ctypes.WINFUNCTYPE(ctypes.c_size_t, DWORD, ctypes.POINTER(_AppBarData))(
+    ask = ctypes.WINFUNCTYPE(ctypes.c_size_t, DWORD, ctypes.POINTER(AppBarData))(
         ("SHAppBarMessage", shell32)
     )
-    display = _DisplayInfo(ctypes.sizeof(_DisplayInfo))
-    read(nearest(window, MONITOR_DEFAULTTONEAREST), display)
+    screen = ScreenInfo(ctypes.sizeof(ScreenInfo))
+    read(nearest(window, MONITOR_DEFAULTTONEAREST), screen)
     bars = (
-        _AppBarData(ctypes.sizeof(_AppBarData), uEdge=edge, rc=display.rcMonitor)
+        AppBarData(ctypes.sizeof(AppBarData), uEdge=edge, rc=screen.rcMonitor)
         for edge in range(EDGES)
     )
     gaps = [int(AUTOHIDE_GAP) if ask(ABM_GETAUTOHIDEBAREX, bar) else 0 for bar in bars]
@@ -89,7 +89,7 @@ def _maximized(
 def take_off_title_bar(handle: int, /) -> Callable[[], None]:
     """Takes the title bar off the window of the handle and gives the undo, which puts
     it back. Maximized, the page's top goes down by the border Windows puts past the
-    display. It runs on the thread of the window, as the subclass functions of Windows
+    screen. It runs on the thread of the window, as the subclass functions of Windows
     ask. When Windows refuses the subclass, it raises OSError and the title bar stays.
 
     The function of the subclass stays in subclasses, by the handle, while Windows can

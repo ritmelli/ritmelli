@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/ports/window/chromeless.py"
+function = "<module>"
+change = "1 -> 2"
+why = "SUBCLASS is only the id of the subclass. Windows takes any id, and SetWindowSubclass and RemoveWindowSubclass both read SUBCLASS, so they still name the same subclass. SUBCLASS is the only 1 at the module level of chromeless.py."
