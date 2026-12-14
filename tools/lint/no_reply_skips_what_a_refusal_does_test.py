@@ -44,6 +44,9 @@ fetch(again);
 try {
   done();
 } catch {}
+class Retry {
+  go() { prefetch(next); return fetch(url); }
+}
 """
 
 
@@ -65,7 +68,7 @@ def test_a_piece_that_fetches_by_itself_is_flagged_even_in_a_try() -> None:
 
 def test_the_texts_pass_and_a_fetch_past_a_try_does_not() -> None:
     assert flagged(TEXTS, 9, TEXTS_LOAD) == []
-    assert [line for line, _ in flagged(SENDER, 1, TRIED)] == [7, 9]
+    assert [line for line, _ in flagged(SENDER, 1, TRIED)] == [7, 9, 14]
 
 
 def test_it_reads_send_js_and_each_piece_and_no_script_outside_src(

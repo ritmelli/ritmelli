@@ -1,6 +1,6 @@
 ["bar.open"]
-en = "Open the turntable"
-pt = "Abrir o toca-discos"
+en = "Open the player"
+pt = "Abrir o tocador"
 
 ["bar.empty"]
 en = "No record on the platter"

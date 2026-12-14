@@ -1,18 +1,18 @@
 from ritmelli.features.autoplay.ops.songs import songs
 from ritmelli.features.queue.state import Entry
 
-BRACKETS = "Aa Bb (Cc) Dd (Ee) [Ff] Gg [Hh] \u3010Ii\u3011 Jj \u3010Kk\u3011"
+BRACKETS = "Aa Bb (Cc) Dd (Ee) [Ff] Gg [Hh] \u3010Ii\u3011 Jj \u3010Kk\u3011 (Ll"
 WORDS = (
     "Official Oficial Video Videoclipe Music Musica Audio Lyrics Lyric Letra Clipe Clip"
     " HD 4K Visualizer MV x e y and"
 )
 PARTS = (
     "Aa ft Zz - Bb feat Zz \u2012 Cc featuring Zz \u2013 Dd prod Zz \u2014 Ee ft Zz"
-    " | Ff ft Zz|Gg Hh"
+    " | Ff ft Zz|Gg Hh | Jj ft Zz- Kk ft Zz -Ll"
 )
 KEYS = (
-    (f"{BRACKETS} {WORDS}", None, ("aa bb dd gg jj",)),
-    (PARTS, "Ii", ("aa bb cc dd ee ff gg hh", "aa bb cc dd ee ff gg hh ii")),
+    (f"{BRACKETS} {WORDS}", None, ("aa bb dd gg jj ll",)),
+    (PARTS, "Ii", ("aa bb cc dd ee ff gg hh jj", "aa bb cc dd ee ff gg hh ii jj")),
     ("Bb", "Éa", ("bb ea",)),
 )
 

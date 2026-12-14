@@ -77,10 +77,22 @@ change = "'utf-8' -> *()"
 why = "installer/ritmelli.spec and installer/ritmelli.iss are ASCII but for the company name, the Portuguese texts of the setup and the byte order mark of the .iss, which no pattern of the rule reads: in UTF-8 or in any code page that decodes both files, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
+file = "tools/lint/installed_name_as_bare_literal.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "machine/installed.py, storage/legacy/folder.py and pytest.ini hold only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
 file = "tools/lint/constant_with_no_reader.py"
 function = "read_elsewhere"
 change = "'' -> *()"
 why = "An attribute on a name no import binds then reads as module None in place of '': check compares the module with the stem of a file, and no file has either stem."
+
+[[mutant]]
+file = "tools/lint/action_no_caller_runs.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "pytest.ini holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/shot.py"
@@ -93,3 +105,27 @@ file = "tools/check.py"
 function = "main"
 change = "'utf-8' -> *()"
 why = "The caught file holds only ASCII, which writes the same in UTF-8 and in the code page of any PC: json.dumps escapes every other letter, and the fingerprint is hex. .github/workflows/check.yml, which main reads, is ASCII too. The key has no line, so the entry also skips the same change on the decode of the output of a step, where it is not equivalent: decode then takes 'replace' as the encoding and raises LookupError."
+
+[[mutant]]
+file = "tools/lint/command_scenarios_across_files.py"
+function = "check"
+change = "mine and path.parent.parent.as_posix() == 'src/ritmelli/features' -> path.parent.parent.as_posix() == 'src/ritmelli/features'"
+why = "A module of features/ that declares no command has no test that counts for one: the scan of its folder finds 0 scenarios and passes. The mine only spares that scan."
+
+[[mutant]]
+file = "tools/check.py"
+function = "<module>"
+change = "'^ *(?:- )?run: (uv .+)$' -> '^ *(?:- )?run: (uv .+)'"
+why = "The .+ before it is greedy and its dot stops only at a line end, so it always ends where the $ of a MULTILINE pattern matches: STEP finds the same steps with or without it."
+
+[[mutant]]
+file = "tools/check.py"
+function = "<module>"
+change = "' *--> (?P<file>.+):\\\\d+:\\\\d+$' -> ' *--> (?P<file>.+):\\\\d+:\\\\d+'"
+why = "ruff ends each place line it prints with :line:column. The greedy .+ takes all it can, so the pattern ends on the last :line:column of the line, and the file is the same with or without the $. Only a line that goes on after its column tells them apart, and ruff prints none."
+
+[[mutant]]
+file = "src/ritmelli/sources/youtube/ids.py"
+function = "<module>"
+change = "'^[A-Za-z0-9_-]{11}$' -> '[A-Za-z0-9_-]{11}$'"
+why = "Every use of VIDEO_ID is a match, which only tries the start of the text, so the ^ adds nothing."
