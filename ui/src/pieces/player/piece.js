@@ -25,8 +25,9 @@ document.head.append(sheet);
  * Nothing playing, a hint that sends to the Shelf pane, which holds the search, and Continue on the record that the
  * hero of the desk offers, which plays it from where it was left. An error of the deck takes the place of the artist or
  * of the hint, and of Loading, in the color of an alert, so it never reads as the empty player. When the part with the
- * focus leaves or turns off, as Continue after its tap or play or pause when that play fails, the focus goes to
- * Continue when it shows, else to play or pause, else to next, else to the title of the player.
+ * focus leaves or turns off, as Continue after its tap, or play or pause when that play fails with nothing in the
+ * history, the focus goes to Continue when it shows, else to play or pause, else to next, else to the title of the
+ * player.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
