@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ritmelli.kernel import Event, slice_
+from ritmelli.kernel import Event, Role, shown, slice_
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class PairingState:
     code: str | None = None
     burned: bool = False
     home_url: str | None = None
+    pc_name: str | None = shown(None, to={Role.PUBLIC})
     misses: int = 0
     online: tuple[str, ...] = ()
 
