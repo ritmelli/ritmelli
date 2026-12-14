@@ -74,7 +74,8 @@ FORMS = """\
 #search .to-shelf:is(:active, .down)::after { content: ""; position: absolute; inset: -3px 0 0; }
 #buttons button:is(:active, .down) { transform: none !important; }
 #shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
-/* A key sinks while :active, or .down under a finger */ #search .to-shelf.down { transform: translateY(3px); }
+/* A key sinks while :active,
+   or .down under a finger */ #search .to-shelf.down { transform: translateY(3px); }
 """
 
 
