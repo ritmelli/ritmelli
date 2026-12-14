@@ -1,25 +1,20 @@
-import { notice, noticeDone } from "../../notice.js";
+import { notice } from "../../notice.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
+import { bpmText, tempoOf } from "../tempo.js";
+import { splitTitle } from "../title.js";
 
 /** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
-/** @import { Reply } from "../../send.js" */
 
 const TICK_MS = 500;
-const PLAY = '<path d="M7 4.5v15l12.5-7.5z"/>';
-const PAUSE = '<rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/>';
 const SHAPE = `<button class="open" type="button"></button>
-<span class="disc" aria-hidden="true"><span class="turn"><span class="label"></span></span></span>
+<span class="art" aria-hidden="true"></span>
 <span class="title" aria-hidden="true"></span>
-<span class="sub" aria-hidden="true"></span>
-<button class="effect" type="button" hidden><span></span><svg viewBox="0 0 8 8" shape-rendering="crispEdges"
-aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM6 0h2v1h-2zM0 1h3v1h-3zM5 1h3v1h-3zM1 2h6v1h-6zM2 3h4v2h-4zM1
-5h6v1h-6zM0 6h3v1h-3zM5 6h3v1h-3zM0 7h2v1h-2zM6 7h2v1h-2z"/></svg></button>
-<button class="mute" type="button"></button>
-<button class="play" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg></button>
+<span class="sub" aria-hidden="true"><span></span><span class="bpm"></span></span>
+<button class="play" type="button">${icon("play")}${icon("pause")}</button>
 <span class="progress" aria-hidden="true"><span></span></span>`;
 
 const sheet = Object.assign(document.createElement("link"), {
@@ -36,14 +31,12 @@ function busy(playback) {
   return playback?.status === "playing" || playback?.status === "loading";
 }
 
-/** @param {Promise<Reply>} sent */
-async function told(sent, done = "") {
-  const reply = await sent;
-  if (!reply.ok) notice(reply.error);
-  else if (done) noticeDone(done);
-}
-
 /**
+ * The mini header of the phone, pinned on top of the panes as the approved prototype draws it: the cover of the track
+ * on the deck, its song over its artist and its tempo, play or pause, and a thin bar of how far it played. The song,
+ * the artist and the tempo are those of the player, and a long artist gives up its end before the tempo does. A tap anywhere on it but on play or pause opens the player, which the layout
+ * does on a click of its open button. The clock of the bar runs only while the track plays and the mini header shows
+ * on a page in sight, and it starts again as the page or the mini header comes back into view.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -51,15 +44,13 @@ export function mount(root, { send, mirror, t }) {
   root.innerHTML = SHAPE;
   /** @param {string} selector */
   const pick = (selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
-  const [open, label, title, sub, mute, progress, effect, effectName] =
-    [".open", ".label", ".title", ".sub", ".mute", ".progress span", ".effect", ".effect span"].map(pick);
+  const [open, art, title, by, tempo, progress] =
+    [".open", ".art", ".title", ".sub > span", ".bpm", ".progress span"].map(pick);
   const play = /** @type {HTMLButtonElement} */ (pick(".play"));
-  const playDrawing = /** @type {SVGElement} */ (play.firstElementChild);
   let mark = "";
   let since = 0;
   let covered = "";
   let ticking = 0;
-  mute.setAttribute("aria-label", t("bar.mute"));
 
   function drawTime() {
     const playback = mirror.state.playback;
@@ -70,55 +61,55 @@ export function mount(root, { send, mirror, t }) {
     progress.style.setProperty("--played", duration ? String(shown / duration) : "0");
   }
 
+  function time() {
+    const playback = mirror.state.playback;
+    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && root.checkVisibility();
+    clearInterval(ticking);
+    ticking = runs ? setInterval(drawTime, TICK_MS) : 0;
+    drawTime();
+  }
+
   function draw() {
-    const { playback, library, voice, queue } = mirror.state;
+    const { playback, library, queue } = mirror.state;
     const track = playback?.track;
     const status = playback?.status;
     const over = Boolean(playback?.on_top.length);
     const failed = playback?.error && status !== "playing";
-    title.textContent = track?.title ?? t("bar.empty");
-    sub.textContent = failed ? t("bar.failed")
-      : !track ? t(library?.shelf.length ? "bar.hint" : "bar.hint_empty")
-      : track.channel || t("bar.no_channel");
-    open.setAttribute("aria-label", `${t("bar.open")}: ${title.textContent}, ${sub.textContent}`);
+    const record = track && library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
+    const named = track ? splitTitle(record ?? { ...track, album_title: null, album_artist: null }) : null;
+    const bpm = named && !failed ? tempoOf(track) : null;
+    title.textContent = named?.song ?? t("mini_header.empty");
+    by.textContent = failed ? t("mini_header.failed")
+      : !named ? t(library?.shelf.length ? "mini_header.hint" : "mini_header.hint_empty")
+      : named.artist || t("mini_header.no_channel");
+    tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
+    const told = [title, by, tempo].map((part) => part.textContent).filter(Boolean).join(", ");
+    open.setAttribute("aria-label", `${t("mini_header.open")}: ${told}`);
     const shown = JSON.stringify([track?.ref, track?.title, track?.thumb]);
     if (shown !== covered) {
       covered = shown;
-      label.replaceChildren(...(track ? [cover(track, true)] : []));
+      art.replaceChildren(...(track ? [cover(track, true)] : []));
     }
-    const pressed = String(Boolean(voice?.muted));
-    if (mute.getAttribute("aria-pressed") !== pressed) mute.innerHTML = icon(voice?.muted ? "mic-off" : "mic");
-    mute.setAttribute("aria-pressed", pressed);
-    mute.title = voice?.muted ? t("bar.muted_tap") : "";
-    const on = voice?.effect ?? "none";
-    effectName.textContent = t(`effect.${on}.name`).replaceAll("\u00AD", "");
-    effect.setAttribute("aria-label", t("bar.effect_on", { name: effectName.textContent }));
-    effect.hidden = on === "none";
-    sub.hidden = !effect.hidden;
-    const word = busy(playback) || over ? "bar.pause"
-      : status === "paused" ? "bar.resume" : status === "ended" ? "bar.again" : "bar.play";
+    const word = busy(playback) || over ? "mini_header.pause"
+      : status === "paused" ? "mini_header.resume" : status === "ended" ? "mini_header.again" : "mini_header.play";
     play.disabled = !track && !over && !queue?.history.length;
     play.title = t(word);
-    root.toggleAttribute("data-pausing", word === "bar.pause");
-    root.toggleAttribute("data-turning", busy(playback));
-    playDrawing.innerHTML = word === "bar.pause" ? PAUSE : PLAY;
+    root.toggleAttribute("data-pausing", word === "mini_header.pause");
     const anchored = `${status} ${playback?.anchor?.frame} ${playback?.anchor?.seconds}`;
     if (anchored !== mark) {
       mark = anchored;
       since = performance.now();
     }
-    clearInterval(ticking);
-    ticking = status === "playing" && track?.duration ? setInterval(drawTime, TICK_MS) : 0;
-    drawTime();
+    time();
   }
 
-  mute.addEventListener("click", () => {
-    const on = !mirror.state.voice?.muted;
-    told(send("mute", { on }), t(on ? "bar.muted_notice" : "bar.back_notice"));
+  play.addEventListener("click", async () => {
+    const reply = await send(playKey(mirror.state.playback), {});
+    if (!reply.ok) notice(reply.error);
   });
-  effect.addEventListener("click", () => told(send("voice_effect", { id: "none" })));
-  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
   pressUnderFinger(root, "button");
+  document.addEventListener("visibilitychange", time);
+  new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
 }
