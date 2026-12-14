@@ -15,7 +15,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import Boom, PlayQueued, Set, kept, started
 from ritmelli.testing_test import NEEDS, VOLUME, volume
 from ritmelli.transports import screen
-from ritmelli.transports.http_local import RoleOf, app
+from ritmelli.transports.http_local import Online, RoleOf, app
 from ritmelli.transports.screen import texts, ui_folder
 
 type Client = TestClient[web.Request, web.Application]
@@ -34,10 +34,16 @@ def planted(
     return started(request, keeper), contract(registry)
 
 
-def served[T](given: Planted, role_of: RoleOf, talk: Talk[T], /) -> T:
+def uncounted(_phone: str | None, /) -> Callable[[], None]:
+    return lambda: None
+
+
+def served[T](
+    given: Planted, role_of: RoleOf, talk: Talk[T], online: Online = uncounted, /
+) -> T:
     async def serve() -> T:
         hosts: set[str] = set()
-        made = app(*given, role_of, hosts)
+        made = app(*given, role_of, hosts, online)
         async with TestClient(TestServer(made, host="127.0.0.1", port=0)) as client:
             hosts.add(f"{client.host}:{client.port}")
             return await talk(client)

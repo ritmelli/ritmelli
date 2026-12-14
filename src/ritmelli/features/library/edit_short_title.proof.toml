@@ -1,0 +1,15 @@
+[seed.library]
+shelf = [
+    {id = "r1", title = "One", duration = 20.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
+]
+
+[[step]]
+role = "pc"
+command = "edit"
+args = {id = "r1", short_title = "Horn"}
+
+[[step]]
+restart = true
+
+[[step]]
+state = {"library.shelf" = [{short_title = "Horn"}]}

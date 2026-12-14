@@ -29,6 +29,8 @@ class Record:
     cover_looked_up: bool = False
     tempo: Tempo | None = None
     short_title: str | None = None
+    played_at: str | None = None
+    icon: str | None = None
 
 
 @dataclass(frozen=True)

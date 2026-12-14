@@ -47,7 +47,7 @@ from ritmelli.sources.run import download_into
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
-from ritmelli.transports.phone import by_address
+from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.screen import PAGE
 
 UNKNOWN = 2
@@ -161,7 +161,7 @@ def served(port: int, /) -> Served:
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
     hosts: set[str] = set()
-    made = app(keeper, contract(registry), by_address(keeper), hosts)
+    made = app(keeper, contract(registry), by_address(keeper), hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))

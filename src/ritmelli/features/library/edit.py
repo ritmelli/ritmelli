@@ -1,11 +1,14 @@
-"""Rename a record of the shelf, or put it in the quick sounds by hand or take it out.
-The deck shows the new title at once when it plays that record. A record that left the
-shelf refuses. While the shelf file did not open, the shelf is read only, and an edit
-refuses. As the PATCH /api/library/{iid} in `server.py:2078-2088` of `v0.7.0`."""
+"""Rename a record of the shelf, give it a short title for the phone, or put it in the
+quick sounds by hand or take it out. The deck shows the new title at once when it plays
+that record. A record that left the shelf refuses. While the shelf file did not open,
+the shelf is read only, and an edit refuses. The title and the quick sounds are as the
+PATCH /api/library/{iid} in `server.py:2078-2088` of `v0.7.0`, which had no short
+title."""
 
 from dataclasses import dataclass, replace
 
 from ritmelli.features.library.ops.read_only import read_only
+from ritmelli.features.library.ops.short_title import short_title
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.renamed import renamed
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -20,8 +23,8 @@ class Edit(Command):
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
     there anyway.
     icon is not read yet: the edit ignores it.
-    short_title is the name for the pill of a quick sound on the phone; the edit does
-    not read it yet."""
+    short_title is the name for the pill of a quick sound on the phone: None keeps it,
+    a blank one clears it, and another replaces it with no spaces at its ends."""
 
     id: str
     title: str | None = None
@@ -39,7 +42,12 @@ class Edit(Command):
         given = self.title or ""
         title = given if given.strip() else record.title
         quick = record.quick if self.quick is None else self.quick
-        edited = replace(record, title=title, quick=quick)
+        edited = replace(
+            record,
+            title=title,
+            quick=quick,
+            short_title=short_title(self.short_title, record.short_title),
+        )
         shelf = tuple(edited if each.id == self.id else each for each in library.shelf)
         saved = state.put(replace(library, shelf=shelf))
         deck = renamed(saved, f"shelf:{self.id}", title)

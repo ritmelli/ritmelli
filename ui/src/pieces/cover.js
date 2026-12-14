@@ -18,8 +18,6 @@ const LEAST_COLUMNS = 0.06;
 const MOST_BANDS = 0.8;
 /** @type {Map<string, Picture | Set<HTMLImageElement>>} */
 const pictures = new Map();
-/** @type {WeakMap<HTMLImageElement, {id: string, src: string}>} */
-const originals = new WeakMap();
 
 /** @param {string} text */
 function hashed(text) {
@@ -151,7 +149,6 @@ function shown(img, picture) {
 export function whole(img) {
   const id = YOUTUBE_PICTURE.exec(img.src)?.[1];
   if (!id) return;
-  if (!originals.has(img)) originals.set(img, { id, src: img.src });
   const known = pictures.get(id);
   if (known instanceof Set) {
     known.add(img);
@@ -173,21 +170,4 @@ export function whole(img) {
     probe.src = `https://i.ytimg.com/vi/${id}/${size}.jpg`;
   };
   tried(SIZES);
-}
-
-/**
- * Undoes whole() on a cover when its queue leaves both the record case and the two-deck desk: drops it from any pending
- * probe, clears the inline crop, and restores its original thumbnail without CORS.
- * @param {HTMLImageElement} img
- */
-export function restore(img) {
-  const original = originals.get(img);
-  if (!original) return;
-  const known = pictures.get(original.id);
-  if (known instanceof Set) known.delete(img);
-  img.style.removeProperty("object-view-box");
-  if (img.src !== original.src) {
-    img.removeAttribute("src");
-    Object.assign(img, { crossOrigin: null, src: original.src });
-  }
 }
