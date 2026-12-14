@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import finding
 import pytest
 from finding_test import FakeGh, record
 
@@ -19,8 +20,11 @@ def test_a_pattern_under_a_name_review_md_lists_exits_with_2(
 
 @pytest.mark.parametrize("kind", ["bug", "leftover", "pattern"])
 def test_each_kind_under_a_name_review_md_does_not_list_is_recorded(
-    kind: str, tmp_path: Path
+    kind: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    listed = "- `other-name`: a rule.\n  - `long-line`: an example under it.\n"
+    (tmp_path / "REVIEW.md").write_text(listed, "utf-8")
+    monkeypatch.setattr(finding, "REVIEW", tmp_path / "REVIEW.md")
     gh = FakeGh()
     assert record(gh, tmp_path, kind=kind) == 0
 

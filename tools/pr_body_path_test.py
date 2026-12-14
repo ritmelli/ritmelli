@@ -23,6 +23,8 @@ def test_the_forms_a_body_uses_pass() -> None:
     proof = (
         r"`C:\Users\<user>`.",
         "`python mutate.py HEAD~1`.",
+        "`git log 4016471~..HEAD`.",
+        "The route `home/tracks` of the phone page.",
     )
     assert pr_body.broken(TOP + "\n".join(proof) + REVIEW, 1) == []
 

@@ -24,6 +24,7 @@ CASES = {
     "#783": ("ui/src/pieces/shelf/piece.js", 49, SHELF, [49, 53]),
 }
 NAMED = """\
+<!-- each role="dialog" below is named -->
 <dialog aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p>
 <dialog aria-labelledby="shelf-rename-title"><form method="dialog"><h2 id="shelf-rename-title">${t("shelf.rename_title")}</h2>
 <dialog aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
