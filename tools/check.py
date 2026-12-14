@@ -4,6 +4,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 from operator import itemgetter
 from pathlib import Path
@@ -64,29 +65,54 @@ def tool(step: str) -> str:
     return " ".join(word for word in words[2:] if not word.startswith("-"))
 
 
+def killed(child: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
+        subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
+    child.terminate()
+    try:
+        child.wait(KILL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
 def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
     child = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=stderr)
     try:
         out = child.communicate(timeout=STEP_TIMEOUT)[0]
     except subprocess.TimeoutExpired:
-        if sys.platform == "win32":
-            tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
-            subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
-        child.kill()
-        child.wait()
+        killed(child)
         raise
     return CompletedProcess(command, child.returncode, out)
 
 
-def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
-    lines: list[bytes] = []
-    with subprocess.Popen(
-        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    ) as step:
+def relayed(
+    step: subprocess.Popen[bytes], lines: list[bytes], failed: list[Exception]
+) -> None:
+    try:
         for line in cast(IO[bytes], step.stdout):
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
             lines.append(line)
+    except Exception as error:
+        failed.append(error)
+    else:
+        step.wait()
+
+
+def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
+    lines: list[bytes] = []
+    failed: list[Exception] = []
+    step = subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    relay = threading.Thread(target=relayed, args=(step, lines, failed), daemon=True)
+    relay.start()
+    relay.join(STEP_TIMEOUT)
+    if step.returncode is None:
+        killed(step)
+        raise failed[0] if failed else subprocess.TimeoutExpired(command, STEP_TIMEOUT)
     return CompletedProcess(command, step.returncode, b"".join(lines))
 
 

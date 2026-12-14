@@ -1,15 +1,15 @@
-import { notice, noticeDone } from "../notice.js";
 import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as dock } from "../pieces/dock/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { mount as hero } from "../pieces/hero/piece.js";
-import { icon } from "../pieces/icons.js";
 import { mount as mix } from "../pieces/mix/piece.js";
+import { mount as mute } from "../pieces/mute/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as pairing } from "../pieces/pairing/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
+import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
@@ -37,36 +37,6 @@ document.head.append(sheet);
 await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
-
-/**
- * The Mute voice key, under the mixer in the side panel.
- * @param {HTMLElement} place
- * @param {Tools} tools
- */
-function muteVoice(place, { send, mirror, t }) {
-  const button = Object.assign(document.createElement("button"), { type: "button" });
-  const label = document.createElement("span");
-  place.append(button);
-  function draw() {
-    const muted = Boolean(mirror.state.voice?.muted);
-    const text = t(muted ? "top.muted" : "bar.mute");
-    if (button.getAttribute("aria-pressed") !== String(muted)) {
-      button.innerHTML = icon(muted ? "mic-off" : "mic");
-      button.append(label);
-    }
-    button.setAttribute("aria-pressed", String(muted));
-    button.title = t(muted ? "top.muted_click" : "bar.mute");
-    if (label.textContent !== text) label.textContent = text;
-  }
-  button.addEventListener("click", async () => {
-    const on = !mirror.state.voice?.muted;
-    const reply = await send("mute", { on });
-    if (!reply.ok) notice(reply.error);
-    else noticeDone(t(on ? "bar.muted_notice" : "bar.back_notice"));
-  });
-  mirror.subscribe(draw);
-  draw();
-}
 
 /**
  * Locks the open search to its pill in the top: it opens at the top of the pill, with its field in the place and the
@@ -103,10 +73,11 @@ function lockSearch(place, panel, under) {
 /**
  * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
  * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
- * the mixer, Mute voice and the effects. Below 1000 px the desk is one column, and the pieces of the side panel move to
- * the place of the tabs, keeping their focus and an open dialog. The heights of the hero and of the dock go to
- * --hero-height and --dock-height, which the lid of the deck leaves; the notice reads the second, over the open queue.
- * The window controls come last, after the overlays.
+ * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
+ * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
+ * keeping their focus and an open dialog. The heights of the hero and of the dock go to --hero-height and
+ * --dock-height, which the lid of the deck leaves; the notice reads the second, over the open queue. The window
+ * controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -121,9 +92,11 @@ export function mount(root, tools) {
   };
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
+  const glass = area("panel-glass glass-anchored");
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
   const bottom = area("dock-place", ...pick(BOTTOM));
-  root.append(area("desk", area("top", ...pick(TOP)), column, panel, bottom), ...pick(OVER), places.window);
+  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, bottom), ...pick(OVER), places.window);
+  refract(glass, "anchored");
   deck(places.deck, tools);
   devices(places.devices, tools);
   dock(places.dock, tools);
@@ -133,7 +106,7 @@ export function mount(root, tools) {
     new ResizeObserver(() => document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`)).observe(place);
   }
   mix(places.mix, tools);
-  muteVoice(places.mute, tools);
+  mute(places.mute, tools);
   offline(places.offline, tools);
   pairing(places.pairing, tools);
   queue(places.queue, tools);

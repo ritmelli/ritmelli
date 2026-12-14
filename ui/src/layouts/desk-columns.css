@@ -4,8 +4,8 @@
    allowance of the old desk for a top of one row and the parts of the deck, the visor at the height of the prototype,
    the dock with the gap under it, and the height of the hero over the deck: while the lid shows and the top keeps one
    row, the keys of the deck and the visor stay above the dock. Where the lid is gone, they can sit under the dock until
-   the column scrolls them clear. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the
-   focus 8 px clear of their edges and of the dock: the room of the focus ring. */
+   the column scrolls them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the
+   focus 8 px clear of its edges and of the dock: the room of the focus ring. */
 [data-role="pc"] { --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px; }
 .desk {
   --rest: calc(355px + var(--visor-height) + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px));
@@ -25,13 +25,28 @@
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
    whole width while it scrolls. */
 .desk > .column { scrollbar-width: none; }
-.desk > .side-panel { grid-area: side-panel; overflow-y: auto; overscroll-behavior: contain; }
+/* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
+   end above the bottom of the window, with the round corners of the approved prototype, which clip what the panel
+   scrolls. The panel keeps what it holds inside its edges, and scrolls a control that takes the focus as far clear of
+   them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
+   panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
+   the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
+   lies on the glass, a dialog aside, takes the white focus ring of the glass. */
+.desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
+.desk > .panel-glass { position: relative; }
+.desk > .side-panel {
+  overflow-y: auto; overscroll-behavior: contain; isolation: isolate;
+  padding: 18px 20px 16px; scroll-padding-block: 18px 16px;
+}
+.desk > .side-panel::-webkit-scrollbar { width: 4px; }
+.desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
+.desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
+.desk > .side-panel :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
-.desk > :is(.column, .side-panel) { padding: 8px 8px 24px; scroll-padding-block: 8px; }
 .desk > .column {
-  padding-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
-  scroll-padding-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
+  padding: 8px 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
+  scroll-padding-block: 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
 }
 .desk #visor { height: var(--visor-height); }
 /* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
@@ -60,24 +75,14 @@
 .desk #search { display: contents; }
 .desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
 
-#mute > button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px; white-space: nowrap;
-  background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
-}
-#mute > button svg { width: 1.125rem; height: 1.125rem; }
-#mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
-@media (hover: hover) {
-  #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
-}
-
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
-   layouts/desk.js moves them. The side panel gives up its box rather than hiding, so a piece it holds keeps its focus
-   until the move. */
+   layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
+   keeps its focus until the move. */
 @media (max-width: 999.98px) {
   [data-role="pc"] { --visor-height: 86px; --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }
+  .desk > .panel-glass { display: none; }
   .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
 }

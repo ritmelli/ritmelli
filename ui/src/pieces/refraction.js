@@ -9,9 +9,10 @@
 const SVG = "http://www.w3.org/2000/svg";
 const LUMA = ".2126 .7152 .0722 0 0 ".repeat(3) + "0 0 0 1 0";
 const CHANNELS = ["R", "G", "B"];
+const PANEL_GAINS = "1 1 .86 .73 .61 .525 .47 .42 .38";
 /**
- * The light of a panel: one gain for the three channels by the brightness of the page it bends, along `gains`, then a
- * lift.
+ * The light of a panel: one gain for the three channels by the brightness of the page it bends, along `gains`, so a
+ * bright cover dims more than a dark one and keeps its hues, then a lift.
  * @param {string} gains
  * @param {number} lift
  */
@@ -22,6 +23,9 @@ const weighed = (gains, lift) => `<feComponentTransfer in="bent" result="opaque"
 const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
 /** The light of a circle: each channel of what it bends a little brighter. */
 const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
+const PILL_LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" intercept="0.06"/>`).join("");
+/** The light of a pill: each channel of what it bends a little brighter. */
+const PILL_LIFTED = `<feComponentTransfer in="bent">${PILL_LIFTS}</feComponentTransfer>`;
 /** The circles of glass of the approved prototype: its round buttons, 58 px across, and its magnifier, 38 px across. */
 const CIRCLES = [
   { width: 58, blur: 1.6, scale: 24, bezel: 20 },
@@ -29,11 +33,14 @@ const CIRCLES = [
 ];
 /**
  * The optics of each kind of glass: the light of what it bends, and at a width the blur, the bend and the width of the
- * bezel. A circle takes those of the circle of the approved prototype nearest its width.
+ * bezel. A pill takes the bezel and the bend of the pills of the approved prototype, and a circle those of the circle
+ * of the approved prototype nearest its width.
  */
 const KINDS = {
-  floating: { light: weighed("1 1 .86 .73 .61 .525 .47 .42 .38", 0.049), at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
+  floating: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
+  anchored: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
   raised: { light: weighed("1 1 1 .92 .79 .68 .593 .532 .48", 0.068), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
+  pill: { light: PILL_LIFTED, at: () => ({ blur: 1.6, scale: 15.4, bezel: 11 }) },
   circle: {
     light: LIFTED,
     at: (/** @type {number} */ w) =>
