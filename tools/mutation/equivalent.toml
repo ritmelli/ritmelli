@@ -86,4 +86,4 @@ why = "An attribute on a name no import binds then reads as module None in place
 file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
-why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+why = "found is empty only when the search read the output of the browser to its end, or when the browser printed no address in time and was killed, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."

@@ -5,9 +5,17 @@ from pathlib import Path
 PYTEST_INI = Path(__file__).resolve().parents[2] / "pytest.ini"
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 WAITING = ("run", "call", "check_call", "check_output")
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+PIPES = ("stdout", "stderr")
+READS = ("read", "readline", "readlines", "next")
 MESSAGE = (
     "subprocess.{} with no timeout=: a child process that stalls holds the step until"
     " the job ends, and a local run for good. Give it a timeout."
+)
+PIPE_READ = (
+    "a read of a pipe of subprocess.Popen with no time limit: a child that prints"
+    " nothing and does not exit holds the step for good. Read it in a thread and wait"
+    " with a timeout."
 )
 
 
@@ -19,8 +27,31 @@ def unlimited(call: ast.Call) -> str | None:
     return call.func.attr if named and "timeout" not in given else None
 
 
+def holds(node: ast.AST, names: set[str]) -> bool:
+    return any(ast.unparse(each) in names for each in ast.walk(node))
+
+
+def pipe_reads(scope: ast.AST) -> set[int]:
+    nodes = list(ast.iter_child_nodes(scope))
+    for node in nodes:
+        nodes += [] if isinstance(node, SCOPES) else ast.iter_child_nodes(node)
+    pairs = [(n.optional_vars, n) for n in nodes if isinstance(n, ast.withitem)]
+    pairs += [(t, n) for n in nodes if isinstance(n, ast.Assign) for t in n.targets]
+    pairs += [(n.target, n) for n in nodes if isinstance(n, ast.AnnAssign)]
+    bound = {t.id: n for t, n in pairs if isinstance(t, ast.Name)}
+    popens = [t for t, n in bound.items() if holds(n, {"subprocess.Popen"})]
+    pipes = {f"{name}.{pipe}" for name in popens for pipe in PIPES}
+    pipes |= {name for name, n in bound.items() if holds(n, pipes)}
+    calls = [n for n in nodes if isinstance(n, ast.Call)]
+    reads = [c for c in calls if ast.unparse(c.func).split(".")[-1] in READS]
+    reads += [n.iter for n in nodes if isinstance(n, ast.For | ast.comprehension)]
+    return {n.lineno for n in reads if holds(n, pipes)}
+
+
 def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
     if any(map(path.match, TESTS)):
         return []
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
-    return [(c.lineno, MESSAGE.format(name)) for c in calls if (name := unlimited(c))]
+    found = [(c.lineno, MESSAGE.format(name)) for c in calls if (name := unlimited(c))]
+    scopes = [node for node in ast.walk(tree) if isinstance(node, SCOPES)]
+    return found + [(n, PIPE_READ) for scope in scopes for n in pipe_reads(scope)]

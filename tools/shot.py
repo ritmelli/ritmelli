@@ -4,6 +4,7 @@ import contextlib
 import io
 import itertools
 import json
+import queue
 import re
 import shutil
 import subprocess
@@ -274,6 +275,19 @@ def browser(profile: str, /) -> list[str]:
     return [shutil.which("google-chrome") or EDGE, *FLAGS, f"--user-data-dir={profile}"]
 
 
+def printed(
+    child: "subprocess.Popen[bytes]", lines: IO[bytes], start: bytes, /
+) -> bytes:
+    found: queue.Queue[bytes] = queue.Queue()
+    wanted = (line for line in lines if line.startswith(start))
+    threading.Thread(target=lambda: found.put(next(wanted, b""))).start()
+    try:
+        return found.get(timeout=READY)
+    except queue.Empty:
+        child.kill()
+        return b""
+
+
 @contextlib.contextmanager
 def opened() -> Generator[str]:
     with (
@@ -282,7 +296,7 @@ def opened() -> Generator[str]:
     ):
         try:
             lines = cast(IO[bytes], edge.stderr)
-            found = next((line for line in lines if line.startswith(LISTENING)), b"")
+            found = printed(edge, lines, LISTENING)
             if found:
                 threading.Thread(target=lines.read).start()
             yield found.removeprefix(LISTENING).strip().decode()
@@ -300,7 +314,7 @@ async def shoot(argv: list[str], /) -> int:
         subprocess.Popen([*MOCK, given["--seed"]], stdin=PIPE, stdout=PIPE) as mock,
         contextlib.nullcontext(given["--browser"]) if shared else opened() as address,
     ):
-        ports = json.loads(cast(IO[bytes], mock.stdout).readline())
+        ports = json.loads(printed(mock, cast(IO[bytes], mock.stdout), b""))
         async with contextlib.AsyncExitStack() as stack:
             session = await stack.enter_async_context(aiohttp.ClientSession())
             try:

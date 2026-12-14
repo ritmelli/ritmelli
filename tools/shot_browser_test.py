@@ -18,6 +18,7 @@ LISTENS = """import sys, time
 sys.stderr.write("DevTools listening on ws://127.0.0.1:9/x\\n")
 sys.stderr.flush()
 time.sleep(30)"""
+SILENT = "import time; time.sleep(30)"
 ECHO = "import sys; print(open(sys.argv[1]).read(), flush=True); sys.stdin.read()"
 STORED = ["--expect", "body=empty then written"]
 STORE = b"""<body><script>
@@ -65,6 +66,18 @@ def test_a_shot_in_a_browser_that_is_gone_fails_its_browser_step(
         argv = [*options(tmp_path, "1x1"), "--browser", f"ws://127.0.0.1:{port}/x"]
         code = asyncio.run(shot.shoot(argv))
     assert (code, capsys.readouterr().out) == (1, "FAIL browser\n")
+
+
+@pytest.mark.timeout(10)
+def test_a_browser_and_a_mock_that_print_nothing_are_ended_after_the_wait_for_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shot, "READY", 0.5)
+    monkeypatch.setattr(shot_test, "MOCK", SILENT)
+    made = started(monkeypatch, SILENT, None)
+    with pytest.raises(json.JSONDecodeError):
+        asyncio.run(shot.shoot(options(tmp_path, "1x1")))
+    assert [each.returncode != 0 for _, each in made] == [True, True]
 
 
 @pytest.mark.timeout(10)

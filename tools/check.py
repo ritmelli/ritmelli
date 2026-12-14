@@ -4,11 +4,12 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 from operator import itemgetter
 from pathlib import Path
 from subprocess import CompletedProcess
-from typing import IO, Any, cast
+from typing import IO, Any
 
 if sys.platform == "win32":
     import msvcrt
@@ -64,30 +65,43 @@ def tool(step: str) -> str:
     return " ".join(word for word in words[2:] if not word.startswith("-"))
 
 
+def killed(child: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
+        subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
+    child.kill()
+    child.wait()
+
+
 def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
     child = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=stderr)
     try:
         out = child.communicate(timeout=STEP_TIMEOUT)[0]
     except subprocess.TimeoutExpired:
-        if sys.platform == "win32":
-            tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
-            subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
-        child.kill()
-        child.wait()
+        killed(child)
         raise
     return CompletedProcess(command, child.returncode, out)
 
 
+def relayed(out: IO[bytes], lines: list[bytes]) -> None:
+    for line in out:
+        sys.stdout.buffer.write(line)
+        sys.stdout.buffer.flush()
+        lines.append(line)
+
+
 def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
     lines: list[bytes] = []
-    with subprocess.Popen(
+    step = subprocess.Popen(
         command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    ) as step:
-        for line in cast(IO[bytes], step.stdout):
-            sys.stdout.buffer.write(line)
-            sys.stdout.buffer.flush()
-            lines.append(line)
-    return CompletedProcess(command, step.returncode, b"".join(lines))
+    )
+    reader = threading.Thread(target=relayed, args=(step.stdout, lines), daemon=True)
+    reader.start()
+    reader.join(STEP_TIMEOUT)
+    if reader.is_alive():
+        killed(step)
+        raise subprocess.TimeoutExpired(command, STEP_TIMEOUT)
+    return CompletedProcess(command, step.wait(), b"".join(lines))
 
 
 def report(root: Path, step: str, flags: str) -> Any:
