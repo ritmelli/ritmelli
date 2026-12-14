@@ -18,6 +18,9 @@
   --warn: rgb(255 211 129);
   --veil-search: rgb(4 7 15 / 18%);
   --spring: cubic-bezier(.22, 1, .36, 1);
+  --glass-raised: blur(12px) saturate(1.6) brightness(.8);
+  --glass-raised-edge: rgb(255 255 255 / 34%);
+  --glass-raised-edge-top: rgb(255 255 255 / 54%);
 }
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
@@ -122,6 +125,29 @@ dialog.glass-floating button.glass-key::before { content: none; }
   mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
   mask-composite: exclude;
 }
+
+/* The raised glass, the one that floats as the protagonist of the page, such as the dock of the desk: the strongest
+   edge and shadow, and where it refracts, a wider light along the edge of its layer. */
+.glass-raised {
+  border: 1px solid var(--glass-raised-edge); border-top-color: var(--glass-raised-edge-top);
+  background: linear-gradient(rgb(255 255 255 / 19%), rgb(255 255 255 / 6%) 45%,
+    color-mix(in srgb, var(--glass-opaque) 16%, transparent));
+  box-shadow: inset 0 1px 1.5px rgb(255 255 255 / 48%), inset 0 -1px 1px rgb(255 255 255 / 14%),
+    0 18px 42px -10px rgb(0 0 0 / 62%);
+  -webkit-backdrop-filter: var(--glass-raised); backdrop-filter: var(--glass-raised);
+  color: var(--text); text-shadow: 0 1px 4px rgb(0 0 0 / 38%);
+}
+.glass-raised :focus-visible { outline: 2px solid var(--text); }
+.glass-raised > .refraction {
+  background: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 3.5%) 5%, rgb(255 255 255 / 1%) 45%,
+    transparent 82%, rgb(255 255 255 / 3%) 96%, rgb(255 255 255 / 9%));
+  box-shadow: 1.5px 0 .6px rgb(0 0 0 / 48%), 0 4px 12px -4px rgb(0 0 0 / 16%);
+}
+.glass-raised > .refraction::before {
+  padding: 1.5px;
+  background: linear-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 18%) 4.5%, transparent 12.5% 87.5%,
+    rgb(255 255 255 / 14%) 95.5%, rgb(255 255 255 / 28%));
+}
 .glass-floating > .refraction {
   background: var(--refraction-floating-fill); box-shadow: var(--refraction-floating-shadow);
 }
@@ -132,13 +158,13 @@ dialog.glass-floating button.glass-key::before { content: none; }
 /* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
    the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the glass. */
 @media (prefers-reduced-transparency: no-preference) {
-  html[data-refraction] :is(.glass-floating, .glass-anchored, .glass-pill) {
+  html[data-refraction] :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) {
     border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
     isolation: isolate;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :is(.glass-floating, .glass-anchored) {
+  :is(.glass-floating, .glass-anchored, .glass-raised) {
     background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .glass-pill {

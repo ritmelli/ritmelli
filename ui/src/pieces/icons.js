@@ -35,6 +35,8 @@ const DRAWINGS = {
   headset: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="3.8" height="6.2" rx="1.9"/><rect x="17.2" y="12" width="3.8" height="6.2" rx="1.9"/><path d="M19 18v.6a3 3 0 0 1-3 3h-3.6"/>',
   "up-down": '<path d="M7 9l5-5 5 5m-10 6 5 5 5-5"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
+  repeat: '<path d="M16.5 3.5l3.5 3.5-3.5 3.5M3.5 11.5v-.5a4.5 4.5 0 0 1 4.5-4.5h12M7.5 20.5L4 17l3.5-3.5M20.5 12.5v.5a4.5 4.5 0 0 1-4.5 4.5H4" stroke-width="2.1"/>',
+  queue: '<path d="M4 7h16M4 12h16M4 17h10"/>',
   minimize: '<path d="M5 12h14"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
   restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
