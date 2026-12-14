@@ -1,7 +1,8 @@
 /* The hero, as the approved prototype of the glass desk draws it: the cover, and beside it the song on two lines, the
    artist over its tempo and the save, then the time with its bar; with nothing on the deck, Nothing playing with the
-   record to continue at its right. The error of the deck is a coral line under the title. Below 1000 px wide all of it
-   is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
+   record to continue at its right. The error of the deck is a coral line under the title. Below 1000 px wide, and in a
+   window under 640 px high, where the big hero would push the keys of the deck under the window, all of it is smaller,
+   and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
    paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
    which the touch guard of seek.js reads, and which it does not draw. */
 #hero { color: var(--text); }
@@ -11,7 +12,7 @@
   box-shadow: 0 24px 56px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
 }
 #hero .cover {
-  position: relative; display: grid; place-items: center; width: 100%; height: 100%; container-type: inline-size;
+  position: relative; display: grid; place-items: center; height: 100%; container-type: inline-size;
   font-weight: 700;
 }
 #hero .cover img { width: 100%; height: 100%; object-fit: cover; }
@@ -32,7 +33,7 @@
   margin-bottom: 7px; font-size: 30px; font-weight: 300; letter-spacing: -.012em; line-height: 1.15;
   color: rgb(244 247 255 / 92%);
 }
-#hero .hero-artist-row { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-bottom: 18px; }
+#hero .hero-artist-row { display: flex; flex-direction: column; gap: 9px; margin-bottom: 18px; }
 #hero .hero-artist { font-size: 18px; letter-spacing: .06em; color: rgb(235 242 255 / 84%); }
 #hero .hero-tags { display: flex; align-items: center; gap: 10px; }
 #hero .hero-tags:not(:has(> :not([hidden]))) { display: none; }
@@ -52,12 +53,12 @@
   --thumb-width: 12px;
   --track: linear-gradient(#fff, #fff) 0 0 / calc(var(--thumb-width) / 2 + (100% - var(--thumb-width)) * var(--f, 0)) 100%
     no-repeat, rgb(255 255 255 / 24%);
-  position: absolute; inset: -9px 0; width: 100%; height: 24px; margin: 0; appearance: none; background: none;
+  position: absolute; top: -9px; width: 100%; height: 24px; margin: 0; appearance: none; background: none;
   cursor: pointer;
 }
 #hero .bar:disabled { cursor: default; }
 #hero .bar::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--track); }
-#hero .bar::-webkit-slider-thumb { appearance: none; width: var(--thumb-width); height: 6px; }
+#hero .bar::-webkit-slider-thumb { appearance: none; width: var(--thumb-width); }
 #hero .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
 #hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
 
@@ -70,6 +71,7 @@
   border: 1px solid rgb(255 255 255 / 26%); border-top-color: rgb(255 255 255 / 38%); border-radius: 24px;
   background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
   box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%), 0 6px 16px rgb(3 7 16 / 19%); text-align: left; font-size: 14px;
+  transition: background 150ms ease, border-color 150ms ease;
 }
 @media (hover: hover) {
   #hero .continue:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 36%); }
@@ -84,7 +86,7 @@
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
 
-@media (max-width: 999.98px) {
+@media (max-width: 999.98px), (max-height: 639.98px) {
   #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
   #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
   #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }

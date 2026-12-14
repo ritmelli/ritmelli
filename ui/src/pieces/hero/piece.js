@@ -47,7 +47,8 @@ function picture(place, track, small) {
  * The hero of the desk: the track on the deck, with its cover, its song on two lines whose first one runs as a marquee
  * when it does not fit, its artist, its tempo, its time with the bar that seeks it, and its save; with no track, Nothing
  * playing and the record to continue. The error of the deck shows under the title in both. Hidden while the shelf is
- * empty and the deck has neither a track nor an error, as on the first open. It listens to no key.
+ * empty and the deck has neither a track nor an error, as on the first open, when the focus it held goes to the search
+ * field. It listens to no key.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -124,7 +125,8 @@ export function mount(root, { send, mirror, t }) {
     if (error.textContent !== problem) error.textContent = problem;
     error.hidden = !problem;
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
-      const near = [track ? bar : onward, root].find((each) => each.checkVisibility() && !each.matches(":disabled"));
+      const search = /** @type {HTMLElement | null} */ (document.querySelector("#search input"));
+      const near = [track ? bar : onward, root, search].find((each) => each?.checkVisibility() && !each.matches(":disabled"));
       near?.focus({ preventScroll: true });
     }
     tick();

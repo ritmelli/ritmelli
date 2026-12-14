@@ -106,7 +106,7 @@ export function since(plan, seconds) {
  * @param {EffectsPlan} plan
  * @param {number} out
  */
-export function speedAt(plan, out) {
+function speedAt(plan, out) {
   if (out <= 0) return 1;
   if (out <= plan.held) return plan.speed;
   const back = out - plan.held;
