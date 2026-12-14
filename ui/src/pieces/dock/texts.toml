@@ -1,0 +1,23 @@
+["dock.up_next"]
+en = "Up next:"
+pt = "A seguir:"
+
+["dock.ready"]
+en = "Ready to play"
+pt = "Pronto para tocar"
+
+["dock.search"]
+en = "Search for a song"
+pt = "Buscar uma música"
+
+["dock.similar"]
+en = "Similar"
+pt = "Parecidas"
+
+["dock.similar_title"]
+en = "Play similar songs automatically"
+pt = "Tocar músicas parecidas automaticamente"
+
+["dock.queue"]
+en = "Queue ({n})"
+pt = "Fila ({n})"

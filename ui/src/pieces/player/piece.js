@@ -4,10 +4,11 @@ import { bolded } from "../bold.js";
 import { cover, whole } from "../cover.js";
 import { clock, crossing, outgoing } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
+import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { resumable } from "../shelf/resume.js";
-import { bpmText, speedText, tempoOf } from "../tempo.js";
+import { bpmText, speedText, tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
 /** @import { PlaybackTrack } from "../../contract.js" */
@@ -21,17 +22,18 @@ document.head.append(sheet);
 
 /**
  * The player of the phone, as the approved prototype draws it: the big square cover of the track on the deck with
- * nothing over it, its song, its artist and its tempo, and previous, play or pause and next. The song and the artist
- * are those of its record when the track is one of the shelf, which knows the title of its album. A cover takes the
- * biggest picture YouTube has, drawn again only when its track, its picture or its title changed. Space and Esc of the
- * page play, pause and stop the track, as on the deck. While the track loads, Loading shows where its artist shows, in
- * the room the artist keeps, so nothing under it moves when the load ends. With nothing on the deck: an empty cover,
- * Nothing playing, a hint that sends to the Shelf pane, which holds the search, and Continue on the record that the
- * hero of the desk offers, which plays it from where it was left. An error of the deck takes the place of the artist or
- * of the hint, and of Loading, in the color of an alert, so it never reads as the empty player. When the part with the
- * focus leaves or turns off, as Continue after its tap, or play or pause when that play fails with nothing in the
- * history, the focus goes to Continue when it shows, else to play or pause, else to next, else to the title of the
- * player.
+ * nothing over it, its song, its artist and its tempo, its time with the bar that seeks it, and previous, play or pause
+ * and next. The song and the artist are those of its record when the track is one of the shelf, which knows the title of
+ * its album. The cover takes the biggest picture YouTube has, drawn again only when the track, its picture or its title
+ * changed. The time played shows at the left under the bar and the time left at the right, both at the second the bar
+ * shows, which a drag moves before the deck does. Space and Esc of the page play, pause and stop the track, as on the
+ * deck. While the track loads, Loading shows where its artist shows, in the room the artist keeps, so nothing under it
+ * moves when the load ends. With nothing on the deck: an empty cover, Nothing playing, a hint that sends to the Shelf
+ * pane, which holds the search, and Continue on the record that the hero of the desk offers, which plays it from where
+ * it was left. An error of the deck takes the place of the artist or of the hint, and of Loading, in the color of an
+ * alert, so it never reads as the empty player. When the part with the focus leaves or turns off, as Continue after its
+ * tap, the bar when Esc stops the track, or play or pause when that play fails with nothing in the history, the focus
+ * goes to Continue when it shows, else to play or pause, else to next, else to the title of the player.
  * While two tracks cross, from the handover until the track going out falls silent, the player says SYNC or FADE,
  * Crossing now, and the tempo of the beat with the speed the track coming in starts at when the plan knows it. Over the
  * room of the cover, the song and the artist, which keep it unseen, it shows both covers side by side, the one going out
@@ -49,15 +51,19 @@ export function mount(root, tools) {
 <div class="names"><div class="a">${NAMES}</div><div class="b">${NAMES}</div></div></div>
 <div class="art"></div><h2 class="title"></h2>
 <p class="sub"><span></span><span class="error" role="alert" hidden></span><span class="loading" hidden></span><span class="bpm"></span></p>
+<div class="time"><input class="bar" type="range" min="0" max="0" step="any" value="0">
+<span class="elapsed"></span><span class="left"></span></div>
 <button class="continue" type="button" hidden>${icon("play")}<span></span></button>
 <div class="buttons"><button class="previous" type="button">${icon("previous")}</button>
 <button class="toggle" type="button">${icon("play")}${icon("pause")}</button>
 <button class="next" type="button">${icon("next")}</button></div>`;
   /** @param {string} selector */
   const part = (selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
-  const parts = [".art", ":scope > .title", ".sub > span", ".error", ".loading", ".bpm", ".continue span", ".status"];
-  const [art, title, artist, error, loading, tempo, from, status] = parts.map(part);
+  const [art, title, artist, error, loading, tempo, elapsed, left, from, status] = [".art", ":scope > .title",
+    ".sub > span", ".error", ".loading", ".bpm", ".elapsed", ".left", ".continue span", ".status"].map(part);
   const onward = /** @type {HTMLButtonElement} */ (part(".continue"));
+  const bar = /** @type {HTMLInputElement} */ (part(".bar"));
+  const seeking = seekBar(bar, elapsed, tools, () => 1);
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   /** @type {WeakMap<HTMLElement, string>} */
@@ -108,6 +114,16 @@ export function mount(root, tools) {
     over.style.setProperty("--room", `${room}px`);
   }
 
+  function showLeft() {
+    const text = `-${clock(Number(bar.max) - bar.valueAsNumber)}`;
+    if (left.textContent !== text) left.textContent = text;
+  }
+
+  function tick() {
+    seeking.tick();
+    showLeft();
+  }
+
   function draw() {
     const { playback, library } = mirror.state;
     const track = playback?.track;
@@ -122,7 +138,6 @@ export function mount(root, tools) {
       show("b", track);
     }
     const name = named(track);
-    const bpm = tempoOf(track);
     const problem = playback?.error ? said(playback.error) : "";
     const kept = track ? null : resumable(mirror.state);
     const held = document.activeElement;
@@ -132,21 +147,27 @@ export function mount(root, tools) {
     if (error.textContent !== problem) error.textContent = problem;
     error.hidden = !problem;
     loading.hidden = playback?.status !== "loading" || Boolean(problem);
-    tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
+    tempo.textContent = tempoText(track, t);
     onward.hidden = !kept;
     if (kept) {
       onward.value = kept.id;
       from.textContent = t("player.continue", { time: clock(kept.last_position), title: splitTitle(kept).song });
     }
     picture(art, track);
+    const length = track?.duration ?? 0;
+    bar.max = String(length);
+    bar.disabled = !length;
     buttons.draw();
-    if (held && root.contains(held) && (!held.checkVisibility() || held.matches(":disabled"))) {
+    if (held && root.contains(held) && (!held.getClientRects().length || held.matches(":disabled"))) {
       const near = [onward, part(".toggle"), part(".next"), title];
-      near.find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus({ preventScroll: true });
+      near.find((each) => each.getClientRects().length && !each.matches(":disabled"))?.focus({ preventScroll: true });
     }
+    tick();
     fit();
   }
 
+  bar.setAttribute("aria-label", t("deck.position"));
+  bar.addEventListener("input", showLeft);
   title.tabIndex = -1;
   loading.textContent = t("player.loading");
   onward.addEventListener("click", () => told(send("play", { id: onward.value, resume: true })));
@@ -154,6 +175,7 @@ export function mount(root, tools) {
   mirror.subscribe(draw);
   mirror.hear(() => {
     if (root.hasAttribute("data-crossing") && !crossing(mirror)) draw();
+    else tick();
   });
   const watch = new ResizeObserver(fit);
   for (const each of root.children) if (each !== over) watch.observe(each);
