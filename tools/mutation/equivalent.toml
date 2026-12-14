@@ -77,6 +77,12 @@ change = "'utf-8' -> *()"
 why = "installer/ritmelli.spec is ASCII but for one letter of the company name, which no pattern of the rule reads: in UTF-8 or in any code page that decodes the file, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
+file = "tools/lint/installed_name_as_bare_literal.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "machine/installed.py, storage/legacy/folder.py and pytest.ini hold only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
 file = "tools/lint/constant_with_no_reader.py"
 function = "read_elsewhere"
 change = "'' -> *()"

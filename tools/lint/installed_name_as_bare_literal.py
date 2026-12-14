@@ -26,7 +26,7 @@ def text(node: ast.expr | None, known: dict[str, str | None]) -> str | None:
     return None
 
 
-def names(source: str | bytes) -> dict[str, list[str]]:
+def names(source: str) -> dict[str, list[str]]:
     known: dict[str, str | None] = {}
     for node in ast.parse(source).body:
         if isinstance(node, ast.Assign | ast.AnnAssign):
@@ -41,7 +41,7 @@ def names(source: str | bytes) -> dict[str, list[str]]:
 NAMES = {
     t: f"the text of {' or '.join(n)} in {each[4:-3].replace('/', '.')}. Use the name."
     for each in SOURCES
-    for t, n in names((ROOT / each).read_bytes()).items()
+    for t, n in names((ROOT / each).read_text("utf-8")).items()
 }
 
 

@@ -72,19 +72,19 @@ def test_a_test_a_feature_a_source_and_a_word_out_of_a_path_pass() -> None:
     assert hits("src/ritmelli/machine/installed.py", SAVE) == []
     assert hits("src/ritmelli/features/library/ops/read_only.py", READ_OLD) == []
     planted = (
-        'ACTION = "remove"\nX = "_ausentes"\n'
+        'X = "_ausentes"\n'
         'MODES = ("--atualizador", "--microfone", "instala-todos")\n'
         'show(page, "Ritmelli", folder + "library")\n'
         'old = base() / "Vitrola"\n'
     )
     found = hits("src/ritmelli/update/planted_word.py", planted)
-    assert sorted(n for n, _ in found) == [2, 3, 3, 3, 5]
+    assert sorted(n for n, _ in found) == [1, 2, 2, 2, 4]
     said = dict(found)
-    assert said[2] == "the text of MISSING in ritmelli.machine.installed. Use the name."
-    assert said[5] == "the text of OLD in ritmelli.storage.legacy.folder. Use the name."
+    assert said[1] == "the text of MISSING in ritmelli.machine.installed. Use the name."
+    assert said[4] == "the text of OLD in ritmelli.storage.legacy.folder. Use the name."
     old = 'base() / "Vitrola"\nOLD = "Vitrola"\n'
     in_machine = hits("src/ritmelli/machine/planted_old.py", old)
-    assert in_machine == [(1, said[5]), (2, said[5])]
+    assert in_machine == [(1, said[4]), (2, said[4])]
     typed = 'PLANTED: Final = "_planted_name"\n'
     assert rule.names(typed) == {"_planted_name": ["PLANTED"]}
 
