@@ -6,7 +6,8 @@
     linear-gradient(140deg, #D3EDFF2B, #DEEEFF05 60%, #7BC4F81C);
   --rim: conic-gradient(from -39deg, #FFF9, #FFFFFF1C 68deg, #06224A29 123deg, #EAFFFF88 196deg, #FFFFFF10 255deg,
     #071B3014 300deg, #FFF9);
-  --rim-width: 1px; --size: 38px; --icon: 19px; --shadow: 0 3px 10px #0009201C, inset 0 0 6px #EAF7FF17;
+  --rim-width: 1px; --size: 38px; --icon-size: 19px; --shadow: 0 3px 10px #0009201C, inset 0 0 6px #EAF7FF17;
+  --opaque: var(--glass-opaque);
   padding: 0; border: 0;
 }
 .open-search svg { stroke-width: 2; }

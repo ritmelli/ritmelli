@@ -118,9 +118,9 @@ export function mount(root, tools) {
    * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
    * that change with it. The search sits in the pane of the magnifier while it is open, and on the Shelf otherwise. The
    * focus goes to a pane that opens, or to the field of the search in the pane of the magnifier, and back to the button
-   * of that pane in the row, or to the magnifier for its own pane, when the player comes back. Leaving a pane also takes
-   * the entry of the search results, which stay as they are, so a back on another pane brings the player back and does
-   * not close results out of sight.
+   * of that pane in the row, or to the magnifier for its own pane, when the player comes back. Leaving a pane also
+   * takes the entry of the search results, which stay as they are, so a back on another pane brings the player back and
+   * does not close results out of sight.
    * @param {string} name
    */
   function show(name) {
