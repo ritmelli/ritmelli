@@ -141,7 +141,7 @@ def test_autoplay_lookups_skip_when_invalidated_and_order_launch_with_off(
     assert (
         freed.wait(1.0)
         and opened == []
-        and sorted(keeper.skipped()) == sorted(h.ref for h in hits[:n])
+        and sorted(keeper.skipped()) == [h.ref for h in hits[:n]]
     )
     run.find_album_track(FindAlbumTrack(HIT, None, tag="cover"), keeper.post)
     go.clear()

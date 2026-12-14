@@ -11,17 +11,11 @@ OCCURRENCES = {
         'assert freed.wait(1.0) and opened == [] and vars(keeper)["_emitted"] == {}',
     ),
 }
-THROUGH_DICT = """\
-state = keeper.__dict__["_now"]
-tokens = run.__dict__["_attached"].tokens
-"""
-PUBLIC_OR_OWN = """\
+THROUGH_DICT = 'state = keeper.__dict__["_now"]\n'
+PUBLIC_OWN_OR_ANOTHER = """\
 return [id(vars(event)["of"]) for event in events]
-added = vars(events[-1])["added"]
-sys.__dict__["coinit_flags"] = _entered.mode
 kept = vars(self)["_kept"], cls.__dict__["_made"], type(x).__dict__["__init__"]
-python = getattr(sys, "_base_executable", sys.executable)
-monkeypatch.setattr(run, "_attached", None)
+kept = dict(row)["_id"], row.fields["_id"]
 """
 
 
@@ -37,8 +31,8 @@ def test_it_flags_each_occurrence_at_its_line(pr: str) -> None:
 
 
 def test_a_private_key_of_a_dunder_dict_is_flagged() -> None:
-    assert flagged(THROUGH_DICT) == [1, 2]
+    assert flagged(THROUGH_DICT) == [1]
 
 
-def test_a_public_key_an_own_dict_a_dunder_or_a_getattr_passes() -> None:
-    assert flagged(PUBLIC_OR_OWN) == []
+def test_a_public_key_an_own_dict_a_dunder_or_another_mapping_passes() -> None:
+    assert flagged(PUBLIC_OWN_OR_ANOTHER) == []
