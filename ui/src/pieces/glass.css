@@ -9,16 +9,16 @@
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
-  --veil-dialog: rgb(4 7 15 / 35%);
   --spring: cubic-bezier(.22, 1, .36, 1);
 }
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
-   and the panel draws none of it; elsewhere the panel blurs the page behind it. */
+   and the panel draws none of it; elsewhere the panel blurs the page behind it. Safari before 18 blurs only through
+   the -webkit- copy, so each backdrop-filter here comes with one. */
 .glass-floating {
   border: 1px solid var(--glass-floating-edge); border-top-color: var(--glass-floating-edge-top);
   background: var(--glass-floating-fill); box-shadow: var(--glass-floating-shadow);
-  backdrop-filter: var(--glass-floating);
+  -webkit-backdrop-filter: var(--glass-floating); backdrop-filter: var(--glass-floating);
   color: var(--text); text-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 }
 .glass-floating :focus-visible { outline: 2px solid var(--text); }
@@ -31,6 +31,9 @@ dialog.glass-floating {
   transition: opacity 180ms ease, translate 220ms var(--spring), scale 220ms var(--spring);
 }
 @starting-style { dialog.glass-floating[open] { opacity: 0; translate: 0 2%; scale: .96; } }
+/* Before Chrome 122, Firefox 120 and Safari 17.4 a ::backdrop inherits nothing, not even from :root, so the veil is
+   set on the ::backdrop itself. */
+::backdrop { --veil-dialog: rgb(4 7 15 / 35%); }
 dialog.glass-floating::backdrop { background: var(--veil-dialog); }
 @media (prefers-reduced-motion: reduce) { dialog.glass-floating { transition-property: opacity; } }
 
@@ -57,10 +60,11 @@ dialog.glass-floating::backdrop { background: var(--veil-dialog); }
    the panel leave them to the layer. The panel isolates the layer, so it paints over what lies behind the panel. */
 @media (prefers-reduced-transparency: no-preference) {
   html[data-refraction] .glass-floating {
-    border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; isolation: isolate;
+    border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    isolation: isolate;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-floating { background: var(--glass-opaque); backdrop-filter: none; }
+  .glass-floating { background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .refraction { display: none; }
 }
