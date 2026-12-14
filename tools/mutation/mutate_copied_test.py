@@ -33,15 +33,16 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
 @pytest.mark.timeout(10)
 def test_a_copied_module_starts_compiled_and_a_mutant_of_its_size_and_time_is_read(
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     root, into = tmp_path / "root", tmp_path / "into"
     root.mkdir()
     (root / "planted.py").write_text("X = 1\n", "utf-8")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     module = mutate.copied(root, into) / "planted.py"
-    compiled = Path(importlib.util.cache_from_source(str(module))).is_file()
+    compiled = Path(importlib.util.cache_from_source(module)).is_file()
     stamp = module.stat()
     module.write_text("X = 2\n", "utf-8")
     os.utime(module, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     read = subprocess.run(READ, cwd=into, capture_output=True, text=True, timeout=5)
-    assert (compiled, read.stdout) == (True, "2\n")
+    assert (compiled, read.stdout, capsys.readouterr().out) == (True, "2\n", "")
