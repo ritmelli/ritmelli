@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { icon } from "../icons.js";
-import { covered } from "../overlay.js";
+import { covered, onEscape } from "../overlay.js";
 
 /** @import { VoicePedal, VoiceVoiceEffectOption } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -9,6 +9,7 @@ import { covered } from "../overlay.js";
 const NONE = "none";
 const PEDAL = "voice-changer";
 const SHORT_IN_GRID = "estourado";
+const BEFORE_ANY_USE = ["radio-policia", "robo", "eco"];
 const BLOCKS = 6;
 const LABEL_KEYS = ["effects.voice_pedal.voice_low", "effects.voice_pedal.voice_high"];
 
@@ -33,6 +34,22 @@ function answered(reply) {
  */
 function made(tag, className, text) {
   return Object.assign(document.createElement(tag), { className, textContent: text });
+}
+
+/**
+ * The effects the side panel shows next to Natural: the three most used, as the app counts them with the most used
+ * first, completed by those the approved prototype shows before any use. The lit effect, when it is not among them,
+ * takes the place of the third.
+ * @param {readonly VoiceVoiceEffectOption[]} effects
+ * @param {string} used
+ * @param {string} on
+ */
+function mostUsed(effects, used, on) {
+  const listed = effects.map((each) => each.id).filter((id) => id !== PEDAL);
+  const counted = used.split(",").map((each) => each.split(":")[0]);
+  const ids = [...new Set([...counted, ...BEFORE_ANY_USE])].filter((id) => listed.includes(id));
+  const three = ids.slice(0, BEFORE_ANY_USE.length);
+  return three.includes(on) || !listed.includes(on) ? three : [...three.slice(0, -1), on];
 }
 
 /**
@@ -61,6 +78,12 @@ export function mount(root, { send, mirror, t }) {
     if (wanted !== on) send("voice_effect", { id: wanted }).then(answered);
   }
 
+  /** @param {string} id */
+  function shortName(id) {
+    const key = `effect.${id}.short`;
+    return t(key) === key ? t(`effect.${id}.name`) : t(key);
+  }
+
   /**
    * @param {string} id
    * @param {string} name
@@ -75,11 +98,62 @@ export function mount(root, { send, mirror, t }) {
   }
 
   const natural = Object.assign(stompbox(NONE, t("effects.none"), "natural"), { className: "natural" });
-  if (root.closest(".desk")) {
+  head.append(made("h2", "", t("effects.label")), natural);
+  const drawPanel = root.closest(".desk") ? sidePanel() : null;
+
+  /**
+   * On the desk Natural shows its 0 key. In the side panel of the wide window the effects rest as Natural and the most
+   * used, by their short names, over All, which brings in the whole list with Back by its title; Back and Esc take it
+   * away again. Returns what draws the most used and the count of All.
+   */
+  function sidePanel() {
     natural.setAttribute("aria-keyshortcuts", "0");
     natural.append(made("kbd", "", "0"));
+    const chips = [NONE, ...BEFORE_ANY_USE].map(() => {
+      const chip = Object.assign(document.createElement("button"), { type: "button" });
+      chip.addEventListener("click", () => pick(chip.value));
+      return chip;
+    });
+    const row = made("div", "most-used", "");
+    row.append(...chips);
+    const all = Object.assign(made("button", "all", ""), { type: "button" });
+    const arrow = made("span", "", "\u25B8");
+    arrow.setAttribute("aria-hidden", "true");
+    const back = Object.assign(made("button", "back", ""), { type: "button", innerHTML: icon("back") });
+    back.setAttribute("aria-label", t("effects.back"));
+    const rest = made("div", "rest", "");
+    rest.append(made("h2", "", t("effects.label")), row, all);
+    root.prepend(rest);
+    head.prepend(back);
+
+    /** @param {"open" | "closed"} to */
+    function slide(to) {
+      const at = document.activeElement;
+      root.dataset.slide = to;
+      if (at && root.contains(at) && !at.checkVisibility()) (to === "open" ? back : all).focus();
+    }
+
+    all.addEventListener("click", () => slide("open"));
+    back.addEventListener("click", () => slide("closed"));
+    onEscape("slide", () => back.checkVisibility(), () => slide("closed"));
+    let chipsDrawn = "";
+    /**
+     * @param {readonly VoiceVoiceEffectOption[]} effects
+     * @param {string} on
+     */
+    return (effects, on) => {
+      const ids = [NONE, ...mostUsed(effects, mirror.state.voice?.used ?? "", on)];
+      const count = effects.filter((each) => each.id !== PEDAL).length;
+      if (chipsDrawn === `${ids} ${count}`) return;
+      chipsDrawn = `${ids} ${count}`;
+      chips.forEach((chip, index) => {
+        chip.value = ids[index] ?? "";
+        chip.hidden = !chip.value;
+        chip.textContent = chip.value === NONE ? t("effects.none") : shortName(chip.value);
+      });
+      all.replaceChildren(t("effects.all", { count }), arrow);
+    };
   }
-  head.append(made("h2", "", t("effects.label")), natural);
 
   /**
    * @param {string} name
@@ -175,6 +249,7 @@ export function mount(root, { send, mirror, t }) {
       about.replaceChildren(made("strong", "", name), made("span", "", t(`effect.${on}.desc`)));
       if (ms > 0) about.append(made("small", "", t("effects.ms", { ms })));
     }
+    drawPanel?.(effects, on);
     for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll("button[value]"))) {
       button.setAttribute("aria-pressed", String(button.value === on));
       button.toggleAttribute("data-asked", button.value === voice?.asked);
