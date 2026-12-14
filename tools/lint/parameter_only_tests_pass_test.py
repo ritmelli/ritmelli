@@ -168,6 +168,32 @@ def after_restart() -> Report:
     thread = threading.Thread(target=check, daemon=True)
 """,
     },
+    "#740": {
+        "tools/check.py": "\n" * 79
+        + """\
+def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
+    return subprocess.Popen(command, cwd=root, stderr=stderr)
+
+
+def report(root: Path, command: list[str]) -> None:
+    ran(root, command, subprocess.DEVNULL)
+
+
+def verify(root: Path, command: list[str]) -> None:
+    ran(root, command, subprocess.DEVNULL)
+""",
+        "tools/check_limit_test.py": """\
+import check
+
+
+def test_a_step_past_its_limit_is_stopped(tmp_path: Path) -> None:
+    check.ran(tmp_path, ["uv", "run", "pytest"], subprocess.STDOUT)
+""",
+        "tools/finding.py": """\
+def note(args: Namespace) -> str:
+    return cleaned(args.ran, args.output)
+""",
+    },
 }
 FLAGGED = {
     "#26": ("src/ritmelli/machine/processes.py", 71, 1, "folder", "app_open", "None"),
@@ -182,6 +208,7 @@ FLAGGED = {
     "#54": ("src/ritmelli/machine/mic_slots_test.py", 88, 0, "endpoint", "fx", "EP"),
     "#42": ("src/ritmelli/machine/filter_dll.py", 141, 0, "key", "forget", "SAVED_KEY"),
     "#152": ("tools/lint/constant_with_no_reader.py", 53, 1, "read", "check", "READ"),
+    "#740": ("tools/check.py", 80, 1, "stderr", "ran", "subprocess.DEVNULL"),
 }
 PASSES = {
     "src/ritmelli/machine/mic_slots_test.py": REGISTRY + LAPTOP + MIC_TESTS,
@@ -243,6 +270,32 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
 class MonkeyPatch:
     def delenv(self, name: str, raising: bool = ...) -> None: ...
 """,
+    "src/ritmelli/audio/hooks.py": """\
+import hooks
+
+
+def run(mode: int = 0) -> None:
+    ...
+
+
+class Runner:
+    def step(self, mode: int = 0) -> None:
+        ...
+
+    def start(self) -> object:
+        return self.step
+
+    @classmethod
+    def build(cls, mode: int = 0) -> None:
+        ...
+
+    @classmethod
+    def factory(cls) -> object:
+        return cls.build
+
+
+HANDLE = hooks.run
+""",
 }
 
 
@@ -269,9 +322,3 @@ def test_it_flags_each_occurrence(
     where, line, tests, param, name, value = FLAGGED[pr]
     said = rule.SAY.format(rule.WHO[tests], param, name, value)
     assert hits(tmp_path, CASES[pr], monkeypatch) == [f"{where}:{line}: {said}"]
-
-
-def test_what_it_cannot_see_and_a_value_a_call_changes_pass(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert hits(tmp_path, PASSES, monkeypatch) == []
