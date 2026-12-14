@@ -1,17 +1,15 @@
-import { notice } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
-import { browserKeeps, covered } from "../overlay.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import { bpmText } from "../tempo.js";
 import { clock, paceOf } from "./air.js";
+import { pageKeys } from "./keys.js";
 import { marquee } from "./marquee.js";
 import { seekBar } from "./seek.js";
 import { transport } from "./transport.js";
 
 /** @import { Tools } from "../../main.js" */
-/** @import { Reply } from "../../send.js" */
 
 const MARKUP = `<p class="status"></p>
 <h2 class="title"><span class="marquee"></span></h2>
@@ -35,13 +33,6 @@ const MARKUP = `<p class="status"></p>
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-
-/**
- * @param {Reply} reply
- */
-function told(reply) {
-  if (!reply.ok) notice(reply.error);
-}
 
 /**
  * @param {HTMLElement} root
@@ -112,19 +103,7 @@ export function mount(root, { send, mirror, t }) {
   tempo.hidden = !root.closest(".desk");
   bar.setAttribute("aria-label", t("deck.position"));
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
-  document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || browserKeeps(event.target)) return;
-    if (event.code === "Space") {
-      event.preventDefault();
-      if (!event.repeat && !covered()) buttons.toggle();
-    } else if (event.key === "Escape" && !event.repeat && mirror.state.playback?.track && !covered()) {
-      event.preventDefault();
-      send("stop", {}).then(told);
-    }
-  });
-  document.addEventListener("keyup", (event) => {
-    if (event.code === "Space" && !browserKeeps(event.target)) event.preventDefault();
-  });
+  pageKeys({ send, mirror, t }, buttons.toggle);
   new MutationObserver(readSide).observe(document, { subtree: true, attributeFilter: ["data-left"] });
   readSide();
   mirror.subscribe(draw);
