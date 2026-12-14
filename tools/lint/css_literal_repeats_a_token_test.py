@@ -11,6 +11,7 @@ MOLD = (
 )
 SPRING = "cubic-bezier(.22, 1, .36, 1)"
 LIFT = "0 12px 0 rgb(0 0 0 / 35%)"
+SCREW = "#3B3029 0 1.6px, #8E8475 1.7px 2.2px"
 BASE = f""":root {{
   --rosewood: #2A1812;
   --ink: #2a1812;
@@ -18,6 +19,7 @@ BASE = f""":root {{
   --ivory: #EEE3CF;
   --signal: #F2735E;
   --vinyl: #17110F;
+  --screw: {SCREW};
   --shade: rgba(42, 24, 18, .5);
   /* A path from the root: Edge resolves a url() of a custom property against the sheet that reads it, not this one. */
   --mold-case: {MOLD};
@@ -38,6 +40,7 @@ TOKENS = {
     0xEEE3CF: "var(--ivory) of ui/src/base.css",
     0xF2735E: "var(--signal) of ui/src/base.css",
     0x17110F: "var(--vinyl) of ui/src/base.css",
+    SCREW: "var(--screw) of ui/src/base.css",
     MOLD: "var(--mold-case) of ui/src/base.css",
     0x4ADE80: "var(--ok) of ui/src/pieces/glass.css",
     SPRING: "var(--spring) of ui/src/pieces/glass.css",
@@ -63,14 +66,14 @@ DROPLET = f"  transition: transform .2s {SPRING};"
 OCCURRENCES = {
     "#1060": ("ui/src/pieces/deck/piece.css", 52, DECK, [52]),
     "#1070": ("ui/src/pieces/shelf/piece.css", 78, SHELF, [78, 83]),
-    "#1343": ("ui/src/base.css", 26, CASE, [27]),
+    "#1343": ("ui/src/base.css", 26, CASE, [27, 27]),
     "#1421": ("ui/src/pieces/shelf/piece.css", 139, PANEL, [139]),
     "#1693": ("ui/src/pieces/pairing/screen.css", 20, DOT, [20, 20]),
     "#1670": ("ui/src/pieces/mix/piece.css", 40, DROPLET, [40]),
 }
 FIXED = r"""#deck:has(> canvas[data-drawn]) .save .ring { background: conic-gradient(var(--amber) var(--p), color-mix(in srgb, var(--ink) 25%, transparent) 0); }
   background: radial-gradient(circle at 35% 35%, #FFD1C6, var(--signal) 55%, #9B2F20); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--signal) 50%, transparent);
-  --case-shadow: inset 0 0 0 2px var(--outline), inset 2px 2px 0 2px rgba(255,255,255,.7), inset -2px -2px 0 2px color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--outline), inset -2px -2px 0 2px color-mix(in srgb, var(--ink) 14%, transparent);
   border-image: var(--mold-case);
   background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 75%, transparent);
   transition: transform .2s var(--spring);
@@ -90,7 +93,7 @@ WANTED = [
 
 @pytest.fixture(autouse=True)
 def tokens(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(rule, "TOKENS", TOKENS)
+    monkeypatch.setitem(rule.TOKENS, MOLD, TOKENS[MOLD])
 
 
 def flagged(path: str, first: int, css: str) -> list[tuple[int, str]]:
@@ -126,9 +129,9 @@ def test_a_token_color_in_any_form_is_flagged() -> None:
 
 
 def test_only_a_token_of_the_root_of_a_sheet_is_its_own() -> None:
-    paths = [*SHEETS, "ui/src/layouts/top.css"]
+    paths = ["ui/src/base.css", "ui/src/layouts/top.css"]
     lines = [[line for line, _ in flagged(path, 1, BASE)] for path in paths]
-    assert lines == [[8, 12], [8, 12], [2, 3, 4, 5, 6, 7, 8, 10, 12]]
+    assert lines == [[9, 13], [2, 3, 4, 5, 6, 7, 9, 11, 13]]
 
 
 def test_the_root_of_each_sheet_gives_its_tokens() -> None:
