@@ -23,7 +23,7 @@ const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" interc
 const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
 /**
  * The optics of each kind of glass: the blur, the bend, the width of the bezel, and the light of what it bends. A pill
- * takes the bezel of the pills of the approved prototype, which are 36 px high, and a bend of 1.4 times it.
+ * takes the bezel and the bend of the pills of the approved prototype.
  */
 const KINDS = {
   floating: { blur: 23, scale: 20, bezel: 28, light: WEIGHED },

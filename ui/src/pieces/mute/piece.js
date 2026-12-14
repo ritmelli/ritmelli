@@ -24,7 +24,7 @@ export function mount(root, { send, mirror, t }) {
     const muted = Boolean(mirror.state.voice?.muted);
     if (button.getAttribute("aria-pressed") !== String(muted)) drawing.innerHTML = icon(muted ? "mic-off" : "mic");
     button.setAttribute("aria-pressed", String(muted));
-    button.title = t(muted ? "mute.muted_hint" : "mute.button");
+    button.title = muted ? t("mute.muted_hint") : "";
     label.textContent = t(muted ? "mute.muted" : "mute.button");
   }
   button.addEventListener("click", async () => {

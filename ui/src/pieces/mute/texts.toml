@@ -12,7 +12,7 @@ pt = "Voz cortada: clique para reativar"
 
 ["mute.muted_notice"]
 en = "Voice muted: nobody in the game can hear you, but the music keeps playing."
-pt = "Voz cortada: ninguém no jogo ouve você, mas a música continua tocando."
+pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocando."
 
 ["mute.back_notice"]
 en = "Your voice is back in the game."

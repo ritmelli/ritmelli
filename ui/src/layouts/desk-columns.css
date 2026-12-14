@@ -2,8 +2,8 @@
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor: its keys stay in the window, and the visor too while
-   the top keeps one row. The column keeps 8 px above and beside what it holds and 24 px below it, and scrolls a
-   control that takes the focus 8 px clear of its edges: the room of the focus ring. */
+   the top keeps one row. The column keeps room around what it holds, and scrolls a control that takes the focus clear
+   of its edges, so the focus ring stays whole. */
 .desk {
   --rest: calc(405px + 100dvh * .0675);
   position: relative; display: grid; height: 100dvh;
@@ -19,10 +19,10 @@
    whole width while it scrolls. */
 .desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 /* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
-   end 22 px above the window, with the round corners of the approved prototype, which clip what the panel scrolls.
-   The panel keeps what it holds 16 to 20 px inside its edges, and scrolls a control that takes the focus as far clear
-   of them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and
-   the panel isolates what it holds, so all of it paints over the glass. */
+   end above the bottom of the window, with the round corners of the approved prototype, which clip what the panel
+   scrolls. The panel keeps what it holds inside its edges, and scrolls a control that takes the focus as far clear of
+   them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
+   panel isolates what it holds, so all of it paints over the glass. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
