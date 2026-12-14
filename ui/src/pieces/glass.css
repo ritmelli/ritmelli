@@ -10,6 +10,8 @@
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
   --veil-dialog: rgb(4 7 15 / 35%);
+  --ok: rgb(74 222 128);
+  --warn: rgb(255 211 129);
   --spring: cubic-bezier(.22, 1, .36, 1);
 }
 

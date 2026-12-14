@@ -1,14 +1,14 @@
 ["devices.button"]
-en = "Mic and headphones"
-pt = "Microfone e fone"
+en = "Audio devices"
+pt = "Dispositivos de áudio"
 
 ["devices.mic"]
-en = "Microphone (the one you speak into)"
-pt = "Microfone (o que você usa para falar)"
+en = "Microphone"
+pt = "Microfone"
 
 ["devices.headphones"]
-en = "Headphones (where you hear the music)"
-pt = "Fone (onde você ouve a música)"
+en = "Headphones"
+pt = "Fone de ouvido"
 
 ["devices.windows_default"]
 en = "Windows default ({name})"
@@ -54,21 +54,13 @@ pt = "Não foi possível trocar o dispositivo. {reason}"
 en = "In Ritmelli, in the game, and in voice calls, choose the same microphone: the one you speak into."
 pt = "No Ritmelli, no jogo e nas chamadas de voz, escolha o mesmo microfone: o que você usa para falar."
 
-["devices.usage_on"]
-en = "Ritmelli sends anonymous usage data and error reports."
-pt = "O Ritmelli envia dados anônimos de uso e relatórios de erro."
+["devices.usage"]
+en = "Anonymous usage data"
+pt = "Dados anônimos de uso"
 
-["devices.usage_off"]
-en = "Ritmelli doesn't send usage data or error reports."
-pt = "O Ritmelli não envia dados de uso nem relatórios de erro."
-
-["devices.usage_stop"]
-en = "Stop sending"
-pt = "Parar de enviar"
-
-["devices.usage_start"]
-en = "Start sending"
-pt = "Começar a enviar"
+["devices.usage_text"]
+en = "Sends error reports without identifying you"
+pt = "Envia relatórios de erro sem identificar você"
 
 ["devices.close"]
 en = "Close"
@@ -78,18 +70,10 @@ pt = "Fechar"
 en = "Automatic volume"
 pt = "Volume automático"
 
-["devices.auto_level_on"]
-en = "Songs play at a similar volume: louder songs are turned down and quieter ones are turned up, without clipping."
-pt = "As músicas tocam num volume parecido: as mais altas descem e as mais baixas sobem, sem estourar."
+["devices.auto_level_text"]
+en = "Levels the volume between songs"
+pt = "Nivela o volume entre músicas"
 
-["devices.auto_level_off"]
-en = "Off: each song plays at its original volume."
-pt = "Desligado: cada música toca no volume em que veio."
-
-["devices.auto_level_up"]
-en = "The current song was turned up by {db} dB."
-pt = "A música que está tocando subiu {db} dB."
-
-["devices.auto_level_down"]
-en = "The current song was turned down by {db} dB."
-pt = "A música que está tocando desceu {db} dB."
+["devices.auto_level_now"]
+en = "{db} dB now"
+pt = "{db} dB agora"

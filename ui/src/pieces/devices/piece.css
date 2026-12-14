@@ -1,50 +1,72 @@
-#devices > button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px;
-  background: rgba(255,240,220,.04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
+/* The devices as the approved prototype of the glass desk draws them: a button of a headset with a status dot, and a
+   dialog of floating glass. Its sections scroll in a box of their own, under its head, on a screen too short for them:
+   the dialog itself never scrolls (pieces/glass.css). Its close button drops the aluminium key that base.css gives each
+   button of a dialog. */
+#devices > .open {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 15px;
+  border: 0; border-radius: 999px; background: none; color: rgb(246 249 255 / 94%); transition: background 160ms ease;
 }
-#devices > button svg { width: 1.125rem; height: 1.125rem; }
-#devices dialog {
-  width: min(520px, calc(100vw - 32px)); padding: 18px 20px 16px; border: 8px solid transparent; border-radius: 4px;
-  border-image: var(--mold-case); color-scheme: light; background: var(--case-background); color: var(--ink);
-  box-shadow: var(--case-shadow);
+#devices > .open svg { width: 24px; height: 24px; stroke-width: 1.85; }
+#devices .dot {
+  --dot: var(--ok); flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--dot); box-shadow: 0 0 8px color-mix(in srgb, var(--dot) 75%, transparent);
 }
-#devices dialog::backdrop { background: rgba(20,10,6,.62); }
-#devices form { display: grid; gap: 14px; }
-#devices label, #devices .auto-level, #devices .usage { display: grid; gap: 6px; }
-#devices h2, #devices label > span, #devices h3 { font-family: "Jersey 10", "Archivo", sans-serif; font-weight: 400; }
-#devices h2 { font-size: 37.333px; line-height: 36px; }
-#devices label > span, #devices h3 { font-size: 18.667px; line-height: 1.1; }
-#devices dialog button { padding: .5rem 1rem; }
+#devices .dot[data-state="warn"] { --dot: var(--warn); }
+#devices .dot[data-state="off"] { --dot: var(--ruby); }
+#devices .dot[data-state=""] { display: none; }
+#devices dialog { width: min(424px, 100vw - 32px); max-width: none; padding: 22px 24px 20px; border-radius: 30px; }
+#devices header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+#devices h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white; }
+#devices .close {
+  display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0;
+  border: 1px solid rgb(255 255 255 / 15%); border-image: none; border-radius: 50%; transform: none;
+  background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 7%); color: rgb(245 248 255 / 92%);
+}
+#devices .close svg { width: 17px; height: 17px; stroke-width: 2; }
+#devices .roll {
+  max-height: calc(100dvh - 140px); overflow-y: auto; margin-inline: -6px; padding-inline: 6px;
+  scroll-padding-block: 6px;
+}
+#devices section { display: grid; padding-bottom: 16px; }
+#devices :is(section > label, .toggle > span) { font-size: 15px; font-weight: 500; }
+#devices section > label { margin-bottom: 7px; }
+#devices .pick { position: relative; }
+#devices .pick svg {
+  position: absolute; top: 50%; left: 15px; width: 18px; height: 18px; translate: 0 -50%; pointer-events: none;
+}
+#devices .pick svg:last-child { left: auto; right: 15px; width: 17px; height: 17px; stroke-width: 2.2; }
 #devices select {
-  appearance: none; min-width: 0; height: 46px; padding: 0 34px 0 12px; border: 3px solid var(--outline); border-radius: 15px;
-  border-image: var(--mold-recess); font-size: .9375rem; line-height: normal; text-overflow: ellipsis; color: var(--ivory);
-  color-scheme: dark; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 5 3' shape-rendering='crispEdges'%3E%3Cpath fill='%23EEE3CF' d='M0 0h5v1H4v1H3v1H2V2H1V1H0z'/%3E%3C/svg%3E") right 12px center no-repeat, #16110E;
+  appearance: none; width: 100%; height: 40px; padding: 0 42px 0 43px; border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 20px; background: linear-gradient(165deg, rgb(255 255 255 / 15%), rgb(255 255 255 / 5%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 8%); font-size: 14.5px; text-overflow: ellipsis; color: white;
 }
-#devices select:disabled { color: var(--ivory-2); }
-#devices select:focus-visible { outline-style: none; border-image: var(--mold-recess-focus); }
-#devices small { font-size: .8125rem; color: var(--ink-2); }
+#devices select:disabled { color: var(--text-muted); }
+@media (hover: hover) {
+  #devices > .open:hover, #devices :is(select:enabled, .close):hover { background: rgb(255 255 255 / 20%); }
+}
+#devices small { margin-top: 3px; font-size: 13px; line-height: 1.35; color: rgb(241 245 255 / 82%); }
+#devices section > small { margin: 9px 3px 0; }
+#devices .heard { display: flex; gap: 7px; }
+#devices .heard .dot { margin-top: 5px; }
+#devices .level {
+  height: 4px; margin: 7px 3px 0; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 19%);
+}
+#devices .level > span {
+  display: block; height: 100%; transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, var(--ok), rgb(134 239 172)); transition: transform 120ms linear;
+}
+#devices .toggle {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; padding: 14px 0 15px;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+}
+#devices .toggle > :not(.switch) { grid-column: 1; }
+#devices .toggle > .switch { grid-area: 1 / 2 / 3; align-self: center; }
 #devices .tips {
-  display: grid; grid-template-columns: auto 1fr; gap: 10px;
-  margin: 2px; padding: 10px 12px; font-size: .875rem; background: #E2D3B3; border-image: var(--mold-tag);
+  padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 14%); font-size: 13px; line-height: 1.4;
+  color: rgb(241 245 255 / 80%); text-wrap: balance;
 }
-#devices .tips .lamp {
-  width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--outline);
-  background: radial-gradient(circle at 35% 35%, #FFF2C8, var(--amber) 55%, #B9701C);
-}
-#devices .auto-level button {
-  display: inline-flex; align-items: center; gap: 10px; justify-self: start; padding: 8px 14px;
-}
-#devices .auto-level .lamp {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #6B5446, #3A2A20); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5);
-}
-#devices .auto-level button[aria-pressed="true"] .lamp {
-  background: radial-gradient(circle at 35% 35%, #FFF2C8, var(--amber) 55%, #B9701C);
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--amber) 55%, transparent);
-}
-#devices .usage button { justify-self: start; }
-#devices .close { justify-self: end; }
-#devices .said { font-size: .9375rem; color: #3f2f24; }
+#devices .said { margin-top: 10px; font-size: 13px; }
 #devices .said:empty { display: none; }
-#devices .refused { color: #8E1E14; }
+#devices .refused { color: var(--ruby); }
+@media (prefers-reduced-motion: reduce) { #devices .level > span { transition: none; } }
