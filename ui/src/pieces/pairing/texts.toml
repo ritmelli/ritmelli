@@ -3,20 +3,28 @@ en = "Phone"
 pt = "Celular"
 
 ["pairing.title"]
-en = "Connect phone"
-pt = "Conectar celular"
+en = "Control from your phone"
+pt = "Controle pelo celular"
 
 ["pairing.no_network"]
 en = "This computer isn't connected to a network. Connect it to Wi-Fi or plug in a network cable to show the QR code."
 pt = "Este computador não está conectado a uma rede. Conecte-o ao Wi-Fi ou a um cabo de rede para exibir o QR code."
 
-["pairing.scan"]
-en = "Scan the QR code with your phone's camera. Your phone must be connected to Wi-Fi on the same network as this computer, not to mobile data (the computer itself can be connected to the router by cable). If the page doesn't open on your phone, make sure it isn't on a guest network and that no antivirus is blocking Ritmelli on the computer."
-pt = "Escaneie o QR code com a câmera do celular. O celular precisa estar conectado ao Wi-Fi, na mesma rede deste computador, e não aos dados móveis (o computador pode estar conectado ao roteador por cabo). Se a página não abrir no celular, verifique se ele não está em uma rede de convidados e se nenhum antivírus está bloqueando o Ritmelli no computador."
+["pairing.hint"]
+en = "Enter this code on your phone"
+pt = "Digite este código no celular"
 
-["pairing.or_open"]
-en = "Or open <b>{url}</b> in your phone's browser and enter the code:"
-pt = "Ou acesse <b>{url}</b> no navegador do celular e informe o código:"
+["pairing.copy"]
+en = "Click to copy the address"
+pt = "Clique para copiar o endereço"
+
+["pairing.copied"]
+en = "Address copied ✓"
+pt = "Endereço copiado ✓"
+
+["pairing.not_copied"]
+en = "Couldn't copy the address. Type it in your phone's browser."
+pt = "Não foi possível copiar o endereço. Digite-o no navegador do celular."
 
 ["pairing.burned"]
 en = "Code blocked after too many incorrect attempts. Generate a new code."
@@ -42,9 +50,9 @@ pt = "Nenhum celular conectado."
 en = "Device"
 pt = "Aparelho"
 
-["pairing.since"]
-en = "Connected {when} · Last seen {seen}"
-pt = "Conectado {when} · Último acesso {seen}"
+["pairing.online"]
+en = "Connected now"
+pt = "Conectado agora"
 
 ["pairing.disconnect"]
 en = "Disconnect"

@@ -1,6 +1,6 @@
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.library.state import LibraryState, Record
-from ritmelli.features.library.tuning import RETRY
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState

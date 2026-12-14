@@ -57,6 +57,10 @@ def find_channel(_effect: FindChannel, _emit: Emit, /) -> None: ...
 def search_tracks(effect: SearchTracks, emit: Emit, /) -> None:
     if effect.text == "mock:fail":
         emit(SearchFailed(effect, "mock failed"))
+    elif effect.text == "mock:late":
+        emit(SearchFailed(effect, "mock timed out", case="late"))
+    elif effect.text == "mock:quit":
+        emit(SearchFailed(effect, "mock quit", case="quit"))
     else:
         found = holding(effect.text)
         emit(TracksFound(effect, found[effect.start : effect.start + effect.count]))
