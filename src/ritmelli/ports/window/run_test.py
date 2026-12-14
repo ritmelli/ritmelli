@@ -6,9 +6,11 @@ import webbrowser
 from collections.abc import Callable
 from contextlib import nullcontext
 from ctypes import wintypes
+from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
 from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
 import webview
@@ -33,7 +35,7 @@ CHANNELS = (
     "{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}",
     "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",
 )
-NAMES = "shown maximized restored closing closed"
+NAMES = "before_show shown maximized restored closing closed"
 DISPLAY_WIDTH = 1920
 DPI = 144
 
@@ -87,10 +89,37 @@ class Window:
         self.events = SimpleNamespace(
             **{name: Fired(self, True) for name in NAMES.split()}
         )
-        self.native = SimpleNamespace(Handle=SimpleNamespace(ToInt64=lambda: HWND))
+        settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
+        webview2 = SimpleNamespace(
+            CoreWebView2=SimpleNamespace(Settings=settings),
+            CoreWebView2InitializationCompleted=Fired(self, True),
+        )
+        self.native = SimpleNamespace(
+            Handle=SimpleNamespace(ToInt64=lambda: HWND),
+            browser=SimpleNamespace(webview=webview2),
+        )
         self.done = done
         self.width, self.height, self.x, self.y = 1920, 1032, -8, -8
         self.minimized = False
+        self.zoomed = False
+        self.placement_flags = 0
+
+    def webview2_started(self) -> None:
+        webview2 = self.native.browser.webview
+        webview2.CoreWebView2InitializationCompleted.set(webview2, None)
+
+    def take_off_title_bar(self, handle: int, /) -> Callable[[], None]:
+        self.done.append(("title bar off", handle))
+        return partial(self.done.append, "title bar back")
+
+    def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
+        return int(hwnd.value == HWND and self.zoomed)
+
+    def placement(self, hwnd: ctypes.c_void_p, placement: Any) -> int:
+        read = placement.contents
+        if hwnd.value == HWND and read.length == ctypes.sizeof(read):
+            read.flags = self.placement_flags
+        return 1
 
     def minimize(self) -> None:
         self.done.append("minimize")
@@ -110,6 +139,10 @@ class Window:
         self.events.closed.set()
 
 
+def since_start(done: list[object]) -> list[object]:
+    return [each for each in done[2:] if each != "user32"]
+
+
 def lived(
     monkeypatch: pytest.MonkeyPatch, folder: Path, life: Callable[[Window], None]
 ) -> list[object]:
@@ -118,6 +151,7 @@ def lived(
 
     def create_window(title: str, url: str, **options: object) -> Window:
         done.append((title, url, options))
+        window.zoomed = bool(options["maximized"])
         return window
 
     def start(**options: object) -> None:
@@ -141,6 +175,9 @@ def lived(
         def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
             return int(hwnd.value == HWND and window.minimized)
 
+        IsZoomed = staticmethod(window.is_zoomed)
+        GetWindowPlacement = staticmethod(window.placement)
+
         def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
             return DPI
 
@@ -152,7 +189,8 @@ def lived(
     monkeypatch.setattr(ctypes, "WinDLL", User32, raising=False)
     monkeypatch.setattr(run, "windows", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
-    run.show(URL, "Ritmelli", folder)
+    monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
+    run.show(URL, "Ritmelli", folder, done.append)
     return done
 
 
@@ -174,7 +212,7 @@ def test_with_no_webview2_the_browser_opens_and_show_waits_for_close_window(
     monkeypatch.setattr(run, "windows", [])
     monkeypatch.setattr(run, "close_asked", waiting)
     shown = threading.Thread(
-        target=run.show, args=(URL, "Ritmelli", tmp_path), daemon=True
+        target=run.show, args=(URL, "Ritmelli", tmp_path, events.append), daemon=True
     )
     shown.start()
     assert opened.get(timeout=1) == URL
@@ -238,7 +276,9 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 
     def life(window: Window) -> None:
         window.events.shown.set()
+        window.zoomed = True
         window.events.maximized.set()
+        window.zoomed = False
         window.events.restored.set()
         window.events.restored.set()
         window.width, window.height, window.x, window.y = 900, 600, 10, 20
@@ -269,6 +309,7 @@ def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
 
     def life(window: Window) -> None:
         window.events.shown.set()
+        window.zoomed = True
         window.events.maximized.set()
         window.events.maximized.set()
         run.close_window(CloseWindow(), events.append)

@@ -28,7 +28,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.kernel import Effect, Role
+from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
@@ -65,7 +65,7 @@ class Served(NamedTuple):
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
-    post: Callable[[HomeUrlChanged], None]
+    post: Callable[[Event], None]
 
 
 class Home(NamedTuple):
@@ -270,7 +270,8 @@ def main(args: Sequence[str]) -> int:
     running = served(PORT)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
-        window.show(f"http://{HOST}:{running.port}{PAGE}", "Ritmelli", data_folder)
+        page = f"http://{HOST}:{running.port}{PAGE}"
+        window.show(page, "Ritmelli", data_folder, running.post)
     finally:
         watch.cancel()
         running.close()

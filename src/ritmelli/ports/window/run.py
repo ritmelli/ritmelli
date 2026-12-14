@@ -1,12 +1,14 @@
 import ctypes
 import webbrowser
+from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 
 import webview
 
 from ritmelli.kernel import Emit, runs
+from ritmelli.ports.window.chromeless import take_off_title_bar
 from ritmelli.ports.window.effects import (
     CloseWindow,
     MaximizeWindow,
@@ -14,6 +16,8 @@ from ritmelli.ports.window.effects import (
     RaiseWindow,
     WindowMissing,
     WindowRaised,
+    WindowResized,
+    WindowShown,
 )
 from ritmelli.storage.window import opened, saved
 
@@ -31,9 +35,23 @@ SMALLEST = (720, 540)
 TITLE_BAR_MIDDLE = 20
 MONITOR_DEFAULTTONULL = 0
 USER_DEFAULT_SCREEN_DPI = 96
+WPF_RESTORETOMAXIMIZED = 2
 
 windows: list[webview.Window] = []
 close_asked = Event()
+
+
+class Placement(ctypes.Structure):
+    """WINDOWPLACEMENT."""
+
+    _fields_ = [
+        ("length", wintypes.UINT),
+        ("flags", wintypes.UINT),
+        ("showCmd", wintypes.UINT),
+        ("ptMinPosition", wintypes.POINT),
+        ("ptMaxPosition", wintypes.POINT),
+        ("rcNormalPosition", wintypes.RECT),
+    ]
 
 
 def _webview2() -> bool:
@@ -85,7 +103,32 @@ def _normal_place(window: webview.Window, /) -> dict[str, int | bool]:
     return {"width": width, "height": height, "x": x, "y": y, "maximized": False}
 
 
-def show(url: str, title: str, folder: Path, /) -> None:
+def _maximized(window: webview.Window, /) -> bool:
+    """Whether the window is maximized or, minimized, whether it comes back
+    maximized."""
+    user32 = ctypes.WinDLL("user32")
+    handle = ctypes.c_void_p(window.native.Handle.ToInt64())
+    if not user32.IsIconic(handle):
+        return bool(user32.IsZoomed(handle))
+    placement = Placement(ctypes.sizeof(Placement))
+    user32.GetWindowPlacement(handle, ctypes.pointer(placement))
+    return bool(placement.flags & WPF_RESTORETOMAXIMIZED)
+
+
+def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
+    """Shows the page in the app window, or in the browser with no WebView2.
+
+    The title bar comes off before the window shows. Once the WebView2 started, the
+    drag region of the page turns on and post tells WindowShown. A WebView2 that
+    takes no drag region, too old or failed to start, gets the title bar back first.
+    A control with no start event, the MSHTML that pywebview picks with no .NET 4.6.2
+    or no WebView2 86, keeps the title bar and tells nothing.
+
+    pywebview runs each maximized and restored on a thread of its own, so they can
+    come out of order: each reads Windows under one lock, keeps what it read for the
+    place saved on closing, and tells WindowResized only once WindowShown went out
+    and only when it differs from what post told last.
+    """
     if not _webview2():
         webbrowser.open(url)
         close_asked.wait()
@@ -101,9 +144,39 @@ def show(url: str, title: str, folder: Path, /) -> None:
         min_size=SMALLEST,
         maximized=bool(place["maximized"]),
     )
+    telling = Lock()
+    told: bool | None = None
+    undos: list[Callable[[], None]] = []
+
+    def tell(chromeless: bool | None = None, /) -> None:
+        nonlocal told
+        with telling:
+            maximized = _maximized(window)
+            place.update(maximized=maximized)
+            if chromeless is not None:
+                post(WindowShown(chromeless, maximized))
+                told = maximized
+            elif told not in (None, maximized):
+                post(WindowResized(maximized))
+                told = maximized
+
+    def started(_sender: object, _done: object, /) -> None:
+        webview2 = window.native.browser.webview
+        try:
+            webview2.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
+        except Exception:
+            while undos:
+                undos.pop()()
+        tell(bool(undos))
+
+    def before_show() -> None:
+        window.native.browser.webview.CoreWebView2InitializationCompleted += started
+        undos.append(take_off_title_bar(window.native.Handle.ToInt64()))
+
+    window.events.before_show += before_show
     window.events.shown += lambda: windows.append(window)
-    window.events.maximized += lambda: place.update(maximized=True)
-    window.events.restored += lambda: place.update(maximized=False)
+    window.events.maximized += tell
+    window.events.restored += tell
     window.events.closing += lambda: saved(
         folder, place if place["maximized"] else _normal_place(window)
     )

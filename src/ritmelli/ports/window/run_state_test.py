@@ -1,11 +1,20 @@
+import json
 from pathlib import Path
 
 import pytest
 
 from ritmelli.kernel import Event
 from ritmelli.ports.window import run
-from ritmelli.ports.window.effects import MaximizeWindow, MinimizeWindow
-from ritmelli.ports.window.run_test import Window, lived
+from ritmelli.ports.window.effects import (
+    CloseWindow,
+    MaximizeWindow,
+    MinimizeWindow,
+    WindowResized,
+    WindowShown,
+)
+from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
+
+RESTORED = b'{"maximizada": false}'
 
 
 def test_only_a_shown_window_goes_down_to_the_taskbar(
@@ -38,3 +47,96 @@ def test_on_maximizes_the_window_and_off_restores_it_from_either_state(
         "restore",
         "maximize",
     ]
+
+
+def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def life(window: Window) -> None:
+        window.events.before_show.set()
+        window.events.maximized.set()
+        window.webview2_started()
+        settings = window.native.browser.webview.CoreWebView2.Settings
+        assert settings.IsNonClientRegionSupportEnabled is True
+        window.events.shown.set()
+        window.events.maximized.set()
+        window.zoomed = False
+        window.events.restored.set()
+
+    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+        ("title bar off", HWND),
+        WindowShown(True, True),
+        WindowResized(False),
+    ]
+
+
+def test_a_webview2_that_takes_no_drag_region_gets_the_title_bar_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def life(window: Window) -> None:
+        window.native.browser.webview.CoreWebView2 = None
+        window.events.before_show.set()
+        window.webview2_started()
+
+    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+        ("title bar off", HWND),
+        "title bar back",
+        WindowShown(False, True),
+    ]
+
+
+def test_a_resize_tells_only_a_change_of_what_windows_reads_and_so_saves_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = tmp_path / "janela.json"
+    file.write_bytes(RESTORED)
+    events: list[Event] = []
+
+    def life(window: Window) -> None:
+        window.events.before_show.set()
+        window.webview2_started()
+        window.events.shown.set()
+        window.zoomed = True
+        window.events.maximized.set()
+        window.events.maximized.set()
+        window.zoomed = False
+        window.events.restored.set()
+        window.events.maximized.set()
+        run.close_window(CloseWindow(), events.append)
+
+    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+        ("title bar off", HWND),
+        WindowShown(True, False),
+        WindowResized(True),
+        WindowResized(False),
+        "destroy",
+    ]
+    assert json.loads(file.read_bytes())["maximizada"] is False
+
+
+def test_a_minimized_window_reads_whether_it_comes_back_maximized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = tmp_path / "janela.json"
+    file.write_bytes(RESTORED)
+    events: list[Event] = []
+
+    def life(window: Window) -> None:
+        window.events.before_show.set()
+        window.webview2_started()
+        window.events.shown.set()
+        window.minimized = True
+        for flags in (2, 1, 2):
+            window.placement_flags = flags
+            window.events.maximized.set()
+        run.close_window(CloseWindow(), events.append)
+
+    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+        ("title bar off", HWND),
+        WindowShown(True, False),
+        WindowResized(True),
+        WindowResized(False),
+        WindowResized(True),
+        "destroy",
+    ]
+    assert json.loads(file.read_bytes()) == {"maximizada": True}
