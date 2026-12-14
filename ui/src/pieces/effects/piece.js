@@ -15,7 +15,7 @@ const BEFORE_ANY_USE = ["radio-policia", "robo", "eco"];
 const LABEL_KEYS = ["effects.voice_pedal.voice_low", "effects.voice_pedal.voice_high"];
 const EVERY_MS = 110;
 const HOLD_MS = 900;
-const ROOMY_PX = 520;
+const FINGER_PX = 24;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -116,9 +116,11 @@ export function mount(root, { send, mirror, t }) {
    * On the desk Natural shows its 0 key. In the side panel of the wide window the effects rest as Natural and the most
    * used, by their short names, over All, which brings in the whole list with Back by its title; Back and Esc take it
    * away again. The row keeps its order while it shows, so a click lights the chip in its place: the count orders it
-   * again on each draw while it is hidden, as the page opens, while the list is open and while the window is compact,
-   * and meanwhile an effect lit elsewhere takes the place of the third. When the window changes view, the focus leaves
-   * a control the view hides for the one shown in its place. Returns what draws the most used and the count of All.
+   * again each time it comes into view, as the page opens, as the list closes and as the window turns wide, and
+   * meanwhile an effect lit elsewhere takes the place of the third. The list closing orders it at once, as the page may
+   * draw no frame while the list is open, and the observer of the row sees no change then. When the window changes
+   * view, the focus leaves a control the view hides for the one shown in its place. Returns what draws the most used
+   * and the count of All.
    */
   function sidePanel() {
     natural.setAttribute("aria-keyshortcuts", "0");
@@ -151,10 +153,21 @@ export function mount(root, { send, mirror, t }) {
       [instead, ...same, all, natural].find((each) => each?.checkVisibility())?.focus();
     }
 
+    let shown = /** @type {readonly string[]} */ ([]);
+    let shownFor = "";
+    let chipsDrawn = "";
+    let inView = false;
+    const cameBack = () => {
+      inView = true;
+      shownFor = "";
+      draw();
+    };
+
     /** @param {"open" | "closed"} to */
     function slide(to) {
       root.dataset.slide = to;
       keepFocus(document.activeElement, to === "open" ? back : all);
+      if (to === "closed") cameBack();
     }
 
     all.addEventListener("click", () => slide("open"));
@@ -163,15 +176,17 @@ export function mount(root, { send, mirror, t }) {
     root.addEventListener("focusout", (event) => {
       if (!event.relatedTarget) keepFocus(event.target);
     });
-    let shown = /** @type {readonly string[]} */ ([]);
-    let shownFor = "";
-    let chipsDrawn = "";
+    new ResizeObserver(() => {
+      const now = row.checkVisibility();
+      if (now && !inView) cameBack();
+      inView = now;
+    }).observe(row);
     /**
      * @param {readonly string[]} listed
      * @param {string} on
      */
     return (listed, on) => {
-      const fresh = `${listed}` !== shownFor || !row.checkVisibility();
+      const fresh = `${listed}` !== shownFor;
       shownFor = `${listed}`;
       shown = fresh ? mostUsed(listed, mirror.state.voice?.used ?? "", on) : withLit(shown, listed, on);
       const ids = [NONE, ...shown];
@@ -193,9 +208,9 @@ export function mount(root, { send, mirror, t }) {
    * while the voice changer is the effect, and then it is the voice the changer runs with. With the changer off, a
    * voice turns it on: the voice the app keeps at once, the other once the app keeps it. With it on, the other voice
    * switches to it, and the lit one turns it off. Measure my pitch again shows while the changer runs and measures
-   * nothing. In a box at least ROOMY_PX wide, as Mix & voice, it moves above the effects, where the prototype shows
-   * it, keeping the focus, so Tab meets it in the order it shows. Returns what draws it, which hides it all with no
-   * pedal.
+   * nothing, and when it hides with the focus, the focus goes to the voice next to it. The bar, as the faders of the
+   * mixer, sends at most every EVERY_MS, keeps the hand's value for HOLD_MS before it draws the state again, and on a
+   * touch moves only from its thumb. Returns what draws it, which hides it all with no pedal.
    */
   function voiceChanger() {
     const voices = made("div", "voices", "");
@@ -215,8 +230,14 @@ export function mount(root, { send, mirror, t }) {
     hearing.append(listen, level);
     changer.append(made("h2", "", t("effect.voice-changer.name")), voices, hearing, tune);
     const chosen = () => mirror.state.voice?.pedal_voice || mirror.state.voice?.pedal?.voices[0];
+    const fromState = () => {
+      level.value = String(Math.round(Math.cbrt(mirror.state.voice?.monitor_volume ?? 0) * 100));
+      level.style.setProperty("--level", `${level.value}%`);
+    };
     let names = "";
-    let held = 0;
+    let held = false;
+    let release = 0;
+    let offThumb = false;
     let sentAt = 0;
     let later = 0;
 
@@ -238,8 +259,29 @@ export function mount(root, { send, mirror, t }) {
       if (voice) send("pedal_voice", { voice }).then(answered);
     });
     monitor.addEventListener("click", () => send("voice_monitor", { on: !mirror.state.voice?.monitor }).then(answered));
+    level.addEventListener("pointerdown", (event) => {
+      const box = level.getBoundingClientRect();
+      const size = parseFloat(getComputedStyle(level).getPropertyValue("--thumb-width"));
+      const thumb = size / 2 + (Number(level.value) / 100) * (box.width - size);
+      offThumb = event.pointerType === "touch" && Math.abs(event.clientX - box.left - thumb) > FINGER_PX;
+    });
+    level.addEventListener("keydown", () => {
+      offThumb = false;
+    });
+    level.addEventListener("change", () => {
+      if (offThumb) fromState();
+    });
     level.addEventListener("input", () => {
-      held = Date.now() + HOLD_MS;
+      if (offThumb) {
+        fromState();
+        return;
+      }
+      held = true;
+      clearTimeout(release);
+      release = setTimeout(() => {
+        held = false;
+        fromState();
+      }, HOLD_MS);
       level.style.setProperty("--level", `${level.value}%`);
       clearTimeout(later);
       const go = () => {
@@ -249,10 +291,6 @@ export function mount(root, { send, mirror, t }) {
       if (Date.now() - sentAt > EVERY_MS) go();
       else later = setTimeout(go, EVERY_MS);
     });
-    new ResizeObserver(([seen]) => {
-      const above = seen.contentRect.width >= ROOMY_PX;
-      if (above !== (changer.nextElementSibling === head)) root.moveBefore(changer, above ? head : null);
-    }).observe(root);
 
     return () => {
       const voice = mirror.state.voice;
@@ -261,7 +299,7 @@ export function mount(root, { send, mirror, t }) {
       const pedal = voice.pedal;
       if (`${pedal.voices}` !== names) {
         names = `${pedal.voices}`;
-        voices.replaceChildren(...pedal.voices.slice(0, LABEL_KEYS.length).map((each, index) => {
+        voices.replaceChildren(...pedal.voices.map((each, index) => {
           const spoken = each.charAt(0).toUpperCase() + each.slice(1).toLowerCase();
           const button = Object.assign(made("button", "", spoken), { type: "button" });
           button.dataset.voice = each;
@@ -275,11 +313,13 @@ export function mount(root, { send, mirror, t }) {
       said.textContent = step;
       tune.dataset.step = pedal.step ?? "";
       tune.style.setProperty("--heard", `${Math.round((pedal.progress ?? 0) * 100)}%`);
+      const focused = again === document.activeElement;
       again.hidden = !on || Boolean(pedal.step);
       tune.hidden = !step && again.hidden;
       const kept = chosen();
       for (const button of /** @type {HTMLElement[]} */ ([...voices.children])) {
         button.setAttribute("aria-pressed", String(on && button.dataset.voice === kept));
+        if (focused && again.hidden && button.dataset.voice === kept) button.focus();
       }
       if (voiceStep.textContent !== step) voiceStep.textContent = step;
       const error = JSON.stringify(pedal.error);
@@ -288,9 +328,7 @@ export function mount(root, { send, mirror, t }) {
         if (pedal.error) notice(pedal.error);
       }
       monitor.setAttribute("aria-checked", String(voice.monitor));
-      if (Date.now() < held) return;
-      level.value = String(Math.round(Math.cbrt(voice.monitor_volume) * 100));
-      level.style.setProperty("--level", `${level.value}%`);
+      if (!held) fromState();
     };
   }
 
