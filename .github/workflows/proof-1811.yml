@@ -18,7 +18,14 @@ jobs:
       fail-fast: false
       matrix:
         tree: [head, main, nofix]
-        attempt: [1, 2]
+        attempt: [3, 4, 5, 6, 7, 8]
+        exclude:
+          - tree: nofix
+            attempt: 6
+          - tree: nofix
+            attempt: 7
+          - tree: nofix
+            attempt: 8
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -52,81 +59,13 @@ jobs:
       - run: uv sync --locked --compile-bytecode
       - name: Mutation
         run: uv run python tools/mutation/mutate.py HEAD^1
-
-  measure:
-    name: Measure
-    runs-on: windows-2025
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The trees
+      - name: The speed of this runner, after the Mutation
+        if: always()
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/proof"
-          cp proof-1811/measure.py.txt "$RUNNER_TEMP/proof/measure.py"
+          git show "${{ github.event.pull_request.head.sha }}:proof-1811/measure.py.txt" > "$RUNNER_TEMP/proof/measure.py"
           git worktree add -q --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
           git worktree add -q --detach "$RUNNER_TEMP/main" "$MAIN_SHA"
           git worktree add -q --detach "$RUNNER_TEMP/out" "$HEAD_SHA"
-          git -C "$RUNNER_TEMP/head" log --oneline -1
-          git -C "$RUNNER_TEMP/main" log --oneline -1
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked --compile-bytecode
-        working-directory: ${{ runner.temp }}/head
-      - name: Measure
-        run: >-
-          ${{ runner.temp }}/head/.venv/Scripts/python.exe ${{ runner.temp }}/proof/measure.py
-          ${{ runner.temp }}/head ${{ runner.temp }}/main ${{ runner.temp }}/out 10 5
-
-  count:
-    name: Count ${{ matrix.pr }} ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, ubuntu-24.04]
-        pr: ["1650", "1707"]
-        include:
-          - pr: "1650"
-            sha: 63c563ef04656bb062554d88679bd7d4c9716a98
-          - pr: "1707"
-            sha: 7a7a267c375e0516f5f597a64db3eb241a161d88
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The trees
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/proof"
-          cp proof-1811/told.py.txt "$RUNNER_TEMP/proof/told.py"
-          git worktree add -q --detach "$RUNNER_TEMP/main" "$MAIN_SHA"
-          git worktree add -q --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
-          git checkout -q --detach "${{ matrix.sha }}"
-          git log --oneline -1
-          git diff --stat HEAD^1 HEAD -- '*.py'
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked --compile-bytecode
-      - name: The two lists
-        shell: bash
-        run: |
-          set +e
-          if [ "$RUNNER_OS" = Windows ]; then python=.venv/Scripts/python.exe; else python=.venv/bin/python; fi
-          for tree in main head; do
-            echo "== the mutate.py of $tree"
-            "$python" "$RUNNER_TEMP/proof/told.py" "$RUNNER_TEMP/$tree/tools/mutation" "${{ matrix.sha }}^1" > "$RUNNER_TEMP/$tree.txt" 2> "$RUNNER_TEMP/$tree-err.txt"
-            echo "exit $?"
-            cat "$RUNNER_TEMP/$tree.txt"
-            echo "-- stderr, last lines"
-            tail -n 20 "$RUNNER_TEMP/$tree-err.txt"
-          done
-          echo "== killed and lived, main: $(grep -c '| killed' "$RUNNER_TEMP/main.txt") $(grep -c '| lived' "$RUNNER_TEMP/main.txt"); head: $(grep -c '| killed' "$RUNNER_TEMP/head.txt") $(grep -c '| lived' "$RUNNER_TEMP/head.txt")"
-          if diff "$RUNNER_TEMP/main.txt" "$RUNNER_TEMP/head.txt"; then echo "THE TWO LISTS ARE THE SAME"; else echo "THE TWO LISTS DIFFER"; exit 1; fi
+          .venv/Scripts/python.exe "$RUNNER_TEMP/proof/measure.py" "$RUNNER_TEMP/head" "$RUNNER_TEMP/main" "$RUNNER_TEMP/out" 3 0
