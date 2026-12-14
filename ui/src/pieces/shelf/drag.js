@@ -69,8 +69,22 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
+   * How far the label of the drop, centred on the flying cover, moves in to stay whole inside the window.
+   * @param {HTMLDivElement} flying
+   */
+  function labelShift(flying) {
+    const label = getComputedStyle(flying, "::after");
+    const across = ["width", "padding-left", "padding-right", "border-left-width", "border-right-width"];
+    const half = across.reduce((sum, name) => sum + parseFloat(label.getPropertyValue(name)), 0) / 2;
+    const box = flying.getBoundingClientRect();
+    const middle = box.left + box.width / 2;
+    return Math.max(half - middle, Math.min(0, document.documentElement.clientWidth - half - middle));
+  }
+
+  /**
    * The dock under the pointer takes the outline, and the flying cover the label of what the drop does, as the dock is
-   * lower than the cover, which would hide a label on it.
+   * lower than the cover, which would hide a label on it. Near either end of the dock the label moves in, so its text
+   * stays on the screen.
    * @param {Drag} active
    * @param {HTMLDivElement} flying
    * @param {HTMLElement | null} dock
@@ -80,6 +94,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     if (dock) dock.dataset.dropTarget = flying.dataset.dropTarget = t("shelf.add_to_queue");
     else delete flying.dataset.dropTarget;
     active.target = dock;
+    if (dock) flying.style.setProperty("--label-shift", `${labelShift(flying)}px`);
   }
 
   function finish() {

@@ -240,9 +240,14 @@ body > .flying-record > .cover {
   transform: rotate(-4deg) scale(1.06); animation: lift-record .12s ease-out;
 }
 /* Over the dock, the label of what the drop does sits above the lifted cover, clear of its tilted corner: v0.7.0 put it
-   on the top edge of its deck because the cover hid it in the middle, and the dock is lower than the cover. */
+   on the top edge of its deck because the cover hid it in the middle, and the dock is lower than the cover. Near an
+   edge of the window the drag moves it in by --label-shift. A notice, such as the one of the last drop, shows just
+   above the dock in the top layer, over every z-index: it hides while a record is in flight, so it cannot cover the
+   label. */
+body.dragging-record #notice { visibility: hidden; }
 body > .flying-record[data-drop-target]::after {
-  content: attr(data-drop-target); position: absolute; left: 50%; bottom: calc(100% + 18px); translate: -50%;
+  content: attr(data-drop-target); position: absolute; left: calc(50% + var(--label-shift, 0px));
+  bottom: calc(100% + 18px); translate: -50%;
   padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
   color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
 }
