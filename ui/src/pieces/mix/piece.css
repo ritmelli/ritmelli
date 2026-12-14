@@ -81,8 +81,8 @@
 #mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); }
 #mix:not(.desk *) label { gap: 7px; font-size: 15px; }
 #mix:not(.desk *) label svg { width: 21px; height: 21px; }
-/* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: the vertical grain over its orange
-   wood, around its brushed cream plate with a screw at each corner and the brand printed over a rule at its top, in
+/* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: its orange wood, around its brushed
+   cream plate with a screw at each corner and the brand printed over a rule at its top, in
    the pixel frame of a box with its hard shadow, which lets every touch through, and 10 px between its meters and its
    volumes. On the plate the texts are ink, and the focus ring is the burnt amber that reads on a light face. */
 #mix > .brand { display: none; }
@@ -191,7 +191,7 @@
 #mix .meter[data-muted]::after { opacity: 1; }
 #mix .meter[data-muted] .name { color: var(--signal); }
 @media (prefers-reduced-motion: reduce) { #mix .meter::after, #mix .pointer, #mix .visor { transition: none; } }
-/* On the phone stage, the three meters share one #FDB238 window in the stepped pixel frame of v0.7.0, with vertical
+/* On the phone, the three meters share one #FDB238 window in the stepped pixel frame of v0.7.0, with vertical
    dividers between them, pixel faces and needles drawn by vu.js and names in Jersey 10 over the dark bottom band. */
 #mix:not(.desk *) .meters {
   gap: 0; border-radius: 4px; overflow: hidden; background: #FDB238;
@@ -264,7 +264,6 @@
 /* On the phone, the two brass feet of v0.7.0 under the receiver, each with its hard shadow under it alone, where
    v0.7.0 put them under the box of its receiver. */
 #mix > .feet { display: none; }
-#mix:not(.desk *) { position: relative; }
 #mix:not(.desk *) > .feet {
   display: block; position: absolute; left: 18px; right: 18px; bottom: -12px; height: 9px;
   background:
