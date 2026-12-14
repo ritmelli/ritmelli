@@ -1,49 +1,86 @@
-#mix { display: grid; gap: 6px; padding: 8px 16px; }
-#mix > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; }
-#mix label { min-width: 0; font-weight: 600; font-size: .875rem; line-height: 1.2; overflow-wrap: break-word; }
-#mix small { margin-left: 6px; font-weight: 400; font-size: .8125rem; color: var(--ivory-2); }
-#mix output { font-size: .875rem; }
+#mix { --thumb-width: 34px; --hit-height: 28px; --rail-height: 4px; display: grid; gap: 6px; padding: 8px 16px; }
 #mix p { font-size: .8125rem; color: var(--ivory-2); }
 
+/* The volumes, as the approved prototype of the glass desk draws them: a row for each, its line icon and its name in
+   a column that fits the widest name, then its slider of glass. The rail, as tall as --rail-height, is white up to
+   the thumb and faint after it; the thumb is a droplet of glass, whose dome ui/src/pieces/refraction.js draws: in
+   Chromium it bends the page under the droplet, and on every engine it gives the rail as seen through it, which keeps
+   the white fill of the droplet inside the rail with a round tip. The range lies see-through over the slider, its
+   thumb as wide as the droplet, which the touch guard of piece.js reads in --thumb-width, and as tall as the row. */
+#mix .sliders {
+  display: grid; grid-template-columns: minmax(92px, max-content) minmax(0, 1fr);
+  grid-auto-rows: minmax(var(--hit-height), auto); align-items: center; gap: 6px 12px;
+}
+#mix .sliders > div { display: contents; }
+#mix label { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--text); }
+#mix label svg { flex: none; width: 24px; height: 24px; }
+#mix label > span { text-box: trim-both cap alphabetic; }
+#mix .slider {
+  --travel: calc((100% - var(--thumb-width)) * var(--value) / 100);
+  position: relative; display: flex; align-items: center;
+}
+#mix .slider::before, #mix .slider::after { content: ""; position: absolute; height: var(--rail-height); }
+#mix .slider::before {
+  left: 0; width: calc(var(--travel) + min(var(--value) * 1px, .6px)); border-radius: 5px 0 0 5px;
+  background: rgb(251 254 255 / 83%);
+}
+#mix .slider::after {
+  right: 0; left: calc(var(--travel) + var(--thumb-width) - min((100 - var(--value)) * 1px, .6px)); border-radius: 0 5px 5px 0;
+  background: rgb(251 254 255 / 18%);
+}
+#mix .droplet {
+  position: absolute; left: var(--travel); z-index: 1; width: var(--thumb-width); height: 20px;
+  border-radius: 999px; pointer-events: none; backdrop-filter: var(--refraction, none);
+  background:
+    radial-gradient(28% 10% at calc(21% + var(--value) * .13%) 7%, #fffc, transparent),
+    radial-gradient(36% 24% at calc(24% + var(--value) * .13%) 12%, #fff5, transparent),
+    radial-gradient(39% 19% at 64% 96%, #caf5ff80, transparent), radial-gradient(46% 22% at 28% 74%, #c3f3ff59, transparent),
+    radial-gradient(34% 20% at 72% 28%, #061a3640, transparent), linear-gradient(160deg, #ffffff1f, #ffffff03 53%, #ffffff13);
+  box-shadow: 0 2px 3px rgb(0 10 27 / 22%), 0 5px 11px -3px rgb(0 10 27 / 32%), inset 0 0 2px #fff5;
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+#mix .droplet::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; padding: 1px; border-radius: inherit;
+  background: conic-gradient(from -45deg, #fffb, #fff6 44deg, #fff2 78deg, #00102752 135deg, #c0eaff42 168deg, #e5f8ffee 203deg,
+    #fff3 252deg, #0023444d 285deg, #fff4 317deg, #fffb);
+  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0); mask-composite: exclude;
+}
+/* Inside the droplet the white fill ends in a round tip at its middle, which slides to its left end under 8 and past
+   its right end over 92. */
+#mix .droplet::after {
+  --tip: min(var(--value) * 7%, 53%) + max(0%, (var(--value) - 92) * 7.5%);
+  --arc: calc(var(--tip) - 4.9px);
+  content: ""; position: absolute; inset: 0; opacity: .94;
+  background:
+    radial-gradient(39% 39% at 23% 30%, #17386854, transparent), radial-gradient(24% 30% at 33% 72%, #a0dfff80, transparent),
+    radial-gradient(ellipse 4.9px 5.15px at var(--arc) 50%, white 84%, transparent),
+    linear-gradient(to right, white calc(var(--arc) - 1px), transparent var(--arc)), rgb(225 245 255 / 21%);
+  mask: var(--volume-rail) center / 100% 100%;
+}
 #mix input {
-  grid-column: 1 / -1; width: 100%; height: 1.75rem; margin: 0; background: transparent; cursor: pointer;
-  -webkit-appearance: none; appearance: none;
+  position: absolute; inset: 50% 0 auto; z-index: 2; width: 100%; height: var(--hit-height); margin: 0; translate: 0 -50%;
+  opacity: 0; cursor: pointer; touch-action: pan-y; appearance: none;
 }
-#mix input::-webkit-slider-runnable-track {
-  height: 8px; border-radius: 4px;
-  background: linear-gradient(90deg, var(--amber) 0 var(--p), rgba(0,0,0,.45) var(--p) 100%);
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,230,200,.12);
+#mix input::-webkit-slider-thumb { appearance: none; width: var(--thumb-width); height: var(--hit-height); }
+#mix input::-moz-range-thumb { width: var(--thumb-width); height: var(--hit-height); border: 0; }
+#mix .slider:has(:focus-visible) .droplet { outline: 2px solid var(--text); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { #mix .slider:has(:active) .droplet { transform: scale(1.16); } }
+@media (prefers-reduced-transparency: reduce) { #mix .droplet { backdrop-filter: none; background: var(--glass-opaque); } }
+/* The glass desk shows no meters, no crossfader and no effect key in the mix: they hide there until the PRs that drop
+   them from the piece. */
+.desk #mix :is(.meters, .crossfader, .effect) { display: none; }
+/* In the compact window of the desk, below 1000 px, the names are larger and the rows 3 px closer, as the prototype
+   draws its compact window. */
+@media (max-width: 999.98px) {
+  .desk #mix .sliders { grid-template-columns: minmax(112px, max-content) minmax(0, 1fr); row-gap: 3px; }
+  .desk #mix label { font-size: 16.5px; }
+  .desk #mix label svg { width: 23px; height: 23px; }
 }
-#mix input::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; width: 16px; height: 26px; margin-top: -9px; border-radius: 4px;
-  background: linear-gradient(90deg, #bdb4a4, #f2ede4 45%, #c7beaf 55%, #a49b8c);
-  border: 1px solid #6f665a; box-shadow: 0 2px 4px rgba(0,0,0,.5);
-}
-#mix input::-moz-range-track { height: 8px; border-radius: 4px; background: rgba(0,0,0,.45); }
-#mix input::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--amber); }
-#mix input::-moz-range-thumb { width: 16px; height: 26px; border-radius: 4px; background: var(--aluminium-light); border: 1px solid #6f665a; }
-/* On the phone, the faders are 44 px tall on every engine, the touch target of v0.7.0, and the focus ring sits on the
-   box of each, as v0.7.0 did. On the desk, a fader is see-through over the drawing, and the sheet of the mixer draws
-   the ring around its knob. */
-#mix input:focus-visible { outline-offset: 0; }
-#mix:not(.desk *) input { height: 44px; }
-/* On the phone, the faders are the slide switch of v0.7.0, as the bar of the time is (ui/src/pieces/deck/piece.css):
-   the rail of its mold, the amber up to the middle of the pin, at the share in --f that piece.js writes with --p, and
-   the pin as the thumb, as wide as --thumb-width, which the touch guard of piece.js reads. */
-@supports selector(::-webkit-slider-thumb) {
-  #mix:not(.desk *) input { --thumb-width: 24px; }
-  #mix:not(.desk *) input::-webkit-slider-runnable-track {
-    box-sizing: content-box; border: calc(8px / 3) solid transparent; border-bottom-width: 4px; border-radius: 0;
-    border-image: var(--mold-rail); box-shadow: none;
-    background: var(--rail-lit) 0 0 / calc(var(--thumb-width) / 2 + (100% - var(--thumb-width)) * var(--f, 0)) 100% no-repeat,
-      var(--rail-unlit);
-    background-clip: padding-box;
-  }
-  #mix:not(.desk *) input::-webkit-slider-thumb {
-    width: var(--thumb-width); height: calc(92px / 3); margin-top: calc(-25px / 3);
-    border: 0; border-radius: 0; box-shadow: none; background: var(--rail-pin) 0 0 / 100% 100% no-repeat;
-  }
-}
+/* On the phone, a row is 44 px tall, the touch target of v0.7.0, with the smaller names of the prototype. */
+#mix:not(.desk *) { --hit-height: 44px; }
+#mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); }
+#mix:not(.desk *) label { gap: 7px; font-size: 15px; }
+#mix:not(.desk *) label svg { width: 21px; height: 21px; }
 /* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: the vertical grain over its orange
    wood, around its brushed cream plate with a screw at each corner and the brand printed over a rule at its top, in
    the pixel frame of a box with its hard shadow, which lets every touch through, and 10 px between its meters and its
@@ -79,8 +116,8 @@
   content: ""; flex: 1; height: 1px; margin-left: 4px;
   background: color-mix(in srgb, var(--ink) 28%, transparent); box-shadow: 0 1px 0 rgba(255, 255, 255, .5);
 }
-#mix:not(.desk *) :is(label, output) { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
-#mix:not(.desk *) :focus-visible { outline-color: #8F4A0C; }
+#mix:not(.desk *) label { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
+#mix:not(.desk *) :is(:focus-visible, .slider:has(:focus-visible) .droplet) { outline-color: #8F4A0C; }
 #mix:not(.desk *) .meters { margin-bottom: 4px; }
 #mix:not(.desk *) > .feet { z-index: 1; }
 

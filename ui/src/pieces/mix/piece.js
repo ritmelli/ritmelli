@@ -2,6 +2,8 @@ import { notice } from "../../notice.js";
 import * as pixel from "../../pixel/engine.js";
 import { dressMeters, mixer } from "../../pixel/sheets/mix.js";
 import { clock, comingIn, crossed, position, since } from "../deck/air.js";
+import { icon } from "../icons.js";
+import { refract } from "../refraction.js";
 import { dressPhoneMeters } from "./vu.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -9,7 +11,6 @@ import { dressPhoneMeters } from "./vu.js";
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
-const THUMB_PX = 16;
 const UPRIGHT_THUMB_PX = 24;
 const FINGER_PX = 24;
 const MINUS = "−";
@@ -37,13 +38,14 @@ const MARKUP = `
 <span class="visor"><span class="sr" data-text="mix.effect_label"></span><span class="name"></span><span class="sr delay-sr"></span><span class="delay" aria-hidden="true"></span></span>
 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg>
 </button>
-<div class="volume"><label for="mix-volume" data-text="mix.volume"></label><output for="mix-volume"></output>
-<input id="mix-volume" type="range" min="0" max="100"></div>
-<div class="monitor-volume"><label for="mix-monitor-volume" data-text="mix.monitor_volume"></label>
-<output for="mix-monitor-volume"></output><input id="mix-monitor-volume" type="range" min="0" max="100"></div>
-<div class="mic-volume">
-<label for="mix-mic-volume" data-text="mix.mic_volume"><small data-text="mix.mic_volume_where"></small></label>
-<output for="mix-mic-volume"></output><input id="mix-mic-volume" type="range" min="0" max="100"></div>
+<div class="sliders">
+<div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-volume" type="range" min="0" max="100"></span></div>
+<div class="monitor-volume"><label for="mix-monitor-volume">${icon("headphones")}<span data-text="mix.monitor_volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-monitor-volume" type="range" min="0" max="100"></span></div>
+<div class="mic-volume"><label for="mix-mic-volume">${icon("mic")}<span data-text="mix.mic_volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-mic-volume" type="range" min="0" max="100"></span></div>
+</div>
 <figure class="crossfader" role="img" hidden>
 <span class="side">A</span><span class="rail"><span class="knob"></span></span><span class="side">B</span></figure>
 <p class="automatic" hidden><span class="lamp"></span><span data-text="mix.automatic"></span><span class="countdown"></span></p>
@@ -174,15 +176,14 @@ export function mount(root, { send, mirror, t }) {
    */
   function fader(name, cubed, read, moved) {
     const range = /** @type {HTMLInputElement} */ (root.querySelector(`.${name} input`));
-    const shown = /** @type {HTMLOutputElement} */ (root.querySelector(`.${name} output`));
+    const slider = /** @type {HTMLElement} */ (range.parentElement);
     let held = false;
     let release = 0;
     let offThumb = false;
+    refract(/** @type {HTMLElement} */ (slider.firstElementChild), "droplet");
     /** @param {number} gain */
     const paint = (gain) => {
-      shown.textContent = `${range.value}%`;
-      range.style.setProperty("--p", `${range.value}%`);
-      range.style.setProperty("--f", String(Number(range.value) / 100));
+      slider.style.setProperty("--value", range.value);
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
@@ -194,7 +195,7 @@ export function mount(root, { send, mirror, t }) {
       const box = range.getBoundingClientRect();
       const upright = box.height > box.width;
       const along = upright ? box.bottom - event.clientY : event.clientX - box.left;
-      const flatThumb = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width")) || THUMB_PX;
+      const flatThumb = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width"));
       const size = (upright ? UPRIGHT_THUMB_PX : flatThumb) * pixel.scale.factor;
       const thumb = size / 2 + (Number(range.value) / 100) * ((upright ? box.height : box.width) - size);
       offThumb = event.pointerType === "touch" && Math.abs(along - thumb) > FINGER_PX;

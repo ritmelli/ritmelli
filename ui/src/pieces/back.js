@@ -1,6 +1,8 @@
 const LOAD = performance.timeOrigin;
 /** @type {Array<{key: string, close: () => void}>} */
 const stack = [];
+/** @type {() => boolean} */
+let held = () => false;
 
 history.replaceState({ load: LOAD }, "");
 addEventListener("popstate", (event) => {
@@ -8,6 +10,10 @@ addEventListener("popstate", (event) => {
   const depth = foreign ? 0 : (event.state?.depth ?? 0);
   if (depth > stack.length) {
     history.back();
+    return;
+  }
+  if (held()) {
+    if (foreign || depth < stack.length) history.forward();
     return;
   }
   for (const layer of stack.splice(depth).reverse()) layer.close();
@@ -31,4 +37,13 @@ export function popBack(key) {
   if (stack.at(-1)?.key !== key) return;
   stack.pop();
   history.back();
+}
+
+/**
+ * While `hold` gives true, a back navigation closes no overlay: the history goes forward again to the entry of the top
+ * one. The off card holds it, since nothing under the card may close before the app comes back.
+ * @param {() => boolean} hold
+ */
+export function holdBack(hold) {
+  held = hold;
 }

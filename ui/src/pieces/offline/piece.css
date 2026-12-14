@@ -1,17 +1,5 @@
-#offline {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
-  background: rgba(20, 10, 6, .78);
-}
-#offline .card {
-  width: min(560px, 100%); padding: 20px 22px; display: grid; gap: 12px;
-  color-scheme: light; color: var(--ink);
-  background: var(--case-background);
-  border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case); box-shadow: var(--case-shadow);
-}
-#offline h2 {
-  font-family: "Jersey 10", "Archivo", sans-serif; font-size: 37.333px; font-weight: 400; line-height: 36px;
-  overflow-wrap: anywhere;
-}
-#offline p { font-size: .9375rem; color: #3f2f24; }
-#offline code { font-family: inherit; font-weight: 700; background: color-mix(in srgb, var(--ink) 10%, transparent); padding: 1px 6px; }
-#offline .retrying { font-size: .8125rem; color: var(--ink-2); }
+#offline dialog { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
+#offline h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
+#offline p { margin-top: 12px; font-size: 15px; color: var(--text-soft); }
+#offline code { font-family: inherit; font-weight: 700; color: var(--text); }
+#offline .retrying { font-size: 13px; color: var(--text-muted); }
