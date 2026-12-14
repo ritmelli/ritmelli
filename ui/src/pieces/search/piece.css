@@ -149,6 +149,9 @@
   color: var(--text-muted); font-size: 11px;
 }
 .desk #search .pill .short { display: none; }
+.desk #search .pill .badge {
+  display: flex; align-items: center; gap: 6px; margin-left: auto; color: rgb(255 218 144); font-size: 13px;
+}
 @media (hover: hover) {
   .desk #search .pill:hover { border-color: rgb(255 255 255 / 20%); background: rgb(255 255 255 / 10%); }
 }
@@ -199,12 +202,14 @@
    the shelf, one over the other, and shows the one of its look: it keeps the width of the widest, so no look moves
    it. A search that finds nothing says so under a magnifier. */
 .desk #search .group { margin: 5px 14px 7px; font-size: 14px; font-weight: 600; color: rgb(255 255 255 / 88%); }
-.desk #search ul:not(:empty) ~ .shelf .group {
+.desk #search ul:not(:empty, [hidden]) ~ .shelf .group {
   margin: 6px 14px 4px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 12%);
 }
 .desk #search ul { gap: 0; margin: 0; }
 .desk #search ul:empty + .more { display: none; }
-.desk #search .roll:not(:has(li)) { padding-block: 0; }
+.desk #search .roll:not(:has(:not([hidden]) > li)) { padding-block: 0; }
+/* While YouTube is down, a line in amber says so in the place of the YouTube group. */
+.desk #search .status.down { padding: 12px 10px; color: rgb(255 227 163); font-size: 13px; }
 .desk #search li { display: flex; gap: 10px; padding-right: 12px; border-radius: 18px; transition: background 140ms ease; }
 .desk #search .roll > ul > li:first-child { background: rgb(255 255 255 / 10.5%); }
 .desk #search .line {
@@ -213,7 +218,7 @@
 .desk #search button.line { background: none; }
 .desk #search .cover { border-radius: 11px; box-shadow: 0 3px 8px rgb(0 0 0 / 20%); clip-path: none; }
 .desk #search .line > .play {
-  grid-area: 1 / 1; position: relative; display: grid; place-items: center; border-radius: 11px;
+  grid-area: 1 / 1; align-self: stretch; position: relative; display: grid; place-items: center; border-radius: 11px;
   background: rgb(8 12 22 / 42%); color: white; opacity: 0; transition: opacity 150ms ease;
 }
 .desk #search .play svg { filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%)); }
@@ -250,7 +255,7 @@
 .desk #search .save svg { width: 16px; height: 16px; }
 .desk #search .gauge { display: grid; place-items: center; width: 80px; }
 .desk #search .save .ring { width: 40px; height: 40px; mask: radial-gradient(transparent 60%, black 63%); }
-.desk #search .percent { font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.desk #search .percent { font-size: 11.5px; font-weight: 500; }
 .desk #search .save:not(.saved) .kept, .desk #search .save:is(.saved, .downloading) .get,
 .desk #search .save:not(.downloading) .gauge, .desk #search .queue:not([data-queued]) > .queued,
 .desk #search .queue[data-queued] > .add { visibility: hidden; }
@@ -269,5 +274,6 @@
 .desk #search .none svg { grid-row: span 2; width: 31px; height: 31px; color: rgb(241 246 255 / 79%); }
 .desk #search .none strong { color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .desk #search .none small { margin-top: 4px; color: rgb(245 248 255 / 80%); font-size: 14.5px; }
-/* As in the prototype, the group titles, the keys and the empty block keep the normal line height of their font. */
-.desk #search :is(.group, .get, .kept, .queue, .status.none) { line-height: normal; }
+/* As in the prototype, the group titles, the keys, the empty block and the line of YouTube down keep the normal line
+   height of their font. */
+.desk #search :is(.group, .get, .kept, .queue, .status.none, .status.down) { line-height: normal; }
