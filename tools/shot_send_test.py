@@ -31,6 +31,8 @@ REFUSED = """tools/shot.py: no --seed
 tools/shot.py: unknown option --lang=pt-BR
 tools/shot.py: no --seed, no --role, no --size
 tools/shot.py: unknown option --seed=seed.json
+tools/shot.py: no value for --seed
+tools/shot.py: no value for --seed
 """
 
 
@@ -66,8 +68,9 @@ def test_a_missing_option_or_an_unknown_one_exits_with_2_and_starts_nothing(
 ) -> None:
     made = started(monkeypatch, "pass", None)
     given = options(tmp_path, "1366x768")
-    glued = ["--seed=seed.json", *given[2:]]
-    argvs = [[*given[2:], "--expect", "#search"], [*given, "--lang=pt-BR"], [], glued]
+    rest = given[2:]
+    seeds = [["--seed=seed.json", *rest], ["--seed", *rest], [*rest, "--seed"]]
+    argvs = [[*rest, "--expect", "#search"], [*given, "--lang=pt-BR"], [], *seeds]
     codes = [asyncio.run(shot.shoot(argv)) for argv in argvs]
     said = capsys.readouterr()
-    assert (codes, said.out, said.err, made) == ([2] * 4, "", REFUSED, [])
+    assert (codes, said.out, said.err, made) == ([2] * 6, "", REFUSED, [])
