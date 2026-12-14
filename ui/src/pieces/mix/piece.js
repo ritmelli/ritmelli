@@ -268,7 +268,6 @@ export function mount(root, { send, mirror, t }) {
     effectLabel.textContent = detail ? `${base}: ${detail}` : base;
     effectDelay.textContent = ms ? `${ms} MS` : "";
     effectDelaySr.textContent = delay;
-    effectButton.title = root.closest(".desk") ? t("mix.effect_title", { name: base, delay }) : "";
     const total = effects.length + 1;
     if (total !== marksCount) {
       marksCount = total;
