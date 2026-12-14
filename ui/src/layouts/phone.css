@@ -14,7 +14,7 @@
 .pane:focus { outline: none; }
 #pane-player > .brand { margin: 4px 10px 10px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
 #buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; height: var(--row-height); padding: 8px; }
-#buttons button { position: relative; padding: 0 4px; border: 0; border-radius: 12px; background: none; font-size: .8125rem; line-height: 1.15; }
+#buttons button { padding: 0 4px; border: 0; border-radius: 12px; background: none; font-size: .8125rem; line-height: 1.15; }
 /* A pressed button shrinks, and an empty layer 3 px past it keeps a press near its side on it. */
 #buttons button:is(:active, .down) { transform: scale(.94); }
 #buttons button:is(:active, .down)::before { content: ""; position: absolute; inset: -3px; }
