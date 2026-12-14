@@ -4,9 +4,9 @@
   grid-column: 1 / -1; font-size: .6875rem; font-weight: 600; letter-spacing: .08em; line-height: 1.2;
   text-transform: uppercase; color: var(--ivory-2);
 }
-/* On the one-deck desk, without the mini-pedal sheet the headings sit on the wall of the house (ui/src/layouts/desk.css),
-   in the cream that v0.7.0 gave the small texts on its wall. With mini-pedals.js, each half of the board becomes the
-   felt panel of v0.7.0, with cream tape on every group heading and 80 x 168 px mini pedals. */
+/* On the desk below 1400 px wide, or on a screen less than 20/19 as wide as high, without the mini-pedal sheet the
+   headings take the cream that v0.7.0 gave the small texts on its wall. With mini-pedals.js, each half of the board
+   becomes the felt panel of v0.7.0, with cream tape on every group heading and 80 x 168 px mini pedals. */
 #effects :is(.knob, .led, .foot, .type, .tag) { display: none; }
 @media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
   .desk #effects:not([data-mini]) h3 { color: var(--cream); }
@@ -152,10 +152,10 @@
    and a row of the grid takes the height of its tallest button. A column is at least 92 px wide: inside its border,
    44 cells of body, as the stompbox of 88 px of v0.7.0, and one cell of shadow. The heading of a group is hidden, as on
    the desk of v0.7.0, and screen readers still read it.
-   As in v0.7.0, the stompboxes show only on the desk with two decks, which ui/src/layouts/desk.css lays out at 1920 x
-   1026 px in any window, with a row for each half of the board under each deck. Elsewhere the canvas is hidden,
+   The stompboxes show only from 1400 px wide on a screen at least 20/19 as wide as high, as v0.7.0 showed them only
+   on its desk with two decks. Elsewhere the canvas is hidden,
    and each button keeps the color and the ink of its look, as on the phone. The button clips its canvas: a canvas still
-   at the size of a wider button, until it is painted again, would make the receiver scroll and keep it scrolled.
+   at the size of a wider button, until it is painted again, would make the side panel scroll and keep it scrolled.
    The voice changer pedal has the box of v0.7.0, 148 x 240 px, with a column of shadow and the border: 152 x 242 px,
    between the stompboxes of the second row of its group, top to top and 18 px taller, as there. Its button holds the
    canvas of its art. Once the art lays that canvas, the button fills the box, and its display and its two voices sit

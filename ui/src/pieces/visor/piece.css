@@ -14,11 +14,11 @@
 #visor > .cabinet { position: absolute; inset: -30px -68px -34px -26px; pointer-events: none; }
 #visor .badge { top: auto; bottom: 0; color: #7FE3F5; }
 #visor .badge.fade { color: var(--cream); }
-/* The line of readouts under the screen, only where the two decks show (ui/src/layouts/desk.css), as v0.7.0 showed it
+/* The line of readouts under the screen, only at the sizes of the media below, as v0.7.0 showed it
    only under the screen of its two-deck desk: the cabinet grows by its height, and the sheet takes it into the glass.
    The letter of each deck sits on its color, amber on air and cyan for the next deck, and the transition and the
    tempos go to the right. It takes no click, so a click under the screen does not seek.
-   On that desk the caption, a cream label, sits in the middle of the top of the cabinet, across the frame of the
+   At those sizes the caption, a cream label, sits in the middle of the top of the cabinet, across the frame of the
    tube, as the label on top of the TV of v0.7.0. While the cabinet does not show, the screen gives 18 px of its height
    to the room above it, where the label sits, as the glass of v0.7.0 kept 18 px above its screen: the label never
    covers the screen. It takes no click either, so a click on it does not seek. */
