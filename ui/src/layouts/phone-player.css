@@ -1,7 +1,7 @@
 /* The player pane fits a phone held upright, as in the approved prototype: what it holds stacks from its top, and
-   while it would not fit, the player gives up the height of its cover; turned sideways, the cover goes and the pane
-   scrolls. In this flex column the receiver keeps the width of the column, which the auto margins of its cap would
-   take from it, and the room of its brass feet, which hang 12 px under its box. */
+   while it would not fit, the player gives up the height of its cover; what still would not fit with no cover left
+   scrolls the pane. In this flex column the receiver keeps the width of the column, which the auto margins of its cap
+   would take from it, and the room of its brass feet, which hang 12 px under its box. */
 #pane-player { display: flex; flex-direction: column; }
 #pane-player > #player { min-height: 0; }
 #pane-player > #mix { width: 100%; margin-bottom: 12px; }
