@@ -28,6 +28,12 @@ MODULES = {
     MIC_MODE: mic_setup,
 }
 LIBRARIES = {"aiohttp", "numpy", "scipy"}
+IMPORTED_AT_THE_TOP = {
+    "ritmelli",
+    "ritmelli.app",
+    "ritmelli.machine",
+    "ritmelli.machine.installed",
+}
 LOADED = "import sys, ritmelli.app; print(*sys.modules)"
 WAIT_S = 5
 
@@ -70,5 +76,5 @@ def test_the_app_imports_the_module_of_a_mode_only_when_it_runs(
     )
     loaded = set(lines.get(timeout=WAIT_S).split())
     code = started.wait(WAIT_S)
-    modes = {module.__name__ for module in MODULES.values()}
-    assert (code, loaded & (modes | LIBRARIES)) == (0, set())
+    modules = {name for name in loaded if name.split(".")[0] == ritmelli.__name__}
+    assert (code, modules, loaded & LIBRARIES) == (0, IMPORTED_AT_THE_TOP, set())
