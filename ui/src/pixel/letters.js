@@ -13,7 +13,7 @@ import { dot } from "./engine.js";
 
 const BLANK = ["..."];
 /** @type {Readonly<Record<string, number>>} */
-const BELOW = { g: 2, p: 2 };
+const BELOW = { p: 2 };
 
 /**
  * @param {string} letter
