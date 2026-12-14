@@ -236,7 +236,7 @@ async def at_home(running: Served, /) -> None:
         now = home and f"http://{home.address}:{running.port}{PAGE}"
         if now != url:
             url = now
-            running.post(HomeUrlChanged(url))
+            running.post(HomeUrlChanged(url, socket.gethostname() if url else None))
         await sleep(HOME_EVERY)
 
 

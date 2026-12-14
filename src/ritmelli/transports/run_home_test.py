@@ -62,6 +62,7 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
     monkeypatch.setattr(run, "home_address", network.address)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
+    monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
@@ -76,10 +77,11 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
 
 
 def url(address: str | None) -> HomeUrlChanged:
-    return HomeUrlChanged(address and f"http://{address}:8799/t/ritmelli/")
+    page = address and f"http://{address}:8799/t/ritmelli/"
+    return HomeUrlChanged(page, address and "RITMELLI-PC")
 
 
-def test_the_site_follows_the_address_and_so_do_the_hosts_and_the_address_shown(
+def test_the_site_follows_the_address_and_so_do_the_hosts_and_the_address_and_name_shown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     network = went(monkeypatch, Network(["a", "a", "b", None], set(), set()))

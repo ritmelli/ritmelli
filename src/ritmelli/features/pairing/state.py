@@ -33,3 +33,4 @@ class PhoneSeen(Event, feature="pairing"):
 @dataclass(frozen=True)
 class HomeUrlChanged(Event, feature="pairing"):
     url: str | None
+    name: str | None
