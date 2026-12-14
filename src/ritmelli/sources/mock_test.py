@@ -66,7 +66,7 @@ def test_the_mock_search_finds_titles_holding_the_text_or_fails_as_asked() -> No
         TracksFound(e, (hit("mock:three", "Three"), hit("mock:five", "Five"))),
         TracksFound(our, (hit("mock:four", "Four"),)),
         SearchFailed(fail, "mock failed"),
-        SearchFailed(late, "the mock source didn't answer in 25 s", late=True),
+        SearchFailed(late, "mock timed out", late=True),
     ]
 
 

@@ -26,7 +26,7 @@ from ritmelli.sources.effects import (
 STREAM = "https://stream.invalid/abcdefghijk"
 THUMB = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
 NOT_STARTED = "the planted source could not start"
-LATE = "the youtube source didn't answer in 25 s"
+LATE = "the planted source was late"
 
 Asked = list[tuple[str, dict[str, Any], float]]
 

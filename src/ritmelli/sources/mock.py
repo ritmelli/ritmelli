@@ -58,7 +58,7 @@ def search_tracks(effect: SearchTracks, emit: Emit, /) -> None:
     if effect.text == "mock:fail":
         emit(SearchFailed(effect, "mock failed"))
     elif effect.text == "mock:late":
-        emit(SearchFailed(effect, "the mock source didn't answer in 25 s", late=True))
+        emit(SearchFailed(effect, "mock timed out", late=True))
     else:
         found = holding(effect.text)
         emit(TracksFound(effect, found[effect.start : effect.start + effect.count]))
