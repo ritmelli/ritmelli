@@ -17,6 +17,7 @@ import { mount as usage } from "../pieces/usage/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
 import { mount as windowControls } from "../pieces/window/piece.js";
+import { mount as youtubeDown } from "../pieces/youtube_down/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -100,17 +101,18 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
- * the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the
- * queue. Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping
- * their focus and an open dialog. The height of the hero goes to --hero-height, which the lid of the deck leaves.
+ * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero, the deck with its
+ * visor, the place of the tabs and the shelf, with the place of the dock under it, and the side panel holds the mixer,
+ * Mute voice, the effects and the queue. Below 1000 px the desk is one column, and the pieces of the side panel move
+ * to the place of the tabs, keeping their focus and an open dialog. The height of the hero goes to --hero-height, and
+ * the room the alert takes over it, with the gap under it, to --alert-room: the lid of the deck leaves both.
  * The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const places = Object.fromEntries(
-    [...TOP, ...HERO, "shelf", ...PANEL, ...OVER, "window"].map((id) => [id, Object.assign(document.createElement("section"), { id })]),
+    [...TOP, "youtube_down", ...HERO, "shelf", ...PANEL, ...OVER, "window"].map((id) => [id, Object.assign(document.createElement("section"), { id })]),
   );
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -120,7 +122,8 @@ export function mount(root, tools) {
   };
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
-  const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
+  const heroPlace = area("hero-place", ...pick(HERO));
+  const column = area("column", places.youtube_down, heroPlace, tabs, places.shelf);
   const dock = area("dock-place");
   root.append(area("desk", area("top", ...pick(TOP)), column, panel, dock), ...pick(OVER), places.window);
   deck(places.deck, tools);
@@ -142,6 +145,11 @@ export function mount(root, tools) {
   usage(places.usage, tools);
   visor(places.visor, tools);
   windowControls(places.window, tools);
+  youtubeDown(places.youtube_down, tools);
+  const down = places.youtube_down;
+  new ResizeObserver(() => {
+    root.style.setProperty("--alert-room", `${down.offsetHeight && heroPlace.offsetTop - down.offsetTop}px`);
+  }).observe(down);
   const move = () => {
     const place = COMPACT.matches ? tabs : panel;
     for (const piece of pick(PANEL)) place.moveBefore(piece, null);
