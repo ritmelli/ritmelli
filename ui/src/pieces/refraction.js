@@ -138,9 +138,7 @@ function dome(w, h, railHeight) {
 
 /**
  * A filter of its own in the hidden svg of the page, from its steps, with what sizes it and its displacement map to
- * a glass, and its node. A new map takes the place of the old one once it is decoded, with its size, so a glass that
- * changes its size keeps bending the page through the old map meanwhile, where a map still loading would bend none of
- * it and leave the glass black; of two maps asked in a row, only the later one is put.
+ * a glass, and its node.
  * @param {string} steps
  */
 function filterOf(steps) {
@@ -152,23 +150,17 @@ function filterOf(steps) {
   );
   const filter = /** @type {SVGFilterElement} */ (filters.lastElementChild);
   const map = /** @type {SVGFEImageElement} */ (filter.querySelector("feImage"));
-  let asked = 0;
   /**
    * @param {number} w
    * @param {number} h
    * @param {string} drawn
    */
   const fit = (w, h, drawn) => {
-    const mine = ++asked;
-    const put = () => {
-      if (mine !== asked) return;
-      for (const node of [filter, map]) {
-        node.setAttribute("width", String(w));
-        node.setAttribute("height", String(h));
-      }
-      map.setAttribute("href", drawn);
-    };
-    Object.assign(new Image(), { src: drawn }).decode().then(put, put);
+    for (const node of [filter, map]) {
+      node.setAttribute("width", String(w));
+      node.setAttribute("height", String(h));
+    }
+    map.setAttribute("href", drawn);
   };
   return { url: `url(#${id})`, fit, node: filter };
 }
@@ -197,8 +189,7 @@ function droplet(surface) {
 
 /**
  * Gives the glass its refraction, with the optics of its kind. The layer is a span.refraction that glass.css places
- * over the whole glass, so the glass must be positioned. A glass shown again at the size it had, as a dialog opened
- * again or a tab, keeps its map. A droplet takes its dome instead.
+ * over the whole glass, so the glass must be positioned. A droplet takes its dome instead.
  * @param {HTMLElement} surface
  * @param {keyof typeof KINDS | "droplet"} kind
  */
@@ -222,13 +213,11 @@ ${light}
   layer.setAttribute("aria-hidden", "true");
   layer.style.backdropFilter = filter.url;
   surface.prepend(layer);
-  let drawnAt = "";
   new ResizeObserver(() => {
     const { offsetWidth: w, offsetHeight: h } = surface;
-    const radius = Math.min(h / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
-    if (!w || drawnAt === `${w} ${h} ${radius}`) return;
-    drawnAt = `${w} ${h} ${radius}`;
+    if (!w) return;
     const { blur, scale, bezel } = at(w);
+    const radius = Math.min(h / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
     blurred.setAttribute("stdDeviation", String(blur));
     bent.setAttribute("scale", String(scale));
     filter.fit(w, h, displacementMap(w, h, radius, bezel));
