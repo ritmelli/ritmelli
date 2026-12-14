@@ -59,7 +59,7 @@ export function luminance(pixels) {
  * @param {number} b
  */
 function distance(a, b) {
-  return Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+  return Math.abs(((a - b + 540) % 360) - 180);
 }
 
 /**
