@@ -36,8 +36,8 @@ export function tempoOf(track) {
 }
 
 /**
- * The tempo of the track on the deck as the player writes it beside the artist, such as 128.0 BPM, or nothing when none
- * is known.
+ * The tempo of the track on the deck as the player writes it beside the artist: the text of `player.bpm` with the tempo
+ * of `bpmText`, or nothing when none is known.
  * @param {PlaybackTrack | null | undefined} track
  * @param {Tools["t"]} t
  */
