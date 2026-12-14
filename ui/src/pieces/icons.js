@@ -32,6 +32,9 @@ const DRAWINGS = {
   previous: '<path d="M12.2 5.4L3.4 12L12.2 18.6ZM21 5.4L12.2 12L21 18.6Z" fill="currentColor" stroke-width="2.4"/>',
   next: '<path d="M3 5.4L11.8 12L3 18.6ZM11.8 5.4L20.6 12L11.8 18.6Z" fill="currentColor" stroke-width="2.4"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
+  minimize: '<path d="M5 12h14"/>',
+  maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+  restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
 };
 
 /**

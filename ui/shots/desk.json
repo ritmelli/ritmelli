@@ -7,5 +7,6 @@
   "playback": {"track": {"ref": "shelf:r3", "title": "Three", "duration": 200.0, "thumb": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR42mMwTjsDRAwQCgAktgWVzrvqagAAAABJRU5ErkJggg=="}, "status": "playing", "anchor": {"frame": 0, "seconds": 0.0}},
   "queue": {"items": [{"qid": "q0", "ref": "shelf:r1", "title": "One", "duration": 200.0}, {"qid": "q1", "ref": "shelf:r2", "title": "Two", "duration": 200.0}], "next_qid": 2},
   "telemetry": {"choice": "off", "text_version": "2"},
-  "mix": {"volume": 0.216}
+  "mix": {"volume": 0.216},
+  "window": {"chromeless": true}
 }
