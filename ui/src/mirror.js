@@ -1,8 +1,9 @@
 /**
  * The mirror: the copy of the state on the page, that every piece reads.
  *
- * A piece is ui/src/pieces/<piece>/piece.js, with its piece.css and its texts.toml. It exports
- * mount(root, {send, mirror, t}), and its layout in ui/src/layouts/ calls it in its place.
+ * A piece is ui/src/pieces/<piece>/piece.js, with its piece.css, and its texts.toml when it shows text. It exports
+ * mount(root, {send, mirror, t}), and its layout in ui/src/layouts/ calls it in its place. The ambient, behind every
+ * layout, mounts itself when ui/src/main.js imports it, before the first state can come.
  * - mirror.role: "pc", "phone" or "public", from the caps event that opens each connection; null before the first.
  * - mirror.caps: the commands this role may send.
  * - mirror.state: the slices this role sees. A slice can be missing, as in an empty --mock or for a role that does not

@@ -10,8 +10,8 @@
 #shelf > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
 #shelf > h2 .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
 #shelf > h2 .count::before { content: "· "; }
-/* Under 900 px the shelf of the desk has no art, and its small texts sit on the wall of the house
-   (ui/src/layouts/desk.css), in the cream that v0.7.0 gave the small texts on its wall. */
+/* Under 900 px the shelf of the desk has no art, and its small texts sit on the ambient
+   (ui/src/pieces/ambient/), in the cream that v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
   .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
 }

@@ -63,25 +63,41 @@ en = "Close"
 pt = "Fechar"
 
 ["pairing.connect_title"]
-en = "Connect to Ritmelli"
-pt = "Conectar ao Ritmelli"
+en = "Connect to your PC"
+pt = "Conectar ao seu PC"
 
 ["pairing.how_to"]
-en = "On the computer, open Ritmelli and click <b>Phone</b> at the top of the screen. Scan the QR code shown there, or enter the 6-digit code below."
-pt = "No computador, abra o Ritmelli e clique em <b>Celular</b>, no topo da tela. Escaneie o QR code exibido ou informe abaixo o código de 6 dígitos."
+en = "Enter the 6-digit code shown in Ritmelli on the computer."
+pt = "Digite o código de 6 dígitos que aparece no Ritmelli do computador."
 
 ["pairing.code_label"]
 en = "Connection code"
 pt = "Código de conexão"
 
 ["pairing.connecting"]
-en = "Connecting to Ritmelli."
-pt = "Conectando ao Ritmelli."
+en = "Connecting…"
+pt = "Conectando…"
 
 ["pairing.need_code"]
 en = "Enter the 6-digit code."
 pt = "Informe o código de 6 dígitos."
 
-["pairing.connect"]
-en = "Connect"
-pt = "Conectar"
+["pairing.auto"]
+en = "The connection starts after the last digit."
+pt = "A conexão é automática após o último dígito."
+
+["pairing.where"]
+en = "Where do I find the code?"
+pt = "Onde encontro o código?"
+
+["pairing.where_text"]
+en = "On the computer, click the phone button at the top of Ritmelli. The code is under the QR code."
+pt = "No PC, clique no ícone de celular no topo do Ritmelli. O código fica abaixo do QR Code."
+
+["pairing.home_network"]
+en = "{name} · Home network"
+pt = "{name} · Rede local"
+
+["pairing.home_network_only"]
+en = "Home network"
+pt = "Rede local"
