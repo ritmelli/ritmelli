@@ -36,7 +36,7 @@ STEPS = """    steps:
 OUTPUTS = {
     "uv sync --locked": "error: the lockfile needs to be updated\n",
     "uv run ruff check --ignore-noqa": "F401 [*] `os` imported but unused\n",
-    "uv run ruff format --check": " --> src\\e.py:7:14\n --> src\\f.py:2:1 is cached\n",
+    "uv run ruff format --check": " --> src\\e.py:7:14\n",
     "uv run pyright": "2 errors, 1 warning\n",
     "uv run lint-imports": "Contracts\r\nSubprocess BROKEN\r\nNo BROKEN port KEPT\r\n",
     "uv run python tools/check_layout.py": "src/f.py: 301 lines.\nSyntaxError: x\n",

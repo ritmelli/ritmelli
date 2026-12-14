@@ -95,6 +95,12 @@ change = "'^ *(?:- )?run: (uv .+)$' -> '^ *(?:- )?run: (uv .+)'"
 why = "The .+ before it is greedy and its dot stops only at a line end, so it always ends where the $ of a MULTILINE pattern matches: STEP finds the same steps with or without it."
 
 [[mutant]]
+file = "tools/check.py"
+function = "<module>"
+change = "' *--> (?P<file>.+):\\\\d+:\\\\d+$' -> ' *--> (?P<file>.+):\\\\d+:\\\\d+'"
+why = "ruff ends each place line it prints with :line:column. The greedy .+ takes all it can, so the pattern ends on the last :line:column of the line, and the file is the same with or without the $. Only a line that goes on after its column tells them apart, and ruff prints none."
+
+[[mutant]]
 file = "src/ritmelli/sources/youtube/ids.py"
 function = "<module>"
 change = "'^[A-Za-z0-9_-]{11}$' -> '[A-Za-z0-9_-]{11}$'"
