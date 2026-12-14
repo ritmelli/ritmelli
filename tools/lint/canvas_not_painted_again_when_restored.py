@@ -5,13 +5,14 @@ from pathlib import Path
 FILES = "ui/src/**/*.js"
 MADE = re.compile(r'const (\w+) = .*createElement\("canvas"\)')
 PLACED = re.compile(
-    r"\.(?:append|prepend|after|before|appendChild|replaceWith)\(([^)]*)"
+    r"\.(?:append|prepend|after|before|appendChild|replaceWith|replaceChildren)"
+    r"\(([^)]*)"
 )
-HEARD = re.compile(r'(\w+)\.addEventListener\("contextrestored"')
+HEARD = re.compile(r'(\w+)\.(?:addEventListener\("contextrestored"|oncontextrestored)')
 MESSAGE = (
     "{} goes on the page with no contextrestored listener, so the canvas stays blank"
-    " when the browser gives it back. Paint it again on contextrestored, as"
-    " ui/src/pixel/engine.js does."
+    " when the browser gives it back. Paint it again in a contextrestored listener of"
+    " the canvas."
 )
 
 
