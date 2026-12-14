@@ -68,3 +68,30 @@ def test_a_plan_asked_before_the_adopt_takes_the_measure_of_the_deck_on_air() ->
     run.prepare_transition(PrepareTransition(following), posted.append)
     planned = (Feed(3, "c.webm", 0.0, False, False), (-14.0, -12.0))
     assert sound.calls[-1] == planned
+
+
+def test_a_record_back_before_its_killed_measure_answers_is_measured_again() -> None:
+    sound, posted = attached()
+    a = LoadDeck("a.webm", 0.0, False, None, "youtube:a")
+    b = LoadDeck("b.webm", 0.0, False, None, "youtube:b")
+    c = LoadDeck("c.webm", 0.0, False, None)
+    loud = LoadDeck("c.webm", 0.0, False, -12.0)
+    for load in (a, b, c, a):
+        run.load_deck(load, posted.append)
+    dict(sound.asked)["a.webm"](None)
+    run.prepare_transition(PrepareTransition(loud), posted.append)
+    dict(sound.asked)["c.webm"](None)
+    run.prepare_transition(PrepareTransition(b), posted.append)
+    for load, lufs in ((a, None), (b, None), (b, -20.0)):
+        dict(sound.asked)[load.stream](lufs)
+    for load in (c, a, loud):
+        run.load_deck(load, posted.append)
+    run.prepare_transition(PrepareTransition(a), posted.append)
+    dict(sound.asked)["c.webm"](None)
+    run.load_deck(a, posted.append)
+    for lufs in (None, -14.0):
+        dict(sound.asked)["a.webm"](lufs)
+    streams = [stream for stream, _ in sound.asked]
+    measured = [load.stream for load in (a, b, c, a, b, c, a, a)]
+    remembered = {"youtube:b": -20.0, "youtube:a": -14.0}
+    assert (streams, sound.remembered) == (measured, remembered)
