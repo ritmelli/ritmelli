@@ -6,6 +6,7 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
+import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
 import { dragToDeck } from "./drag.js";
 
@@ -15,8 +16,6 @@ import { dragToDeck } from "./drag.js";
 const QUICK_SECONDS = 15;
 const QUICK_MOST_SECONDS = 120;
 const RESUME_PAST_SECONDS = 5;
-const RESUME_BEFORE_END_SECONDS = 10;
-const RESUME_CARDS = 12;
 const KEYS = 9;
 const HOP_PX = 6;
 const HOP_MS = 300;
@@ -48,14 +47,6 @@ function quick(record) {
   return record.quick || short(record);
 }
 
-/**
- * @param {LibraryRecord} record
- * @returns {record is LibraryRecord & {readonly duration: number}}
- */
-function stopped(record) {
-  return record.last_position > RESUME_PAST_SECONDS && (record.duration ?? 0) - record.last_position > RESUME_BEFORE_END_SECONDS;
-}
-
 /** @param {LibraryRecord} record */
 function shelfCover(record) {
   return cover({ ...record, ref: `shelf:${record.id}` }, false);
@@ -76,11 +67,11 @@ function made(tag, name, text = "") {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  root.innerHTML = `<div class="unread" role="status"></div>
+  root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
 <h2>${t("shelf.title")} <span class="count"></span></h2><ul class="records"></ul>
-<p class="empty"><strong>${t("shelf.empty")}</strong> ${t("shelf.empty_hint")}</p>
-<section class="continue"><h2>${t("shelf.continue_listening")}</h2><div class="cards"></div></section>
+<div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
+<h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
 <div class="menu" popover><button class="resume"></button><button class="next">${t("shelf.play_next")}</button>
 <button class="enqueue">${t("shelf.add_to_queue")}</button><button class="quick-sounds"></button>
 <button class="rename">${t("shelf.rename")}</button><button class="youtube">${t("shelf.open_youtube")}</button>
@@ -94,9 +85,13 @@ export function mount(root, { send, mirror, t }) {
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unread, quickSounds, sounds, continueListening, cards, records, empty, menu] =
-    ["unread", "quick", "sounds", "continue", "cards", "records", "empty", "menu"].map(part);
+  const [unreadFiles, quickSounds, sounds, records, empty, menu] =
+    ["files", "quick", "sounds", "records", "empty", "menu"].map(part);
+  const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
+  root.closest(".desk > .column")?.prepend(unread);
+  refract(unread, "floating");
   const [soundCount, recordCount] = root.querySelectorAll(".count");
+  const heading = /** @type {HTMLElement} */ (recordCount.parentElement);
   const [toResume, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
   const [renaming, deleting] = root.querySelectorAll("dialog");
   const [cancel] = renaming.querySelectorAll("button");
@@ -241,18 +236,6 @@ export function mount(root, { send, mirror, t }) {
     return li;
   }
 
-  /** @param {LibraryRecord & {readonly duration: number}} each */
-  function card(each) {
-    const time = clock(each.last_position);
-    const button = made("button", "card");
-    button.setAttribute("aria-label", t("shelf.resume_from_item", { time, title: each.title }));
-    button.addEventListener("click", () => ask("play", { id: each.id, resume: true }));
-    const played = made("span", "played");
-    played.style.setProperty("--played", String(each.last_position / each.duration));
-    button.append(shelfCover(each), played, made("span", "title", each.title), made("span", "from", t("shelf.resume_from", { time })));
-    return button;
-  }
-
   /** @param {LibraryRecord} each */
   function sound(each) {
     const button = Object.assign(made("button", "sound"), { value: each.id });
@@ -264,19 +247,29 @@ export function mount(root, { send, mirror, t }) {
     return button;
   }
 
-  /** @param {LibraryDownload} each */
+  /**
+   * A download as a card of the grid: the ring of its progress on a cover yet to come, or the sign of its error with
+   * the error and Try again.
+   * @param {LibraryDownload} each
+   */
   function download(each) {
-    const li = made("li", "download");
+    const li = Object.assign(made("li", "download"), { tabIndex: -1 });
+    li.dataset.download = each.id;
     const sleeve = made("span", "sleeve");
-    sleeve.append(made("span", "hole"));
     const tag = made("span", "tag");
     tag.append(Object.assign(made("span", "title", each.label), { title: each.label }));
     if (each.error) {
+      sleeve.innerHTML = icon("warning");
       const target = each.id.replace(/^youtube:/, "");
       const retry = made("button", "retry", t("shelf.retry"));
       retry.addEventListener("click", () => ask("save", { query: target, title: each.label }, t("save.started")));
       const failed = said(each.error);
       tag.append(Object.assign(made("p", "error", failed), { title: failed }), retry);
+    } else {
+      const ring = made("span", "percent");
+      ring.setAttribute("role", "progressbar");
+      ring.setAttribute("aria-label", t("shelf.downloading", { title: each.label }));
+      sleeve.append(ring);
     }
     li.append(sleeve, tag);
     return li;
@@ -304,13 +297,22 @@ export function mount(root, { send, mirror, t }) {
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
+    let held = "";
     if (downloadsShown !== downloadsDrawn) {
       downloadsDrawn = downloadsShown;
+      held = downloadItems.find((li) => li.contains(document.activeElement))?.dataset.download ?? "";
       for (const li of downloadItems) li.remove();
       downloadItems = downloads.map(download);
       records.append(...downloadItems);
     }
-    downloads.forEach((each, at) => downloadItems[at].style.setProperty("--progress", `${Math.round(each.progress * 100)}%`));
+    downloads.forEach((each, at) => {
+      const ring = downloadItems[at].querySelector(".percent");
+      if (!(ring instanceof HTMLElement)) return;
+      const percent = Math.round(each.progress * 100);
+      ring.style.setProperty("--progress", `${percent}%`);
+      ring.setAttribute("aria-valuenow", String(percent));
+      ring.textContent = `${percent}%`;
+    });
     if (shown !== drawn) {
       drawn = shown;
       labelsDrawn = labels;
@@ -321,11 +323,10 @@ export function mount(root, { send, mirror, t }) {
       records.replaceChildren(...shelf.map(record), ...downloadItems);
       if (kept) again(kept.getAttribute("data-id") ?? "", at, part)?.focus({ preventScroll: true });
       syncDrag();
-      cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
       soundCount.textContent = counted(sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
       recordCount.textContent = counted(shelf.length, "shelf.record_count_one", "shelf.record_count");
-      unread.replaceChildren(...files.map(warning));
+      unreadFiles.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
@@ -336,9 +337,14 @@ export function mount(root, { send, mirror, t }) {
         /** @type {HTMLElement} */ (li.querySelector(".artist")).textContent = artist;
       });
     }
+    if (held) {
+      const card = downloadItems.find((li) => li.dataset.download === held);
+      const record = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
+      (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });
+    }
     quickSounds.hidden = !sounds.childElementCount;
-    continueListening.hidden = !cards.childElementCount;
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0;
+    heading.hidden = !empty.hidden;
     const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", deck?.track?.ref === `shelf:${li.dataset.id}`);
