@@ -16,6 +16,7 @@ from ritmelli.storage.effects import (
     SaveShelf,
 )
 from ritmelli.storage.legacy import library
+from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.shelf import file
 from ritmelli.storage.shelf.file import Shelf
 
@@ -72,11 +73,11 @@ def _old(
         if data is not None:
             reason = rows.reason if rows else "it is not a list"
             note = (
-                f"library/{OLD} does not open: {reason}. None of its records come"
+                f"{LIBRARY}/{OLD} does not open: {reason}. None of its records come"
                 " in this run, and it is kept as it is"
             )
             notes.append(note)
-            unread.append(f"library/{OLD}")
+            unread.append(f"{LIBRARY}/{OLD}")
         rows = list[dict[str, Json]]()
     return rows, note
 
@@ -93,7 +94,7 @@ def _shelf(
         )
     if not isinstance(checked, disk.Unreadable):
         kept, _, aside = _split(
-            f"library/{NAME}", checked and checked["records"], notes
+            f"{LIBRARY}/{NAME}", checked and checked["records"], notes
         )
         try:
             shelf = file.opened(checked and {**checked, "records": [*kept]}, old)
@@ -102,11 +103,11 @@ def _shelf(
         else:
             return replace(shelf, aside=tuple(aside))
     blocked = (
-        f"library/{NAME} does not open: {checked.reason}. It is kept as it is,"
+        f"{LIBRARY}/{NAME} does not open: {checked.reason}. It is kept as it is,"
         " and the shelf is not saved in this run"
     )
     notes.append(blocked)
-    unread.append(f"library/{NAME}")
+    unread.append(f"{LIBRARY}/{NAME}")
     return file.blocked(old, blocked)
 
 
@@ -136,12 +137,12 @@ def _audio(here: Path, name: str | None, /) -> Path | None:
 
 
 def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
-    here = folder / "library"
+    here = folder / LIBRARY
     notes: list[str] = []
     unread: list[str] = []
     old, note = _old(here, notes, unread)
-    shelf = _shelf(here, _split(f"library/{OLD}", [*old], notes)[0], notes, unread)
-    _, records, _ = _split(f"library/{NAME}", [*map(dict, shelf.records)], notes)
+    shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
+    _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
     memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))

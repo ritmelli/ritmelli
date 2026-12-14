@@ -28,7 +28,7 @@ def _old(here: Path, notes: list[str], /) -> list[Row]:
         case list(), list():
             if left := len(data) - len(rows):
                 notes.append(
-                    f"library/{OLD}: left out {left} of {len(data)} items,"
+                    f"{LIBRARY}/{OLD}: left out {left} of {len(data)} items,"
                     " which are not phones"
                 )
             return rows
@@ -37,7 +37,7 @@ def _old(here: Path, notes: list[str], /) -> list[Row]:
                 rows.reason if isinstance(rows, disk.Unreadable) else "it is not a list"
             )
             notes.append(
-                f"library/{OLD} does not open: {why}. None of its phones come in"
+                f"{LIBRARY}/{OLD} does not open: {why}. None of its phones come in"
             )
             return []
 
@@ -48,7 +48,7 @@ def _new(data: Json | disk.Unreadable, notes: list[str], /) -> Row:
     if isinstance(data, dict):
         return data
     notes.append(
-        f"library/{NAME} does not open: {data.reason}."
+        f"{LIBRARY}/{NAME} does not open: {data.reason}."
         " No phone starts paired, and the next save writes over it"
     )
     return {}
@@ -74,7 +74,7 @@ def _split(
                     else "It is not a JSON object."
                 )
                 notes.append(
-                    f"library/{NAME}: item {n} is not shown,"
+                    f"{LIBRARY}/{NAME}: item {n} is not shown,"
                     f" and every save keeps it as it is. {why}"
                 )
                 aside.append(item)

@@ -3,8 +3,8 @@ from dataclasses import replace
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.analysis_due import analysis_due
 from ritmelli.features.library.ops.listened import listened
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.library.state import LibraryState, Record
-from ritmelli.features.library.tuning import RETRY
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Effect, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait

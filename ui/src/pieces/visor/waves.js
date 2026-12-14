@@ -4,12 +4,11 @@
  * piece names serves the deck when that track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
- *   not name them. Once the track on the deck has started, it asks for its waveform, unless the page kept it when the
- *   track came on the deck: again every 2 s while the waveform grows and falls short of the end of the track, as the
- *   deck reads its stream, and up to five times every 2 s after a failure, but for a record of the shelf, drawn whole
- *   from its file.
- * - askAgain(tools) asks again in 2 s for the waveform of the track on the deck when it stopped growing short of the
- *   end: call it once the deck plays near the end of what is drawn.
+ *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
+ *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
+ *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
+ *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
+ *   to five times in a row, and then no more while it stays on the deck.
  * - waveOf(ref) gives the waveform kept for ref, or null.
  * - onWave(fn): fn runs after each waveform kept.
  */
@@ -18,7 +17,6 @@
 
 /** The seconds of the track in a column of a waveform. */
 export const STEP_S = 1 / 30;
-const WHOLE_S = 1;
 const AGAIN_MS = 2000;
 const RETRIES = 5;
 const LOUD_SHARE = 0.05;
@@ -39,7 +37,6 @@ let onDeck = "";
 let named = new Set();
 let asked = false;
 let retries = 0;
-let stalled = false;
 let again = 0;
 
 /** @param {string} columns */
@@ -93,20 +90,11 @@ function waveform(send, ref) {
  * @param {string} ref
  */
 function follow(tools, ref) {
-  const had = waveOf(ref)?.count ?? 0;
   waveform(tools.send, ref).then((wave) => {
-    if (ref !== onDeck) return;
-    if (!wave) {
-      if (retries < RETRIES && !ref.startsWith("shelf:")) {
-        retries++;
-        again = setTimeout(follow, AGAIN_MS, tools, ref);
-      }
-      return;
-    }
-    retries = 0;
-    const short = wave.count * STEP_S < (tools.mirror.state.playback?.track?.duration || Infinity) - WHOLE_S;
-    if (wave.count > had && short) again = setTimeout(follow, AGAIN_MS, tools, ref);
-    else stalled = short && !ref.startsWith("shelf:");
+    if (ref !== onDeck || ref.startsWith("shelf:")) return;
+    if (wave) retries = 0;
+    else if (++retries > RETRIES) return;
+    again = setTimeout(follow, AGAIN_MS, tools, ref);
   });
 }
 
@@ -119,8 +107,7 @@ export function ask(tools, ...refs) {
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
     clearTimeout(again);
-    const kept = waves.has(ref);
-    [onDeck, asked, retries, stalled] = [ref, kept, 0, kept && !ref.startsWith("shelf:")];
+    [onDeck, asked, retries] = [ref, ref.startsWith("shelf:") && waves.has(ref), 0];
   }
   if (ref && !asked && !deck?.starting) {
     asked = true;
@@ -130,11 +117,4 @@ export function ask(tools, ...refs) {
   named = new Set(refs.filter(Boolean));
   for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools.send, each);
   for (const each of waves.keys()) if (each !== onDeck && !named.has(each)) waves.delete(each);
-}
-
-/** @param {Tools} tools */
-export function askAgain(tools) {
-  if (!stalled) return;
-  stalled = false;
-  again = setTimeout(follow, AGAIN_MS, tools, onDeck);
 }

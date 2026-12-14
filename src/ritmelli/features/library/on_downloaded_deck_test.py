@@ -2,7 +2,7 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
@@ -20,6 +20,18 @@ def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
         effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+    )
+
+
+def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() -> None:
+    track = Track("mock:two", "Two")
+    deck = PlaybackState(track, "paused", anchor=Anchor(0, 30.0), starting=True)
+    start = State().put(deck)
+    record = Track("shelf:two", "Two", 180.0, "Mock")
+    assert downloaded(start, TWO) == Outcome(
+        start.put(LibraryState(shelf=(RECORD,))),
+        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        events=(DeckAsked(record, 30.0, False, paused=True),),
     )
 
 
