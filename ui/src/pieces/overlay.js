@@ -1,6 +1,6 @@
 import { popBack, pushBack } from "./back.js";
 
-const STEPS = /** @type {const} */ (["flight", "stage", "search"]);
+const STEPS = /** @type {const} */ (["flight", "search", "pane"]);
 export const MODAL = "dialog:modal, #offline:not([hidden])";
 const COVERS = `${MODAL}, :popover-open`;
 const TAKERS = "dialog:modal, :popover-open";
@@ -29,11 +29,12 @@ export function onEscape(step, open, close) {
 }
 
 /**
- * Whether the keys of the page wait: something covers the page, or the key went to a text field.
+ * Whether the keys of the page wait: something covers the page, or the key went to a text field. A pane of the phone
+ * is the page itself, so it covers nothing: Esc takes it first, and the other keys act on it.
  * @param {EventTarget | null} [target]
  */
 export function covered(target = null) {
-  const open = STEPS.some((step) => step !== "flight" && steps.get(step)?.open());
+  const open = STEPS.some((step) => !["flight", "pane"].includes(step) && steps.get(step)?.open());
   return Boolean(document.querySelector(COVERS)) || open || typed(target);
 }
 

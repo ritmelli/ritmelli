@@ -1,5 +1,5 @@
 /* The wall of the house of v0.7.0, in one variable for the layouts that stand on it, as v0.7.0 kept it: the joints of
-   its planks, one every 148 px, its vertical grain and #6C3208. desk.css and phone.css import this sheet. The path of
+   its planks, one every 148 px, its vertical grain and #6C3208. desk.css imports this sheet. The path of
    the grain starts at the root, as the one of --grain in base.css, so a sheet in any folder can read it. */
 :root {
   --vertical-grain: image-set(url(/t/ritmelli/src/layouts/vertical-grain.webp) 2x);

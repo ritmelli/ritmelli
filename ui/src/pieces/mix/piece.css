@@ -154,7 +154,7 @@
 #mix .meter[data-muted]::after { opacity: 1; }
 #mix .meter[data-muted] .name { color: var(--signal); }
 @media (prefers-reduced-motion: reduce) { #mix .meter::after, #mix .pointer, #mix .visor { transition: none; } }
-/* On the phone stage, the three meters share one #FDB238 window in the stepped pixel frame of v0.7.0, with vertical
+/* On the phone, the three meters share one #FDB238 window in the stepped pixel frame of v0.7.0, with vertical
    dividers between them, pixel faces and needles drawn by vu.js and names in Jersey 10 over the dark bottom band. */
 #mix:not(.desk *) .meters {
   gap: 0; border-radius: 4px; overflow: hidden; background: #FDB238;

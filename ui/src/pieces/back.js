@@ -1,6 +1,7 @@
 const LOAD = performance.timeOrigin;
 /** @type {Array<{key: string, close: () => void}>} */
 const stack = [];
+let leaving = 0;
 
 history.replaceState({ load: LOAD }, "");
 addEventListener("popstate", (event) => {
@@ -26,9 +27,18 @@ export function pushBack(key, close) {
   history.pushState({ load: LOAD, depth: stack.length }, "");
 }
 
-/** @param {string} key */
+/**
+ * Takes back the entry of an overlay that closed by itself. The entries taken in one task leave history in one step:
+ * as two steps, the first would land while the stack is already empty, and the listener above would leave the page.
+ * @param {string} key
+ */
 export function popBack(key) {
   if (stack.at(-1)?.key !== key) return;
   stack.pop();
-  history.back();
+  leaving += 1;
+  if (leaving > 1) return;
+  queueMicrotask(() => {
+    history.go(-leaving);
+    leaving = 0;
+  });
 }
