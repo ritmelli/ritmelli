@@ -4,8 +4,8 @@ document.head.append(
 
 /**
  * The on and off switch of a setting, at the size of the system switch, which switch.css draws: its pin slides to the
- * right on a blue rail while aria-checked is "true". The piece sets aria-checked on each draw, sends its command on a
- * click and writes the name the person reads next to it; `label` names the switch for a screen reader.
+ * right while the switch turns blue, as long as aria-checked is "true". The piece sets aria-checked on each draw, sends
+ * its command on a click and writes the name the person reads next to it; `label` names the switch for a screen reader.
  * @param {string} label
  */
 export function switchButton(label) {
