@@ -4,10 +4,9 @@
    under the heading of the live transition. Beside the title of a track it keeps to one line, and the artist moves
    beside its tempo, as the prototype makes room for an alert:
    while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, and in a
-   window under 640 px high, close to the 612 px where the big hero ends the keys of the deck while it is no taller than
-   its cover, all of it is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over
-   its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide
-   as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
+   window under 640 px high, all of it is smaller, and the two lines of the song share one where they fit. The bar is
+   24 px tall over its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of
+   its thumb, as wide as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
 #hero { color: var(--text); }
 #hero .hero-normal { display: flex; align-items: center; gap: 36px; padding: 2px 8px 24px 34px; }
 #hero .hero-cover {
@@ -58,14 +57,13 @@
 #hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero .hero-text:has(> .error:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
 /* The bars of the waveform over the time, --tall high over a margin of --below and apart by their gap at least, as
-   the approved prototype draws them; piece.js draws as many as fit. They take only the room the cover leaves beside
-   the song, its error, its artist and the time, so the hero is no taller with them, and the room stays, empty, while
-   the waveform is on its way. The song, its error and its artist keep a block of their own, .hero-text, where their
-   margins fold together as before. */
+   the approved prototype draws them; piece.js draws as many as fit. Their room keeps its height whatever stands above
+   it, as in the prototype, and stays, empty, while the waveform is on its way. The song, its error and its artist
+   keep a block of their own, .hero-text, where their margins fold together as before. */
 #hero .waves {
   --tall: 40px; --below: 10px;
-  display: flex; flex: 1 1 0; align-items: flex-end; justify-content: space-between; gap: 2px; min-height: 0;
-  max-height: calc(var(--tall) + var(--below));
+  display: flex; flex: none; align-items: flex-end; justify-content: space-between; gap: 2px;
+  height: calc(var(--tall) + var(--below));
 }
 #hero .waves > span {
   flex: 0 0 2px; height: calc((100% - var(--below)) * var(--level)); margin-bottom: var(--below); border-radius: 99px;

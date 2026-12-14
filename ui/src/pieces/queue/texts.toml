@@ -50,6 +50,14 @@ pt = "SYNC pronto"
 en = "Save"
 pt = "Salvar"
 
+["queue.saved"]
+en = "Saved"
+pt = "Salva"
+
+["queue.saved_label"]
+en = "On the shelf: {title}"
+pt = "Na prateleira: {title}"
+
 ["queue.remove_short"]
 en = "Remove"
 pt = "Remover"
@@ -70,13 +78,25 @@ pt = "Não baixado: toca pelo YouTube"
 en = "Similar"
 pt = "Parecidas"
 
+["queue.shuffle"]
+en = "Shuffle"
+pt = "Aleatório"
+
+["queue.first"]
+en = "In the search, use <b>+ Queue</b> to choose what plays next."
+pt = "Na busca, use <b>+ Fila</b> para escolher o que toca a seguir."
+
+["queue.search"]
+en = "Search for music"
+pt = "Buscar música"
+
 ["queue.clear"]
-en = "Clear the queue"
-pt = "Limpar a fila"
+en = "Clear"
+pt = "Limpar"
 
 ["queue.clear_asked"]
-en = "Clear the queue?"
-pt = "Limpar a fila?"
+en = "Clear the tracks you chose? The similar ones stay."
+pt = "Limpar as músicas que você escolheu? As parecidas ficam."
 
 ["queue.cancel"]
 en = "Cancel"
@@ -95,5 +115,5 @@ en = "Playing: {title}"
 pt = "Tocando: {title}"
 
 ["queue.cleared"]
-en = "Queue cleared."
-pt = "Fila limpa."
+en = "Cleared the tracks you chose."
+pt = "As músicas que você escolheu saíram da fila."

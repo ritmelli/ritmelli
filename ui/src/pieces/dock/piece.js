@@ -1,5 +1,6 @@
 import { told } from "../../notice.js";
 import { picture } from "../cover.js";
+import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
@@ -28,7 +29,7 @@ document.head.append(sheet);
  * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover, or Ready to
  * play with nothing on the deck, whose click opens the queue; at the right Similar, which turns autoplay on and off,
  * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
- * queue, or with an empty shelf opens the search.
+ * queue, or with an empty shelf opens the search. Space does on the whole page what play does, and Esc stops the deck.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -44,6 +45,7 @@ export function mount(root, { send, mirror, t }) {
     if (mirror.state.library?.shelf.length) return null;
     return { title: t("dock.search"), run: () => document.dispatchEvent(new Event("ritmelli:open-search")) };
   });
+  pageKeys({ send, mirror, t }, buttons.toggle);
 
   /**
    * @param {HTMLElement} line

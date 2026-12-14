@@ -1,9 +1,10 @@
 /* The queue as the approved prototype of the glass desk lists it: its name and count with the switch of the similar
-   tracks, then Up next in larger rows, with Clear in its title, then the similar entries after it under a line and a
-   title of their own. Where a pointer can hover, Save, Remove and the handle of an entry show while the pointer is over
-   it or the focus is in it, in place of SYNC ready; on a touch screen they always show, with no name under them, and
-   Remove draws the × of the phone in place of its trash can. Save keeps the size of the largest of its looks, so no
-   look moves the row. A dragged entry is opaque, so the rows it passes do not show through it. */
+   tracks, then Up next in larger rows, with Shuffle, lit while it is on, and Clear in its title, then the similar
+   entries after it under a line and a title of their own. Where a pointer can hover, Save, Remove and the handle of an
+   entry show while the pointer is over it or the focus is in it, in place of SYNC ready; on a touch screen they always
+   show, with no name under them, and Remove draws the × of the phone in place of its trash can. Save keeps the size of
+   the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged entry is
+   opaque, so the rows it passes do not show through it. */
 #queue { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--text); }
 #queue header { display: flex; align-items: center; gap: 8px; padding-inline: 11px; }
 #queue h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
@@ -22,6 +23,12 @@
   font-size: 13px; font-weight: 400; color: #FFF;
   background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%)); box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
+#queue .shuffle {
+  display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+#queue .shuffle svg { width: 17px; height: 17px; }
+#queue .shuffle[aria-pressed="true"] { color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%); }
 #queue li[data-qid] {
   display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: center; column-gap: 4px;
   padding: 7px 10px; border-radius: 16px; cursor: pointer; transition: background 150ms ease;
@@ -52,37 +59,50 @@
   display: grid; place-content: center; place-items: center; gap: 2px; min-width: 44px; height: 44px; padding: 0 4px;
   border: 0; border-radius: 8px; background: none; font-size: 10px;
 }
-#queue .get { display: grid; justify-items: center; gap: 2px; }
+#queue :is(.get, .kept) { display: grid; justify-items: center; gap: 2px; }
+#queue .save[aria-disabled="true"] { cursor: default; }
 #queue :is(.remove, .handle, .save:not(.saved, .retry)) { color: color-mix(in srgb, var(--text) 90%, transparent); }
 #queue :is(.save, .remove) svg { width: 16px; height: 16px; }
 #queue :is(.remove, .handle) svg:last-of-type { width: 20px; height: 20px; }
 #queue .handle { cursor: grab; touch-action: none; }
-.desk #queue :is(header, ol, .play, .off, .empty) { text-shadow: 0 1px 4px rgb(0 0 0 / 26.7%); }
+.desk #queue :is(header, ol, .play, .off, .empty, .first) { text-shadow: 0 1px 4px rgb(0 0 0 / 26.7%); }
 @media (hover: hover) {
   #queue li:not(:hover, :focus-within) > :is(.save, .remove, .handle), #queue li:is(:hover, :focus-within) > .sync,
   #queue .remove svg:last-of-type { display: none; }
   #queue li[data-qid]:hover { background: rgb(255 255 255 / 10%); }
   #queue .clear:hover { background: rgb(255 255 255 / 19.6%); }
-  #queue :is(.save, .remove, .handle):hover { background: rgb(255 255 255 / 12%); }
+  #queue :is(.save:not([aria-disabled="true"]), .remove, .handle, .shuffle):hover { background: rgb(255 255 255 / 12%); }
+  #queue .first button:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 38%); }
   #queue :is(.remove, .handle, .save:not(.saved, .retry)):hover { color: #FFF; }
 }
 #queue li[data-qid].dragged { z-index: 2; background: linear-gradient(rgb(255 255 255 / 10%) 0 0) var(--glass-opaque); }
 @media (hover: none) { #queue :is(.name, .remove svg:first-of-type) { display: none; } }
 #queue .play:is(:active, .down) .cover { filter: brightness(.6); }
-#queue .save:is(:active, .down) { background: rgb(255 255 255 / 18%); }
+#queue .save:not([aria-disabled="true"]):is(:active, .down) { background: rgb(255 255 255 / 18%); }
 #queue :is(.off, .empty) { padding-inline: 11px; font-size: 12px; color: var(--text-muted); }
+/* The first open of the desk: how to choose what plays next, and the key that opens the search, as the approved
+   prototype draws them. */
+#queue .first { padding: 7px 10px 12px; text-align: center; }
+#queue .first p { font-size: 15px; color: rgb(232 240 255 / 81%); text-wrap: balance; }
+#queue .first b { font-weight: 600; color: #FFF; white-space: nowrap; }
+#queue .first button {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; margin-top: 16px; padding: 0 18px;
+  border: 1px solid rgb(255 255 255 / 28%); border-top-color: rgb(255 255 255 / 40%); border-radius: 999px;
+  background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 5%)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 26%);
+  color: #FFF; font-size: 14px; line-height: normal;
+}
+#queue .first svg { width: 16px; height: 16px; }
+/* On the desk the queue is no taller than the layout lets it, and its list scrolls under its header, as in the
+   approved prototype, with room for the focus ring of what it holds. */
+.desk #queue { display: flex; flex-direction: column; }
+.desk #queue > ol { min-height: 0; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 /* In the compact window, the rows after Up next, the line over them and the room under the name take less height. */
 @media (max-width: 999.98px) {
   .desk #queue { gap: 9px; }
   .desk #queue li[data-qid]:not(.up-next) { padding-block: 4px; }
   .desk #queue li[data-qid] + .section { margin-top: 10px; padding-top: 10px; }
 }
-#queue dialog {
-  border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case); padding: 18px;
-  background: var(--case-background); box-shadow: var(--case-shadow); color: var(--ink);
-}
-#queue dialog::backdrop { background: color-mix(in srgb, var(--vinyl) 60%, transparent); }
-#queue form { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; }
-#queue form p { flex-basis: 100%; font-weight: 600; }
-#queue form button { padding: 8px 14px; }
-#queue form [value=yes] { background: var(--wine); color: var(--ivory); }
+/* The question of Clear is a compact dialog of floating glass, with the keys of a glass dialog. */
+#queue dialog { width: min(360px, 100vw - 32px); }
+#queue form { display: flex; flex-wrap: wrap; justify-content: end; gap: 18px 10px; }
+#queue form p { flex-basis: 100%; font-size: 16px; font-weight: 500; color: #FFF; }

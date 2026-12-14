@@ -1,4 +1,3 @@
-import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as dock } from "../pieces/dock/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
@@ -22,7 +21,6 @@ import { mount as windowControls } from "../pieces/window/piece.js";
 
 const CAPSULE = ["devices", "pairing"];
 const TOP = ["search", ...CAPSULE, "shutdown"];
-const HERO = ["hero", "deck"];
 const PANEL = ["mix", "mute", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
@@ -73,22 +71,22 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck, the place of the tabs and
- * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
- * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
- * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
- * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
- * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
- * first two, and the notice rises above the dock and the open queue. The top holds the name Ritmelli, the search pill,
- * and the capsule of the devices and the phone, a glass fixed to the window whose two keys show their icon with the
- * sheen and keep their name for a screen reader, with Shut down beside it. The height of the top goes to --window-top
- * on the root of the page, the height of the drag region of the window, and the column marks when it has scrolled more
- * than FADE_AFTER px, for the fade under the top. The window controls come last, after the overlays.
+ * The desk in two columns under its top: the left one holds the hero, the place of the tabs and the shelf, with the
+ * dock over its bottom, whose queue button opens the queue as a popover of floating glass, which the search shuts as it
+ * opens, and the side panel holds the mixer, Mute voice and the effects, on a glass fixed to the window that stays
+ * while the panel scrolls. Below 1000 px the desk is one column, with no glass, and the pieces of the side panel move
+ * to the place of the tabs, keeping their focus and an open dialog. The heights of the dock and of the open queue go to
+ * --dock-height and --queue-height, the last also as the queue opens: the notice rises above the dock and the open
+ * queue. The top holds the name Ritmelli, the search pill, and the capsule of the devices and the phone, a glass fixed
+ * to the window whose two keys show their icon with the sheen and keep their name for a screen reader, with Shut down
+ * beside it. The height of the top goes to --window-top on the root of the page, the height of the drag region of the
+ * window, and the column marks when it has scrolled more than FADE_AFTER px, for the fade under the top. The window
+ * controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, ...HERO, "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
+  const ids = [...TOP, "hero", "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -99,7 +97,7 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
-  const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
+  const column = area("column", area("hero-place", places.hero), tabs, places.shelf);
   const bottom = area("dock-place", ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
   const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
@@ -109,14 +107,13 @@ export function mount(root, tools) {
   refract(capsule, "anchored");
   new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
-  deck(places.deck, tools);
   devices(places.devices, tools);
   dock(places.dock, tools);
   effects(places.effects, tools);
   hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
-  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock, queue: places.queue })) {
+  for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
     new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
@@ -125,6 +122,9 @@ export function mount(root, tools) {
   pairing(places.pairing, tools);
   queue(places.queue, tools);
   places.queue.popover = "auto";
+  places.queue.className = "glass-floating";
+  refract(places.queue, "floating");
+  document.addEventListener("ritmelli:open-search", () => places.queue.hidePopover());
   const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
   opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;
   const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
