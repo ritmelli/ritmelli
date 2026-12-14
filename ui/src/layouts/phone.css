@@ -7,6 +7,14 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 [data-pane="player"] #mini_header { display: none; }
+/* The hero morph, the view transition phone.js starts when a pane opens or closes. The cover of the player and the one
+   of the mini header share the name hero-cover, and only one of them shows at a time, so the browser moves and scales
+   one into the other on the spring of the glass, as the approved design slides its pill, while the rest of the page
+   crosses over in the short fade of the approved design. A tap during the morph goes through its pictures to the page
+   under them, so a button of the row, which stays in its place, still takes it. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 180ms; }
+::view-transition-group(hero-cover) { animation-duration: 220ms; animation-timing-function: var(--spring); }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
 #pane-player > .brand { margin: 4px 10px 10px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }

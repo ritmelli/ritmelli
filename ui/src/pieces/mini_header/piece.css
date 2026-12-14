@@ -1,7 +1,8 @@
 /* The mini header, as the approved prototype draws it on top of the panes of the phone: the cover with round
    corners, the song over the artist and the tempo, play or pause at the right, and under them a thin white bar of how
    far the track played. Its open button lies under all of it but play or pause, so a tap anywhere else opens the
-   player, and its focus ring stays inside, at the top of the page. */
+   player, and its focus ring stays inside, at the top of the page. The cover shares its name with the one of the
+   player, for the morph from one to the other when a pane of the phone opens or closes. */
 #mini_header {
   position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) 44px; column-gap: 12px;
   align-items: center; padding: 14px 20px 8px 24px; color: var(--text);
@@ -13,6 +14,7 @@
 #mini_header .cover {
   display: grid; place-items: center; height: 100%; overflow: hidden; border-radius: 10px;
   font-size: 1.25rem; font-weight: 700; box-shadow: 0 3px 10px rgb(0 0 0 / 20%), 0 0 0 .5px rgb(255 255 255 / 15%);
+  view-transition-name: hero-cover;
 }
 #mini_header .cover img { width: 100%; height: 100%; object-fit: cover; }
 #mini_header .title {
