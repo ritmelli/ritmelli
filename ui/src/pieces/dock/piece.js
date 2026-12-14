@@ -105,7 +105,6 @@ export function mount(root, { send, mirror, t }) {
     for (const { isIntersecting, boundingClientRect } of seen) heroGone = !isIntersecting && boundingClientRect.height > 0;
     draw();
   });
-  sight.observe(hero);
   new ResizeObserver(() => {
     sight.unobserve(hero);
     sight.observe(hero);
