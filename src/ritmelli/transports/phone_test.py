@@ -125,7 +125,7 @@ class Waits:
         return [seconds for seconds, _, _ in self.held]
 
 
-def test_a_phone_is_online_from_its_first_stream_until_none_comes_back_for_3_s(
+def test_a_phone_is_online_from_its_first_stream_until_none_comes_back_in_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     registry = Registry({}, (PairingState,), {})
@@ -152,9 +152,12 @@ def test_a_phone_is_online_from_its_first_stream_until_none_comes_back_for_3_s(
             await ends(first)
             await ends(second)
             await ends(await tabs.get(url, headers=keyed("one")))
-            ran = waits.run_out()
+            asked = waits.run_out()
             async with tabs.get(url, headers=keyed("one")):
-                return [ran, [each for each in posted if isinstance(each, PhoneOnline)]]
+                return [
+                    asked,
+                    [each for each in posted if isinstance(each, PhoneOnline)],
+                ]
 
     up, down = PhoneOnline("p1", True), PhoneOnline("p1", False)
     given = (keeper, contract(registry))
