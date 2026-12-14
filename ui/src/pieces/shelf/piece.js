@@ -325,6 +325,7 @@ export function mount(root, { send, mirror, t }) {
       soundCount.textContent = counted(sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
       recordCount.textContent = counted(shelf.length, "shelf.record_count_one", "shelf.record_count");
       unreadFiles.replaceChildren(...files.map(warning));
+      unread.title = [...unreadFiles.children].map((each) => each.textContent).join("\n");
       unread.hidden = !files.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;

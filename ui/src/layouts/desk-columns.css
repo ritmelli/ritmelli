@@ -44,29 +44,15 @@
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > .column { padding: 8px 8px 24px; scroll-padding-block: 8px; }
-/* While the hero shows a track, the warning of the shelf lies over it, level with the top of its cover and at the left
-   of its text, as the approved prototype lays its alert over its hero: past the 8 px of the column and the padding, the
-   cover and the gap of the hero, 2, 34, 268 and 36 px, or 6, 24, 152 and 23 px small, no wider than at the top of the
-   column nor than the hero. Over the small hero its letter and its padding are smaller, as the text of that hero is. It
-   then takes no room from the lid. The hero keeps its height: its text sits at the foot of the cover, under the height
-   of the warning that layouts/desk.js writes in --unread-height and 12 px, with the artist beside the tempo, and the
-   big hero writes its title and its subtitle smaller, as the prototype does. */
+/* While the hero shows a track, the warning of the shelf lies over it, as the approved prototype lays its alert over
+   its hero: past the padding of the column, level with the top of the cover and at the left of the text, which the
+   hero gives in --hero-cover-top and --hero-text-left, and no wider than at the top of the column nor than the hero.
+   There it takes no room from the lid. layouts/desk.js marks the hero and the warning while it lies there, and their
+   pieces keep the warning inside the room the hero leaves above its text, so the hero keeps its height. */
 .desk > .column { position: relative; }
 .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread {
-  position: absolute; top: 10px; left: 346px; right: 8px; margin: 0;
-}
-.desk > .column:has(> #shelf-unread:not([hidden])) .hero-normal { align-items: flex-end; }
-.desk > .column:has(> #shelf-unread:not([hidden])) .hero-info { padding-top: calc(var(--unread-height) + 12px); }
-.desk > .column:has(> #shelf-unread:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; }
-@media (min-width: 1000px) and (min-height: 640px) {
-  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-title { font-size: 42px; }
-  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-subtitle { font-size: 24px; }
-  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-artist-row { margin: 7px 0 13px; gap: 13px; }
-}
-@media (max-width: 999.98px), (max-height: 639.98px) {
-  .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread {
-    top: 14px; left: 207px; padding: 8px 12px; font-size: 12.5px; line-height: 15px;
-  }
+  position: absolute; top: calc(8px + var(--hero-cover-top)); left: calc(8px + var(--hero-text-left)); right: 8px;
+  margin: 0;
 }
 .desk #next_deck { display: none; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the

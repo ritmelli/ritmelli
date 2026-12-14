@@ -75,7 +75,8 @@ function lockSearch(place, panel, under) {
  * panel holds the mixer, Mute voice, the effects and the queue, on a glass fixed to the window that stays while the
  * panel scrolls. While that warning shows at the top of the column, the lid of the deck gives up the height of the
  * warning and the gap under it, as it does for the error of the deck; while the hero shows a track, the warning lies
- * over the hero, which makes room for it, and the lid gives up nothing. Below 1000 px the desk is one column, with no
+ * over the hero and the lid gives up nothing, and the warning takes data-over-hero and the hero data-alert, so that the
+ * warning keeps to the fixed room the hero leaves above its text. Below 1000 px the desk is one column, with no
  * glass, and the pieces of the side panel move to the place of the tabs, keeping their focus and an open dialog. The
  * height of the hero goes to --hero-height, which the lid of the deck leaves. The window controls come last, after the
  * overlays.
@@ -118,9 +119,10 @@ export function mount(root, tools) {
   column.prepend(unread);
   const room = new ResizeObserver(() => {
     const height = unread.offsetHeight;
-    const above = height && getComputedStyle(unread).position !== "absolute";
-    desk.style.setProperty("--unread-height", `${height}px`);
-    desk.style.setProperty("--unread-room", `${above ? height + parseFloat(getComputedStyle(column).rowGap) : 0}px`);
+    const over = getComputedStyle(unread).position === "absolute";
+    unread.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && height > 0);
+    desk.style.setProperty("--unread-room", `${height && !over ? height + parseFloat(getComputedStyle(column).rowGap) : 0}px`);
   });
   room.observe(unread);
   room.observe(places.hero);

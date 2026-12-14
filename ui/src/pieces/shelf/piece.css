@@ -17,6 +17,15 @@
 #shelf-unread > svg { flex: none; width: 25px; height: 25px; color: var(--signal); }
 #shelf-unread .files { display: grid; gap: 6px; }
 @media (max-width: 999.98px) { #shelf-unread { max-width: 522px; } }
+/* Over the hero, where the desk layout marks it, the warning is two lines high at most, which with its padding and its
+   edge fill the room the hero leaves above its text, less the gap to that text: its files follow one another and the
+   text cuts with an ellipsis where the lines end, whole in its title and for a screen reader. Over the small hero its
+   letter and its padding are smaller, as the text of that hero is. */
+#shelf-unread[data-over-hero] { padding-block: 9px; }
+#shelf-unread[data-over-hero] .files { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-width: 999.98px), (max-height: 639.98px) {
+  #shelf-unread[data-over-hero] { padding: 7px 12px; font-size: 12.5px; line-height: 15px; }
+}
 #shelf > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
 #shelf > h2 .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
 #shelf > h2 .count::before { content: "· "; }
