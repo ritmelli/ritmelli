@@ -10,7 +10,7 @@
    or closes. */
 #player { display: flex; flex-direction: column; color: var(--text); }
 #player > * { margin-inline: 16px; }
-#player .art { flex: 0 1 244px; margin-block: 2px 16px; container-type: size; }
+#player .art { flex: 0 1 244px; min-height: 49px; margin-block: 2px 16px; container-type: size; }
 #player .cover {
   position: relative; display: block; width: min(100cqw, 100cqh); aspect-ratio: 1; margin-inline: auto;
   overflow: hidden; border-radius: 21px; container-type: inline-size;
@@ -80,6 +80,40 @@
 }
 #player .continue svg { flex: none; width: 14px; height: 14px; }
 #player .continue span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* While two tracks cross: the pill that says how, the two covers side by side, the one going out smaller and dimmed,
+   and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
+   cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
+   so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
+   the visor, and the names never. The cover of the player keeps a small square, so on a phone turned sideways its
+   room, with the song, the artist and the time, still holds the block with names of two lines; there, names that need
+   more lines than the room keeps grow it, move the transport down by what they lack, and the column scrolls. */
+#player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
+#player:not([data-crossing]) > .crossing { display: none; }
+#player .crossing {
+  display: flex; flex-direction: column; flex-shrink: 0; min-height: var(--room, 0px);
+  margin-bottom: calc(-1 * var(--room, 0px)); padding-bottom: 15px; text-align: center;
+}
+#player .status {
+  margin: 0 auto 15px; padding: 6px 14px; border-radius: 24px;
+  background: linear-gradient(150deg, #E8F5FF22, #D0DFFF0C); box-shadow: inset 0 1px 1px #FFF4, inset 0 -1px 1px #FFF2;
+  font-size: 12.5px; line-height: 17px; color: #E4ECFF;
+}
+#player .status b { font-weight: 600; letter-spacing: .04em; color: #FFF; }
+#player :is(.covers, .names) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#player .covers { flex: 1 1 0; max-height: 150px; }
+#player .covers > div { display: flex; align-items: flex-end; container-type: size; }
+/* The two covers of the crossing take no name for the morph of a phone pane: a browser aborts the morph when two
+   elements share a name, so hero-cover stays on the cover of the player alone, unseen under them. */
+#player .covers .cover {
+  border-radius: 17px; box-shadow: 0 9px 22px #0106174D, 0 0 0 .6px #FFFFFF33; view-transition-name: none;
+}
+#player .covers .a { opacity: .79; }
+#player .covers .a .cover { width: calc(min(100cqw, 100cqh) * 136 / 150); }
+#player .names { margin-top: 8px; }
+#player .names :is(.title, .artist) { display: block; }
+#player .names .title { font-size: 17px; letter-spacing: -.025em; line-height: 22px; }
+#player .names .a .title { font-size: 14px; color: #E3EDFF; }
+#player .artist { font-size: 13px; line-height: 18px; color: #E2EDFFD1; }
 #player .buttons { display: flex; justify-content: center; align-items: center; gap: 37px; margin-bottom: 8px; }
 #player .buttons button {
   display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%;

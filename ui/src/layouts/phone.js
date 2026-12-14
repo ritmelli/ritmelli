@@ -14,6 +14,7 @@ import { mount as queue } from "../pieces/queue/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
+import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -21,7 +22,7 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 const PANES = {
   player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
 };
-const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline"];
+const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -45,7 +46,8 @@ await new Promise((done) => {
  * for reduced motion. The back button changes it at once, as a browser may already move the page on its own back, as
  * Safari does on a swipe. The dial of the voice effect on the receiver opens Effects at once too, before the receiver
  * scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of the player
- * opens Queue, which shows what it tells.
+ * opens Queue, which shows what it tells. The visor of the transition sits in the player, under the two covers it
+ * shows while two tracks cross.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -89,6 +91,8 @@ export function mount(root, tools) {
   queue(places.queue, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
+  /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);
+  visor(places.visor, tools);
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");
