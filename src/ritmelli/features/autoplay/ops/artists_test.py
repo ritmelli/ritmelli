@@ -7,14 +7,14 @@ SEPARATED = (
 )
 READ = (
     ("Song", SEPARATED, None, "aa bb cc dd ee ff gg hh ii jj kk ll mm nn"),
-    ("Oo - Song (feat. Pp) Live", "Zoé 21 - Topic", None, "zoe21 oo pp"),
-    ("Qq \u2013 Song [ft. Rr] HD", "LabelVEVO", "video", "label qq rr"),
-    ("Ss \u2014 Song featuring Tt (Official Video) HD", None, None, "ss tt"),
+    ("Oo -Mm- Nn - Song (feat. Pp) Live", "Zoé 21 - Topic", None, "zoe21 oommnn pp"),
+    ("Qq \u2013 Song [ft. Rr] HD", "VevoLabelVEVO", "video", "vevolabel qq rr"),
+    ("Ss- Topic \u2014 Song featuring Tt (Video) feat.Uu", None, None, "sstopic tt"),
     (
-        "Uu \u2012 Song - Remix feat. Vv X [Official Video] HD",
+        "Uu \u2012 Song - Remix feat. Vv - Topic X [Official Video] HD",
         "Ww - Topic ",
         "song",
-        "ww uu vvx",
+        "ww uu vvtopicx",
     ),
     ("Ww - Song ft. Xx (featuring Yy) [with Zz]", "Lyrics", "upload", "ww xx yy zz"),
 )

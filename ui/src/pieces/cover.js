@@ -142,8 +142,8 @@ function shown(img, picture) {
 }
 
 /**
- * The cover of a record in the case is as wide as the record, where the 320 px picture of the queue blurs: it takes the
- * biggest picture YouTube has, loaded once a video, with CORS so its bands can be measured and cut.
+ * A big cover, the hero's or one as wide as a record in the case, where the small picture YouTube gives a track blurs:
+ * it takes the biggest picture YouTube has, loaded once a video, with CORS so its bands can be measured and cut.
  * @param {HTMLImageElement} img
  */
 export function whole(img) {

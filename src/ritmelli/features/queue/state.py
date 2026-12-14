@@ -44,6 +44,7 @@ class DeckAsked(Event, feature="queue"):
     track: Track
     start: float
     repeat: bool
+    paused: bool = False
 
 
 @dataclass(frozen=True)
