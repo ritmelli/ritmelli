@@ -333,6 +333,9 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
+The command and the output go out with no folder of the machine that ran them: a `cd <folder> &&` or `cd <folder>;`
+at the start of the command goes, a path in the clone reads from its root, and the temp folder and the home folder
+read `<tmp>` and `~`.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.
@@ -375,6 +378,7 @@ would ensure labels finding, promote, rule-missed
 would create issue finding: commented-out-code
 ```
 
+Then it prints the occurrence as the issue would hold it, with the command and the output of ruff.
 Without `--dry-run`, it creates the issue, say #41. The author of #31 runs the command again and removes the line.
 
 **3. The second occurrence, in another PR.** The review of #34 finds the same problem:

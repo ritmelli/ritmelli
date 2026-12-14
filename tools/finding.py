@@ -4,10 +4,12 @@ A second PR adds the label promote, unless the issue is archived.
 """
 
 import argparse
+import ctypes
 import json
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -37,8 +39,11 @@ OCCURRENCE = re.compile(
 )
 LIMIT = 4000
 GH_TIMEOUT = 60.0
-REVIEW = Path(__file__).parents[1] / "REVIEW.md"
+ROOT = Path(__file__).parents[1]
+REVIEW = ROOT / "REVIEW.md"
 ITEM = re.compile(rf"^- `({NAME})`:", re.MULTILINE)
+CHANGE_OF_FOLDER = re.compile(r'^cd +(?:"[^"]*"|\S+) *(?:&&|;) *')
+SEPARATORS = r"[\\/]+"
 
 Step = tuple[str, list[str]]
 
@@ -75,7 +80,51 @@ def read_output(path: str) -> str:
         raise argparse.ArgumentTypeError(str(error)) from error
     if not text.strip():
         raise argparse.ArgumentTypeError(f"{path} is empty")
-    return text[:LIMIT]
+    return text
+
+
+def short(folder: str) -> str:
+    """The 8.3 form Windows gives the folder, which some tools print. The buffer starts
+    as the folder, with no room to spare: where the 8.3 form is longer, as for a short
+    name with a space, Windows writes nothing in it and the folder stays."""
+    buffer = ctypes.create_unicode_buffer(folder)
+    kernel = ctypes.WinDLL("kernel32")
+    shorten = ctypes.WINFUNCTYPE(
+        ctypes.c_uint32, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32
+    )(("GetShortPathNameW", kernel))
+    shorten(folder, buffer, len(buffer))
+    return buffer.value
+
+
+def machine_folders() -> dict[str, str]:
+    """The folders of this machine, each with the text a note shows in its place. The
+    clone shows as nothing, so a path inside it reads from the root of the clone. On
+    Windows, each folder also comes in its 8.3 form."""
+    folders = {
+        f"{ROOT}/": "",
+        str(ROOT): "",
+        tempfile.gettempdir(): "<tmp>",
+        str(Path.home()): "~",
+    }
+    if sys.platform == "win32":
+        folders |= {short(folder): shown for folder, shown in folders.items()}
+    return folders
+
+
+def cleaned(command: str, output: str) -> str:
+    """The command and its output as a note shows them. A change of folder at the
+    start of the command goes, since the command runs from the root of the clone.
+    Then each folder of machine_folders, the longest first, shows as its text, with
+    either separator, a doubled one too, and in any case. The output is cut to LIMIT
+    only after that, so the cut leaves no part of a folder."""
+    texts = [CHANGE_OF_FOLDER.sub("", command), output]
+    folders = machine_folders()
+    for folder in sorted(folders, key=len, reverse=True):
+        found = SEPARATORS.join(map(re.escape, re.split(SEPARATORS, folder)))
+        texts = [
+            re.sub(found, folders[folder], text, flags=re.IGNORECASE) for text in texts
+        ]
+    return f"$ {texts[0]}\n{texts[1][:LIMIT].rstrip()}"
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -111,7 +160,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def note(args: argparse.Namespace) -> str:
-    text = f"$ {args.ran}\n{args.output.rstrip()}"
+    text = cleaned(args.ran, args.output)
     fence = "`" * max([3, *(len(run) + 1 for run in re.findall("`+", text))])
     machine = f"pr={args.pr} file={args.file} line={args.line} kind={args.kind}"
     found = f"#{args.pr}"
@@ -221,11 +270,12 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
     if args.action == "list":
         print(*table(gh), sep="\n")
         return 0
-    steps = plan(args.name, args.pr, note(args), find(gh, args.name))
+    occurrence = note(args)
+    steps = plan(args.name, args.pr, occurrence, find(gh, args.name))
     if args.dry_run:
-        print(f"would ensure labels {', '.join(LABELS)}")
-        for text, _ in steps:
-            print(f"would {text}")
+        would = [f"would ensure labels {', '.join(LABELS)}"]
+        would += [f"would {text}" for text, _ in steps]
+        sys.stdout.buffer.write("\n".join([*would, occurrence]).encode())
         return 0
     for label, (color, about) in LABELS.items():
         gh("label", "create", label, "--force", "-c", color, "-d", about)

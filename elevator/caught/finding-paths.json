@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/finding_paths_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-14T05:42:46+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "03b0e5d560e595ffd5d9bf6a174a58b0b20983a7c38662100425af427391a544"
+}
