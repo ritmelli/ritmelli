@@ -14,6 +14,7 @@ from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 def test_a_browser_control_with_no_webview2_start_keeps_the_title_bar_and_tells_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    (tmp_path / "janela.json").write_bytes(b'{"maximizada": false}')
     events: list[Event] = []
 
     def life(window: Window) -> None:
@@ -30,14 +31,21 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "janela.json").write_bytes(b'{"maximizada": false}')
-    reading, restored = threading.Event(), threading.Event()
+    reading, restoring = threading.Event(), threading.Event()
     real = Window.is_zoomed
+
+    class Telling(threading.Semaphore):
+        def __enter__(self, *_: object, **__: object) -> bool:
+            if self.acquire(blocking=False):
+                return True
+            restoring.set()
+            return self.acquire()
 
     def held(window: Window, hwnd: ctypes.c_void_p) -> int:
         zoomed = real(window, hwnd)
         if zoomed and not reading.is_set():
             reading.set()
-            restored.wait(0.5)
+            restoring.wait(1)
         return zoomed
 
     def life(window: Window) -> None:
@@ -49,10 +57,11 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
         assert reading.wait(1)
         window.zoomed = False
         window.events.restored.set()
-        restored.set()
+        restoring.set()
         maximizing.join(1)
 
     monkeypatch.setattr(Window, "is_zoomed", held)
+    monkeypatch.setattr(run, "Lock", Telling)
     assert since_start(lived(monkeypatch, tmp_path, life)) == [
         ("title bar off", HWND),
         WindowShown(True, False),

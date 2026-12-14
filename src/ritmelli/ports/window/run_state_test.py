@@ -58,7 +58,6 @@ def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
         window.webview2_started()
         settings = window.native.browser.webview.CoreWebView2.Settings
         assert settings.IsNonClientRegionSupportEnabled is True
-        window.events.shown.set()
         window.events.maximized.set()
         window.zoomed = False
         window.events.restored.set()

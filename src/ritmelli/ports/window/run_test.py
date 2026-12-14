@@ -84,6 +84,17 @@ class Waiting(threading.Event):
         return super().wait(timeout)
 
 
+class Placement(ctypes.Structure):
+    _fields_ = [
+        ("length", wintypes.UINT),
+        ("flags", wintypes.UINT),
+        ("showCmd", wintypes.UINT),
+        ("ptMinPosition", wintypes.POINT),
+        ("ptMaxPosition", wintypes.POINT),
+        ("rcNormalPosition", wintypes.RECT),
+    ]
+
+
 class Window:
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
@@ -116,8 +127,8 @@ class Window:
         return int(hwnd.value == HWND and self.zoomed)
 
     def placement(self, hwnd: ctypes.c_void_p, placement: Any) -> int:
-        read = placement.contents
-        if hwnd.value == HWND and read.length == ctypes.sizeof(read):
+        read = Placement.from_address(ctypes.addressof(placement.contents))
+        if hwnd.value == HWND and read.length == ctypes.sizeof(Placement):
             read.flags = self.placement_flags
         return 1
 
