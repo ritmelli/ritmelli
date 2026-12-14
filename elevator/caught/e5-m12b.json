@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-14T09:37:18+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/both_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T09:37:18+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-14T09:37:18+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "a759a58c539ef179e440f841adf005677d0f5b4444e540924de2373245d1033c"
+}

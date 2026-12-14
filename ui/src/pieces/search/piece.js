@@ -8,7 +8,8 @@ import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
+import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { splitTitle } from "../title.js";
 
 /** @import { Message } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -44,7 +45,12 @@ ${icon("search")}</button><button class="clear" type="button">
 <svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <button class="esc" type="button">Esc</button></form><div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
-<div class="roll"><ul></ul><p class="more" aria-live="polite"></p></div></div></div>`;
+<div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
+<div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
+const SHELF_HITS = 5;
+
+/** @param {string} text */
+const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** @param {number} seconds */
 function clock(seconds) {
@@ -92,7 +98,14 @@ export function mount(root, { send, mirror, t }) {
   const input = /** @type {HTMLInputElement} */ (pick("input"));
   const [found, heading, status, error, list, tail] = [".found", "h2", ".status", ".error", "ul", ".more"].map(pick);
   const [roll, back, pill, overlay, form] = [".roll", ".back", ".pill", ".overlay", "form"].map(pick);
+  const [youtube, shelf, shelfList] = [".roll > .group", ".shelf", ".shelf ul"].map(pick);
   const lit = Boolean(root.closest(".desk"));
+  const worded = (/** @type {string} */ part, /** @type {"download" | "check"} */ drawing, /** @type {string} */ key) =>
+    `<span class="${part}">${icon(drawing)}${made("span", "", t(key)).outerHTML}</span>`;
+  const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
+  const looks = lit
+    ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + gauge
+    : "";
   const watcher = new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
@@ -106,6 +119,7 @@ export function mount(root, { send, mirror, t }) {
   let timer = 0;
   let opened = false;
   let pressed = false;
+  let shelfDrawn = "[]";
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
@@ -233,9 +247,15 @@ export function mount(root, { send, mirror, t }) {
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
-    const empty = failed || hits.length ? "" : t("search.no_results");
+    youtube.hidden = !lit || !hits.length;
+    drawShelf();
+    const none = !busy && !failed && !hits.length && !shelfList.childElementCount;
+    status.classList.toggle("none", lit && none);
     if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
-    else status.textContent = link ? t("search.link_hint") : empty;
+    else if (lit && none) {
+      status.innerHTML = icon("search");
+      status.append(made("strong", "", t("search.no_match")), made("small", "", t("search.no_match_hint")));
+    } else status.textContent = link ? t("search.link_hint") : none ? t("search.no_results") : "";
     showError(failed);
     const over = end && hits.length ? t("search.end") : "";
     if (more) tail.replaceChildren(made("span", "lamp"), t("search.loading_more"));
@@ -250,17 +270,46 @@ export function mount(root, { send, mirror, t }) {
     mark();
   }
 
+  /**
+   * The first records of the shelf whose title, channel or album holds the text, in a group under the YouTube rows on
+   * the desk, each by its song and its artist, as the shelf names it. Tells whether they changed; a focus on a row that
+   * leaves goes to the field.
+   */
+  function drawShelf() {
+    const asked = lit && looked && !looked.link ? folded(looked.text) : "";
+    const named = (/** @type {string | null} */ name) => Boolean(name && folded(name).includes(asked));
+    const records = (mirror.state.library?.shelf ?? [])
+      .filter((each) => asked && [each.title, each.channel, each.album_title, each.album_artist].some(named))
+      .slice(0, SHELF_HITS);
+    const shown = JSON.stringify(records.map((each) =>
+      [each.id, each.title, each.channel, each.album_title, each.album_artist, each.thumb, each.duration]));
+    if (shown === shelfDrawn) return false;
+    shelfDrawn = shown;
+    const held = shelfList.contains(document.activeElement);
+    shelf.hidden = !records.length;
+    shelfList.replaceChildren(...records.map((each) => {
+      const { song, artist } = splitTitle(each, t("shelf.untitled"));
+      const { id, title, duration, thumb } = each;
+      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title);
+    }));
+    if (held) input.focus();
+    return true;
+  }
+
   function mark() {
     const deck = mirror.state.playback;
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
-      paintSave(save, mirror.state, t);
+      paintSave(save, mirror.state, t, looks);
       const { video = "", title = "" } = save.dataset;
+      const { look, percent } = saveLook(mirror.state, video);
+      const figure = save.querySelector(".percent");
+      if (figure) figure.textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
       const status =
         deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
-      const failed = saveLook(mirror.state, video).look === "retry";
+      const failed = look === "retry";
       li.toggleAttribute("data-on-deck", status !== "ended");
       li.toggleAttribute("data-loading", status === "loading");
       from.classList.toggle("failed", failed);
@@ -268,41 +317,67 @@ export function mount(root, { send, mirror, t }) {
       const play = status === "ended" ? "search.result.play" : "search.result.play_on_deck";
       line.setAttribute("aria-label", t(play, { title }));
     }
+    if (lit) markQueued();
+  }
+
+  /** On the desk, + Queue of a row reads Queued while the queue holds its video or its record. */
+  function markQueued() {
+    const items = mirror.state.queue?.items ?? [];
+    for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
+      const { ref = "" } = queue.dataset;
+      const video = videoOn(mirror.state, ref);
+      const same = (/** @type {(typeof items)[number]} */ each) =>
+        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+      queue.toggleAttribute("data-queued", items.some(same));
+    }
   }
 
   /**
    * @param {Hit} hit
    * @param {string | null} link
+   * @param {string} [name] the title in full, for the tooltip and the names a screen reader reads, when the row shows
+   *   a shorter one
    */
-  function row(hit, link) {
+  function row(hit, link, name = hit.title) {
     const { ref, title, channel, thumb, duration } = hit;
     const video = videoOf(ref);
+    const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
     const li = document.createElement("li");
-    const line = made(video ? "button" : "div", "line");
+    const line = made(video || id ? "button" : "div", "line");
     const from = link ? t("search.pasted_link") : (channel ?? t("search.result.no_channel"));
     const words = made("span", "words");
     const sub = made("span", "sub");
     sub.append(made("span", "lamp"), made("span", "from", from));
-    words.append(made("span", "title", title), sub);
+    words.append(Object.assign(made("span", "title", title), { title: name }), sub);
     line.append(cover({ ref, title: link && !thumb ? from : title, thumb }, false), words);
     if (duration) {
       sub.append(made("span", "time", `· ${clock(duration)}`));
       line.append(made("span", "time", clock(duration)));
     }
     li.append(line);
-    if (!video) return li;
-    li.dataset.from = from;
+    if (!video && !id) return li;
+    if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
     const about = link ? { url: link } : { youtube_id: video, title, channel, thumb, duration };
-    const save = saveButton(video, title);
     const queue = made("button", "queue");
-    queue.innerHTML = QUEUE;
-    queue.setAttribute("aria-label", t("search.result.queue", { title }));
-    line.addEventListener("click", () => send("play_now", about).then(told));
-    save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
-    queue.addEventListener("click", () => {
-      send("enqueue", about).then((reply) => noticeQueued(reply, title, false, { t }));
+    if (lit) queue.append(made("span", "add", t("search.result.add")), made("span", "queued", t("search.result.queued")));
+    else queue.innerHTML = QUEUE;
+    queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
+    queue.dataset.ref = ref;
+    if (id) line.setAttribute("aria-label", t("search.result.play", { title: name }));
+    line.addEventListener("click", () => {
+      (id ? send("play", { id }) : send("play_now", about)).then(told);
+      if (lit) shut();
     });
-    li.append(save, queue);
+    queue.addEventListener("click", () => {
+      send("enqueue", id ? { id } : about).then((reply) => noticeQueued(reply, name, false, { t }));
+    });
+    if (video) {
+      li.dataset.from = from;
+      const save = saveButton(video, title);
+      save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
+      li.append(save);
+    }
+    li.append(queue);
     return li;
   }
 
@@ -315,6 +390,8 @@ export function mount(root, { send, mirror, t }) {
   input.setAttribute("aria-label", t("search.prompt"));
   pick(".pill .wide").textContent = t("search.prompt");
   pick(".pill .short").textContent = t("search.pill_short");
+  youtube.textContent = t("search.group.youtube");
+  pick(".shelf .group").textContent = t("search.group.shelf");
   pill.setAttribute("aria-keyshortcuts", "Control+K");
   back.title = t("search.back_to_shelf");
   const magnifier = pick(".magnifier");
@@ -390,5 +467,5 @@ export function mount(root, { send, mirror, t }) {
     if (inside) input.focus();
   });
   back.addEventListener("click", close);
-  mirror.subscribe(mark);
+  mirror.subscribe(() => (drawShelf() ? draw() : mark()));
 }
