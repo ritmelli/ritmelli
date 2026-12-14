@@ -185,7 +185,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   }
 
   /**
-   * A control of a record after the shelf is drawn again: in that record, or in the one now in its place.
+   * A control of a record after the shelf is drawn again: in that record or, when it is gone or no id is given, in the
+   * one now in its place.
    * @param {string} id
    * @param {number} at
    * @param {string} control
@@ -354,8 +355,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * The records in the shelf order picked. All is the order of the shelf with the record on the deck last, so the hero
    * over the shelf does not show its cover again right above it: it changes when a record comes in or leaves or another
    * track takes the deck, as in the approved prototype of the glass desk. Most played and Recent are made at the first
-   * draw that has records after a button of the order is pressed; a record that comes in later goes to the end, and a
-   * listen counted moves no record until the next press.
+   * draw that has records after a button of the order is pressed; a record that comes in later goes to the end, or back
+   * to its place when it left since that press, and a listen counted moves no record until the next press.
    * @param {readonly LibraryRecord[]} given
    */
   function ordered(given) {
@@ -389,8 +390,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
+      const id = kept?.getAttribute("data-id") ?? "";
+      const moved = order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
       records.replaceChildren(...shelf.map(record), ...downloadItems);
-      if (kept) again(kept.getAttribute("data-id") ?? "", at, part)?.focus({ preventScroll: true });
+      if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
       syncDrag();
       cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
@@ -437,12 +440,25 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     compact.addEventListener("change", lay);
     lay();
   }
-  /** A button of the order that loses the focus as its place hides, as the window widens, takes it back once laid out. */
+  /**
+   * A button of the order that loses the focus as its place hides, as the window widens, takes it back once laid out,
+   * with its new place kept in view for that frame. A focus that leaves by a click elsewhere, where the place hides only
+   * as the focus left, stays where it went. Where the order stays hidden, as it does with the last record gone, the
+   * focus goes to the search.
+   */
   orders.addEventListener("focusout", (event) => {
     const left = event.target;
-    if (event.relatedTarget || orders.checkVisibility() || !(left instanceof HTMLElement)) return;
+    if (event.relatedTarget || !(left instanceof HTMLElement)) return;
+    orders.toggleAttribute("data-held", true);
+    if (orders.checkVisibility()) {
+      orders.removeAttribute("data-held");
+      return;
+    }
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body && left.checkVisibility()) left.focus();
+      if (document.activeElement === document.body) left.focus();
+      orders.removeAttribute("data-held");
+      const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
+      if (document.activeElement === document.body) search?.focus({ preventScroll: true });
     });
   });
   menu.addEventListener("click", () => menu.hidePopover());
