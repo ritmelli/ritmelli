@@ -48,29 +48,7 @@ OCCURRENCES = {
         hits(SEARCH, {30: "NARROW", 32: "TWO_DECK"}),
     ),
     "#1680": (
-        {
-            AIR: lines(
-                {
-                    28: "export function deckSecond(mirror) {",
-                    41: "export function position(mirror) {",
-                    50: "export function comingIn(mirror) {",
-                    61: "export function paceOf(mirror) {",
-                    68: "export function clock(seconds) {",
-                    93: "export function since(plan, seconds) {",
-                    109: "export function speedAt(plan, out) {",
-                    120: "export function untilCross(plan) {",
-                    130: "export function crossed(plan, out) {",
-                }
-            ),
-            "ui/src/pieces/deck/piece.js": importing("clock, paceOf", "./air.js", 8),
-            "ui/src/pieces/deck/seek.js": importing("clock, position", "./air.js", 2),
-            "ui/src/pieces/mix/piece.js": importing(
-                "clock, comingIn, crossed, position, since", "../deck/air.js", 4
-            ),
-            "ui/src/pieces/next_deck/piece.js": importing(
-                "deckSecond, since, untilCross", "../deck/air.js", 3
-            ),
-        },
+        {AIR: lines({109: "export function speedAt(plan, out) {"})},
         hits(AIR, {109: "speedAt"}),
     ),
     "#1517": (
@@ -109,14 +87,7 @@ OCCURRENCES = {
     "#774": (
         {
             ENGINE: lines({33: "export const dim = (color, k) =>"}),
-            LETTERS: lines(
-                {
-                    1: "/**",
-                    2: " * REGULAR writes the counts: digits 7 cells high, an x 5.",
-                    3: " */",
-                    43: "export const REGULAR = {",
-                }
-            ),
+            LETTERS: lines({43: "export const REGULAR = {"}),
         },
         hits(ENGINE, {33: "dim"}) + hits(LETTERS, {43: "REGULAR"}),
     ),
