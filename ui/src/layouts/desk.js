@@ -11,17 +11,18 @@ import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
+import "../pieces/sheen.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
-import { mount as visor } from "../pieces/visor/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
 import { mount as windowControls } from "../pieces/window/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
-const TOP = ["search", "pairing", "devices", "shutdown"];
-const HERO = ["hero", "deck", "visor"];
+const CAPSULE = ["devices", "pairing"];
+const TOP = ["search", ...CAPSULE, "shutdown"];
+const HERO = ["hero", "deck"];
 const PANEL = ["mix", "mute", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
@@ -30,6 +31,7 @@ const TABS = ["shelf", "quick", "mix"];
 const SCROLLED_PX = 20;
 const SEARCH_WIDEST = 600;
 const SEARCH_MARGIN = 24;
+const FADE_AFTER = 20;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -159,13 +161,17 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck with its visor and the place of the
+ * The desk in two columns under its top: the left one holds the hero, the deck and the place of the
  * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the
  * side panel holds the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel
  * scrolls. Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move to the
  * tabs, keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
- * first two, and the notice rises above the dock and the open queue. The window controls come last, after the overlays.
+ * first two, and the notice rises above the dock and the open queue. The top holds the name Ritmelli, the search pill,
+ * and the capsule of the devices and the phone, a glass fixed to the window whose two keys show their icon with the
+ * sheen and keep their name for a screen reader, with Shut down beside it. The height of the top goes to --window-top
+ * on the root of the page, the height of the drag region of the window, and the column marks when it has scrolled more
+ * than FADE_AFTER px, for the fade under the top. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -183,8 +189,14 @@ export function mount(root, tools) {
   const glass = area("panel-glass glass-anchored");
   const column = area("column", area("hero-place", ...pick(HERO)), tabs);
   const bottom = area("dock-place", ...pick(BOTTOM));
-  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, bottom), ...pick(OVER), places.window);
+  const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
+  const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
+  const top = area("top", wordmark, places.search, area("top-right", capsule, places.shutdown));
+  root.append(area("desk", top, column, glass, panel, bottom), ...pick(OVER), places.window);
   refract(glass, "anchored");
+  refract(capsule, "anchored");
+  new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
+  column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
   tabsIn(column, tabs, panel, places, tools);
   deck(places.deck, tools);
   devices(places.devices, tools);
@@ -218,7 +230,10 @@ export function mount(root, tools) {
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
-  visor(places.visor, tools);
   windowControls(places.window, tools);
+  for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
+    key.classList.add("sheen");
+    /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");
+  }
   pressUnderFinger(root, PRESSABLE);
 }

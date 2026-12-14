@@ -8,8 +8,9 @@
  * The deck, the hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the deck and the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
- * A piece can give the button looks of its own in place of these icons, as the search on the desk does: Download, the
- * ring with its percent inside, and On the shelf, one over the other, its sheet showing the one of the look.
+ * A piece can give the button looks of its own in place of these icons, as the search on the desk and the queue do: a
+ * .get to save, a .gauge that holds the ring of the download, and a .kept for a video on the shelf, one over the other,
+ * the sheet of the button showing the one of the look.
  */
 
 import { notice, noticeDone } from "../../notice.js";

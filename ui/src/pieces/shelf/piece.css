@@ -12,6 +12,11 @@
 #shelf > h2 .count::before { content: "· "; }
 /* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so its heading leaves. */
 @media (max-width: 999.98px) { .desk #shelf > h2 { display: none; } }
+/* From 1000 px wide, the shelf drops its heading while the hero shows the live transition, as the approved prototype of
+   the glass desk does. */
+@media (min-width: 1000px) {
+  .desk:has(#hero[data-live]) #shelf > h2 { display: none; }
+}
 /* Under 900 px the small texts of the shelf of the desk sit on the ambient (ui/src/pieces/ambient/), in the cream that
    v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {

@@ -1,30 +1,26 @@
 @import url(desk-tabs.css);
+@import url(desk-top.css);
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
    never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a fixed
-   allowance of the old desk for a top of one row and the parts of the deck, the visor at the height of the prototype,
-   the dock with the gap under it, and the height of the hero over the deck: while the lid shows and the top keeps one
-   row, the keys of the deck and the visor stay above the dock. Where the lid is gone, they can sit under the dock until
-   the column scrolls them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the
-   focus 8 px clear of its edges and of the dock, and of the tabs that stick to its top: the room of the focus
-   ring. */
+   allowance for a top of one row and the parts of the deck, the dock with the gap under it, and the height of the hero
+   over the deck, with the visor in it during a live transition: while the lid shows and the top keeps one row, the
+   keys of the deck stay above the dock. Where the lid is gone, they can sit under the dock until the column scrolls
+   them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the focus 8 px clear of its
+   edges and of the dock, and of the tabs that stick to its top: the room of the focus ring. The width of the side
+   panel is a custom property, which the top reads in desk-top.css. */
 [data-role="pc"] {
-  --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
+  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {
-  --rest: calc(355px + var(--visor-height) + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px));
+  --rest: calc(347px + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--panel-width);
   grid-template-areas: "top top" "column side-panel";
   column-gap: var(--panel-gap); padding: 0 var(--desk-edge) 0 40px;
 }
-/* The top keeps clear, at its right, the width of the window controls while they show. */
-.desk > .top {
-  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
-  padding-right: var(--window-controls-width);
-}
-.desk > .top > #pairing { margin-left: auto; }
+.desk > .top { grid-area: top; }
 /* The column is one track as wide as it, so a title longer than the hero runs as its marquee and widens nothing. */
 .desk > .column { grid-template-columns: minmax(0, 1fr); grid-area: column; overflow-y: auto; overscroll-behavior: contain; }
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
@@ -36,8 +32,8 @@
    them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
    panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
    the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
-   lies on the glass, or on the glass of the compact tabs or of Mix & voice, a dialog aside, takes the white focus ring
-   of the glass. */
+   lies on the glass, or on the glass of the compact tabs or of Mix & voice, and a key of the capsule of the top, a
+   glass fixed to the window too, take the white focus ring of the glass, a dialog aside. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
@@ -47,14 +43,13 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-.desk :is(.side-panel, .tabs, .mix-place) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+.desk :is(.side-panel, .tabs, .mix-place, .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
   --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
   scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--room));
 }
-.desk #visor { height: var(--visor-height); }
 /* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
    the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
    scrolls alone, with room for the focus ring of what it holds; shut, it stays off the page, where its display would
@@ -78,19 +73,13 @@
   color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
 }
 
-/* The pill of the search is up to 440 px wide, and the room the top leaves goes in equal parts to each side of it and
-   before the keys; below 1000 px it sits at the start of the top. layouts/desk.js locks the open search to it. */
-.desk #search { display: contents; }
-.desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
-
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the tabs, where layouts/desk.js
    moves them, and no glass at its side. The side panel gives up its box rather than hiding, so a piece it holds keeps
    its focus until the move. */
 @media (max-width: 999.98px) {
-  [data-role="pc"] { --visor-height: 86px; --desk-edge: 16px; }
+  [data-role="pc"] { --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }
   .desk > .panel-glass { display: none; }
-  .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
 }
