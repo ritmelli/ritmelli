@@ -12,8 +12,7 @@ import { splitTitle } from "../title.js";
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
-const DRAWING_PX = 10;
-const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>';
+const DRAWING_PX = 12;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p>
@@ -58,10 +57,11 @@ function line(className, text) {
 }
 
 /**
- * The row of an entry. Save holds its drawings one over the other and shows the one of its look: the bookmark with its
- * short name under it, as Remove has, also for a download to try again; the ring of the download; the check of a
- * video on the shelf. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says
- * that it is one, as the title over it does not.
+ * The row of an entry. Save holds its looks one over the other, for the sheet of the save button to show the one of its
+ * look: the bookmark with its short name under it, as Remove has, also for a download to try again; the ring of the
+ * download; the check of a video on the shelf. Remove holds the trash can of the desk and the × of the phone, for the
+ * sheet of the queue to show the one of the pointer. SYNC ready shows while the transition is armed on the entry. In Up
+ * next, a similar entry says that it is one, as the title over it does not.
  * @param {QueueEntry} entry
  * @param {boolean} upNext
  * @param {Tools["t"]} t
@@ -77,12 +77,13 @@ function row(entry, upNext, t) {
   ready.insertAdjacentHTML("afterbegin", icon("sync-ready"));
   const save = saveButton("", title);
   const get = `<span class="get">${icon("bookmark")}${line("name", t("queue.save_short")).outerHTML}</span>`;
-  const looks = `${get}<span class="ring" aria-hidden="true"></span><span class="kept">${icon("check")}</span>`;
+  const ring = '<span class="gauge"><span class="ring" aria-hidden="true"></span></span>';
+  const looks = `${get}${ring}<span class="kept">${icon("check")}</span>`;
   const play = button("play", t("queue.play", { title }), "");
-  const remove = button("remove", t("queue.remove", { title }), icon("trash"));
+  const remove = button("remove", t("queue.remove", { title }), icon("trash") + icon("x"));
   remove.append(line("name", t("queue.remove_short")));
   play.append(cover(entry, true), line("title", song), about);
-  li.append(play, ready, save, remove, button("handle", t("queue.move", { title }), GRIP));
+  li.append(play, ready, save, remove, button("handle", t("queue.move", { title }), icon("grip")));
   /** @param {State} state */
   const paint = (state) => {
     const video = videoOn(state, entry.ref, entry.video);
@@ -105,7 +106,9 @@ function row(entry, upNext, t) {
 /**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
- * move and a drag count the place of an entry in the whole queue, across the two parts.
+ * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
+ * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
+ * similar entries moves to stay after the last entry a person chose, so the row shows where it will play.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -181,7 +184,8 @@ export function mount(root, { send, mirror, t }) {
     return reply.ok;
   };
   const onDrawing = (/** @type {Element} */ pressed) => {
-    const { left, top, width, height } = (pressed.querySelector("svg") ?? pressed).getBoundingClientRect();
+    const drawn = [...pressed.querySelectorAll("svg")].find((each) => each.checkVisibility()) ?? pressed;
+    const { left, top, width, height } = drawn.getBoundingClientRect();
     const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
     return !touched || (near(touched.clientX - left - width / 2) && near(touched.clientY - top - height / 2));
   };
@@ -190,12 +194,13 @@ export function mount(root, { send, mirror, t }) {
   };
 
   list.addEventListener("click", (event) => {
-    const pressed = event.target instanceof Element ? event.target.closest("button") : null;
-    const qid = pressed?.closest("li")?.dataset.qid;
-    if (!pressed || !qid) return;
-    if (pressed.classList.contains("play")) told(send("play_queued", { qid }));
-    if (pressed.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
-    if (pressed.classList.contains("save")) pressSave(pressed, { send, mirror, t });
+    const at = event.target instanceof Element ? event.target : null;
+    const pressed = at?.closest("button");
+    const qid = at?.closest("li")?.dataset.qid;
+    if (!qid) return;
+    if (!pressed || pressed.classList.contains("play")) told(send("play_queued", { qid }));
+    if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
+    if (pressed?.classList.contains("save")) pressSave(pressed, { send, mirror, t });
   });
   list.addEventListener("keydown", (event) => {
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
@@ -210,16 +215,21 @@ export function mount(root, { send, mirror, t }) {
     const li = handle?.closest("li");
     if (!(handle instanceof HTMLElement) || !li || event.button > 0) return;
     const from = entries().indexOf(li);
+    const picked = new Set((mirror.state.queue?.items ?? []).filter((entry) => !entry.similar).map((entry) => entry.qid));
     const done = new AbortController();
     let start = event.clientY;
     handle.setPointerCapture(event.pointerId);
     dragging = true;
     li.classList.add("dragged");
     handle.addEventListener("pointermove", (moving) => {
-      const { previousElementSibling: before, nextElementSibling: after } = li;
+      const all = /** @type {HTMLElement[]} */ (entries());
+      const [before, after] = [all[all.indexOf(li) - 1], all[all.indexOf(li) + 1]];
       const [top, delta] = [li.offsetTop, moving.clientY - start];
-      if (before instanceof HTMLElement && delta < -before.offsetHeight / 2) li.after(before);
-      else if (after instanceof HTMLElement && delta > after.offsetHeight / 2) li.before(after);
+      const middle = (/** @type {HTMLElement} */ each) => each.offsetTop + each.offsetHeight / 2;
+      if (before && top + delta < middle(before)) before.before(li);
+      else if (after && top + li.offsetHeight + delta > middle(after)) after.after(li);
+      const last = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
+      if (last.nextElementSibling !== similarHead) last.after(similarHead);
       start += li.offsetTop - top;
       li.style.transform = `translateY(${moving.clientY - start}px)`;
     }, { signal: done.signal });

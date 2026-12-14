@@ -27,6 +27,7 @@ const DRAWINGS = {
   bookmark: '<path d="M6 4h12v17l-6-4-6 4V4z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   "sync-ready": '<path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4" stroke-width="2.2"/>',
+  grip: '<path d="M5 9h14M5 15h14"/>',
   copy: '<rect x="8.5" y="8.5" width="12" height="13" rx="2.7"/><path d="M5 16H4.8A2.3 2.3 0 0 1 2.5 13.7V5.2A2.7 2.7 0 0 1 5.2 2.5h6.6a2.7 2.7 0 0 1 2.7 2.7"/>',
   phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
