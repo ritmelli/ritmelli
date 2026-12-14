@@ -25,7 +25,8 @@ function keys(mirror) {
 
 /**
  * The card of the app out of reach: a modal dialog that only the app coming back closes, not Escape, so the page under
- * it stays inert and Tab reaches no control under it.
+ * it stays inert and Tab reaches no control under it. It keeps Escape from the browser, which would close a dialog under
+ * it that opened with no click or key since, such as the welcome.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -36,6 +37,9 @@ export function mount(root, { mirror, t }) {
   const [title, text, retrying] = root.querySelectorAll("h2, p");
   retrying.textContent = t("offline.retrying");
   dialog.addEventListener("cancel", (event) => event.preventDefault());
+  addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && dialog.open) event.preventDefault();
+  }, true);
   refract(dialog, "floating");
 
   function draw() {
