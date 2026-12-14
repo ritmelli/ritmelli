@@ -37,7 +37,7 @@
     radial-gradient(39% 19% at 64% 96%, #caf5ff80, transparent), radial-gradient(46% 22% at 28% 74%, #c3f3ff59, transparent),
     radial-gradient(34% 20% at 72% 28%, #061a3640, transparent), linear-gradient(160deg, #ffffff1f, #ffffff03 53%, #ffffff13);
   box-shadow: 0 2px 3px rgb(0 10 27 / 22%), 0 5px 11px -3px rgb(0 10 27 / 32%), inset 0 0 2px #fff5;
-  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+  transition: transform .2s var(--spring);
 }
 #mix .droplet::before {
   content: ""; position: absolute; inset: 0; z-index: 1; padding: 1px; border-radius: inherit;
