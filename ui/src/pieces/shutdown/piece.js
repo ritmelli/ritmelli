@@ -68,7 +68,7 @@ export function mount(root, { send, mirror, t }) {
 
   function draw() {
     if (!mirror.state.window?.closing || !mirror.online) closing.close();
-    else if (!closing.open) closing.showModal();
+    else closing.showModal();
   }
   mirror.subscribe(draw);
   draw();
