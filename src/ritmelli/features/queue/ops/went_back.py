@@ -5,9 +5,9 @@ from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.back import back
 from ritmelli.features.queue.ops.deleted import deleted
+from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
-from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, Result, State
 
@@ -25,19 +25,7 @@ def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
     state, track = last
     leaving = state[PlaybackState].track
     if leaving is not None and not deleted(state, leaving.ref):
-        entry = Entry(
-            "",
-            leaving.ref,
-            leaving.title,
-            leaving.duration,
-            leaving.channel,
-            leaving.thumb,
-            similar=leaving.similar,
-            tempo=leaving.tempo,
-            video=leaving.video,
-            seed_title=leaving.seed_title,
-        )
-        state, entry = numbered(state, entry)
+        state, entry = numbered(state, entry_of(leaving))
         state, _ = place(state, entry, True)
     state, resolve = load(state, track, 0.0, False)
     return Outcome(
