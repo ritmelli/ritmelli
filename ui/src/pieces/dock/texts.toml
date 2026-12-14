@@ -21,3 +21,7 @@ pt = "Tocar músicas parecidas automaticamente"
 ["dock.queue"]
 en = "Queue ({n})"
 pt = "Fila ({n})"
+
+["dock.back_to_top"]
+en = "Click to go back to the top"
+pt = "Clique para voltar ao topo"
