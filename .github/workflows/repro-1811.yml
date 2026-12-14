@@ -1,0 +1,43 @@
+name: Repro 1811
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  HEAD_SHA: 2ad9778d68229fac823a536a46af54a01122fdbc
+  MAIN_SHA: e58dbaaf76b5a3e59587ce7cf8f4901f66821783
+  CASE_SHA: e56210d6d66238b9b0523777827b5b9415fac1b0
+
+jobs:
+  case:
+    name: Case before ${{ matrix.attempt }}
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The head of 1811 merged with main, then with the branch of 1705
+        shell: bash
+        run: |
+          git config user.name proof
+          git config user.email proof@example.invalid
+          git checkout -q --detach "$HEAD_SHA"
+          git merge -q --no-ff -m main "$MAIN_SHA"
+          git merge -q --no-ff -m case "$CASE_SHA"
+          git log --oneline --graph -5
+          git diff --stat HEAD^1 HEAD
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked --compile-bytecode
+      - name: Mutation
+        run: uv run python tools/mutation/mutate.py HEAD^1
