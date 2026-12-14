@@ -193,8 +193,8 @@
   font-size: 12px; line-height: 20px; letter-spacing: -.01em; color: var(--ink);
 }
 
-/* The panel, boards, covers and pages of v0.7.0 on the shelf off the desk: the lighter rosewood under the vertical
-   grain, in the pixel frame of a case, spanning the title, the records and the page lamps (or the empty text). Each
+/* The panel, boards, covers and pages of v0.7.0 on the shelf off the desk: the lighter rosewood, in the pixel frame of
+   a case, spanning the title, the records and the page lamps (or the empty text). Each
    record stands on a wooden board with an outlined cover and a hard shadow; under 900 px wide the shelf turns in pages
    of 3 by 3 covers with pilot lamps at the foot of the panel. The count stays 16 px from the title. */
 #shelf:not(.desk *) { row-gap: 0; }

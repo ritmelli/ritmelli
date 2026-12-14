@@ -1,7 +1,8 @@
 /**
  * The notice of an enqueue, for any piece that sends one: its refusal, or that the entry plays now, plays next or was
  * added. On the phone, where the queue sits in its record case, Open opens the case, scrolls to it and lights its
- * title for a moment, as v0.7.0 did; on the desk it has no Open.
+ * title for a moment, as v0.7.0 did; on the desk it has no Open, and neither has it on the phone while the queue sits
+ * in a pane out of sight.
  */
 
 import { notice, noticeDone } from "../../notice.js";
@@ -34,5 +35,5 @@ export function noticeQueued(reply, title, next, { t }) {
   const queue = /** @type {HTMLElement} */ (document.getElementById("queue"));
   const open = { label: t("queue.open"), run: () => opened(queue) };
   const text = t(playing ? "queue.playing" : next ? "queue.plays_next" : "queue.added", { title });
-  noticeDone(text, playing || !queue.hasAttribute("data-cased") ? undefined : open);
+  noticeDone(text, playing || !queue.hasAttribute("data-cased") || !queue.checkVisibility() ? undefined : open);
 }
