@@ -15,14 +15,14 @@ export function mount(root, { send, mirror, t }) {
   const style = { rel: "stylesheet", href: new URL("piece.css", import.meta.url).href };
   document.head.append(Object.assign(document.createElement("link"), style));
   const button = Object.assign(document.createElement("button"), { type: "button", className: "glass-pill sheen" });
-  const mark = document.createElement("span");
+  const drawing = document.createElement("span");
   const label = document.createElement("span");
-  button.append(mark, label);
+  button.append(drawing, label);
   root.append(button);
   refract(button, "pill");
   function draw() {
     const muted = Boolean(mirror.state.voice?.muted);
-    if (button.getAttribute("aria-pressed") !== String(muted)) mark.innerHTML = icon(muted ? "mic-off" : "mic");
+    if (button.getAttribute("aria-pressed") !== String(muted)) drawing.innerHTML = icon(muted ? "mic-off" : "mic");
     button.setAttribute("aria-pressed", String(muted));
     button.title = t(muted ? "mute.muted_hint" : "mute.button");
     label.textContent = t(muted ? "mute.muted" : "mute.button");

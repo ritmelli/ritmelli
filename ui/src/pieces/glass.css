@@ -9,6 +9,7 @@
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
   --glass-anchored: blur(22px) saturate(1.75) brightness(.92);
   --ruby-fill: rgb(220 48 72 / 34%);
+  --ruby-edge: color-mix(in srgb, var(--ruby) 45%, transparent);
 }
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
@@ -31,11 +32,11 @@
 }
 
 /* A pill of glass fixed to the window, such as a key, in the anchored tier with the look the approved prototype gives
-   its pills: the page behind it bent at its round ends, and a tint that its state sets in --tint. Where it refracts,
-   its layer paints the fill and the tint over what it bends. */
+   its pills: the page behind it bent along its edges, and a tint and an edge that its state sets in --tint and --edge.
+   Where it refracts, its layer paints the fill and the tint over what it bends, and the edge is the light of the layer. */
 .glass-pill {
-  --tint: rgb(255 255 255 / 3.5%);
-  border: 1px solid rgb(255 255 255 / 18%); border-radius: 999px; color: var(--text);
+  --tint: rgb(255 255 255 / 3.5%); --edge: rgb(255 255 255 / 18%);
+  border: 1px solid var(--edge); border-radius: 999px; color: var(--text);
   backdrop-filter: blur(14px) saturate(1.65) brightness(1.06);
 }
 .glass-pill, .glass-pill > .refraction {
