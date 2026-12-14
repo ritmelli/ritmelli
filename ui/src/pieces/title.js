@@ -30,8 +30,8 @@ export function splitTitle(item, untitled = "") {
 }
 
 /**
- * The song and the artist of the track on the deck, split from its record while the shelf holds it, so a record keeps
- * its album, as the hero and the dock write them.
+ * The song and the artist of the track on the deck: those of its record when it is a track of the shelf, which knows
+ * the title of its album, else those split from its title.
  * @param {PlaybackTrack} track
  * @param {State["library"]} library
  */
