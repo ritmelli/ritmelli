@@ -6,7 +6,7 @@ import { browserKeeps, covered } from "../overlay.js";
 /**
  * The keys of the track on the deck, on the whole page, for the piece that shows that track: Space plays or pauses it
  * through `toggle`, and Esc stops it. Neither acts while something covers the page; the browser keeps both while a
- * dialog or a popover is open or the key went to a text field. Space never scrolls the page.
+ * dialog or a popover other than the notice is open or the key went to a text field. Space never scrolls the page.
  * @param {Tools} tools
  * @param {() => void} toggle
  */

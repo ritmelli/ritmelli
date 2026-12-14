@@ -9,15 +9,17 @@
 const SVG = "http://www.w3.org/2000/svg";
 const LUMA = ".2126 .7152 .0722 0 0 ".repeat(3) + "0 0 0 1 0";
 const CHANNELS = ["R", "G", "B"];
-const GAINS = CHANNELS.map((c) => `<feFunc${c} type="table" tableValues="1 1 .86 .73 .61 .525 .47 .42 .38"/>`).join("");
+const PANEL_GAINS = "1 1 .86 .73 .61 .525 .47 .42 .38";
 /**
- * The light of a panel: one gain for the three channels, by the brightness of the page it bends, so a bright cover
- * dims more than a dark one and keeps its hues, then a lift.
+ * The light of a panel: one gain for the three channels by the brightness of the page it bends, along `gains`, so a
+ * bright cover dims more than a dark one and keeps its hues, then a lift.
+ * @param {string} gains
+ * @param {number} lift
  */
-const WEIGHED = `<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+const weighed = (gains, lift) => `<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
 <feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
-<feComponentTransfer in="luma" result="gain">${GAINS}</feComponentTransfer>
-<feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="0.049"/>`;
+<feComponentTransfer in="luma" result="gain">${CHANNELS.map((c) => `<feFunc${c} type="table" tableValues="${gains}"/>`).join("")}</feComponentTransfer>
+<feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="${lift}"/>`;
 const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
 /** The light of a circle: each channel of what it bends a little brighter. */
 const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
@@ -35,8 +37,9 @@ const CIRCLES = [
  * of the approved prototype nearest its width.
  */
 const KINDS = {
-  floating: { light: WEIGHED, at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
-  anchored: { light: WEIGHED, at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
+  floating: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
+  anchored: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
+  raised: { light: weighed("1 1 1 .92 .79 .68 .593 .532 .48", 0.068), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
   pill: { light: PILL_LIFTED, at: () => ({ blur: 1.6, scale: 15.4, bezel: 11 }) },
   circle: {
     light: LIFTED,
