@@ -17,7 +17,7 @@
  */
 
 import { mirror } from "../../mirror.js";
-import { crossed, position, since } from "../deck/air.js";
+import { crossedNow, outgoingTrack } from "../deck/air.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -50,12 +50,10 @@ const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => (
 }));
 /** @type {Map<string, Tone>} */
 const tones = new Map();
+const going = outgoingTrack(mirror);
 let frame = 0;
-let plan = "null";
 let rev = -1;
-/** @type {{thumb: string | null} | null} */
-let seen = null;
-/** @type {{thumb: string | null} | null} */
+/** @type {string | null} */
 let left = null;
 
 function schedule() {
@@ -101,16 +99,14 @@ function show(layer, src) {
 
 function paint() {
   frame = 0;
-  const { playback, queue, transition } = mirror.state;
-  const thumb = playback?.track?.thumb ?? null;
+  const thumb = mirror.state.playback?.track?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const done = transition?.stage === "overlap" ? transition.done : null;
-  const share = cover !== null && done ? crossed(done, since(done, position(mirror))) : null;
+  const share = cover !== null ? crossedNow(mirror) : null;
   const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
   root.dataset.state = cover === null ? "graphite" : "cover";
   root.toggleAttribute("data-crossing", share !== null);
   if (share !== null) {
-    show(under, left ? left.thumb : (queue?.history.at(-1)?.thumb ?? null));
+    show(under, left);
     show(over, cover);
     over.element.style.opacity = String(Math.max(LEAST_CROSSED, share));
     return;
@@ -127,17 +123,13 @@ function paint() {
 }
 
 function changed() {
-  const { playback, transition } = mirror.state;
-  const thumb = playback?.track?.thumb ?? null;
+  const thumb = mirror.state.playback?.track?.thumb ?? null;
   if (thumb !== null && mirror.rev !== rev && tones.get(thumb)?.failed) {
     tones.delete(thumb);
     for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
   }
   rev = mirror.rev;
-  const now = JSON.stringify(transition?.done ?? null);
-  if (now !== plan) left = seen;
-  plan = now;
-  seen = playback?.track ? { thumb } : null;
+  left = going()?.thumb ?? null;
   schedule();
 }
 

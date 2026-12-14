@@ -13,7 +13,7 @@ import { coverColors } from "../cover.js";
 
 /** @import { Covered } from "../cover.js" */
 /** @typedef {readonly [number, number, number]} Color */
-/** @typedef {{deck: Color[], next: Color[], gone: Color[], back: Color[]}} Bands */
+/** @typedef {{deck: Color[], gone: Color[], back: Color[]}} Bands */
 
 /** The saturation and the lightness of the low, the mid and the high band. */
 const SATURATION = [0.8, 0.9, 0.975];
@@ -80,20 +80,19 @@ function pixelsOf(track, ready) {
 }
 
 /**
- * The bands of the track on the deck alone, of the first of the queue coming in against it, of the track that went out
- * alone, and of the track on the deck coming in against the one that went out.
- * @param {{deck: Covered | null, next: Covered | null, gone: Covered | null}} tracks
+ * The bands of the track on the deck alone, of the track that went out alone, and of the track on the deck coming in
+ * against the one that went out.
+ * @param {{deck: Covered | null, gone: Covered | null}} tracks
  * @param {() => void} ready
  * @returns {Bands}
  */
-export function bandsOf({ deck, next, gone }, ready) {
-  const [deckPixels, nextPixels, gonePixels] = [deck, next, gone].map((track) => pixelsOf(track, ready));
+export function bandsOf({ deck, gone }, ready) {
+  const [deckPixels, gonePixels] = [deck, gone].map((track) => pixelsOf(track, ready));
   /** @type {(pixels: Uint8ClampedArray | null, from?: number) => number} */
   const hue = (pixels, from) => (pixels && accent(pixels, from)) ?? (from === undefined ? BLUE : from + TURN);
   const [own, went] = [hue(deckPixels), hue(gonePixels)];
   return {
     deck: shades(own),
-    next: shades(hue(nextPixels, own)),
     gone: shades(went),
     back: shades(hue(deckPixels, went)),
   };
