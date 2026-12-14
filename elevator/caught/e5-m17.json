@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/audio/transition/planner_volume_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "d50c218d696611a5049e2d4bf823c83227e0a4381c8369b01f150d6420458303"
+  "fingerprint": "79e1576894a181615e387f6dcb9a5e73ba7cef4114602a4a83a7963b6977b27b"
 }
