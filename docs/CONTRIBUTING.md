@@ -103,8 +103,9 @@ The `Title` step of the Budget check enforces these rules. It runs again when th
 The scope is the folder the PR is about: a folder of `src/ritmelli/`, such as `audio` or `features`, or of the root,
 such as `installer`, `catalog` or `ui`. Use `lint` for `tools/lint/`, a folder of `.claude/` for its files, such as
 `workflows`, and the name of the workflow for `ci`, such as `budget`. A folder one level down, such as `queue` in
-`features/` or `mutation` in `tools/`, is no scope: write `features` or `tools`. The `Title` step checks each scope
-against the folders of the base and of the head. Leave the scope out when the PR spans the repo.
+`features/` or `mutation` in `tools/`, is no scope: write `features` or `tools`. The `Title` step takes `lint`, and
+checks each other scope against the workflows and the folders of `src/ritmelli/`, of the root and of `.claude/`, in
+the base and in the head. Leave the scope out when the PR spans the repo.
 
 Write the description in plain words, in the imperative (`port the silent device check`). In a `fix`, say what is true
 after the fix (`the build stops when ...`). No PR number.
