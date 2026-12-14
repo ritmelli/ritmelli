@@ -1,4 +1,5 @@
 @import url(phone-player.css);
+@import url(phone-effects.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
    the panes, the open pane that scrolls, and the button row under it in the same place on every pane. */
 [data-role="phone"] { --row-height: 94px; }
@@ -65,7 +66,6 @@
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
 /* While the search results are open, the shelf is hidden, as in v0.7.0. */
 [data-role="phone"]:has(#search .found:not([hidden])) #shelf { display: none; }
-#devices { display: flex; justify-content: flex-end; padding: 12px 16px 0; }
 #mix .sliders > .mic-volume { display: none; }
 /* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. */
 :is(#mix, #effects) { max-width: 358px; margin-inline: auto; }
