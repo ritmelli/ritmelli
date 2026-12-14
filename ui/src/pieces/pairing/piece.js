@@ -50,9 +50,11 @@ function drawn(rows) {
 /**
  * The pairing of the pc, in a dialog of floating glass: the QR code, the code in two blocks of three digits, and the
  * address of the app on the home network, which a click copies. Under them, the paired phones, each with Disconnect, and
- * a green dot with Connected now on each phone whose page is open now. A blocked code hides the QR code, the code and
- * the address, and shows the button for a new code. As the list of phones is drawn again, the focus on a Disconnect
- * stays on the row of its phone, or moves to the row that took its place.
+ * a green dot with Connected now on each phone whose page is open now. A blocked code hides the hint, the QR code, the
+ * code and the address, and shows the button for a new code; the focus on the address or on that button moves to the
+ * other as they swap. A pressed Disconnect keeps the focus while it waits. As the list of phones is drawn again, the
+ * focus on a Disconnect stays on the row of its phone, or moves to the row that took its place, or to the close button
+ * when no phone is left.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -63,6 +65,7 @@ function panel(root, { send, mirror, t }) {
   const qr = pick(".qr");
   const message = pick(".message");
   const close = pick(".close");
+  const newCode = pick(".new-code");
   const copy = pick(".address");
   const address = pick(".address span");
   const list = pick("ul");
@@ -82,11 +85,14 @@ function panel(root, { send, mirror, t }) {
 
   /** @param {Pairing} next */
   function paint(next) {
+    const held = document.activeElement;
     view = next;
     url = next.url ?? "";
     pick(".no-network").hidden = next.url !== null;
     box.hidden = next.url === null;
     box.classList.toggle("burned", next.burned);
+    const [shown, hidden] = next.burned ? [newCode, copy] : [copy, newCode];
+    if (held === hidden) shown.focus();
     const [first, second] = pick(".code").children;
     first.textContent = next.code?.slice(0, BLOCK) ?? "";
     second.textContent = next.code?.slice(BLOCK) ?? "";
@@ -124,24 +130,25 @@ function panel(root, { send, mirror, t }) {
 
   /**
    * @param {PairingPhone} phone
-   * @param {boolean} live
+   * @param {boolean} online
    */
-  function row(phone, live) {
+  function row(phone, online) {
     const name = phone.name || t("pairing.device");
     const button = Object.assign(document.createElement("button"), {
       type: "button", textContent: t("pairing.disconnect"),
     });
     button.setAttribute("aria-label", t("pairing.disconnect_label", { name, when: when(phone.since) }));
     button.addEventListener("click", async () => {
-      button.disabled = true;
+      if (button.ariaDisabled) return;
+      button.ariaDisabled = "true";
       const reply = await send("disconnect", { id: phone.id });
       if (reply.ok) return say(message, t("pairing.disconnected"));
-      button.disabled = false;
+      button.ariaDisabled = null;
       say(message, said(reply.error), true);
     });
     const words = document.createElement("div");
     words.append(Object.assign(document.createElement("b"), { textContent: name }));
-    if (live) words.append(Object.assign(document.createElement("span"), { className: "live", textContent: t("pairing.online") }));
+    if (online) words.append(Object.assign(document.createElement("span"), { className: "online", textContent: t("pairing.online") }));
     const label = Object.assign(document.createElement("div"), { className: "phone", innerHTML: icon("phone") });
     label.append(words);
     const item = document.createElement("li");
@@ -159,7 +166,7 @@ function panel(root, { send, mirror, t }) {
       paint({ ...view, code: null, qr: [], burned: Boolean(pairing?.burned) });
       if (!pairing?.burned) showPairing();
     }
-    const now = JSON.stringify(phones.map(({ id, name, since }) => [id, name, since, online.includes(id)]));
+    const now = JSON.stringify(phones.map(({ id }) => [id, online.includes(id)]));
     if (now === listed) return;
     listed = now;
     pick(".none").hidden = phones.length > 0;
@@ -179,7 +186,7 @@ function panel(root, { send, mirror, t }) {
     openModal(dialog, open);
     showPairing();
   });
-  pick(".new-code").addEventListener("click", async () => {
+  newCode.addEventListener("click", async () => {
     if (await ask(send("new_code", {}))) say(message, "");
   });
   copy.addEventListener("click", async () => {
