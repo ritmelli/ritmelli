@@ -95,7 +95,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
     def claim(name: str, /) -> str:
         return name
 
-    def show(url: str, _title: str, _data_folder: Path, /) -> None:
+    def show(url: str, _title: str, _data_folder: Path, _post: Emit, /) -> None:
         address = urlsplit(url).netloc
         events = asked(address, "GET", "/api/events")
         heard(events)

@@ -1,12 +1,13 @@
-"""Rename a record of the shelf, give it a short title for the phone, or put it in the
-quick sounds by hand or take it out. The deck shows the new title at once when it plays
-that record. A record that left the shelf refuses. While the shelf file did not open,
-the shelf is read only, and an edit refuses. The title and the quick sounds are as the
-PATCH /api/library/{iid} in `server.py:2078-2088` of `v0.7.0`, which had no short
-title."""
+"""Rename a record of the shelf, give it a short title for the phone or an icon for the
+quick sounds, or put it in the quick sounds by hand or take it out. The deck shows the
+new title at once when it plays that record. A record that left the shelf refuses.
+While the shelf file did not open, the shelf is read only, and an edit refuses. The
+title and the quick sounds are as the PATCH /api/library/{iid} in
+`server.py:2078-2088` of `v0.7.0`, which had no short title and no icon."""
 
 from dataclasses import dataclass, replace
 
+from ritmelli.features.library.ops.icon import icon
 from ritmelli.features.library.ops.read_only import read_only
 from ritmelli.features.library.ops.short_title import short_title
 from ritmelli.features.library.state import LibraryState
@@ -22,7 +23,9 @@ class Edit(Command):
     title is its new name; a blank one keeps the name it has.
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
     there anyway.
-    icon is not read yet: the edit ignores it.
+    icon is the name of the icon the record shows as a quick sound: None keeps it, an
+    empty one goes back to the default icon, and a name that ops/icon.py accepts takes
+    its place. Another one refuses with library.bad_icon.
     short_title is the name for the pill of a quick sound on the phone: None keeps it,
     a blank one clears it, and another replaces it with no spaces at its ends."""
 
@@ -39,6 +42,9 @@ class Edit(Command):
         record = next((each for each in library.shelf if each.id == self.id), None)
         if record is None:
             return Outcome(state, rejected=Rejected("library.missing"))
+        picked = icon(self.icon, record.icon)
+        if isinstance(picked, Rejected):
+            return Outcome(state, rejected=picked)
         given = self.title or ""
         title = given if given.strip() else record.title
         quick = record.quick if self.quick is None else self.quick
@@ -47,6 +53,7 @@ class Edit(Command):
             title=title,
             quick=quick,
             short_title=short_title(self.short_title, record.short_title),
+            icon=picked,
         )
         shelf = tuple(edited if each.id == self.id else each for each in library.shelf)
         saved = state.put(replace(library, shelf=shelf))

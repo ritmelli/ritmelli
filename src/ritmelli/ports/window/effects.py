@@ -44,3 +44,12 @@ class WindowResized(Event, feature="window"):
     """The app window was maximized or left maximized: maximized says which."""
 
     maximized: bool
+
+
+@dataclass(frozen=True)
+class WindowShown(Event, feature="window"):
+    """The app window's WebView2 started or failed to start: chromeless says whether
+    the window has no Windows title bar, and maximized whether it is maximized."""
+
+    chromeless: bool
+    maximized: bool

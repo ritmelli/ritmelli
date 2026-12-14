@@ -40,7 +40,9 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if record is None:
         return Outcome(state)
     shelf = tuple(
-        replace(each, plays=each.plays + 1) if each is record else each
+        replace(each, plays=each.plays + 1, played_at=event.at)
+        if each is record
+        else each
         for each in library.shelf
     )
     point = library.listen_from + library.listen_left
