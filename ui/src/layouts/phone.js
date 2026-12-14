@@ -1,10 +1,9 @@
 import { notice, noticeDone } from "../notice.js";
 import { popBack, pushBack } from "../pieces/back.js";
-import { mount as bar } from "../pieces/bar/piece.js";
 import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
-import { icon } from "../pieces/icons.js";
+import { mount as miniHeader } from "../pieces/mini_header/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
@@ -16,11 +15,9 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
-const PAGE = ["devices", "search", "shelf", "queue"];
-const STAGE = ["deck", "mix", "effects"];
-const PLACES = [...PAGE, "stage", ...STAGE, "bar", "offline"];
-const DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9l6.5 6.5L18.5 9"/></svg>`;
+/** @type {Record<string, string[]>} */
+const PANES = { player: ["deck", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"] };
+const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -32,29 +29,45 @@ await new Promise((done) => {
 });
 
 /**
+ * Lays the phone out as the player and three panes over a button row that never moves: Mute voice, then Effects, Queue
+ * and Shelf, each of which opens its pane in place of the player, and brings the player back when it is lit. The mini
+ * header on top of a pane, Esc and the back button of Android bring the player back too. The panes share one entry of
+ * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
+ * pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens Effects before the
+ * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const places = Object.fromEntries(PLACES.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
-  const page = PAGE.map((id) => places[id]);
-  const strip = places.bar;
-  const stage = Object.assign(places.stage, { tabIndex: -1 });
-  stage.setAttribute("role", "dialog");
-  stage.setAttribute("aria-label", tools.t("stage.label"));
-  const close = Object.assign(document.createElement("button"), { className: "close", type: "button", innerHTML: DOWN });
-  close.title = tools.t("stage.close");
+  /** @type {Record<string, HTMLElement>} */
+  const panes = {};
+  for (const [name, inside] of Object.entries(PANES)) {
+    const pane = Object.assign(document.createElement("section"), {
+      id: `pane-${name}`, className: "pane", hidden: name !== "player",
+    });
+    pane.append(...inside.map((id) => places[id]));
+    panes[name] = pane;
+  }
+  panes.player.prepend(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }));
+  let shown = "player";
+  /** @type {Record<string, number>} */
+  const scrolled = {};
+  const row = Object.assign(document.createElement("div"), { id: "buttons" });
   const mute = Object.assign(document.createElement("button"), { className: "mute", type: "button" });
-  mute.setAttribute("aria-label", tools.t("bar.mute"));
-  const head = document.createElement("header");
-  head.append(close);
-  head.append(mute);
-  const rows = STAGE.map((id) => places[id]);
-  const inside = [head, ...rows];
-  for (const each of inside) each.inert = true;
-  stage.append(...inside);
-  root.append(...page, stage, strip, places.offline);
-  bar(places.bar, tools);
+  const opens = Object.keys(PANES).filter((name) => name !== "player").map((name) => {
+    const open = Object.assign(document.createElement("button"), { type: "button", textContent: tools.t(`phone.${name}`) });
+    open.dataset.pane = name;
+    open.setAttribute("aria-pressed", "false");
+    open.addEventListener("click", () => show(shown === name ? "player" : name));
+    panes[name].tabIndex = -1;
+    panes[name].setAttribute("aria-label", open.textContent);
+    return open;
+  });
+  row.append(mute, ...opens);
+  root.append(places.bar, ...Object.values(panes), row, places.offline);
+  document.body.dataset.pane = shown;
+  miniHeader(places.bar, tools);
   deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
@@ -66,44 +79,48 @@ export function mount(root, tools) {
   shelf(places.shelf, tools);
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
-  const open = /** @type {HTMLElement} */ (strip.querySelector(".open"));
-  open.setAttribute("aria-controls", stage.id);
-  open.setAttribute("aria-expanded", "false");
+  pressUnderFinger(row, "button");
 
-  /** @param {boolean} on */
-  function show(on) {
-    stage.toggleAttribute("data-open", on);
-    for (const each of [...page, strip]) each.inert = on;
-    for (const each of inside) each.inert = !on;
-    open.setAttribute("aria-expanded", String(on));
-    (on ? stage : open).focus({ preventScroll: true });
+  /**
+   * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
+   * that change with it. The focus goes to a pane that opens, and back to its button when the player comes back.
+   * Leaving a pane also takes the entry of the search results, which stay as they are, so a back on another pane
+   * brings the player back and does not close results out of sight.
+   * @param {string} name
+   */
+  function show(name) {
+    const from = shown;
+    scrolled[from] = panes[from].scrollTop;
+    popBack("search");
+    if (name === "player") popBack("pane");
+    if (from === "player") pushBack("pane", () => show("player"));
+    shown = name;
+    for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;
+    panes[name].scrollTop = scrolled[name] ?? 0;
+    document.body.dataset.pane = name;
+    document.dispatchEvent(new CustomEvent("ritmelli:pane", { detail: name }));
+    for (const open of opens) open.setAttribute("aria-pressed", String(open.dataset.pane === name));
+    const left = /** @type {HTMLElement} */ (opens.find((open) => open.dataset.pane === from));
+    (name === "player" ? left : panes[name]).focus({ preventScroll: true });
   }
-  function shut() {
-    show(false);
-    popBack("stage");
-  }
-  function raise() {
-    stage.scrollTop = 0;
-    pushBack("stage", () => show(false));
-    show(true);
-  }
-  open.addEventListener("click", raise);
-  onEscape("stage", () => stage.hasAttribute("data-open"), shut);
-  close.addEventListener("click", shut);
+  /** @type {HTMLElement} */ (places.bar.querySelector(".open")).addEventListener("click", () => show("player"));
+  places.mix.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
+  }, true);
+  onEscape("pane", () => shown !== "player", () => show("player"));
 
   function drawMute() {
-    const muted = Boolean(tools.mirror.state.voice?.muted);
-    if (mute.getAttribute("aria-pressed") !== String(muted)) mute.innerHTML = icon(muted ? "mic-off" : "mic");
-    mute.setAttribute("aria-pressed", String(muted));
-    mute.title = muted ? tools.t("bar.muted_tap") : "";
+    const muted = String(Boolean(tools.mirror.state.voice?.muted));
+    if (mute.getAttribute("aria-pressed") === muted) return;
+    mute.setAttribute("aria-pressed", muted);
+    mute.textContent = tools.t(muted === "true" ? "phone.muted" : "phone.mute");
   }
   mute.addEventListener("click", async () => {
     const on = !tools.mirror.state.voice?.muted;
     const reply = await tools.send("mute", { on });
     if (!reply.ok) notice(reply.error);
-    else noticeDone(tools.t(on ? "bar.muted_notice" : "bar.back_notice"));
+    else noticeDone(tools.t(on ? "phone.muted_notice" : "phone.back_notice"));
   });
-  pressUnderFinger(head, ".mute");
   tools.mirror.subscribe(drawMute);
   drawMute();
 }
