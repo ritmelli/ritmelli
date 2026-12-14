@@ -8,16 +8,16 @@
 #quick:not(.desk *):not(:has(.sound:not([hidden]))) { display: none; }
 #quick h2 { margin-bottom: 9px; font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
 #quick .sounds { display: grid; grid-template-columns: minmax(0, 182fr) minmax(0, 144fr); gap: 8px; }
-#quick .sound { height: 36px; }
+#quick .sound { height: 36px; container-type: inline-size; }
 #quick .sound[data-playing] { --tint: rgb(255 255 255 / 19%); }
 #quick :is(.play, .more, .add) { border: 0; background: none; }
 #quick .play {
   display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 0 12px; border-radius: inherit;
   font-size: 13.5px; white-space: nowrap;
 }
-/* Under a press its sound gives a little and lays an empty layer past its edge (glass.css), so a pressed play lays its
-   own empty layer past the rim it gives, over that one: a press near its edge, and its click, stay on it at any size. */
+/* A pressed sound gives a little (glass.css), so its pressed play or ⋯ lays an empty layer of its own past that rim. */
 @media (prefers-reduced-motion: no-preference) {
+  #quick .more:active::before { content: ""; position: absolute; inset: -2cqw; }
   #quick .play:active::before { content: ""; position: absolute; inset: -2%; border-radius: inherit; }
 }
 #quick button:focus-visible { outline: 2px solid var(--text); }
