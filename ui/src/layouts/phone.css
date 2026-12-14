@@ -8,11 +8,7 @@
   display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin-inline: auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-/* The mini header sits on top of the panes, so its padding and its progress leave out the room for the home bar that
-   its piece keeps at the bottom of the page. */
-#bar { position: relative; padding-bottom: 4px; }
-#bar .progress { bottom: 0; }
-[data-pane="player"] #bar { display: none; }
+[data-pane="player"] #mini_header { display: none; }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
 /* The top of the player: the name of the app, and the magnifier at its right end. */
