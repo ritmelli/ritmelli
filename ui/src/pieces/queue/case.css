@@ -132,7 +132,7 @@
   content: ""; position: absolute; inset: 0; background: inherit; clip-path: var(--cover-photo);
 }
 #queue[data-cased] .case .cover img { position: absolute; inset: 0; clip-path: var(--cover-photo); }
-#queue[data-cased] .case :is(.title, .about) { z-index: 2; font-stretch: 85%; }
+#queue[data-cased] .case :is(.title, .about) { z-index: 2; }
 #queue[data-cased] .case .title {
   font-size: .75rem; line-height: 1.2; font-weight: 700; color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
 }
@@ -186,5 +186,5 @@
 #queue[data-cased] .case:not(.open) li::before { right: 11px; }
 #queue[data-cased] .case:not(.open) .play { padding-right: 18px; }
 #queue[data-cased] .case:not(.open) .play::before {
-  content: var(--next); z-index: 2; font-size: .625rem; font-weight: 700; font-stretch: 85%; line-height: 1.2; color: #3A2618;
+  content: var(--next); z-index: 2; font-size: .625rem; font-weight: 700; line-height: 1.2; color: #3A2618;
 }

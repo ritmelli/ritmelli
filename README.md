@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="Ritmelli icon: a pixel-art turntable">
+  <img src="docs/icon.png" width="96" alt="Ritmelli icon: a white R on a night-blue square with stars">
 </p>
 
 <h1 align="center">Ritmelli</h1>
