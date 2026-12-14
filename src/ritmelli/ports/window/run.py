@@ -28,6 +28,7 @@ WEBVIEW2 = (
 WEBVIEW2_DATA = "janela"
 SIZE = (1280, 820)
 SMALLEST = (720, 540)
+BACKGROUND = "#0a0f1a"
 TITLE_BAR_MIDDLE = 20
 MONITOR_DEFAULTTONULL = 0
 USER_DEFAULT_SCREEN_DPI = 96
@@ -100,6 +101,9 @@ def show(url: str, title: str, folder: Path, /) -> None:
         y=place.get("y"),
         min_size=SMALLEST,
         maximized=bool(place["maximized"]),
+        background_color=BACKGROUND,
+        text_select=True,
+        zoomable=True,
     )
     window.events.shown += lambda: windows.append(window)
     window.events.maximized += lambda: place.update(maximized=True)
