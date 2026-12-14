@@ -74,8 +74,10 @@ export function mount(root, { send, mirror, t }) {
   }
 
   const natural = Object.assign(stompbox(NONE, t("effects.none"), "natural"), { className: "natural" });
-  natural.setAttribute("aria-keyshortcuts", "0");
-  natural.append(made("kbd", "", "0"));
+  if (root.closest(".desk")) {
+    natural.setAttribute("aria-keyshortcuts", "0");
+    natural.append(made("kbd", "", "0"));
+  }
   head.append(made("h2", "", t("effects.label")), natural);
 
   /**
@@ -99,7 +101,6 @@ export function mount(root, { send, mirror, t }) {
     const text = t(`effect.${each.id}.desc`) + (each.id === PEDAL ? ` ${t("effects.voice_pedal.how_to")}` : "");
     const said = Object.assign(document.createElement("span"), { id: `effect-${each.id}`, hidden: true });
     said.textContent = button.title = text;
-    button.setAttribute("aria-describedby", said.id);
     button.append(made("span", "short", short === `effect.${each.id}.short` ? name : short), said);
     if (each.latency_ms > 0) {
       const delay = Object.assign(document.createElement("span"), { id: `${said.id}-delay`, hidden: true });
@@ -108,7 +109,7 @@ export function mount(root, { send, mirror, t }) {
       const lit = made("span", "ms", t("effects.ms", { ms: Math.round(each.latency_ms) }));
       lit.insertAdjacentHTML("beforeend", icon("check"));
       button.append(lit, delay);
-    }
+    } else button.setAttribute("aria-describedby", said.id);
     return button;
   }
 
