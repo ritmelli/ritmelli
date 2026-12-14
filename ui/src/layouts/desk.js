@@ -1,10 +1,10 @@
 import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
+import { mount as dock } from "../pieces/dock/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { mount as hero } from "../pieces/hero/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as mute } from "../pieces/mute/piece.js";
-import { mount as nextDeck } from "../pieces/next_deck/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as pairing } from "../pieces/pairing/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
@@ -20,8 +20,9 @@ import { mount as windowControls } from "../pieces/window/piece.js";
 /** @import { Tools } from "../main.js" */
 
 const TOP = ["search", "pairing", "devices", "shutdown"];
-const HERO = ["hero", "deck", "next_deck"];
-const PANEL = ["mix", "mute", "effects", "queue"];
+const HERO = ["hero", "deck"];
+const PANEL = ["mix", "mute", "effects"];
+const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
 const SEARCH_WIDEST = 600;
@@ -70,18 +71,18 @@ function lockSearch(place, panel, under) {
 
 /**
  * The desk in two columns under its top: the left one holds the hero, the deck, the place of the tabs and
- * the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the
- * queue, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one column, with
- * no glass, and the pieces of the side panel move to the place of the tabs, keeping their focus and an open dialog. The
- * height of the hero goes to --hero-height, which the lid of the deck leaves. The window controls come last, after the
- * overlays.
+ * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
+ * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
+ * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
+ * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
+ * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
+ * first two, and the notice rises above the dock and the open queue. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const places = Object.fromEntries(
-    [...TOP, ...HERO, "shelf", ...PANEL, ...OVER, "window"].map((id) => [id, Object.assign(document.createElement("section"), { id })]),
-  );
+  const ids = [...TOP, ...HERO, "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
+  const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
     const made = Object.assign(document.createElement("div"), { className });
@@ -92,22 +93,37 @@ export function mount(root, tools) {
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
-  const dock = area("dock-place");
-  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, dock), ...pick(OVER), places.window);
+  const bottom = area("dock-place", ...pick(BOTTOM));
+  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, bottom), ...pick(OVER), places.window);
   refract(glass, "anchored");
   deck(places.deck, tools);
   devices(places.devices, tools);
+  dock(places.dock, tools);
   effects(places.effects, tools);
   hero(places.hero, tools);
-  new ResizeObserver(() => root.style.setProperty("--hero-height", `${places.hero.offsetHeight}px`)).observe(places.hero);
+  const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
+    document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
+  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock, queue: places.queue })) {
+    new ResizeObserver(() => measure(name, place)).observe(place);
+  }
   mix(places.mix, tools);
   mute(places.mute, tools);
-  nextDeck(places.next_deck, tools);
   offline(places.offline, tools);
   pairing(places.pairing, tools);
   queue(places.queue, tools);
+  places.queue.popover = "auto";
+  const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
+  opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;
+  const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
+  noticeBox.popover = "manual";
+  const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
+  new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
+  places.queue.addEventListener("toggle", () => {
+    opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
+    measure("queue", places.queue);
+  });
   search(places.search, tools);
-  lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, dock]);
+  lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);

@@ -1,59 +1,39 @@
-["bar.open"]
+["mini_header.open"]
 en = "Open the player"
 pt = "Abrir o tocador"
 
-["bar.empty"]
+["mini_header.empty"]
 en = "No record on the platter"
 pt = "Nenhum disco no prato"
 
-["bar.hint"]
+["mini_header.hint"]
 en = "Tap a cover to play it"
-pt = "Toque em uma capa para ouvir"
+pt = "Toque numa capa e ouça"
 
-["bar.hint_empty"]
-en = "Use the search at the top"
-pt = "Use a busca no topo"
+["mini_header.hint_empty"]
+en = "Search on the Shelf"
+pt = "Busque na Prateleira"
 
-["bar.no_channel"]
+["mini_header.no_channel"]
 en = "Unknown channel"
 pt = "Canal desconhecido"
 
-["bar.failed"]
+["mini_header.failed"]
 en = "Stopped due to an error"
 pt = "Interrompido por erro"
 
-["bar.mute"]
-en = "Mute voice"
-pt = "Silenciar voz"
-
-["bar.muted_tap"]
-en = "Voice muted: tap to unmute"
-pt = "Voz silenciada: toque para reativar"
-
-["bar.muted_notice"]
-en = "Voice muted: nobody in the game can hear you, but the music keeps playing."
-pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocando."
-
-["bar.back_notice"]
-en = "Your voice is back in the game."
-pt = "A sua voz voltou ao jogo."
-
-["bar.play"]
+["mini_header.play"]
 en = "Play"
 pt = "Tocar"
 
-["bar.pause"]
+["mini_header.pause"]
 en = "Pause"
 pt = "Pausar"
 
-["bar.resume"]
+["mini_header.resume"]
 en = "Resume"
 pt = "Continuar"
 
-["bar.again"]
+["mini_header.again"]
 en = "Play again"
 pt = "Tocar novamente"
-
-["bar.effect_on"]
-en = "Voice effect on: {name}. Tap to go back to your natural voice"
-pt = "Efeito de voz ativo: {name}. Toque para voltar à voz natural"

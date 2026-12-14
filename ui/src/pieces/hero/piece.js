@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
-import { cover, whole } from "../cover.js";
+import { picture } from "../cover.js";
 import { clock, crossedNow, outgoingTrack, paceOf } from "../deck/air.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -8,12 +8,11 @@ import { icon } from "../icons.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText, speedText } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { splitTitle, splitTrack } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
 /** @import { LibraryRecord, PlaybackTrack } from "../../contract.js" */
-/** @import { Covered } from "../cover.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Wave } from "../visor/waves.js" */
 
@@ -65,22 +64,6 @@ function levelsOf(wave, span, count) {
   });
   const top = Math.max(...means) || 1;
   return means.map((mean) => (mean < 0 ? 0 : Math.max(LOWEST, mean / top)));
-}
-
-/**
- * Draws the cover of a track in `place`, again only when the track, its picture or its title changed. A big one takes
- * the biggest picture YouTube has.
- * @param {HTMLElement} place
- * @param {Covered} track
- * @param {boolean} small
- */
-function picture(place, track, small) {
-  const drawn = JSON.stringify([track.ref, track.thumb, track.title]);
-  if (place.dataset.drawn === drawn) return;
-  place.dataset.drawn = drawn;
-  place.replaceChildren(cover(track, small));
-  const img = place.querySelector("img");
-  if (img && !small) whole(img);
 }
 
 /**
@@ -216,7 +199,7 @@ export function mount(root, tools) {
     root.hidden = !track && !problem && !library?.shelf.length;
     idle.hidden = Boolean(track);
     if (track) {
-      const { song, artist: by } = named(track, library?.shelf);
+      const { song, artist: by } = splitTrack(track, library);
       const [first, second] = lines(song);
       if (song !== written) {
         written = song;

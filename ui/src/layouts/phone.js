@@ -21,7 +21,7 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 const PANES = {
   player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
 };
-const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
+const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 
@@ -73,9 +73,9 @@ export function mount(root, tools) {
     return open;
   });
   row.append(mute, ...opens);
-  root.append(places.bar, ...Object.values(panes), row, places.offline);
+  root.append(places.mini_header, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
-  miniHeader(places.bar, tools);
+  miniHeader(places.mini_header, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
   mix(places.mix, tools);
@@ -111,7 +111,7 @@ export function mount(root, tools) {
     const left = /** @type {HTMLElement} */ (opens.find((open) => open.dataset.pane === from));
     (name === "player" ? left : panes[name]).focus({ preventScroll: true });
   }
-  /** @type {HTMLElement} */ (places.bar.querySelector(".open")).addEventListener("click", () => show("player"));
+  /** @type {HTMLElement} */ (places.mini_header.querySelector(".open")).addEventListener("click", () => show("player"));
   places.next_line.addEventListener("click", () => show("queue"));
   places.mix.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
