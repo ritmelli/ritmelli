@@ -9,6 +9,7 @@
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
+  --ok: rgb(74 222 128);
   --veil-dialog: rgb(4 7 15 / 35%);
   --spring: cubic-bezier(.22, 1, .36, 1);
 }
