@@ -171,7 +171,7 @@ function droplet(surface) {
 }
 
 /**
- * Gives the glass its refraction, with the optics of its tier. The layer is a span.refraction that glass.css places
+ * Gives the glass its refraction, with the optics of its kind. The layer is a span.refraction that glass.css places
  * over the whole glass, so the glass must be positioned. A droplet takes its dome instead.
  * @param {HTMLElement} surface
  * @param {keyof typeof KINDS | "droplet"} kind
@@ -182,9 +182,8 @@ export function refract(surface, kind) {
     return;
   }
   if (!("chrome" in window)) return;
-  const { blur, light, k1, k4, scale, bezel } = KINDS[kind];
+  const { blur, scale, bezel, light } = KINDS[kind];
   document.documentElement.dataset.refraction = "";
-  const gains = ["R", "G", "B"].map((c) => `<feFunc${c} type="table" tableValues="${light}"/>`).join("");
   const filter = filterOf(`
 <feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="blurred"/>
 <feImage x="0" y="0" preserveAspectRatio="none" result="map"/>
