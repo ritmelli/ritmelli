@@ -38,14 +38,13 @@ function made(tag, className, text) {
 
 /**
  * The effects the side panel shows next to Natural: the three most used, as the app counts them with the most used
- * first, completed by those the approved prototype shows before any use. The lit effect, when it is not among them,
- * takes the place of the third.
- * @param {readonly VoiceVoiceEffectOption[]} effects
+ * first, completed by those the approved prototype shows before any use. The lit effect of the list, when it is not
+ * among them, takes the place of the third.
+ * @param {readonly string[]} listed
  * @param {string} used
  * @param {string} on
  */
-function mostUsed(effects, used, on) {
-  const listed = effects.map((each) => each.id).filter((id) => id !== PEDAL);
+function mostUsed(listed, used, on) {
   const counted = used.split(",").map((each) => each.split(":")[0]);
   const ids = [...new Set([...counted, ...BEFORE_ANY_USE])].filter((id) => listed.includes(id));
   const three = ids.slice(0, BEFORE_ANY_USE.length);
@@ -104,7 +103,8 @@ export function mount(root, { send, mirror, t }) {
   /**
    * On the desk Natural shows its 0 key. In the side panel of the wide window the effects rest as Natural and the most
    * used, by their short names, over All, which brings in the whole list with Back by its title; Back and Esc take it
-   * away again. Returns what draws the most used and the count of All.
+   * away again. When the window changes view, the focus leaves a control the view hides for the one shown in its place.
+   * Returns what draws the most used and the count of All.
    */
   function sidePanel() {
     natural.setAttribute("aria-keyshortcuts", "0");
@@ -126,24 +126,37 @@ export function mount(root, { send, mirror, t }) {
     root.prepend(rest);
     head.prepend(back);
 
+    /**
+     * @param {EventTarget | null} at
+     * @param {HTMLElement} [instead]
+     */
+    function keepFocus(at, instead) {
+      if (!(at instanceof HTMLElement) || !root.contains(at) || at.checkVisibility()) return;
+      const value = at instanceof HTMLButtonElement ? at.value : "";
+      const same = value ? /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(`button[value="${value}"]`)) : [];
+      [instead, ...same, back, all, natural].find((each) => each?.checkVisibility())?.focus();
+    }
+
     /** @param {"open" | "closed"} to */
     function slide(to) {
-      const at = document.activeElement;
       root.dataset.slide = to;
-      if (at && root.contains(at) && !at.checkVisibility()) (to === "open" ? back : all).focus();
+      keepFocus(document.activeElement, to === "open" ? back : all);
     }
 
     all.addEventListener("click", () => slide("open"));
     back.addEventListener("click", () => slide("closed"));
     onEscape("slide", () => back.checkVisibility(), () => slide("closed"));
+    root.addEventListener("focusout", (event) => {
+      if (!event.relatedTarget) keepFocus(event.target);
+    });
     let chipsDrawn = "";
     /**
-     * @param {readonly VoiceVoiceEffectOption[]} effects
+     * @param {readonly string[]} listed
      * @param {string} on
      */
-    return (effects, on) => {
-      const ids = [NONE, ...mostUsed(effects, mirror.state.voice?.used ?? "", on)];
-      const count = effects.filter((each) => each.id !== PEDAL).length;
+    return (listed, on) => {
+      const ids = [NONE, ...mostUsed(listed, mirror.state.voice?.used ?? "", on)];
+      const count = listed.length;
       if (chipsDrawn === `${ids} ${count}`) return;
       chipsDrawn = `${ids} ${count}`;
       chips.forEach((chip, index) => {
@@ -188,11 +201,14 @@ export function mount(root, { send, mirror, t }) {
     return button;
   }
 
-  /** @param {readonly VoiceVoiceEffectOption[]} effects */
-  function grouped(effects) {
+  /**
+   * @param {readonly VoiceVoiceEffectOption[]} list
+   * @param {VoiceVoiceEffectOption | undefined} pedal
+   */
+  function grouped(list, pedal) {
     /** @type {Map<string, HTMLElement[]>} */
     const byGroup = new Map();
-    for (const each of effects.filter((one) => one.id !== PEDAL)) {
+    for (const each of list) {
       byGroup.set(each.group, [...(byGroup.get(each.group) ?? []), described(each)]);
     }
     groups.replaceChildren(...[...byGroup].flatMap(([group, buttons]) => {
@@ -200,7 +216,6 @@ export function mount(root, { send, mirror, t }) {
       box.append(...buttons);
       return [made("h3", "", t(`effect.group.${group}`)), box];
     }));
-    const pedal = effects.find((each) => each.id === PEDAL);
     const voices = mirror.state.voice?.pedal?.voices ?? [];
     changer.hidden = !pedal;
     changer.replaceChildren(...(pedal ? [described(pedal), display, ...LABEL_KEYS.map((key, index) => voiceButton(voices[index], key))] : []));
@@ -236,11 +251,12 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const voice = mirror.state.voice;
     const effects = voice?.effects ?? [];
+    const list = effects.filter((each) => each.id !== PEDAL);
     const on = voice?.effect ?? NONE;
     const listed = JSON.stringify(effects.map((each) => [each.id, each.group]));
     if (listed !== drawn) {
       drawn = listed;
-      grouped(effects);
+      grouped(list, effects.find((each) => each.id === PEDAL));
     }
     if (about.dataset.on !== on) {
       about.dataset.on = on;
@@ -249,7 +265,7 @@ export function mount(root, { send, mirror, t }) {
       about.replaceChildren(made("strong", "", name), made("span", "", t(`effect.${on}.desc`)));
       if (ms > 0) about.append(made("small", "", t("effects.ms", { ms })));
     }
-    drawPanel?.(effects, on);
+    drawPanel?.(list.map((each) => each.id), on);
     for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll("button[value]"))) {
       button.setAttribute("aria-pressed", String(button.value === on));
       button.toggleAttribute("data-asked", button.value === voice?.asked);

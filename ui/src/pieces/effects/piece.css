@@ -4,7 +4,8 @@
    short name, and the latency ends the line of what the lit effect does. The desk shows Natural without its icon, as
    the prototype does; the voice changer pedal keeps its own row under them. In the side panel of the wide window the
    effects rest as a heading, Natural and the three most used by their short names in a row, and All under them,
-   which brings in the list with Back by its title while the other pieces of the panel step aside. */
+   which brings in the list with Back by its title and the voice changer pedal at the foot of the panel, while the
+   other pieces of the panel step aside. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
@@ -39,7 +40,7 @@
 #effects .about strong::after { content: " · "; font-weight: 400; }
 #effects .rest { display: grid; justify-items: start; gap: 8px; }
 #effects .most-used { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
-#effects .most-used button { padding-inline: 12px; white-space: nowrap; }
+#effects .most-used button { padding-inline: 12px; }
 #effects .most-used [aria-pressed="true"] {
   font-weight: 400; border-color: rgb(255 255 255 / 28%); box-shadow: none; background: rgb(255 255 255 / 16%);
 }
@@ -53,9 +54,11 @@
   .desk #effects:not([data-slide="open"]) > :is(.head, .groups, .about), .desk #effects[data-slide="open"] > .rest { display: none; }
   .desk #effects .head { align-items: center; gap: 10px; margin-bottom: 5px; }
   .desk #effects .head h2 { flex: 1; font-size: 21px; font-weight: 500; letter-spacing: -.02em; }
-  .desk #effects[data-slide="open"] > .pedal { padding-top: 11px; border-top: 1px solid rgb(255 255 255 / 15%); }
+  .desk #effects[data-slide="open"] > .pedal { align-self: end; padding-top: 11px; border-top: 1px solid rgb(255 255 255 / 15%); }
 }
+.desk > .side-panel:has(> #effects[data-slide="open"]) { align-content: stretch; }
 .desk > .side-panel:has(> #effects[data-slide="open"]) > section:not(#effects) { display: none; }
+.desk #effects[data-slide="open"] { grid-template-rows: auto auto auto 1fr; }
 @media (prefers-reduced-motion: no-preference) {
   .desk #effects[data-slide="open"] > :is(.head, .groups, .about, .pedal) { animation: effects-in 220ms ease; }
   .desk #effects[data-slide="closed"] > :is(.rest, .pedal) { animation: effects-back 280ms var(--spring); }
