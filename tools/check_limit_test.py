@@ -18,9 +18,10 @@ def stalled(monkeypatch: pytest.MonkeyPatch, out: Iterable[object]) -> list[obje
         pid = 4321
         returncode = None
 
-        def __init__(self, command: list[str], **_: object) -> None:
+        def __init__(self, command: list[str], **given: object) -> None:
             self.command = command
             self.stdout = out
+            done.append(given.get("stderr"))
 
         def communicate(self, timeout: float) -> tuple[bytes, bytes]:
             done.append(timeout)
@@ -52,10 +53,11 @@ def test_a_step_past_its_limit_is_stopped_then_killed_with_its_children_on_windo
     for platform in ("win32", "linux"):
         monkeypatch.setattr(sys, "platform", platform)
         with pytest.raises(subprocess.TimeoutExpired):
-            check.ran(tmp_path, ["uv", "run", "pytest"], subprocess.STDOUT)
+            check.ran(tmp_path, ["uv", "run", "pytest"])
     tree = ["taskkill", "/T", "/F", "/PID", "4321"]
     killed = (tree, {"capture_output": True, "timeout": 60.0})
-    assert done == [900.0, killed, *ENDED, 900.0, *ENDED]
+    devnull = subprocess.DEVNULL
+    assert done == [devnull, 900.0, killed, *ENDED, devnull, 900.0, *ENDED]
 
 
 def test_a_step_that_prints_nothing_stops_at_its_limit_without_waiting_for_its_reader(
@@ -71,7 +73,7 @@ def test_a_step_that_prints_nothing_stops_at_its_limit_without_waiting_for_its_r
     daemons = [thread.daemon for thread in set(threading.enumerate()) - before]
     seen = (stopped.value.timeout, [*done], daemons)
     held.set()
-    assert seen == (0.2, ENDED, [True])
+    assert seen == (0.2, [subprocess.STDOUT, *ENDED], [True])
 
 
 def test_a_step_whose_output_cannot_be_written_is_ended_and_the_error_raised(
@@ -87,4 +89,4 @@ def test_a_step_whose_output_cannot_be_written_is_ended_and_the_error_raised(
     monkeypatch.setattr(sys, "stdout", closed)
     with pytest.raises(BrokenPipeError):
         check.echoed(tmp_path, ["uv", "run", "pytest"])
-    assert done == ENDED
+    assert done == [subprocess.STDOUT, *ENDED]
