@@ -8,6 +8,7 @@
 @font-face { font-family: "Jersey 10"; src: url(fonts/Jersey10.woff2) format("woff2"); font-display: block; }
 :root {
   color-scheme: dark;
+  --graphite: #0A0F1A;
   --text: #F5F7FC;
   --ruby: #FF768A;
   --glass-opaque: #101624;
@@ -49,6 +50,7 @@
 
 * { box-sizing: border-box; }
 html { font-size: clamp(16px, min(.9vw, 1.6vh), 20px); -webkit-tap-highlight-color: transparent; }
+html { background: var(--graphite); }
 html, body { margin: 0; }
 body {
   min-height: 100vh;
