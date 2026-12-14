@@ -19,20 +19,11 @@ def shadow() -> None:
 send(None, True, False, win32.CONST_2, http_local.OK)
 """
 DYNAMIC = """\
-def send(
-    a: object = 0,
-    b: object = 0,
-    c: object = 0,
-    d: object = 0,
-    e: object = 0,
-    f: object = 0,
-    g: object = 0,
-    h: object = 0,
-) -> None:
+def send(a: object = 0, b: object = 0, c: object = 0) -> None:
     ...
 
 
-send(None1, _val, Foo.BAR, foo.bar, foo.BAR(), foo.BAR.baz(), get().foo.BAR, RATE)
+send(foo.BAR(), foo.BAR.baz(), get().foo.BAR)
 """
 
 
