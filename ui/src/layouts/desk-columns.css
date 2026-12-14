@@ -31,7 +31,8 @@
    them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
    panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
    the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
-   lies on the glass, a dialog aside, takes the white focus ring of the glass. */
+   lies on the glass, or on the glass of the compact tabs or of Mix & voice, a dialog aside, takes the white focus ring
+   of the glass. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
@@ -41,7 +42,7 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-.desk > .side-panel :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+.desk :is(.side-panel, .tabs, .mix-place) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
 .desk > .column {

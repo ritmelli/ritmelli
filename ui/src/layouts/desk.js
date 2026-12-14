@@ -74,14 +74,15 @@ function lockSearch(place, panel, under) {
 /**
  * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
  * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
- * glass, Mute voice at their right and under them the place of the shelf order, #shelf-order, over the pane of the open
- * tab. The pane of Mix & voice holds the other pieces of the side panel, on a glass of its own; the pane of Quick sounds
- * is empty until the piece of the quick sounds comes. The pill of the open tab slides to the tab clicked, and the
- * column comes back to where it was scrolled while that tab was last open, so the shelf shows again the records it
- * showed. While the column is scrolled the strip lies on a veil, and its height goes to --tabs-height, which the column
- * keeps clear over a control it scrolls to. As the window narrows, the tab whose pane holds the focus opens, so an open
- * dialog stays shown; as it widens, a tab that has the focus hands it to the first control shown of what it opened.
- * From 1000 px only the shelf shows, and the pieces go back to the side panel.
+ * glass, Mute voice at their right and under them the place of the shelf order, #shelf-order, over what the open tab
+ * shows. Mix & voice shows the other pieces of the side panel, on a glass of its own; Quick sounds shows nothing until
+ * the piece of the quick sounds comes. The pill of the open tab slides to the tab clicked, and the column comes back to
+ * where it was scrolled while that tab was last open, so the shelf shows again the records it showed; a tab not open
+ * before opens at the scroll where the strip sticks, with what it shows right under the strip. While the column is
+ * scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which the column keeps clear over a
+ * control it scrolls to. As the window narrows, the tab that shows the focus opens, so an open dialog stays shown; as
+ * it widens, a tab that has the focus hands it to the first control shown of what it opened. From 1000 px only the
+ * shelf shows, and the pieces go back to the side panel.
  * @param {HTMLElement} column
  * @param {HTMLElement} place
  * @param {HTMLElement} panel
@@ -98,11 +99,11 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
   const pill = /** @type {HTMLElement} */ (list.firstElementChild);
   const buttons = [...list.querySelectorAll("button")];
   /** @type {Record<string, HTMLElement>} */
-  const panes = { shelf: places.shelf, quick: document.createElement("div"), mix: document.createElement("div") };
-  panes.mix.className = "mix-place glass-anchored";
-  place.append(strip, ...Object.values(panes));
+  const parts = { shelf: places.shelf, quick: document.createElement("div"), mix: document.createElement("div") };
+  parts.mix.className = "mix-place glass-anchored";
+  place.append(strip, ...Object.values(parts));
   refract(list, "anchored");
-  refract(panes.mix, "anchored");
+  refract(parts.mix, "anchored");
   /** @type {Record<string, number>} */
   const scrolled = {};
   let open = "shelf";
@@ -111,13 +112,13 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     Object.assign(pill.style, { transition: animate ? "" : "none", width: `${offsetWidth}px`, translate: `${offsetLeft}px` });
   };
   const lay = () => {
-    for (const [name, pane] of Object.entries(panes)) pane.hidden = name !== (COMPACT.matches ? open : "shelf");
+    for (const [name, part] of Object.entries(parts)) part.hidden = name !== (COMPACT.matches ? open : "shelf");
     for (const button of buttons) button.setAttribute("aria-selected", String(button.dataset.tab === open));
   };
   const move = () => {
     const compact = COMPACT.matches;
-    for (const id of PANEL) (compact ? (id === "mute" ? row : panes.mix) : panel).moveBefore(places[id], null);
-    open = (compact && TABS.find((name) => panes[name].contains(document.activeElement))) || open;
+    for (const id of PANEL) (compact ? (id === "mute" ? row : parts.mix) : panel).moveBefore(places[id], null);
+    open = (compact && TABS.find((name) => parts[name].contains(document.activeElement))) || open;
     lay();
   };
   list.addEventListener("focusout", (event) => {
@@ -130,11 +131,12 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
     if (!name || name === open) return;
     scrolled[open] = column.scrollTop;
+    const sticks = place.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
     place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
     open = name;
     lay();
     slide(true);
-    column.scrollTop = scrolled[name] ?? 0;
+    column.scrollTop = scrolled[name] ?? sticks;
   });
   new ResizeObserver(() => slide(false)).observe(list);
   new ResizeObserver(() => column.style.setProperty("--tabs-height", `${strip.offsetHeight}px`)).observe(strip);

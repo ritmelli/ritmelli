@@ -1,14 +1,15 @@
 /* The tabs of the compact window, below 1000 px, as the approved prototype of the glass desk draws them; from 1000 px
    the place of the tabs shows the shelf alone. The strip sticks to the top edge of the column, over what scrolls in it
    and under the open search, with the tabs on a glass and Mute voice at their right, under them in a window too narrow
-   for both. While the column is scrolled, the strip lies on a dark veil that blurs what scrolls under it and fades out
-   below the strip. The pill of the open tab slides to the tab clicked, and what the tab shows comes in from its side,
-   unless the system asks for less motion. Mix & voice lies on a glass of its own, and what lies on the glass of the
-   tabs or of Mix & voice, a dialog aside, takes the white focus ring of the glass. */
-.desk .tabs-place { display: flex; flex-direction: column; gap: 16px; }
+   for both, and what the open tab shows starts 4 px under it. While the column is scrolled, the strip lies on a dark
+   shade that blurs what scrolls under it and fades out below the strip. The pill of the open tab slides to the tab
+   clicked, and what the tab shows comes in from its side, unless the system asks for less motion. Mix & voice lies on a
+   glass of its own, which slides in without the fade: while a glass fades, its refraction bends none of the page and
+   draws it near black. */
+.desk .tabs-place { display: flex; flex-direction: column; gap: 4px; }
 .desk .tabs { display: none; }
 @media (max-width: 999.98px) {
-  .desk .tabs { display: block; position: sticky; top: calc(-1 * var(--room)); z-index: 3; padding: 6px 2px; }
+  .desk .tabs { display: block; position: sticky; top: calc(-1 * var(--room)); z-index: 3; padding: 6px 2px 10px; }
   .desk .tabs[data-scrolled]::before {
     content: ""; position: absolute; inset: 0 0 -24px; z-index: -1; pointer-events: none;
     background: linear-gradient(rgb(7 14 30 / 78%), rgb(7 14 30 / 64%) 66%, rgb(7 14 30 / 24%) 86%, transparent);
@@ -22,17 +23,18 @@
     background: rgb(255 255 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%), 0 1px 5px rgb(0 0 0 / 13%);
   }
   .desk [role="tab"] {
-    position: relative; padding: 6px 16px; border: 0; border-radius: 999px; background: none;
-    font-size: 16px; color: rgb(235 242 255 / 84%);
+    position: relative; padding: 4.5px 16px 7.5px; border: 0; border-radius: 999px; background: none;
+    font-size: 16px; line-height: normal; color: rgb(235 242 255 / 84%);
   }
   .desk [role="tab"][aria-selected="true"] { color: var(--text); }
   .desk .mix-place { position: relative; display: grid; gap: 16px; padding: 13px 20px 14px; border-radius: 26px; }
 }
-.desk :is(.tabs, .mix-place) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 @media (max-width: 999.98px) and (prefers-reduced-motion: no-preference) {
   .desk .tab-pill { transition: translate 240ms var(--spring), width 240ms var(--spring); }
   .desk [role="tab"] { transition: color 180ms ease; }
   .desk .tabs-place[data-from] > :not(.tabs) { animation: tab-in 200ms var(--spring); }
+  .desk .tabs-place[data-from] > .mix-place { animation-name: tab-slide; }
   .desk .tabs-place[data-from="left"] { --tab-from: -14px; }
 }
 @keyframes tab-in { from { opacity: 0; translate: var(--tab-from, 14px); } }
+@keyframes tab-slide { from { translate: var(--tab-from, 14px); } }
