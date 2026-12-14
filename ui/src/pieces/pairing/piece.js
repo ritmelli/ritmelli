@@ -1,5 +1,6 @@
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
+import { openModal } from "../overlay.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
@@ -206,7 +207,7 @@ function panel(root, { send, mirror, t }) {
   open.title = t("pairing.title");
   open.addEventListener("click", () => {
     say(message, "");
-    dialog.showModal();
+    openModal(dialog, open);
     showPairing();
   });
   pick(".new-code").addEventListener("click", async () => {

@@ -1,6 +1,7 @@
 import { notice, noticeDone } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { cover } from "../cover.js";
+import { openModal } from "../overlay.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
@@ -111,7 +112,9 @@ export function mount(root, { send, mirror, t }) {
     const on = mirror.state.autoplay?.on;
     autoplay.hidden = on === undefined;
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
+    const hiddenWithFocus = !items.length && document.activeElement === clear;
     clear.hidden = !items.length;
+    if (hiddenWithFocus) autoplay.focus();
     const n = items.length.toLocaleString(document.documentElement.lang);
     const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
     if (count.textContent !== counted) count.textContent = counted;
@@ -212,7 +215,7 @@ export function mount(root, { send, mirror, t }) {
   });
   clear.addEventListener("click", () => {
     asked.returnValue = "";
-    asked.showModal();
+    openModal(asked, () => (clear.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));
