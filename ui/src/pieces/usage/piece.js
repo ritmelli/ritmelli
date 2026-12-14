@@ -1,6 +1,7 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
 import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -25,10 +26,14 @@ function written(tag, text) {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  const dialog = Object.assign(document.createElement("dialog"), { id: root.id, ariaLabel: t("usage.title") });
+  const dialog = Object.assign(document.createElement("dialog"), {
+    ariaLabel: t("usage.title"),
+    id: root.id,
+    className: "glass-floating",
+  });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
-  const no = Object.assign(written("button", t("usage.dont_send")), { className: "no", value: "no" });
-  const yes = Object.assign(written("button", t("usage.send")), { value: "yes" });
+  const no = Object.assign(written("button", t("usage.dont_send")), { className: "glass-key", value: "no" });
+  const yes = Object.assign(written("button", t("usage.send")), { className: "glass-key", value: "yes" });
   const choices = document.createElement("div");
   choices.append(no, yes);
   form.append(
@@ -38,6 +43,7 @@ export function mount(root, { send, mirror, t }) {
   );
   dialog.append(form);
   root.replaceWith(dialog);
+  refract(dialog, "floating");
 
   let asked = false;
   function draw() {
