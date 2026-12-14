@@ -1,0 +1,32 @@
+/* The magnifier at the top of the player, as the approved prototype draws it: the circle of glass of the button row,
+   with a size, a shine, a rim and a shadow of its own. */
+.open-search {
+  --shine: radial-gradient(50% 24% at 28% 0%, #FFF3, transparent),
+    radial-gradient(40% 18% at 65% 100%, #D9F4FF38, transparent),
+    linear-gradient(140deg, #D3EDFF2B, #DEEEFF05 60%, #7BC4F81C);
+  --rim: conic-gradient(from -39deg, #FFF9, #FFFFFF1C 68deg, #06224A29 123deg, #EAFFFF88 196deg, #FFFFFF10 255deg,
+    #071B3014 300deg, #FFF9);
+  --rim-width: 1px; --size: 38px; --icon-size: 19px; --shadow: 0 3px 10px #0009201C, inset 0 0 6px #EAF7FF17;
+  --opaque: var(--glass-opaque);
+  padding: 0; border: 0;
+}
+.open-search svg { stroke-width: 2; }
+/* The pane of the magnifier takes the whole screen, with no mini header and no button row, as the approved prototype
+   draws it: the field of the search with Cancel on its right, Paste a YouTube link under them, the hint of the paste
+   while it shows, then the results. The pane places the parts of the search in a grid of its own. */
+[data-pane="search"] :is(#mini_header, #buttons) { display: none; }
+#pane-search {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 10px; padding: 10px 14px;
+}
+#pane-search > #search, #pane-search #search > .overlay { display: contents; }
+#pane-search > .paste { grid-area: 2 / 1 / 3 / -1; }
+#pane-search > .hint { grid-area: 3 / 1 / 4 / -1; }
+#pane-search #search .found { grid-area: 4 / 1 / 5 / -1; }
+#pane-search > :is(.cancel, .paste) { padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; }
+#pane-search > .paste {
+  justify-self: start; display: flex; align-items: center; gap: 9px; min-height: 47px; margin-inline: 6px;
+  color: #E4F2FF; font-size: 14px;
+}
+#pane-search > .paste svg { width: 20px; height: 20px; }
+#pane-search > .hint { margin: 0 6px 6px; color: var(--text-soft); font-size: 14px; }
+#pane-search > .hint:empty { display: none; }
