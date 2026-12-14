@@ -62,8 +62,9 @@ def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
     looping = first.state.put(
         PlaybackState(Track("shelf:r1", "One"), "playing", repeat=True)
     )
-    shelf = (replace(ONE, plays=2, played_at=AT), TWO)
-    assert waited(looping, _ended(LAP)) == Outcome(
+    later = "2026-01-01T00:03:20+00:00"
+    shelf = (replace(ONE, plays=2, played_at=later), TWO)
+    assert waited(looping, Waited(LAP, later)) == Outcome(
         looping.put(replace(lap, shelf=shelf)), effects=(SaveShelf(shelf), LAP)
     )
 

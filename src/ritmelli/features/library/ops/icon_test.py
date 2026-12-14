@@ -5,16 +5,15 @@ from ritmelli.kernel import Rejected
 
 
 @pytest.mark.parametrize(
-    ("given", "after"), [(None, "bell"), ("", None), ("air-horn", "air-horn")]
+    ("given", "after"),
+    [("", None), ("air-horn-and-a-long-tail", "air-horn-and-a-long-tail")],
 )
-def test_none_keeps_the_icon_an_empty_one_is_the_default_and_a_name_replaces_it(
-    given: str | None, after: str | None
+def test_an_empty_name_is_the_default_and_a_name_of_24_characters_replaces_it(
+    given: str, after: str | None
 ) -> None:
     assert icon(given, "bell") == after
 
 
-@pytest.mark.parametrize("given", ["icons/bell", "Bell", "a" * 25])
-def test_a_name_with_another_character_or_past_24_characters_refuses(
-    given: str,
-) -> None:
+@pytest.mark.parametrize("given", ["-bell", "Bell", "a" * 25])
+def test_a_leading_hyphen_a_capital_or_a_25th_character_refuses(given: str) -> None:
     assert icon(given, "bell") == Rejected("library.bad_icon")

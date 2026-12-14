@@ -22,8 +22,8 @@ class Edit(Command):
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
     there anyway.
     icon is the name of the icon the record shows as a quick sound: None keeps it, an
-    empty one goes back to the default icon, and a name of up to 24 lower-case letters
-    and hyphens, starting with a letter, takes its place. Another one refuses.
+    empty one goes back to the default icon, and a name that ops/icon.py accepts takes
+    its place. Another one refuses with library.bad_icon.
     short_title is the name for the pill of a quick sound on the phone; the edit does
     not read it yet."""
 
