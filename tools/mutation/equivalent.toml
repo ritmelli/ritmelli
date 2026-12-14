@@ -98,7 +98,7 @@ why = "pytest.ini holds only ASCII, which reads the same in UTF-8 and in the cod
 file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
-why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+why = "found is empty only when the search read the output of the browser to its end, or when the browser printed no address in time and was killed, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
 
 [[mutant]]
 file = "tools/check.py"
