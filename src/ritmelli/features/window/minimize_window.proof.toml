@@ -1,0 +1,5 @@
+[[step]]
+role = "pc"
+command = "minimize_window"
+args = {}
+reply = {ok = true}
