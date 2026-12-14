@@ -22,21 +22,17 @@ pt = "nenhum"
 en = "None (only other people hear the music)"
 pt = "Nenhum (apenas os outros ouvem a música)"
 
-["devices.in_use"]
-en = "In use: {name}"
-pt = "Em uso: {name}"
+["devices.no_mic"]
+en = "In use: none"
+pt = "Em uso: nenhum"
 
-["devices.in_use_ready"]
-en = "In use: {name}. The music plays through this microphone."
-pt = "Em uso: {name}. A música toca neste microfone."
+["devices.mic_ready"]
+en = "The music plays through this microphone"
+pt = "A música toca neste microfone"
 
-["devices.in_use_not_ready"]
-en = "In use: {name}. The microphone isn't ready yet, so the music can't reach it. If it stays this way, close and reopen Ritmelli."
-pt = "Em uso: {name}. O microfone ainda não está pronto: a música não chega a ele. Se continuar assim, feche e abra o Ritmelli."
-
-["devices.in_use_no_headphones"]
-en = "In use: none (only other people hear the music)"
-pt = "Em uso: nenhum (apenas os outros ouvem a música)"
+["devices.mic_not_ready"]
+en = "The microphone isn't ready yet, so the music can't reach it. If it stays this way, close and reopen Ritmelli."
+pt = "O microfone ainda não está pronto: a música não chega a ele. Se continuar assim, feche e abra o Ritmelli."
 
 ["devices.switching"]
 en = "Switching the device and restarting the audio."
@@ -51,8 +47,8 @@ en = "Couldn't switch the device. {reason}"
 pt = "Não foi possível trocar o dispositivo. {reason}"
 
 ["devices.same_mic"]
-en = "In Ritmelli, in the game, and in voice calls, choose the same microphone: the one you speak into."
-pt = "No Ritmelli, no jogo e nas chamadas de voz, escolha o mesmo microfone: o que você usa para falar."
+en = "Use the same microphone in Ritmelli, in the game, and in voice calls."
+pt = "Use o mesmo microfone no Ritmelli, no jogo e nas chamadas de voz."
 
 ["devices.usage"]
 en = "Anonymous usage data"

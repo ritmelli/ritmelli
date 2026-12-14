@@ -29,15 +29,14 @@ const MARKUP = `
 <header><h2 id="devices-title" data-text="devices.button"></h2><button class="close">${icon("x")}</button></header>
 <div class="roll">
 <section><label for="devices-mic" data-text="devices.mic"></label>
-<span class="pick">${icon("mic")}<select id="devices-mic" aria-describedby="devices-mic-in-use"></select>${icon("up-down")}</span>
-<small class="heard" id="devices-mic-in-use"><span class="dot" aria-hidden="true"></span><span></span></small>
+<span class="pick">${icon("mic")}<select id="devices-mic" aria-describedby="devices-mic-state"></select>${icon("up-down")}</span>
+<small class="heard" id="devices-mic-state"><span class="dot" aria-hidden="true"></span><span></span></small>
 <span class="level" aria-hidden="true"><span></span></span></section>
 <section><label for="devices-headphones" data-text="devices.headphones"></label>
-<span class="pick">${icon("headset")}<select id="devices-headphones" aria-describedby="devices-headphones-in-use"></select>${icon("up-down")}</span><small id="devices-headphones-in-use"></small></section>
+<span class="pick">${icon("headset")}<select id="devices-headphones"></select>${icon("up-down")}</span></section>
 <label class="toggle auto-level"><span aria-hidden="true" data-text="devices.auto_level"></span><small id="devices-auto-level"></small></label>
 <label class="toggle usage"><span aria-hidden="true" data-text="devices.usage"></span><small id="devices-usage" data-text="devices.usage_text"></small></label>
-<p class="tips"><span data-text="devices.same_mic"></span>
-<span data-text="devices.discord_hint"></span> <span data-text="welcome.game.push_to_talk"></span></p>
+<p class="tips" data-text="devices.same_mic"></p>
 <p class="said" role="status"></p>
 </div></form></dialog>`;
 
@@ -68,8 +67,8 @@ function choices(select, options, chosen, used) {
 /**
  * The button of the devices and their dialog of floating glass. The dot on the button is ruby while the voice is muted
  * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
- * dot of the line under the microphone says the same but for the mute, and hides while no meter tells whether the
- * filter reads the music of the open microphone, as in --mock.
+ * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
+ * the music of the open microphone, as in --mock.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -94,8 +93,7 @@ export function mount(root, { send, mirror, t }) {
   found(".auto-level").append(autoLevel);
   const [status, autoLevelSaid, level] = [found(".said"), found("#devices-auto-level"), found(".level > span")];
   const [openDot, micDot] = /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".dot"));
-  const micUsed = found(".heard > span:last-child");
-  const headphonesUsed = found("section + section > small");
+  const micState = found(".heard > span:last-child");
   const [mic, headphones] = root.querySelectorAll("select");
   const decibels = new Intl.NumberFormat(document.documentElement.lang, {
     minimumFractionDigits: 1,
@@ -118,9 +116,9 @@ export function mount(root, { send, mirror, t }) {
   function heard() {
     const name = mirror.state.devices?.active_mic;
     const readers = mirror.meter?.readers;
-    const reach = readers ? "devices.in_use_ready" : "devices.in_use_not_ready";
-    const text = t(!name || readers === undefined ? "devices.in_use" : reach, { name: name ?? t("devices.none") });
-    if (micUsed.textContent !== text) micUsed.textContent = text;
+    const reach = readers ? "devices.mic_ready" : "devices.mic_not_ready";
+    const text = !name ? t("devices.no_mic") : readers === undefined ? "" : t(reach);
+    if (micState.textContent !== text) micState.textContent = text;
     const music = !name ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
     micDot.dataset.state = music;
     openDot.dataset.state = mirror.state.voice?.muted ? "off" : music || "ok";
@@ -144,13 +142,11 @@ export function mount(root, { send, mirror, t }) {
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
       choices(mic, [ownMic, ...inputs.map((name) => new Option(name))], now.chosen_mic, now.active_mic);
-      const ownOut = new Option(t("devices.windows_default", { name: now.default_output ?? nothing }), DEFAULT);
+      const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
+      const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
       const outputs = now.outputs.filter(real).map((name) => new Option(name));
       const none = new Option(t("devices.no_headphones"), "");
       choices(headphones, [ownOut, ...outputs, none], now.chosen_headphones, now.active_headphones);
-      headphonesUsed.textContent = now.active_headphones
-        ? t("devices.in_use", { name: now.active_headphones })
-        : t("devices.in_use_no_headphones");
     }
     const autoOn = mirror.state.mix?.auto_level ?? true;
     autoLevel.setAttribute("aria-checked", String(autoOn));
