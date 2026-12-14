@@ -1,4 +1,4 @@
-#pairing-open { display: inline-flex; align-items: center; justify-content: center; }
+#pairing-open { align-items: center; justify-content: center; }
 
 /* The dialog of the approved prototype of the glass desk. Its title stays in view, and the rest scrolls in a box of its
    own where the window is too short for it, such as the smallest window of the pc; the box keeps room for the focus
