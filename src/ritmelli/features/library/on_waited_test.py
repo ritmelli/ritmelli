@@ -27,8 +27,11 @@ NOT_DUE = (
 COVERS = Wait(2.0, lane="library.covers")
 
 
+AT = "2026-01-01T00:00:00+00:00"
+
+
 def _ended(wait: Wait) -> Waited:
-    return Waited(wait, "2026-01-01T00:00:00+00:00")
+    return Waited(wait, AT)
 
 
 def _start(deck: PlaybackState, ref: str) -> State:
@@ -39,7 +42,7 @@ def test_the_wait_on_a_record_with_no_duration_counts_one_listen() -> None:
     start = _start(
         PlaybackState(Track("shelf:r2", "Two"), "playing", repeat=True), "shelf:r2"
     )
-    shelf = (ONE, replace(TWO, plays=1))
+    shelf = (ONE, replace(TWO, plays=1, played_at=AT))
     counted = replace(
         LISTEN, shelf=shelf, listen_ref="shelf:r2", listen_from=40.0, listen_left=0.0
     )
@@ -51,7 +54,7 @@ def test_the_wait_on_a_record_with_no_duration_counts_one_listen() -> None:
 def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
     start = _start(PlaybackState(Track("shelf:r1", "One"), "playing"), "shelf:r1")
     first = waited(start, _ended(WAIT))
-    shelf = (replace(ONE, plays=1), TWO)
+    shelf = (replace(ONE, plays=1, played_at=AT), TWO)
     lap = replace(
         LISTEN, shelf=shelf, listen_ref="shelf:r1", listen_from=40.0, listen_left=200.0
     )
@@ -59,8 +62,9 @@ def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
     looping = first.state.put(
         PlaybackState(Track("shelf:r1", "One"), "playing", repeat=True)
     )
-    shelf = (replace(ONE, plays=2), TWO)
-    assert waited(looping, _ended(LAP)) == Outcome(
+    later = "2026-01-01T00:03:20+00:00"
+    shelf = (replace(ONE, plays=2, played_at=later), TWO)
+    assert waited(looping, Waited(LAP, later)) == Outcome(
         looping.put(replace(lap, shelf=shelf)), effects=(SaveShelf(shelf), LAP)
     )
 

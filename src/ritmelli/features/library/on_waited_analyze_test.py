@@ -32,7 +32,7 @@ def test_the_listen_asks_for_the_analysis_and_the_deck_heard_does_not() -> None:
         DeckHeard("shelf:r1", 0.0, True),
     )
     assert heard.effects == (LISTEN,)
-    shelf = (replace(no_duration, plays=1),)
+    shelf = (replace(no_duration, plays=1, played_at="2026-01-01T00:00:00+00:00"),)
     library = heard.state[LibraryState]
     asked = replace(
         library, shelf=shelf, listen_from=30.0, listen_left=0.0, analyzing="r1"
