@@ -65,10 +65,11 @@
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
 #notice[popover] { top: auto; overflow: visible; }
-/* The alert of YouTube down sits in the left column, under the search and never over the side panel. While the hero
-   shows a track, it lies over the text of the hero, as the approved prototype lays it in a wide window, where
-   layouts/desk.js measures that text, and the hero makes room for it; the column holds it, so it scrolls with the
-   hero. With no track, it sits at the top of the column, in the middle, as wide as the prototype draws it there. */
+/* The alert of YouTube down sits in the left column, under the search and never over the side panel. While the text
+   of the hero shows, the alert lies over it, as the approved prototype lays it in a wide window, where layouts/desk.js
+   measures that text, and the hero makes room for it; the column holds it, so it scrolls with the hero. With no track
+   on the deck, or while the tracks cross and the hero shows the live transition, that text is hidden, and the alert
+   sits at the top of the column, in the middle, as wide as the prototype draws it there. */
 .desk > .column { position: relative; }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }
