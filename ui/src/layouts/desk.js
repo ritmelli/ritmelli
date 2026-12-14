@@ -80,8 +80,11 @@ function lockSearch(place, panel, under) {
  * the warning fits the room the hero keeps above its text, and the hero then takes data-alert; else it sits at the top
  * of the column, and its height with the gap under it goes to --unread-room, which the lid of the deck gives up while
  * it has height left. Where it lies is measured again as the warning or the hero change size and as a font loads, since
- * over the hero its box keeps the height of the room while its text grows. The measure takes the warning out of the
- * column for a moment, which can shorten the column under its scroll, so it puts the scroll of the column back.
+ * over the hero its box keeps the height of the room while its text grows. The warning moving into or out of the
+ * column, the room it takes from the lid and its trial out of the column, which can shorten the column under its
+ * scroll, move what the column shows, so while the column is scrolled the layout notes, as it scrolls and after each
+ * measure, how far below its top sits the first of the hero, the deck, the place of the tabs and the shelf whose top
+ * it shows, else the shelf, and the measure puts that one back there.
  * Below 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
  * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
@@ -147,15 +150,25 @@ export function mount(root, tools) {
   const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
   const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
   column.prepend(unread);
+  const held = [places.hero, places.deck, tabs, places.shelf];
+  const below = (/** @type {HTMLElement} */ place) => place.getBoundingClientRect().top - column.getBoundingClientRect().top;
+  /** @type {HTMLElement | undefined} */
+  let seen;
+  let was = 0;
+  const look = () => {
+    seen = column.scrollTop ? (held.find((place) => below(place) >= 0) ?? places.shelf) : undefined;
+    was = seen ? below(seen) : 0;
+  };
+  column.addEventListener("scroll", look);
   const lay = () => {
-    const top = column.scrollTop;
     unread.toggleAttribute("data-over-hero", true);
     const over = getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     const height = over ? 0 : unread.offsetHeight;
     document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
-    column.scrollTop = top;
+    if (seen) column.scrollTop += below(seen) - was;
+    look();
   };
   const placed = new ResizeObserver(lay);
   for (const each of [unread, places.hero]) placed.observe(each);
