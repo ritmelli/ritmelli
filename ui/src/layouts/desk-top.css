@@ -12,12 +12,13 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 70px; padding-top: 4px;
 }
 .desk .wordmark {
-  margin-left: 10px; translate: 0 -1px; color: white; font-size: 33px; font-weight: 500; letter-spacing: -.024em;
+  margin-left: 10px; translate: 0 -1px; color: white; font-size: 33px; font-weight: 500; line-height: normal;
+  letter-spacing: -.024em;
 }
 .desk :is(#search, #shutdown) { display: contents; }
 .desk #search .pill { flex: 1 1 0; min-width: 0; max-width: 440px; margin-inline: auto; }
 .desk .top-right {
-  display: flex; flex: 0 0 var(--side-panel-width); align-items: center; gap: 10px; margin-left: 14px; padding-left: 6px;
+  display: flex; flex: 0 0 var(--panel-width); align-items: center; gap: 10px; margin-left: 14px; padding-left: 6px;
 }
 
 /* Each key of the capsule takes half of it, a key of one row that lights a pill of its own under the mouse and while its
