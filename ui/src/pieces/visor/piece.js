@@ -454,7 +454,8 @@ export function mount(root, tools) {
   /**
    * A frame of the visor, none while the page is hidden. A visor that the search results hide skips its paint, and the
    * frame after they close paints it. On the phone, a visor out of sight, as in a pane other than the player or while
-   * no tracks cross, takes no more frames, and its box that shows again wakes it.
+   * no tracks cross, takes no more frames, and its box that shows again wakes it. A browser with no checkVisibility, as
+   * Safari before 17.4 on an older iPhone, tells it by the boxes of the visor and its visibility.
    */
   function tick() {
     drawing = 0;
@@ -463,7 +464,8 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    const seen = root.checkVisibility({ visibilityProperty: true });
+    const seen = root.checkVisibility?.({ visibilityProperty: true }) ??
+      (root.getClientRects().length > 0 && getComputedStyle(root).visibility === "visible");
     if (seen) render();
     if (running && (seen || !phone)) drawing = requestAnimationFrame(tick);
   }

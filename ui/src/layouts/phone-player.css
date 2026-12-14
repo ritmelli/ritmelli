@@ -12,5 +12,6 @@
 #next_line { width: 100%; max-width: 358px; margin-inline: auto; padding-inline: 20px; }
 #pane-player > #next_line[hidden] { display: block !important; visibility: hidden; }
 /* The visor of the transition, under the two covers the player shows while two tracks cross, as tall as in the
-   approved prototype; the covers give up their height before it. */
-#player #visor { flex: none; height: 84px; margin-top: 20px; }
+   approved prototype when there is room. It takes the room first, a hundred times faster than the covers, so the covers
+   give up their height before it. */
+#player #visor { flex: 100 1 0; max-height: 84px; margin-top: 20px; }

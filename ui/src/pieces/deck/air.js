@@ -1,6 +1,7 @@
 /**
  * The deck on air, as the deck, the hero and the mix read it: the second it is at, a time as a clock, the time to the
- * next transition, the tempo it plays at, and the plan of a transition read at a second of the track on air.
+ * next transition, the tempo it plays at, the plan of a transition read at a second of the track on air, whether its
+ * two tracks cross now, and the track going out.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -9,7 +10,7 @@
 
 import { speedText, tempoOf } from "../tempo.js";
 
-/** @import { EffectsPlan } from "../../contract.js" */
+/** @import { EffectsPlan, PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const SLOWEST = 0.9;
@@ -17,6 +18,8 @@ const HALVINGS = 40;
 const SHORTEST_S = 1e-3;
 /** The frames of the sound in a second. */
 const RATE = 48000;
+/** @type {{plan: string, seen: PlaybackTrack | null, gone: PlaybackTrack | null} | null} */
+let kept = null;
 
 /**
  * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
@@ -139,4 +142,32 @@ export function crossed(plan, out) {
   const inGain = plan.in_level * Math.sin((rise * Math.PI) / 2) + (1 - plan.in_level) * climb;
   const outGain = Math.cos((share(crossing - plan.hold_out, plan.fade_out - plan.hold_out) * Math.PI) / 2);
   return Math.atan2(inGain, outGain) / (Math.PI / 2);
+}
+
+/**
+ * While the two tracks of a transition cross, from the handover until the track going out falls silent: its plan, and
+ * how far the crossfader went, the share of `crossed`. Null at any other time, as with a plan kept after the overlap,
+ * on a lap of Repeat.
+ * @param {Tools["mirror"]} mirror
+ */
+export function crossing(mirror) {
+  const { transition } = mirror.state;
+  const plan = transition?.stage === "overlap" ? transition.done : null;
+  const share = plan ? crossed(plan, since(plan, position(mirror))) : null;
+  return plan && share !== null ? { plan, share } : null;
+}
+
+/**
+ * The outgoing track of the transition: the track on air in the last state before a new plan of the transition, so
+ * also a record deleted from the shelf while it played, which never enters the history; with none seen, as when the
+ * page opens during the overlap, the last track of the history. Each piece that shows it reads it at each state, as two
+ * states can come in one frame, and a second read of the same state changes nothing.
+ * @param {Tools["mirror"]} mirror
+ */
+export function outgoing(mirror) {
+  const { playback, queue, transition } = mirror.state;
+  const plan = JSON.stringify(transition?.done ?? null);
+  const gone = !kept ? null : plan === kept.plan ? kept.gone : kept.seen;
+  kept = { plan, seen: playback?.track ?? null, gone };
+  return gone ?? queue?.history.at(-1) ?? null;
 }

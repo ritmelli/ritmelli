@@ -9,16 +9,14 @@
  * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
  * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least on
  * the pc and from nothing on the phone; a plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one
- * going out is the cover of the track on air in the last state before a new plan of the transition, kept at each state,
- * as two states can come in one frame; with none seen, as when the page opens during the overlap, it is the cover of
- * the last track of the history.
+ * going out is the cover of the `outgoing` track of deck/air.js, the track the phone player shows going out.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
  * section says the state in data-state, cover or graphite, and data-crossing, and each cover layer in data-light. It
  * draws at most once a frame, and never while the page is hidden.
  */
 
 import { mirror } from "../../mirror.js";
-import { crossed, position, since } from "../deck/air.js";
+import { crossing, outgoing } from "../deck/air.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -52,11 +50,8 @@ const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => (
 /** @type {Map<string, Tone>} */
 const tones = new Map();
 let frame = 0;
-let plan = "null";
 let rev = -1;
-/** @type {{thumb: string | null} | null} */
-let seen = null;
-/** @type {{thumb: string | null} | null} */
+/** @type {{thumb?: string | null} | null} */
 let left = null;
 
 function schedule() {
@@ -102,16 +97,14 @@ function show(layer, src) {
 
 function paint() {
   frame = 0;
-  const { playback, queue, transition } = mirror.state;
-  const thumb = playback?.track?.thumb ?? null;
+  const thumb = mirror.state.playback?.track?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const done = transition?.stage === "overlap" ? transition.done : null;
-  const share = cover !== null && done ? crossed(done, since(done, position(mirror))) : null;
+  const share = cover !== null ? (crossing(mirror)?.share ?? null) : null;
   const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
   root.dataset.state = cover === null ? "graphite" : "cover";
   root.toggleAttribute("data-crossing", share !== null);
   if (share !== null) {
-    show(under, left ? left.thumb : (queue?.history.at(-1)?.thumb ?? null));
+    show(under, left?.thumb ?? null);
     show(over, cover);
     over.element.style.opacity = String(mirror.role === "phone" ? share : Math.max(LEAST_CROSSED, share));
     return;
@@ -128,17 +121,13 @@ function paint() {
 }
 
 function changed() {
-  const { playback, transition } = mirror.state;
-  const thumb = playback?.track?.thumb ?? null;
+  const thumb = mirror.state.playback?.track?.thumb ?? null;
   if (thumb !== null && mirror.rev !== rev && tones.get(thumb)?.failed) {
     tones.delete(thumb);
     for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
   }
   rev = mirror.rev;
-  const now = JSON.stringify(transition?.done ?? null);
-  if (now !== plan) left = seen;
-  plan = now;
-  seen = playback?.track ? { thumb } : null;
+  left = outgoing(mirror);
   schedule();
 }
 
