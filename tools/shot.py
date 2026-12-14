@@ -32,7 +32,8 @@ FLAGS = (
     "--hide-scrollbars",
     "about:blank",
 )
-OPTIONS = ("--seed", "--role", "--size", "--out", "--browser")
+NEEDED = ("--seed", "--role", "--size")
+OPTIONS = (*NEEDED, "--out", "--browser")
 TAKES = {"--touch": 0, "--offline": 0, "--send": 3}
 LISTENING = b"DevTools listening on "
 PAIR = re.compile(r"((?:[^=\[]|\[[^\]]*\])*)=(.*)")
@@ -233,8 +234,9 @@ class Tab:
             for word, values in steps
         ]
         passed.append(fit(await self.value(called(FITS)), width, height))
-        shot = await self.call("Page.captureScreenshot", {"format": "png"})
-        Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
+        if "--out" in given:
+            shot = await self.call("Page.captureScreenshot", {"format": "png"})
+            Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
         return int(not all(passed))
 
     async def isolated(
@@ -295,6 +297,11 @@ async def shoot(argv: list[str], /) -> int:
     pairs = parsed(argv)
     given = {word: values[0] for word, values in pairs if word in OPTIONS}
     steps = [pair for pair in pairs if pair[0] not in OPTIONS]
+    wrong = [f"no {word}" for word in NEEDED if word not in given]
+    wrong += [f"unknown option {word}" for word, _ in steps if word not in STEPS]
+    if wrong:
+        print("tools/shot.py:", ", ".join(wrong), file=sys.stderr)
+        return 2
     shared = "--browser" in given
     with (
         subprocess.Popen([*MOCK, given["--seed"]], stdin=PIPE, stdout=PIPE) as mock,
