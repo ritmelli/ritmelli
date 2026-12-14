@@ -52,7 +52,7 @@ def test_with_the_shelf_file_not_open_the_video_queues_and_asks_no_download() ->
 IN_TEST = """\
 def test_the_example_moves_its_entry_to_the_top_and_the_built_order_stays() -> None:
     example = sent(Move)
-    start = replace(QUEUE, items=(Q2, Q1, S3))
+    start = run(QUEUE, Remove("q3")).state
     assert run(start, example) == Outcome(State().put(QUEUE), events=CHANGED)
 
 
