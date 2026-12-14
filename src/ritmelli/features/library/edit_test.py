@@ -8,7 +8,17 @@ from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00")
-TWO = Record("r2", "Two", 20.0, None, None, None, "2000-01-01T00:00:00", quick=True)
+TWO = Record(
+    "r2",
+    "Two",
+    20.0,
+    None,
+    None,
+    None,
+    "2000-01-01T00:00:00",
+    quick=True,
+    short_title="Lee",
+)
 LIBRARY = LibraryState(shelf=(ONE, TWO), unread=("library/library.json",))
 PLAYING = PlaybackState(Track("shelf:r2", "Two"), "playing")
 START = State().put(LIBRARY).put(PLAYING)
