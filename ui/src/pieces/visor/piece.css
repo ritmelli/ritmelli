@@ -1,6 +1,6 @@
 #visor {
   position: relative; height: 50px; margin-top: .5rem;
-  background: #0B0807; cursor: grab; touch-action: none; user-select: none;
+  background: #0B0807; cursor: grab; touch-action: none;
 }
 #visor.dragging { cursor: grabbing; }
 #visor > span {

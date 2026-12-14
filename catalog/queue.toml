@@ -1,5 +1,6 @@
 [command.clear]
 roles = ["pc", "phone"]
+args.keep_similar = {type = "bool", default = "False"}
 
 [command.enqueue]
 roles = ["pc", "phone"]

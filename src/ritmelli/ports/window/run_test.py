@@ -92,6 +92,12 @@ class Window:
         self.width, self.height, self.x, self.y = 1920, 1032, -8, -8
         self.minimized = False
 
+    def minimize(self) -> None:
+        self.done.append("minimize")
+
+    def maximize(self) -> None:
+        self.done.append("maximize")
+
     def restore(self) -> None:
         self.done.append("restore")
 

@@ -15,6 +15,10 @@ from ritmelli.kernel import Command, Outcome, Result, Role, State, command
 @command(roles={Role.PC, Role.PHONE}, example={})
 @dataclass(frozen=True)
 class Clear(Command):
+    """keep_similar is not read yet: the clear empties every entry either way."""
+
+    keep_similar: bool = False
+
     def apply(self, state: State, /) -> Outcome[Result]:
         queue = state[QueueState]
         emptied = state.put(replace(queue, items=(), built_order=()))

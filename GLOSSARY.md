@@ -2,9 +2,11 @@
 
 One English name per concept. The Portuguese term is on the left. Use the English name in code and docs.
 
+- aba = compact tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
 - abaixar = duck (lowering the music the game hears for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
+- alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
 - alimentador = feeder (the thread of one deck that reads the decoder and puts blocks in the deck)
 - alvo = target (the hash of the microphone the filter acts on; 0 is none)
 - análise = analysis (the --analyze child: the loudness of a whole record file and the tempo of its start and end, one record per process, below normal priority)
@@ -22,6 +24,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - bloco = block (480 frames at 48 kHz, 10 ms)
 - botões da janela = window controls (the minimize, maximize and close buttons that the page draws at the top right of the app window when the window has no Windows title bar)
 - caixa de entrada = inbox
+- camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page, or a panel drawn over it, such as the open search results; while a dialog or a menu is open, the keys of the page wait)
 - cartão de prova = proof card (the verifier's report under `## Proof`, ending with the Verdict line)
 - casca = shell (a command of the catalog with no `apply` yet)
 - catálogo = catalog (the frozen names of commands and fields, in `catalog/`)
@@ -37,6 +40,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)
 - disco = record (one item of the shelf, with its audio file in the data folder)
 - disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or one that says "not a bot")
+- doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
 - dono do estado = keeper (the one thread that changes the state)
 - eco do corte = cut echo (the last beat of the outgoing track, without bass, six times, from the last hit on)
 - efeito = effect
@@ -71,9 +75,12 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - golpe final = last hit (the last strong beat of the outgoing track, where the next one's first beat falls)
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
+- herói = hero (the big block at the top of the left column of the desk: the cover, the title and the time of the track on air)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
+- ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound; not the app icon)
 - ícone do app = app icon (the night-blue square with the white R: the icon of the exe, of the setup, of the browser tab and of the phone's home screen)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
+- janela compacta = compact window (the desk below 1000 px wide: one column with compact tabs)
 - leitor = reader (an instance of the filter that reads the ring)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
 - linha da próxima = next line (the line of the player under the previous, play and skip buttons: the next track, and when the transition comes or how far it crossed)
@@ -92,7 +99,9 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - nome curto = short title (the name the pill of a quick sound shows on the phone, such as Horn for General Lee Horn; with none, the pill shows the title)
 - nome do PC = pc name (the name the computer has on the home network, that the pairing page of a phone shows)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
+- ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
+- painel da direita = side panel (the glass column on the right of the wide desk: the mix, the quick sounds, the voice effects and the voice changer)
 - papel = role
 - parecida = similar (a track the source finds for the autoplay; in the queue, a similar entry)
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
@@ -101,9 +110,9 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, piece.css and texts.toml)
-- pedal de efeito = stompbox (the button and the drawing of one voice effect on the effect board)
-- pedal de troca de voz = voice changer pedal (the stompbox of the effect `voice-changer`, with its voices and its display; `pedal` in the voice slice)
-- pedaleira = effect board (the piece `effects`, with the stompboxes of the voice effects)
+- pedal de efeito = stompbox (the button of one voice effect on the effect board)
+- pedal de troca de voz = voice changer pedal (the voice changer as the effect board offers it: its voices and the steps that measure the pitch; `pedal` in the voice slice)
+- pedaleira = effect board (the piece `effects`: the voice effects a person picks from)
 - pedido = request (a text to play now or put in the queue: the app searches it and picks one hit)
 - pedido do dono = owner's request (the line after `Kind: core`: Type 1 to Type 4)
 - pista da voz = voice track (the part of the ring where the voice changer writes the converted voice; the filter puts it in place of the voice of the microphone)
@@ -124,6 +133,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
 - reação = reaction
+- realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
 - registro M1 = M1 log (one line per dry-out, with its lap, state and level)
 - reprodução = playback (the feature that holds the deck, its track and its anchor)
@@ -142,6 +152,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - sorteio = draw (a value taken at random: a code or a key by the `Draw` effect of `ports/secret/`, or a place in the queue from its seed)
 - thread do som = sound thread (the one thread that mixes and writes the ring)
 - tique = pump (the thread that brings the events of the sound thread to the keeper 15 times a second)
+- tocado em = played at (when a record of the shelf last counted a listen)
 - tocador = player (the pane the phone opens on: the cover, the title, the previous, play and skip buttons, the next line, two sliders and the quick sounds)
 - token = token (the number that ties a message of the sound to its effect)
 - tom da voz = voice pitch (the pitch at which a voice sounds right, `tom_hz` in the `voz.json` of its release)
@@ -155,6 +166,8 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - vaga = slot (one effect place in the FxProperties of a microphone)
 - verificador = verifier (an agent that wrote no commit of the PR and runs its proof card)
 - versão nova = new version (a version the update task found, before it is installed)
+- véu = veil (the dark layer behind an open dialog or the open search)
 - vista = pane (what the middle of the phone shows, one at a time: the player, the effects, the queue, the shelf or the search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz pelo app = voice by app (a voice effect the filter does not run, that the app runs through `voz.dll` and sends to the game in place of the raw voice)
+- YouTube fora = YouTube down (the app could not reach YouTube at its last try; what is local still works)

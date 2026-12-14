@@ -19,12 +19,14 @@ class Edit(Command):
     title is its new name; a blank one keeps the name it has.
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
     there anyway.
+    icon is not read yet: the edit ignores it.
     short_title is the name for the pill of a quick sound on the phone; the edit does
     not read it yet."""
 
     id: str
     title: str | None = None
     quick: bool | None = None
+    icon: str | None = None
     short_title: str | None = None
 
     def apply(self, state: State, /) -> Outcome[Result]:

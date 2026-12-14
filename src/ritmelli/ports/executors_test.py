@@ -15,6 +15,7 @@ RAIL_OF = {
     analysis.AnalyzeTrack: "general",
     analysis.StopAnalysis: "general",
     clock.Wait: "general",
+    http.Get: "general",
     http.Post: "general",
     secret.Draw: "general",
     sound_device.CheckDevices: "devices",
@@ -25,11 +26,15 @@ RAIL_OF = {
     win_volume.SetMicVolume: "devices",
     window.RaiseWindow: "general",
     window.CloseWindow: "general",
+    window.MinimizeWindow: "general",
+    window.MaximizeWindow: "general",
 }
 FEATURE_OF = {
     analysis.TrackAnalyzed: None,
     analysis.AnalysisFailed: None,
     clock.Waited: None,
+    http.Got: None,
+    http.GetFailed: None,
     http.Posted: None,
     http.PostFailed: None,
     secret.Drawn: None,
@@ -47,6 +52,7 @@ FEATURE_OF = {
     win_volume.MicVolumeRead: "voice",
     window.WindowRaised: None,
     window.WindowMissing: None,
+    window.WindowResized: "window",
 }
 
 

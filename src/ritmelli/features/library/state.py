@@ -63,6 +63,7 @@ class LibraryState:
     analyzed: tuple[str, ...] = ()
     analyzing: str | None = None
     loudness: tuple[VideoLoudness, ...] = ()
+    youtube_down: bool = shown(False, to={Role.PHONE})
 
 
 @dataclass(frozen=True)
