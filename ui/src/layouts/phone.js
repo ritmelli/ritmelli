@@ -10,7 +10,6 @@ import { mount as nextLine } from "../pieces/next_line/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
-import { encase } from "../pieces/queue/case.js";
 import { mount as queue } from "../pieces/queue/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
@@ -84,7 +83,6 @@ export function mount(root, tools) {
   nextLine(places.next_line, tools);
   offline(places.offline, tools);
   queue(places.queue, tools);
-  encase(places.queue, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
   pressUnderFinger(places.devices, "#devices > button");
