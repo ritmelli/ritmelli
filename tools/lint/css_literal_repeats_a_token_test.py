@@ -5,6 +5,7 @@ import css_literal_repeats_a_token as rule
 import pytest
 
 REPO = Path(__file__).parents[2]
+LIVE = rule.TOKENS
 MOLD = (
     "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'"
     " width='28' height='33'%3E%3C/svg%3E\")"
@@ -16,6 +17,7 @@ BASE = f""":root {{
   --rosewood: #2A1812;
   --ink: #2a1812;
   --ink-2: #5C4A3C;
+  --outline: #1A0B04;
   --ivory: #EEE3CF;
   --signal: #F2735E;
   --vinyl: #17110F;
@@ -37,6 +39,7 @@ SHEETS = {"ui/src/base.css": BASE, "ui/src/pieces/glass.css": GLASS}
 TOKENS = {
     0x2A1812: "var(--rosewood) of ui/src/base.css or var(--ink) of ui/src/base.css",
     0x5C4A3C: "var(--ink-2) of ui/src/base.css",
+    0x1A0B04: "var(--outline) of ui/src/base.css",
     0xEEE3CF: "var(--ivory) of ui/src/base.css",
     0xF2735E: "var(--signal) of ui/src/base.css",
     0x17110F: "var(--vinyl) of ui/src/base.css",
@@ -93,7 +96,7 @@ WANTED = [
 
 @pytest.fixture(autouse=True)
 def tokens(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(rule.TOKENS, MOLD, TOKENS[MOLD])
+    monkeypatch.setattr(rule, "TOKENS", TOKENS)
 
 
 def flagged(path: str, first: int, css: str) -> list[tuple[int, str]]:
@@ -131,9 +134,11 @@ def test_a_token_color_in_any_form_is_flagged() -> None:
 def test_only_a_token_of_the_root_of_a_sheet_is_its_own() -> None:
     paths = ["ui/src/base.css", "ui/src/layouts/top.css"]
     lines = [[line for line, _ in flagged(path, 1, BASE)] for path in paths]
-    assert lines == [[9, 13], [2, 3, 4, 5, 6, 7, 9, 11, 13]]
+    assert lines == [[10, 14], [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14]]
 
 
 def test_the_root_of_each_sheet_gives_its_tokens() -> None:
+    named = {s for name in LIVE.values() for s in rule.SHEETS if f" of {s}" in name}
     assert {REPO / sheet for sheet in rule.SHEETS} <= set(REPO.glob(rule.FILES))
+    assert named == set(rule.SHEETS)
     assert rule.tokens(SHEETS) == TOKENS
