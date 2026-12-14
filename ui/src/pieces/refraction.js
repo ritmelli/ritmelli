@@ -195,6 +195,8 @@ export function refract(surface, kind) {
 <feDisplacementMap in="blurred" in2="map" xChannelSelector="R" yChannelSelector="G" result="bent"/>
 ${light}
 `);
+  const blurred = /** @type {SVGFEGaussianBlurElement} */ (filter.node.querySelector("feGaussianBlur"));
+  const bent = /** @type {SVGFEDisplacementMapElement} */ (filter.node.querySelector("feDisplacementMap"));
   const layer = Object.assign(document.createElement("span"), { className: "refraction" });
   layer.setAttribute("aria-hidden", "true");
   layer.style.backdropFilter = filter.url;
@@ -204,8 +206,8 @@ ${light}
     if (!w) return;
     const { blur, scale, bezel } = at(w);
     const radius = Math.min(h / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
-    filter.node.querySelector("feGaussianBlur")?.setAttribute("stdDeviation", String(blur));
-    filter.node.querySelector("feDisplacementMap")?.setAttribute("scale", String(scale));
+    blurred.setAttribute("stdDeviation", String(blur));
+    bent.setAttribute("scale", String(scale));
     filter.fit(w, h, displacementMap(w, h, radius, bezel));
   }).observe(surface, { box: "border-box" });
 }
