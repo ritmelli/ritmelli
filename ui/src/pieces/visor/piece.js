@@ -40,13 +40,13 @@ const NUDGE_S = 1;
 /** @type {Color} */
 const DARK = [10, 14, 24];
 /**
- * The low, mid and high bands, from dark to light: the track on air in blue, at 215°, and the track coming in in the
- * same tones of violet, at 265°.
+ * The low, mid and high bands, from dark to light: blue, at 215°, for the track going out or the only track, and the
+ * same tones of violet, at 265°, for the track coming in, which turns blue once the overlap leaves the visor.
  * @type {readonly Color[]}
  */
-const ON_AIR = [[18, 78, 161], [47, 129, 244], [174, 207, 254]];
+const BLUE = [[18, 78, 161], [47, 129, 244], [174, 207, 254]];
 /** @type {readonly Color[]} */
-const COMING = [[78, 18, 161], [129, 47, 244], [207, 174, 254]];
+const VIOLET = [[78, 18, 161], [129, 47, 244], [207, 174, 254]];
 const DIMMED = [0.34, 0.4, 0.32];
 const AXIS = "rgba(255, 255, 255, .22)";
 const OVERLAP = ["rgba(162, 86, 255, .14)", "rgba(162, 86, 255, .02)"];
@@ -385,7 +385,7 @@ export function mount(root, tools) {
     const ends = plan ? untilCross(plan) + plan.fade_out : 0;
     const turned = handed ? part((edge - ends) / TURN_S) : 0;
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
-    const entering = ON_AIR.map((color, band) => blend(COMING[band], color, tint));
+    const entering = BLUE.map((color, band) => blend(VIOLET[band], color, tint));
 
     /**
      * @param {number} u
@@ -393,11 +393,11 @@ export function mount(root, tools) {
      */
     const sides = (u) => {
       if (!plan) {
-        const whole = { shape: into, seconds: u, gain: 1, base: ON_AIR };
+        const whole = { shape: into, seconds: u, gain: 1, base: BLUE };
         return [whole, whole];
       }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: ON_AIR };
+      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: BLUE };
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
       return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
     };
@@ -417,7 +417,7 @@ export function mount(root, tools) {
       const [low, mid, high] = [0, 1, 2].map((band) => Math.round(shape.height[shape.bytes[3 * i + band]] * tall));
       [Math.max(low, mid, high), mid, high].forEach((size, band) => {
         brush.fillStyle = colors[band];
-        if (size) brush.fillRect(x, direction < 0 ? axis - size : axis + 1, BAR_PX, size);
+        brush.fillRect(x, direction < 0 ? axis - size : axis + 1, BAR_PX, size);
       });
     };
 
@@ -446,13 +446,10 @@ export function mount(root, tools) {
       }
     };
 
-    const [from, to] = [Math.max(0, -page * COLUMN_PX), Math.min(width, (ends / STEP_S - page) * COLUMN_PX)];
-    if (plan && to > from) {
-      const fill = brush.createLinearGradient(0, axis, 0, height);
-      OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
-      brush.fillStyle = fill;
-      brush.fillRect(from, axis, to - from, height - axis);
-    }
+    const fill = brush.createLinearGradient(0, axis, 0, height);
+    OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
+    brush.fillStyle = fill;
+    brush.fillRect(-page * COLUMN_PX, axis, (ends / STEP_S) * COLUMN_PX, height - axis);
     for (let column = 0; column < columns; column++) {
       const [up, down] = sides((page + column) * STEP_S);
       const played = page + column < at;
@@ -463,11 +460,11 @@ export function mount(root, tools) {
     if (plan?.beat) {
       const ahead = (/** @type {number} */ second) => outputAt(plan, second);
       const back = (/** @type {number} */ second) => behind(plan, second - plan.start);
-      beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), ON_AIR[2]);
+      beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), BLUE[2]);
       beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
     } else if (!plan) {
-      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", ON_AIR[2]);
-      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", ON_AIR[2]);
+      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", BLUE[2]);
+      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", BLUE[2]);
     }
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
@@ -500,6 +497,11 @@ export function mount(root, tools) {
     draw(width, height);
   }
 
+  /**
+   * A frame of the visor, none while the page is hidden. While the deck plays, a visor that the search results hide
+   * skips its paint, and the first frame after it shows paints it; a paused deck paints its one frame anyway, since
+   * nothing wakes the visor when it shows again.
+   */
   function tick() {
     drawing = 0;
     if (document.hidden) return;
@@ -507,7 +509,7 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    render();
+    if (!running || root.checkVisibility({ visibilityProperty: true })) render();
     if (running && wave && wave.count * STEP_S - position() < NEAR_S) askAgain(tools);
     if (running) drawing = requestAnimationFrame(tick);
   }
@@ -518,7 +520,7 @@ export function mount(root, tools) {
 
   function pick() {
     [wave, next] = [waveOf(onDeck), waveOf(queued)];
-    gone ??= goneRef ? waveOf(goneRef) : null;
+    gone ??= waveOf(goneRef);
   }
 
   /** @param {number} seconds */
