@@ -61,7 +61,7 @@ export function screen(root, { send, mirror, t }) {
     const typed = input.value;
     const focused = document.activeElement === input;
     boxes.forEach((box, at) => {
-      box.textContent = typed[at] ?? "";
+      box.textContent = typed[at];
       box.classList.toggle("focus", focused && at === typed.length);
     });
   }
