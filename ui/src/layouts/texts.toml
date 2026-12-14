@@ -18,6 +18,22 @@ pt = "Fila"
 en = "Shelf"
 pt = "Prateleira"
 
+["phone.search"]
+en = "Search"
+pt = "Buscar"
+
+["phone.cancel"]
+en = "Cancel"
+pt = "Cancelar"
+
+["phone.paste_link"]
+en = "Paste a YouTube link"
+pt = "Colar link do YouTube"
+
+["phone.paste_hint"]
+en = "Touch and hold the field, then choose Paste"
+pt = "Toque e segure no campo e escolha Colar"
+
 ["phone.muted_notice"]
 en = "Voice muted: nobody in the game can hear you, but the music keeps playing."
 pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocando."
@@ -25,3 +41,15 @@ pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocand
 ["phone.back_notice"]
 en = "Your voice is back in the game."
 pt = "A sua voz voltou ao jogo."
+
+["tabs.shelf"]
+en = "Shelf ({n})"
+pt = "Prateleira ({n})"
+
+["tabs.quick"]
+en = "Quick sounds"
+pt = "Sons rápidos"
+
+["tabs.mix"]
+en = "Mix & voice"
+pt = "Mix & Voz"

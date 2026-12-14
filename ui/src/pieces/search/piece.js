@@ -4,6 +4,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
+import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -33,7 +34,6 @@ const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
 const COMPACT = matchMedia("(max-width: 999.98px)");
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
@@ -123,6 +123,7 @@ export function mount(root, { send, mirror, t }) {
   let opened = false;
   let pressed = false;
   let shelfDrawn = "[]";
+  let pane = document.body.dataset.pane;
   let youtubeDown = false;
 
   /**
@@ -163,6 +164,14 @@ export function mount(root, { send, mirror, t }) {
     return !looked || Boolean(looked.link) || looked.text !== text || Boolean(looked.failed);
   }
 
+  /**
+   * Whether open results hold an entry of history, so a back closes them before their pane: on a narrow screen, in the
+   * Shelf pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   */
+  function holdsEntry() {
+    return NARROW.matches && pane === "shelf";
+  }
+
   /** @param {string} text */
   async function look(text) {
     const link = PASTED.test(text) ? text : null;
@@ -174,8 +183,8 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (NARROW.matches && !lit) {
-      scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
+    if (holdsEntry()) {
+      scrollTo({ top: 0, behavior: scrollBehavior() });
       pushBack("search", close);
     }
     if (link) return;
@@ -247,7 +256,7 @@ export function mount(root, { send, mirror, t }) {
 
   function draw() {
     found.hidden = !looked;
-    back.hidden = !looked || lit;
+    back.hidden = !looked || pane !== "shelf";
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
@@ -376,6 +385,7 @@ export function mount(root, { send, mirror, t }) {
     line.addEventListener("click", () => {
       (id ? send("play", { id }) : send("play_now", about)).then(told);
       if (lit) shut();
+      else close();
     });
     queue.addEventListener("click", () => {
       send("enqueue", id ? { id } : about).then((reply) => noticeQueued(reply, name, false, { t }));
@@ -392,7 +402,13 @@ export function mount(root, { send, mirror, t }) {
 
   const short = lit ? COMPACT : NARROW;
   const showPrompt = () => {
-    const key = youtubeDown ? "search.youtube_down.prompt" : short.matches ? "search.prompt_short" : "search.prompt";
+    const key = youtubeDown
+      ? "search.youtube_down.prompt"
+      : pane === "search"
+        ? "search.prompt_song"
+        : short.matches
+          ? "search.prompt_short"
+          : "search.prompt";
     input.placeholder = t(key);
   };
 
@@ -486,10 +502,22 @@ export function mount(root, { send, mirror, t }) {
     if (covered()) event.preventDefault();
     else close();
   });
-  onEscape("search", () => (lit ? opened : Boolean(looked)), lit ? shut : () => {
+  onEscape("search", () => (lit ? opened : Boolean(looked) && pane === "shelf"), lit ? shut : () => {
     const inside = root.contains(document.activeElement);
     close();
     if (inside) input.focus();
+  });
+  /**
+   * The phone moves the search between the Shelf pane and the pane of the magnifier. Its field takes the text of the
+   * pane, and the arrow back to the shelf shows only on the Shelf. Leaving the pane of the magnifier empties the
+   * search, as its Cancel does, and coming back to the Shelf with results puts back their entry of history.
+   */
+  document.addEventListener("ritmelli:pane", (event) => {
+    if (pane === "search") close();
+    pane = /** @type {CustomEvent<string>} */ (event).detail;
+    showPrompt();
+    draw();
+    if (looked && holdsEntry()) pushBack("search", close);
   });
   back.addEventListener("click", close);
   mirror.subscribe(() => {

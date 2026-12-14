@@ -44,13 +44,21 @@ PHONE = web.RequestKey("phone", str)
 
 type RoleOf = Callable[[web.Request], Role]
 type Online = Callable[[str | None], Callable[[], None]]
+type MeterOf = Callable[[], Meter | None]
 type Kept = tuple[object, str]
 type KeptSlice = tuple[object, str, dict[str, Kept]]
 
 
+def _sample(read: MeterOf | None, /) -> Meter | None:
+    return meter() if read is None else read()
+
+
 class Newest:
-    def __init__(self, loop: asyncio.AbstractEventLoop, /) -> None:
+    def __init__(
+        self, loop: asyncio.AbstractEventLoop, sampled: MeterOf | None = None, /
+    ) -> None:
         self._loop = loop
+        self._sampled = sampled
         self._ready = asyncio.Event()
         self._now = Snapshot(-1, State())
         self._meter: Meter | None = None
@@ -60,7 +68,7 @@ class Newest:
         self._loop.call_soon_threadsafe(self._keep, now)
 
     def sample(self) -> None:
-        self._meter = meter()
+        self._meter = _sample(self._sampled)
         self._ready.set()
 
     def sampled(self) -> Meter | None:
@@ -215,6 +223,7 @@ def app(
     role_of: RoleOf,
     hosts: Container[str],
     online: Online,
+    sampled: MeterOf | None = None,
     /,
 ) -> web.Application:
     readers: weakref.WeakSet[Newest] = weakref.WeakSet()
@@ -236,7 +245,7 @@ def app(
         return web.json_response(contract)
 
     async def events(request: web.Request) -> web.StreamResponse:
-        role, newest = request[ROLE], Newest(asyncio.get_running_loop())
+        role, newest = request[ROLE], Newest(asyncio.get_running_loop(), sampled)
         readers.add(newest)
         cancel = keeper.subscribe(newest.put)
         newest.put(keeper.snapshot())
@@ -252,7 +261,7 @@ def app(
                 streamed = _stream(request, response, newest, role_of, encoded)
                 await (
                     _metered(newest, streamed)
-                    if role in METERED and meter() is not None
+                    if role in METERED and _sample(sampled) is not None
                     else streamed
                 )
         finally:
