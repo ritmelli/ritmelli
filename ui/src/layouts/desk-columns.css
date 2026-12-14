@@ -14,8 +14,10 @@
   grid-template-areas: "top top" "column side-panel" "dock side-panel";
   column-gap: 22px; padding: 0 30px 0 40px;
 }
+/* The top keeps clear, at its right, the width of the window controls while they show. */
 .desk > .top {
   grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
+  padding-right: var(--window-controls-width);
 }
 .desk > .top > #pairing { margin-left: auto; }
 /* The column is one track as wide as it, so a title longer than the hero runs as its marquee and widens nothing. */

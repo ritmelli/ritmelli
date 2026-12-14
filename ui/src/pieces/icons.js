@@ -34,6 +34,9 @@ const DRAWINGS = {
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
   warning: '<path d="M10.3 4.3 2.6 17.7A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
   waveform: '<path d="M3 10.5v3M6 8v8M9 5.5v13M12 3v18M15 6v12M18 8.5v7M21 10.5v3"/>',
+  minimize: '<path d="M5 12h14"/>',
+  maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+  restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
 };
 
 /**
