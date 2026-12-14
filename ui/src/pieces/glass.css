@@ -10,6 +10,10 @@
   --glass-anchored: blur(22px) saturate(1.75) brightness(.92);
   --ruby-fill: rgb(220 48 72 / 34%);
   --ruby-edge: color-mix(in srgb, var(--ruby) 45%, transparent);
+  --text-soft: rgb(235 242 255 / 72%);
+  --text-muted: rgb(215 226 248 / 48%);
+  --veil-dialog: rgb(4 7 15 / 35%);
+  --spring: cubic-bezier(.22, 1, .36, 1);
 }
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
@@ -62,6 +66,17 @@
   opacity: 0; transition: opacity 180ms;
 }
 @media (hover: hover) { .sheen:hover::after { opacity: 1; } }
+
+/* A dialog of glass rises into place over a veil. It keeps the edge and the inset of its tier, and never scrolls: the
+   layer of its refraction passes its box by 1 px, which would scroll it by 1 px with a bar in WebView2, so a dialog
+   whose content can pass the screen scrolls in a box of its own. */
+dialog.glass-floating {
+  overflow: visible; padding: 20px 22px; border-radius: 26px;
+  transition: opacity 180ms ease, translate 220ms var(--spring), scale 220ms var(--spring);
+}
+@starting-style { dialog.glass-floating[open] { opacity: 0; translate: 0 2%; scale: .96; } }
+dialog.glass-floating::backdrop { background: var(--veil-dialog); }
+@media (prefers-reduced-motion: reduce) { dialog.glass-floating { transition-property: opacity; } }
 
 /* A glass of one line with round ends. Its text, as the text of a pill, is trimmed to the caps, so any font sits in
    the middle. */

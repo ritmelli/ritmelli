@@ -131,10 +131,8 @@
   .desk #queue:has(> canvas) header { flex-wrap: wrap; }
 }
 
-/* At every width the one-deck desk stands on the wall of the house of v0.7.0 (house-wall.css), and so do the results
-   of the search; the two-deck desk lies on the wood of its table (below). The line of the body turns the wall on:
-   without it the desk lies on the dark page. */
-body { background: var(--house-wall); }
+/* At every width the one-deck desk stands on the ambient (ui/src/pieces/ambient/), and so do the results of the
+   search; the two-deck desk lies on the wood of its table (below). */
 
 /* A window under 700 px high, where the visor has no room for its cabinet: the padding and the row gap of the
    one-deck desk tighten, as the one-deck desk of v0.7.0 did under 700 px, and further than its 12 and 14 px, as its
@@ -238,13 +236,12 @@ body { background: var(--house-wall); }
      cell and scaled with the desk, so a cell of the wood takes the screen px that a cell of the pieces takes. It runs
      1746 px past each side of the desk and 1028 px past its top and its bottom, so the bands around the scaled desk are
      wood too, up to a window about 5.2 times as wide as high. The lower half of the image is its upper half mirrored,
-     so the rows meet with no seam. The page takes the mean color of the wood, as in v0.7.0: it shows while the image
-     loads, and past the wood in a wider window. The line of that color and of the image turns the wood on: without it
-     the desk lies on the page. */
+     so the rows meet with no seam. The ambient shows while the image loads, and past the wood in a wider window. The
+     line of the image turns the wood on: without it the desk lies on the ambient. */
   .desk::before {
     content: ""; position: absolute; inset: -1028px -1746px; z-index: -1; pointer-events: none; image-rendering: pixelated;
   }
-  body { background: #80380D; } .desk::before { background: url(desk-wood.png) 840px 1028px / 1746px 2056px; }
+  .desk::before { background: url(desk-wood.png) 840px 1028px / 1746px 2056px; }
   /* The results drop from the search field in the wooden drawer of v0.7.0, above the pieces around it: the vertical
      grain on a dark wood, a bevel of lighter wood, the outline and a deep shadow. The shelf, the case and the decks
      stay in sight under it. */

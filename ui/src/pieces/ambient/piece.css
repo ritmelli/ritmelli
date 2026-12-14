@@ -1,0 +1,39 @@
+/* The ambient behind every page: the graphite, and over it two layers of cover and the vignette. A cover repeats down
+   the page on the phone, across it on the pc from 1000 px wide and both ways under 1000 px, warped by the filter of
+   piece.js and dimmed by --cover-brightness, less when it is light. The pc takes a lighter graphite and its own
+   vignette. While the tracks cross, the over layer lights the cover coming in over the one going out, and on the wide
+   pc both take one brightness; under 1000 px each keeps its own. */
+#ambient {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 26% 18%, #1a2232 0%, #0d111a 55%, #080b12 100%);
+}
+#ambient .cover { position: absolute; will-change: opacity; transition: opacity 1.2s ease; }
+#ambient .over { opacity: 0; }
+#ambient[data-state="graphite"] .under { opacity: 0; }
+#ambient[data-crossing] .over { mix-blend-mode: screen; }
+#ambient .vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(3, 8, 18, 0) 45%, rgba(3, 8, 18, .14) 100%);
+}
+[data-role="phone"] #ambient .cover {
+  inset: -48px; transform: scale(1.12);
+  background-position: 38% 18%; background-size: 118% 54%;
+  filter: url(#ambient-fluid) saturate(152%) contrast(1.04) brightness(var(--cover-brightness, .96));
+}
+[data-role="phone"] #ambient .cover[data-light] { --cover-brightness: .43; }
+[data-role="pc"] #ambient { background: radial-gradient(ellipse at 24% 10%, #2d384b 0%, #141923 52%, #080b12 95%); }
+[data-role="pc"] #ambient .cover {
+  inset: -60px; transform: scale(1.08);
+  background-position: 10% center; background-size: 65% 108%;
+  filter: url(#ambient-fluid) brightness(var(--cover-brightness, .46)) saturate(185%);
+}
+[data-role="pc"] #ambient .cover[data-light] { --cover-brightness: .36; }
+[data-role="pc"] #ambient .vignette { background: radial-gradient(ellipse at 42% 38%, transparent 40%, rgb(0 0 0 / 22%)); }
+@media (min-width: 1000px) { [data-role="pc"] #ambient[data-crossing] .cover { --cover-brightness: .39; } }
+@media (max-width: 999.98px) {
+  [data-role="pc"] #ambient .cover {
+    background-position: 48% 42%; background-size: 82% 79%;
+    filter: url(#ambient-fluid) brightness(var(--cover-brightness, .47)) saturate(176%);
+  }
+}
+@media (prefers-reduced-motion: reduce) { #ambient .cover { transition: none; } }

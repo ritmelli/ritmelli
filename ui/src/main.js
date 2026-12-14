@@ -1,4 +1,5 @@
 import { mirror } from "./mirror.js";
+import "./pieces/ambient/piece.js";
 import { send } from "./send.js";
 import { t } from "./texts.js";
 
