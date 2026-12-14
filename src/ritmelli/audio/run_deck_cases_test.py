@@ -1,8 +1,10 @@
 import threading
+from collections.abc import Callable
 
 from ritmelli.audio import run
 from ritmelli.audio.core.mixer_test import Parts
 from ritmelli.audio.effects import (
+    ArmTransition,
     DeckEnded,
     DeckMoved,
     DeckPaused,
@@ -10,6 +12,8 @@ from ritmelli.audio.effects import (
     DeckStarted,
     LoadDeck,
     PauseDeck,
+    Plan,
+    PrepareTransition,
     RepeatDeck,
     ResumeDeck,
     SeekDeck,
@@ -18,12 +22,21 @@ from ritmelli.audio.effects import (
 from ritmelli.audio.feeder import Feed
 from ritmelli.audio.feeder_test import Tape, music
 from ritmelli.audio.lap_test import no_dll
-from ritmelli.audio.messages import BLOCK, RATE, AudioCommand, Loop, MusicGain
+from ritmelli.audio.messages import (
+    BLOCK,
+    RATE,
+    AudioCommand,
+    HandedOver,
+    Loop,
+    MusicGain,
+    StartTransition,
+)
 from ritmelli.audio.run_deck_test import ofs
 from ritmelli.audio.run_test import Recorded
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Realtime, drawer
+from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.kernel import Event
 
 A = LoadDeck("a.webm", 0.0, False, None)
@@ -55,6 +68,19 @@ class Bench(Recorded):
         self.turn()
         self.parts.deck.end(1, BLOCK)
         assert (self.turn(0.25), self.turn()) == (0.25, 0.0)
+
+
+class HandsOverAtOnce(Sound):
+    def prepare(
+        self,
+        feed: Feed,
+        lufs: tuple[float | None, float | None],
+        done: Callable[[Planned | Plan], None],
+    ) -> None:
+        done(Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+
+    def arm(self, start: StartTransition) -> None:
+        run.on_event(HandedOver(start.token, 0, 0.0, 0.0))
 
 
 def test_pause_and_resume_with_no_track_answer_at_once_at_second_0() -> None:
@@ -142,7 +168,7 @@ def test_repeat_on_and_off_reach_the_feeder_and_the_mixer() -> None:
             again.set()
         return Tape(music(0.5), None)
 
-    sound = Sound(
+    sound = HandsOverAtOnce(
         lambda: None,
         no_dll,
         tape,
@@ -154,7 +180,9 @@ def test_repeat_on_and_off_reach_the_feeder_and_the_mixer() -> None:
         None,
     )
     run.attach(sound, post, lambda _stream, _done: lambda: None)
-    vars(run)["_attached"].deck = 1
+    following = LoadDeck("c.webm", 0.0, False, -14.0)
+    run.prepare_transition(PrepareTransition(following), post)
+    run.arm_transition(ArmTransition("q1"), post)
     run.load_deck(LoadDeck("a.webm", 0.0, False, None), post)
     run.repeat_deck(RepeatDeck(True), post)
     sound.start()

@@ -69,6 +69,12 @@ def both(out: Kept, into: Kept) -> list[tuple[Planned, NDArray[np.float32]]]:
     return sides
 
 
+def whole_frames(
+    x: NDArray[np.float32], at: NDArray[np.float64]
+) -> NDArray[np.float32]:
+    return x[at.astype(np.int64)]
+
+
 OUT = decoded(faded(music(38.0, 100.0, 0.5, 0.1, CLICKS) + bass(38.0), 30.5, 6.0))
 NEXT = decoded(music(40.0, 102.5, 0.1, 0.1, CLICKS) + bass(40.0))
 INTRO = decoded(quiet(music(40.0, 102.5, 0.1, 0.1, CLICKS) + bass(40.0), 102.5, 13))
@@ -137,7 +143,10 @@ def test_below_180_hz_one_track_plays_at_a_time_out_of_the_bass_swap() -> None:
     ]
 
 
-def test_the_longest_dj_entry_at_0_95_and_its_return_fit_the_splice() -> None:
+def test_the_longest_dj_entry_at_0_95_and_its_return_fit_the_splice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ritmelli.audio.stretch.stretch.vinyl", whole_frames)
     splice = Splice(int(SPLICE_BLOCKS))
     planned = plan(OUT_AT_81, 0.0, LONG_INTRO, 0.0, splice, GENERATION)
     assert isinstance(planned, Planned) and len(played(splice)[0]) > 7500 * BLOCK
