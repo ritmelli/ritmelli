@@ -104,7 +104,7 @@ function lockSearch(place, panel, under) {
  * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
  * the mixer, Mute voice and the effects. Below 1000 px the desk is one column, and the pieces of the side panel move to
  * the place of the tabs, keeping their focus and an open dialog. The heights of the hero and of the dock go to
- * --hero-height and --dock-height, which the lid of the deck leaves; the notice outside the desk reads the second.
+ * --hero-height and --dock-height, which the lid of the deck leaves; the notice reads the second, over the open queue.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -141,6 +141,10 @@ export function mount(root, tools) {
   places.queue.addEventListener("toggle", () => {
     opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
   });
+  const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
+  noticeBox.popover = "manual";
+  new MutationObserver(() => noticeBox.hidden || [false, true].forEach((on) => noticeBox.togglePopover(on)))
+    .observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);

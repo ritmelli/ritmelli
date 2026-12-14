@@ -1,4 +1,4 @@
-import { cover } from "../cover.js";
+import { picture } from "../cover.js";
 import { told, transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
@@ -23,11 +23,11 @@ sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
 
 /**
- * The dock of the desk, the raised glass under the left column, at one height in every state, as the approved prototype
- * of the glass desk draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its
- * cover, or Ready to play with nothing on the deck, whose click opens the queue; at the right Similar, which turns
- * autoplay on and off, and the button of the queue with its count. With nothing on the deck nor in the history, play
- * plays the first of the queue, or with an empty shelf opens the search.
+ * The dock of the desk, the raised glass at one height in every state, as the approved prototype of the glass desk
+ * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover, or Ready to
+ * play with nothing on the deck, whose click opens the queue; at the right Similar, which turns autoplay on and off,
+ * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
+ * queue, or with an empty shelf opens the search.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -57,10 +57,8 @@ export function mount(root, { send, mirror, t }) {
     const [track, first] = [playback?.track, queue?.items[0]];
     buttons.draw();
     const shown = track ? first : undefined;
-    const drawn = shown ? JSON.stringify([shown.ref, shown.thumb, shown.title]) : "";
-    if (shown && thumb.dataset.drawn !== drawn) thumb.replaceChildren(cover(shown, true));
-    thumb.dataset.drawn = drawn;
-    thumb.hidden = !drawn;
+    if (shown) picture(thumb, shown, true);
+    thumb.hidden = !shown;
     write(small, track ? t("dock.up_next") : "");
     write(strong, !track ? t("dock.ready") : first ? splitTitle(first).song : t("queue.no_entries"));
     autoplay.setAttribute("aria-pressed", String(Boolean(similar?.on)));

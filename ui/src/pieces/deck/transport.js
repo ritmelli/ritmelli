@@ -18,9 +18,9 @@ export function told(reply) {
  * The transport buttons in `root`: previous, play or pause, next and repeat, and shuffle where `root` has it. Each sends
  * its command and shows a refusal in the notice, and each one in `.buttons` goes down under a finger. `draw` writes from
  * the state what play or pause does, which buttons are off and which are pressed, and when it turns off the button that
- * has the focus, as Next when the queue empties, it gives the focus to play or pause. `toggle` sends what play or pause
- * sends: a pause while a quick sound plays, else a toggle. With nothing on the deck nor in the history and no quick
- * sound, play takes the title and does the run of what `start` gives, and is off while it gives nothing.
+ * has the focus, as Next when the queue empties, it gives the focus to play or pause, or to repeat while play is off
+ * too. `toggle` sends a pause while a quick sound plays, else a toggle. With nothing on the deck nor in the history and
+ * no quick sound, play takes the title and the run that `start` gives, and is off while it gives nothing.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => Start | null} [start]
@@ -55,12 +55,10 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     toggler.disabled = empty && !quick && !begin;
     shuffle?.setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
     repeat.setAttribute("aria-pressed", String(Boolean(deck?.repeat)));
-    if (held instanceof HTMLButtonElement && held.disabled && root.contains(held)) toggler.focus();
+    if (held instanceof HTMLButtonElement && held.disabled && root.contains(held)) (toggler.disabled ? repeat : toggler).focus();
   }
 
-  for (const name of ["previous", "next", "shuffle", "repeat"]) {
-    root.querySelector(`.${name}`)?.setAttribute("title", t(`deck.${name}`));
-  }
+  for (const name of ["previous", "next", "shuffle", "repeat"]) root.querySelector(`.${name}`)?.setAttribute("title", t(`deck.${name}`));
   previous.addEventListener("click", () => send("previous", {}).then(told));
   next.addEventListener("click", () => send("skip", {}).then(told));
   shuffle?.addEventListener("click", () => send("shuffle", { on: !mirror.state.queue?.shuffle }).then(told));

@@ -1,18 +1,18 @@
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
-   left column with the dock over its bottom, and the side panel of 376 px; the column and the panel scroll inside, so
-   the page never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a
-   fixed allowance of the old desk for a top of one row and the parts of the deck, the visor at the height of the
-   prototype, the dock with the gap under it, and the height of the hero over the deck: its keys stay above the dock
-   while the hero is no taller than its cover, as it takes its small size in a low window, and the visor too while the
-   lid shows and the top keeps one row. The scroll boxes keep 8 px around what they hold, and scroll a control that
-   takes the focus 8 px clear of their edges and of the dock: the room of the focus ring. */
-[data-role="pc"] { --dock-gap: 20px; --visor-height: 94px; }
+   left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
+   never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a fixed
+   allowance of the old desk for a top of one row and the parts of the deck, the visor at the height of the prototype,
+   the dock with the gap under it, and the height of the hero over the deck: while the lid shows and the top keeps one
+   row, the keys of the deck and the visor stay above the dock. Where the lid is gone, they can sit under the dock until
+   the column scrolls them clear. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the
+   focus 8 px clear of their edges and of the dock: the room of the focus ring. */
+[data-role="pc"] { --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px; }
 .desk {
   --rest: calc(355px + var(--visor-height) + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 376px;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--panel-width);
   grid-template-areas: "top top" "column side-panel";
-  column-gap: 22px; padding: 0 30px 0 40px;
+  column-gap: var(--panel-gap); padding: 0 var(--desk-edge) 0 40px;
 }
 .desk > .top {
   grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
@@ -32,11 +32,19 @@
   scroll-padding-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
 }
 .desk #visor { height: var(--visor-height); }
-/* The queue opens from the dock as a popover over the page, above the dock at the right of the column, as wide as the
-   queue of the approved prototype; shut, it stays off the page, where the display of its piece would keep it. */
-.desk #queue[popover] { inset: auto 436px calc(var(--dock-height, 0px) + var(--dock-gap) + 14px) auto; width: 314px; margin: 0; }
+/* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
+   the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
+   scrolls alone, with room for the focus ring of what it holds; shut, it stays off the page, where its display would
+   keep it. The notice rises above the dock, and layouts/desk.js shows it over the open queue, in the top layer. */
+.desk #queue[popover] {
+  inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) calc(var(--dock-height, 0px) + var(--dock-gap) + 14px) auto;
+  width: 390px; max-height: calc(100% - 200px); margin: 0; padding: 18px 11px 11px; overflow-y: auto;
+  scroll-padding-block: 8px; border: 0; border-radius: 28px; background: var(--glass-opaque); color: inherit;
+}
+.desk #queue ol { max-height: none; overflow-y: visible; }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
+#notice[popover] { top: auto; overflow: visible; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
    two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
 .desk #deck[data-drop-target] { position: relative; outline: 4px solid var(--amber); outline-offset: 2px; }
@@ -66,9 +74,9 @@
    layouts/desk.js moves them. The side panel gives up its box rather than hiding, so a piece it holds keeps its focus
    until the move. */
 @media (max-width: 999.98px) {
-  [data-role="pc"] { --visor-height: 86px; }
-  .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: 16px; }
-  .desk #queue[popover] { right: 16px; }
+  [data-role="pc"] { --visor-height: 86px; --desk-edge: 16px; }
+  .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
+  .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }
   .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
 }
