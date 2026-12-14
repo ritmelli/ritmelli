@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/lint/accessible_name_set_twice_test.py", "rule": "uv run pytest", "time": "2026-12-14T06:00:39+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "45fda7f4ab83262234a96fe7d7cffe6b39cac000a8d0a1770798fd47b7cdabd0"
+  "fingerprint": "9c0063022df9277c55dc0eba63259257b954e3454682e488a0e486739f4f749d"
 }

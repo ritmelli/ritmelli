@@ -95,7 +95,7 @@ export function mount(root, tools) {
     const muted = Boolean(tools.mirror.state.voice?.muted);
     if (mute.getAttribute("aria-pressed") !== String(muted)) mute.innerHTML = icon(muted ? "mic-off" : "mic");
     mute.setAttribute("aria-pressed", String(muted));
-    mute.title = tools.t(muted ? "bar.muted_tap" : "bar.mute");
+    mute.title = muted ? tools.t("bar.muted_tap") : "";
   }
   mute.addEventListener("click", async () => {
     const on = !tools.mirror.state.voice?.muted;
