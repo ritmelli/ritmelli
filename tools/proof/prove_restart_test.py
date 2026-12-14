@@ -67,6 +67,9 @@ restart = true
 command = "play"
 """
 PASSED = "PASS play.proof.toml step"
+CRASHED = """if SAVED:
+    print("Traceback (most recent call last):", file=sys.stderr)
+sys.exit(1)"""
 
 
 def cleaned(started: list[subprocess.Popen[Any]]) -> bool:
@@ -106,9 +109,13 @@ def test_an_app_that_leaves_the_data_folder_unread_fails_the_step_after_the_rest
     ("failing", "stop", "after"),
     [
         (
-            FAKE.replace("sys.exit(0)", "sys.exit(1)"),
+            FAKE.replace("sys.exit(0)", CRASHED),
             prove.STOP_TIMEOUT,
-            ["FAIL play.proof.toml step 2: the app exited with 1", f"{PASSED} 3"],
+            [
+                "FAIL play.proof.toml step 2: the app exited with 1",
+                f"{PASSED} 3",
+                *["FAIL play.proof.toml: the app logged a traceback"] * 2,
+            ],
         ),
         (
             FAKE.replace(
@@ -122,7 +129,7 @@ def test_an_app_that_leaves_the_data_folder_unread_fails_the_step_after_the_rest
         ),
     ],
 )
-def test_an_app_that_exits_with_1_or_stays_open_fails_the_restart(
+def test_an_app_that_exits_with_1_after_a_traceback_or_stays_open_fails_the_restart(
     failing: str,
     stop: float,
     after: list[str],

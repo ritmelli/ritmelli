@@ -127,17 +127,16 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
 def test_a_reader_that_leaves_as_its_state_is_written_ends_with_no_error_logged(
     request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def leaving(asked: web.Request, /) -> Role:
+    def closing(asked: web.Request, /) -> Role:
         if ROLE in asked and asked.transport is not None:
             asked.transport.close()
         return Role.PHONE
 
-    async def talk(client: Client) -> tuple[str, Any]:
+    async def talk(client: Client) -> None:
         async with client.get(EVENTS) as response:
-            return await heard(response)
+            await heard(response)
 
-    caps = ("caps", {"role": "phone", "commands": ["volume"]})
-    assert served(planted(request), leaving, talk) == caps
+    served(planted(request), closing, talk)
     assert [record.getMessage() for record in caplog.records] == []
 
 

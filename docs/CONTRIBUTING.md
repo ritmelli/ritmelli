@@ -235,9 +235,9 @@ The `remote` goes in through the `pc` port, with a token. The step reads the com
 
 It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own. It prints
 one line per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
-when a line says `FAIL`. Each app writes its standard error to the log. A line there that starts with
-`Traceback (most recent call last)` fails the step that was running when it came, such as
-`FAIL skip.proof.toml step 2: the app logged a traceback`, or `every command`. A proof script holds a seed and steps:
+when a line says `FAIL`. Each app writes its standard error to the log. Each line there that starts with
+`Traceback (most recent call last)` fails the script of that app, or `every command` for the app the examples are
+sent to: `FAIL skip.proof.toml: the app logged a traceback`. A proof script holds a seed and steps:
 
 ```toml
 [seed.queue]

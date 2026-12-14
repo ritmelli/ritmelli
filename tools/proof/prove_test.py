@@ -145,12 +145,12 @@ def test_a_reply_or_a_state_that_breaks_a_check_fails_its_line_and_exits_with_1(
 
 
 @pytest.mark.timeout(5)
-def test_a_traceback_the_app_logs_goes_to_the_log_and_fails_the_step_it_came_in(
+def test_a_traceback_an_app_logs_goes_to_the_log_and_fails_the_checks_of_that_app(
     tmp_path: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     told = "Traceback (most recent call last):"
-    seen = "        seen = json.dumps"
-    fake = FAKE.replace(seen, f'        print("{told}", file=sys.stderr)\n{seen}')
+    read = "    def do_GET(self):\n"
+    fake = FAKE.replace(read, f'{read}        print("{told}", file=sys.stderr)\n')
     assert prove.main(faked(tmp_path, fake, "play.proof.toml", GOOD)) == 1
     out, err = capfd.readouterr()
     assert sorted(out.splitlines()) == sorted(
@@ -158,7 +158,8 @@ def test_a_traceback_the_app_logs_goes_to_the_log_and_fails_the_step_it_came_in(
             *GENERIC,
             "PASS play.proof.toml step 1",
             "PASS play.proof.toml step 2",
-            "FAIL play.proof.toml step 2: the app logged a traceback",
+            "FAIL every command: the app logged a traceback",
+            "FAIL play.proof.toml: the app logged a traceback",
         ]
     )
     assert told in err
