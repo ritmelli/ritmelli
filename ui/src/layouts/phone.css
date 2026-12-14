@@ -1,4 +1,5 @@
 @import url(phone-player.css);
+@import url(phone-effects.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
    the panes, the open pane that scrolls, and the button row under it in the same place on every pane. */
 [data-role="phone"] { --row-height: 94px; }
@@ -7,6 +8,12 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 [data-pane="player"] #mini_header { display: none; }
+/* The hero morph, the view transition phone.js starts when a pane opens or closes. The cover of the player and the one
+   of the mini header share the name hero-cover, and only one of them shows at a time, so the browser moves and scales
+   one into the other on the spring of the glass, as the approved design slides its pill, while the rest of the page
+   crosses over in the short fade of the approved design. */
+::view-transition-group(*) { animation-duration: 180ms; }
+::view-transition-group(hero-cover) { animation-duration: 220ms; animation-timing-function: var(--spring); }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
 #pane-player > .brand { margin: 4px 10px 10px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
@@ -65,10 +72,10 @@
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
 /* While the search results are open, the shelf is hidden, as in v0.7.0. */
 [data-role="phone"]:has(#search .found:not([hidden])) #shelf { display: none; }
-#devices { display: flex; justify-content: flex-end; padding: 12px 16px 0; }
 #mix .sliders > .mic-volume { display: none; }
-/* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. */
-:is(#mix, #effects) { max-width: 358px; margin-inline: auto; }
+/* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The
+   line of the audio devices under the effects, new on the phone, stops with them. */
+:is(#mix, #effects, #devices) { max-width: 358px; margin-inline: auto; }
 #effects {
   padding: 18px; border-radius: 12px;
   background: radial-gradient(120% 50% at 12% 0%, rgba(255, 214, 160, .13), transparent 64%), linear-gradient(180deg, #3B322B, #2F2722 55%, #241D19);

@@ -1,6 +1,7 @@
 import { notice } from "../../notice.js";
 import { clock, comingIn, crossed, position, since } from "../deck/air.js";
 import { icon } from "../icons.js";
+import { scrollBehavior } from "../motion.js";
 import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -34,7 +35,6 @@ const MARKUP = `
 <p class="automatic" hidden><span class="lamp"></span><span data-text="mix.automatic"></span><span class="countdown"></span></p>
 <span class="feet" aria-hidden="true"></span>`;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
   href: new URL("piece.css", import.meta.url).href,
@@ -63,7 +63,7 @@ function goEffects() {
   const target = /** @type {HTMLElement | null} */ (
     effects.querySelector('button[value][aria-pressed="true"]') ?? effects.querySelector("button[value]")
   );
-  const behavior = reducedMotion.matches ? "auto" : "smooth";
+  const behavior = scrollBehavior();
   if (getComputedStyle(effects).display !== "contents") effects.scrollIntoView({ block: "start", behavior });
   else target?.scrollIntoView({ block: "nearest", behavior });
   target?.focus({ preventScroll: true });

@@ -4,10 +4,22 @@ from types import SimpleNamespace
 import pytest
 import shot
 import shot_test
-from shot_test import FITS, READY, Asked, evaluated, options, shoot
+from shot_test import (
+    FITS,
+    MISSING,
+    NO_MISSING,
+    READY,
+    Asked,
+    evaluated,
+    options,
+    shoot,
+)
 
 PAD = shot.called(shot.CENTER, "#probe-pad")
-FLAT = {FITS: {"width": 1366, "height": 768, "past": "", "top": ""}}
+FLAT = {
+    FITS: {"width": 1366, "height": 768, "past": "", "top": ""},
+    MISSING: NO_MISSING,
+}
 LOUD = """import sys, time
 sys.stderr.write("DevTools listening on ws://127.0.0.1:{}/x\\n")
 sys.stderr.flush()
@@ -27,6 +39,7 @@ PASS --key PageDown
 PASS --media prefers-reduced-motion=reduce
 PASS --expect-style #probe:focus:outline-style=solid
 PASS fits 1366x768
+PASS texts
 """
 
 
@@ -70,7 +83,7 @@ def test_keys_a_mouse_drag_the_media_and_a_style_reach_the_page_in_order(
     )
     assert (code, capsys.readouterr().out) == (0, SAID)
     feature = {"name": "prefers-reduced-motion", "value": "reduce"}
-    assert asked[5:-2] == [
+    assert asked[7:-3] == [
         *keyed("Tab", "Tab", 9),
         *keyed("Escape", "Escape", 27),
         *keyed(" ", "Space", 32),
@@ -100,12 +113,15 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
         monkeypatch, answers, options(tmp_path, "1366x768") + steps + style, None
     )
     said = "PASS --touch\nPASS --drag #probe-pad:-40\nPASS --offline\n"
-    failed = "FAIL --expect-style #probe:outline-offset=3px\nPASS fits 1366x768\n"
+    failed = (
+        "FAIL --expect-style #probe:outline-offset=3px\nPASS fits 1366x768\n"
+        "PASS texts\n"
+    )
     assert (code, capsys.readouterr().out) == (
         1,
         f"PASS browser\nPASS ready\n{said}{failed}",
     )
-    assert asked[5:-2] == [
+    assert asked[7:-3] == [
         ("Emulation.setTouchEmulationEnabled", {"enabled": True}, "s"),
         evaluated(PAD),
         touched("touchStart", 100.5),
@@ -124,5 +140,5 @@ def test_a_browser_that_writes_more_than_its_pipe_holds_after_its_address_is_rea
     monkeypatch.setattr(shot, "READY", 3.0)
     answers = {READY: spoke.exists} | FLAT
     code, _, _ = shoot(monkeypatch, answers, options(tmp_path, "1366x768"), None)
-    said = "PASS browser\nPASS ready\nPASS fits 1366x768\n"
+    said = "PASS browser\nPASS ready\nPASS fits 1366x768\nPASS texts\n"
     assert (code, capsys.readouterr().out) == (0, said)

@@ -1,5 +1,8 @@
 /* The dock, as the approved prototype of the glass desk draws it: a pill of one height in every state, lower in the
-   compact window. The text of a button of the right is trimmed to its caps, so any font sits in its middle. */
+   compact window. The text of a button of the right is trimmed to its caps, so any font sits in its middle. The two
+   middles share one cell and cross-fade, or swap at once with reduced motion: the one that comes in shows at once, so
+   it can take the focus of the other, which hides once it has faded. The track on the deck keeps the normal line
+   height of the prototype. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
 #dock button { border: 0; background: none; }
 #dock .buttons { display: flex; flex: none; align-items: center; gap: 10px; }
@@ -14,9 +17,15 @@
 #dock:not([data-pausing]) .toggle svg + svg, #dock[data-pausing] .toggle svg:first-child { display: none; }
 #dock .buttons button:disabled { opacity: .42; }
 #dock .divider { flex: none; width: 1px; height: 38px; background: rgb(255 255 255 / 22%); }
-#dock .next-up {
-  display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 4px 6px; border-radius: 12px;
+#dock .middle { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
+#dock .middle > button {
+  display: flex; grid-area: 1 / 1; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 12px;
   text-align: left; transition: background 160ms;
+}
+#dock:not([data-hero-gone]) .on-deck, #dock[data-hero-gone] .next-up { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #dock .middle > button { transition: background 160ms, opacity 200ms; }
+  #dock:not([data-hero-gone]) .on-deck, #dock[data-hero-gone] .next-up { transition: background 160ms, opacity 200ms, visibility 0s 200ms; }
 }
 #dock .thumb { flex: none; width: 54px; height: 54px; overflow: hidden; border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 40%); }
 #dock .cover { display: grid; place-items: center; height: 100%; font-size: 1.375rem; font-weight: 700; }
@@ -25,6 +34,11 @@
 #dock small { display: block; font-size: 12.5px; color: rgb(240 245 255 / 84%); }
 #dock strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 500; color: #FFF; }
 #dock small:empty + strong { font-size: 15px; font-weight: 400; color: rgb(240 245 255 / 88%); }
+#dock .on-deck { line-height: normal; }
+#dock .on-deck strong { font-size: 15.5px; }
+#dock .on-deck small { margin-top: 1px; }
+#dock .time { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
+#dock .time::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
   display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 13px; border-radius: 999px;
@@ -36,13 +50,17 @@
 #dock .queue svg { width: 16px; height: 16px; opacity: .9; }
 @media (hover: hover) {
   #dock .buttons button:hover:not(:disabled) { background: rgb(255 255 255 / 14%); }
-  #dock .next-up:hover { background: rgb(255 255 255 / 6%); }
+  #dock .middle > button:hover { background: rgb(255 255 255 / 6%); }
   #dock .right button:hover { background: rgb(255 255 255 / 8%); }
   #dock .autoplay:hover { color: rgb(248 251 255 / 92%); }
 }
 #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
   color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%);
 }
+/* A record dragged from the shelf over the dock: the amber outline the two-deck desk of v0.7.0 drew on its deck. The
+   label of what the drop does rides on the lifted cover of the shelf, which is taller than the dock and paints over it
+   under the pointer. */
+#dock[data-drop-target] { outline: 4px solid var(--amber); outline-offset: 2px; }
 
 @media (max-width: 999.98px) {
   #dock { height: 70px; gap: 10px; padding: 0 18px; }
