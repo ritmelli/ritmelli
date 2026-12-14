@@ -1,11 +1,11 @@
 /* The player, as the approved prototype draws it on the phone: a big square cover, clean, the song over the artist with
-   the tempo at its right, and the three keys of the transport. The cover alone shrinks, square, to the height its box
-   keeps when the column it sits in has less room than all of it takes. Each part keeps its sides by its own margins,
-   so a layout may stack the parts in a column of its own. With nothing on the deck the cover is an empty square of
-   glass and Continue a pill of glass under the hint, as the approved prototype draws the empty disc and the Continue
-   of its stopped hero. An error is coral. Loading sits over the artist, which keeps its room unseen, and the line of
-   the artist keeps the height of one line while it is empty, so a load that ends moves nothing under it; that floor
-   takes the place of the one a flex item gets from its text, so the line no longer shrinks at all. */
+   the tempo at its right, the time, and the three keys of the transport. The cover alone shrinks, square, to the height
+   its box keeps when the column it sits in has less room than all of it takes. Each part keeps its sides by its own
+   margins, so a layout may stack the parts in a column of its own. With nothing on the deck the cover is an empty
+   square of glass and Continue a pill of glass under the time, as the approved prototype draws the empty disc and the
+   Continue of its stopped hero. An error is coral. Loading sits over the artist, which keeps its room unseen, and the
+   line of the artist keeps the height of one line while it is empty, so a load that ends moves nothing under it; that
+   floor takes the place of the one a flex item gets from its text, so the line no longer shrinks at all. */
 #player { display: flex; flex-direction: column; color: var(--text); }
 #player > * { margin-inline: 16px; }
 #player .art { flex: 0 1 244px; margin-block: 2px 16px; container-type: size; }
@@ -36,6 +36,38 @@
 #player .loading { position: absolute; }
 #player .sub:has(> .loading:not([hidden])) > :first-child { visibility: hidden; }
 #player .error { color: var(--signal); }
+/* The time is a thin bar, and under it the time played at the left and the time left at the right, in the line height
+   the prototype leaves to the browser. The bar paints the share of the time that seek.js writes in --f up to the middle
+   of its thumb, which it does not draw: as wide as --thumb-width, which the touch guard of seek.js reads, the width of
+   the pin of v0.7.0 on the phone, and as tall as the bar, since WebKit on an iPhone starts a drag only from a touch on
+   or close to the thumb, which it paints white with a shadow unless told not to. The bar is as tall as v0.7.0 made it
+   for a finger on the phone, past its row, which keeps the height of the drawing: over the line above, which holds no
+   control, and over the times, so a touch on them still reaches it. Its focus ring goes around the track, off the line
+   above. It shows the hand under a mouse, as the buttons of the player do, and fades with no time to seek, as the bar
+   of the phone did. The times sit above Continue, so the box of the bar, off while Continue shows but still over what
+   it covers, ends inside them and takes no touch from the pill. */
+#player .time {
+  display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; margin-bottom: 12px;
+  font-size: 12px; line-height: normal; color: rgb(220 238 255 / 72%);
+}
+#player .bar {
+  --thumb-width: 24px;
+  --track: linear-gradient(rgb(245 250 255 / 87%), rgb(245 250 255 / 87%)) 0 0 /
+    calc(var(--thumb-width) / 2 + (100% - var(--thumb-width)) * var(--f, 0)) 100% no-repeat, rgb(227 243 255 / 22%);
+  position: relative; flex: 0 0 100%; height: 44px; margin: calc((6px - 44px) / 2) 0;
+  appearance: none; background: none; cursor: pointer;
+}
+#player .bar:disabled { opacity: .5; cursor: default; }
+#player .bar:focus-visible { outline: none; }
+#player .bar:focus-visible::-webkit-slider-runnable-track { outline: 3px solid var(--amber); outline-offset: 3px; }
+#player .bar:focus-visible::-moz-range-track { outline: 3px solid var(--amber); outline-offset: 3px; }
+#player .bar::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--track); }
+#player .bar::-webkit-slider-thumb {
+  appearance: none; width: var(--thumb-width); height: 44px; margin-top: calc((6px - 44px) / 2); background: none;
+  box-shadow: none;
+}
+#player .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
+#player .bar::-moz-range-thumb { width: var(--thumb-width); height: 44px; border: 0; background: none; }
 #player .continue {
   display: flex; align-self: flex-start; align-items: center; gap: 8px; max-width: calc(100% - 32px);
   margin-bottom: 12px; padding: 8px 18px; border: 1px solid rgb(255 255 255 / 26%);
