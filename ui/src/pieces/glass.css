@@ -53,9 +53,11 @@
 }
 .glass-pill:focus-visible { outline: 2px solid var(--text); }
 @media (hover: hover) { .glass-pill:hover { --tint: rgb(255 255 255 / 8%); } }
+/* A pressed pill gives a little, and an empty layer past it keeps a press near its edge on it. */
 @media (prefers-reduced-motion: no-preference) {
   .glass-pill { transition: background-color 150ms, scale 150ms; }
   .glass-pill:active { scale: .97; }
+  .glass-pill:active::before { content: ""; position: absolute; inset: -2px -4px; border-radius: inherit; }
 }
 
 /* The light that follows the mouse over a control, where ui/src/pieces/sheen.js writes --mx and --my. It keeps to the
