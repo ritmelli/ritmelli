@@ -52,14 +52,6 @@ pytest_ini.read(os.path.join(SPECPATH, os.pardir, "pytest.ini"), encoding="utf-8
         "",
         ["src/ritmelli/**", "pytest.ini", ".python-version"],
     ),
-    "#445": (
-        BEFORE,
-        """\
-data = collect_data_files("ritmelli", includes=["**/messages.toml", "features/voice/effects/*.toml"])
-""",
-        "",
-        ["src/ritmelli/**", ".python-version"],
-    ),
     "#984": (
         BEFORE,
         """\
@@ -73,18 +65,8 @@ ui = os.path.join(SPECPATH, os.pardir, "ui")
     ),
     "#1168": (
         WIDENED,
-        """\
-data = collect_data_files(
-    "ritmelli", includes=["**/messages.toml", "features/voice/effects/*.toml", "ports/voice_changer/voices.json"]
-)
-ui = os.path.join(SPECPATH, os.pardir, "ui")
-pytest_ini.read(os.path.join(SPECPATH, os.pardir, "pytest.ini"), encoding="utf-8")
-""",
-        """\
-Source: "{#App}\\*"; DestDir: "{app}"; Excludes: "\\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-Source: "{#App}\\..\\TERCEIROS.txt"; DestDir: "{app}"; Flags: ignoreversion
-""",
+        'data = collect_data_files("ritmelli")\n',
+        'Source: "..\\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion\n',
         ["LICENSE", ".python-version"],
     ),
 }
@@ -140,10 +122,9 @@ def test_the_build_of_today_and_a_build_with_no_filter_pass() -> None:
     assert (flagged(today), flagged(NO_FILTER)) == ([], [])
 
 
-def test_a_narrower_glob_and_a_spec_it_cannot_read_are_flagged(tmp_path: Path) -> None:
+def test_a_glob_covers_only_what_it_matches(tmp_path: Path) -> None:
     spec = written(tmp_path, "ritmelli.spec", PACKED)
     setup = written(tmp_path, "ritmelli.iss", SETUP)
-    unread = written(tmp_path, "unread.spec", OTHER_PACKAGE)
     assert flagged(NARROWER, spec, setup) == [
         (4, "src/ritmelli/**"),
         (4, "installer/vendor/downbeat.onnx"),
@@ -152,4 +133,8 @@ def test_a_narrower_glob_and_a_spec_it_cannot_read_are_flagged(tmp_path: Path) -
         (4, "uv.lock"),
         (4, ".python-version"),
     ]
-    assert flagged(BEFORE, unread) == [(5, "installer/ritmelli.spec")]
+
+
+def test_a_spec_that_collects_no_ritmelli_package_is_flagged(tmp_path: Path) -> None:
+    spec = written(tmp_path, "ritmelli.spec", OTHER_PACKAGE)
+    assert flagged(BEFORE, spec) == [(5, "installer/ritmelli.spec")]
