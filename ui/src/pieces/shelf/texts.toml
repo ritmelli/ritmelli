@@ -50,6 +50,10 @@ pt = "Continuar de {time}: {title}"
 en = "Continue listening"
 pt = "Continuar ouvindo"
 
+["shelf.play_now"]
+en = "Play now"
+pt = "Tocar agora"
+
 ["shelf.play_next"]
 en = "Play next"
 pt = "Tocar a seguir"
