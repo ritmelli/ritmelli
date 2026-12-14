@@ -238,7 +238,9 @@ The `remote` goes in through the `pc` port, with a token. The step reads the com
 
 It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own. It prints
 one line per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
-when a line says `FAIL`. A proof script holds a seed and steps:
+when a line says `FAIL`. Each app writes its standard error to the log. Each line there that starts with
+`Traceback (most recent call last)` fails the script of that app, or `every command` for the app the examples are
+sent to: `FAIL skip.proof.toml: the app logged a traceback`. A proof script holds a seed and steps:
 
 ```toml
 [seed.queue]
@@ -336,6 +338,11 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
+The command and the output go out with no folder of the machine that records them: a path in the clone reads from its
+root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as stand-ins, which the
+dry run prints. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&` or
+`;`, goes; a `cd` into another folder stays.
+A folder of another machine, where the command ran, goes out as it is.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.
@@ -378,6 +385,7 @@ would ensure labels finding, promote, rule-missed
 would create issue finding: commented-out-code
 ```
 
+Then it prints the occurrence as the issue would hold it, with the command and the output of ruff.
 Without `--dry-run`, it creates the issue, say #41. The author of #31 runs the command again and removes the line.
 
 **3. The second occurrence, in another PR.** The review of #34 finds the same problem:
