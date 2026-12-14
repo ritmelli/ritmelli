@@ -17,7 +17,7 @@
 :is(#deck, #next_deck) .channel > span { overflow-wrap: anywhere; }
 :is(#deck, #next_deck) .tempo {
   display: flex; place-self: start; gap: 6px; padding: 0 8px; border-radius: 3px; background: var(--vinyl);
-  color: var(--ivory-2); font-size: .875rem; font-variant-numeric: tabular-nums;
+  color: var(--ivory-2); font-size: .875rem;
 }
 :is(#deck, #next_deck) .tempo b { font-weight: 600; color: var(--amber); }
 :is(#deck, #next_deck) .tempo .speed { color: #7FE3F5; }
@@ -28,12 +28,14 @@
    over their two rows, 7 px inside its wooden frame, the ::after, which its order paints first, under the glass. The
    molds of the skin of v0.7.0 draw the edge of the frame, with its shadow, and the dark outline 3 px outside the glass.
    The time follows 14 px under the frame, past its shadow. Both lines keep their rows, so the glass does not push them
-   down. The title takes the letter of v0.7.0, the channel is 4 px under it, and the drawing of the save, or the ring of
-   its download, ends 11 px inside the glass, where the text does. A title that scrolls fades at both ends of the glass;
-   one that does not ends in an ellipsis, which cannot cut inside the inline-flex of the marquee.
+   down. The title takes the size, the weight, the line height and the spacing of the letter of v0.7.0, in the font of
+   the page; the channel is 4 px under it, and the drawing of the save, or the ring of its download, ends 11 px inside
+   the glass, where the text does. A title that scrolls fades at both ends of the glass; one that does not ends in an
+   ellipsis, which cannot cut inside the inline-flex of the marquee.
    The status line hides in every state, so the glass, the time and the buttons keep their place when the status
    changes. An error shows under the buttons in the box of v0.7.0, with its alert lamp; while it shows, the box pushes
-   the pieces under the deck down, as there. The time takes the letter of v0.7.0. */
+   the pieces under the deck down, as there. The time takes the size, the weight and the shadow of the letter of v0.7.0,
+   in the font of the page. */
 #deck:not(.desk *)::before {
   content: ""; grid-area: 1 / 1 / 3; margin: 7px; background: #16110E;
   border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='6' y='0' width='14' height='3'/%3E%3Crect x='6' y='23' width='14' height='3'/%3E%3Crect x='3' y='3' width='6' height='3'/%3E%3Crect x='3' y='20' width='6' height='3'/%3E%3Crect x='17' y='3' width='6' height='3'/%3E%3Crect x='17' y='20' width='6' height='3'/%3E%3Crect x='0' y='6' width='6' height='3'/%3E%3Crect x='0' y='17' width='6' height='3'/%3E%3Crect x='20' y='6' width='6' height='3'/%3E%3Crect x='20' y='17' width='6' height='3'/%3E%3Crect x='0' y='9' width='3' height='8'/%3E%3Crect x='23' y='9' width='3' height='8'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.55'%3E%3Crect x='9' y='3' width='8' height='3'/%3E%3Crect x='6' y='6' width='6' height='1'/%3E%3Crect x='14' y='6' width='6' height='1'/%3E%3Crect x='7' y='7' width='5' height='1'/%3E%3Crect x='14' y='7' width='5' height='1'/%3E%3Crect x='8' y='8' width='4' height='1'/%3E%3Crect x='14' y='8' width='4' height='1'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.4'%3E%3Crect x='6' y='7' width='1' height='1'/%3E%3Crect x='6' y='19' width='1' height='1'/%3E%3Crect x='6' y='8' width='2' height='1'/%3E%3Crect x='6' y='18' width='2' height='1'/%3E%3Crect x='3' y='9' width='6' height='3'/%3E%3Crect x='3' y='14' width='6' height='3'/%3E%3Crect x='3' y='12' width='3' height='2'/%3E%3Crect x='6' y='17' width='3' height='1'/%3E%3C/g%3E%3C/svg%3E") 12 / 12px / 3px;
@@ -45,7 +47,7 @@
 #deck:not(.desk *) > .status { display: none; }
 #deck:not(.desk *) > :is(.title, .channel) { margin-inline: 7px; padding-inline: 11px; }
 #deck:not(.desk *) > .title {
-  grid-area: 1 / 1; margin-top: 7px; padding-top: 7px; font-size: 1.375rem; font-weight: 600; font-stretch: 92%;
+  grid-area: 1 / 1; margin-top: 7px; padding-top: 7px; font-size: 1.375rem; font-weight: 600;
   line-height: 1.18; letter-spacing: -.005em; color: #FBEFD9; text-shadow: 0 2px 0 #000; text-overflow: ellipsis;
 }
 #deck:not(.desk *) > .channel { grid-area: 2 / 1; margin-top: calc(4px - .5rem); margin-bottom: 7px; padding-bottom: 8px; }
@@ -59,7 +61,7 @@
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 22px), transparent);
 }
-#deck .time { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+#deck .time { display: flex; align-items: center; gap: .75rem; }
 /* On both screens, the bar shows the hand, and the arrow when disabled, with its focus ring 2 px off: the rules v0.7.0
    set on every range. */
 #deck .bar { flex: 1; min-width: 0; margin: 0; accent-color: var(--amber); cursor: pointer; }
@@ -223,16 +225,16 @@
   #deck:has(> canvas[data-drawn]) .error > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 #deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0, printed in the letters, the mold and the cream of
-   v0.7.0 where the sheet lays it, under the canvas, which leaves its cells clear so the arm passes over it; its spread
-   in the color of the plate fills those cells. */
+/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0, printed in the weights, the spacing, the mold and the
+   cream of v0.7.0 and in the font of the page, where the sheet lays it, under the canvas, which leaves its cells clear
+   so the arm passes over it; its spread in the color of the plate fills those cells. */
 :is(#deck, #deck > .lid) > .nameplate {
   position: absolute; z-index: 0; display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3em;
   padding: .4em .6em .35em; border: 1px solid; border-image: var(--mold-tag); background: #E9E3D8;
   box-shadow: 0 0 0 4px #E3DCCD; color: var(--ink); line-height: 1;
 }
-#deck .nameplate b { font-weight: 800; font-stretch: 125%; letter-spacing: .16em; }
-#deck .nameplate span { font-weight: 600; font-stretch: 85%; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
+#deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
+#deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
 /* The side of each deck, hidden on every layout: the tag of v0.7.0 above the
    status, in the pixel mold of its tags, and where the sheet draws its plaque (data-plaque, on a deck with a lid), out
    of the flow and see through, under it. */

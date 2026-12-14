@@ -19,6 +19,7 @@ phones = {type = "tuple[Phone, ...]", default = "()"}
 code = {type = "str | None", default = "None"}
 burned = {type = "bool", default = "False"}
 home_url = {type = "str | None", default = "None"}
+pc_name = {type = "str | None", default = "None", shown = ["public"]}
 misses = {type = "int", default = "0"}
 online = {type = "tuple[str, ...]", default = "()"}
 

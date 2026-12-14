@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import * as pixel from "../../pixel/engine.js";
 import { dressMeters, mixer } from "../../pixel/sheets/mix.js";
-import { clock, crossed, position, since } from "../deck/air.js";
+import { clock, comingIn, crossed, position, since } from "../deck/air.js";
 import { dressPhoneMeters } from "./vu.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -228,7 +228,7 @@ export function mount(root, { send, mirror, t }) {
 
   function travel() {
     const { playback, queue, transition } = mirror.state;
-    const { coming, done } = transition ?? {};
+    const { done } = transition ?? {};
     const at = position(mirror);
     const share = done ? crossed(done, since(done, at)) : null;
     const x = share === null ? onAir : onAir ? share : 1 - share;
@@ -238,7 +238,8 @@ export function mount(root, { send, mirror, t }) {
     const armed = Boolean(playback?.track && queue?.items.length && !playback.repeat);
     plate.toggleAttribute("data-lit", share !== null || armed);
     plate.toggleAttribute("data-blinking", share !== null);
-    const time = clock(Math.max(0, (coming?.at ?? 0) - at));
+    const coming = comingIn(mirror);
+    const time = coming ? clock(coming.seconds) : "";
     const text = coming ? t("mix.transition_in", { time }) : "";
     if (countdown.textContent !== text) countdown.textContent = text;
     plate.title = share !== null ? t("mix.automatic_happening")

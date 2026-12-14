@@ -50,7 +50,7 @@
   border: 1px solid var(--aluminium-dark); border-radius: 999px; background: var(--rosewood-2);
 }
 #shelf .sound .time {
-  grid-column: 2; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--cream);
+  grid-column: 2; font-size: .75rem; color: var(--cream);
   text-shadow: 0 1.5px 0 var(--outline);
 }
 #shelf .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
@@ -75,7 +75,7 @@
 :is(#shelf, .flying-record) .cover .ring { border: 1.8cqw solid; opacity: .9; }
 :is(#shelf, .flying-record) .cover .name {
   position: absolute; left: 9cqw; right: 9cqw; bottom: 9cqw; overflow: hidden; overflow-wrap: anywhere;
-  font-weight: 800; font-stretch: 68%; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
+  font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
 }
 #shelf .key {
@@ -198,7 +198,7 @@
 #shelf .quick:has(> canvas) .time { display: none; }
 #shelf .quick:has(> canvas) .title {
   padding: 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
-  font-size: 12px; font-stretch: 70%; line-height: 20px; letter-spacing: -.01em; color: var(--ink);
+  font-size: 12px; line-height: 20px; letter-spacing: -.01em; color: var(--ink);
 }
 
 /* The panel, boards, covers and pages of v0.7.0 on the shelf off the desk: the lighter rosewood under the vertical
@@ -240,7 +240,7 @@
   position: relative; display: block; height: round(nearest, 100cqw, 1px);
   padding: 0; border-radius: 3px; background: none;
   transition: transform .25s cubic-bezier(.2, .8, .2, 1);
-  -webkit-touch-callout: none; user-select: none;
+  -webkit-touch-callout: none;
 }
 #shelf:not(.desk *) .records .play::after {
   content: ""; position: absolute; inset: 0; border-radius: 3px;
@@ -343,9 +343,9 @@
 /* Dragging a record from the shelf onto a deck on the two-deck desk, as in v0.7.0: the lifted cover follows the
    pointer tilted with a hard shadow, its slot on the shelf dims, and dropping outside returns it to the shelf. */
 @media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
-  .desk #shelf .play { -webkit-touch-callout: none; user-select: none; }
+  .desk #shelf .play { -webkit-touch-callout: none; }
   .desk #shelf li.lifted { opacity: .35; }
-  body.dragging-record, body.dragging-record * { cursor: grabbing !important; user-select: none; }
+  body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
   body > .flying-record { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
   body > .flying-record.returning { transition: transform .18s ease-in, opacity .18s ease-in; opacity: .4; }
   body > .flying-record > .cover {
