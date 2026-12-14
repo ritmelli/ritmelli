@@ -1,10 +1,11 @@
 import asyncio
 import json
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
 import pytest
-from aiohttp import ClientResponse, ClientSession, web
+from aiohttp import ClientConnectionError, ClientResponse, ClientSession, web
 
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.mix.volume import Volume
@@ -124,17 +125,21 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
     asyncio.run(talk())
 
 
-def test_a_reader_that_leaves_as_its_state_is_written_ends_with_no_error_logged(
-    request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    "opened", [False, True], ids=["before the stream opens", "as its state is written"]
+)
+def test_a_reader_that_leaves_before_the_stream_opens_or_as_its_state_is_written_logs_no_error(
+    opened: bool, request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
 ) -> None:
     def closing(asked: web.Request, /) -> Role:
-        if ROLE in asked and asked.transport is not None:
+        if (ROLE in asked) is opened and asked.transport is not None:
             asked.transport.close()
         return Role.PHONE
 
     async def talk(client: Client) -> None:
-        async with client.get(EVENTS) as response:
-            await heard(response)
+        with suppress(ClientConnectionError):
+            async with client.get(EVENTS) as response:
+                await heard(response)
 
     served(planted(request), closing, talk)
     assert [record.getMessage() for record in caplog.records] == []
