@@ -141,3 +141,51 @@ pt = "Removido de Sons rápidos."
 ["shelf.untitled"]
 en = "Untitled"
 pt = "Sem título"
+
+["shelf.short_title_label"]
+en = "Short title on the phone"
+pt = "Nome curto no celular"
+
+["shelf.icon"]
+en = "Icon"
+pt = "Ícone"
+
+["shelf.icon_default"]
+en = "Default"
+pt = "Padrão"
+
+["shelf.icon_trumpet"]
+en = "Trumpet"
+pt = "Corneta"
+
+["shelf.icon_clap"]
+en = "Applause"
+pt = "Palmas"
+
+["shelf.icon_smile"]
+en = "Smile"
+pt = "Sorriso"
+
+["shelf.icon_drum"]
+en = "Drum"
+pt = "Tambor"
+
+["shelf.icon_bell"]
+en = "Bell"
+pt = "Sino"
+
+["shelf.icon_trophy"]
+en = "Trophy"
+pt = "Troféu"
+
+["shelf.icon_cricket"]
+en = "Cricket"
+pt = "Grilo"
+
+["shelf.icon_trombone"]
+en = "Trombone"
+pt = "Trombone"
+
+["shelf.saved"]
+en = "Changes saved."
+pt = "Alterações salvas."
