@@ -146,7 +146,7 @@
 .desk #search :is(.pill, .magnifier) svg { width: 16px; height: 16px; }
 .desk #search .pill kbd {
   margin-left: auto; padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 6%);
-  color: var(--text-muted); font-size: 11px;
+  color: var(--text-muted); font-size: 11px; line-height: normal;
 }
 .desk #search .pill .short { display: none; }
 @media (hover: hover) {
