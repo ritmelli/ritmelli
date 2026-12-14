@@ -6,7 +6,10 @@
    row, the keys of the deck and the visor stay above the dock. Where the lid is gone, they can sit under the dock until
    the column scrolls them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the
    focus 8 px clear of its edges and of the dock: the room of the focus ring. */
-[data-role="pc"] { --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px; }
+[data-role="pc"] {
+  --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
+  --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
+}
 .desk {
   --rest: calc(355px + var(--visor-height) + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
@@ -52,14 +55,16 @@
 /* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
    the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
    scrolls alone, with room for the focus ring of what it holds; shut, it stays off the page, where its display would
-   keep it. The notice rises above the dock, and layouts/desk.js shows it over the open queue, in the top layer. */
+   keep it. The notice rises above the dock, and while the queue is open, 12 px above the queue, whose height
+   layouts/desk.js measures, so neither covers a control of the other. */
 .desk #queue[popover] {
-  inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) calc(var(--dock-height, 0px) + var(--dock-gap) + 14px) auto;
+  inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100% - 200px); padding: 18px 11px 11px;
   scroll-padding-block: 8px; border: 0; border-radius: 28px; background: var(--glass-opaque); color: inherit;
 }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
+:root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
 #notice[popover] { top: auto; overflow: visible; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
    two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */

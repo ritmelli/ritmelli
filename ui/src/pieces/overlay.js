@@ -2,7 +2,7 @@ import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "pane"]);
 const MODAL = "dialog:modal";
-/** The notice is a popover on the desk only to show over what is open, and covers nothing, so no key waits for it. */
+/** The notice is a popover on the desk only to show over what is open, and takes no key, so no key waits for it. */
 const COVERS = `${MODAL}, :popover-open:not(#notice)`;
 const TAKERS = "dialog:modal, :popover-open:not(#notice)";
 const TYPED = [
@@ -43,8 +43,8 @@ export function covered(target = null, own = null) {
 }
 
 /**
- * Whether the browser keeps what a key does: a dialog or a popover is open, whose controls take the key, or the key
- * went to a text field.
+ * Whether the browser keeps what a key does: a dialog or a popover other than the notice is open, whose controls take
+ * the key, or the key went to a text field.
  * @param {EventTarget | null} target
  */
 export function browserKeeps(target) {

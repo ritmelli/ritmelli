@@ -75,9 +75,9 @@ function lockSearch(place, panel, under) {
  * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
  * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
  * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
- * keeping their focus and an open dialog. The heights of the hero and of the dock go to --hero-height and
- * --dock-height, which the lid of the deck leaves; the notice reads the second, over the open queue. The window
- * controls come last, after the overlays.
+ * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
+ * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
+ * first two, and the notice rises above the dock and the open queue. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -102,8 +102,10 @@ export function mount(root, tools) {
   dock(places.dock, tools);
   effects(places.effects, tools);
   hero(places.hero, tools);
-  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock })) {
-    new ResizeObserver(() => document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`)).observe(place);
+  const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
+    document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
+  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock, queue: places.queue })) {
+    new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
   mute(places.mute, tools);
@@ -119,7 +121,7 @@ export function mount(root, tools) {
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
   places.queue.addEventListener("toggle", () => {
     opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
-    raise();
+    measure("queue", places.queue);
   });
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
