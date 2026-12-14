@@ -26,7 +26,7 @@ from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
-from ritmelli.features.voice.state import Pedal, VoiceState
+from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import discover
@@ -173,6 +173,7 @@ def served(port: int, /) -> Served:
     )
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
+    keeper.post(VoiceSoundStarted())
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()

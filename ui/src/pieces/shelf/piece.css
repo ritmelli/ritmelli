@@ -10,6 +10,8 @@
 #shelf > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
 #shelf > h2 .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
 #shelf > h2 .count::before { content: "· "; }
+/* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so its heading leaves. */
+@media (max-width: 999.98px) { .desk #shelf > h2 { display: none; } }
 /* From 1000 px wide, the shelf drops its heading while the hero shows the live transition, as the approved prototype of
    the glass desk does. */
 @media (min-width: 1000px) {
@@ -233,18 +235,28 @@
   font-size: 12px; line-height: 20px; letter-spacing: -.01em; color: var(--ink);
 }
 
-/* Dragging a record from the shelf onto the deck, from 1400 px wide on a screen at least 20/19 as wide as high, as
-   on the two-deck desk of v0.7.0: the lifted cover follows the pointer tilted with a hard shadow, its slot on the
-   shelf dims, and dropping outside returns it to the shelf. */
-@media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
-  .desk #shelf li.lifted { opacity: .35; }
-  body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
-  body > .flying-record { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
-  body > .flying-record.returning { transition: transform .18s ease-in, opacity .18s ease-in; opacity: .4; }
-  body > .flying-record > .cover {
-    border: 2px solid #0E0703; box-shadow: 6px 6px 0 rgba(12, 2, 0, .45);
-    transform: rotate(-4deg) scale(1.06); animation: lift-record .12s ease-out;
-  }
+/* Dragging a record from the shelf onto the dock of the desk, at any width, as v0.7.0 dragged it onto a deck of its
+   two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf dims, and
+   dropping outside returns it to the shelf. */
+.desk #shelf li.lifted { opacity: .35; }
+body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
+body > .flying-record { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
+body > .flying-record.returning { transition: transform .18s ease-in, opacity .18s ease-in; opacity: .4; }
+body > .flying-record > .cover {
+  border: 2px solid #0E0703; box-shadow: 6px 6px 0 rgba(12, 2, 0, .45);
+  transform: rotate(-4deg) scale(1.06); animation: lift-record .12s ease-out;
+}
+/* Over the dock, the label of what the drop does sits above the lifted cover, clear of its tilted corner: v0.7.0 put it
+   on the top edge of its deck because the cover hid it in the middle, and the dock is lower than the cover. Near an
+   edge of the window the drag moves it in by --label-shift. A notice, such as the one of the last drop, shows just
+   above the dock in the top layer, over every z-index: it hides while a record is in flight, so it cannot cover the
+   label. */
+body.dragging-record #notice { visibility: hidden; }
+body > .flying-record[data-drop-target]::after {
+  content: attr(data-drop-target); position: absolute; left: calc(50% + var(--label-shift, 0px));
+  bottom: calc(100% + 18px); translate: -50%;
+  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
+  color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
 }
 @keyframes lift-record { from { transform: none; box-shadow: 0 0 0 rgba(12, 2, 0, .45); } }
 @media (prefers-reduced-motion: reduce) { body > .flying-record > .cover { animation: none; } }

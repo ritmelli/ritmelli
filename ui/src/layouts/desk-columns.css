@@ -1,9 +1,10 @@
+@import url(desk-tabs.css);
 @import url(desk-top.css);
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
    never scrolls, and the column passes under the dock. The column keeps 8 px around what it holds, and scrolls a
-   control that takes the focus clear of its edges and of the dock, by the room of the focus ring. The width of the
-   side panel is a custom property, which the top reads in desk-top.css. */
+   control that takes the focus clear of its edges, of the dock and of the tabs that stick to its top, by the room of
+   the focus ring. The width of the side panel is a custom property, which the top reads in desk-top.css. */
 [data-role="pc"] {
   --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px); --notice-room: calc(12px + 46px + 12px);
@@ -26,8 +27,8 @@
    them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
    panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
    the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
-   lies on the glass, and a key of the capsule of the top, a glass fixed to the window too, take the white focus ring
-   of the glass, a dialog aside. */
+   lies on the glass, or on the glass of the compact tabs or of Mix & voice, and a key of the capsule of the top, a
+   glass fixed to the window too, take the white focus ring of the glass, a dialog aside. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
@@ -37,12 +38,12 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-:is(.desk > .side-panel, .desk .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+.desk :is(.side-panel, .tabs, .mix-place, .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
-.desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
+.desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
-  padding: 8px 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
-  scroll-padding-block: 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
+  --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
+  scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--room));
 }
 /* The queue opens from the dock as a popover of floating glass above the dock at the right of the column, in the place
    and the width of the approved prototype; shut, it stays off the page, where its display would keep it. The notice
@@ -59,18 +60,10 @@
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
 #notice[popover] { top: auto; overflow: visible; }
-/* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
-   two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
-.desk #deck[data-drop-target] { position: relative; outline: 4px solid var(--amber); outline-offset: 2px; }
-.desk #deck[data-drop-target]::after {
-  content: attr(data-drop-target); position: absolute; z-index: 2; left: 50%; top: 8px; translate: -50%; pointer-events: none;
-  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
-  color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
-}
 
-/* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
-   layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
-   keeps its focus until the move. */
+/* The compact window, below 1000 px: one column, with the pieces of the side panel in the tabs, where layouts/desk.js
+   moves them, and no glass at its side. The side panel gives up its box rather than hiding, so a piece it holds keeps
+   its focus until the move. */
 @media (max-width: 999.98px) {
   [data-role="pc"] { --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
