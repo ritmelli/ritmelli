@@ -46,13 +46,14 @@ DOM = """globalThis.Node = { TEXT_NODE: 3 };
 const element = (localName, id, shown, nodes = [], box = null, select = null) => {
   const made = {
     localName, id, nodeType: 1,
-    get textContent() { return this.childNodes.map((each) => each.data ?? each.textContent).join(""); },
-    get children() { return this.childNodes.filter((each) => each.nodeType === 1); },
+    get textContent() { return [...this.childNodes].map((each) => each.data ?? each.textContent).join(""); },
+    get children() { return [...this.childNodes].filter((each) => each.nodeType === 1); },
     checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
     getBoundingClientRect: () => box,
     closest: (name) => (name === "select" ? select : null),
   };
-  made.childNodes = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
+  const held = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
+  made.childNodes = { length: held.length, item: (index) => held[index] ?? null, [Symbol.iterator]: () => held[Symbol.iterator]() };
   return made;
 };
 const list = element("select", "", true, ["Windows default (Usb mic)"]);
