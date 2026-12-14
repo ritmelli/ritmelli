@@ -34,16 +34,25 @@ export function quick(record) {
  * plays at most, and which is also how long a record of no known length plays.
  * @param {LibraryRecord} record
  */
-export function playsFor(record) {
+function playsFor(record) {
   return Math.min(record.duration ?? QUICK_MOST_SECONDS, QUICK_MOST_SECONDS);
 }
 
 /**
- * What a quick sound shows under the mouse on the desk: its whole title, and the time it plays when its length is known.
+ * The time a quick sound shows: the seconds it plays, as m:ss, when its length is known, else nothing.
+ * @param {LibraryRecord} record
+ */
+export function timeOf(record) {
+  return record.duration ? clock(playsFor(record)) : "";
+}
+
+/**
+ * What a quick sound shows under the mouse on the desk: its whole title, and its time when it shows one.
  * @param {LibraryRecord} record
  */
 export function tip(record) {
-  return record.duration ? `${record.title} (${clock(playsFor(record))})` : record.title;
+  const time = timeOf(record);
+  return time ? `${record.title} (${time})` : record.title;
 }
 
 /**
@@ -111,7 +120,7 @@ export function mount(root, { send, mirror, t }) {
         slot.dataset.id = each.id;
         part(slot, "drawing").innerHTML = icon(each.icon);
         part(slot, "name").textContent = each.title;
-        part(slot, "time").textContent = each.duration ? clock(playsFor(each)) : "";
+        part(slot, "time").textContent = timeOf(each);
         if (root.closest(".desk")) part(slot, "play").title = tip(each);
         part(slot, "play").setAttribute("aria-label", t("quick.play", { title: each.title }));
         part(slot, "more").setAttribute("aria-label", t("quick.more", { title: each.title }));

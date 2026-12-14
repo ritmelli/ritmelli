@@ -6,7 +6,7 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
-import { playsFor, quick, short, tip } from "../quick/piece.js";
+import { quick, short, timeOf, tip } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
@@ -290,7 +290,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const button = Object.assign(made("button", "sound"), { value: each.id });
     button.setAttribute("aria-label", t("shelf.play_over", { title: each.title }));
     button.addEventListener("click", () => ask("play", { id: each.id, on_top: true }));
-    const time = each.duration ? clock(playsFor(each)) : "";
+    const time = timeOf(each);
     if (root.closest(".desk")) button.title = tip(each);
     button.append(made("span", "lamp"), made("span", "title", each.title), made("span", "time", time));
     return button;
