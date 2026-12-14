@@ -48,6 +48,9 @@ def opened_at(
         "y": y,
         "min_size": (720, 540),
         "maximized": maximized,
+        "background_color": "#0a0f1a",
+        "text_select": True,
+        "zoomable": True,
     }
 
 
