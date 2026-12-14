@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T04:36:05+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "25edb61b7fff073b99867b53beb474ccfcd2e7fe5546c850949c590341dc790a"
+  "fingerprint": "8b73f7e0dfd536b675e0f42762d7b9bc353803a2c993ad8b11e0802313316d64"
 }
