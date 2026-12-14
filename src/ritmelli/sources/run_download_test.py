@@ -94,7 +94,7 @@ def test_a_download_whose_child_quits_before_the_request_fails_once(
     closed: list[int] = []
 
     def broken(_line: str) -> None:
-        raise BrokenPipeError(32, "Broken pipe")
+        raise OSError(22, "Invalid argument")
 
     def opened(
         _argv: object, heard: Callable[[str | None], None], *_rest: object
@@ -112,7 +112,7 @@ def test_a_download_whose_child_quits_before_the_request_fails_once(
     ends[-1](None)
     assert events == [
         DownloadFailed(gone, "the planted source quit without an answer"),
-        DownloadFailed(broke, "[Errno 32] Broken pipe"),
+        DownloadFailed(broke, "[Errno 22] Invalid argument"),
     ]
     assert closed == [1, 2]
 
