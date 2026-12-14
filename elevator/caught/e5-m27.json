@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/audio/transition/both_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:28:25+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "db7c194cd9add7ce1c0ee57c912ab3dfd53e94cb615a46eec948bd4189ce7047"
+  "fingerprint": "a78f469c1e7a82cd057a5fbd32cb888288d5721ffc5926ecbb6c2219dc93e82b"
 }
