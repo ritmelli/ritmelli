@@ -102,7 +102,7 @@ export function mount(root, { send, mirror, t }) {
   const [youtube, shelf, shelfList] = [".roll > .group", ".shelf", ".shelf ul"].map(pick);
   const [wide, kbd, badge] = [".pill .wide", ".pill kbd", ".pill .badge"].map(pick);
   const lit = Boolean(root.closest(".desk"));
-  const down = () => lit && Boolean(mirror.state.library?.youtube_down);
+  const down = () => Boolean(mirror.state.library?.youtube_down);
   const worded = (/** @type {string} */ part, /** @type {"download" | "check"} */ drawing, /** @type {string} */ key) =>
     `<span class="${part}">${icon(drawing)}${made("span", "", t(key)).outerHTML}</span>`;
   const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
@@ -250,7 +250,7 @@ export function mount(root, { send, mirror, t }) {
     back.hidden = !looked || lit;
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
-    const youtubeHidden = youtubeDown && !link;
+    const youtubeHidden = lit && youtubeDown && !link;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
     youtube.hidden = !lit || !hits.length || youtubeHidden;
     if (youtubeHidden && list.contains(document.activeElement)) input.focus();
@@ -258,7 +258,7 @@ export function mount(root, { send, mirror, t }) {
     drawShelf();
     const none = !youtubeHidden && !busy && !failed && !hits.length && !shelfList.childElementCount;
     status.classList.toggle("none", lit && none);
-    status.classList.toggle("down", youtubeHidden);
+    status.classList.toggle("youtube-down", youtubeHidden);
     if (youtubeHidden) status.textContent = t("search.youtube_down.group");
     else if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
     else if (lit && none) {
@@ -397,9 +397,9 @@ export function mount(root, { send, mirror, t }) {
   };
 
   /**
-   * On the desk, while YouTube is down, the pill shows Offline in the place of Ctrl+K, and the pill and the field say
-   * that the search looks in the shelf; the results say there is no connection in the place of the YouTube group. A
-   * search still asks YouTube, and the group comes back once one finds, or once YouTube is back.
+   * While YouTube is down, names the search of the shelf in the field and in its name for screen readers, and in the
+   * wide text of the pill of the desk, which shows from 1000 px wide; the pill hides Ctrl+K and shows Offline at its
+   * end.
    */
   function showDown() {
     youtubeDown = down();
@@ -495,7 +495,7 @@ export function mount(root, { send, mirror, t }) {
   mirror.subscribe(() => {
     const turned = down() !== youtubeDown;
     if (turned) showDown();
-    if (turned && !youtubeDown && looked?.failed) look(looked.text);
+    if (turned && lit && !youtubeDown && looked?.failed) look(looked.text);
     else if (turned || drawShelf()) draw();
     else mark();
   });

@@ -209,7 +209,7 @@
 .desk #search ul:empty + .more { display: none; }
 .desk #search .roll:not(:has(:not([hidden]) > li)) { padding-block: 0; }
 /* While YouTube is down, a line in amber says so in the place of the YouTube group. */
-.desk #search .status.down { padding: 12px 10px; color: rgb(255 227 163); font-size: 13px; }
+.desk #search .status.youtube-down { padding: 12px 10px; color: rgb(255 227 163); font-size: 13px; }
 .desk #search li { display: flex; gap: 10px; padding-right: 12px; border-radius: 18px; transition: background 140ms ease; }
 .desk #search .roll > ul > li:first-child { background: rgb(255 255 255 / 10.5%); }
 .desk #search .line {
@@ -276,4 +276,4 @@
 .desk #search .none small { margin-top: 4px; color: rgb(245 248 255 / 80%); font-size: 14.5px; }
 /* As in the prototype, the group titles, the keys, the empty block and the line of YouTube down keep the normal line
    height of their font. */
-.desk #search :is(.group, .get, .kept, .queue, .status.none, .status.down) { line-height: normal; }
+.desk #search :is(.group, .get, .kept, .queue, .status.none, .status.youtube-down) { line-height: normal; }
