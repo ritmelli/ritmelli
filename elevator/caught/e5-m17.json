@@ -1,6 +1,10 @@
 {
   "caught": [
-    {"file": "src/ritmelli/audio/loudness/meter_test.py", "rule": "uv run pytest", "time": "2026-12-14T03:14:43+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/audio/loudness/meter_test.py", "rule": "uv run pytest", "time": "2026-12-14T03:14:43+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/model_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/transition/planner_volume_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:17:17+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "20473e181f0aa1f2013d22c3e3faff03f6d1f62764d0bec73a8ae53c84a46bac"
+  "fingerprint": "4dfa39eaef6cbf7b11288adc8b0cd95bde1878ea961074f1b517d896e5ba15d7"
 }

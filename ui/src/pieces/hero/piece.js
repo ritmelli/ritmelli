@@ -122,7 +122,7 @@ export function mount(root, { send, mirror, t }) {
     }
     if (track && error.parentElement !== info) words.after(error);
     else if (!track && error.parentElement !== idleText) idleText.append(error);
-    if (error.textContent !== problem) error.textContent = problem;
+    if (error.textContent !== problem) Object.assign(error, { textContent: problem, title: problem });
     error.hidden = !problem;
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
       const search = /** @type {HTMLElement | null} */ (document.querySelector("#search input"));

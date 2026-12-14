@@ -2,9 +2,9 @@
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor, and the height of the hero over the deck: its keys
-   stay in the window, as the hero takes its small size in a low window, and the visor too while the lid shows and the
-   top keeps one row. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the focus 8 px
-   clear of their edges: the room of the focus ring. */
+   stay in the window while the hero is no taller than its cover, as it takes its small size in a low window, and the
+   visor too while the lid shows and the top keeps one row. The scroll boxes keep 8 px around what they hold, and
+   scroll a control that takes the focus 8 px clear of their edges: the room of the focus ring. */
 .desk {
   --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
