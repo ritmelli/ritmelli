@@ -1,12 +1,13 @@
 import asyncio
+from collections.abc import Callable
 
 import pytest
-from aiohttp import ClientSession, DummyCookieJar, web
+from aiohttp import ClientResponse, ClientSession, DummyCookieJar, web
 from aiohttp.test_utils import make_mocked_request
 
 from ritmelli.features.pairing.disconnect import Disconnect
 from ritmelli.features.pairing.ops.hashed import hashed
-from ritmelli.features.pairing.state import PairingState, Phone, PhoneSeen
+from ritmelli.features.pairing.state import PairingState, Phone, PhoneOnline, PhoneSeen
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.contract import contract
@@ -14,10 +15,10 @@ from ritmelli.kernel.effect import executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.transports import phone
-from ritmelli.transports.events_test import EVENTS, heard
+from ritmelli.transports.events_test import EVENTS, heard, leaving
 from ritmelli.transports.http_local import COOKIE, PHONE
 from ritmelli.transports.http_local_test import Client, served
-from ritmelli.transports.phone import by_address, by_cookie
+from ritmelli.transports.phone import by_address, by_cookie, online
 
 TWO = (Phone("p1", "", "", "", hashed("one")), Phone("p2", "", "", "", hashed("two")))
 
@@ -104,3 +105,61 @@ def test_the_events_of_a_disconnected_phone_say_so_and_end_and_another_phones_go
     said = served((keeper, contract(registry)), by_cookie(keeper), talk)
     assert said[:2] == [("disconnected", {}), b""]
     assert said[2] == ("state", {"rev": 1, "state": {"pairing": {}}})
+
+
+class Waits:
+    def __init__(self) -> None:
+        self.held: list[tuple[float, asyncio.Handle, Callable[[], None]]] = []
+
+    def call_later(
+        self, seconds: float, then: Callable[[str], None], phone: str, /
+    ) -> asyncio.Handle:
+        handle = asyncio.Handle(then, (phone,), asyncio.get_running_loop())
+        self.held.append((seconds, handle, lambda: then(phone)))
+        return handle
+
+    def run_out(self) -> list[float]:
+        for _, handle, then in self.held:
+            if not handle.cancelled():
+                then()
+        return [seconds for seconds, _, _ in self.held]
+
+
+def test_a_phone_is_online_from_its_first_stream_until_none_comes_back_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry = Registry({}, (PairingState,), {})
+    keeper = Keeper(registry, {}, State().put(PairingState(phones=TWO)))
+    posted: list[object] = []
+    waits = Waits()
+    monkeypatch.setattr(keeper, "post", posted.append)
+    monkeypatch.setattr(phone, "running_loop", lambda: waits)
+
+    async def talk(client: Client) -> list[object]:
+        left = leaving(keeper, monkeypatch)
+
+        async def ends(tab: ClientResponse) -> None:
+            tab.close()
+            await left.get()
+
+        url = client.make_url(EVENTS)
+        async with (
+            ClientSession(cookie_jar=DummyCookieJar()) as tabs,
+            tabs.get(url),
+        ):
+            first = await tabs.get(url, headers=keyed("one"))
+            second = await tabs.get(url, headers=keyed("one"))
+            await ends(first)
+            await ends(second)
+            await ends(await tabs.get(url, headers=keyed("one")))
+            asked = waits.run_out()
+            async with tabs.get(url, headers=keyed("one")):
+                return [
+                    asked,
+                    [each for each in posted if isinstance(each, PhoneOnline)],
+                ]
+
+    up, down = PhoneOnline("p1", True), PhoneOnline("p1", False)
+    given = (keeper, contract(registry))
+    talked = served(given, by_cookie(keeper), talk, online(keeper))
+    assert talked == [[3, 3], [up, down, up]]

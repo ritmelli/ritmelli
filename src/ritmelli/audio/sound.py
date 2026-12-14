@@ -3,7 +3,7 @@ import math
 import sys
 import time
 import traceback
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from functools import partial
@@ -197,7 +197,8 @@ class Sound:
         self._journal, self._journal_told = journal, False
         self._hour = Hour()
         self._open_waveform, self._waveform_rate = open_waveform, waveform_rate
-        self._asked, self._asking = deque[tuple[str, bool, Done]](), Condition()
+        self._asked = OrderedDict[str | None, tuple[str, bool, Done]]()
+        self._asking = Condition()
         self._drawing: Decoder | None = None
         self._planning = Condition()
         self._preparing: Prepare | None = None
@@ -225,7 +226,7 @@ class Sound:
             feeder.close_current()
         with self._asking:
             self._stopped.set()
-            waiting = [*self._asked]
+            waiting = [*self._asked.values()]
             self._asked.clear()
             self._asking.notify()
         with self._planning:
@@ -265,10 +266,14 @@ class Sound:
     def meter(self) -> Meter | None:
         return self._meter
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, lane: str | None) -> None:
         with self._asking:
-            self._asked.append((stream, kept, done))
+            older = self._asked.pop(lane, None)
+            self._asked[lane] = (stream, kept, done)
             self._asking.notify()
+        if older is not None:
+            _, _, superseded = older
+            superseded(None, "superseded")
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None:
         self.bank.load(token, stream, seconds)
@@ -317,18 +322,13 @@ class Sound:
     def _running(self) -> bool:
         return not self._stopped.is_set()
 
-    def _waiting(self) -> list[tuple[str, bool, Done]]:
+    def _oldest(self) -> tuple[str, bool, Done] | None:
         with self._asking:
             self._asking.wait_for(lambda: self._asked or self._stopped.is_set())
-            waiting = [*self._asked]
-            self._asked.clear()
-        return waiting
+            return self._asked.popitem(last=False)[1] if self._asked else None
 
     def _draw(self) -> None:
-        for waiting in iter(self._waiting, []):
-            *older, (stream, kept, done) = waiting
-            for _, _, superseded in older:
-                superseded(None, "superseded")
+        for stream, kept, done in iter(self._oldest, None):
             self._answer(stream, kept, done)
 
     def _answer(self, stream: str, kept: bool, done: Done) -> None:

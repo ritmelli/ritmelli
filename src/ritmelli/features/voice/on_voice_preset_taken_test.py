@@ -3,9 +3,11 @@ from ritmelli.features.voice.on_voice_preset_taken import voice_preset_taken
 from ritmelli.features.voice.state import Pedal, VoiceState
 from ritmelli.kernel import Outcome, Rejected, State, message
 from ritmelli.ports.voice_changer.effects import StopVoiceChanger
+from ritmelli.storage.effects import SaveSettings
 
 SENT = SendVoicePreset(b"preset", b"app", lane="voice.preset")
 VOICES = ("deep", "high")
+USED = (SaveSettings("voice.used", "eco:1"),)
 
 
 def test_the_filter_refuses_the_preset_so_the_voice_goes_with_no_effect() -> None:
@@ -32,7 +34,7 @@ def test_with_no_filter_the_chain_of_the_app_marks_the_effect_and_none_enters() 
     chain = voice_preset_taken(asked, VoicePresetTaken(SENT, NO_FILTER, "chain"))
     empty = voice_preset_taken(none, VoicePresetTaken(SENT, NO_FILTER, "none"))
     assert (chain, empty) == (
-        Outcome(State().put(VoiceState(effect="eco"))),
+        Outcome(State().put(VoiceState(effect="eco", used="eco:1")), effects=USED),
         Outcome(State().put(VoiceState(effect="none"))),
     )
 
@@ -54,7 +56,8 @@ def test_with_no_voz_dll_the_effect_goes_back_to_none_and_says_to_reinstall() ->
 def test_the_filter_refuses_and_the_chain_of_the_app_marks_the_effect() -> None:
     asked = State().put(VoiceState(effect="robo", asked="eco"))
     chain = voice_preset_taken(asked, VoicePresetTaken(SENT, 1, "chain"))
-    assert chain == Outcome(State().put(VoiceState(effect="eco")))
+    marked = State().put(VoiceState(effect="eco", used="eco:1"))
+    assert chain == Outcome(marked, effects=USED)
 
 
 def test_with_no_filter_the_pedal_stops_the_voice_changer_and_says_it_needs_the_filter() -> (

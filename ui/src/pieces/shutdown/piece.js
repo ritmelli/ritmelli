@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { openModal } from "../overlay.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -42,7 +43,7 @@ export function mount(root, { send, mirror, t }) {
 
   button.addEventListener("click", () => {
     dialog.returnValue = "";
-    dialog.showModal();
+    openModal(dialog, button);
   });
   dialog.addEventListener("close", async () => {
     if (dialog.returnValue !== "yes") return;

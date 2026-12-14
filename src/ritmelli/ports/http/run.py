@@ -13,8 +13,8 @@ TIMEOUT = Constant(10.0, "s", why="A post that hangs holds the general rail.")
 GET_TIMEOUT = Constant(
     3.0,
     "s",
-    why="A get only asks whether its address answers: past this it counts as no"
-    " answer, and the general rail it held is free again.",
+    why="A get only asks whether its address answers: past this it counts"
+    " as no answer.",
 )
 
 
@@ -49,10 +49,14 @@ def _ask(effect: Get, /) -> Got | GetFailed:
     return Got(effect, status)
 
 
-@runs(Get, rail="general")
-def get(effect: Get, emit: Emit, /) -> None:
+def _tell(effect: Get, emit: Emit, /) -> None:
     told: list[Got | GetFailed] = []
     asking = threading.Thread(target=lambda: told.append(_ask(effect)), daemon=True)
     asking.start()
     asking.join(GET_TIMEOUT)
     emit(told[0] if told else GetFailed(effect, f"no answer in {GET_TIMEOUT:g} s"))
+
+
+@runs(Get, rail="general")
+def get(effect: Get, emit: Emit, /) -> None:
+    threading.Thread(target=_tell, args=(effect, emit), daemon=True).start()

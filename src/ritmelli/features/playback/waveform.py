@@ -2,8 +2,8 @@
 the phone.
 A record of the shelf is drawn from its file, and any other track from what the deck
 has read of its stream. The reply holds the columns in base64, and a track with no
-waveform is refused, as `server.py:1978-1985` of `v0.7.0`. Unlike there, a newer
-request drops the one still waiting."""
+waveform is refused, as `server.py:1978-1985` of `v0.7.0`. Each layout keeps its own
+lane: unlike there, a newer request of the same layout drops the one still waiting."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -26,7 +26,8 @@ class Waveform(Command):
     layout: Literal["desk", "phone"] = "desk"
 
     def apply(self, state: State, /) -> Outcome[Columns]:
+        lane = f"playback.waveform.{self.layout}"
         record = self.ref.removeprefix("shelf:")
         if record != self.ref:
-            return Outcome(state, reply_on=FindAudio(record, lane="playback.waveform"))
-        return draw_waveform(state, waveform_key(state, self.ref), kept=True)
+            return Outcome(state, reply_on=FindAudio(record, lane=lane))
+        return draw_waveform(state, waveform_key(state, self.ref), lane, kept=True)

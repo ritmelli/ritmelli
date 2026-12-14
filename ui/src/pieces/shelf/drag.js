@@ -1,10 +1,12 @@
 /**
- * Drag a record from the shelf onto a deck on the two-deck desk, as in v0.7.0 (themes/ritmelli/shelf.js): with the
+ * Drag a record from the shelf onto the deck, as on the two-deck desk of v0.7.0 (themes/ritmelli/shelf.js): with the
  * mouse, moving past DRAG_PX lifts the cover; with touch, holding HOLD_MS lifts it with a short vibration, locking
  * shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX, suppressing the browser's long-press menu,
- * and opening the record menu when released without moving. Dropping on the deck on air plays it now; dropping on the
- * next deck cues it next unless it is already next; dropping elsewhere or pressing Esc returns the cover to the shelf.
+ * and opening the record menu when released without moving. Dropping on the deck plays the record now; dropping
+ * elsewhere or pressing Esc returns the cover to the shelf.
  */
+
+import { onEscape } from "../overlay.js";
 
 /** @import { LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -238,13 +240,11 @@ export function dragToDeck(root, records, { record: find, play, playNext, openMe
     else finish();
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (!drag?.flying || event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+  onEscape("flight", () => Boolean(drag?.flying), () => {
+    if (!drag?.flying) return;
     swallow = drag.id;
     returnBack(drag, drag.flying);
-  }, true);
+  });
 
   records.addEventListener("contextmenu", (event) => {
     if (!twoDecks.matches || !(event.target instanceof Element) || !event.target.closest(".play")) return;

@@ -21,8 +21,7 @@ export const CELL = 2;
 const CANVAS = "position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated";
 
 /**
- * The scale of the desk and where its corner sits in the window: the layout of the desk sets them when it lays the
- * two-deck desk out at one size and scales it to the window, as the stage of v0.7.0. Elsewhere 1 at 0, 0.
+ * The scale of the desk and where its corner sits in the window: 1 at 0, 0, as no layout scales the desk.
  */
 export const scale = { factor: 1, left: 0, top: 0 };
 

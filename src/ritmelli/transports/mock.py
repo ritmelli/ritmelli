@@ -25,7 +25,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import REMOTE, app
-from ritmelli.transports.phone import by_cookie
+from ritmelli.transports.phone import by_cookie, online
 
 UNKNOWN = 2
 HOST = "127.0.0.1"
@@ -91,7 +91,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
         (Role.PHONE, _phone),
         (Role.PUBLIC, by_cookie(keeper)),
     ):
-        runner = web.AppRunner(app(keeper, built, role_of, hosts))
+        runner = web.AppRunner(app(keeper, built, role_of, hosts, online(keeper)))
         await runner.setup()
         site = web.TCPSite(runner, HOST, 0)
         await site.start()

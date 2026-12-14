@@ -42,7 +42,8 @@
 #search .status:empty, #search .error:empty { display: none; }
 #search:not(.desk *) :is(.status, .more, .sub, .detail) { color: var(--cream); }
 #search:not(.desk *) .error strong { color: #FFD1C6; }
-/* The key back to the shelf, in the head of the results, shows on the one-deck desk alone, as in v0.7.0. */
+/* The key back to the shelf, in the head of the results, shows on the desk from 900 px wide, but not from 1400 px wide
+   on a screen at least 20/19 as wide as high, as on the one-deck desk of v0.7.0. */
 #search .to-shelf { display: none; }
 @media (min-width: 900px) and (not ((min-width: 1400px) and (min-aspect-ratio: 20/19))) {
   .desk #search .found > header { display: flex; gap: 14px; }
