@@ -8,7 +8,7 @@
   overflow: hidden; border-radius: 21px; container-type: inline-size;
   box-shadow: 0 14px 28px -4px rgb(0 5 43 / 40%), 0 3px 8px rgb(0 12 32 / 25%), 0 0 0 .6px rgb(255 255 255 / 16%);
 }
-#player .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#player .cover img { width: 100%; height: 100%; object-fit: cover; }
 #player .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
 #player .cover .ring { border: 1.8cqw solid; opacity: .9; }
 #player .cover .name {
@@ -25,7 +25,7 @@
 #player .bpm { flex: none; margin-left: auto; font-size: 13px; letter-spacing: .025em; color: rgb(226 243 255 / 75%); }
 #player .buttons { display: flex; justify-content: center; align-items: center; gap: 37px; margin-bottom: 8px; }
 #player .buttons button {
-  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%;
   background: none;
 }
 #player .buttons button svg { width: 32px; height: 32px; }

@@ -16,7 +16,7 @@ export function pageKeys({ send, mirror }, toggle) {
     if (event.code === "Space") {
       event.preventDefault();
       if (!event.repeat && !covered()) toggle();
-    } else if (event.key === "Escape" && mirror.state.playback?.track && !covered()) {
+    } else if (event.key === "Escape" && !event.repeat && mirror.state.playback?.track && !covered()) {
       event.preventDefault();
       send("stop", {}).then((reply) => {
         if (!reply.ok) notice(reply.error);
