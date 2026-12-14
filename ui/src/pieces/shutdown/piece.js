@@ -12,7 +12,7 @@ dialog.setAttribute("aria-labelledby", "shutdown-title");
  * Asks before Ritmelli shuts down: a dialog of glass opens, and only its Shut down button sends the shutdown. As the
  * dialog closes, the focus goes back to the control that had it when the dialog opened, such as the button that asked.
  */
-function askShutdown() {
+export function askShutdown() {
   dialog.returnValue = "";
   openModal(dialog, /** @type {HTMLElement | null} */ (document.activeElement));
 }
@@ -20,7 +20,8 @@ function askShutdown() {
 /**
  * The button that asks before Ritmelli shuts down, and the card that says Ritmelli is off while it shuts down and still
  * answers the page: a dialog that Escape does not close, so the page under it stays inert until the app is gone and the
- * card of the app out of reach takes its place.
+ * card of the app out of reach takes its place. The button hides in the app window with no Windows title bar, whose
+ * close key asks the same; in a browser, with no WebView2, it is the only way to shut Ritmelli down from the page.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -67,6 +68,7 @@ export function mount(root, { send, mirror, t }) {
   });
 
   function draw() {
+    button.hidden = Boolean(mirror.state.window?.chromeless);
     if (!mirror.state.window?.closing || !mirror.online) closing.close();
     else closing.showModal();
   }

@@ -1,6 +1,5 @@
 import { notice, noticeDone } from "../notice.js";
 import { popBack, pushBack } from "../pieces/back.js";
-import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { icon } from "../pieces/icons.js";
@@ -9,6 +8,7 @@ import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as nextLine } from "../pieces/next_line/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
+import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { encase } from "../pieces/queue/case.js";
 import { mount as queue } from "../pieces/queue/piece.js";
@@ -20,7 +20,7 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["deck", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
 };
 const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
@@ -77,12 +77,12 @@ export function mount(root, tools) {
   root.append(places.bar, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
   miniHeader(places.bar, tools);
-  deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
   mix(places.mix, tools);
   nextLine(places.next_line, tools);
   offline(places.offline, tools);
+  player(places.player, tools);
   queue(places.queue, tools);
   encase(places.queue, tools);
   search(places.search, tools);
