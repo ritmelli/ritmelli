@@ -34,7 +34,8 @@ FLAGS = (
     "--hide-scrollbars",
     "about:blank",
 )
-OPTIONS = ("--seed", "--role", "--size", "--out", "--browser")
+NEEDED = ("--seed", "--role", "--size")
+OPTIONS = (*NEEDED, "--out", "--browser")
 TAKES = {"--touch": 0, "--offline": 0, "--send": 3}
 LISTENING = b"DevTools listening on "
 PAIR = re.compile(r"((?:[^=\[]|\[[^\]]*\])*)=(.*)")
@@ -235,8 +236,9 @@ class Tab:
             for word, values in steps
         ]
         passed.append(fit(await self.value(called(FITS)), width, height))
-        shot = await self.call("Page.captureScreenshot", {"format": "png"})
-        Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
+        if "--out" in given:
+            shot = await self.call("Page.captureScreenshot", {"format": "png"})
+            Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
         return int(not all(passed))
 
     async def isolated(
@@ -270,6 +272,14 @@ STEPS = {
 def parsed(argv: list[str], /) -> list[tuple[str, list[str]]]:
     words = iter(argv)
     return [(word, [*itertools.islice(words, TAKES.get(word, 1))]) for word in words]
+
+
+def misread(word: str, values: list[str], /) -> str:
+    known = {*OPTIONS, *STEPS}
+    if word not in known:
+        return f"unknown option {word}"
+    kept = [value for value in values if value not in known]
+    return f"no value for {word}" if len(kept) < TAKES.get(word, 1) else ""
 
 
 def browser(profile: str, /) -> list[str]:
@@ -309,6 +319,11 @@ def opened() -> Generator[str]:
 async def shoot(argv: list[str], /) -> int:
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
     pairs = parsed(argv)
+    misreads = [line for line in itertools.starmap(misread, pairs) if line]
+    wrong = misreads[:1] or [f"no {word}" for word in NEEDED if word not in dict(pairs)]
+    if wrong:
+        print("tools/shot.py:", ", ".join(wrong), file=sys.stderr)
+        return 2
     given = {word: values[0] for word, values in pairs if word in OPTIONS}
     steps = [pair for pair in pairs if pair[0] not in OPTIONS]
     shared = "--browser" in given

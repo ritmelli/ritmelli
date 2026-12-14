@@ -6,42 +6,5 @@
   font: 1rem/13px "Jersey 10", monospace; letter-spacing: .05em; color: var(--ivory); background: rgba(11, 8, 7, .82);
 }
 #visor .left { left: auto; right: 0; padding: 1px 3px 0 4px; color: var(--cream); }
-/* The cabinet of ui/src/pixel/sheets/visor.js around the screen, while the sheet finds the room for it in the area.
-   It comes before the canvas of the waveform, so it lies under it, and it takes no click. */
-#visor:has(> .cabinet:not([hidden])) { margin: 34px 68px 34px 26px; }
-#visor > .cabinet { position: absolute; inset: -30px -68px -34px -26px; pointer-events: none; }
 #visor .badge { top: auto; bottom: 0; color: #7FE3F5; }
 #visor .badge.fade { color: var(--cream); }
-/* The line of readouts under the screen, only where the two decks show (ui/src/layouts/desk.css), as v0.7.0 showed it
-   only under the screen of its two-deck desk: the cabinet grows by its height, and the sheet takes it into the glass.
-   The letter of each deck sits on its color, amber on air and cyan for the next deck, and the transition and the
-   tempos go to the right. It takes no click, so a click under the screen does not seek.
-   On that desk the caption, a cream label, sits in the middle of the top of the cabinet, across the frame of the
-   tube, as the label on top of the TV of v0.7.0. While the cabinet does not show, the screen gives 18 px of its height
-   to the room above it, where the label sits, as the glass of v0.7.0 kept 18 px above its screen: the label never
-   covers the screen. It takes no click either, so a click on it does not seek. */
-#visor > :is(.caption, .readouts) { display: none; }
-@media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
-  #visor > .caption {
-    position: absolute; z-index: 1; inset: -24px 0 auto; display: block; width: fit-content; margin-inline: auto;
-    padding: 2px 12px 1px; font: 18.667px/1 "Jersey 10", monospace; letter-spacing: .12em; text-transform: uppercase;
-    color: var(--ink); background: #E2D3B3; border-image: var(--mold-tag);
-    pointer-events: none;
-  }
-  #visor:not(:has(> .cabinet:not([hidden]))) { margin-top: 26px; height: 32px; }
-  #visor:has(> .cabinet:not([hidden])) > .caption { top: -23px; }
-  #visor > .cabinet { bottom: -56px; }
-  #visor > .readouts {
-    position: absolute; z-index: 1; top: 100%; left: 0; right: 0; display: flex; gap: 10px;
-    height: 22px; padding-top: 4px; overflow: hidden; pointer-events: none;
-    font: 18.667px/1 "Jersey 10", monospace; letter-spacing: .04em; text-transform: uppercase; color: var(--cream);
-    background: #0B0807; border-top: 2px solid #2E2219;
-  }
-  #visor > .readouts > span { display: flex; align-items: center; gap: 4px; }
-  #visor > .readouts > span:nth-child(3) { margin-left: auto; }
-  #visor > .readouts b { width: 14px; height: 16px; font-weight: 400; line-height: 17px; text-align: center; color: #0B0807; }
-  #visor > .readouts .air { color: var(--amber); }
-  #visor > .readouts .air b { background: var(--amber); }
-  #visor > .readouts .next { color: #7FE3F5; }
-  #visor > .readouts .next b { background: #7FE3F5; }
-}

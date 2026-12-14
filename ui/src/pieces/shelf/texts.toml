@@ -34,10 +34,6 @@ pt = "Tocar do início: {title}"
 en = "Press {n} to play this record"
 pt = "A tecla {n} toca este disco"
 
-["shelf.on_deck"]
-en = "On the platter"
-pt = "No prato"
-
 ["shelf.more"]
 en = "More options: {title}"
 pt = "Mais opções: {title}"
@@ -145,14 +141,6 @@ pt = "Adicionado a Sons rápidos."
 ["shelf.quick_removed"]
 en = "Removed from Quick sounds."
 pt = "Removido de Sons rápidos."
-
-["shelf.prev"]
-en = "Previous records"
-pt = "Discos anteriores"
-
-["shelf.next"]
-en = "More records"
-pt = "Mais discos"
 
 ["shelf.untitled"]
 en = "Untitled"

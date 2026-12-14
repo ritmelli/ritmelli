@@ -27,7 +27,7 @@ MEAN_BLOCKS = Constant(
     "blocks",
     why="The powers the match compares are means of about 2 blocks of 10 ms.",
 )
-MEASURE_S = Constant(
+PITCH_MEASURE_S = Constant(
     8.0, "s", why="The pitched speech the pitch measure hears: about 12 s of talk."
 )
 PERCENTILE = Constant(

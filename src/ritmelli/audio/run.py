@@ -11,7 +11,7 @@ from typing import NamedTuple, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ritmelli.audio.core.meters import Laps, Meter
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
@@ -123,9 +123,6 @@ class Armed(NamedTuple):
 
 
 class Controls(Protocol):
-    @property
-    def laps(self) -> Laps: ...
-
     def send(self, command: AudioCommand) -> None: ...
 
     def feed(self, deck: int, feed: Feed) -> None: ...
@@ -166,6 +163,7 @@ class Attached:
         self.post = post
         self.measure_file = measure_file
         self.measuring: dict[str, Callable[[], None]] = {}
+        self.killed: set[str] = set()
         self.measured: dict[str, float] = {}
         self.waiting: tuple[PrepareTransition, Emit] | None = None
         self.deck = 0
@@ -220,10 +218,6 @@ def _locked[*Ts](run: Callable[[*Ts], None]) -> Callable[[*Ts], None]:
 
 def meter() -> Meter | None:
     return None if _attached is None else _attached.sound.meter()
-
-
-def laps() -> Laps | None:
-    return None if _attached is None else _attached.sound.laps
 
 
 def _says_nothing_new(attached: Attached, event: Measured) -> bool:
@@ -375,13 +369,25 @@ def _file_measured(
             attached.sound.remember(tag, lufs)
         if on_air:
             _aim(attached, lufs)
+    if stream in attached.killed:
+        attached.killed.remove(stream)
+        _measure_again(attached, stream)
     _prepare(attached)
+
+
+def _measure_again(attached: Attached, stream: str) -> None:
+    fed, waiting = attached.fed, attached.waiting
+    if fed is not None and fed.stream == stream:
+        _measure(attached, stream, attached.lufs, fed.tag)
+    if waiting is not None and waiting[0].load.stream == stream:
+        _measure(attached, stream, waiting[0].load.lufs, waiting[0].load.tag)
 
 
 def _stop_measure_going_off_air(attached: Attached, coming: str | None) -> None:
     fed = attached.fed
     if fed is not None and fed.stream != coming and fed.stream in attached.measuring:
         attached.measuring[fed.stream]()
+        attached.killed.add(fed.stream)
 
 
 def _feed(attached: Attached, load: LoadDeck) -> Feed:

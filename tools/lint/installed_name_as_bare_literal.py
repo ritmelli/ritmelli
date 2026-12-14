@@ -1,6 +1,7 @@
-"""A text of installed.py written in quotes in another file. If one side changes and
-the other does not, the new line stops finding what v0.7.0 left on the PC. A test
-keeps the v0.7.0 value on its own, so the tests are left out."""
+"""A text of installed.py or legacy/folder.py written in quotes in another file. If one
+side changes and the other does not, the new line stops finding what v0.7.0 left on the
+PC. A test keeps the v0.7.0 value on its own, and a feature may not import either file,
+so both are left out. One word counts in app.py and machine/, or as a path piece."""
 
 import ast
 import re
@@ -8,12 +9,13 @@ from pathlib import Path
 
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
-INSTALLED = "src/ritmelli/machine/installed.py"
-COMMON_WORD = re.compile(r"[a-z]+")
-WHERE_THE_NAMES_ARE_USED = ("src/ritmelli/app.py", "src/ritmelli/machine")
+SOURCES = ("src/ritmelli/machine/installed.py", "src/ritmelli/storage/legacy/folder.py")
+LEFT_OUT = (SOURCES[0], "src/ritmelli/features/")
+ONE_WORD = re.compile(r"[A-Za-z]+")
+WHERE_A_WORD_COUNTS = ("src/ritmelli/app.py", "src/ritmelli/machine")
 
 
-def text(node: ast.expr, known: dict[str, str]) -> str | None:
+def text(node: ast.expr | None, known: dict[str, str | None]) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.FormattedValue) and isinstance(node.value, ast.Name):
@@ -24,37 +26,34 @@ def text(node: ast.expr, known: dict[str, str]) -> str | None:
     return None
 
 
-def pairs(target: ast.expr, value: ast.expr, known: dict[str, str]) -> dict[str, str]:
-    if not isinstance(target, ast.Name):
-        return {}
-    found = {target.id: text(value, known)}
-    if isinstance(value, ast.Tuple):
-        found = {f"{target.id}[{i}]": text(e, known) for i, e in enumerate(value.elts)}
-    return {name: t for name, t in found.items() if t is not None}
-
-
 def names(source: str) -> dict[str, list[str]]:
-    known: dict[str, str] = {}
+    known: dict[str, str | None] = {}
     for node in ast.parse(source).body:
-        if isinstance(node, ast.Assign):
-            known.update(pairs(node.targets[0], node.value, known))
-        elif isinstance(node, ast.AnnAssign) and node.value:
-            known.update(pairs(node.target, node.value, known))
-    found: dict[str, list[str]] = {}
-    for name, value in known.items():
-        found.setdefault(value, []).append(name)
-    return found
+        if isinstance(node, ast.Assign | ast.AnnAssign):
+            target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0]
+            name, value = ast.unparse(target), node.value
+            items = value.elts if isinstance(value, ast.Tuple) else [value]
+            for i, each in enumerate(items):
+                known[name if each is value else f"{name}[{i}]"] = text(each, known)
+    return {t: [n for n, v in known.items() if v == t] for t in {*known.values()} if t}
 
 
-NAMES = names((ROOT / INSTALLED).read_text("utf-8"))
+NAMES = {
+    t: f"the text of {' or '.join(n)} in {each[4:-3].replace('/', '.')}. Use the name."
+    for each in SOURCES
+    for t, n in names((ROOT / each).read_text("utf-8")).items()
+}
 
 
 def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
-    if path.as_posix() == INSTALLED or any(map(path.match, TESTS)):
+    if path.as_posix().startswith(LEFT_OUT) or any(map(path.match, TESTS)):
         return []
-    words = any(path.is_relative_to(used) for used in WHERE_THE_NAMES_ARE_USED)
-    known = {t: n for t, n in NAMES.items() if words or not COMMON_WORD.fullmatch(t)}
-    texts = [n for n in ast.walk(tree) if isinstance(n, ast.Constant)]
-    strings = [(n.lineno, n.value) for n in texts if isinstance(n.value, str)]
-    use = "the text of {} in ritmelli.machine.installed. Use the name."
-    return [(at, use.format(" or ".join(NAMES[t]))) for at, t in strings if t in known]
+    words = any(path.is_relative_to(used) for used in WHERE_A_WORD_COUNTS)
+    found: list[tuple[int, str | None]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(t := node.value, str):
+            found += [(node.lineno, t)] if words or not ONE_WORD.fullmatch(t) else []
+            found += [(node.lineno, t.split("/")[0])] if "/" in t else []
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            found.append((node.lineno, text(node.right, {})))
+    return [(at, NAMES[t]) for at, t in dict.fromkeys(found) if t in NAMES]

@@ -145,9 +145,12 @@ def caught(root: Path, step: str, output: str) -> list[tuple[str, str, str]]:
     return [(name, r, relative(root, f)) for r, f in found] or [(name, step, "")]
 
 
-def noted(common: Path, branch: str, found: list[tuple[str, str, str]]) -> None:
-    stamp = {"branch": branch, "time": datetime.now(UTC).isoformat(timespec="seconds")}
-    rows = [stamp | {"file": f, "rule": r, "tool": n} for n, r, f in found]
+def noted(
+    common: Path, branch: str, digest: str, found: list[tuple[str, str, str]]
+) -> None:
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    stamp = {"branch": branch, "fingerprint": digest, "time": now}
+    rows = [stamp | {"file": f, "rule": r, "tool": n} for n, r, f in found] or [stamp]
     with (common / RECORD).open("ab") as record:
         if sys.platform == "win32":
             record.seek(1 << 40)
@@ -170,9 +173,20 @@ def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str
     )
     record = common / RECORD
     lines = record.read_text("utf-8").splitlines() if record.exists() else []
-    recorded = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
+    mine = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
+    passed: set[str] = set()
+    recorded: list[dict[str, str]] = []
+    dropped: list[dict[str, str]] = []
+    for row in reversed(mine):
+        tree = row.pop("fingerprint", "")
+        if "tool" not in row:
+            passed.add(tree)
+        elif tree not in passed:
+            recorded.append(row)
+        else:
+            dropped.append(row)
     first: dict[tuple[str, str, str], dict[str, str]] = {}
-    for row in [*held, *recorded]:
+    for row in [*(r for r in held if r not in dropped), *reversed(recorded)]:
         key = (row["tool"], row["rule"], row["file"])
         first[key] = min(first.get(key, row), row, key=itemgetter("time"))
     rows = ",".join(f"\n    {json.dumps(r, sort_keys=True)}" for r in first.values())
@@ -190,6 +204,7 @@ def main(root: Path) -> int:
         print(DETACHED)
         return 1
     common = root / git(root, "rev-parse", "--git-common-dir").strip()
+    digest = fingerprint(worktree(root))
     failed = False
     for step in STEP.findall((root / ".github/workflows/check.yml").read_text("utf-8")):
         print(f"$ {step}", flush=True)
@@ -197,15 +212,17 @@ def main(root: Path) -> int:
         if done.returncode:
             failed = True
             output = done.stdout.decode("utf-8", "replace")
-            noted(common, branch, caught(root, step, output))
+            ran_on = digest if fingerprint(worktree(root)) == digest else ""
+            noted(common, branch, ran_on, caught(root, step, output))
     print(LEFT)
     if failed:
         return 1
+    files = worktree(root)
+    if fingerprint(files) == digest:
+        noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        written(path, common, branch, worktree(root)), "utf-8", newline="\n"
-    )
+    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
     return 0
 
 

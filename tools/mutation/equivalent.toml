@@ -68,13 +68,19 @@ why = "voices.json holds only ASCII, which reads the same in UTF-8 and in the co
 file = "tools/lint/css_literal_repeats_a_token.py"
 function = "<module>"
 change = "'utf-8' -> *()"
-why = "ui/src/base.css holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+why = "ui/src/base.css and ui/src/pieces/glass.css hold only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/lint/workflow_runs_path_outside_its_filter.py"
 function = "check"
 change = "'utf-8' -> *()"
-why = "installer/ritmelli.spec is ASCII but for one letter of the company name, which no pattern of the rule reads: in UTF-8 or in any code page that decodes the file, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
+why = "installer/ritmelli.spec and installer/ritmelli.iss are ASCII but for the company name, the Portuguese texts of the setup and the byte order mark of the .iss, which no pattern of the rule reads: in UTF-8 or in any code page that decodes both files, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
+file = "tools/lint/installed_name_as_bare_literal.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "machine/installed.py, storage/legacy/folder.py and pytest.ini hold only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/lint/constant_with_no_reader.py"
@@ -83,7 +89,19 @@ change = "'' -> *()"
 why = "An attribute on a name no import binds then reads as module None in place of '': check compares the module with the stem of a file, and no file has either stem."
 
 [[mutant]]
+file = "tools/lint/action_no_caller_runs.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "pytest.ini holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
 file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
 why = "found is empty only when the search read the output of the browser to its end, or when the browser printed no address in time and was killed, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+
+[[mutant]]
+file = "tools/check.py"
+function = "main"
+change = "'utf-8' -> *()"
+why = "The caught file holds only ASCII, which writes the same in UTF-8 and in the code page of any PC: json.dumps escapes every other letter, and the fingerprint is hex. .github/workflows/check.yml, which main reads, is ASCII too. The key has no line, so the entry also skips the same change on the decode of the output of a step, where it is not equivalent: decode then takes 'replace' as the encoding and raises LookupError."

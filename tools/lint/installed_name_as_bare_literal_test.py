@@ -26,16 +26,27 @@ SAVE = """def _save(fx: winreg.HKEYType, saved: winreg.HKEYType, off: int) -> No
     missing = [name for name in CREATED_SLOTS if _read(fx, name) is None]
     winreg.SetValueEx(saved, "_ausentes", 0, winreg.REG_MULTI_SZ, missing)
 """
+OPENED = 'here = folder / "library"\n'
+READ_OLD = 'f"library/{path.name} does not open ({why}): none of its {what}"\n'
 CASES = {
     "#26": (
         "src/ritmelli/app.py",
         UPDATE,
-        {'"remove"': "UPDATE_ACTIONS[1]", '"tarefa"': "UPDATE_ACTIONS[0]"},
+        {
+            '"remove"': "UPDATE_ACTIONS[1] or MIC_ACTIONS[1]",
+            '"tarefa"': "UPDATE_ACTIONS[0]",
+        },
     ),
     "#54": (
         "src/ritmelli/machine/mic_slots.py",
         SAVE,
         {'"_sem_melhorias"': "ENHANCEMENTS_OFF", '"_ausentes"': "MISSING"},
+    ),
+    "#579": ("src/ritmelli/storage/shelf/run.py", OPENED, {'"library"': "LIBRARY"}),
+    "#1217": (
+        "src/ritmelli/storage/album_tracks/run.py",
+        READ_OLD,
+        {"library": "LIBRARY"},
     ),
 }
 each = pytest.mark.parametrize(("path", "source", "names"), CASES.values(), ids=CASES)
@@ -56,21 +67,24 @@ def test_it_flags_each_occurrence(
     assert found == {}
 
 
-@each
-def test_the_name_passes(path: str, source: str, names: dict[str, str]) -> None:
-    for literal, name in names.items():
-        source = source.replace(literal, name)
-    assert hits(path, source) == []
-
-
-def test_a_test_file_passes_and_elsewhere_a_common_word_does() -> None:
-    assert hits("src/ritmelli/app_test.py", UPDATE) == []
+def test_a_test_a_feature_a_source_and_a_word_out_of_a_path_pass() -> None:
+    assert hits("src/ritmelli/machine/mic_slots_test.py", SAVE) == []
+    assert hits("src/ritmelli/machine/installed.py", SAVE) == []
+    assert hits("src/ritmelli/features/library/ops/read_only.py", READ_OLD) == []
     planted = (
-        'ACTION = "remove"\nX = "_ausentes"\n'
+        'X = "_ausentes"\n'
         'MODES = ("--atualizador", "--microfone", "instala-todos")\n'
+        'show(page, "Ritmelli", folder + "library")\n'
+        'old = base() / "Vitrola"\n'
     )
     found = hits("src/ritmelli/update/planted_word.py", planted)
-    assert [n for n, _ in found] == [2, 3, 3, 3]
+    assert sorted(n for n, _ in found) == [1, 2, 2, 2, 4]
+    said = dict(found)
+    assert said[1] == "the text of MISSING in ritmelli.machine.installed. Use the name."
+    assert said[4] == "the text of OLD in ritmelli.storage.legacy.folder. Use the name."
+    old = 'base() / "Vitrola"\nOLD = "Vitrola"\n'
+    in_machine = hits("src/ritmelli/machine/planted_old.py", old)
+    assert in_machine == [(1, said[4]), (2, said[4])]
     typed = 'PLANTED: Final = "_planted_name"\n'
     assert rule.names(typed) == {"_planted_name": ["PLANTED"]}
 

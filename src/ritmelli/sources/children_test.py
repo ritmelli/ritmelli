@@ -11,7 +11,7 @@ import pytest
 
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources import children
-from ritmelli.sources.children import SourceFailed
+from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 
 FAKE = """
 import json, os, sys, time
@@ -79,7 +79,7 @@ def test_the_answer_of_its_id_comes_and_two_timeouts_in_a_row_end_the_child(
     steps = iter([time.monotonic, past_the_end])
     monkeypatch.setattr(children, "clock", lambda: next(steps)())
     monkeypatch.setattr(children, "numbers", itertools.count(7))
-    with pytest.raises(SourceFailed) as late:
+    with pytest.raises(SourceLate) as late:
         children.ask("fake", LATE, 0.1)
     assert str(late.value) == "the fake source didn't answer in 0.1 s"
     monkeypatch.setattr(children, "clock", time.monotonic)
@@ -107,9 +107,7 @@ def test_an_error_keeps_the_child_unless_it_says_not_to_and_a_gone_child_is_kill
     assert first.wait(1.0) is not None
     asked("echo")
     shut = place["fake"].child
-    with pytest.raises(
-        ChildProcessError, match=r"^the fake source quit without an answer$"
-    ):
+    with pytest.raises(SourceQuit, match=r"^the fake source quit without an answer$"):
         asked("gone")
     assert shut.wait(1.0) is not None
     assert place == {}
