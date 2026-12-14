@@ -3,6 +3,7 @@ import json
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
+from contextlib import suppress
 from dataclasses import asdict
 from typing import Any
 
@@ -244,12 +245,16 @@ def app(
             _keyed(response, request.cookies[COOKIE])
         offline = online(request.get(PHONE))
         try:
-            await response.prepare(request)
-            can = {"role": role.value, "commands": caps(contract, role)}
-            await response.write(_event("caps", encode(can)))
-            streamed = _stream(request, response, newest, role_of, encoded)
-            metered = role in METERED and meter() is not None
-            await (_metered(newest, streamed) if metered else streamed)
+            with suppress(ConnectionResetError):
+                await response.prepare(request)
+                can = {"role": role.value, "commands": caps(contract, role)}
+                await response.write(_event("caps", encode(can)))
+                streamed = _stream(request, response, newest, role_of, encoded)
+                await (
+                    _metered(newest, streamed)
+                    if role in METERED and meter() is not None
+                    else streamed
+                )
         finally:
             cancel()
             offline()

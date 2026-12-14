@@ -145,6 +145,26 @@ def test_a_reply_or_a_state_that_breaks_a_check_fails_its_line_and_exits_with_1(
 
 
 @pytest.mark.timeout(5)
+def test_a_traceback_the_app_logs_goes_to_the_log_and_fails_the_step_it_came_in(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    told = "Traceback (most recent call last):"
+    seen = "        seen = json.dumps"
+    fake = FAKE.replace(seen, f'        print("{told}", file=sys.stderr)\n{seen}')
+    assert prove.main(faked(tmp_path, fake, "play.proof.toml", GOOD)) == 1
+    out, err = capfd.readouterr()
+    assert sorted(out.splitlines()) == sorted(
+        [
+            *GENERIC,
+            "PASS play.proof.toml step 1",
+            "PASS play.proof.toml step 2",
+            "FAIL play.proof.toml step 2: the app logged a traceback",
+        ]
+    )
+    assert told in err
+
+
+@pytest.mark.timeout(5)
 def test_an_app_that_exits_before_it_prints_its_ports_fails_each_check_at_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

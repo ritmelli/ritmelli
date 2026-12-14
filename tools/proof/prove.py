@@ -1,4 +1,5 @@
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import threading
 import time
 import tomllib
 import uuid
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, suppress
 from http.client import HTTPConnection
@@ -22,6 +23,8 @@ SCRIPTS = "src/ritmelli/features"
 OPENED = ("pc", "phone", "remote")
 STEP_KEYS = {"role", "command", "args", "reply", "state"}
 AT_ONCE = 8
+STDERR = 2
+TRACEBACK = b"Traceback (most recent call last)"
 
 
 def _shown(line: str) -> str:
@@ -58,15 +61,29 @@ def _stopped(app: subprocess.Popen[bytes]) -> str:
     return f"the app exited with {code}" if code else ""
 
 
+def _relayed(errors: IO[bytes], place: Callable[[], str]) -> list[str]:
+    places: list[str] = []
+    for line in errors:
+        os.write(STDERR, line)
+        if line.startswith(TRACEBACK):
+            places.append(place())
+    return places
+
+
 @contextmanager
 def _running(
-    command: list[str],
+    command: list[str], lines: list[str], place: Callable[[], str]
 ) -> Generator[tuple[subprocess.Popen[bytes], dict[str, str]]]:
-    app = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    try:
-        yield app, _ports(app)
-    finally:
-        _stopped(app)
+    pipe = subprocess.PIPE
+    app = subprocess.Popen(command, stdin=pipe, stdout=pipe, stderr=pipe)
+    with ThreadPoolExecutor() as relay:
+        told = relay.submit(_relayed, cast(IO[bytes], app.stderr), place)
+        try:
+            yield app, _ports(app)
+        finally:
+            _stopped(app)
+            for each in told.result():
+                lines.append(_shown(f"FAIL {each}: the app logged a traceback"))
 
 
 def _sent(ports: dict[str, str], role: str, name: str, args: object) -> tuple[int, Any]:
@@ -148,7 +165,7 @@ def _command(ports: dict[str, str], name: str, about: dict[str, Any]) -> Iterato
 def _every_command(app: list[str]) -> list[str]:
     lines: list[str] = []
     try:
-        with _running(app) as (_, ports):
+        with _running(app, lines, lambda: "every command") as (_, ports):
             door = _connection(ports["pc"])
             door.request("GET", "/api/contract")
             commands = json.loads(door.getresponse().read())["commands"]
@@ -179,6 +196,10 @@ def _restarts(step: dict[str, Any]) -> bool:
 def _script(app: list[str], script: Path) -> list[str]:
     lines: list[str] = []
     where = script.name
+
+    def place() -> str:
+        return where
+
     try:
         played = tomllib.loads(script.read_text("utf-8"))
         with tempfile.TemporaryDirectory() as folder, ExitStack() as apps:
@@ -187,12 +208,13 @@ def _script(app: list[str], script: Path) -> list[str]:
             restarting = any(map(_restarts, played.get("step", [])))
             data = ["--data", str(Path(folder, "data"))] if restarting else []
             first = [*app, "--seed", str(seed), *data]
-            child, ports = apps.enter_context(_running(first))
+            child, ports = apps.enter_context(_running(first, lines, place))
             for number, step in enumerate(played["step"], 1):
                 where = f"{script.name} step {number}"
                 if _restarts(step):
                     wrong = _stopped(child)
-                    child, ports = apps.enter_context(_running([*app, *data]))
+                    again = _running([*app, *data], lines, place)
+                    child, ports = apps.enter_context(again)
                 elif "restart" in step:
                     wrong = "restart is a step of its own: restart = true"
                 else:

@@ -16,7 +16,7 @@ from ritmelli.kernel.effect import executors
 from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.kernel.keeper_test import Count, PlayQueued, started
 from ritmelli.kernel.state import visible
-from ritmelli.transports.http_local import Newest, app
+from ritmelli.transports.http_local import ROLE, Newest, app
 from ritmelli.transports.http_local_test import Client, Planted, served, uncounted
 
 EVENTS = "/api/events"
@@ -122,6 +122,23 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
             await runner.cleanup()
 
     asyncio.run(talk())
+
+
+def test_a_reader_that_leaves_as_its_state_is_written_ends_with_no_error_logged(
+    request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
+) -> None:
+    def leaving(asked: web.Request, /) -> Role:
+        if ROLE in asked and asked.transport is not None:
+            asked.transport.close()
+        return Role.PHONE
+
+    async def talk(client: Client) -> tuple[str, Any]:
+        async with client.get(EVENTS) as response:
+            return await heard(response)
+
+    caps = ("caps", {"role": "phone", "commands": ["volume"]})
+    assert served(planted(request), leaving, talk) == caps
+    assert [record.getMessage() for record in caplog.records] == []
 
 
 def test_the_events_end_when_the_app_stops(request: pytest.FixtureRequest) -> None:
