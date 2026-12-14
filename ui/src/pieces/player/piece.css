@@ -1,8 +1,10 @@
-/* The player, as the approved prototype draws it on the phone: the cover of 244 px, square and clean, the song over the
-   artist with the tempo at its right, and the three keys of the transport. The cover shrinks, square, to the height its
-   box keeps when the layout gives the player less room than all of it takes. */
-#player { display: flex; flex-direction: column; padding: 0 16px; color: var(--text); }
-#player .art { flex: 0 1 244px; margin: 2px 0 16px; container-type: size; }
+/* The player, as the approved prototype draws it on the phone: a big square cover, clean, the song over the artist with
+   the tempo at its right, and the three keys of the transport. The cover alone shrinks, square, to the height its box
+   keeps when the column it sits in has less room than all of it takes. Each part keeps its sides by its own margins,
+   so a layout may stack the parts in a column of its own. */
+#player { display: flex; flex-direction: column; color: var(--text); }
+#player > * { margin-inline: 16px; }
+#player .art { flex: 0 1 244px; margin-block: 2px 16px; container-type: size; }
 #player .cover {
   position: relative; display: block; width: min(100cqw, 100cqh); aspect-ratio: 1; margin-inline: auto;
   overflow: hidden; border-radius: 21px; container-type: inline-size;
@@ -20,7 +22,7 @@
   overflow-wrap: anywhere; font-size: 22.5px; font-weight: 600; letter-spacing: -.035em; line-height: 1.18;
 }
 #player .sub {
-  display: flex; gap: 7px; margin: 2px 0 12px; font-size: 14.5px; line-height: 20px; color: rgb(222 240 255 / 82%);
+  display: flex; gap: 7px; margin-block: 2px 12px; font-size: 14.5px; line-height: 20px; color: rgb(222 240 255 / 82%);
 }
 #player .bpm { flex: none; margin-left: auto; font-size: 13px; letter-spacing: .025em; color: rgb(226 243 255 / 75%); }
 #player .buttons { display: flex; justify-content: center; align-items: center; gap: 37px; margin-bottom: 8px; }
