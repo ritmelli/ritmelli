@@ -8,20 +8,20 @@
   border: 0; border-radius: 50%; background: none;
 }
 #deck .save svg { width: 22px; height: 22px; }
-/* The channel and the tempo under the title, on the deck and on the next deck. The channel has the color and the
+/* The channel and the tempo under the title. The channel has the color and the
    shadow of v0.7.0, and the save of the deck on air at its end, as there. */
-:is(#deck, #next_deck) .channel {
+#deck .channel {
   display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--cream); font-size: .9375rem;
   text-shadow: 0 2px 0 #000;
 }
-:is(#deck, #next_deck) .channel > span { overflow-wrap: anywhere; }
-:is(#deck, #next_deck) .tempo {
+#deck .channel > span { overflow-wrap: anywhere; }
+#deck .tempo {
   display: flex; place-self: start; gap: 6px; padding: 0 8px; border-radius: 3px; background: var(--vinyl);
   color: var(--ivory-2); font-size: .875rem;
 }
-:is(#deck, #next_deck) .tempo b { font-weight: 600; color: var(--amber); }
-:is(#deck, #next_deck) .tempo .speed { color: #7FE3F5; }
-:is(#deck, #next_deck) .tempo .speed:empty { display: none; }
+#deck .tempo b { font-weight: 600; color: var(--amber); }
+#deck .tempo .speed { color: #7FE3F5; }
+#deck .tempo .speed:empty { display: none; }
 #deck .title { overflow: hidden; white-space: nowrap; font-size: 1.5rem; }
 #deck .marquee { display: inline-flex; gap: 3rem; }
 /* On the phone, the title and the channel sit on the dark glass of v0.7.0, which no sheet draws, the ::before of the deck
@@ -206,11 +206,11 @@
 #deck:has(> canvas[data-drawn]) > :not(canvas) { position: relative; z-index: 1; }
 #deck:has(> canvas[data-drawn]) :is(.status, .title, .channel, .tempo, .tempo *, .elapsed, .length, .buttons button, .save) { color: transparent; background: none; text-shadow: none; }
 #deck:has(> canvas[data-drawn]) .status::before { visibility: hidden; }
-/* The glass of the title, on both decks: its three lines, the title, the channel and the tempo, take 88 px with their
+/* The glass of the title: its three lines, the title, the channel and the tempo, take 88 px with their
    gaps, the 44 cells of the glass of v0.7.0. */
-:is(#deck, #next_deck):has(> canvas[data-drawn]) .title { line-height: 40px; }
-:is(#deck, #next_deck):has(> canvas[data-drawn]) :is(.channel, .tempo) { line-height: 20px; }
-:is(#deck, #next_deck):has(> canvas[data-drawn]) .channel > span { overflow: hidden; white-space: nowrap; }
+#deck:has(> canvas[data-drawn]) .title { line-height: 40px; }
+#deck:has(> canvas[data-drawn]) :is(.channel, .tempo) { line-height: 20px; }
+#deck:has(> canvas[data-drawn]) .channel > span { overflow: hidden; white-space: nowrap; }
 #deck:has(> canvas[data-drawn]) .bar { height: 26px; appearance: none; background: none; }
 #deck:has(> canvas[data-drawn]) .bar::-webkit-slider-thumb { appearance: none; width: 16px; height: 26px; }
 #deck:has(> canvas[data-drawn]) .bar::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: none; }
@@ -219,9 +219,7 @@
 #deck:has(> canvas[data-drawn]) .save { translate: 0 -11px; }
 #deck:has(> canvas[data-drawn]) .save > * { visibility: hidden; }
 #deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. Where the side of the deck shows, which no layout does
-   now, the sheet draws it under the keys, as the DJ desk of v0.7.0 did, when no error shows and the plate leaves it
-   room. On the phone and on the desk it is printed, in the
+/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. On the phone and on the desk it is printed, in the
    weights, the spacing, the mold and the cream of v0.7.0 and in the font of the page, where the sheet lays it, under
    the canvas, which leaves its cells clear so the arm passes over it; its spread in the color of the plate fills those
    cells. */
@@ -232,8 +230,6 @@
 }
 #deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
 #deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
-/* The side of each deck, A or B, which no layout shows. */
-:is(#deck, #next_deck) .side { display: none; }
 /* On the phone, the lid where the sheet draws the turntable, where the stage of v0.7.0 drew it: 22 px under the header
    of the stage, as wide as the stage within its sides up to 340 px, 5 by 4, in the middle, and 18 px above the wooden
    frame of the glass. */

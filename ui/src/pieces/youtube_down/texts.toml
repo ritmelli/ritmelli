@@ -1,0 +1,23 @@
+["youtube_down.title"]
+en = "No connection to YouTube"
+pt = "Sem conexão com o YouTube"
+
+["youtube_down.records_one"]
+en = "Your {n} record is still available."
+pt = "Seu {n} disco continua disponível."
+
+["youtube_down.records"]
+en = "Your {n} records are still available."
+pt = "Seus {n} discos continuam disponíveis."
+
+["youtube_down.empty"]
+en = "Try again when the connection is back."
+pt = "Tente de novo quando a conexão voltar."
+
+["youtube_down.retry"]
+en = "Try again"
+pt = "Tentar novamente"
+
+["youtube_down.close"]
+en = "Close alert"
+pt = "Fechar aviso"

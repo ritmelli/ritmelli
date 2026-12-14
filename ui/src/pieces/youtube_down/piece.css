@@ -1,0 +1,34 @@
+/* The alert of YouTube down, as the approved prototype of the glass desk draws it: a capsule of floating glass tinted
+   amber, the wifi crossed out, the title over its line, Try again and the close button. Its line wraps where the
+   capsule is narrow, and its buttons go under its text where the capsule is too narrow for both. Then piece.js marks
+   it data-wrapped, and its corners round as those of a dialog of floating glass, by --radius-dialog: the round ends of
+   one row would curve its edge across the rows, past its title and its buttons. Try again grows where its words take
+   two lines. */
+#youtube_down {
+  --glass-floating-fill: linear-gradient(135deg, color-mix(in srgb, var(--warn) 10%, transparent),
+    rgb(255 255 255 / 4%) 45%, rgb(10 8 18 / 15%));
+  --refraction-floating-fill: var(--glass-floating-fill);
+  --refraction-floating-shadow: 0 9px 25px -10px rgb(0 0 0 / 47%);
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+}
+#youtube_down[data-wrapped] { border-radius: var(--radius-dialog); }
+#youtube_down > svg { width: 25px; height: 25px; margin-inline: 3px 1px; color: var(--warn); }
+#youtube_down > p { flex: 1; }
+#youtube_down strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; letter-spacing: -.012em; color: white; }
+#youtube_down p > span { display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%); }
+#youtube_down button { border-radius: 999px; color: white; transition: background 140ms ease; }
+#youtube_down .retry {
+  min-height: 36px; padding: 0 14px 2px; border: 1px solid rgb(255 255 255 / 19%);
+  background: linear-gradient(165deg, rgb(255 255 255 / 19%), rgb(255 255 255 / 8%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 13%), 0 2px 5px rgb(0 0 0 / 7%);
+  font-size: 13.5px; font-weight: 500;
+}
+#youtube_down .close {
+  display: grid; place-items: center; width: 29px; height: 29px; border: 0;
+  background: rgb(255 255 255 / 7%); color: rgb(255 255 255 / 90%);
+}
+#youtube_down .close svg { width: 16px; height: 16px; stroke-width: 2; }
+@media (hover: hover) {
+  #youtube_down .retry:hover { background: rgb(255 255 255 / 21%); }
+  #youtube_down .close:hover { background: rgb(255 255 255 / 16%); }
+}
