@@ -15,7 +15,6 @@ import "../pieces/sheen.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
-import { mount as visor } from "../pieces/visor/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
 import { mount as windowControls } from "../pieces/window/piece.js";
 
@@ -23,7 +22,7 @@ import { mount as windowControls } from "../pieces/window/piece.js";
 
 const CAPSULE = ["devices", "pairing"];
 const TOP = ["search", ...CAPSULE, "shutdown"];
-const HERO = ["hero", "deck", "visor"];
+const HERO = ["hero", "deck"];
 const PANEL = ["mix", "mute", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
@@ -74,7 +73,7 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
+ * The desk in two columns under its top: the left one holds the hero, the deck, the place of the tabs and
  * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
  * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
  * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
@@ -142,7 +141,6 @@ export function mount(root, tools) {
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
-  visor(places.visor, tools);
   windowControls(places.window, tools);
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
