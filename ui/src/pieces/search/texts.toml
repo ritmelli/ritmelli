@@ -10,6 +10,18 @@ pt = "Buscar ou colar link"
 en = "Search..."
 pt = "Buscar..."
 
+["search.youtube_down.prompt"]
+en = "Search the shelf"
+pt = "Buscar na Prateleira"
+
+["search.youtube_down.badge"]
+en = "Offline"
+pt = "Offline"
+
+["search.youtube_down.group"]
+en = "No connection — YouTube results are unavailable offline."
+pt = "Sem conexão — resultados do YouTube indisponíveis offline."
+
 ["search.close"]
 en = "Close"
 pt = "Fechar"
