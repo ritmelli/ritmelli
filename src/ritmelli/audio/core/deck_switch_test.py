@@ -23,6 +23,20 @@ def late_put(deck: Deck) -> bool:
     return deck.put(1, cast(NDArray[np.float32], SwitchedMidCopy(deck)))
 
 
+class PublishedWhileWeighing(Deck):
+    def weigh_offer(self) -> None:
+        late_put(self)
+        super().weigh_offer()
+
+
+class WeighedWhileTheEndIsRead(Deck):
+    def __getattribute__(self, name: str) -> object:
+        value = super().__getattribute__(name)
+        if name == "_end":
+            self.weigh_offer()
+        return value
+
+
 def test_a_block_published_after_the_switch_never_plays() -> None:
     deck = Deck(3)
     deck.switch(1, 0.0)
@@ -30,6 +44,24 @@ def test_a_block_published_after_the_switch_never_plays() -> None:
     assert deck.put(2, np.full((BLOCK, CHANNELS), 2.0, np.float32))
     first = deck.take()
     assert first is not None and float(first[0, 0]) == 2.0 and deck.take() is None
+
+
+def test_a_block_published_while_the_take_weighs_an_offer_never_plays() -> None:
+    deck = PublishedWhileWeighing(2)
+    deck.switch(1, 0.0)
+    assert deck.take() is None and deck.generation == 2
+    assert deck.put(2, np.full((BLOCK, CHANNELS), 2.0, np.float32))
+    first = deck.take()
+    assert first is not None and float(first[0, 0]) == 2.0 and deck.take() is None
+
+
+def test_an_offer_accepted_while_the_end_is_read_does_not_repeat_the_track() -> None:
+    deck = WeighedWhileTheEndIsRead(1)
+    deck.switch(1, 0.0)
+    assert deck.put(1, np.full((BLOCK, CHANNELS), 1.0, np.float32))
+    deck.end(1, BLOCK)
+    offer = deck.offer(1, [np.full((BLOCK, CHANNELS), 0.5, np.float32)], [0.0])
+    assert not deck.clear_end() and deck.answer(offer)
 
 
 def test_a_deck_of_one_block_takes_the_new_generation_after_that_take() -> None:

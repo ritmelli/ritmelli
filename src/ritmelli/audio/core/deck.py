@@ -77,7 +77,8 @@ class Deck:
         self._again = generation
 
     def clear_end(self) -> bool:
-        if self._end is None or self._end is not self._rewind:
+        end = self._end
+        if end is None or end is not self._rewind:
             return False
         self._end = None
         return True
@@ -125,13 +126,11 @@ class Deck:
 
     def take(self) -> NDArray[np.float32] | None:
         slots = len(self._tags)
-        if (
-            self._tail < self._head
-            and self._tags[self._tail % slots] != self.generation
-        ):
-            self._tail += 1
         self.weigh_offer()
-        if self._tail == self._head:
+        head = self._head
+        if self._tail < head and self._tags[self._tail % slots] != self.generation:
+            self._tail += 1
+        if self._tail == head:
             return None
         slot = self._tail % slots
         if self._from_zero[slot]:
