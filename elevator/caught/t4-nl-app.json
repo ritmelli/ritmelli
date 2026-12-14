@@ -1,23 +1,6 @@
 {
   "caught": [
-    {"file": "src/ritmelli/sources/children_test.py", "rule": "uv run pytest", "time": "2026-12-01T13:59:28+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/ports/process/child_test.py", "rule": "uv run pytest", "time": "2026-12-01T14:20:24+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/ports/realtime/run_test.py", "rule": "uv run pytest", "time": "2026-12-01T14:20:24+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/sources/children_life_test.py", "rule": "uv run pytest", "time": "2026-12-01T14:20:24+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-01T14:38:08+00:00", "tool": "python tools/proof/prove.py"},
-    {"file": "src/ritmelli/ports/process/run_test.py", "rule": "uv run pytest", "time": "2026-12-01T14:48:42+00:00", "tool": "pytest"},
-    {"file": "tools/check_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/elevator_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/lint/ruff_cases_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/mutation/mutate_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/proof/prove_restart_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/proof/prove_state_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/proof/prove_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/python_files_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "tools/workflows_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "migration/actions_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "migration/judge_expect_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
-    {"file": "migration/judge_test.py", "rule": "uv run pytest", "time": "2026-12-01T17:19:26+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-01T17:19:26+00:00", "tool": "python tools/ui.py"}
   ],
   "fingerprint": "4ffe0716b6ef4e744d561a68ed63f01a75a145e597bfbfdeb57e3e218f73e8c5"
