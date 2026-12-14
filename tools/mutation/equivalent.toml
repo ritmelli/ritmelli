@@ -68,7 +68,7 @@ why = "voices.json holds only ASCII, which reads the same in UTF-8 and in the co
 file = "tools/lint/css_literal_repeats_a_token.py"
 function = "<module>"
 change = "'utf-8' -> *()"
-why = "ui/src/base.css holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+why = "ui/src/base.css and ui/src/pieces/glass.css hold only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/lint/workflow_runs_path_outside_its_filter.py"
