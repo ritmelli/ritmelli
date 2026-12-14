@@ -42,8 +42,9 @@ GH_TIMEOUT = 60.0
 ROOT = Path(__file__).parents[1]
 REVIEW = ROOT / "REVIEW.md"
 ITEM = re.compile(rf"^- `({NAME})`:", re.MULTILINE)
-CHANGE_OF_FOLDER = re.compile(r'^cd +(?:"[^"]*"|\S+) *(?:&&|;) *')
+CHANGE_OF_FOLDER = re.compile(r'^cd +(?:\.|"\.") *(?:&&|;) *')
 SEPARATORS = r"[\\/]+"
+DRIVE = re.compile("([a-z]):", re.IGNORECASE)
 
 Step = tuple[str, list[str]]
 
@@ -98,11 +99,11 @@ def short(folder: str) -> str:
 
 def machine_folders() -> dict[str, str]:
     """The folders of this machine, each with the text a note shows in its place. The
-    clone shows as nothing, so a path inside it reads from the root of the clone. On
-    Windows, each folder also comes in its 8.3 form."""
+    clone shows as nothing before a separator, so a path inside it reads from the root
+    of the clone, and as . alone. On Windows, each folder also comes in its 8.3 form."""
     folders = {
         f"{ROOT}/": "",
-        str(ROOT): "",
+        str(ROOT): ".",
         tempfile.gettempdir(): "<tmp>",
         str(Path.home()): "~",
     }
@@ -112,19 +113,22 @@ def machine_folders() -> dict[str, str]:
 
 
 def cleaned(command: str, output: str) -> str:
-    """The command and its output as a note shows them. A change of folder at the
-    start of the command goes, since the command runs from the root of the clone.
-    Then each folder of machine_folders, the longest first, shows as its text, with
-    either separator, a doubled one too, and in any case. The output is cut to LIMIT
-    only after that, so the cut leaves no part of a folder."""
-    texts = [CHANGE_OF_FOLDER.sub("", command), output]
+    """The command and its output as a note shows them. Each folder of
+    machine_folders, the longest first, shows as its text, with either separator, a
+    doubled one too, in any case, and with a drive such as C: written /c too, as Git
+    Bash prints it. Then a change of folder into the root of the clone at the start of
+    the command goes, since the command runs again from there; a change into another
+    folder stays. The output is cut to LIMIT only after that, so the cut leaves no part
+    of a folder."""
+    texts = [command, output]
     folders = machine_folders()
     for folder in sorted(folders, key=len, reverse=True):
         found = SEPARATORS.join(map(re.escape, re.split(SEPARATORS, folder)))
+        found = DRIVE.sub(r"(?:\1:|/\1)", found)
         texts = [
             re.sub(found, folders[folder], text, flags=re.IGNORECASE) for text in texts
         ]
-    return f"$ {texts[0]}\n{texts[1][:LIMIT].rstrip()}"
+    return f"$ {CHANGE_OF_FOLDER.sub('', texts[0])}\n{texts[1][:LIMIT].rstrip()}"
 
 
 def parse(argv: list[str]) -> argparse.Namespace:

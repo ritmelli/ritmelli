@@ -10,10 +10,10 @@ from finding_test import FakeGh
 
 FOLDERS = {
     r"C:\Users\someone": "~",
-    "C:/Users/someone/Desktop/my clone/": "",
-    "C:/Users/someone/Desktop/my clone": "",
+    "C:/Users/someone/Desktop/clone/": "",
+    "C:/Users/someone/Desktop/clone": ".",
     r"C:\Users\someone\AppData\Local\Temp": "<tmp>",
-    "/home/someone": "~",
+    "/home/some+one": "~",
 }
 
 
@@ -21,24 +21,33 @@ FOLDERS = {
     ("command", "output", "shown"),
     [
         (
-            r'cd "C:\Users\someone\Desktop\my clone" && uv run pytest tools',
-            r"C:\Users\someone\Desktop\my clone\tools\a_test.py:3: AssertionError",
-            "$ uv run pytest tools\ntools\\a_test.py:3: AssertionError",
+            r'cd "C:\Users\someone\Desktop\clone" && uv run pytest tools',
+            (
+                "rootdir: C:\\Users\\someone\\Desktop\\clone\n"
+                r"C:\Users\someone\Desktop\clone\tools\a_test.py:3: AssertionError"
+            ),
+            "$ uv run pytest tools\nrootdir: .\ntools\\a_test.py:3: AssertionError",
         ),
         (
-            "cd C:/Users/someone/probe; python C:/Users/someone/probe/run.py",
+            "cd /c/users/SOMEONE/desktop/clone; python C:/Users/someone/probe/run.py",
             r"c:\users\SOMEONE\probe\out.txt",
             "$ python ~/probe/run.py\n~\\probe\\out.txt",
         ),
         (
             r'cd "C:\Users\someone\AppData\Local\Temp\run-1234"; python probe.py',
             r"E   AssertionError: 'C:\\Users\\someone\\AppData\\Local\\Temp\\run-1234'",
-            "$ python probe.py\nE   AssertionError: '<tmp>\\\\run-1234'",
+            (
+                '$ cd "<tmp>\\run-1234"; python probe.py\n'
+                "E   AssertionError: '<tmp>\\\\run-1234'"
+            ),
         ),
         (
-            "uv run ruff check --select E501",
-            "/home/someone/a.py:3:89: E501\n",
-            "$ uv run ruff check --select E501\n~/a.py:3:89: E501",
+            "git log -1 --format=%cd . && uv run ruff check --select E501",
+            "/home/some+one/a.py:3:89: E501\n",
+            (
+                "$ git log -1 --format=%cd . && uv run ruff check --select E501\n"
+                "~/a.py:3:89: E501"
+            ),
         ),
     ],
 )
@@ -52,11 +61,12 @@ def test_a_note_shows_no_folder_of_the_machine(
 def test_a_dry_run_prints_the_occurrence_with_no_folder_of_this_machine(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The home folder ends the output. The output fits in LIMIT only once each
-    folder shows as its stand-in, so a cut before the cleaning drops or cuts it."""
+    """The home folder ends the output. Once each folder shows as its stand-in, the
+    output is one character past LIMIT, so the note holds all of it but that last
+    character: a cut before the cleaning drops more, and no cut drops nothing."""
     root, temp, home = Path(__file__).parents[1], tempfile.gettempdir(), Path.home()
-    shown = ["src/a.py:3:89: E501", "<tmp>/a.txt", "rootdir: , configfile: pytest.ini"]
-    pad = "." * (finding.LIMIT - len("\n".join([*shown, "", "~/a.txt"])))
+    shown = ["src/a.py:3:89: E501", "<tmp>/a.txt", "rootdir: ., configfile: pytest.ini"]
+    pad = "." * (finding.LIMIT + 1 - len("\n".join([*shown, "", "~/a.txt"])))
     output = tmp_path / "ruff.txt"
     lines = [
         f"{root}/src/a.py:3:89: E501",
@@ -78,11 +88,13 @@ def test_a_dry_run_prints_the_occurrence_with_no_folder_of_this_machine(
     argv = [part for key, value in fields.items() for part in (f"--{key}", value)]
     assert finding.main(["record", *argv, "--dry-run"], FakeGh()) == 0
     assert capsys.readouterr().out == (
-        "would ensure labels finding, promote, rule-missed\n"
+        f"would ensure labels {', '.join(finding.LABELS)}\n"
         "would create issue finding: long-line\n"
         "<!-- occurrence pr=7 file=src/a.py line=3 kind=rule -->\n"
         "Found in #7 at `src/a.py:3` (rule):\n\n"
-        "```\n$ uv run ruff check\n" + "\n".join([*shown, pad, "~/a.txt"]) + "\n```\n"
+        "```\n$ uv run ruff check\n"
+        + "\n".join([*shown, pad, "~/a.txt"])[: finding.LIMIT]
+        + "\n```\n"
     )
 
 

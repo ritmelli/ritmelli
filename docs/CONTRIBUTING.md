@@ -333,9 +333,10 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
-The command and the output go out with no folder of the machine that ran them: a `cd <folder> &&` or `cd <folder>;`
-at the start of the command goes, a path in the clone reads from its root, and the temp folder and the home folder
-read `<tmp>` and `~`.
+The command and the output go out with no folder of the machine that records them: a path in the clone reads from its
+root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as stand-ins, which the
+dry run prints. A `cd` into the root of the clone at the start of the command goes; a `cd` into another folder stays.
+A folder of another machine, where the command ran, goes out as it is.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.
