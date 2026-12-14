@@ -67,10 +67,11 @@ function muteVoice(place, { send, mirror, t }) {
 
 /**
  * Locks the open search to its pill in the top: it opens at the top of the pill, with its field in the place and the
- * size of the pill. It is 600 px wide and centered on the pill where that keeps it 24 px clear of the side panel, and
- * else starts at the left of the pill, only as wide as the room to 24 px before the panel. In the compact window it is
- * the width of the window less 24 px on each side. It measures as it opens, since the keys beside the pill can move it
- * with no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert.
+ * size of the pill. It is 600 px wide and centered on the pill where that keeps it 24 px from the left of the window
+ * and 24 px clear of the side panel. Else it starts at the left of the pill, at most 600 px wide, and ends no nearer
+ * than 24 px to the panel. In the compact window it is the width of the window less 24 px on each side. It measures as
+ * it opens, since the keys beside the pill can move it with no change of size, and again as the top or the pill
+ * resize. While it is open, the rest of the desk is inert.
  * @param {HTMLElement} place
  * @param {HTMLElement} panel
  * @param {HTMLElement[]} under

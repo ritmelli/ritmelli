@@ -30,11 +30,13 @@ export function onEscape(step, open, close) {
 }
 
 /**
- * Whether the keys of the page wait: something covers the page, or the key went to a text field.
+ * Whether the keys of the page wait: something covers the page, or the key went to a text field. A step that asks for
+ * its own key leaves itself out: what it shows does not cover it.
  * @param {EventTarget | null} [target]
+ * @param {(typeof STEPS)[number] | null} [own]
  */
-export function covered(target = null) {
-  const open = STEPS.some((step) => step !== "flight" && steps.get(step)?.open());
+export function covered(target = null, own = null) {
+  const open = STEPS.some((step) => step !== "flight" && step !== own && steps.get(step)?.open());
   return Boolean(document.querySelector(COVERS)) || open || typed(target);
 }
 

@@ -331,6 +331,9 @@ export function mount(root, { send, mirror, t }) {
   show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
+  short.addEventListener("change", () => {
+    if (document.activeElement === clear && !clear.checkVisibility()) input.focus();
+  });
   clear.addEventListener("click", () => {
     clearTimeout(timer);
     input.value = "";
@@ -369,7 +372,8 @@ export function mount(root, { send, mirror, t }) {
   });
   document.addEventListener("keydown", (event) => {
     const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
-    if (!asked || (covered(event.target) && !opened)) return;
+    const target = root.contains(/** @type {Node | null} */ (event.target)) ? null : event.target;
+    if (!asked || covered(target, "search")) return;
     event.preventDefault();
     open();
   });

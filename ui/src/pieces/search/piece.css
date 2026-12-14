@@ -145,7 +145,7 @@
 .desk #search :is(.pill, .magnifier) svg { width: 16px; height: 16px; }
 .desk #search .pill kbd {
   margin-left: auto; padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 6%);
-  color: rgb(215 226 248 / 48%); font-size: 11px;
+  color: var(--text-muted); font-size: 11px;
 }
 .desk #search .pill .short { display: none; }
 @media (hover: hover) {
@@ -155,12 +155,12 @@
   position: fixed; z-index: 30; top: var(--search-top); left: var(--search-left); width: var(--search-width);
   max-height: calc(100dvh - var(--search-top) - 24px); display: flex; flex-direction: column; gap: 10px;
 }
-.desk #search .overlay::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--veil-search); }
+.desk #search .overlay::before { content: ""; position: fixed; inset: 0; background: var(--veil-search); }
 .desk #search form {
-  position: relative; flex: none; width: var(--search-field-width); max-width: none; height: 46px;
+  position: relative; flex: none; width: var(--search-field-width); height: 46px;
   margin-left: var(--search-field-inset); gap: 10px; padding: 0 13px 0 18px; border-radius: 999px;
 }
-.desk #search input { height: 100%; padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; }
+.desk #search input { padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; }
 .desk #search input::placeholder { color: rgb(242 246 255 / 80%); }
 .desk #search form > :is(.magnifier, .clear) {
   display: grid; align-self: center; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 50%;
@@ -177,12 +177,15 @@
   border-radius: 28px;
 }
 .desk #search .roll {
-  max-height: 390px; min-height: 0; overflow-y: auto; margin-inline: -8px; padding: 8px; scroll-padding-block: 8px;
+  max-height: 390px; overflow-y: auto; margin-inline: -8px; padding: 8px; scroll-padding-block: 8px;
 }
-/* The compact window shows the short text in the pill, without Ctrl+K, and hides the clear key of an empty field. */
+/* The compact window shows the short text in the pill, without Ctrl+K, and a smaller field that hides the clear key
+   while it is empty. */
 @media (max-width: 999.98px) {
   .desk #search .pill :is(.wide, kbd) { display: none; }
   .desk #search .pill .short { display: inline; }
+  .desk #search form { gap: 8px; padding: 0 10px 0 15px; }
+  .desk #search input { font-size: 14px; }
   .desk #search input:placeholder-shown ~ .clear { display: none; }
   .desk #search .found { padding: 11px 12px 13px; }
 }

@@ -31,8 +31,8 @@
   color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
 }
 
-/* The pill of the search sits in the middle of the room the top leaves it, and at its start below 1000 px;
-   layouts/desk.js locks the open search to it. */
+/* The pill of the search is up to 440 px wide, and the room the top leaves goes in equal parts to each side of it and
+   before the keys; below 1000 px it sits at the start of the top. layouts/desk.js locks the open search to it. */
 .desk #search { display: contents; }
 .desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
 
