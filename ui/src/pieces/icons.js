@@ -8,6 +8,7 @@ const DRAWINGS = {
   "layers-filled": '<polygon points="12 3 3 7.8 12 12.6 21 7.8 12 3" fill="currentColor" stroke="none"/><path d="M3.5 12.6 12 17.2l8.5-4.6" stroke-width="2.1"/><path d="M3.5 16.6 12 21.2l8.5-4.6" stroke-width="2.1"/>',
   music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   check: '<path d="M5 12.5 9.5 17 19 7"/>',
+  back: '<path d="m14 5-7 7 7 7" stroke-width="2.3"/>',
   natural: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
   "radio-set": '<rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M8 8l7-4"/><circle cx="9" cy="13.5" r="2"/><path d="M14 12h3M14 15h3"/>',
   megaphone: '<path d="M3 11v2a2 2 0 0 0 2 2h2l9 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M7 15l1.5 5"/>',
@@ -31,12 +32,15 @@ const DRAWINGS = {
   pause: '<rect x="4.5" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/><rect x="14.1" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/>',
   previous: '<path d="M12.2 5.4L3.4 12L12.2 18.6ZM21 5.4L12.2 12L21 18.6Z" fill="currentColor" stroke-width="2.4"/>',
   next: '<path d="M3 5.4L11.8 12L3 18.6ZM11.8 5.4L20.6 12L11.8 18.6Z" fill="currentColor" stroke-width="2.4"/>',
+  headset: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="3.8" height="6.2" rx="1.9"/><rect x="17.2" y="12" width="3.8" height="6.2" rx="1.9"/><path d="M19 18v.6a3 3 0 0 1-3 3h-3.6"/>',
+  "up-down": '<path d="M7 9l5-5 5 5m-10 6 5 5 5-5"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
   warning: '<path d="M10.3 4.3 2.6 17.7A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
   waveform: '<path d="M3 10.5v3M6 8v8M9 5.5v13M12 3v18M15 6v12M18 8.5v7M21 10.5v3"/>',
   minimize: '<path d="M5 12h14"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
   restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
+  download: '<path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/>',
 };
 
 /**

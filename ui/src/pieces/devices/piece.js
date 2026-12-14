@@ -1,6 +1,9 @@
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
+import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
+import { switchButton } from "../switch.js";
 
 /** @import { Commands } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -9,6 +12,7 @@ import { openModal } from "../overlay.js";
 const DEFAULT = "default";
 const CABLE = /cable/i;
 const TEXT_VERSION = 2;
+const FLOOR_DB = -50;
 const NO_DEVICES = {
   chosen_mic: DEFAULT,
   chosen_headphones: DEFAULT,
@@ -19,24 +23,34 @@ const NO_DEVICES = {
   default_input: null,
   default_output: null,
 };
-const GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="translate(12 12) scale(.82) translate(-12 -12)"><circle cx="12" cy="12" r="3" vector-effect="non-scaling-stroke"/><path vector-effect="non-scaling-stroke" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></svg>`;
 const MARKUP = `
-<button class="open" type="button">${GEAR}<span data-text="devices.button"></span></button>
-<dialog aria-labelledby="devices-title"><form method="dialog">
-<h2 id="devices-title" data-text="devices.button"></h2>
-<label><span data-text="devices.mic"></span><select class="mic"></select><small></small></label>
-<label><span data-text="devices.headphones"></span><select class="headphones"></select><small></small></label>
-<div class="auto-level"><button type="button" aria-describedby="devices-auto-level"><span class="lamp" aria-hidden="true"></span><span data-text="devices.auto_level"></span></button><small id="devices-auto-level"></small></div>
-<p class="tips"><span class="lamp" aria-hidden="true"></span><span><span data-text="devices.same_mic"></span>
-<span data-text="devices.discord_hint"></span> <span data-text="welcome.game.push_to_talk"></span></span></p>
-<div class="usage"><h3 data-text="usage.title"></h3><small></small><button type="button"></button></div>
+<button class="open" type="button">${icon("headset")}<span class="dot" aria-hidden="true"></span><span data-text="devices.button"></span></button>
+<dialog class="glass-floating" aria-labelledby="devices-title"><form method="dialog">
+<header><h2 id="devices-title" data-text="devices.button"></h2><button class="close">${icon("x")}</button></header>
+<div class="roll">
+<section><label for="devices-mic" data-text="devices.mic"></label>
+<span class="pick">${icon("mic")}<select id="devices-mic" aria-describedby="devices-mic-state"></select>${icon("up-down")}</span>
+<small class="heard" id="devices-mic-state"><span class="dot" aria-hidden="true"></span><span></span></small>
+<span class="level" aria-hidden="true"><span></span></span></section>
+<section><label for="devices-headphones" data-text="devices.headphones"></label>
+<span class="pick">${icon("headset")}<select id="devices-headphones"></select>${icon("up-down")}</span></section>
+<label class="toggle auto-level"><span aria-hidden="true" data-text="devices.auto_level"></span><small id="devices-auto-level"></small></label>
+<label class="toggle usage"><span aria-hidden="true" data-text="devices.usage"></span><small id="devices-usage" data-text="devices.usage_text"></small></label>
+<p class="tips" data-text="devices.same_mic"></p>
 <p class="said" role="status"></p>
-<button class="close" data-text="devices.close"></button>
-</form></dialog>`;
+</div></form></dialog>`;
 
 /** @param {string} name */
 function real(name) {
   return !CABLE.test(name);
+}
+
+/**
+ * The share of the level bar that a level of the microphone fills: none at FLOOR_DB or under, all of it at full scale.
+ * @param {number} rms
+ */
+function share(rms) {
+  return Math.min(1, Math.max(0, 1 - (20 * Math.log10(rms)) / FLOOR_DB));
 }
 
 /**
@@ -51,6 +65,10 @@ function choices(select, options, chosen, used) {
 }
 
 /**
+ * The button of the devices and their dialog of floating glass. The dot on the button is ruby while the voice is muted
+ * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
+ * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
+ * the music of the open microphone, as in --mock.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -61,20 +79,29 @@ export function mount(root, { send, mirror, t }) {
   for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
     each.prepend(...bolded(t(/** @type {string} */ (each.dataset.text))));
   }
-  const open = /** @type {HTMLButtonElement} */ (root.querySelector(".open"));
+  const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
+  const open = /** @type {HTMLButtonElement} */ (found(".open"));
   open.title = t("devices.button");
-  const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
-  const usage = /** @type {HTMLElement} */ (root.querySelector(".usage"));
-  const toggle = /** @type {HTMLButtonElement} */ (usage.querySelector("button"));
-  const autoLevel = /** @type {HTMLButtonElement} */ (root.querySelector(".auto-level button"));
-  const status = /** @type {HTMLElement} */ (root.querySelector(".said"));
+  found(".close").setAttribute("aria-label", t("devices.close"));
+  const dialog = /** @type {HTMLDialogElement} */ (found("dialog"));
+  const usage = found(".usage");
+  const usageSwitch = switchButton(t("devices.usage"));
+  usageSwitch.setAttribute("aria-describedby", "devices-usage");
+  usage.append(usageSwitch);
+  const autoLevel = switchButton(t("devices.auto_level"));
+  autoLevel.setAttribute("aria-describedby", "devices-auto-level");
+  found(".auto-level").append(autoLevel);
+  const [status, autoLevelSaid, level] = [found(".said"), found("#devices-auto-level"), found(".level > span")];
+  const [openDot, micDot] = /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".dot"));
+  const micState = found(".heard > span:last-child");
   const [mic, headphones] = root.querySelectorAll("select");
-  const [micUsed, headphonesUsed, autoLevelSaid, usageSaid] = root.querySelectorAll("small");
   const decibels = new Intl.NumberFormat(document.documentElement.lang, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
+    signDisplay: "exceptZero",
   });
   let drawn = "";
+  refract(dialog, "floating");
 
   /**
    * @param {Reply} reply
@@ -89,18 +116,20 @@ export function mount(root, { send, mirror, t }) {
   function heard() {
     const name = mirror.state.devices?.active_mic;
     const readers = mirror.meter?.readers;
-    const reach = readers ? "devices.in_use_ready" : "devices.in_use_not_ready";
-    const text = t(!name || readers === undefined ? "devices.in_use" : reach, { name: name ?? t("devices.none") });
-    if (micUsed.textContent !== text) micUsed.textContent = text;
+    const reach = readers ? "devices.line_ready" : "devices.line_not_ready";
+    const text = !name ? t("devices.line_none") : readers === undefined ? "" : t(reach);
+    if (micState.textContent !== text) micState.textContent = text;
+    const music = !name ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
+    micDot.dataset.state = music;
+    openDot.dataset.state = mirror.state.voice?.muted ? "off" : music || "ok";
+    if (dialog.open && !document.hidden) level.style.transform = `scaleX(${share(mirror.meter?.mic ?? 0)})`;
   }
 
   /** @param {boolean} on */
   function autoLevelText(on) {
-    if (!on) return t("devices.auto_level_off");
     const gain = mirror.state.playback?.gain_db;
-    if (!gain) return t("devices.auto_level_on");
-    const moved = t(gain > 0 ? "devices.auto_level_up" : "devices.auto_level_down", { db: decibels.format(Math.abs(gain)) });
-    return `${t("devices.auto_level_on")} ${moved}`;
+    const what = t("devices.auto_level_text");
+    return on && gain ? `${what} · ${t("devices.auto_level_now", { db: decibels.format(gain) })}` : what;
   }
 
   function draw() {
@@ -113,22 +142,19 @@ export function mount(root, { send, mirror, t }) {
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
       choices(mic, [ownMic, ...inputs.map((name) => new Option(name))], now.chosen_mic, now.active_mic);
-      const ownOut = new Option(t("devices.windows_default", { name: now.default_output ?? nothing }), DEFAULT);
+      const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
+      const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
       const outputs = now.outputs.filter(real).map((name) => new Option(name));
       const none = new Option(t("devices.no_headphones"), "");
       choices(headphones, [ownOut, ...outputs, none], now.chosen_headphones, now.active_headphones);
-      heard();
-      headphonesUsed.textContent = now.active_headphones
-        ? t("devices.in_use", { name: now.active_headphones })
-        : t("devices.in_use_no_headphones");
     }
     const autoOn = mirror.state.mix?.auto_level ?? true;
-    autoLevel.setAttribute("aria-pressed", String(autoOn));
+    autoLevel.setAttribute("aria-checked", String(autoOn));
     autoLevelSaid.textContent = autoLevelText(autoOn);
     const { choice } = mirror.state.telemetry ?? {};
     usage.hidden = !choice;
-    usageSaid.textContent = t(choice === "on" ? "devices.usage_on" : "devices.usage_off");
-    toggle.textContent = t(choice === "on" ? "devices.usage_stop" : "devices.usage_start");
+    usageSwitch.setAttribute("aria-checked", String(choice === "on"));
+    heard();
   }
 
   /** @param {Commands["choose_devices"]["args"]} args */
@@ -154,11 +180,11 @@ export function mount(root, { send, mirror, t }) {
     status.textContent = reply.ok ? "" : said(reply.error);
     status.classList.toggle("refused", !reply.ok);
   });
-  toggle.addEventListener("click", async () => {
+  usageSwitch.addEventListener("click", async () => {
     const { choice, text_version: version } = mirror.state.telemetry ?? {};
     const on = choice !== "on";
     if (on && Number(version) < TEXT_VERSION) {
-      openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), toggle);
+      openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), usageSwitch);
       return;
     }
     answered(await send("telemetry", { on }), "", "usage.save_failed");

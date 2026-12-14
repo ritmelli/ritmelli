@@ -4,6 +4,7 @@ import contextlib
 import io
 import itertools
 import json
+import queue
 import re
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ import aiohttp
 from ritmelli.transports.screen import PAGE
 
 READY = 10.0
+START = 60.0
 EXPECT = 5.0
 DESK = 900
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
@@ -285,6 +287,20 @@ def browser(profile: str, /) -> list[str]:
     return [shutil.which("google-chrome") or EDGE, *FLAGS, f"--user-data-dir={profile}"]
 
 
+def printed(
+    child: "subprocess.Popen[bytes]", lines: IO[bytes], start: bytes, /
+) -> bytes | None:
+    found: queue.Queue[bytes] = queue.Queue()
+    wanted = (line for line in lines if line.startswith(start))
+    threading.Thread(target=lambda: found.put(next(wanted, b""))).start()
+    try:
+        line = found.get(timeout=START)
+    except queue.Empty:
+        child.kill()
+        line = None
+    return line
+
+
 @contextlib.contextmanager
 def opened() -> Generator[str]:
     with (
@@ -293,7 +309,7 @@ def opened() -> Generator[str]:
     ):
         try:
             lines = cast(IO[bytes], edge.stderr)
-            found = next((line for line in lines if line.startswith(LISTENING)), b"")
+            found = printed(edge, lines, LISTENING) or b""
             if found:
                 threading.Thread(target=lines.read).start()
             yield found.removeprefix(LISTENING).strip().decode()
@@ -316,7 +332,10 @@ async def shoot(argv: list[str], /) -> int:
         subprocess.Popen([*MOCK, given["--seed"]], stdin=PIPE, stdout=PIPE) as mock,
         contextlib.nullcontext(given["--browser"]) if shared else opened() as address,
     ):
-        ports = json.loads(cast(IO[bytes], mock.stdout).readline())
+        line = printed(mock, cast(IO[bytes], mock.stdout), b"")
+        if line is None:
+            raise TimeoutError(f"the mock printed no ports in {START} s")
+        ports = json.loads(line)
         async with contextlib.AsyncExitStack() as stack:
             session = await stack.enter_async_context(aiohttp.ClientSession())
             try:
