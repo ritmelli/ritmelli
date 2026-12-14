@@ -54,17 +54,19 @@ def hit(ref: str, title: str) -> Hit:
     return Hit(ref, title, 180.0, "Mock", None)
 
 
-def test_the_mock_search_finds_titles_holding_the_text_or_fails_mock_fail() -> None:
+def test_the_mock_search_finds_titles_holding_the_text_or_fails_as_asked() -> None:
     o, e = SearchTracks("o", 2, 0, tag="queue"), SearchTracks("E", 20, 1)
     our, fail = SearchTracks("our", 5, 0), SearchTracks("mock:fail", 8, 0)
+    late = SearchTracks("mock:late", 8, 0)
     events: list[Event] = []
-    for effect in (o, e, our, fail):
+    for effect in (o, e, our, fail, late):
         search_tracks(effect, events.append)
     assert events == [
         TracksFound(o, (hit("mock:one", "One"), hit("mock:two", "Two"))),
         TracksFound(e, (hit("mock:three", "Three"), hit("mock:five", "Five"))),
         TracksFound(our, (hit("mock:four", "Four"),)),
         SearchFailed(fail, "mock failed"),
+        SearchFailed(late, "the mock source didn't answer in 25 s", late=True),
     ]
 
 

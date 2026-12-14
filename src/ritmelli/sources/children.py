@@ -32,6 +32,9 @@ numbers = itertools.count()
 class SourceFailed(Exception): ...
 
 
+class SourceLate(SourceFailed): ...
+
+
 @dataclass
 class LiveChild:
     child: Child
@@ -119,9 +122,7 @@ def _asked(
         live.missed += 1
         if live.missed >= MISSES:
             place.pop(name).child.kill()
-        raise SourceFailed(
-            f"the {name} source didn't answer in {timeout:g} s"
-        ) from None
+        raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
         raise

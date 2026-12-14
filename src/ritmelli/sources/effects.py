@@ -72,6 +72,7 @@ class TracksFound(Event):
 class SearchFailed(Event):
     of: SearchTracks
     reason: str
+    late: bool = False
 
 
 @dataclass(frozen=True)

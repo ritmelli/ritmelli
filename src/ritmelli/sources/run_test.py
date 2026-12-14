@@ -9,7 +9,7 @@ import pytest
 
 from ritmelli.kernel import Emit, Event
 from ritmelli.sources import children, run
-from ritmelli.sources.children import SourceFailed
+from ritmelli.sources.children import SourceFailed, SourceLate
 from ritmelli.sources.effects import (
     FindSongs,
     Hit,
@@ -26,6 +26,7 @@ from ritmelli.sources.effects import (
 STREAM = "https://stream.invalid/abcdefghijk"
 THUMB = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
 NOT_STARTED = "the planted source could not start"
+LATE = "the youtube source didn't answer in 25 s"
 
 Asked = list[tuple[str, dict[str, Any], float]]
 
@@ -113,15 +114,18 @@ def test_the_hits_of_a_search_come_back_as_hits_after_asking_youtube_for_25_s(
     assert asked == [("youtube", request, 25.0)]
 
 
-def test_a_failure_of_the_child_gives_its_reason_to_a_search_and_to_a_resolve(
+def test_a_failure_of_the_child_gives_its_reason_to_a_search_and_to_a_resolve_and_says_when_it_was_late(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     plant_source(monkeypatch)
     plant_ask(monkeypatch, SourceFailed("Sign in to confirm you're not a bot"))
     search, found = searched()
     resolve, failed = resolved("planted:abcdefghijk")
+    plant_ask(monkeypatch, SourceLate(LATE))
+    waited, missed = searched()
     assert found == [SearchFailed(search, "Sign in to confirm you're not a bot")]
     assert failed == [ResolveFailed(resolve, "Sign in to confirm you're not a bot")]
+    assert missed == [SearchFailed(waited, LATE, late=True)]
     assert capsys.readouterr().err.splitlines() == [
         (
             "stream: attempt 1 of 3 failed for planted:abcdefghijk:"
