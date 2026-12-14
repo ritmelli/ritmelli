@@ -103,6 +103,11 @@ dialog.glass-floating button.glass-key {
 }
 dialog.glass-floating button.glass-key::before { content: none; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
+/* The compact dialog of glass, which asks or says one thing in a title and a text, as the approved prototype asks
+   before Ritmelli shuts down. */
+dialog.glass-floating.compact { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
+dialog.compact h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
+dialog.compact p { font-size: 15px; color: var(--text-soft); }
 
 /* In the app window with no Windows title bar, a dialog, a popover and the notice take their own clicks over the drag
    region, and so does the veil of a dialog, which inherits its app-region from its dialog. Under the card of the app

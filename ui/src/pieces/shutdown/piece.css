@@ -8,9 +8,7 @@
    the title and the text of the card of the app out of reach, which takes the place of this card once the app is gone,
    and its width. The keys are the pill of Disconnect in the phone dialog of the approved prototype of the glass desk,
    and Shut down takes the red of Delete in its record menu. */
-#shutdown dialog { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
-#shutdown h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
-#shutdown p { margin-top: 12px; font-size: 15px; color: var(--text-soft); }
+#shutdown p { margin-top: 12px; }
 #shutdown .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
 #shutdown .choices button {
   min-height: 34px; padding: 0 14px 1px; border: 1px solid rgb(255 255 255 / 15%); border-image: none; border-radius: 999px;
