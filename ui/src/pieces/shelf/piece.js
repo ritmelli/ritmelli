@@ -85,8 +85,8 @@ export function mount(root, { send, mirror, t }) {
   root.innerHTML = `<div class="unread" role="status"></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
 <h2>${t("shelf.title")}</h2><p class="count"></p><ul class="records"></ul><div class="dots" aria-hidden="true" hidden></div>
-<button type="button" class="arrow prev" aria-label="${t("shelf.prev")}" title="${t("shelf.prev")}">${ARROW_LEFT}</button>
-<button type="button" class="arrow next" aria-label="${t("shelf.next")}" title="${t("shelf.next")}">${ARROW_RIGHT}</button>
+<button type="button" class="arrow prev" title="${t("shelf.prev")}">${ARROW_LEFT}</button>
+<button type="button" class="arrow next" title="${t("shelf.next")}">${ARROW_RIGHT}</button>
 <p class="empty"><strong>${t("shelf.empty")}</strong> ${t("shelf.empty_hint")}</p>
 <section class="continue"><h2>${t("shelf.continue_listening")}</h2><div class="cards"></div></section>
 <div class="menu" popover><button class="resume"></button><button class="next">${t("shelf.play_next")}</button>
