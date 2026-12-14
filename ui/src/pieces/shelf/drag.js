@@ -56,7 +56,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
    * @param {number} y
    */
   function dockAt(x, y) {
-    const dock = document.elementFromPoint(x, y)?.closest(".desk #dock");
+    const dock = document.elementFromPoint(x, y)?.closest("#dock");
     return dock instanceof HTMLElement ? dock : null;
   }
 
@@ -69,12 +69,16 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
+   * The dock under the pointer takes the outline, and the flying cover the label of what the drop does, as the dock is
+   * lower than the cover, which would hide a label on it.
    * @param {Drag} active
+   * @param {HTMLDivElement} flying
    * @param {HTMLElement | null} dock
    */
-  function highlight(active, dock) {
+  function highlight(active, flying, dock) {
     if (active.target && active.target !== dock) delete active.target.dataset.dropTarget;
-    if (dock) dock.dataset.dropTarget = t("shelf.add_to_queue");
+    if (dock) dock.dataset.dropTarget = flying.dataset.dropTarget = t("shelf.add_to_queue");
+    else delete flying.dataset.dropTarget;
     active.target = dock;
   }
 
@@ -134,6 +138,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   function returnBack(active, flying) {
     const { record } = active;
     active.flying = null;
+    delete flying.dataset.dropTarget;
     finish();
     const box = records.querySelector(`li[data-id="${CSS.escape(record.id)}"] .cover`)?.getBoundingClientRect();
     if (!box || reduced.matches) return flying.remove();
@@ -195,7 +200,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     }
     if (!drag.flying) return;
     position(drag.flying, drag);
-    highlight(drag, dockAt(drag.x, drag.y));
+    highlight(drag, drag.flying, dockAt(drag.x, drag.y));
   });
 
   addEventListener("pointerup", (event) => {
