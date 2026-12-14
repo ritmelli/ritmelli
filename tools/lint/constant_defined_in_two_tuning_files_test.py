@@ -59,7 +59,6 @@ SCALE = math.log2(2)
 """
 SHARED = """\
 RETRY = Constant(1.0, "s", why="")
-FAILED_AGAIN_AFTER = Constant(600.0, "s", why="")
 """
 HEAD = {
     "src/ritmelli/features/library/ops/tuning.py": (3, SHARED),
