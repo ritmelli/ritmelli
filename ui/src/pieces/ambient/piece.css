@@ -17,14 +17,14 @@
 }
 [data-role="phone"] #ambient .cover {
   inset: -48px; transform: scale(1.12);
-  background-position: 38% 18%; background-size: 118% 54%; background-repeat: repeat-y;
+  background-position: 38% 18%; background-size: 118% 54%;
   filter: url(#ambient-fluid) saturate(152%) contrast(1.04) brightness(var(--cover-brightness, .96));
 }
 [data-role="phone"] #ambient .cover[data-light] { --cover-brightness: .43; }
 [data-role="pc"] #ambient { background: radial-gradient(ellipse at 24% 10%, #2d384b 0%, #141923 52%, #080b12 95%); }
 [data-role="pc"] #ambient .cover {
   inset: -60px; transform: scale(1.08);
-  background-position: 10% center; background-size: 65% 108%; background-repeat: repeat-x;
+  background-position: 10% center; background-size: 65% 108%;
   filter: url(#ambient-fluid) brightness(var(--cover-brightness, .46)) saturate(185%);
 }
 [data-role="pc"] #ambient .cover[data-light] { --cover-brightness: .36; }
@@ -32,7 +32,7 @@
 @media (min-width: 1000px) { [data-role="pc"] #ambient[data-crossing] .cover { --cover-brightness: .39; } }
 @media (max-width: 999.98px) {
   [data-role="pc"] #ambient .cover {
-    background-position: 48% 42%; background-size: 82% 79%; background-repeat: repeat;
+    background-position: 48% 42%; background-size: 82% 79%;
     filter: url(#ambient-fluid) brightness(var(--cover-brightness, .47)) saturate(176%);
   }
 }
