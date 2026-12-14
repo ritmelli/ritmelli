@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/queue/on_download_lost_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:54:28+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/queue/on_deck_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-14T06:37:57+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "77d16572a2b336a176c6215edb0b09fe3af7303ee9b69677ee60a40db2a9f571"
+  "fingerprint": "7f2f9a117f19acb97539b2eeaff20c8915f9cd0b3e0dca1f096474f025c7efab"
 }
