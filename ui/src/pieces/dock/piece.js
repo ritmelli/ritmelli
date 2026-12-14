@@ -41,10 +41,10 @@ document.head.append(sheet);
  * hero. The two middles cross-fade, or swap at once with reduced motion, and the one that leaves hands its focus to
  * the other. A hidden hero is never out of sight; the dock reads the hero again each time its box changes size, as
  * when it shows out of sight. While the tracks cross, wherever the hero is, the first middle shows the track coming in,
- * with how far the crossfader went, in a percent and a thin bar. After each middle, between dividers, SYNC and the
- * tempo of a beat transition, the one coming, or the one crossing; after the first middle, FADE and the time to the
- * transition coming. The compact window keeps only SYNC, after the first middle, and a wide window with no room for
- * them, none.
+ * with how far the crossfader went, in a percent and a thin bar, and with the hero out of sight its click scrolls back
+ * to the hero in place of opening the queue. After each middle, between dividers, SYNC and the tempo of a beat
+ * transition, the one coming, or the one crossing; after the first middle, FADE and the time to the transition coming.
+ * The compact window keeps only SYNC, after the first middle, and a wide window with no room for them, none.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -116,7 +116,7 @@ export function mount(root, { send, mirror, t }) {
     const shown = crossing !== null ? track : track ? first : undefined;
     if (shown) picture(thumb, shown, true);
     thumb.hidden = !shown;
-    write(small, !track ? "" : t(crossing === null ? "dock.up_next" : "dock.crossing"));
+    write(small, !track ? "" : t(crossing === null ? "dock.up_next" : "next_line.crossing"));
     const next = first ? splitTitle(first).song : t("queue.no_entries");
     write(strong, !named ? t("dock.ready") : crossing === null ? next : named.song);
     if (track) picture(deckThumb, track, true);
@@ -142,7 +142,13 @@ export function mount(root, { send, mirror, t }) {
   autoplay.title = t("dock.similar_title");
   autoplay.addEventListener("click", () => told(send("autoplay", { on: !mirror.state.autoplay?.on })));
   onDeck.title = t("dock.back_to_top");
-  onDeck.addEventListener("click", () => hero.scrollIntoView({ block: "start", behavior: scrollBehavior() }));
+  const backToHero = () => hero.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+  onDeck.addEventListener("click", backToHero);
+  nextUp.addEventListener("click", (event) => {
+    if (!heroGone || !root.hasAttribute("data-crossing")) return;
+    event.preventDefault();
+    backToHero();
+  });
   const sight = new IntersectionObserver((seen) => {
     for (const { isIntersecting, boundingClientRect } of seen) heroGone = !isIntersecting && boundingClientRect.height > 0;
     draw();

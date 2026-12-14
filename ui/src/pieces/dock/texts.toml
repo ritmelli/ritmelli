@@ -26,10 +26,6 @@ pt = "Fila ({n})"
 en = "Click to go back to the top"
 pt = "Clique para voltar ao topo"
 
-["dock.crossing"]
-en = "Crossing to"
-pt = "Cruzando para"
-
 ["dock.fade_in"]
 en = "in {time}"
 pt = "em {time}"

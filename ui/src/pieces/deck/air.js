@@ -54,12 +54,12 @@ export function comingIn(mirror) {
 }
 
 /**
- * The tempo of a beat transition, that of the end of the track going out, on whose beats the next one falls; null for a
- * volume transition.
+ * The tempo of a beat transition: that of the grid of the track going out, at its own speed, on whose beats the next
+ * one falls. Null for a volume transition, which has no grid.
  * @param {EffectsPlan} plan
  */
 export function beatTempo(plan) {
-  return plan.beat ? plan.grid_out?.bpm ?? null : null;
+  return plan.grid_out?.bpm ?? null;
 }
 
 /**

@@ -3,7 +3,9 @@
    middles share one cell and cross-fade, or swap at once with reduced motion: the one that comes in shows at once, so
    it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
    prototype, and its tags theirs. In the compact window a tag keeps only SYNC, in the first middle; a wide window too
-   narrow for the tags beside the cover and a line of text shows none, so none runs under Similar. */
+   narrow for the tags beside the cover and a line of text shows none, so none runs under Similar. The line over the
+   title keeps to one line in the wide window, and while the tracks cross it ends in an ellipsis before the percent;
+   the compact window breaks it, as the prototype does there. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
 #dock button { border: 0; background: none; }
 #dock .buttons { display: flex; flex: none; align-items: center; gap: 10px; }
@@ -41,14 +43,17 @@
 #dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
 #dock .line { display: flex; align-items: center; gap: 10px; }
 #dock .words { flex: 1; min-width: 0; }
-#dock .next-up small { white-space: nowrap; }
+#dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
 #dock .percent { font-size: 13.5px; font-weight: 500; color: rgb(246 249 255 / 90%); }
 #dock:not([data-crossing]) :is(.percent, .crossed) { display: none; }
 #dock .tag { display: flex; align-items: center; gap: 12px; }
 #dock .label { padding: 0 4px; font-size: 12.5px; line-height: 1.22; letter-spacing: .02em; text-align: center; color: rgb(238 244 255 / 86%); }
 #dock .label > span { display: block; }
 #dock .tag:has(.value:empty) { display: none; }
-@media (min-width: 1000px) { @container (width < 310px) { #dock .tag { display: none; } } }
+@media (min-width: 1000px) {
+  #dock .next-up small { white-space: nowrap; }
+  @container (width < 310px) { #dock .tag { display: none; } }
+}
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
   display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 13px; border-radius: 999px;
