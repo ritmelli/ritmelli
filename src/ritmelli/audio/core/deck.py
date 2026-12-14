@@ -150,9 +150,9 @@ class Deck:
             self._answered = offer
 
     def _swap(self, offer: Offer) -> bool:
-        if self._tail > offer.first:
-            return False
         start = offer.first % len(self._tags)
+        if self._tail > offer.first or self._tags[start] != self.generation:
+            return False
         _wrapped(self._blocks, start, offer.blocks)
         _wrapped(self._at, start, offer.seconds)
         self._head = offer.first + len(offer.blocks)
