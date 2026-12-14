@@ -12,6 +12,7 @@ import pytest
 from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import SoundStarted
+from ritmelli.features.voice.state import VoiceSoundStarted
 from ritmelli.kernel import Effect, Emit, Event, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
@@ -154,6 +155,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "youtube",
         "sound started",
         SoundStarted(),
+        VoiceSoundStarted(),
         "keeper started",
         CoversDue(),
         "keeper stopped",

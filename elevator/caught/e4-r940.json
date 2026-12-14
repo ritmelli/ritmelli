@@ -1,10 +1,5 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run pyright", "time": "2026-12-05T15:43:49+00:00", "tool": "pyright"},
-    {"file": "", "rule": "uv run python tools/lint/run.py", "time": "2026-12-05T15:43:57+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "", "rule": "uv run pytest", "time": "2026-12-05T15:44:00+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-05T15:44:01+00:00", "tool": "python tools/ui.py"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-05T15:44:23+00:00", "tool": "python tools/proof/prove.py"}
   ],
   "fingerprint": "40f584a0400b70f4acda28b1787bedcd8a5a5fbccb80178498c3bb50392686eb"
 }

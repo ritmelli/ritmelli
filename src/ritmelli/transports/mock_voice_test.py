@@ -2,6 +2,7 @@ import io
 import json
 import re
 import sys
+import warnings
 from contextlib import suppress
 from http.client import HTTPConnection, HTTPResponse
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 
 from ritmelli.features.pairing.ops.hashed import hashed
+from ritmelli.kernel.keeper import Keeper, UnawaitedEffect
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE
 from ritmelli.transports.mock_test import asked, first_state, sent
@@ -170,3 +172,25 @@ def test_the_mock_meter_defaults_to_zero_without_an_anchor_and_follows_a_seek(
         (0, 0.0, 0),
         (0, 30.0, 0),
     ]
+
+
+def test_mock_turns_only_unawaited_effect_warnings_into_errors_on_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real_stop = Keeper.stop
+    checked: list[bool] = []
+
+    def stop(keeper: Keeper) -> None:
+        warnings.warn("other", UserWarning, stacklevel=1)
+        with pytest.raises(UnawaitedEffect):
+            warnings.warn("missed", UnawaitedEffect, stacklevel=1)
+        checked.append(True)
+        real_stop(keeper)
+
+    monkeypatch.setattr(Keeper, "stop", stop)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=lambda: ""))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert mock.main([]) == 0
+        warnings.warn("after", UnawaitedEffect, stacklevel=1)
+    assert checked == [True]
