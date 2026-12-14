@@ -55,7 +55,8 @@ def test_each_broken_rule_prints_its_line_and_a_later_section_does_not_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     notes = "## Notes\n\nRound 3 on `1234567`: one reviewer.\nNo open findings.\n"
-    body = f"Kind: core\n\n## Review\n\n{notes}"
+    round_12 = "Round 12 on `1234567`: one reviewer.\n"
+    body = f"Kind: core\n\nType 4: \n\n## Review\n\n{round_12}{notes}"
     code = pr_body.main(planted(tmp_path, monkeypatch, body, 3))
     rounds = "".join(NO_ROUND.format(n) for n in (1, 2, 3))
     assert (code, capsys.readouterr().out) == (1, f"{ASKED}{rounds}{OPEN}")
@@ -85,9 +86,11 @@ def test_a_body_with_no_review_section_names_the_section(
     assert (code, capsys.readouterr().out) == (1, f"{ASKED}{NO_REVIEW}")
 
 
-def test_the_rounds_of_review_toml_set_the_round_lines(
+def test_the_rounds_of_review_toml_are_read_under_the_review_heading_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    body = f"Kind: core\n{REQUEST}\n\n## Review\n\n{ROUNDS}No open findings.\n"
+    headings = "The rounds sit under ## Review\n\n## Reviewers\n\n## Review\n\n"
+    review = f"{ROUNDS}A `## Proof` line moved.\nNo open findings.\n"
+    body = f"Kind: core\n{REQUEST}\n{headings}{review}"
     code = pr_body.main(planted(tmp_path, monkeypatch, body, 2))
     assert (code, capsys.readouterr().out) == (0, "")

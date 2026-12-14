@@ -22,6 +22,7 @@ STEPS = """    steps:
       - run: uv run ruff check --ignore-noqa
       - run: uv run ruff format --check
       - run: uv run pyright
+      # run: uv run mypy
       - run: uv run lint-imports
       - run: echo uv
       - run: uv run python tools/check_layout.py
@@ -37,7 +38,7 @@ OUTPUTS = {
     "uv run ruff check --ignore-noqa": "F401 [*] `os` imported but unused\n",
     "uv run ruff format --check": " --> src\\e.py:7:14\n",
     "uv run pyright": "2 errors, 1 warning\n",
-    "uv run lint-imports": "Contracts\r\nSubprocess BROKEN\r\nWindows KEPT\r\n",
+    "uv run lint-imports": "Contracts\r\nSubprocess BROKEN\r\nNo BROKEN port KEPT\r\n",
     "uv run python tools/check_layout.py": "src/f.py: 301 lines.\nSyntaxError: x\n",
     "uv run python tools/lint/run.py": "src/g.py:5: no-comments: a.\n",
     "uv run pytest": "FAILED tools/h_test.py::test_h - assert\npkg\\slow_test.py .+ Timeout +\n+ Timeout +\n",

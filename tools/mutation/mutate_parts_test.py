@@ -11,21 +11,28 @@ NAMED = re.compile(PATTERN)
 PATTERN_PARTS = r"""planted.py:1: <module>: SEPARATOR = re.compile('\\s[-\\u2014]\\s|\\|') -> pass
 planted.py:1: <module>: re.compile('\\s[-\\u2014]\\s|\\|') -> re
 planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> *()
+planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '[-\\u2014]\\s|\\|'
 planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\s[\\u2014]\\s|\\|'
 planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\s[-]\\s|\\|'
+planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\s\\s|\\|'
+planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\s[-\\u2014]|\\|'
 planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\|'
 planted.py:1: <module>: '\\s[-\\u2014]\\s|\\|' -> '\\s[-\\u2014]\\s'
 planted.py:2: <module>: VERSION = re.compile('\\b(?:live|remix|8d)\\b') -> pass
 planted.py:2: <module>: re.compile('\\b(?:live|remix|8d)\\b') -> re
 planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> *()
+planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> '(?:live|remix|8d)\\b'
 planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> '\\b(?:remix|8d)\\b'
 planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> '\\b(?:live|8d)\\b'
 planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> '\\b(?:live|remix)\\b'
+planted.py:2: <module>: '\\b(?:live|remix|8d)\\b' -> '\\b(?:live|remix|8d)'
 planted.py:3: <module>: SWAPPED = re.sub('x|[^y]|[^)z]', 'a|b', TEXT) -> pass
 planted.py:3: <module>: re.sub('x|[^y]|[^)z]', 'a|b', TEXT) -> re
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> *()
+planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x||[^)z]'
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x|[^y]|[^z]'
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x|[^y]|[^)]'
+planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x|[^y]|'
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> '[^y]|[^)z]'
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x|[^)z]'
 planted.py:3: <module>: 'x|[^y]|[^)z]' -> 'x|[^y]'
@@ -36,6 +43,74 @@ planted.py:4: <module>: 'a|b' -> *()
 planted.py:5: <module>: NAMED = re.compile(PATTERN) -> pass
 planted.py:5: <module>: re.compile(PATTERN) -> re
 planted.py:5: <module>: PATTERN -> *()
+"""
+ATOMS = r"""PC_PATH = re.compile(r"[\\/](?:home|Users)[\\/]+\w|[A-Z0-9]{6}~\d")
+TAG = re.compile(r'<dialog\b[^>]*>|<\w+\s[^>]*role="(?:alert)?dialog"[^>]*>')
+EDGE = re.compile(r"^\B\D?\S*?\W{2,5}$")
+"""
+ATOMS_DROPPED = r"""planted.py:1: <module>: PC_PATH = re.compile('[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d') -> pass
+planted.py:1: <module>: re.compile('[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d') -> re
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> *()
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '(?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home)[\\\\/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[/]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\]+\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)\\w|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+|[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[AZ0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z09]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[A-Z0-9]{6}~\\d'
+planted.py:1: <module>: '[\\\\/](?:home|Users)[\\\\/]+\\w|[A-Z0-9]{6}~\\d' -> '[\\\\/](?:home|Users)[\\\\/]+\\w'
+planted.py:2: <module>: TAG = re.compile('<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>') -> pass
+planted.py:2: <module>: re.compile('<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>') -> re
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> *()
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b[^>]*>|<\\s[^>]*role="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b[^>]*>|<\\w+[^>]*role="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b[^>]*>|<\\w+\\srole="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog">'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>'
+planted.py:2: <module>: '<dialog\\b[^>]*>|<\\w+\\s[^>]*role="(?:alert)?dialog"[^>]*>' -> '<dialog\\b[^>]*>'
+planted.py:3: <module>: EDGE = re.compile('^\\B\\D?\\S*?\\W{2,5}$') -> pass
+planted.py:3: <module>: re.compile('^\\B\\D?\\S*?\\W{2,5}$') -> re
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> *()
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '\\B\\D?\\S*?\\W{2,5}$'
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\D?\\S*?\\W{2,5}$'
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\S*?\\W{2,5}$'
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\D?\\W{2,5}$'
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\D?\\S*?$'
+planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\D?\\S*?\\W{2,5}'
+"""
+FSTRINGS = r"""FOR = re.compile(rf"(?:\s+(?:of|at)\s+{TREE})?\s+for\s+`([^`]+)`")
+SPACED = re.sub(rf"\b{WORD}\b", rf"<{WORD}>$", TEXT)
+"""
+FSTRING_PARTS = r"""planted.py:1: <module>: FOR = re.compile(f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`') -> pass
+planted.py:1: <module>: re.compile(f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`') -> re
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> *()
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:at)\\s+{TREE})?\\s+for\\s+`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of)\\s+{TREE})?\\s+for\\s+`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at){TREE})?\\s+for\\s+`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?for\\s+`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for`([^`]+)`'
+planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`()`'
+planted.py:2: <module>: SPACED = re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> pass
+planted.py:2: <module>: re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> re
+planted.py:2: <module>: f'\\b{WORD}\\b' -> *()
+planted.py:2: <module>: f'\\b{WORD}\\b' -> f'{WORD}\\b'
+planted.py:2: <module>: f'\\b{WORD}\\b' -> f'\\b{WORD}'
+planted.py:2: <module>: f'<{WORD}>$' -> *()
+planted.py:2: <module>: TEXT -> *()
 """
 TUPLES = """ROWS = (("a", "A"), ("b", "B"))
 REALS = [name for name in (NEW, "")]
@@ -79,6 +154,18 @@ def test_each_alternative_and_class_member_of_a_pattern_given_to_re_is_dropped(
     tmp_path: Path,
 ) -> None:
     assert every_change(tmp_path, PATTERNS) == PATTERN_PARTS
+
+
+def test_each_atom_and_class_of_a_pattern_is_dropped_with_its_quantifier(
+    tmp_path: Path,
+) -> None:
+    assert every_change(tmp_path, ATOMS) == ATOMS_DROPPED
+
+
+def test_an_f_string_pattern_is_cut_in_each_text_part_and_a_lone_paren_closes_nothing(
+    tmp_path: Path,
+) -> None:
+    assert every_change(tmp_path, FSTRINGS) == FSTRING_PARTS
 
 
 def test_each_item_of_a_tuple_that_is_read_is_dropped_whatever_it_holds(
