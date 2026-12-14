@@ -7,9 +7,27 @@
 
 const SVG = "http://www.w3.org/2000/svg";
 const LUMA = ".2126 .7152 .0722 0 0 ".repeat(3) + "0 0 0 1 0";
-/** The optics of each tier: the blur, the gain of each brightness, the lift, the bend and the width of the bezel. */
+const CHANNELS = ["R", "G", "B"];
+const GAINS = CHANNELS.map((c) => `<feFunc${c} type="table" tableValues="1 1 .86 .73 .61 .525 .47 .42 .38"/>`).join("");
+/**
+ * The light of a panel: one gain for the three channels, by the brightness of the page it bends, so a bright cover
+ * dims more than a dark one and keeps its hues, then a lift.
+ */
+const WEIGHED = `<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+<feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
+<feComponentTransfer in="luma" result="gain">${GAINS}</feComponentTransfer>
+<feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="0.049"/>`;
+const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" intercept="0.06"/>`).join("");
+/** The light of a pill: each channel of what it bends a little brighter. */
+const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
+/**
+ * The optics of each kind of glass: the blur, the bend, the width of the bezel, and the light of what it bends. A pill
+ * takes the bezel of the pills of the approved prototype, which are 36 px high, and a bend of 1.4 times it.
+ */
 const KINDS = {
-  floating: { blur: 23, light: "1 1 .86 .73 .61 .525 .47 .42 .38", k1: 1.07, k4: 0.049, scale: 20, bezel: 28 },
+  floating: { blur: 23, scale: 20, bezel: 28, light: WEIGHED },
+  anchored: { blur: 13, scale: 20, bezel: 28, light: WEIGHED },
+  pill: { blur: 1.6, scale: 15.4, bezel: 11, light: LIFTED },
 };
 const filters = document.createElementNS(SVG, "svg");
 filters.setAttribute("aria-hidden", "true");
@@ -63,28 +81,24 @@ function displacementMap(w, h, r, bezel) {
 }
 
 /**
- * Gives the glass its refraction, with the optics of its tier. The layer is a span.refraction that glass.css places
+ * Gives the glass its refraction, with the optics of its kind. The layer is a span.refraction that glass.css places
  * over the whole glass, so the glass must be positioned.
  * @param {HTMLElement} surface
  * @param {keyof typeof KINDS} kind
  */
 export function refract(surface, kind) {
   if (!("chrome" in window)) return;
-  const { blur, light, k1, k4, scale, bezel } = KINDS[kind];
+  const { blur, scale, bezel, light } = KINDS[kind];
   const id = `refraction-${++made}`;
   document.documentElement.dataset.refraction = "";
   document.body.append(filters);
-  const gains = ["R", "G", "B"].map((c) => `<feFunc${c} type="table" tableValues="${light}"/>`).join("");
   filters.insertAdjacentHTML(
     "beforeend",
     `<filter id="${id}" x="0" y="0" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="blurred"/>
 <feImage x="0" y="0" preserveAspectRatio="none" result="map"/>
 <feDisplacementMap in="blurred" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>
-<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
-<feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
-<feComponentTransfer in="luma" result="gain">${gains}</feComponentTransfer>
-<feComposite in="opaque" in2="gain" operator="arithmetic" k1="${k1}" k4="${k4}"/>
+${light}
 </filter>`,
   );
   const filter = /** @type {SVGFilterElement} */ (filters.lastElementChild);
