@@ -120,6 +120,7 @@ export function mount(root, { send, mirror, t }) {
   let opened = false;
   let pressed = false;
   let shelfDrawn = "[]";
+  let pane = document.body.dataset.pane;
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
@@ -159,6 +160,14 @@ export function mount(root, { send, mirror, t }) {
     return !looked || Boolean(looked.link) || looked.text !== text || Boolean(looked.failed);
   }
 
+  /**
+   * Whether open results hold an entry of history, so a back closes them before their pane: under 900 px, in the Shelf
+   * pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   */
+  function held() {
+    return NARROW.matches && pane === "shelf";
+  }
+
   /** @param {string} text */
   async function look(text) {
     const link = PASTED.test(text) ? text : null;
@@ -170,7 +179,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (NARROW.matches && !lit) {
+    if (held()) {
       scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
       pushBack("search", close);
     }
@@ -243,7 +252,7 @@ export function mount(root, { send, mirror, t }) {
 
   function draw() {
     found.hidden = !looked;
-    back.hidden = !looked || lit;
+    back.hidden = !looked || pane !== "shelf";
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
@@ -367,6 +376,7 @@ export function mount(root, { send, mirror, t }) {
     line.addEventListener("click", () => {
       (id ? send("play", { id }) : send("play_now", about)).then(told);
       if (lit) shut();
+      else close();
     });
     queue.addEventListener("click", () => {
       send("enqueue", id ? { id } : about).then((reply) => noticeQueued(reply, name, false, { t }));
@@ -383,7 +393,8 @@ export function mount(root, { send, mirror, t }) {
 
   const short = lit ? COMPACT : NARROW;
   const showPrompt = () => {
-    input.placeholder = t(short.matches ? "search.prompt_short" : "search.prompt");
+    const key = pane === "search" ? "search.prompt_song" : short.matches ? "search.prompt_short" : "search.prompt";
+    input.placeholder = t(key);
   };
   showPrompt();
   short.addEventListener("change", showPrompt);
@@ -461,10 +472,22 @@ export function mount(root, { send, mirror, t }) {
     if (covered()) event.preventDefault();
     else close();
   });
-  onEscape("search", () => (lit ? opened : Boolean(looked)), lit ? shut : () => {
+  onEscape("search", () => (lit ? opened : Boolean(looked) && pane === "shelf"), lit ? shut : () => {
     const inside = root.contains(document.activeElement);
     close();
     if (inside) input.focus();
+  });
+  /**
+   * The phone moves the search between the Shelf pane and the pane of the magnifier. Its field takes the text of the
+   * pane, and the arrow back to the shelf shows only on the Shelf. Leaving the pane of the magnifier empties the
+   * search, as its Cancel does, and coming back to the Shelf with results puts back their entry of history.
+   */
+  document.addEventListener("ritmelli:pane", (event) => {
+    if (pane === "search") close();
+    pane = /** @type {CustomEvent<string>} */ (event).detail;
+    showPrompt();
+    draw();
+    if (looked && held()) pushBack("search", close);
   });
   back.addEventListener("click", close);
   mirror.subscribe(() => (drawShelf() ? draw() : mark()));

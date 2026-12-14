@@ -20,10 +20,12 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 /** @type {Record<string, string[]>} */
 const PANES = {
   player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  search: [],
 };
 const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
+const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -41,7 +43,11 @@ await new Promise((done) => {
  * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
  * pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens Effects before the
  * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of
- * the player opens Queue, which shows what it tells.
+ * the player opens Queue, which shows what it tells. The magnifier at the top of the player opens the search in a pane
+ * of its own, with no mini header and no button row; Cancel, Esc and back bring the player back and empty the search,
+ * and so does a song played from the search, in this pane or on the Shelf. Paste a YouTube link takes a link of
+ * YouTube from the clipboard where the browser lets the page read it; over the http of the home network, where it
+ * does not, it tells the person to paste in the field.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -56,13 +62,31 @@ export function mount(root, tools) {
     pane.append(...inside.map((id) => places[id]));
     panes[name] = pane;
   }
-  panes.player.prepend(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }));
+  const lupa = Object.assign(document.createElement("button"), {
+    type: "button", className: "open-search", innerHTML: icon("search"),
+  });
+  lupa.setAttribute("aria-label", tools.t("phone.search"));
+  refract(lupa, "circle");
+  const head = document.createElement("header");
+  head.append(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }), lupa);
+  panes.player.prepend(head);
+  const cancel = Object.assign(document.createElement("button"), {
+    type: "button", className: "cancel", textContent: tools.t("phone.cancel"),
+  });
+  const paste = Object.assign(document.createElement("button"), {
+    type: "button", className: "paste", innerHTML: icon("link"),
+  });
+  paste.append(tools.t("phone.paste_link"));
+  const hint = Object.assign(document.createElement("p"), { className: "hint" });
+  hint.setAttribute("role", "status");
+  panes.search.setAttribute("aria-label", tools.t("phone.search"));
+  panes.search.append(cancel, paste, hint);
   let shown = "player";
   /** @type {Record<string, number>} */
   const scrolled = {};
   const row = Object.assign(document.createElement("div"), { id: "buttons" });
   const mute = Object.assign(rowButton(), { className: "mute" });
-  const opens = Object.keys(PANES).filter((name) => name !== "player").map((name) => {
+  const opens = Object.keys(ICONS).map((name) => {
     const open = rowButton();
     draw(open, ICONS[name], tools.t(`phone.${name}`));
     open.dataset.pane = name;
@@ -88,12 +112,14 @@ export function mount(root, tools) {
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");
+  const field = /** @type {HTMLInputElement} */ (places.search.querySelector("input"));
 
   /**
    * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
-   * that change with it. The focus goes to a pane that opens, and back to its button when the player comes back.
-   * Leaving a pane also takes the entry of the search results, which stay as they are, so a back on another pane
-   * brings the player back and does not close results out of sight.
+   * that change with it. The search sits in the pane of the magnifier while it is open, and on the Shelf otherwise. The
+   * focus goes to a pane that opens, or to the field of the search in the pane of the magnifier, and back to the button
+   * that opened it when the player comes back. Leaving a pane also takes the entry of the search results, which stay as
+   * they are, so a back on another pane brings the player back and does not close results out of sight.
    * @param {string} name
    */
   function show(name) {
@@ -103,14 +129,36 @@ export function mount(root, tools) {
     if (name === "player") popBack("pane");
     if (from === "player") pushBack("pane", () => show("player"));
     shown = name;
+    const home = name === "search" ? panes.search : panes.shelf;
+    if (places.search.parentElement !== home) home.prepend(places.search);
+    hint.textContent = "";
     for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;
     panes[name].scrollTop = scrolled[name] ?? 0;
     document.body.dataset.pane = name;
     document.dispatchEvent(new CustomEvent("ritmelli:pane", { detail: name }));
     for (const open of opens) open.setAttribute("aria-pressed", String(open.dataset.pane === name));
-    const left = /** @type {HTMLElement} */ (opens.find((open) => open.dataset.pane === from));
-    (name === "player" ? left : panes[name]).focus({ preventScroll: true });
+    const left = from === "search" ? lupa : opens.find((open) => open.dataset.pane === from);
+    const focused = name === "player" ? left : name === "search" ? field : panes[name];
+    /** @type {HTMLElement} */ (focused).focus({ preventScroll: true });
   }
+  lupa.addEventListener("click", () => show("search"));
+  cancel.addEventListener("click", () => show("player"));
+  places.search.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("button.line")) show("player");
+  });
+  paste.addEventListener("click", async () => {
+    field.focus();
+    field.select();
+    const link = await navigator.clipboard?.readText?.().catch(() => null);
+    if (typeof link !== "string") hint.textContent = tools.t("phone.paste_hint");
+    else if (YOUTUBE.test(link)) {
+      field.value = link;
+      field.dispatchEvent(new Event("input"));
+    }
+  });
+  field.addEventListener("input", () => {
+    hint.textContent = "";
+  });
   /** @type {HTMLElement} */ (places.bar.querySelector(".open")).addEventListener("click", () => show("player"));
   places.next_line.addEventListener("click", () => show("queue"));
   places.mix.addEventListener("click", (event) => {

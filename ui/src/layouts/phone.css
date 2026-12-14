@@ -1,4 +1,5 @@
 @import url(phone-player.css);
+@import url(phone-search.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
    the panes, the open pane that scrolls, and the button row under it in the same place on every pane. */
 [data-role="phone"] { --row-height: 94px; }
@@ -13,7 +14,9 @@
 [data-pane="player"] #bar { display: none; }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
-#pane-player > .brand { margin: 4px 10px 10px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
+/* The top of the player: the name of the app, and the magnifier at its right end. */
+#pane-player > header { display: flex; align-items: center; justify-content: space-between; margin: 4px 6px 10px; }
+#pane-player .brand { margin-left: 4px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
 /* Each button takes half the gap on each side, so its name has the whole width between two circles and stays on one
    line on a phone 320 px wide. A name then reaches the next button, so the focus ring goes around the circle, off the
    names. */
