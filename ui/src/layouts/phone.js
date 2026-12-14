@@ -21,10 +21,12 @@ import { mount as visor } from "../pieces/visor/piece.js";
 /** @type {Record<string, string[]>} */
 const PANES = {
   player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  search: [],
 };
 const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
+const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 const sheet = Object.assign(document.createElement("link"), {
@@ -37,17 +39,22 @@ await new Promise((done) => {
 });
 
 /**
- * Lays the phone out as the player and three panes over a button row that never moves: Mute voice, then Effects, Queue
- * and Shelf, each of which opens its pane in place of the player, and brings the player back when it is lit. The mini
- * header on top of a pane, Esc and the back button of Android bring the player back too. The panes share one entry of
- * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
- * pane comes back scrolled where it was left. A tap or Esc changes the pane in the hero morph: the cover of the player
- * and the one of the mini header pass into each other while the rest of the page crosses over, unless the person asked
- * for reduced motion. The back button changes it at once, as a browser may already move the page on its own back, as
- * Safari does on a swipe. The dial of the voice effect on the receiver opens Effects at once too, before the receiver
- * scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of the player
- * opens Queue, which shows what it tells. The visor of the transition sits in the player, under the two covers it
- * shows while two tracks cross.
+ * Lays the phone out as the player and the panes that open in its place: those of a button row that never moves, with
+ * Mute voice, then Effects, Queue and Shelf, each of which opens its pane and brings the player back when it is lit;
+ * and the search, which the magnifier at the top of the player opens in a pane of its own, with no mini header and no
+ * button row. The mini header on top of a pane, Esc and the back button of Android bring the player back too. The panes
+ * share one entry of history, so going from one pane to another and then back shows the player, and the next back
+ * leaves the page. Each pane comes back scrolled where it was left. A tap on the row, the mini header or the next line,
+ * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
+ * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
+ * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
+ * Cancel and a song played from the search. The dial of the voice effect on the receiver opens Effects at once too,
+ * before the receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The
+ * next line of the player opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring
+ * the player back and empty the search, and so does a song played from the search, in this pane or on the Shelf.
+ * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
+ * http of the home network, where it does not, it tells the person to paste in the field. The visor of the transition
+ * sits in the player, under the two covers it shows while two tracks cross.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -62,13 +69,31 @@ export function mount(root, tools) {
     pane.append(...inside.map((id) => places[id]));
     panes[name] = pane;
   }
-  panes.player.prepend(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }));
+  const openSearch = Object.assign(document.createElement("button"), {
+    type: "button", className: "open-search", innerHTML: icon("search"),
+  });
+  openSearch.setAttribute("aria-label", tools.t("phone.search"));
+  refract(openSearch, "circle");
+  const head = document.createElement("header");
+  head.append(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }), openSearch);
+  panes.player.prepend(head);
+  const cancel = Object.assign(document.createElement("button"), {
+    type: "button", className: "cancel", textContent: tools.t("phone.cancel"),
+  });
+  const paste = Object.assign(document.createElement("button"), {
+    type: "button", className: "paste", innerHTML: icon("link"),
+  });
+  paste.append(tools.t("phone.paste_link"));
+  const hint = Object.assign(document.createElement("p"), { className: "hint" });
+  hint.setAttribute("role", "status");
+  panes.search.setAttribute("aria-label", tools.t("phone.search"));
+  panes.search.append(cancel, paste, hint);
   let shown = "player";
   /** @type {Record<string, number>} */
   const scrolled = {};
   const row = Object.assign(document.createElement("div"), { id: "buttons" });
   const mute = Object.assign(rowButton(), { className: "mute" });
-  const opens = Object.keys(PANES).filter((name) => name !== "player").map((name) => {
+  const opens = Object.keys(ICONS).map((name) => {
     const open = rowButton();
     draw(open, ICONS[name], tools.t(`phone.${name}`));
     open.dataset.pane = name;
@@ -96,14 +121,18 @@ export function mount(root, tools) {
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");
+  const field = /** @type {HTMLInputElement} */ (places.search.querySelector("input"));
 
   /**
    * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
-   * that change with it. The focus goes to a pane that opens, and back to its button when the player comes back.
-   * Leaving a pane also takes the entry of the search results, which stay as they are, so a back on another pane
-   * brings the player back and does not close results out of sight. The pane already shown changes nothing: a morph
-   * shows its pane only once the browser has taken the page, a second tap or Esc in between asks for that pane again,
-   * and the player shown twice would hold one more entry of history, which each back would then put back.
+   * that change with it. The search sits in the pane of the magnifier while it is open, and on the Shelf otherwise. The
+   * focus goes to a pane that opens, or to the field of the search in the pane of the magnifier, and back to the button
+   * of that pane in the row, or to the magnifier for its own pane, when the player comes back. Leaving a pane also
+   * takes the entry of the search results, which stay as they are, so a back on another pane brings the player back and
+   * does not close results out of sight.
+   * The pane already shown changes nothing: a morph shows its pane only once the browser has taken the page, a second
+   * tap or Esc in between asks for that pane again, and the player shown twice would hold one more entry of history,
+   * which each back would then put back.
    * @param {string} name
    */
   function show(name) {
@@ -114,14 +143,36 @@ export function mount(root, tools) {
     if (name === "player") popBack("pane");
     if (from === "player") pushBack("pane", () => show("player"));
     shown = name;
+    const home = name === "search" ? panes.search : panes.shelf;
+    if (places.search.parentElement !== home) home.prepend(places.search);
+    hint.textContent = "";
     for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;
     panes[name].scrollTop = scrolled[name] ?? 0;
     document.body.dataset.pane = name;
     document.dispatchEvent(new CustomEvent("ritmelli:pane", { detail: name }));
     for (const open of opens) open.setAttribute("aria-pressed", String(open.dataset.pane === name));
-    const left = /** @type {HTMLElement} */ (opens.find((open) => open.dataset.pane === from));
-    (name === "player" ? left : panes[name]).focus({ preventScroll: true });
+    const left = from === "search" ? openSearch : opens.find((open) => open.dataset.pane === from);
+    const focused = name === "player" ? left : name === "search" ? field : panes[name];
+    /** @type {HTMLElement} */ (focused).focus({ preventScroll: true });
   }
+  openSearch.addEventListener("click", () => show("search"));
+  cancel.addEventListener("click", () => show("player"));
+  places.search.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("button.line")) show("player");
+  });
+  paste.addEventListener("click", async () => {
+    field.focus();
+    field.select();
+    const link = await navigator.clipboard?.readText?.().catch(() => null);
+    if (typeof link !== "string") hint.textContent = tools.t("phone.paste_hint");
+    else if (YOUTUBE.test(link)) {
+      field.value = link;
+      field.dispatchEvent(new Event("input"));
+    }
+  });
+  field.addEventListener("input", () => {
+    hint.textContent = "";
+  });
 
   /**
    * Shows one pane in a view transition of the browser, the hero morph, when the browser has them and the person did
