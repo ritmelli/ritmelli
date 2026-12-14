@@ -12,12 +12,6 @@ MEASURE_AFTER = Constant(
     " listen later, and then the autoplay asks first. Skipping from track to track"
     " measures nothing.",
 )
-RETRY = Constant(
-    1.0,
-    "s",
-    why="While the library measures a record or the transition is planned, the"
-    " autoplay looks again this often, as v0.7.0 did.",
-)
 REACH = Constant(
     math.log2(1.05 * 1.02),
     "octaves",
@@ -41,14 +35,6 @@ NEXT_HOUR = Constant(
     why="The order by tempo picks among the next hour of the list the search found, the"
     " tracks most like the one it searched for, and among at least the room left at"
     " the end of the queue, as v0.7.0 did.",
-)
-FAILED_AGAIN_AFTER = Constant(
-    600.0,
-    "s",
-    why="A measure that failed, on a stream that was down or a network that dropped,"
-    " is asked again after this, as v0.7.0 did. Sooner, a stream that stays down"
-    " takes the one analysis child of the app again and again. A failed lookup of the"
-    " album track of a similar clip waits as long, as in v0.7.0.",
 )
 SIMILAR_AGAIN_AFTER = Constant(
     60.0,
