@@ -615,7 +615,7 @@ function turntableOf(lid, record) {
  * @param {number} b
  * @param {number} [c]
  */
-export const hash = (a, b, c = 0) => {
+const hash = (a, b, c = 0) => {
   const h = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
   return h - Math.floor(h);
 };

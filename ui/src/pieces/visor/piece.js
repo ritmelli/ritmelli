@@ -1,7 +1,5 @@
 import { notice } from "../../notice.js";
-import { dress } from "../../pixel/sheets/visor.js";
 import { deckSecond, untilCross } from "../deck/air.js";
-import { bpmText, tempoOf } from "../tempo.js";
 import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
@@ -205,9 +203,9 @@ function write(node, text) {
 export function mount(root, tools) {
   const { send, mirror, t } = tools;
   root.innerHTML =
-    '<p class="caption"></p><span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
-    '<span class="badge" aria-hidden="true" hidden></span><p class="readouts"></p>';
-  const [caption, elapsed, left, badge, line] = /** @type {HTMLElement[]} */ ([...root.children]);
+    '<span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
+    '<span class="badge" aria-hidden="true" hidden></span>';
+  const [elapsed, left, badge] = /** @type {HTMLElement[]} */ ([...root.children]);
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
@@ -247,7 +245,6 @@ export function mount(root, tools) {
   let drag = null;
   let page = 0;
   let painted = "";
-  let markup = "";
   let drawing = 0;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
@@ -314,58 +311,6 @@ export function mount(root, tools) {
     badge.hidden = !text;
     badge.classList.toggle("fade", !plan?.beat);
     if (root.title !== hint) root.title = hint;
-  }
-
-  /**
-   * The line of readouts under the screen: the time of each deck, A on the left and B on the right, the transition, and
-   * the tempo of both decks, when one of them has one. And the caption on top of the screen: the kind of the transition
-   * while the outgoing track still sounds or a plan is on, else the state of the deck on air.
-   * @param {number} seconds
-   */
-  function readouts(seconds) {
-    const { playback, queue, transition } = mirror.state;
-    const track = playback?.track;
-    const next = queue?.items[0];
-    const { coming, done } = transition ?? {};
-    const u = done ? behind(done, seconds - done.start) : 0;
-    const gone = done && track && u <= untilCross(done) + done.fade_out ? queue?.history?.at(-1) : undefined;
-    const air = {
-      name: "air",
-      time: track ? clock(seconds) : "-:--",
-      bpm: coming?.grid_out?.bpm ?? done?.grid_in?.bpm ?? tempoOf(track),
-    };
-    const cued =
-      gone && done
-        ? {
-            name: "next",
-            time: clock(outgoing(done, Math.max(0, u))),
-            bpm: done.grid_out?.bpm ?? tempoOf(gone),
-          }
-        : {
-            name: "next",
-            time: next ? "0:00" : "-:--",
-            bpm: coming?.grid_in?.bpm ?? tempoOf(next),
-          };
-    const [a, b] = root.parentElement?.querySelector("#next_deck[data-left]") ? [cued, air] : [air, cued];
-    const passage = coming
-      ? t("mix.transition_in", { time: clock(coming.at - seconds) })
-      : gone
-        ? t("visor.crossing")
-        : track && next && !playback?.repeat
-          ? t("visor.ends_in", { time: clock(length() - seconds) })
-          : track && playback?.repeat
-            ? t("visor.repeating")
-            : track
-              ? t("visor.no_next")
-              : "";
-    const html =
-      `<span class="${a.name}"><b>A</b>${a.time}</span><span class="${b.name}"><b>B</b>${b.time}</span>` +
-      (passage && `<span>${passage}</span>`) +
-      (a.bpm || b.bpm ? `<span>${t("visor.bpm", { a: bpmText(a.bpm), b: bpmText(b.bpm) })}</span>` : "");
-    if (html !== markup) line.innerHTML = markup = html;
-    const plan = gone ? done : coming;
-    const status = playback?.error && playback.status !== "playing" ? "error" : playback?.status;
-    write(caption, plan ? t(plan.beat ? "visor.beat" : "visor.by_volume") : t(`deck.status.${status}`));
   }
 
   /**
@@ -482,7 +427,6 @@ export function mount(root, tools) {
     const total = length();
     write(elapsed, clock(seconds));
     write(left, total ? `-${clock(Math.ceil(total - seconds))}` : clock(0));
-    readouts(seconds);
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
     view = scene(seconds, Math.floor(width / COLUMN_PX) * STEP_S);
@@ -623,6 +567,5 @@ export function mount(root, tools) {
   const found = /** @type {HTMLElement} */ (document.querySelector("#search .found"));
   new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
-  dress(root, mirror);
   root.append(canvas);
 }
