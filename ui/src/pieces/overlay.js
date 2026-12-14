@@ -78,8 +78,10 @@ export function openModal(dialog, opener) {
  * right click or a long press, or MENU_GAP under its source with no point, moved as little as it takes to keep the
  * margins of the prototype from the edges of the window, the one at the bottom above its dock. A menu taller than that
  * room keeps the margin at its bottom. A menu with no point that this move lifts over its source turns above it, or
- * opens beside it where there is no room above, so a second click on the source still lands on it. The source is the
- * control the menu belongs to, so the Tab key goes from that control into the menu.
+ * opens beside it, right or left, where there is no room above. With room for none of them inside the margins, it
+ * stays under its source past the margin at the bottom, or turns above it past the margin at the top, so a second
+ * click on the source still lands on it while the window is tall enough for either. The source is the control the menu
+ * belongs to, so the Tab key goes from that control into the menu.
  * @param {HTMLElement} box
  * @param {HTMLElement} source
  * @param {{x: number, y: number}} [point]
@@ -94,8 +96,11 @@ export function openMenu(box, source, point) {
   if (!point && top < control.bottom && top + height > control.top) {
     const above = control.top - MENU_GAP - height;
     const right = control.right + MENU_GAP;
+    const beside = control.left - MENU_GAP - width;
     if (above >= MENU_TOP) top = above;
-    else left = right + width <= innerWidth - MENU_RIGHT ? right : Math.max(MENU_LEFT, control.left - MENU_GAP - width);
+    else if (right + width <= innerWidth - MENU_RIGHT) left = right;
+    else if (beside >= MENU_LEFT) left = beside;
+    else top = y + height <= innerHeight ? y : Math.max(0, above);
   }
   box.style.left = `${left}px`;
   box.style.top = `${top}px`;
