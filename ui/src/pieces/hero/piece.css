@@ -89,13 +89,13 @@
 #hero .live-covers :is(strong, .live-artist) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero .live-covers strong { font-size: 24px; font-weight: 500; line-height: 1.18; color: #fff; }
 #hero .outgoing strong { font-size: 20px; font-weight: 400; color: rgb(242 246 255 / 92%); }
-#hero .live-artist { margin-top: 2px; font-size: 15.5px; letter-spacing: .04em; color: rgb(232 240 255 / 78%); }
+#hero .live-artist { margin-top: 2px; font-size: 15.5px; letter-spacing: .04em; line-height: normal; color: rgb(232 240 255 / 78%); }
 #hero .live-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-#hero .live-heading h2 { font-size: 18.5px; font-weight: 400; letter-spacing: -.012em; color: rgb(246 249 255 / 94%); }
+#hero .live-heading h2 { font-size: 18.5px; font-weight: 400; letter-spacing: -.012em; line-height: normal; color: rgb(246 249 255 / 94%); }
 #hero .live-badge {
   padding: 2.5px 13px 5.5px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 999px;
   background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 7%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%);
-  font-size: 12px; color: rgb(244 248 255 / 92%);
+  font-size: 12px; line-height: normal; color: rgb(244 248 255 / 92%);
 }
 #hero .live-visor { height: 102px; padding-block: 4px; }
 @media (prefers-reduced-motion: reduce) {
