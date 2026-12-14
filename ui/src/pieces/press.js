@@ -9,7 +9,7 @@ export const PRESSABLE = [
   "#shelf :is(.play, .card, .more)",
   "#mix button",
   "#next_deck .buttons button",
-  ":is(dialog, .dialog) button",
+  "dialog button",
 ].join(", ");
 
 /**

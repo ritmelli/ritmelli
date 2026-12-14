@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/sources/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-14T03:12:04+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-14T03:13:22+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "22d056dcd0bc68f34cfbe02f02c412b5adbbf35e1fc4715896df1b5c39bfde63"
+  "fingerprint": "1b72af93a48e6f8ac0dc626aaaeb2e7acff0e0dbdf61a583a7a0a0fe26ec50ef"
 }
