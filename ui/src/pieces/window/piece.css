@@ -25,4 +25,4 @@
 .window-drag {
   position: fixed; inset: 0 0 auto; height: var(--window-top, 70px); app-region: drag; pointer-events: none;
 }
-:root:has(dialog:modal:not(#offline dialog), #search[data-open]) .window-drag { app-region: no-drag; }
+:root:has(dialog:modal, #search[data-open]):not(:has(#offline dialog:modal)) .window-drag { app-region: no-drag; }
