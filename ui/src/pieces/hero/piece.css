@@ -1,7 +1,8 @@
 /* The hero, as the approved prototype of the glass desk draws it: the cover, and beside it the song on two lines, the
    artist over its tempo and the save, the bars of its waveform, then the time with its bar; with nothing on the deck,
-   Nothing playing with the record to continue at its right. The error of the deck is a coral line under the title.
-   Beside a track it keeps to one line, and the artist moves beside its tempo, as the prototype makes room for an alert:
+   Nothing playing with the record to continue at its right. The error of the deck is a coral line under the title, or
+   under the heading of the live transition. Beside the title of a track it keeps to one line, and the artist moves
+   beside its tempo, as the prototype makes room for an alert:
    while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, and in a
    window under 640 px high, close to the 612 px where the big hero ends the keys of the deck while it is no taller than
    its cover, all of it is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over
@@ -89,6 +90,40 @@
 #hero .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
 #hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
 
+/* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the crossfader
+   in --crossed moves on, and the cover coming in on the right, growing with it, each over its song and its artist on
+   one line, in its half of the hero; then Live DJ transition with its badge, and the visor in its stage. It starts at
+   the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero. */
+#hero .hero-live { padding: 0 2px 10px; }
+#hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
+#hero .live-covers > div {
+  display: flex; flex-direction: column; align-items: center; max-width: calc(50% - 56px); text-align: center;
+  transition: scale 280ms ease, opacity 280ms ease;
+}
+#hero .outgoing { opacity: calc(1 - var(--crossed, 0) / 2.4); }
+#hero .incoming { scale: calc(.96 + var(--crossed, 0) * .05); }
+#hero .live-cover {
+  width: 162px; height: 162px; margin-bottom: 8px; overflow: hidden; border-radius: 26px;
+  box-shadow: 0 22px 48px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
+}
+#hero .outgoing .live-cover { width: 150px; height: 150px; margin-top: 6px; border-radius: 24px; }
+#hero .live-covers :is(strong, .live-artist) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#hero .live-covers strong { font-size: 24px; font-weight: 500; line-height: 1.18; color: #fff; }
+#hero .outgoing strong { font-size: 20px; font-weight: 400; color: rgb(242 246 255 / 92%); }
+#hero .live-artist { margin-top: 2px; font-size: 15.5px; letter-spacing: .04em; line-height: normal; color: rgb(232 240 255 / 78%); }
+#hero .live-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+#hero .live-heading h2 { font-size: 18.5px; font-weight: 400; letter-spacing: -.012em; line-height: normal; color: rgb(246 249 255 / 94%); }
+#hero .live-badge {
+  padding: 2.5px 13px 5.5px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 999px;
+  background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 7%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%);
+  font-size: 12px; line-height: normal; color: rgb(244 248 255 / 92%);
+}
+#hero .live-visor { height: 102px; padding-block: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  #hero .live-covers > div { transition: none; }
+  #hero .incoming { scale: none; }
+}
+
 #hero .hero-idle { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0 30px; }
 #hero .idle-title { font-size: 32px; font-weight: 600; letter-spacing: -.035em; line-height: 1.14; }
 #hero .idle-sub { margin-top: 4px; font-size: 16px; color: rgb(232 240 255 / 78%); }
@@ -140,4 +175,17 @@
   #hero .idle-sub { font-size: 15px; }
   #hero .continue { min-width: 218px; }
   #hero .continue strong { font-size: 16px; }
+  #hero .hero-live { padding: 4px 2px 14px; }
+  #hero .live-covers { gap: 64px; margin-bottom: 12px; }
+  #hero .live-covers > div { max-width: calc(50% - 32px); }
+  #hero .live-cover { width: 132px; height: 132px; border-radius: 22px; }
+  #hero .outgoing .live-cover { width: 120px; height: 120px; border-radius: 20px; }
+  #hero .live-covers strong { font-size: 17px; }
+  #hero .outgoing strong { font-size: 15px; }
+  #hero .live-artist { font-size: 12.5px; }
+  #hero .live-heading h2 { font-size: 19px; }
+  #hero .live-badge { padding: 3px 12px 5px; font-size: 14px; line-height: 18px; font-variant-numeric: tabular-nums; }
+  #hero .live-visor { height: 94px; }
 }
+/* The compact window of the desk, below 1000 px wide, leaves Crossing now out of the badge, as the prototype's does. */
+@media (max-width: 999.98px) { #hero .live-badge .now { display: none; } }

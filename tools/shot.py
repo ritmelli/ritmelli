@@ -87,6 +87,19 @@ FITS = """() => {
   const page = document.documentElement;
   return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top) };
 }"""
+MISSING_TEXTS = 'globalThis[Symbol.for("ritmelli.missingTexts")]'
+TRACK = f"{MISSING_TEXTS} = new Set()"
+MISSING = f"""() => {{
+  const missing = [...{MISSING_TEXTS}];
+  const shown = [
+    document.body.textContent,
+    ...[...document.querySelectorAll("body, body *")].flatMap((each) => [
+      each.getAttribute("aria-label"),
+      each.getAttribute("title"),
+    ]),
+  ];
+  return missing.filter((key) => shown.some((text) => text?.includes(key)));
+}}"""
 
 
 def called(function: str, /, *args: str) -> str:
@@ -108,6 +121,11 @@ def fit(seen: dict[str, Any], width: int, height: int, /) -> bool:
     ok = page and not seen["top"]
     past = "" if ok else f": {seen['top'] or seen['past']} goes past the screen"
     return said(ok, f"fits {width}x{height}{past}")
+
+
+def texts(missing: list[str] | None, /) -> bool:
+    shown = f": {', '.join(missing)}" if missing else ""
+    return said(missing == [], f"texts{shown}")
 
 
 class Tab:
@@ -229,6 +247,8 @@ class Tab:
         self.session = {"sessionId": attached["sessionId"]}
         metrics = {"width": width, "height": height, **SCREEN}
         await self.call("Emulation.setDeviceMetricsOverride", metrics)
+        await self.call("Page.enable", {})
+        await self.call("Page.addScriptToEvaluateOnNewDocument", {"source": TRACK})
         await self.call("Page.navigate", {"url": url})
         if not said(await self.until(READY, called(LOADED)), "ready"):
             return 1
@@ -237,6 +257,7 @@ class Tab:
             for word, values in steps
         ]
         passed.append(fit(await self.value(called(FITS)), width, height))
+        passed.append(texts(await self.value(called(MISSING))))
         if "--out" in given:
             shot = await self.call("Page.captureScreenshot", {"format": "png"})
             Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
