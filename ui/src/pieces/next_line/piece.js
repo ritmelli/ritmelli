@@ -46,8 +46,8 @@ function lineOf(mirror, t) {
 
 /**
  * The next line of the player, under the transport: a button with no box that says what comes next and when it comes
- * in, or what crosses in and how far. The layout opens the queue on a tap. It draws again with each state, and with
- * each meter while the page shows, the only two that move the second of the track on air, and writes only what
+ * in, or what crosses in and how far. The layout opens the queue on a tap. While the page shows, it draws again with
+ * each state and each meter, the only two that move the second of the track on air, and only when what it says
  * changed: a page that comes back into view connects again, and its first state draws it. The line leaves while the
  * queue is empty and no track crosses in, and a focus it held goes to Queue of the button row, which opens what it did.
  * @param {HTMLElement} root
@@ -77,10 +77,12 @@ export function mount(root, { mirror, t }) {
     right.hidden = !line.right;
   }
 
-  pressUnderFinger(root, "button");
-  mirror.subscribe(draw);
-  mirror.hear(() => {
+  function shown() {
     if (!document.hidden) draw();
-  });
+  }
+
+  pressUnderFinger(root, "button");
+  mirror.subscribe(shown);
+  mirror.hear(shown);
   draw();
 }
