@@ -74,7 +74,7 @@ why = "ui/src/base.css holds only ASCII, which reads the same in UTF-8 and in th
 file = "tools/lint/workflow_runs_path_outside_its_filter.py"
 function = "check"
 change = "'utf-8' -> *()"
-why = "installer/ritmelli.spec is ASCII but for one letter of the company name, which no pattern of the rule reads: in UTF-8 or in any code page that decodes the file, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
+why = "installer/ritmelli.spec and installer/ritmelli.iss are ASCII but for the company name, the Portuguese texts of the setup and the byte order mark of the .iss, which no pattern of the rule reads: in UTF-8 or in any code page that decodes both files, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/lint/constant_with_no_reader.py"
