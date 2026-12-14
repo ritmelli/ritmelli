@@ -27,20 +27,16 @@ en = "game"
 pt = "jogo"
 
 ["mix.volume"]
-en = "Music in game"
-pt = "Disco no jogo"
+en = "Game"
+pt = "Jogo"
 
 ["mix.monitor_volume"]
-en = "Music in headphones"
-pt = "Disco no fone"
+en = "Headphones"
+pt = "Fone"
 
 ["mix.mic_volume"]
 en = "Voice"
 pt = "Voz"
-
-["mix.mic_volume_where"]
-en = "Windows volume"
-pt = "volume do Windows"
 
 ["mix.gain_db"]
 en = "{db} dB"
