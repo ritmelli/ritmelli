@@ -14,8 +14,6 @@ from ritmelli.ports.window.effects import (
 )
 from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 
-RESTORED = b'{"maximizada": false}'
-
 
 def test_only_a_shown_window_goes_down_to_the_taskbar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -54,6 +52,7 @@ def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
 ) -> None:
     def life(window: Window) -> None:
         window.events.before_show.set()
+        assert window.native.WindowState is True
         window.events.maximized.set()
         window.webview2_started()
         settings = window.native.browser.webview.CoreWebView2.Settings
@@ -88,7 +87,7 @@ def test_a_resize_tells_only_a_change_of_what_windows_reads_and_so_saves_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file = tmp_path / "janela.json"
-    file.write_bytes(RESTORED)
+    file.write_bytes(b'{"maximizada": false}')
     events: list[Event] = []
 
     def life(window: Window) -> None:
@@ -117,7 +116,7 @@ def test_a_minimized_window_reads_whether_it_comes_back_maximized(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file = tmp_path / "janela.json"
-    file.write_bytes(RESTORED)
+    file.write_bytes(b'{"maximizada": false}')
     events: list[Event] = []
 
     def life(window: Window) -> None:

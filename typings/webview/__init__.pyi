@@ -40,6 +40,7 @@ class Browser:
 class Form:
     Handle: IntPtr
     RestoreBounds: Rectangle
+    WindowState: object
     browser: Browser
 
 class Window:

@@ -6,7 +6,6 @@ import webbrowser
 from collections.abc import Callable
 from contextlib import nullcontext
 from ctypes import wintypes
-from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
 from types import ModuleType, SimpleNamespace
@@ -112,16 +111,15 @@ class Window:
         self.done = done
         self.width, self.height, self.x, self.y = 1920, 1032, -8, -8
         self.minimized = False
-        self.zoomed = False
-        self.placement_flags = 0
+        self.zoomed, self.placement_flags = False, 0
 
     def webview2_started(self) -> None:
-        webview2 = self.native.browser.webview
-        webview2.CoreWebView2InitializationCompleted.set(webview2, None)
+        self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
 
     def take_off_title_bar(self, handle: int, /) -> Callable[[], None]:
         self.done.append(("title bar off", handle))
-        return partial(self.done.append, "title bar back")
+        self.native.WindowState = False
+        return lambda: self.done.append("title bar back")
 
     def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
         return int(hwnd.value == HWND and self.zoomed)
@@ -165,7 +163,7 @@ def lived(
 
     def create_window(title: str, url: str, **options: object) -> Window:
         done.append((title, url, options))
-        window.zoomed = bool(options["maximized"])
+        window.zoomed = window.native.WindowState = bool(options["maximized"])
         return window
 
     def start(**options: object) -> None:
