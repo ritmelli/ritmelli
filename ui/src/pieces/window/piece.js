@@ -22,10 +22,11 @@ function drawn(button, name, text) {
 
 /**
  * The window controls of the app window with no Windows title bar, at its top right: minimize, maximize or restore,
- * and close, which asks before Ritmelli shuts down, as the Shut down button does. Its section is the last of the page,
- * so Tab reaches the three keys last, and the drag region along the top of the window is the first, before every
- * control: there, as on the title bar of Windows, dragging moves the window, a double click maximizes it, and each
- * control still takes its clicks. With the Windows title bar, as with no WebView2 in a browser, neither shows.
+ * and close, which asks before Ritmelli shuts down, as the Shut down button does. Its section is the last of the root
+ * of the app, so Tab reaches the three keys after every control of the desk, and the drag region along the top of the
+ * window is the first, before every control: there, as on the title bar of Windows, dragging moves the window, a double
+ * click maximizes it, and each control still takes its clicks. With the Windows title bar, as with no WebView2 in a
+ * browser, neither shows.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
