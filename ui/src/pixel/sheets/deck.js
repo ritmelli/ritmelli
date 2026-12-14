@@ -2,9 +2,8 @@
  * The turntable of the desk in pixel art, over the deck piece, as v0.7.0 drew it.
  *
  * The case of wood around the cream plate, with two screws and the round knob of the corner, and where the parts lie
- * beside the lid, a thinner case, as the DJ desk of v0.7.0 drew it; no layout lays the parts beside the lid now. The
- * sheet reads no side of the deck, so it passes still() no letter and no plate: no plaque in place of the upper screw
- * and no nameplate under the keys. On the phone and on the desk, the nameplate RITMELLI 33 / 45 RPM is printed at
+ * beside the lid, a thinner case, as the DJ desk of v0.7.0 drew it; no layout lays the parts beside the lid now. On
+ * the phone and on the desk, the nameplate RITMELLI 33 / 45 RPM is printed at
  * the right of the plate, under the canvas, which leaves its cells clear, in letters sized to the turntable as v0.7.0
  * sized them; on the phone it sits at the bottom right corner of the plate, in place of the lower screw, and on the
  * desk at the foot of the lid. On the lid: the platter with its strobe marks, the record with its grooves and its
@@ -35,11 +34,9 @@ import { coverColors } from "../../pieces/cover.js";
 import { needle } from "../../pieces/deck/tonearm.js";
 import { t } from "../../texts.js";
 import { CELL, CREAM, INK, OUTLINE, OUTLINE_SOFT, PLATE, SHADOW, SHADOW_SOFT, WOOD, boxOf, dot, paint, rgb } from "../engine.js";
-import { advance, write as engrave } from "../letters.js";
 
 /** @import { Shown } from "../../pieces/deck/tonearm.js" */
 /** @import { Brush } from "../engine.js" */
-/** @import { Face } from "../letters.js" */
 /** @typedef {{advance: number, width: number, height: number, dx: number, dy: number, bits: Uint8Array}} Glyph */
 /** @typedef {{x0: number, y0: number, x1: number, y1: number}} Box */
 /** @typedef {(dx: number, dy: number, r: number) => number} Shade */
@@ -282,42 +279,7 @@ const ICONS = {
   shuffle: ["........#..", ".........#.", "###...#####", "...#.#...#.", "....#......", "...#.#...#.", "###...#####", ".........#.", "........#.."],
   repeat: [".......#...", ".########..", "#......#...", "#.........#", "...#......#", "..########.", "...#......."],
 };
-/** @type {Readonly<Record<string, readonly string[]>>} */
-const PLAQUE_FACE = {
-  A: ["....###....", "...#####...", "..###.###..", "..###.###..", ".###...###.", ".###...###.", ".#########.", ".#########.", "###.....###", "###.....###", "###.....###"],
-  B: ["########.", "#########", "###...###", "###...###", "########.", "########.", "###...###", "###...###", "###...###", "#########", "########."],
-};
-const PLAQUE_TONES = [rgb(250, 222, 180), rgb(255, 240, 214), rgb(222, 182, 132), rgb(236, 200, 152)];
 const NAMEPLATE = ["RITMELLI", "33 / 45 RPM"];
-/**
- * The name on the nameplate, in letters 5 cells high with strokes 2 cells wide.
- * @type {Face}
- */
-const NAME_FACE = {
-  R: ["####.", "##.##", "####.", "##.#.", "##.##"],
-  I: ["##", "##", "##", "##", "##"],
-  T: ["######", "..##..", "..##..", "..##..", "..##.."],
-  M: ["##...##", "###.###", "##.#.##", "##...##", "##...##"],
-  E: ["#####", "##...", "####.", "##...", "#####"],
-  L: ["##...", "##...", "##...", "##...", "#####"],
-};
-/**
- * The speeds on the nameplate, in letters 5 cells high with strokes 1 cell wide.
- * @type {Face}
- */
-const SPEED_FACE = {
-  "3": ["###", "..#", ".##", "..#", "###"],
-  "4": ["#.#", "#.#", "###", "..#", "..#"],
-  "5": ["###", "#..", "###", "..#", "###"],
-  "/": ["..#", "..#", ".#.", "#..", "#.."],
-  R: ["##.", "#.#", "##.", "#.#", "#.#"],
-  P: ["##.", "#.#", "##.", "#..", "#.."],
-  M: ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
-  " ": [".."],
-};
-const NAMEPLATE_HIGH = 22;
-const NAMEPLATE_LINE = rgb(198, 182, 156);
-const NAMEPLATE_SPEEDS = rgb(48, 34, 26);
 const LETTERING_SIZE = 0.024;
 const LETTERING_MOST = 10;
 const LETTERING_GAP = 2;
@@ -685,62 +647,14 @@ function screw(brush, x, y) {
 }
 
 /**
- * The plaque of the side, as v0.7.0 drew it at the corner of the plate: peach, 23 by 19 cells, with its corners in steps
- * of 2 and its shadow, a line inside its edge, and the letter in the middle. Where the platter of a lid that fills a
- * narrow deck comes within a cell of its shadow, it sits 4 cells to the left and 3 up, a cell from the case, so a cell
- * of the plate or more stays between it and the platter, as the stage of v0.7.0 kept them apart.
- * @param {Brush} brush
- * @param {string} letter A or B
- * @param {Turntable} g
- * @param {number} zoom
- * @param {number} rim the cells of wood of the case
- */
-function plaque(brush, letter, g, zoom, rim) {
-  const near = Math.hypot(g.cx * zoom - rim - 28, g.cy * zoom - rim - 24) < (g.Rp + 1) * zoom + 1;
-  const [face, light, shade, line] = PLAQUE_TONES, x0 = rim + (near ? 1 : 5), y0 = rim + (near ? 1 : 4);
-  const x1 = x0 + 23, y1 = y0 + 19;
-  boxShadow(brush, x0, y0, x1, y1, 1, 2, 2);
-  box(brush, x0, y0, x1, y1, face, light, shade, 2);
-  fill(brush, x0 + 3, y0 + 2, x1 - 3, y0 + 3, line);
-  fill(brush, x0 + 3, y1 - 3, x1 - 3, y1 - 2, line);
-  fill(brush, x0 + 2, y0 + 3, x0 + 3, y1 - 3, line);
-  fill(brush, x1 - 3, y0 + 3, x1 - 2, y1 - 3, line);
-  const rows = PLAQUE_FACE[letter];
-  stamp(brush, rows, x0 + Math.floor((24 - rows[0].length) / 2), y0 + 4, INK);
-}
-
-/**
- * The nameplate, as the desk of v0.7.0 drew it: cream, 22 cells high and 10 wider than its longer line, with its
- * shadow, a line inside its edge, and the name over the speeds, each line in the middle, between the columns left and
- * right, its foot on the row foot.
- * @param {Brush} brush
- * @param {number} left
- * @param {number} right
- * @param {number} foot
- */
-function nameplate(brush, left, right, foot) {
-  const [name, speeds] = NAMEPLATE, wide = advance(name, NAME_FACE) - 1, narrow = advance(speeds, SPEED_FACE) - 1;
-  const w = Math.max(wide, narrow) + 10, x0 = Math.round((left + right - w) / 2), x1 = x0 + w, y0 = foot - NAMEPLATE_HIGH;
-  boxShadow(brush, x0, y0, x1, foot, 1, 2);
-  box(brush, x0, y0, x1, foot, CREAM.base, CREAM.light, CREAM.shade);
-  fill(brush, x0 + 2, y0 + 2, x1 - 2, y0 + 3, NAMEPLATE_LINE);
-  fill(brush, x0 + 2, foot - 3, x1 - 2, foot - 2, NAMEPLATE_LINE);
-  fill(brush, x0 + 2, y0 + 3, x0 + 3, foot - 3, NAMEPLATE_LINE);
-  fill(brush, x1 - 3, y0 + 3, x1 - 2, foot - 3, NAMEPLATE_LINE);
-  engrave(brush, name, NAME_FACE, x0 + Math.floor((w - wide) / 2), y0 + 10, INK);
-  engrave(brush, speeds, SPEED_FACE, x0 + Math.floor((w - narrow) / 2), y0 + 17, NAMEPLATE_SPEEDS);
-}
-
-/**
  * The platter: the dark side under it, the short shadow, the outline, the rim lit on its top and left arc; with a
- * record, the vinyl with its grooves, the light in two wedges and the label; with none, the bare mat, and with `word`
- * the word ritmelli faded on it above the spindle, as the stage of v0.7.0 wrote it. Then the spindle, the strobe
- * marks, the base of the pivot and the rest.
+ * record, the vinyl with its grooves, the light in two wedges and the label; with none, the bare mat with the word
+ * ritmelli faded on it above the spindle, as the stage of v0.7.0 wrote it. Then the spindle, the strobe marks, the base
+ * of the pivot and the rest.
  * @param {Brush} brush
  * @param {Turntable} g
- * @param {boolean} word
  */
-function platter(brush, g, word) {
+function platter(brush, g) {
   const { cx, cy, Rp, Rr, Rl, Ri, record } = g;
   const inner = record ? Rr : g.Rf;
   for (let y = Math.floor(cy - Rp - 2); y <= Math.ceil(cy + Rp + 6); y++) for (let x = Math.floor(cx - Rp - 2); x <= Math.ceil(cx + Rp + 4); x++) {
@@ -758,7 +672,7 @@ function platter(brush, g, word) {
     else if (r <= Rl) dot(brush, x, y, OUTLINE);
     else dot(brush, x, y, vinyl(dx, dy, r, Rl, inner));
   }
-  if (word && !record) {
+  if (!record) {
     const x = Math.round(cx - (widthOf(MAT_WORD, false, false) - 1) / 2), baseline = Math.round(cy - MAT_RISE * g.Rf + 3.5);
     write(brush, MAT_WORD, false, x, baseline, MAT_INK, { bold: false });
   }
@@ -884,36 +798,31 @@ function zoomed(brush, zoom, draw) {
 
 /**
  * What does not move: the shadow of the case, the case and the plate, the screws and the knob of the corners when the
- * lid and the keys leave them room, with a letter the plaque of the side in place of the upper screw, with a plate the
- * nameplate under the keys, and the platter when the lid has room for it, with the word on its bare mat when there is
- * no letter, as v0.7.0 drew them. Under the canvas of the cover, the cells of the plain label stay clear; under the
- * printed nameplate, every cell of its box but its four corners.
+ * lid and the keys leave them room, and the platter when the lid has room for it, as v0.7.0 drew them. Under the canvas
+ * of the cover, the cells of the plain label stay clear; under the printed nameplate, every cell of its box but its
+ * four corners.
  * @param {number} W
  * @param {number} H
  * @param {Turntable | null} g
  * @param {number} zoom
  * @param {boolean} corners
  * @param {Box | null} hole the canvas of the cover, in cells of the turntable
- * @param {string} letter the letter of the plaque, A or B, else none
- * @param {Box | null} plate the column and foot of the nameplate under the keys, else none
  * @param {Box | null} printed the cells of the printed nameplate, else none
  * @param {number} rim the cells of wood of the case
  */
-function still(W, H, g, zoom, corners, hole, letter, plate, printed, rim) {
+function still(W, H, g, zoom, corners, hole, printed, rim) {
   const brush = { cells: new Uint32Array(W * H), width: W, height: H };
   const cw = W - CASE_SHADOW, ch = H - CASE_SHADOW;
   boxShadow(brush, 0, 0, cw, ch, CASE_SHADOW, CASE_SHADOW, CASE_CORNER);
   woodCase(brush, cw, ch, rim);
   const x1 = cw - rim, y1 = ch - rim;
-  if (g && letter) plaque(brush, letter, g, zoom, rim);
-  else if (g) screw(brush, rim + 4, rim + 4);
+  if (g) screw(brush, rim + 4, rim + 4);
   if (corners) {
     screw(brush, x1 - 11, y1 - 12);
     disc(brush, rim + 13, y1 - 13, 4.5, (dx, dy, r) =>
       r < 1.5 ? OUTLINE : sphere(rgb(228, 222, 210), rgb(255, 252, 244), rgb(176, 168, 154), 4.5, 1.1, 0.42)(dx, dy, r), [1, 2]);
   }
-  if (g) zoomed(brush, zoom, (big) => platter(big, g, !letter));
-  if (plate) nameplate(brush, plate.x0, plate.x1, plate.y1);
+  if (g) zoomed(brush, zoom, (big) => platter(big, g));
   if (hole) for (let y = hole.y0 * zoom; y < hole.y1 * zoom; y++) for (let x = hole.x0 * zoom; x < hole.x1 * zoom; x++) {
     if (brush.cells[y * W + x] === LABEL) brush.cells[y * W + x] = 0;
   }
@@ -1835,7 +1744,7 @@ export function dress(root, shown) {
     const printed = g ? printPlate(Math.min(W, lid.x1 - lid.x0 + LID_ROOM), W - CASE_SHADOW - rim - LETTERING_GAP, lid.y1) : null;
     if (!printed) printedPlate.hidden = true;
     const layout = [W, H, rim, lid.x0, lid.y0, lid.x1, lid.y1, g?.record, corners, Boolean(box), printed?.x0, printed?.y0].join();
-    if (layout !== cached) [cached, base] = [layout, still(W, H, g, zoom, corners, box, "", null, printed, rim)];
+    if (layout !== cached) [cached, base] = [layout, still(W, H, g, zoom, corners, box, printed, rim)];
     brush.cells.set(base);
     const written = parts.title.querySelector(".marquee > span")?.textContent ?? "";
     const title = SHORT.get(written) ?? written;
@@ -1881,8 +1790,8 @@ export function dress(root, shown) {
     if (layout !== cached) {
       cached = layout;
       [bare, base] = [
-        still(W, H, turntableOf(lid, false), 1, true, null, "", null, printed, CASE),
-        still(W, H, turntableOf(lid, true), 1, true, hole, "", null, printed, CASE),
+        still(W, H, turntableOf(lid, false), 1, true, null, printed, CASE),
+        still(W, H, turntableOf(lid, true), 1, true, hole, printed, CASE),
       ];
     }
     if (settle || reducedMotion.matches) arrival = { since: -Infinity, coming: g.record };
