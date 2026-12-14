@@ -7,7 +7,9 @@ from ritmelli.sources.effects import SearchFailed
 @on(SearchFailed)
 def search_failed(state: State, event: SearchFailed, /) -> Outcome[Found]:
     detail = (
-        message(__name__, "search.failed.detail.late") if event.late else event.reason
+        message(__name__, f"search.failed.detail.{event.case}")
+        if event.case
+        else event.reason
     )
     refused = Rejected("search.failed", detail=detail)
     return Outcome(state, effects=(youtube_check(),), rejected=refused)

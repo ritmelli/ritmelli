@@ -35,6 +35,9 @@ class SourceFailed(Exception): ...
 class SourceLate(SourceFailed): ...
 
 
+class SourceQuit(ChildProcessError): ...
+
+
 @dataclass
 class LiveChild:
     child: Child
@@ -107,7 +110,7 @@ def _answer(name: str, live: LiveChild, number: int, end: float) -> dict[str, An
     while line := live.lines.get(timeout=max(0.0, end - clock())):
         if (answer := json.loads(line))["id"] == number:
             return answer
-    raise ChildProcessError(f"the {name} source quit without an answer")
+    raise SourceQuit(f"the {name} source quit without an answer")
 
 
 def _asked(

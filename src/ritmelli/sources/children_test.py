@@ -11,7 +11,7 @@ import pytest
 
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources import children
-from ritmelli.sources.children import SourceFailed, SourceLate
+from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 
 FAKE = """
 import json, os, sys, time
@@ -107,9 +107,7 @@ def test_an_error_keeps_the_child_unless_it_says_not_to_and_a_gone_child_is_kill
     assert first.wait(1.0) is not None
     asked("echo")
     shut = place["fake"].child
-    with pytest.raises(
-        ChildProcessError, match=r"^the fake source quit without an answer$"
-    ):
+    with pytest.raises(SourceQuit, match=r"^the fake source quit without an answer$"):
         asked("gone")
     assert shut.wait(1.0) is not None
     assert place == {}

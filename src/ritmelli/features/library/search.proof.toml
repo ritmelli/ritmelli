@@ -17,6 +17,12 @@ args = {text = "mock:late"}
 reply = {ok = false, status = 409, error = {key = "search.failed", params = {detail = {key = "search.failed.detail.late"}}}}
 
 [[step]]
+role = "phone"
+command = "search"
+args = {text = "mock:quit"}
+reply = {ok = false, status = 409, error = {key = "search.failed", params = {detail = {key = "search.failed.detail.quit"}}}}
+
+[[step]]
 role = "pc"
 command = "search"
 args = {text = ""}
