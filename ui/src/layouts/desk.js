@@ -172,8 +172,9 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * it; else the alert sits above the hero. The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their
  * name for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the
- * page, the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER
- * px, for the fade under the top. The window controls come last, after the overlays.
+ * page, the height of the drag region of the window, once the pieces of the top mount, before the page is ready, and
+ * again as it changes; the column marks when it has scrolled more than FADE_AFTER px, for the fade under the top. The
+ * window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -198,7 +199,8 @@ export function mount(root, tools) {
   root.append(area("desk", top, column, glass, panel, bottom), ...pick(OVER), places.window);
   refract(glass, "anchored");
   refract(capsule, "anchored");
-  new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
+  const measureTop = () => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`);
+  new ResizeObserver(measureTop).observe(top);
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
   tabsIn(column, tabs, panel, places, tools);
   devices(places.devices, tools);
@@ -237,6 +239,7 @@ export function mount(root, tools) {
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
   shutdown(places.shutdown, tools);
+  measureTop();
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
@@ -250,7 +253,6 @@ export function mount(root, tools) {
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
-    root.style.setProperty("--alert-room", `${over || alert.hidden ? 0 : heroPlace.offsetTop - alert.offsetTop}px`);
   });
   placed.observe(alert);
   placed.observe(places.hero);
