@@ -94,18 +94,11 @@ export function mount(root, { send, mirror, t }) {
     tick();
   }
 
-  /** The side of the deck, which no layout shows: B while the next deck is on the left, else A. */
-  function readSide() {
-    part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
-  }
-
   part("unit").textContent = t("deck.bpm");
   tempo.hidden = !root.closest(".desk");
   bar.setAttribute("aria-label", t("deck.position"));
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
   pageKeys({ send, mirror, t }, buttons.toggle);
-  new MutationObserver(readSide).observe(document, { subtree: true, attributeFilter: ["data-left"] });
-  readSide();
   mirror.subscribe(draw);
   mirror.hear(tick);
   draw();

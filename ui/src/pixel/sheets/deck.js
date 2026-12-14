@@ -1,5 +1,5 @@
 /**
- * The turntable of the desk in pixel art, over the deck piece or the next deck piece, as v0.7.0 drew it.
+ * The turntable of the desk in pixel art, over the deck piece, as v0.7.0 drew it.
  *
  * The case of wood around the cream plate, with two screws and the round knob of the corner; where the side of the deck
  * shows, the plaque with its letter in place of the upper screw and the nameplate RITMELLI 33 / 45 RPM under the keys,
@@ -85,7 +85,6 @@ const SHORT = new Map([
   [t("deck.no_record"), t("deck.screen.no_record")],
   [t("deck.hint"), t("deck.screen.hint")],
   [t("deck.hint_empty"), t("deck.screen.hint_empty")],
-  [t("next_deck.hint"), t("next_deck.screen.hint")],
 ]);
 const LABEL = rgb(94, 28, 37);
 const CASE = 9;

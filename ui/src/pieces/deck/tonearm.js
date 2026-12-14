@@ -1,5 +1,5 @@
 /**
- * The tonearm: where its needle sits for a deck, the deck of the mirror or the next deck.
+ * The tonearm: where its needle sits for the deck of the mirror.
  * With no record, or with the record stopped or at its end, the arm is on its rest: null.
  * Else the needle is on the record, as a share of its radius: on the edge, 0.95, when the track starts, and in a
  * straight line to the last groove, 0.4, when it ends.
