@@ -3,9 +3,11 @@ import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
-import { MODAL, covered, onEscape } from "../overlay.js";
+import { icon } from "../icons.js";
+import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
+import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 
 /** @import { Message } from "../../contract.js" */
@@ -29,22 +31,20 @@ const LINK = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
+const COMPACT = matchMedia("(max-width: 999.98px)");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-const TWO_DECK = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
-const SWALLOW_MS = 500;
-const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"];
-const OUTSIDE_SKIP = "#notice, :popover-open, .desk > .side-panel";
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
-const PLACE = `<form role="search"><button class="back" type="button" hidden>
+const PLACE = `<button class="pill" type="button">${icon("search")}<span class="wide"></span><span class="short"></span>
+<kbd>Ctrl+K</kbd></button><div class="overlay"><form role="search"><button class="back" type="button" hidden>
 <svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true"><path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/></svg></button>
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button><button class="clear" type="button">
-<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/></svg></button></form>
-<div class="found" hidden><header><h2></h2><button class="to-shelf" type="button"></button></header>
+${icon("search")}</button><button class="clear" type="button">
+<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<button class="esc" type="button">Esc</button></form><div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
-<div class="roll"><ul></ul><p class="more" aria-live="polite"></p></div></div>`;
+<div class="roll"><ul></ul><p class="more" aria-live="polite"></p></div></div></div>`;
 
 /** @param {number} seconds */
 function clock(seconds) {
@@ -91,7 +91,8 @@ export function mount(root, { send, mirror, t }) {
   const pick = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   const input = /** @type {HTMLInputElement} */ (pick("input"));
   const [found, heading, status, error, list, tail] = [".found", "h2", ".status", ".error", "ul", ".more"].map(pick);
-  const [roll, back, toShelf] = [".roll", ".back", ".to-shelf"].map(pick);
+  const [roll, back, pill, overlay, form] = [".roll", ".back", ".pill", ".overlay", "form"].map(pick);
+  const lit = Boolean(root.closest(".desk"));
   const watcher = new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
@@ -103,27 +104,30 @@ export function mount(root, { send, mirror, t }) {
   /** @type {readonly Hit[]} */
   let drawn = [];
   let timer = 0;
-  /** @type {number | null} */
-  let swallowed = null;
-  let swallowUntil = 0;
-  let touchTimer = 0;
-  const staged = () => Boolean(root.closest(".desk")) && TWO_DECK.matches;
-  const swallowing = () => swallowed !== null && performance.now() < swallowUntil;
+  let opened = false;
+  let pressed = false;
 
-  /** @param {Event} event */
-  function swallow(event) {
-    if (!swallowing() || !event.cancelable || !event.isTrusted) return;
-    if (event instanceof MouseEvent && event.type === "click" && !event.detail) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+  /**
+   * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
+   * its place.
+   */
+  function open() {
+    opened = lit;
+    show();
+    input.focus();
   }
 
-  function watchTouch() {
-    const on = (staged() && Boolean(looked)) || swallowing();
-    for (const type of TOUCH_EVENTS) {
-      if (on) addEventListener(type, swallow, { capture: true, passive: false });
-      else removeEventListener(type, swallow, true);
-    }
+  /** Closes the search over the desk, and gives the focus back to its pill when it was in the search or fell. */
+  function shut() {
+    const inside = root.contains(document.activeElement) || document.activeElement === document.body;
+    opened = false;
+    show();
+    if (inside) pill.focus();
+  }
+
+  function show() {
+    overlay.hidden = lit && !opened;
+    root.toggleAttribute("data-open", opened);
   }
 
   /**
@@ -152,7 +156,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (NARROW.matches) {
+    if (NARROW.matches && !lit) {
       scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
       pushBack("search", close);
     }
@@ -223,8 +227,8 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    found.hidden = back.hidden = !looked;
-    watchTouch();
+    found.hidden = !looked;
+    back.hidden = !looked || lit;
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
@@ -301,17 +305,35 @@ export function mount(root, { send, mirror, t }) {
     return li;
   }
 
+  const short = lit ? COMPACT : NARROW;
   const showPrompt = () => {
-    input.placeholder = t(NARROW.matches ? "search.prompt_short" : "search.prompt");
+    input.placeholder = t(short.matches ? "search.prompt_short" : "search.prompt");
   };
   showPrompt();
-  NARROW.addEventListener("change", showPrompt);
+  short.addEventListener("change", showPrompt);
   input.setAttribute("aria-label", t("search.prompt"));
+  pick(".pill .wide").textContent = t("search.prompt");
+  pick(".pill .short").textContent = t("search.pill_short");
+  pill.setAttribute("aria-keyshortcuts", "Control+K");
   back.title = t("search.back_to_shelf");
-  toShelf.textContent = t("search.back_to_shelf");
-  pick(".magnifier").setAttribute("aria-label", t("search.submit"));
+  const magnifier = pick(".magnifier");
+  magnifier.setAttribute("aria-label", t("search.submit"));
+  const esc = pick(".esc");
+  esc.title = t("search.close");
+  if (lit) {
+    heading.classList.add("sr");
+    magnifier.tabIndex = -1;
+    for (const glass of [form, found]) {
+      glass.classList.add("glass-floating");
+      refract(glass, "floating");
+    }
+  }
+  show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
+  short.addEventListener("change", () => {
+    if (document.activeElement === clear && !clear.checkVisibility()) input.focus();
+  });
   clear.addEventListener("click", () => {
     clearTimeout(timer);
     input.value = "";
@@ -328,7 +350,7 @@ export function mount(root, { send, mirror, t }) {
       }, PAUSE_MS);
     }
   });
-  pick("form").addEventListener("submit", (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(timer);
     const text = input.value.trim();
@@ -338,56 +360,34 @@ export function mount(root, { send, mirror, t }) {
   });
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
-    if (!pick("form").contains(/** @type {Node} */ (event.target))) input.blur();
+    if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
-  addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary) return;
-    swallowed = null;
-    swallowUntil = 0;
-    const target = event.target instanceof Element ? event.target : null;
-    if (
-      event.button !== 0 ||
-      !staged() ||
-      !looked ||
-      document.querySelector(MODAL) ||
-      (target && (root.contains(target) || target.closest(OUTSIDE_SKIP)))
-    ) {
-      return;
-    }
+  pill.addEventListener("click", open);
+  esc.addEventListener("click", shut);
+  overlay.addEventListener("pointerdown", (event) => {
+    pressed = event.target === overlay;
+  });
+  overlay.addEventListener("click", (event) => {
+    if (pressed && event.target === overlay) shut();
+  });
+  document.addEventListener("keydown", (event) => {
+    const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
+    const target = root.contains(/** @type {Node | null} */ (event.target)) ? null : event.target;
+    if (!asked || covered(target, "search")) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
-    swallowed = event.pointerId;
-    swallowUntil = Infinity;
-    input.blur();
-    hide();
-  }, true);
-  for (const type of ["pointerup", "pointercancel"]) {
-    addEventListener(type, (event) => {
-      if (!(event instanceof PointerEvent) || event.pointerId !== swallowed) return;
-      swallowUntil = performance.now() + SWALLOW_MS;
-      clearTimeout(touchTimer);
-      touchTimer = setTimeout(watchTouch, SWALLOW_MS + 100);
-    }, true);
-  }
-  addEventListener("click", swallow, true);
-  addEventListener("contextmenu", swallow, true);
-  TWO_DECK.addEventListener("change", watchTouch);
+    open();
+  });
+  document.addEventListener("ritmelli:open-search", open);
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (covered()) event.preventDefault();
     else close();
   });
-  onEscape("search", () => Boolean(looked), () => {
+  onEscape("search", () => (lit ? opened : Boolean(looked)), lit ? shut : () => {
     const inside = root.contains(document.activeElement);
-    if (staged()) hide();
-    else close();
+    close();
     if (inside) input.focus();
   });
   back.addEventListener("click", close);
-  toShelf.addEventListener("click", () => {
-    hide();
-    if (!TOUCH.matches) input.focus();
-  });
-  pressUnderFinger(found, ".to-shelf");
   mirror.subscribe(mark);
 }

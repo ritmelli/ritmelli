@@ -100,7 +100,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   dialog.addEventListener("close", async () => {
-    if (dialog.returnValue === "search") /** @type {HTMLElement | null} */ (document.querySelector("#search input"))?.focus();
+    if (dialog.returnValue === "search") document.dispatchEvent(new Event("ritmelli:open-search"));
     const reply = await send("dismiss_welcome", {});
     if (!reply.ok) notice(reply.error);
   });

@@ -1,14 +1,14 @@
 ["shutdown.button"]
-en = "Turn off"
+en = "Shut down"
 pt = "Desligar"
 
 ["shutdown.hint"]
-en = "Turn off Ritmelli"
+en = "Shut down Ritmelli"
 pt = "Desligar o Ritmelli"
 
 ["shutdown.title"]
-en = "Turn off Ritmelli?"
-pt = "Desligar o Ritmelli?"
+en = "Shut down Ritmelli?"
+pt = "Desligar Ritmelli?"
 
 ["shutdown.text"]
 en = "The music will stop playing through the microphone. Your voice will still reach the game as usual, with no voice effect."

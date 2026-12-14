@@ -1,11 +1,26 @@
 import { notice } from "../../notice.js";
 import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
 const POWER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg>`;
+const dialog = Object.assign(document.createElement("dialog"), { className: "glass-floating" });
+dialog.setAttribute("aria-labelledby", "shutdown-title");
 
 /**
+ * Asks before Ritmelli shuts down: a dialog of glass opens, and only its Shut down button sends the shutdown. As the
+ * dialog closes, the focus goes back to the control that had it when the dialog opened, such as the button that asked.
+ */
+export function askShutdown() {
+  dialog.returnValue = "";
+  openModal(dialog, /** @type {HTMLElement | null} */ (document.activeElement));
+}
+
+/**
+ * The button that asks before Ritmelli shuts down, and the card that says Ritmelli is off while it shuts down and still
+ * answers the page: a dialog that Escape does not close, so the page under it stays inert until the app is gone and the
+ * card of the app out of reach takes its place.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -14,7 +29,7 @@ export function mount(root, { send, mirror, t }) {
   document.head.append(Object.assign(document.createElement("link"), style));
   const button = Object.assign(document.createElement("button"), { title: t("shutdown.hint"), innerHTML: POWER });
   button.append(Object.assign(document.createElement("span"), { textContent: t("shutdown.button") }));
-  const title = Object.assign(document.createElement("h2"), { id: "confirm-title", textContent: t("shutdown.title") });
+  const title = Object.assign(document.createElement("h2"), { id: "shutdown-title", textContent: t("shutdown.title") });
   const no = Object.assign(document.createElement("button"), {
     className: "no",
     textContent: t("shutdown.cancel"),
@@ -28,23 +43,23 @@ export function mount(root, { send, mirror, t }) {
   choices.append(no, yes);
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
   form.append(title, Object.assign(document.createElement("p"), { textContent: t("shutdown.text") }), choices);
-  const dialog = Object.assign(document.createElement("dialog"), { id: "confirm" });
-  dialog.setAttribute("aria-labelledby", title.id);
   dialog.append(form);
-  const closing = Object.assign(document.createElement("div"), { className: "closing", hidden: true, popover: "manual" });
-  closing.setAttribute("role", "status");
-  const card = Object.assign(document.createElement("div"), { className: "card" });
-  card.append(
-    Object.assign(document.createElement("h2"), { textContent: t("shutdown.off") }),
-    Object.assign(document.createElement("p"), { textContent: t("shutdown.off_text") }),
-  );
-  closing.append(card);
-  root.append(button, dialog, closing);
-
-  button.addEventListener("click", () => {
-    dialog.returnValue = "";
-    openModal(dialog, button);
+  const off = Object.assign(document.createElement("h2"), { id: "shutdown-off", textContent: t("shutdown.off") });
+  const offText = Object.assign(document.createElement("p"), {
+    id: "shutdown-off-text",
+    textContent: t("shutdown.off_text"),
   });
+  const closing = Object.assign(document.createElement("dialog"), { className: "glass-floating" });
+  closing.setAttribute("aria-labelledby", off.id);
+  closing.setAttribute("aria-describedby", offText.id);
+  closing.setAttribute("role", "alertdialog");
+  closing.setAttribute("closedby", "none");
+  closing.append(off, offText);
+  root.append(button, dialog, closing);
+  refract(dialog, "floating");
+  refract(closing, "floating");
+
+  button.addEventListener("click", askShutdown);
   dialog.addEventListener("close", async () => {
     if (dialog.returnValue !== "yes") return;
     const reply = await send("shutdown", {});
@@ -52,8 +67,8 @@ export function mount(root, { send, mirror, t }) {
   });
 
   function draw() {
-    closing.hidden = !mirror.state.window?.closing || !mirror.online;
-    closing.togglePopover(!closing.hidden);
+    if (!mirror.state.window?.closing || !mirror.online) closing.close();
+    else closing.showModal();
   }
   mirror.subscribe(draw);
   draw();
