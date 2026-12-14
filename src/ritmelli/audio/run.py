@@ -11,7 +11,7 @@ from typing import NamedTuple, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from ritmelli.audio.core.meters import Laps, Meter
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
@@ -123,9 +123,6 @@ class Armed(NamedTuple):
 
 
 class Controls(Protocol):
-    @property
-    def laps(self) -> Laps: ...
-
     def send(self, command: AudioCommand) -> None: ...
 
     def feed(self, deck: int, feed: Feed) -> None: ...
@@ -221,10 +218,6 @@ def _locked[*Ts](run: Callable[[*Ts], None]) -> Callable[[*Ts], None]:
 
 def meter() -> Meter | None:
     return None if _attached is None else _attached.sound.meter()
-
-
-def laps() -> Laps | None:
-    return None if _attached is None else _attached.sound.laps
 
 
 def _says_nothing_new(attached: Attached, event: Measured) -> bool:
