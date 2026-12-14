@@ -430,7 +430,7 @@ export function mount(root, { send, mirror, t }) {
     const each = /^[1-9]$/.test(event.key) ? shelf[Number(event.key) - 1] : undefined;
     const typing = /** @type {Element} */ (event.target).closest(TYPED);
     const held = event.ctrlKey || event.altKey || event.metaKey;
-    if (!each || typing || held || menu.matches(":popover-open") || document.querySelector("dialog[open]")) return;
+    if (!each || typing || held || menu.matches(":popover-open") || document.querySelector("dialog[open], .desk #search .found:not([hidden])")) return;
     event.preventDefault();
     ask("play", { id: each.id });
   });

@@ -1838,7 +1838,6 @@ export function dress(root, shown) {
     const corners = beside || (ends.length > 0 && ends[0].x0 > rim + 21 && ends[1].x1 < W - CASE_SHADOW - rim - 12);
     root.toggleAttribute("data-corners", !beside && corners);
     const letter = side.checkVisibility() ? side.textContent ?? "" : "";
-    root.toggleAttribute("data-plaque", Boolean(g && letter));
     const screen = { ...rel(parts.title, D), y1: rel(parts.tempo, D).y1 };
     const plateFoot = rel(buttons, D).y1 + NAMEPLATE_GAP + NAMEPLATE_HIGH;
     const plate = g && letter && !errorHeight && plateFoot + NAMEPLATE_SHADOW <= H - CASE_SHADOW - rim
