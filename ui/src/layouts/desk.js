@@ -23,6 +23,8 @@ const HERO = ["deck", "next_deck", "visor"];
 const PANEL = ["mix", "mute", "effects", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
+const SEARCH_WIDEST = 600;
+const SEARCH_MARGIN = 24;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -64,6 +66,38 @@ function muteVoice(place, { send, mirror, t }) {
 }
 
 /**
+ * Locks the open search to its pill in the top: it opens at the top of the pill, with its field in the place and the
+ * size of the pill. It is 600 px wide and centered on the pill where that keeps it 24 px from the left of the window
+ * and 24 px clear of the side panel. Else it starts at the left of the pill, at most 600 px wide, and ends no nearer
+ * than 24 px to the panel. In the compact window it is the width of the window less 24 px on each side. It measures as
+ * it opens, since the keys beside the pill can move it with no change of size, and again as the top or the pill
+ * resize. While it is open, the rest of the desk is inert.
+ * @param {HTMLElement} place
+ * @param {HTMLElement} panel
+ * @param {HTMLElement[]} under
+ */
+function lockSearch(place, panel, under) {
+  const pill = /** @type {HTMLElement} */ (place.querySelector(".pill"));
+  const measure = () => {
+    const { left, top, width } = pill.getBoundingClientRect();
+    const room = panel.getBoundingClientRect().left - SEARCH_MARGIN;
+    const centered = left + width / 2 - SEARCH_WIDEST / 2;
+    const fits = centered >= SEARCH_MARGIN && centered + SEARCH_WIDEST <= room;
+    const from = COMPACT.matches ? SEARCH_MARGIN : fits ? centered : left;
+    const wide = COMPACT.matches ? innerWidth - 2 * SEARCH_MARGIN : Math.min(SEARCH_WIDEST, room - from);
+    const sizes = { top, left: from, width: wide, "field-inset": left - from, "field-width": width };
+    for (const [name, size] of Object.entries(sizes)) place.style.setProperty(`--search-${name}`, `${size}px`);
+  };
+  const resized = new ResizeObserver(measure);
+  resized.observe(pill);
+  resized.observe(/** @type {HTMLElement} */ (place.parentElement));
+  new MutationObserver(() => {
+    measure();
+    for (const each of under) each.inert = place.hasAttribute("data-open");
+  }).observe(place, { attributeFilter: ["data-open"] });
+}
+
+/**
  * The desk in two columns under its top: the left one holds the deck with its visor, the place of the tabs and the
  * shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the queue.
  * Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping their
@@ -84,7 +118,8 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
-  root.append(area("desk", area("top", ...pick(TOP)), column, panel, area("dock-place")), ...pick(OVER));
+  const dock = area("dock-place");
+  root.append(area("desk", area("top", ...pick(TOP)), column, panel, dock), ...pick(OVER));
   deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
@@ -95,6 +130,7 @@ export function mount(root, tools) {
   pairing(places.pairing, tools);
   queue(places.queue, tools);
   search(places.search, tools);
+  lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, dock]);
   shelf(places.shelf, tools);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);

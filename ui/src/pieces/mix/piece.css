@@ -264,7 +264,6 @@
 /* On the phone, the two brass feet of v0.7.0 under the receiver, each with its hard shadow under it alone, where
    v0.7.0 put them under the box of its receiver. */
 #mix > .feet { display: none; }
-#mix:not(.desk *) { position: relative; }
 #mix:not(.desk *) > .feet {
   display: block; position: absolute; left: 18px; right: 18px; bottom: -12px; height: 9px;
   background:
