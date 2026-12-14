@@ -56,6 +56,7 @@ def measured(argv: list[str]) -> bytes:
     child.stderr.readlines()
     next(child.stdout)
     lines = [line for line in child.stderr]
+    lines += [line for line in iter(child.stdout.readline, b"")]
     return child.stdout.read()
 """
 LIMITED = """\
@@ -71,6 +72,9 @@ async def shoot(argv: list[str], /) -> int:
         ports = json.loads(printed(mock, cast(IO[bytes], mock.stdout), b""))
         for role in ports:
             print(role, ports[role])
+        for role in json.loads(printed(mock, cast(IO[bytes], mock.stdout), b"")):
+            print(role)
+        mock.stdout.close()
 
 
 def measured(argv: list[str]) -> float:
@@ -88,7 +92,7 @@ def test_it_flags_each_read_of_a_pipe_of_popen(pr: str) -> None:
 
 def test_it_flags_each_way_to_read_a_pipe_with_its_message() -> None:
     found = flagged("tools/ui.py", 1, READS)
-    assert sorted(found) == [(n, rule.PIPE_READ) for n in (3, 4, 5, 6)]
+    assert sorted(found) == [(n, rule.PIPE_READ) for n in (3, 4, 5, 6, 7)]
 
 
 def test_a_read_in_a_thread_a_pipe_handed_on_and_the_output_of_no_popen_pass() -> None:

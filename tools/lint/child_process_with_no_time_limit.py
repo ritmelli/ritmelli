@@ -6,7 +6,7 @@ PYTEST_INI = Path(__file__).resolve().parents[2] / "pytest.ini"
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 WAITING = ("run", "call", "check_call", "check_output")
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
-READS = ("read", "readline", "readlines", "next")
+READS = ("read", "readline", "readlines")
 MESSAGE = (
     "subprocess.{} with no timeout=: a child process that stalls holds the step until"
     " the job ends, and a local run for good. Give it a timeout."
@@ -27,28 +27,28 @@ def unlimited(call: ast.Call) -> str | None:
 
 
 def bare(value: ast.expr) -> str:
-    if isinstance(value, ast.Call) and ast.unparse(value.func) == "cast":
-        return ast.unparse(value.args[-1])
-    return ast.unparse(value)
+    if isinstance(value, ast.Call) and ast.unparse(value.func) in ("cast", "iter"):
+        return bare(value.args[-1 if ast.unparse(value.func) == "cast" else 0])
+    return ast.unparse(value).removesuffix(".readline")
 
 
 def pipe_reads(scope: ast.AST) -> set[int]:
-    nodes = list(ast.iter_child_nodes(scope))
-    for node in nodes:
-        nodes += [] if isinstance(node, SCOPES) else ast.iter_child_nodes(node)
-    withs = [n for n in nodes if isinstance(n, ast.withitem)]
-    assigns = [n for n in nodes if isinstance(n, ast.Assign)]
+    for node in (own := list(ast.iter_child_nodes(scope))):
+        own += [] if isinstance(node, SCOPES) else ast.iter_child_nodes(node)
+    withs = [n for n in own if isinstance(n, ast.withitem)]
     pairs = [(n.optional_vars, n.context_expr) for n in withs]
-    pairs += [(t, n.value) for n in assigns for t in n.targets]
-    pairs += [(n.target, n.value) for n in nodes if isinstance(n, ast.AnnAssign)]
+    pairs += [(t, n.value) for n in own if isinstance(n, ast.Assign) for t in n.targets]
+    pairs += [(n.target, n.value) for n in own if isinstance(n, ast.AnnAssign)]
     bound = {t.id: v for t, v in pairs if isinstance(t, ast.Name) and v}
     popens = [t for t, v in bound.items() if bare(v).startswith("subprocess.Popen(")]
     pipes = {f"{name}.{pipe}" for name in popens for pipe in ("stdout", "stderr")}
     pipes |= {name for name, v in bound.items() if bare(v) in pipes}
-    calls = [n for n in nodes if isinstance(n, ast.Call)]
-    reads = [c for c in calls if ast.unparse(c.func).split(".")[-1] in READS]
-    reads += [n.iter for n in nodes if isinstance(n, ast.For | ast.comprehension)]
-    return {n.lineno for n in reads if pipes & set(map(ast.unparse, ast.walk(n)))}
+    calls = [n for n in own if isinstance(n, ast.Call)]
+    funcs = [c.func for c in calls]
+    parts = [f.value for f in funcs if isinstance(f, ast.Attribute) and f.attr in READS]
+    parts += [c.args[0] for c in calls if ast.unparse(c.func) == "next"]
+    parts += [n.iter for n in own if isinstance(n, ast.For | ast.comprehension)]
+    return {n.lineno for n in parts if bare(n) in pipes}
 
 
 def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:

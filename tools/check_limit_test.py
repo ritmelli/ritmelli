@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import check
 import pytest
 
-ENDED = ["terminate", 60.0, "kill", "wait"]
+ENDED = ["terminate", check.KILL_TIMEOUT, "kill", "wait"]
 
 
 def stalled(monkeypatch: pytest.MonkeyPatch, out: Iterable[object]) -> list[object]:
