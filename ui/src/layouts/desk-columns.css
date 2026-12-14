@@ -42,7 +42,7 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-:is(.desk > .side-panel, .desk .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+:is(.desk > .side-panel, .desk .top-right > .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
