@@ -56,16 +56,14 @@
 #hero .error { margin: -4px 0 14px; font-size: 15px; color: var(--signal); }
 #hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero .hero-text:has(> .error:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
-/* The bars of the waveform over the time, 40 px tall over a gap of 10, or 28 over 6 in the small hero, as the approved
-   prototype draws them. Beside the cover, the song with its error and its artist, the bars and the time make a column
-   as tall as the cover, or as themselves when they are taller, centered in it, and the bars take only the room left in
-   it: with less room they are lower, and with none they do not show, so the hero is no taller with them, and the keys
-   of the deck end where they ended. The room stays while the waveform is on its way, empty, so nothing moves when it
-   comes. The song, its error and its artist keep a block of their own, .hero-text, where their margins fold together
-   as they did before the column. */
+/* The bars of the waveform over the time, --tall high over a margin of --below and apart by their gap at least, as
+   the approved prototype draws them; piece.js draws as many as fit. They take only the room the cover leaves beside
+   the song, its error, its artist and the time, so the hero is no taller with them, and the room stays, empty, while
+   the waveform is on its way. The song, its error and its artist keep a block of their own, .hero-text, where their
+   margins fold together as before. */
 #hero .waves {
   --tall: 40px; --below: 10px;
-  display: flex; flex: 1 1 0; align-items: flex-end; justify-content: space-between; min-height: 0;
+  display: flex; flex: 1 1 0; align-items: flex-end; justify-content: space-between; gap: 2px; min-height: 0;
   max-height: calc(var(--tall) + var(--below));
 }
 #hero .waves > span {
