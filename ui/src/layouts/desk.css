@@ -209,6 +209,7 @@
   .desk #shelf .arrow.next { right: 9px; }
   .desk #shelf .arrow:disabled svg { opacity: .3; }
   .desk #shelf .arrow:active:not(:disabled) { transform: translateY(2px); border-image: var(--mold-object-pressed); }
+  .desk #shelf .arrow:active:not(:disabled)::after { content: ""; position: absolute; inset: -2px 0 0; }
   .desk #shelf .arrow:has(> canvas) {
     top: 94px; width: 42px; height: 54px; border-radius: 0; background: none; border-image: none;
   }
