@@ -18,6 +18,14 @@ TOP_NOTE = (
     "/* The top of v0.7.0. Each key is a plate of brushed aluminium screwed at its"
     " four corners, with its name in dark ink,"
 )
+PRESS_NOTE = (
+    "/* A pressed key sinks, under a finger from the touch, by the class that"
+    " pieces/press.js puts, since a phone gives"
+)
+PRESS_NOTE_END = (
+    "   :active late. A layer keeps its old top under the pointer, so a press on"
+    " its top edge still clicks it. */"
+)
 FONT = '@font-face {{ font-family: "Archivo"; src: url(fonts/Archivo-{}.woff2); }}'
 THUMB = "  #deck:not(.desk *) .bar { --thumb-width: 24px; }"
 OCCURRENCES = {
@@ -28,6 +36,8 @@ OCCURRENCES = {
             5: "   one line that imports this file. */",
             6: ":root {",
             8: BRUSHED,
+            25: PRESS_NOTE,
+            26: PRESS_NOTE_END,
         },
     },
     "#1411": {BASE: {5: ":root {", 24: BRUSHED, 33: BRUSHED}},
@@ -103,7 +113,7 @@ def test_the_same_block_in_the_same_at_rules_is_flagged_in_any_spacing(
     assert flagged(tmp_path, FORMS) == [(DECK, 3, message)]
 
 
-def test_one_copy_a_rule_per_engine_and_a_font_face_pass(tmp_path: Path) -> None:
+def test_a_rule_per_engine_and_a_font_face_pass(tmp_path: Path) -> None:
     assert flagged(tmp_path, TODAY) == []
 
 
