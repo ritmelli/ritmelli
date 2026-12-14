@@ -55,7 +55,7 @@
    over the open queue covers no key of the top, whose height layouts/desk.js measures into --window-top. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100dvh - var(--window-top) - var(--notice-room) - var(--queue-bottom));
+  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
