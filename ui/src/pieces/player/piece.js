@@ -7,8 +7,8 @@ import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { resumable } from "../shelf/resume.js";
-import { bpmText, tempoOf } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { tempoText } from "../tempo.js";
+import { splitTitle, splitTrack } from "../title.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -66,9 +66,7 @@ export function mount(root, tools) {
   function draw() {
     const { playback, library } = mirror.state;
     const track = playback?.track;
-    const record = track && library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
-    const named = track ? splitTitle(record ?? { ...track, album_title: null, album_artist: null }) : null;
-    const bpm = tempoOf(track);
+    const named = track ? splitTrack(track, library) : null;
     const problem = playback?.error ? said(playback.error) : "";
     const kept = track ? null : resumable(mirror.state);
     const held = document.activeElement;
@@ -78,7 +76,7 @@ export function mount(root, tools) {
     if (error.textContent !== problem) error.textContent = problem;
     error.hidden = !problem;
     loading.hidden = playback?.status !== "loading" || Boolean(problem);
-    tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
+    tempo.textContent = tempoText(track, t);
     onward.hidden = !kept;
     if (kept) {
       onward.value = kept.id;
@@ -96,9 +94,9 @@ export function mount(root, tools) {
     bar.max = String(length);
     bar.disabled = !length;
     buttons.draw();
-    if (held && root.contains(held) && (!held.checkVisibility() || held.matches(":disabled"))) {
+    if (held && root.contains(held) && (!held.getClientRects().length || held.matches(":disabled"))) {
       const near = [onward, part(".toggle"), part(".next"), title];
-      near.find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus({ preventScroll: true });
+      near.find((each) => each.getClientRects().length && !each.matches(":disabled"))?.focus({ preventScroll: true });
     }
     tick();
   }
