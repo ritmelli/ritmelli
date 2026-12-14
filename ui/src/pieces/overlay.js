@@ -1,7 +1,7 @@
 import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "stage", "search"]);
-export const MODAL = "dialog:modal, #offline:not([hidden])";
+const MODAL = "dialog:modal, #offline:not([hidden])";
 const COVERS = `${MODAL}, :popover-open`;
 const TAKERS = "dialog:modal, :popover-open";
 const TYPED = [
