@@ -22,6 +22,7 @@ import aiohttp
 from ritmelli.transports.screen import PAGE
 
 READY = 10.0
+START = 60.0
 EXPECT = 5.0
 DESK = 900
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
@@ -282,7 +283,7 @@ def printed(
     wanted = (line for line in lines if line.startswith(start))
     threading.Thread(target=lambda: found.put(next(wanted, b""))).start()
     try:
-        line = found.get(timeout=READY)
+        line = found.get(timeout=START)
     except queue.Empty:
         child.kill()
         line = None
@@ -317,7 +318,7 @@ async def shoot(argv: list[str], /) -> int:
     ):
         line = printed(mock, cast(IO[bytes], mock.stdout), b"")
         if line is None:
-            raise TimeoutError(f"the mock printed no ports in {READY} s")
+            raise TimeoutError(f"the mock printed no ports in {START} s")
         ports = json.loads(line)
         async with contextlib.AsyncExitStack() as stack:
             session = await stack.enter_async_context(aiohttp.ClientSession())
