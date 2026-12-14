@@ -1,5 +1,6 @@
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
+import { openModal } from "../overlay.js";
 
 /** @import { Commands } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -144,7 +145,7 @@ export function mount(root, { send, mirror, t }) {
 
   open.addEventListener("click", () => {
     status.textContent = "";
-    dialog.showModal();
+    openModal(dialog, open);
   });
   mic.addEventListener("change", () => choose({ mic: mic.value }));
   headphones.addEventListener("change", () => choose({ headphones: headphones.value }));
@@ -157,7 +158,7 @@ export function mount(root, { send, mirror, t }) {
     const { choice, text_version: version } = mirror.state.telemetry ?? {};
     const on = choice !== "on";
     if (on && Number(version) < TEXT_VERSION) {
-      /** @type {HTMLDialogElement} */ (document.querySelector("#usage")).showModal();
+      openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), toggle);
       return;
     }
     answered(await send("telemetry", { on }), "", "usage.save_failed");

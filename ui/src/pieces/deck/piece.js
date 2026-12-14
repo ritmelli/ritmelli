@@ -2,6 +2,7 @@ import { notice } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
+import { browserKeeps, covered } from "../overlay.js";
 import { paintSave, pressSave, saveButton, showsSave, videoOf, videoOn } from "../save/button.js";
 import { bpmText, speedText, tempoOf } from "../tempo.js";
 import { clock, position, since, speedAt } from "./air.js";
@@ -12,7 +13,6 @@ import { transport } from "./transport.js";
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
-const UNTYPED = ["range", "checkbox", "radio", "button", "submit"];
 const MARKUP = `<p class="status"></p>
 <h2 class="title"><span class="marquee"></span></h2>
 <p class="channel"><span></span></p>
@@ -35,15 +35,6 @@ const MARKUP = `<p class="status"></p>
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-
-/** @param {EventTarget | null} target */
-export function elsewhere(target) {
-  if (document.querySelector("dialog[open], :popover-open, .desk #search .found:not([hidden])")) return true;
-  if (!(target instanceof Element)) return false;
-  if (target.closest("textarea, select, [contenteditable='true']")) return true;
-  const field = target.closest("input");
-  return field !== null && !UNTYPED.includes(field.type);
-}
 
 /**
  * @param {Reply} reply
@@ -135,17 +126,17 @@ export function mount(root, { send, mirror, t }) {
   bar.setAttribute("aria-label", t("deck.position"));
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
   document.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || elsewhere(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || browserKeeps(event.target)) return;
     if (event.code === "Space") {
       event.preventDefault();
-      if (!event.repeat) buttons.toggle();
-    } else if (event.key === "Escape" && mirror.state.playback?.track && !document.querySelector("#offline:not([hidden])")) {
+      if (!event.repeat && !covered()) buttons.toggle();
+    } else if (event.key === "Escape" && mirror.state.playback?.track && !covered()) {
       event.preventDefault();
       send("stop", {}).then(told);
     }
   });
   document.addEventListener("keyup", (event) => {
-    if (event.code === "Space" && !elsewhere(event.target)) event.preventDefault();
+    if (event.code === "Space" && !browserKeeps(event.target)) event.preventDefault();
   });
   new MutationObserver(readSide).observe(document, { subtree: true, attributeFilter: ["data-left"] });
   readSide();

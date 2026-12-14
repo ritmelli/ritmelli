@@ -6,6 +6,8 @@
  * elsewhere or pressing Esc returns the cover to the shelf.
  */
 
+import { onEscape } from "../overlay.js";
+
 /** @import { LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
@@ -238,13 +240,11 @@ export function dragToDeck(root, records, { record: find, play, playNext, openMe
     else finish();
   });
 
-  document.addEventListener("keydown", (event) => {
-    if (!drag?.flying || event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+  onEscape("flight", () => Boolean(drag?.flying), () => {
+    if (!drag?.flying) return;
     swallow = drag.id;
     returnBack(drag, drag.flying);
-  }, true);
+  });
 
   records.addEventListener("contextmenu", (event) => {
     if (!twoDecks.matches || !(event.target instanceof Element) || !event.target.closest(".play")) return;

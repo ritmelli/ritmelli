@@ -138,7 +138,9 @@ class Controls(Protocol):
 
     def set_repeat(self, deck: int, on: bool) -> None: ...
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None: ...
+    def waveform(
+        self, stream: str, done: Done, kept: bool, lane: str | None
+    ) -> None: ...
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None: ...
 
@@ -504,7 +506,7 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
         else:
             emit(WaveformDrawn(effect, b64encode(columns).decode()))
 
-    _sound().sound.waveform(effect.stream, done, effect.kept)
+    _sound().sound.waveform(effect.stream, done, effect.kept, effect.lane)
 
 
 @runs(MuteVoice, rail="sound")

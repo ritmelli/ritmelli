@@ -3,6 +3,7 @@ import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
+import { MODAL, covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
@@ -32,8 +33,6 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 const TWO_DECK = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const SWALLOW_MS = 500;
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"];
-const MODAL = "dialog[open], #offline:not([hidden])";
-const ESCAPE_BLOCKED = `${MODAL}, :popover-open`;
 const OUTSIDE_SKIP = "#notice, :popover-open, .desk > .side-panel";
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
@@ -375,24 +374,15 @@ export function mount(root, { send, mirror, t }) {
   TWO_DECK.addEventListener("change", watchTouch);
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (root.inert || document.querySelector(ESCAPE_BLOCKED)) {
-      event.preventDefault();
-      return;
-    }
-    close();
+    if (covered()) event.preventDefault();
+    else close();
   });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !looked || root.inert || document.querySelector(ESCAPE_BLOCKED)) return;
-    event.stopPropagation();
+  onEscape("search", () => Boolean(looked), () => {
     const inside = root.contains(document.activeElement);
-    if (staged()) {
-      event.preventDefault();
-      hide();
-    } else {
-      close();
-    }
+    if (staged()) hide();
+    else close();
     if (inside) input.focus();
-  }, true);
+  });
   back.addEventListener("click", close);
   toShelf.addEventListener("click", () => {
     hide();

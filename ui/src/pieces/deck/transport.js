@@ -35,7 +35,8 @@ export function transport(root, { send, mirror, t }) {
     const status = deck?.status ?? "idle";
     const quick = Boolean(deck?.on_top.length);
     root.toggleAttribute("data-pausing", quick || status === "playing" || status === "loading");
-    toggler.title = t("deck.with_space", { action: t(quick ? "deck.pause" : ACTIONS[status]) });
+    const action = t(quick ? "deck.pause" : ACTIONS[status]);
+    toggler.title = root.closest(".desk") ? t("deck.with_space", { action }) : action;
     next.disabled = !mirror.state.queue?.items.length;
     const empty = !deck?.track && !mirror.state.queue?.history.length;
     previous.disabled = empty;
