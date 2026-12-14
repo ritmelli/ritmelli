@@ -1,12 +1,13 @@
 import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
-import { cover, whole } from "../cover.js";
+import { picture } from "../cover.js";
 import { clock, crossedNow, outgoingTrack } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
+import { seen } from "../seen.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText, speedText, tempoText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
@@ -67,25 +68,21 @@ export function mount(root, tools) {
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   const going = outgoingTrack(mirror);
-  /** @type {WeakMap<HTMLElement, string>} */
-  const drawn = new WeakMap();
-  let room = 0;
 
   /** @param {PlaybackTrack | null | undefined} track */
   const named = (track) => (track ? splitTrack(track, mirror.state.library) : null);
 
   /**
+   * Draws the cover of track in box, or an empty one with no track.
    * @param {HTMLElement} box
    * @param {PlaybackTrack | null | undefined} track
    */
-  function picture(box, track) {
-    const pictured = JSON.stringify([track?.ref, track?.thumb, track?.title]);
-    if (drawn.get(box) === pictured) return;
-    drawn.set(box, pictured);
-    const empty = Object.assign(document.createElement("span"), { className: "cover" });
-    box.replaceChildren(track ? cover(track, false) : empty);
-    const img = box.querySelector("img");
-    if (img) whole(img);
+  function coverIn(box, track) {
+    if (track) picture(box, track, false);
+    else if (box.dataset.drawn !== "") {
+      box.dataset.drawn = "";
+      box.replaceChildren(Object.assign(document.createElement("span"), { className: "cover" }));
+    }
   }
 
   /**
@@ -94,21 +91,21 @@ export function mount(root, tools) {
    */
   function show(side, track) {
     const name = named(track);
-    picture(part(`.covers .${side}`), track);
+    coverIn(part(`.covers .${side}`), track);
     part(`.names .${side} .title`).textContent = name?.song.split(" (")[0] ?? "";
     part(`.names .${side} .artist`).textContent = name?.artist ?? "";
   }
 
   /**
    * Lays the crossing over the room the parts it hides keep, from its top to the transport: as tall as they are, or as
-   * its own parts when they need more, and with no room of its own in the column. It first takes at least the height
-   * of its own parts as that room, so it squeezes none of them while their room is measured. A pane that shows
-   * measures it again before the frame lays it out, so the player that comes back during a crossing that started out
-   * of sight lays it out with its room from its first frame.
+   * its own parts when they need more, and with no room of its own in the column. It first takes its own height as
+   * that room, so it squeezes none of them while their room is measured. A pane that shows measures it again before
+   * the frame lays it out, so the player that comes back during a crossing that started out of sight lays it out with
+   * its room from its first frame.
    */
   function fit() {
     if (!root.hasAttribute("data-crossing")) return;
-    room = Math.max(room, over.offsetHeight);
+    let room = over.offsetHeight;
     over.style.setProperty("--room", `${room}px`);
     room += keys.offsetTop - over.offsetTop - over.offsetHeight;
     over.style.setProperty("--room", `${room}px`);
@@ -153,14 +150,14 @@ export function mount(root, tools) {
       onward.value = kept.id;
       from.textContent = t("player.continue", { time: clock(kept.last_position), title: splitTitle(kept).song });
     }
-    picture(art, track);
+    coverIn(art, track);
     const length = track?.duration ?? 0;
     bar.max = String(length);
     bar.disabled = !length;
     buttons.draw();
-    if (held && root.contains(held) && (!held.getClientRects().length || held.matches(":disabled"))) {
+    if (held && root.contains(held) && (!seen(held) || held.matches(":disabled"))) {
       const near = [onward, part(".toggle"), part(".next"), title];
-      near.find((each) => each.getClientRects().length && !each.matches(":disabled"))?.focus({ preventScroll: true });
+      near.find((each) => seen(each) && !each.matches(":disabled"))?.focus({ preventScroll: true });
     }
     tick();
     fit();

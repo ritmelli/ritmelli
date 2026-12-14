@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { deckSecond, untilCross } from "../deck/air.js";
+import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 
@@ -406,8 +407,7 @@ export function mount(root, tools) {
 
   /**
    * A frame of the visor, none while the page is hidden. A visor out of sight, as while the hero shows no live
-   * transition, asks for no frame, and the observer of its size wakes it when it shows again. A browser with no
-   * checkVisibility, as Safari before 17.4 on an older iPhone, tells it by the boxes of the visor and its visibility.
+   * transition, asks for no frame, and the observer of its size wakes it when it shows again.
    */
   function tick() {
     drawing = 0;
@@ -416,9 +416,7 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    const seen = root.checkVisibility?.({ visibilityProperty: true }) ??
-      (root.getClientRects().length > 0 && getComputedStyle(root).visibility === "visible");
-    if (!seen) return;
+    if (!seen(root)) return;
     render();
     if (running) drawing = requestAnimationFrame(tick);
   }

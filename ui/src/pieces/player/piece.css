@@ -103,7 +103,8 @@
 #player .covers { flex: 1 1 0; max-height: 150px; }
 #player .covers > div { display: flex; align-items: flex-end; container-type: size; }
 /* The two covers of the crossing take no name for the morph of a phone pane: a browser aborts the morph when two
-   elements share a name, so hero-cover stays on the cover of the player alone, unseen under them. */
+   elements laid out at once share a name, as the three covers of the player would while the tracks cross, so
+   hero-cover stays on the cover of the player alone, unseen under them. */
 #player .covers .cover {
   border-radius: 17px; box-shadow: 0 9px 22px #0106174D, 0 0 0 .6px #FFFFFF33; view-transition-name: none;
 }
