@@ -25,11 +25,3 @@ pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocand
 ["phone.back_notice"]
 en = "Your voice is back in the game."
 pt = "A sua voz voltou ao jogo."
-
-["top.muted"]
-en = "Voice muted"
-pt = "Voz silenciada"
-
-["top.muted_click"]
-en = "Voice muted: click to unmute"
-pt = "Voz silenciada: clique para reativar"
