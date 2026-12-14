@@ -77,8 +77,10 @@ def killed(child: subprocess.Popen[bytes]) -> None:
         child.wait()
 
 
-def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
-    child = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=stderr)
+def ran(root: Path, command: list[str]) -> CompletedProcess[bytes]:
+    child = subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
     try:
         out = child.communicate(timeout=STEP_TIMEOUT)[0]
     except subprocess.TimeoutExpired:
@@ -118,7 +120,7 @@ def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
 
 def report(root: Path, step: str, flags: str) -> Any:
     command = [*shlex.split(step), *flags.split()]
-    done = ran(root, command, subprocess.DEVNULL)
+    done = ran(root, command)
     return json.loads(done.stdout) if done.returncode == FLAGGED else None
 
 
@@ -231,7 +233,7 @@ def verify(root: Path, base: str, head: str, branch: str) -> int:
     if not git(root, "ls-tree", "--name-only", fork, "--", "tools/check.py"):
         print(BEFORE)
         return 0
-    shown = ran(root, ["git", "show", f"{head}:{kept(branch)}"], subprocess.DEVNULL)
+    shown = ran(root, ["git", "show", f"{head}:{kept(branch)}"])
     if shown.returncode:
         print(MISSING.format(kept(branch)))
         return 1
