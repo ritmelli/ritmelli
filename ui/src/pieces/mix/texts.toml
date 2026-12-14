@@ -65,7 +65,3 @@ pt = "A fila está vazia: nada mais toca depois do disco no ar."
 ["mix.effect_label"]
 en = "Voice effect: "
 pt = "Efeito de voz: "
-
-["mix.effect_title"]
-en = "Voice effects: {name}{delay} (press 0 to switch back to No effect)"
-pt = "Efeitos de voz: {name}{delay} (a tecla 0 volta para Sem efeito)"
