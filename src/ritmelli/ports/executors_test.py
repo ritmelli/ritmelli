@@ -53,6 +53,7 @@ FEATURE_OF = {
     window.WindowRaised: None,
     window.WindowMissing: None,
     window.WindowResized: "window",
+    window.WindowShown: "window",
 }
 
 
