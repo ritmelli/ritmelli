@@ -87,3 +87,15 @@ file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
 why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+
+[[mutant]]
+file = "tools/check.py"
+function = "<module>"
+change = "'^ *(?:- )?run: (uv .+)$' -> '^ *(?:- )?run: (uv .+)'"
+why = "The .+ before it is greedy and its dot stops only at a line end, so it always ends where the $ of a MULTILINE pattern matches: STEP finds the same steps with or without it."
+
+[[mutant]]
+file = "src/ritmelli/sources/youtube/ids.py"
+function = "<module>"
+change = "'^[A-Za-z0-9_-]{11}$' -> '[A-Za-z0-9_-]{11}$'"
+why = "Every use of VIDEO_ID is a match, which only tries the start of the text, so the ^ adds nothing."
