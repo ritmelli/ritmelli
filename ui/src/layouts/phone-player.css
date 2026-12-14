@@ -7,5 +7,10 @@
 #pane-player > #player { display: contents; }
 #pane-player > #mix { width: 100%; margin-bottom: 12px; }
 /* The player pane. The next line is as wide as the receiver under it, with its text where the names of the sliders
-   start. */
+   start. It keeps its room while it has nothing to tell, so the transport and the receiver stay where they are when
+   it comes and goes. */
 #next_line { width: 100%; max-width: 358px; margin-inline: auto; padding-inline: 20px; }
+#pane-player > #next_line[hidden] { display: block !important; visibility: hidden; }
+/* The visor of the transition, under the two covers the player shows while two tracks cross, as tall as in the
+   approved prototype; the covers give up their height before it. */
+#player #visor { flex: none; height: 84px; margin-top: 20px; }

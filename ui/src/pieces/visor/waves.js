@@ -1,7 +1,8 @@
 /**
  * The waveforms of the page, kept by ref. A newer waveform request drops the one still waiting, so the page sends one at
  * a time, and it never sends a second request for a waveform still on the way. A waveform kept for one of the refs a
- * piece names serves the deck when that track goes on air.
+ * piece names serves the deck when that track goes on air. Each request names the layout of the page, phone or desk,
+ * so the app answers the phone and the pc on lanes of their own.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -9,6 +10,8 @@
  *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
  *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
  *   to five times in a row, and then no more while it stays on the deck.
+ * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
+ *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null.
  * - onWave(fn): fn runs after each waveform kept.
  */
@@ -63,13 +66,14 @@ export function onWave(fn) {
 
 /**
  * The waveform of ref, or null when it was refused or had no reply. It is kept while ref is on the deck or named.
- * @param {Tools["send"]} send
+ * @param {Tools} tools
  * @param {string} ref
  */
-function waveform(send, ref) {
+function waveform({ send, mirror }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  const reply = asking.then(() => send("waveform", { ref }));
+  const layout = mirror.role === "phone" ? "phone" : "desk";
+  const reply = asking.then(() => send("waveform", { ref, layout }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);
@@ -90,7 +94,7 @@ function waveform(send, ref) {
  * @param {string} ref
  */
 function follow(tools, ref) {
-  waveform(tools.send, ref).then((wave) => {
+  waveform(tools, ref).then((wave) => {
     if (ref !== onDeck || ref.startsWith("shelf:")) return;
     if (wave) retries = 0;
     else if (++retries > RETRIES) return;
@@ -115,6 +119,11 @@ export function ask(tools, ...refs) {
   }
   const before = named;
   named = new Set(refs.filter(Boolean));
-  for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools.send, each);
+  for (const each of named) if (!before.has(each) && !waves.has(each)) waveform(tools, each);
   for (const each of waves.keys()) if (each !== onDeck && !named.has(each)) waves.delete(each);
+}
+
+export function hush() {
+  clearTimeout(again);
+  [onDeck, named] = ["", new Set()];
 }

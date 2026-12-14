@@ -15,6 +15,7 @@ import { mount as queue } from "../pieces/queue/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
+import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -22,7 +23,7 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 const PANES = {
   player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
 };
-const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
+const PLACES = [...Object.values(PANES).flat(), "bar", "offline", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 
@@ -42,7 +43,8 @@ await new Promise((done) => {
  * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
  * pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens Effects before the
  * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of
- * the player opens Queue, which shows what it tells.
+ * the player opens Queue, which shows what it tells. The visor of the transition sits in the player, under the two
+ * covers it shows while two tracks cross.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -87,6 +89,8 @@ export function mount(root, tools) {
   encase(places.queue, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
+  /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);
+  visor(places.visor, tools);
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");

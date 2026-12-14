@@ -8,3 +8,6 @@
 #visor .left { left: auto; right: 0; padding: 1px 3px 0 4px; color: var(--cream); }
 #visor .badge { top: auto; bottom: 0; color: #7FE3F5; }
 #visor .badge.fade { color: var(--cream); }
+/* On the phone the visor is the bare waveform of the approved prototype: the pill of the player over it says the kind
+   of the transition, and the player shows no time while two tracks cross. */
+[data-role="phone"] #visor > span { display: none; }

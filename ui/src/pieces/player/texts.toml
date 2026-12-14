@@ -1,3 +1,11 @@
 ["player.bpm"]
 en = "{bpm} BPM"
 pt = "{bpm} BPM"
+
+["player.crossing_sync"]
+en = "<b>SYNC</b> · Crossing now"
+pt = "<b>SYNC</b> · Cruzando agora"
+
+["player.crossing_fade"]
+en = "<b>FADE</b> · Crossing now"
+pt = "<b>FADE</b> · Cruzando agora"
