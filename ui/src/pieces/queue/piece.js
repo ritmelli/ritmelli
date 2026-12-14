@@ -232,8 +232,8 @@ export function mount(root, { send, mirror, t }) {
       const [before, after] = [all[all.indexOf(li) - 1], all[all.indexOf(li) + 1]];
       const [top, delta] = [li.offsetTop, moving.clientY - start];
       const middle = (/** @type {HTMLElement} */ each) => each.offsetTop + each.offsetHeight / 2;
-      if (before && top + delta < middle(before)) before.before(li);
-      else if (after && top + li.offsetHeight + delta > middle(after)) after.after(li);
+      if (before && top + delta < middle(before)) li.after(before);
+      else if (after && top + li.offsetHeight + delta > middle(after)) li.before(after);
       const lastChosen = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
       lastChosen.after(similarHead);
       showSimilarHead();
