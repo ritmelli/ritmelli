@@ -9,7 +9,9 @@
  * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
  * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least on
  * the pc and from nothing on the phone; a plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one
- * going out is the cover of the `outgoing` track of deck/air.js, the track the phone player shows going out.
+ * going out is the cover of the track on air in the last state before a new plan of the transition, kept at each
+ * state, as two states can come in one frame; with none seen, as when the page opens during the overlap, it is the
+ * cover of the last track of the history.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
  * section says the state in data-state, cover or graphite, and data-crossing, and each cover layer in data-light. It
  * draws at most once a frame, and never while the page is hidden.

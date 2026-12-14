@@ -18,8 +18,6 @@ const HALVINGS = 40;
 const SHORTEST_S = 1e-3;
 /** The frames of the sound in a second. */
 const RATE = 48000;
-/** @type {{plan: string, seen: PlaybackTrack | null, gone: PlaybackTrack | null} | null} */
-let kept = null;
 
 /**
  * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that

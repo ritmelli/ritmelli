@@ -2,7 +2,7 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { cover, whole } from "../cover.js";
-import { clock, crossing, outgoing } from "../deck/air.js";
+import { clock, crossedNow, outgoingTrack } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
@@ -39,8 +39,8 @@ document.head.append(sheet);
  * room of the cover, the song and the artist, which keep it unseen, it shows both covers side by side, the one going out
  * smaller and dimmed, each over its song cut before " (" and its artist, so the transport stays where it is when they
  * start and stop crossing. Only where that room is short, as on a phone turned sideways, names that need more lines
- * than it keeps grow it and move the transport down by what they lack. The one going out is the `outgoing` track of
- * deck/air.js, as on the ambient. While they cross, each meter asks whether they still do.
+ * than it keeps grow it and move the transport down by what they lack. The one going out is the track that
+ * `outgoingTrack` of deck/air.js follows, as on the ambient. While they cross, each meter asks whether they still do.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -66,6 +66,7 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, tools, () => 1);
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
+  const going = outgoingTrack(mirror);
   /** @type {WeakMap<HTMLElement, string>} */
   const drawn = new WeakMap();
   let room = 0;
@@ -124,16 +125,16 @@ export function mount(root, tools) {
   }
 
   function draw() {
-    const { playback, library } = mirror.state;
+    const { playback, library, transition } = mirror.state;
     const track = playback?.track;
-    const going = outgoing(mirror);
-    const done = crossing(mirror)?.plan;
+    const out = going();
+    const done = crossedNow(mirror) !== null ? transition?.done : null;
     root.toggleAttribute("data-crossing", Boolean(done));
     if (done) {
       const [matched, speed] = [done.grid_out?.bpm, speedText(done.speed - 1)];
       const pace = matched ? ` · ${t("player.bpm", { bpm: bpmText(matched) })}${speed && ` (${speed})`}` : "";
       status.replaceChildren(...bolded(t(done.beat ? "player.crossing_sync" : "player.crossing_fade")), pace);
-      show("a", going);
+      show("a", out);
       show("b", track);
     }
     const name = named(track);
@@ -173,7 +174,7 @@ export function mount(root, tools) {
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   mirror.hear(() => {
-    if (root.hasAttribute("data-crossing") && !crossing(mirror)) draw();
+    if (root.hasAttribute("data-crossing") && crossedNow(mirror) === null) draw();
     else tick();
   });
   const watch = new ResizeObserver(fit);
