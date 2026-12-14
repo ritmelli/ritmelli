@@ -1,11 +1,10 @@
 /* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel or the phone,
-   each group is a column of names, the lit one with its latency; with the room of the compact window, 20 px in from
-   its sides as the pane of the prototype, a group is three columns, its title on its left and Blown speaker by its
-   short name, and the latency ends the line of what the lit effect does. The desk shows Natural without its icon, as
-   the prototype does; the voice changer pedal keeps its own row under them. In the side panel of the wide window the
-   effects rest as a heading, Natural and the three most used by their short names in a row, and All under them,
-   which brings in the list with Back by its title and the voice changer pedal at the foot of the panel, while the
-   other pieces of the panel step aside. */
+   each group is a column of names, the lit one with its latency; with the room of the glass of the compact tab Mix &
+   voice, a group is three columns, its title on its left and Blown speaker by its short name, and the latency ends the
+   line of what the lit effect does. The desk shows Natural without its icon, as the prototype does; the voice changer
+   pedal keeps its own row under them. In the side panel of the wide window the effects rest as a heading, Natural and
+   the three most used by their short names in a row, and All under them, which brings in the list with Back by its
+   title and the voice changer pedal at the foot of the panel, while the other pieces of the panel step aside. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
@@ -67,7 +66,6 @@
 @keyframes effects-back { from { opacity: 0; translate: -28% 0; } }
 @container (min-width: 520px) {
   #effects :is(.rest, .back) { display: none; }
-  #effects :is(.head, .groups, .about, .pedal) { margin-inline: 20px; }
   #effects .groups { display: grid; grid-template-columns: 112px 1fr; row-gap: 3px; }
   #effects .groups > h3 { display: flex; align-items: center; height: 33px; margin: 0; font-weight: 400; }
   #effects .group { grid-template-columns: 1.12fr .93fr .95fr; row-gap: 3px; }

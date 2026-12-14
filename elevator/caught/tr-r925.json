@@ -1,0 +1,11 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/kernel/keeper.py", "rule": "uv run ruff format --check", "time": "2026-12-14T17:19:53+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/kernel/route_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/kernel/route_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/kernel/route_test.py", "rule": "reportArgumentType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/run_sound_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/run_sound_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "18b60c3f322ce6be60069c1c3ee3830071aa5a35c1c92ed2c597b49c63f34349"
+}

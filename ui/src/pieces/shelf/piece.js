@@ -8,7 +8,7 @@ import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
-import { dragToDeck } from "./drag.js";
+import { dragToDock } from "./drag.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -385,11 +385,9 @@ export function mount(root, { send, mirror, t }) {
     more.setAttribute("aria-expanded", "true");
   }
 
-  const syncDrag = dragToDeck(root, records, {
+  const syncDrag = dragToDock(root, records, {
     record: (id) => shelf.find((each) => each.id === id),
-    play: (each) => ask("play", { id: each.id }),
-    playNext: (each) => enqueue(each, true),
-    mirror,
+    enqueue: (each) => enqueue(each, false),
     t,
   });
   /** A long press on a record, or a right click, opens its menu once let go, so the release lands on no open menu. */

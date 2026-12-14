@@ -2,6 +2,9 @@
 /** @typedef {Readonly<Record<string, string | number>>} Params */
 
 const LANGS = ["en", "pt"];
+const recorded = Reflect.get(globalThis, Symbol.for("ritmelli.missingTexts"));
+/** @type {Set<string> | null} */
+const missing = recorded instanceof Set ? recorded : null;
 
 const lang = navigator.languages
   .map((code) => code.slice(0, 2).toLowerCase())
@@ -24,7 +27,9 @@ function fill(text, params) {
  * @param {Params} [params]
  */
 export function t(key, params = {}) {
-  return fill(Object.hasOwn(texts, key) ? texts[key] : key, params);
+  if (Object.hasOwn(texts, key)) return fill(texts[key], params);
+  missing?.add(key);
+  return fill(key, params);
 }
 
 /**

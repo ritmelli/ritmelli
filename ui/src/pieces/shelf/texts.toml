@@ -42,9 +42,6 @@ pt = "Mais opções: {title}"
 en = "Resume from {time}"
 pt = "Continuar de {time}"
 
-["shelf.play_now"]
-en = "Play now"
-pt = "Tocar agora"
 
 ["shelf.play_next"]
 en = "Play next"
