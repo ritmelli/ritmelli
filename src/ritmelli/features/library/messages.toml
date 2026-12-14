@@ -14,6 +14,10 @@ pt = "Este disco não está mais na prateleira."
 en = "The shelf can't change: its file didn't open, and Ritmelli keeps it as it was."
 pt = "A prateleira não pode mudar: o arquivo dela não abriu, e o Ritmelli o mantém como estava."
 
+["library.bad_icon"]
+en = "That icon name can't be used: it takes up to 24 lower-case letters and hyphens, starting with a letter."
+pt = "Esse nome de ícone não serve: ele leva até 24 letras minúsculas e hífens, começando por uma letra."
+
 ["save.not_found"]
 en = "YouTube found no video for that text."
 pt = "O YouTube não achou nenhum vídeo com esse texto."

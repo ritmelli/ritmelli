@@ -23,6 +23,14 @@ def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:
     )
 
 
+def test_a_download_that_ended_says_youtube_is_up_again() -> None:
+    start = State().put(LibraryState(youtube_down=True))
+    assert downloaded(start, TWO) == Outcome(
+        State().put(LibraryState(shelf=(RECORD,))),
+        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+    )
+
+
 def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -> None:
     vid, live = "youtube:bbbbbbbbbbb", "youtube:https://youtube.com/live/bbbbbbbbbbb"
     hit = Hit(vid, "Two", 180.0, "Channel", "thumb")

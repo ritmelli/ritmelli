@@ -1,0 +1,52 @@
+/* The screen of a phone not yet paired paints its own night aura, opaque, over the light of the page behind it. Its
+   padding keeps clear of the notch and the round corners of a phone that lays the page under them. */
+#pairing .screen {
+  min-height: 100dvh;
+  padding: calc(48px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+    calc(26px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  color: rgb(217 234 255 / 80%); font-size: 13px;
+  background:
+    radial-gradient(ellipse 78% 42% at 43% 14%, #08437A8C, transparent 90%),
+    radial-gradient(ellipse 80% 50% at 95% 39%, #24215948, transparent),
+    linear-gradient(155deg, #04142B, #020B1C 70%, #081832);
+}
+#pairing .app-icon { width: 72px; height: 72px; margin-bottom: 8px; border-radius: 19px; box-shadow: 0 10px 27px #00051A52; }
+#pairing .wordmark { font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
+#pairing .capsule {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 10px 14px; font-size: 12.5px;
+}
+#pairing .dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 8px rgb(74 222 128 / 75%);
+}
+#pairing .away .dot { background: rgb(235 242 255 / 35%); box-shadow: none; }
+#pairing .screen h1 { margin-top: 32px; font-size: 24px; font-weight: 600; letter-spacing: -.032em; color: var(--text); }
+#pairing .how { max-width: 286px; margin-top: 7px; font-size: 15px; line-height: 1.35; text-wrap: balance; }
+
+/* Six boxes, three and three, that shrink together on a narrow phone. */
+#pairing .boxes { position: relative; display: flex; gap: 7px; width: 100%; max-width: 324px; margin: 22px 0 12px; }
+#pairing .box {
+  flex: 0 1 46px; aspect-ratio: 46 / 53; display: flex; align-items: center; justify-content: center;
+  border-radius: 14px; font-size: 26px; font-weight: 500; color: var(--text);
+  background: linear-gradient(155deg, #D6EFFF1C, #DCEAFF0A);
+  box-shadow: inset 0 1px 1px #FFFFFF47, inset 0 -1px 1px #EEF8FF29, inset 0 0 12px #D1ECFF0E, 0 3px 8px #0002;
+}
+#pairing .box:nth-of-type(3) { margin-right: 13px; }
+#pairing .box.focus { box-shadow: inset 0 0 0 1.5px #C4E7FF, inset 0 0 14px #A1D6FF36; }
+#pairing .box.focus::after { content: ""; width: 2px; height: 24px; border-radius: 2px; background: #9EDAFF; }
+/* The field lies over the boxes and shows nothing of its own. At 16px a phone does not zoom in when it takes the
+   focus. */
+#pairing .boxes input { all: unset; position: absolute; inset: 0; font-size: 16px; color: transparent; caret-color: transparent; }
+#pairing .boxes input::selection { background: none; }
+
+#pairing .screen .message { max-width: 324px; }
+#pairing .screen .message.error { color: var(--ruby); }
+#pairing .screen details { max-width: 324px; margin-top: 10px; }
+#pairing .screen summary {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 14px; color: #C5E4FF; cursor: pointer;
+}
+#pairing .screen summary::-webkit-details-marker { display: none; }
+#pairing .screen summary::before {
+  content: "?" / ""; width: 14px; line-height: 14px; font-size: 11px; font-weight: 600; border: 1px solid; border-radius: 50%;
+}

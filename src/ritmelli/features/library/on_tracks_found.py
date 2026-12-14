@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ritmelli.features.library.ops.download import download
+from ritmelli.features.library.state import LibraryState
 from ritmelli.kernel import Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, TracksFound
 
@@ -12,6 +13,7 @@ class Found(Result):
 
 @on(TracksFound)
 def tracks_found(state: State, event: TracksFound, /) -> Outcome[Found]:
+    state = state.put(replace(state[LibraryState], youtube_down=False))
     if event.of.tag != "save":
         return Outcome(state, result=Found(event.hits))
     if not event.hits:

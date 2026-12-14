@@ -19,7 +19,7 @@
 #confirm button { padding: .5rem 1rem; }
 #confirm .yes { color: #fff; background: #97301F; }
 @media (hover: hover) { #confirm .yes:hover { background: #A93A27; } }
-/* The app is off: the card of v0.7.0 over the whole page, as the offline piece shows it once the connection drops.
+/* The app is off: the card of v0.7.0 over the whole page, shown while the app shuts down and still answers the page.
    It is a popover: fixed over the whole window in the top layer, out of the flow, so it never makes the page taller
    than the screen. */
 #shutdown .closing {
