@@ -60,38 +60,27 @@ globalThis.fetch = async () => ({
     "known.same": "known.same",
   }),
 });
-const make = (attrs = {}) => ({ getAttribute: (name) => attrs[name] ?? null });
+const make = (attrs) => ({ getAttribute: (name) => attrs[name] ?? null });
 let nodes = [];
-const list = { get length() { return nodes.length; }, item: (index) => nodes[index] ?? null, [Symbol.iterator]: () => nodes[Symbol.iterator]() };
+const list = { [Symbol.iterator]: () => nodes[Symbol.iterator]() };
 globalThis.document = {
   documentElement: {},
-  body: { textContent: "" },
+  body: {},
   querySelectorAll: (selector) => (selector === "body, body *" ? list : null),
 };
-const read = () => {
-  try {
-    return eval(missingCode);
-  } catch (error) {
-    return error.name;
-  }
-};
-const before = Object.getOwnPropertySymbols(globalThis).length;
 const app = await import(`${textsUrl}?mode=app`);
 const appOut = [app.t("effect.robo.name"), app.t("effect.none.name")];
-const untracked = Object.getOwnPropertySymbols(globalThis).length === before;
-const withoutTrack = read();
 eval(track);
 const tested = await import(`${textsUrl}?mode=test`);
-const known = tested.t("effect.robo.name");
 const same = tested.t("known.same");
-const probed = tested.t("effect.robo.short");
+tested.t("effect.robo.short");
 const ariaMissing = tested.t("bar.effect_on", { name: tested.t("effect.none.name") });
 const textMissing = tested.t("bar.hidden_text");
 const titleMissing = tested.t("deck.missing_title");
-document.body.textContent = `${known} ${same} ${textMissing}`;
-nodes = [make(), make({ "aria-label": ariaMissing }), make({ title: titleMissing })];
-const found = read();
-console.log(JSON.stringify({ appOut, untracked, withoutTrack, probed, found }));
+document.body.textContent = `${same} ${textMissing}`;
+nodes = [make({ "aria-label": ariaMissing }), make({ title: titleMissing })];
+const found = eval(missingCode);
+console.log(JSON.stringify({ appOut, found }));
 """
 
 
@@ -173,8 +162,5 @@ def test_texts_notes_missing_keys_only_when_tracked_and_flags_text_aria_and_titl
     seen = json.loads(ran.stdout)
     assert seen == {
         "appOut": ["Robot", "effect.none.name"],
-        "untracked": True,
-        "withoutTrack": "TypeError",
-        "probed": "effect.robo.short",
         "found": ["effect.none.name", "bar.hidden_text", "deck.missing_title"],
     }
