@@ -290,7 +290,7 @@ export function mount(root, tools) {
     else if (at < page + columns * 0.05 || at > page + columns * 0.9) page = at - Math.floor(columns * 0.15);
     const edge = page * STEP_S;
     const ends = plan ? untilCross(plan) + plan.fade_out : 0;
-    const turned = plan ? part((edge - ends) / TURN_S) : 0;
+    const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
     const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
@@ -370,9 +370,7 @@ export function mount(root, tools) {
       const back = (/** @type {number} */ second) => behind(plan, second - plan.start);
       beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), leaving[2]);
       beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
-    } else if (!plan) {
-      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
-    }
+    } else if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
     const needle = (at - page) * COLUMN_PX + BAR_PX / 2;
