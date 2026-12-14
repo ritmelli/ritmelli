@@ -277,15 +277,16 @@ def browser(profile: str, /) -> list[str]:
 
 def printed(
     child: "subprocess.Popen[bytes]", lines: IO[bytes], start: bytes, /
-) -> bytes:
+) -> bytes | None:
     found: queue.Queue[bytes] = queue.Queue()
     wanted = (line for line in lines if line.startswith(start))
     threading.Thread(target=lambda: found.put(next(wanted, b""))).start()
     try:
-        return found.get(timeout=READY)
+        line = found.get(timeout=READY)
     except queue.Empty:
         child.kill()
-        return b""
+        line = None
+    return line
 
 
 @contextlib.contextmanager
@@ -296,7 +297,7 @@ def opened() -> Generator[str]:
     ):
         try:
             lines = cast(IO[bytes], edge.stderr)
-            found = printed(edge, lines, LISTENING)
+            found = printed(edge, lines, LISTENING) or b""
             if found:
                 threading.Thread(target=lines.read).start()
             yield found.removeprefix(LISTENING).strip().decode()
@@ -314,7 +315,10 @@ async def shoot(argv: list[str], /) -> int:
         subprocess.Popen([*MOCK, given["--seed"]], stdin=PIPE, stdout=PIPE) as mock,
         contextlib.nullcontext(given["--browser"]) if shared else opened() as address,
     ):
-        ports = json.loads(printed(mock, cast(IO[bytes], mock.stdout), b""))
+        line = printed(mock, cast(IO[bytes], mock.stdout), b"")
+        if line is None:
+            raise TimeoutError(f"the mock printed no ports in {READY} s")
+        ports = json.loads(line)
         async with contextlib.AsyncExitStack() as stack:
             session = await stack.enter_async_context(aiohttp.ClientSession())
             try:

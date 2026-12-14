@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from operator import itemgetter
 from pathlib import Path
 from subprocess import CompletedProcess
-from typing import IO, Any
+from typing import IO, Any, cast
 
 if sys.platform == "win32":
     import msvcrt
@@ -69,8 +69,12 @@ def killed(child: subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":
         tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
         subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
-    child.kill()
-    child.wait()
+    child.terminate()
+    try:
+        child.wait(KILL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
 
 
 def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
@@ -83,25 +87,33 @@ def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
     return CompletedProcess(command, child.returncode, out)
 
 
-def relayed(out: IO[bytes], lines: list[bytes]) -> None:
-    for line in out:
-        sys.stdout.buffer.write(line)
-        sys.stdout.buffer.flush()
-        lines.append(line)
+def relayed(
+    step: subprocess.Popen[bytes], lines: list[bytes], failed: list[Exception]
+) -> None:
+    try:
+        for line in cast(IO[bytes], step.stdout):
+            sys.stdout.buffer.write(line)
+            sys.stdout.buffer.flush()
+            lines.append(line)
+    except Exception as error:
+        failed.append(error)
+    else:
+        step.wait()
 
 
 def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
     lines: list[bytes] = []
+    failed: list[Exception] = []
     step = subprocess.Popen(
         command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
-    reader = threading.Thread(target=relayed, args=(step.stdout, lines), daemon=True)
-    reader.start()
-    reader.join(STEP_TIMEOUT)
-    if reader.is_alive():
+    relay = threading.Thread(target=relayed, args=(step, lines, failed), daemon=True)
+    relay.start()
+    relay.join(STEP_TIMEOUT)
+    if step.returncode is None:
         killed(step)
-        raise subprocess.TimeoutExpired(command, STEP_TIMEOUT)
-    return CompletedProcess(command, step.wait(), b"".join(lines))
+        raise failed[0] if failed else subprocess.TimeoutExpired(command, STEP_TIMEOUT)
+    return CompletedProcess(command, step.returncode, b"".join(lines))
 
 
 def report(root: Path, step: str, flags: str) -> Any:

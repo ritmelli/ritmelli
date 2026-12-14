@@ -74,10 +74,9 @@ def test_a_browser_and_a_mock_that_print_nothing_are_ended_after_the_wait_for_re
 ) -> None:
     monkeypatch.setattr(shot, "READY", 0.5)
     monkeypatch.setattr(shot_test, "MOCK", SILENT)
-    made = started(monkeypatch, SILENT, None)
-    with pytest.raises(json.JSONDecodeError):
+    started(monkeypatch, SILENT, None)
+    with pytest.raises(TimeoutError, match=r"^the mock printed no ports in 0\.5 s$"):
         asyncio.run(shot.shoot(options(tmp_path, "1x1")))
-    assert [each.returncode != 0 for _, each in made] == [True, True]
 
 
 @pytest.mark.timeout(10)

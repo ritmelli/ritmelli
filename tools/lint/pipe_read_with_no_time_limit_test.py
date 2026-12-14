@@ -1,8 +1,6 @@
-import ast
-from pathlib import Path
-
 import child_process_with_no_time_limit as rule
 import pytest
+from child_process_with_no_time_limit_test import flagged
 
 SHOOT = """\
 async def shoot(argv: list[str], /) -> int:
@@ -57,6 +55,7 @@ def measured(argv: list[str]) -> bytes:
     child: subprocess.Popen[bytes] = subprocess.Popen(argv, stdout=PIPE, stderr=PIPE)
     child.stderr.readlines()
     next(child.stdout)
+    lines = [line for line in child.stderr]
     return child.stdout.read()
 """
 LIMITED = """\
@@ -70,17 +69,15 @@ def started(command: list[str]) -> dict[str, str]:
 async def shoot(argv: list[str], /) -> int:
     with subprocess.Popen([*MOCK, argv[1]], stdin=PIPE, stdout=PIPE) as mock:
         ports = json.loads(printed(mock, cast(IO[bytes], mock.stdout), b""))
+        for role in ports:
+            print(role, ports[role])
 
 
 def measured(argv: list[str]) -> float:
-    child = spawn_below_normal_with_stderr(argv, MEASURE_S)
+    found: list[str]
+    child: subprocess.Popen[bytes] = spawn_below_normal_with_stderr(argv, MEASURE_S)
     found = INTEGRATED.findall(child.stdout.read())
 """
-
-
-def flagged(path: str, first: int, source: str) -> list[tuple[int, str]]:
-    lines = "\n" * (first - 1) + source
-    return rule.check(Path(path), ast.parse(lines), lines)
 
 
 @pytest.mark.parametrize("pr", CASES)
@@ -91,7 +88,7 @@ def test_it_flags_each_read_of_a_pipe_of_popen(pr: str) -> None:
 
 def test_it_flags_each_way_to_read_a_pipe_with_its_message() -> None:
     found = flagged("tools/ui.py", 1, READS)
-    assert sorted(found) == [(n, rule.PIPE_READ) for n in (3, 4, 5)]
+    assert sorted(found) == [(n, rule.PIPE_READ) for n in (3, 4, 5, 6)]
 
 
 def test_a_read_in_a_thread_a_pipe_handed_on_and_the_output_of_no_popen_pass() -> None:
