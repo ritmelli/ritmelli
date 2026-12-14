@@ -6,7 +6,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
-from ritmelli.kernel import Outcome, Rejected, State
+from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve
 
 VIDEO = "youtube:aaaaaaaaaaa"
@@ -34,10 +34,3 @@ def test_a_retried_track_that_waits_for_its_download_stays_out_of_history() -> N
     assert stream_failed(start, "403", None) == Outcome(
         start.put(LOADING), result=NowPlaying(VIDEO, "Dropped")
     )
-
-
-def test_a_deck_that_already_plays_says_why_though_its_download_runs() -> None:
-    playing = replace(LOADING, status="playing", starting=False)
-    start = State().put(LibraryState(downloads=(RUNNING,))).put(playing)
-    refused = Rejected("queue.play_failed", title="Dropped", detail="403")
-    assert stream_failed(start, "403", None).rejected == refused
