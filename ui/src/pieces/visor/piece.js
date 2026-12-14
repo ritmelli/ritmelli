@@ -3,25 +3,21 @@ import { CELL, dot, paint, rgb, scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/visor.js";
 import { deckSecond, untilCross } from "../deck/air.js";
 import { bpmText, tempoOf } from "../tempo.js";
+import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Brush } from "../../pixel/engine.js" */
+/** @import { Wave } from "./waves.js" */
 /** @typedef {readonly [number, number, number]} Color */
-/** @typedef {ReturnType<typeof shaped> & {ref: string}} Wave */
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null, handed: boolean,
  *   secondOf: (u: number) => number}} View
  */
 
-const STEP_S = 1 / 30;
-const WHOLE_S = 1;
-const AGAIN_MS = 2000;
-const RETRIES = 5;
 const NEAR_S = 10;
 const DRAG_PX = 3;
-const LOUD_SHARE = 0.05;
 const TURN_S = 1.2;
 const TURNS = 12;
 const LEVELS = 8;
@@ -47,7 +43,6 @@ const CYAN = [[24, 104, 134], [58, 194, 222], [204, 246, 255]];
 const BEAT = [255, 236, 204];
 /** @type {Color} */
 const BEAT_IN = [210, 250, 255];
-const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
 /** @type {Map<string, number[][]>} */
 const palettes = new Map();
 
@@ -66,18 +61,6 @@ function clock(seconds) {
   const whole = Math.max(0, Math.floor(seconds));
   const rest = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
   return whole < 3600 ? rest : `${Math.floor(whole / 3600)}:${rest.padStart(5, "0")}`;
-}
-
-/** @param {string} columns */
-function shaped(columns) {
-  const bytes = Uint8Array.from(atob(columns), (letter) => letter.charCodeAt(0));
-  const count = Math.floor(bytes.length / 3);
-  const loudest = new Uint32Array(256);
-  for (let i = 0; i < count; i++) loudest[Math.max(bytes[3 * i], bytes[3 * i + 1], bytes[3 * i + 2])]++;
-  let top = 255;
-  for (let sum = 0; top > 0 && sum < count * LOUD_SHARE; top--) sum += loudest[top];
-  const ceiling = Math.max(AMPLITUDE[top], 1e-3);
-  return { bytes, count, height: AMPLITUDE.map((amplitude) => Math.min(1, amplitude / ceiling) ** 0.8) };
 }
 
 /** @param {number} value */
@@ -208,7 +191,8 @@ function write(node, text) {
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
-export function mount(root, { send, mirror, t }) {
+export function mount(root, tools) {
+  const { send, mirror, t } = tools;
   root.innerHTML =
     '<p class="caption"></p><span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
     '<span class="badge" aria-hidden="true" hidden></span><p class="readouts"></p>';
@@ -227,12 +211,6 @@ export function mount(root, { send, mirror, t }) {
   let onDeck = "";
   let queued = "";
   let overlapping = false;
-  /** @type {Promise<unknown>} */
-  let asking = Promise.resolve();
-  let asked = false;
-  let retries = 0;
-  let stalled = false;
-  let again = 0;
   let mark = "";
   let base = 0;
   let since = 0;
@@ -488,10 +466,7 @@ export function mount(root, { send, mirror, t }) {
       followMeter();
     }
     render();
-    if (running && stalled && wave && wave.count * STEP_S - position() < NEAR_S) {
-      stalled = false;
-      again = setTimeout(ask, AGAIN_MS, onDeck, wave.count);
-    }
+    if (running && wave && wave.count * STEP_S - position() < NEAR_S) askAgain(tools);
     if (running) drawing = requestAnimationFrame(tick);
   }
 
@@ -499,44 +474,8 @@ export function mount(root, { send, mirror, t }) {
     if (!drawing) drawing = requestAnimationFrame(tick);
   }
 
-  /** @param {string} ref */
-  function waveform(ref) {
-    const reply = asking.then(() => send("waveform", { ref }));
-    asking = reply;
-    return reply;
-  }
-
-  /**
-   * @param {string} ref
-   * @param {number} had
-   */
-  function ask(ref, had) {
-    waveform(ref).then((reply) => {
-      if (ref !== onDeck) return;
-      if (!reply.ok) {
-        if (retries < RETRIES && !ref.startsWith("shelf:")) {
-          retries++;
-          again = setTimeout(ask, AGAIN_MS, ref, had);
-        }
-        return;
-      }
-      retries = 0;
-      const got = { ref, ...shaped(/** @type {{columns: string}} */ (reply.data).columns) };
-      wave = got;
-      wake();
-      const short = got.count * STEP_S < (length() || Infinity) - WHOLE_S;
-      if (got.count > had && short) again = setTimeout(ask, AGAIN_MS, ref, got.count);
-      else stalled = short && !ref.startsWith("shelf:");
-    });
-  }
-
-  /** @param {string} ref */
-  function askNext(ref) {
-    waveform(ref).then((reply) => {
-      if (!reply.ok || ref !== queued) return;
-      next = { ref, ...shaped(/** @type {{columns: string}} */ (reply.data).columns) };
-      wake();
-    });
+  function pick() {
+    [wave, next] = [waveOf(onDeck), waveOf(queued)];
   }
 
   /** @param {number} seconds */
@@ -573,21 +512,9 @@ export function mount(root, { send, mirror, t }) {
     const overlap = mirror.state.transition?.stage === "overlap";
     if (overlap && !overlapping) gone = wave;
     overlapping = overlap;
-    if (ref !== onDeck) {
-      clearTimeout(again);
-      const kept = ref === next?.ref;
-      wave = kept ? next : null;
-      [onDeck, asked, retries, stalled] = [ref, kept, 0, kept && !ref.startsWith("shelf:")];
-    }
-    if (ref && !asked && !deck?.starting) {
-      asked = true;
-      ask(ref, 0);
-    }
-    const first = (mirror.state.transition?.coming && mirror.state.queue?.items[0]?.ref) || "";
-    if (first !== queued) {
-      [queued, next] = [first, null];
-      if (first) askNext(first);
-    }
+    [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
+    ask(tools, queued);
+    pick();
     wake();
   }
 
@@ -634,6 +561,10 @@ export function mount(root, { send, mirror, t }) {
   root.addEventListener("pointerup", drop);
   root.addEventListener("pointercancel", drop);
   mirror.subscribe(sync);
+  onWave(() => {
+    pick();
+    wake();
+  });
   mirror.hear(() => {
     heardAt = performance.now();
   });

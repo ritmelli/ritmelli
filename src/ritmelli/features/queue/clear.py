@@ -1,6 +1,6 @@
-"""Clear: the queue and the built order of shuffle empty. The similar entries of
-autoplay that were in it do not come back in this session, and autoplay fills its room
-again. See `server.py:1402-1406` of `v0.7.0`.
+"""Clear: the queue and the built order of shuffle empty, but for what keep_similar
+keeps. The similar entries of autoplay that leave do not come back in this session, and
+autoplay fills its room again. See `server.py:1402-1406` of `v0.7.0`.
 """
 
 from dataclasses import dataclass, replace
@@ -15,13 +15,17 @@ from ritmelli.kernel import Command, Outcome, Result, Role, State, command
 @command(roles={Role.PC, Role.PHONE}, example={})
 @dataclass(frozen=True)
 class Clear(Command):
-    """keep_similar is not read yet: the clear empties every entry either way."""
+    """keep_similar keeps the similar entries of autoplay in the queue and in the built
+    order, and refuses none of them."""
 
     keep_similar: bool = False
 
     def apply(self, state: State, /) -> Outcome[Result]:
         queue = state[QueueState]
-        emptied = state.put(replace(queue, items=(), built_order=()))
-        left = refuse_with_songs(emptied, queue.items)
+        kept = tuple(item for item in queue.items if self.keep_similar and item.similar)
+        qids = {item.qid for item in kept}
+        order = tuple(qid for qid in queue.built_order if qid in qids)
+        cleared = state.put(replace(queue, items=kept, built_order=order))
+        left = cleared if self.keep_similar else refuse_with_songs(cleared, queue.items)
         events = (SimilarAsked(), *next_changed(state, left))
         return Outcome(left, events=events)

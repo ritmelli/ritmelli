@@ -1,0 +1,96 @@
+import { notice } from "../../notice.js";
+import { clock, position } from "./air.js";
+
+/** @import { Tools } from "../../main.js" */
+
+const SETTLE_MS = 350;
+const THUMB_PX = 16;
+const FINGER_PX = 24;
+const KEY_STEPS_S = new Map([["ArrowRight", 5], ["ArrowUp", 5], ["ArrowLeft", -5], ["ArrowDown", -5], ["PageUp", 30], ["PageDown", -30]]);
+const END_KEY_S = 3;
+const KEY_ROOM_S = 0.5;
+
+/**
+ * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
+ * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
+ * track, its status, its starting flag or its anchor changes, or SETTLE_MS after the seek. A touch takes the thumb
+ * only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar and the clock
+ * back on the second of the deck. Call it before the caller subscribes its own draw, and call tick from that draw once
+ * the bar has its max.
+ * @param {HTMLInputElement} bar
+ * @param {HTMLElement} elapsed
+ * @param {Tools} tools
+ * @param {() => number} thumbScale the scale the page draws the bar at, read at each touch
+ */
+export function seekBar(bar, elapsed, { send, mirror, t }, thumbScale) {
+  const held = () => {
+    const deck = mirror.state.playback;
+    return JSON.stringify([deck?.track?.ref, deck?.status, deck?.starting, deck?.anchor]);
+  };
+  let seen = held();
+  let settle = 0;
+  let grabbed = true;
+  let dragging = false;
+
+  function share() {
+    return Number(bar.max) ? bar.valueAsNumber / Number(bar.max) : 0;
+  }
+
+  function fill() {
+    bar.style.setProperty("--f", share().toFixed(4));
+    const spoken = t("deck.time_of", { elapsed: clock(bar.valueAsNumber), length: clock(Number(bar.max)) });
+    if (bar.getAttribute("aria-valuetext") !== spoken) bar.setAttribute("aria-valuetext", spoken);
+  }
+
+  function tick() {
+    if (dragging) return;
+    const seconds = position(mirror);
+    const text = clock(seconds);
+    if (elapsed.textContent !== text) elapsed.textContent = text;
+    if (bar.valueAsNumber !== seconds) bar.value = String(seconds);
+    fill();
+  }
+
+  /** @param {number} x */
+  function near(x) {
+    const box = bar.getBoundingClientRect();
+    const thumb = (parseFloat(getComputedStyle(bar).getPropertyValue("--thumb-width")) || THUMB_PX) * thumbScale();
+    return Math.abs(x - box.left - thumb / 2 - share() * (box.width - thumb)) <= FINGER_PX;
+  }
+
+  mirror.subscribe(() => {
+    const key = held();
+    if (key !== seen) [seen, dragging] = [key, false];
+  });
+  bar.addEventListener("pointerdown", (event) => {
+    grabbed = event.pointerType !== "touch" || near(event.clientX);
+  });
+  bar.addEventListener("keydown", (event) => {
+    grabbed = true;
+    const step = KEY_STEPS_S.get(event.key);
+    const length = Number(bar.max);
+    const seconds = event.key === "End" ? length - END_KEY_S : step === undefined ? null : bar.valueAsNumber + step;
+    if (seconds === null || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    bar.value = String(Math.min(seconds, length - KEY_ROOM_S));
+    for (const type of ["input", "change"]) bar.dispatchEvent(new Event(type));
+  });
+  bar.addEventListener("input", () => {
+    clearTimeout(settle);
+    dragging = grabbed;
+    if (grabbed) {
+      elapsed.textContent = clock(bar.valueAsNumber);
+      fill();
+    } else tick();
+  });
+  bar.addEventListener("change", () => {
+    if (!grabbed) return;
+    send("seek", { seconds: bar.valueAsNumber }).then((reply) => {
+      if (!reply.ok) notice(reply.error);
+    });
+    settle = setTimeout(() => {
+      dragging = false;
+    }, SETTLE_MS);
+  });
+  return { tick };
+}
