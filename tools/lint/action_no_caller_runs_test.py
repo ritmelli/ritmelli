@@ -5,6 +5,7 @@ from unittest import mock
 import action_no_caller_runs as rule
 import pytest
 
+SAID = "only tests read {}. Delete it, or add the code that calls it."
 VOLUME = """\
 def volume(name: str) -> float | None:
     enter_com()
@@ -66,9 +67,6 @@ OCCURRENCES = {
             "    return state, entry\n"
         ),
         "src/ritmelli/features/queue/ops/numbered_test.py": (
-            "from ritmelli.features.queue.ops.numbered import numbered\n"
-        ),
-        "src/ritmelli/features/queue/enqueue.py": (
             "from ritmelli.features.queue.ops.numbered import numbered\n"
         ),
     },
@@ -179,7 +177,7 @@ def flagged(root: Path, files: dict[str, str]) -> list[str]:
 
 
 def said(where: str, line: int, name: str) -> str:
-    return f"{where}:{line}: {rule.MESSAGE.format(name)}"
+    return f"{where}:{line}: {SAID.format(name)}"
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
