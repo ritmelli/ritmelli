@@ -66,6 +66,8 @@ album_artist = {type = "str | None", default = "None"}
 video_thumb = {type = "str | None", default = "None"}
 cover_looked_up = {type = "bool", default = "False"}
 tempo = {type = "Tempo | None", default = "None"}
+played_at = {type = "str | None", default = "None"}
+icon = {type = "str | None", default = "None"}
 
 [type.Tempo]
 start = {type = "float | None"}
