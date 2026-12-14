@@ -1,27 +1,8 @@
 /**
- * The RCA pair of the phone stage, as v0.7.0 drew it: the white and the red wire leave from behind the bottom right of
- * the turntable, run down the channel in the right side of the stage, and go into the top of the receiver, each drawn
- * as one line.
- * A wire is a band of 6 cells by the distance to its line: the outline, the light on the side of the light from the top
- * left, the body, the light shade, the dark shade and the outline, with the hard shadow one cell down and right. The
- * cells are WIRE_CELL (4/3 px, 4 px on a phone of density 3), and not the CELL of the engine, so the canvas is the
- * sheet's own.
- * The curves at both ends are those of v0.7.0, from the bottom of the lid of the deck and from the top of the mix,
- * joined by a straight line in the channel. On a screen where the turntable stops more than TURNTABLE_GAP px short of
- * the last column, the wires leave from behind it all the same, as far inside its corner as on a phone 390 px wide.
- * The canvas lies under the pieces of the stage, so the turntable and the receiver cover the ends of the pair, and it
- * takes no click. The sheet measures again when the deck changes size, which is when the lid or the mix can move, and
- * paints again when the browser may have thrown the drawing away: on contextrestored, and when the page shows again.
- * The loop is the still piece of v0.7.0 that crosses the gap between the receiver and the effects: a white and a red
- * wire, each with its plug, on a canvas of its own in the effects. As in v0.7.0, the canvas reaches 4 px past each side
- * of a box of 116 x 48 px whose right is 18 px inside the effects and whose top is 31 px above them, and its points are
- * those of v0.7.0 moved by those 4 px. It lies over the box and the shadow of the effects and under what they hold, cut
- * at their top edge, so the wires end there, behind the felt; the receiver stands over it, where the plugs go in. A
- * plug is a body of 13 x 9 px turned by its angle from its tip: the steel, lit on the side of the light, the ring in the
- * body color of its wire, and the cap in its light shade, with the outline around.
- * On the one-deck desk, deskCables lays the pair of v0.7.0 from 900 px, with a plug at each end, under the turntable
- * and the mix. On the two-deck desk, it lays the red and white RCA pair of v0.7.0 (cabosDaMesa) in 2 px cells from the
- * bottom of the quick sounds box into two steel jacks on the right side of the mix.
+ * The RCA pair of the desk, as v0.7.0 drew it.
+ * On the one-deck desk, a wire is a band of 6 cells by the distance to its line: the outline, the light on the side of
+ * the light from the top left, the body, the light shade, the dark shade and the outline, with the hard shadow one cell
+ * down and right. The cells are not the CELL of the engine, so the canvas is the sheet's own.
  */
 
 import { CELL } from "../engine.js";
@@ -45,10 +26,8 @@ const DESK_WIRES = {
   white: /** @type {readonly Color[]} */ ([[255, 253, 248], [242, 237, 228], [222, 215, 203], [168, 161, 148]]),
 };
 const METAL = /** @type {Color[]} */ ([[238, 236, 230], [200, 198, 192], [140, 138, 132]]);
-const TURNTABLE_GAP = 24;
 const CASE_SHADOW = 2;
 const CANVAS = "position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated";
-const LOOP_CANVAS = `${CANVAS}; right: 14px; top: -35px; clip-path: inset(0 0 21px)`;
 
 /**
  * @param {Point} a
@@ -68,17 +47,6 @@ function bezier(a, c1, c2, b) {
   }
   return out;
 }
-
-const LOOP = {
-  wires: [
-    { points: bezier([28.5, 14], [31, 24], [43, 26], [42, 38]), colors: WIRES.white },
-    { points: bezier([45, 14], [48, 25], [57, 26], [55, 38]), colors: WIRES.red },
-  ],
-  plugs: /** @type {Plug[]} */ ([
-    { tip: [31, 2], angle: 72, colors: WIRES.white },
-    { tip: [47, 2], angle: 70, colors: WIRES.red },
-  ]),
-};
 
 /**
  * Each cell near the line, with its distance to it in cells, signed + on the side of the light.
@@ -139,10 +107,10 @@ function untooth(d, W) {
  * @param {number} width
  * @param {number} height
  * @param {{points: Point[], colors: Color[]}[]} wires
- * @param {Plug[]} [plugs]
- * @param {number} [cell]
+ * @param {Plug[]} plugs
+ * @param {number} cell
  */
-function draw(canvas, width, height, wires, plugs = [], cell = WIRE_CELL) {
+function draw(canvas, width, height, wires, plugs, cell) {
   const W = Math.ceil(width / cell), H = Math.ceil(height / cell);
   const px = new Uint8ClampedArray(W * H * 4);
   /**
@@ -181,59 +149,6 @@ function draw(canvas, width, height, wires, plugs = [], cell = WIRE_CELL) {
 }
 
 /**
- * @param {HTMLElement} stage
- * @param {HTMLElement} deck
- * @param {HTMLElement} mix
- * @param {HTMLElement} effects
- */
-export function cables(stage, deck, mix, effects) {
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = CANVAS;
-  stage.append(canvas);
-  const loop = document.createElement("canvas");
-  loop.setAttribute("aria-hidden", "true");
-  loop.style.cssText = LOOP_CANVAS;
-  effects.append(loop);
-  const paintLoop = () => draw(loop, 124, 56, LOOP.wires, LOOP.plugs);
-  const measure = () => {
-    const lid = deck.querySelector(":scope > .lid");
-    if (!lid) return;
-    const s = stage.getBoundingClientRect(), t = lid.getBoundingClientRect(), m = mix.getBoundingClientRect();
-    const edge = stage.clientWidth - 1, plug = Math.min(edge, Math.round(m.right - s.left) + 15);
-    const from = Math.min(edge, Math.round(t.right - s.left) + TURNTABLE_GAP);
-    const bottom = t.bottom - s.top + stage.scrollTop, top = m.top - s.top + stage.scrollTop;
-    const x0 = Math.min(plug, from) - 72, y0 = Math.round((bottom - 30) * 3) / 3;
-    /** @type {(x: number, y: number) => Point} */
-    const at = (x, y) => [x - x0, y - y0];
-    /** @param {Point[]} p */
-    const wire = (p) => [...bezier(p[0], p[1], p[2], p[3]), ...bezier(p[4], p[5], p[6], p[7])];
-    Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px` });
-    draw(canvas, edge - x0, top + 20 - y0, [
-      {
-        points: wire([at(from - 55, bottom - 20), at(from - 47, bottom + 4), at(edge - 18, bottom - 4), at(edge - 14, bottom + 24),
-          at(edge - 14, top - 31), at(edge - 17, top - 7), at(plug - 46, top - 15), at(plug - 54, top + 11)]),
-        colors: WIRES.white,
-      },
-      {
-        points: wire([at(from - 39, bottom - 20), at(from - 33, bottom - 2), at(edge - 9.33, bottom - 8), at(edge - 7.33, bottom + 24),
-          at(edge - 7.33, top - 31), at(edge - 9.33, top - 1), at(plug - 31, top - 11), at(plug - 38, top + 11)]),
-        colors: WIRES.red,
-      },
-    ]);
-  };
-  paintLoop();
-  new ResizeObserver(measure).observe(deck);
-  canvas.addEventListener("contextrestored", measure);
-  loop.addEventListener("contextrestored", paintLoop);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) return;
-    measure();
-    paintLoop();
-  });
-}
-
-/**
  * The RCA pair of the desk, as v0.7.0 drew it from 900 px:
  * - on the one-deck desk, each wire leaves a plug in the right side of the turntable, hangs in the gap, under what
  *   stands there, and goes into a plug in the left side of the mix. The turntable is the top of the case of the deck,
@@ -249,8 +164,8 @@ export function cables(stage, deck, mix, effects) {
  *   when no quick sounds are shown, the canvas clears to 0 x 0.
  * The sheet measures again when the window, the deck, the mix, the quick sounds or the first half of the effects
  * changes size, when the receiver scrolls, when the fonts arrive, and when the sheet of the deck moves it to its grid;
- * it paints only when the measure changes, as v0.7.0, and again as the pair of the stage does. desk.css hides the
- * canvas under 900 px.
+ * it paints only when the measure changes, as v0.7.0, and again on contextrestored and when the page shows again.
+ * desk.css hides the canvas under 900 px.
  * @param {HTMLElement} desk
  * @param {HTMLElement} deck
  * @param {HTMLElement} mix

@@ -3,6 +3,7 @@ import { paint } from "../../pixel/engine.js";
 import { woodenBox } from "../../pixel/sheets/quick.js";
 import { said } from "../../texts.js";
 import { cover } from "../cover.js";
+import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { splitTitle } from "../title.js";
 import { dragToDeck } from "./drag.js";
@@ -30,10 +31,6 @@ const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
 const ARROW_LEFT = '<svg viewBox="0 0 5 7" width="10" height="14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h2v1h-2zM1 2h2v1h-2zM0 3h2v1h-2zM1 4h2v1h-2zM2 5h2v1h-2zM3 6h2v1h-2z"/></svg>';
 const ARROW_RIGHT = '<svg viewBox="0 0 5 7" width="10" height="14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM2 4h2v1h-2zM1 5h2v1h-2zM0 6h2v1h-2z"/></svg>';
-const TYPED = [
-  "textarea, select, [contenteditable=true]",
-  "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
-].join(", ");
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
@@ -157,8 +154,22 @@ export function mount(root, { send, mirror, t }) {
     return t(n === 1 ? one : many, { n: n.toLocaleString(document.documentElement.lang) });
   }
 
+  /**
+   * A control of a record after the shelf is drawn again: in that record, or in the one now in its place.
+   * @param {string} id
+   * @param {number} at
+   * @param {string} control
+   */
+  function again(id, at, control) {
+    const same = records.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+    const near = same ?? records.children[Math.min(at, shelf.length - 1)];
+    return /** @type {HTMLElement | null | undefined} */ (near?.querySelector(control));
+  }
+
   /** @param {LibraryRecord} each */
   function opened(each) {
+    const at = shelf.indexOf(each);
+    const more = () => again(each.id, at, ".more");
     toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
     toResume.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
@@ -180,7 +191,7 @@ export function mount(root, { send, mirror, t }) {
         }
       };
       renaming.returnValue = "";
-      renaming.showModal();
+      openModal(renaming, more);
       field.select();
     };
     toDelete.onclick = () => {
@@ -189,7 +200,7 @@ export function mount(root, { send, mirror, t }) {
         if (deleting.returnValue === "delete") ask("delete", { id: each.id }, t("shelf.deleted"));
       };
       deleting.returnValue = "";
-      deleting.showModal();
+      openModal(deleting, more);
     };
   }
 
@@ -371,7 +382,11 @@ export function mount(root, { send, mirror, t }) {
       drawn = shown;
       labelsDrawn = labels;
       menu.hidePopover();
+      const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
+      const part = document.activeElement?.matches(".more") ? ".more" : ".play";
+      const at = kept ? [...records.children].indexOf(kept) : -1;
       records.replaceChildren(...shelf.map(record), ...downloadItems);
+      if (kept) again(kept.getAttribute("data-id") ?? "", at, part)?.focus({ preventScroll: true });
       syncDrag();
       cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
@@ -428,9 +443,8 @@ export function mount(root, { send, mirror, t }) {
   new ResizeObserver(syncArrows).observe(records);
   document.addEventListener("keydown", (event) => {
     const each = /^[1-9]$/.test(event.key) ? shelf[Number(event.key) - 1] : undefined;
-    const typing = /** @type {Element} */ (event.target).closest(TYPED);
     const held = event.ctrlKey || event.altKey || event.metaKey;
-    if (!each || typing || held || menu.matches(":popover-open") || document.querySelector("dialog[open]")) return;
+    if (!each || held || covered(event.target)) return;
     event.preventDefault();
     ask("play", { id: each.id });
   });

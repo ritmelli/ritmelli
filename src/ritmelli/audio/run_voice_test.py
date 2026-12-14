@@ -33,7 +33,7 @@ class Wired:
     def set_repeat(self, deck: int, on: bool) -> None:
         raise AssertionError(on)
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, lane: object) -> None:
         raise AssertionError(stream)
 
     def meter(self) -> Meter | None:

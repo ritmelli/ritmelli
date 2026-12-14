@@ -32,7 +32,8 @@ def test_the_ninth_quick_sound_takes_the_oldest_off_the_top() -> None:
     )
 
 
-def test_a_file_found_for_the_waveform_is_drawn_in_the_lane_of_the_waveform() -> None:
-    wanted = AudioFound(FindAudio("r2", lane="playback.waveform"), "memory:shelf:r2")
-    draw = DrawWaveform("memory:shelf:r2", lane="playback.waveform")
-    assert audio_found(State(), wanted) == Outcome(State(), reply_on=draw)
+def test_a_file_found_for_the_waveform_is_drawn_in_the_lane_it_was_found_in() -> None:
+    for lane in ("playback.waveform.desk", "playback.waveform.phone"):
+        wanted = AudioFound(FindAudio("r2", lane=lane), "memory:shelf:r2")
+        draw = DrawWaveform("memory:shelf:r2", lane=lane)
+        assert audio_found(State(), wanted) == Outcome(State(), reply_on=draw), lane
