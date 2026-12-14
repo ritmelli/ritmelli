@@ -78,11 +78,12 @@ function lockSearch(place, panel, under) {
  * shows. Mix & voice shows the other pieces of the side panel, on a glass of its own; Quick sounds shows nothing until
  * the piece of the quick sounds comes. The pill of the open tab slides to the tab clicked, and the column comes back to
  * where it was scrolled while that tab was last open, so the shelf shows again the records it showed; a tab not open
- * before opens at the scroll where the strip sticks, with what it shows right under the strip. While the column is
- * scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which the column keeps clear over a
- * control it scrolls to. As the window narrows, the tab that shows the focus opens, so an open dialog stays shown; as
- * it widens, a tab that has the focus hands it to the first control shown of what it opened. From 1000 px only the
- * shelf shows, and the pieces go back to the side panel.
+ * before opens at the scroll where the strip sticks, or as far as the column scrolls, with what it shows right under
+ * the strip. While the column is scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which
+ * the column keeps clear over a control it scrolls to. As the window narrows, the tab that shows the focus opens and
+ * the column scrolls to the focus once the desk has taken its new size, so it and an open dialog stay shown; as it
+ * widens, a tab that has the focus hands it to the first control shown of what it opened. From 1000 px only the shelf
+ * shows, and the pieces go back to the side panel.
  * @param {HTMLElement} column
  * @param {HTMLElement} place
  * @param {HTMLElement} panel
@@ -118,8 +119,10 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
   const move = () => {
     const compact = COMPACT.matches;
     for (const id of PANEL) (compact ? (id === "mute" ? row : parts.mix) : panel).moveBefore(places[id], null);
-    open = (compact && TABS.find((name) => parts[name].contains(document.activeElement))) || open;
+    const holder = compact && TABS.find((name) => parts[name].contains(document.activeElement));
+    open = holder || open;
     lay();
+    if (holder) setTimeout(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
   };
   list.addEventListener("focusout", (event) => {
     if (event.relatedTarget || list.checkVisibility()) return;
