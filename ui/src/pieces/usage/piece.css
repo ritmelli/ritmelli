@@ -1,11 +1,8 @@
-#usage {
-  width: 520px; padding: 18px 20px 16px; border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case);
-  color: var(--ink); background: var(--case-background); box-shadow: var(--case-shadow); color-scheme: light;
-}
-#usage::backdrop { background: rgb(20 10 6 / .62); }
+/* The request of the usage data is a dialog of floating glass, which the approved prototype does not draw. Its two keys
+   are alike, so neither answer stands out. */
+#usage { width: 520px; }
 #usage form { display: grid; gap: 14px; }
-#usage h2 { font-family: "Jersey 10", "Archivo", sans-serif; font-size: 37.333px; font-weight: 400; line-height: 36px; }
+#usage h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white; }
 #usage h2:focus { outline: none; }
-#usage p { font-size: .9375rem; color: #3f2f24; }
-#usage div { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; }
-#usage button { min-height: 2.75rem; padding: 0 1rem; }
+#usage p { font-size: 14px; color: var(--text-soft); }
+#usage div { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
