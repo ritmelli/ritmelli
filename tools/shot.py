@@ -297,8 +297,8 @@ async def shoot(argv: list[str], /) -> int:
     pairs = parsed(argv)
     given = {word: values[0] for word, values in pairs if word in OPTIONS}
     steps = [pair for pair in pairs if pair[0] not in OPTIONS]
-    wrong = [f"no {word}" for word in NEEDED if word not in given]
-    wrong += [f"unknown option {word}" for word, _ in steps if word not in STEPS]
+    unknown = [f"unknown option {word}" for word, _ in steps if word not in STEPS]
+    wrong = unknown[:1] or [f"no {word}" for word in NEEDED if word not in given]
     if wrong:
         print("tools/shot.py:", ", ".join(wrong), file=sys.stderr)
         return 2

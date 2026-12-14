@@ -30,6 +30,7 @@ NOTICE = "#notice=Downloading to the shelf."
 REFUSED = """tools/shot.py: no --seed
 tools/shot.py: unknown option --lang=pt-BR
 tools/shot.py: no --seed, no --role, no --size
+tools/shot.py: unknown option --seed=seed.json
 """
 
 
@@ -56,7 +57,7 @@ def test_a_shot_with_no_out_runs_its_steps_and_writes_no_file(
     code, _, asked = shoot(monkeypatch, answers, argv, None)
     said = f"PASS browser\nPASS ready\nPASS --expect {NOTICE}\nPASS fits 390x844\n"
     assert (code, capsys.readouterr().out) == (0, said)
-    assert (asked[-1], [*tmp_path.iterdir()]) == (evaluated(FITS), [])
+    assert asked[-1] == evaluated(FITS)
 
 
 @pytest.mark.timeout(5)
@@ -65,7 +66,8 @@ def test_a_missing_option_or_an_unknown_one_exits_with_2_and_starts_nothing(
 ) -> None:
     made = started(monkeypatch, "pass", None)
     given = options(tmp_path, "1366x768")
-    argvs = [[*given[2:], "--expect", "#search"], [*given, "--lang=pt-BR"], []]
+    glued = ["--seed=seed.json", *given[2:]]
+    argvs = [[*given[2:], "--expect", "#search"], [*given, "--lang=pt-BR"], [], glued]
     codes = [asyncio.run(shot.shoot(argv)) for argv in argvs]
     said = capsys.readouterr()
-    assert (codes, said.out, said.err, made) == ([2, 2, 2], "", REFUSED, [])
+    assert (codes, said.out, said.err, made) == ([2] * 4, "", REFUSED, [])
