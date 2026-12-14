@@ -29,6 +29,8 @@ NO_CONTEXT = ast.parse("__import__('contextlib').nullcontext()", mode="eval").bo
 NO_ARGUMENTS = cast(ast.Call, ast.parse("f(*(), **{})", mode="eval").body)
 LIST = ast.parse("list", mode="eval").body
 SYMBOL = re.compile(r"\\(?:u....|.)|\(\?:|\[\^?|.")
+ATOM = re.compile(r"[$^]|\\[bBdDsSwW]")
+QUANTIFIER = re.compile(r"(?:[*+?]|\{\d*,?\d*\})\??")
 Node = ast.stmt | ast.expr | ast.keyword | ast.pattern
 Site = tuple[str, ast.AST, str, Node]
 GIT_TIMEOUT = 60.0
@@ -162,26 +164,45 @@ def alternatives(bounds: list[int]) -> list[tuple[int, int]]:
     return [(bounds[0], bounds[1] + 1), *pairwise(bounds[1:])]
 
 
+def quantified(pattern: str, start: int, end: int) -> tuple[int, int]:
+    after = QUANTIFIER.match(pattern, end)
+    return start, after.end() if after else end
+
+
 def cuts(pattern: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     groups = [[0]]
-    members: list[tuple[int, int]] | None = None
+    bracket: list[tuple[int, int]] = []
     for symbol in SYMBOL.finditer(pattern):
         text, span = symbol[0], symbol.span()
-        if members is not None and text != "]":
-            members.append(span)
-        elif members is not None:
+        if bracket and text != "]":
+            bracket.append(span)
+        elif bracket:
+            opening, *members = bracket
             found += members if len(members) > 1 else []
-            members = None
+            found.append(quantified(pattern, opening[0], span[1]))
+            bracket = []
         elif text[0] == "[":
-            members = []
+            bracket = [span]
+        elif ATOM.fullmatch(text):
+            found.append(quantified(pattern, *span))
         elif text[0] == "(":
             groups.append([span[1]])
         elif text == "|":
             groups[-1].append(span[0])
-        elif text == ")":
+        elif text == ")" and len(groups) > 1:
             found += alternatives([*groups.pop(), span[0]])
     return found + alternatives([*groups[0], len(pattern)])
+
+
+def fstring_parts(pattern: ast.JoinedStr) -> Iterator[ast.AST]:
+    for i, value in enumerate(pattern.values):
+        if isinstance(value, ast.Constant):
+            text = cast(str, value.value)
+            for start, end in cuts(text):
+                cut = ast.Constant(text[:start] + text[end:])
+                values = [*pattern.values[:i], cut, *pattern.values[i + 1 :]]
+                yield ast.JoinedStr(values)
 
 
 def parts(parent: ast.AST, node: Node) -> Iterator[ast.AST]:
@@ -190,6 +211,8 @@ def parts(parent: ast.AST, node: Node) -> Iterator[ast.AST]:
         if isinstance(pattern, str) and parent.args[:1] == [node]:
             for start, end in cuts(pattern):
                 yield ast.Constant(pattern[:start] + pattern[end:])
+        if isinstance(node, ast.JoinedStr) and parent.args[:1] == [node]:
+            yield from fstring_parts(node)
 
 
 def mutant(source: bytes, node: Node, new: str) -> bytes:

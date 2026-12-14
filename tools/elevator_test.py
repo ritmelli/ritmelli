@@ -19,6 +19,7 @@ NO_RULE_YET = [
     {"body": MARK.format(3, " found=round-5")},
     {"body": MARK.format(3, " found=round-4")},
     {"body": MARK.format(3, " found=round-5")},
+    {"body": "Quoted: " + MARK.format(3, "")},
 ]
 ISSUES: list[dict[str, object]] = [
     {"number": 7, "title": "finding: planted-call", "body": "", "comments": LISTED},
@@ -97,7 +98,7 @@ COMMITS = [
     ("heads/side", "from :1\n", "Add the check", {"tools/check.py": ""}),
     (MAIN, "merge :2\n", "Merge pull request #2 from x/side", {"tools/check.py": ""}),
     (MAIN, "", "chore(lint): a rule (#3)", {"tools/lint/planted_call.py": ""}),
-    (MAIN, "", "Fix a typo", {"README.md": ""}),
+    (MAIN, "", 'Revert "Merge pull request #2 from x/side"', {"README.md": ""}),
     (
         MAIN,
         "",
@@ -109,7 +110,7 @@ COMMITS = [
         },
     ),
     (MAIN, "", "feat: without its file (#5)", {"tools/lint/planted_call.py": "x"}),
-    (MAIN, "", "Fix another typo", {"README.md": "x"}),
+    (MAIN, "", 'Revert "feat: without its file (#5)"', {"README.md": "x"}),
 ]
 UNMERGED = {
     "elevator/caught/history-2026-11.json": json.dumps(

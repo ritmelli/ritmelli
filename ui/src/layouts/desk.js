@@ -2,6 +2,7 @@ import { notice, noticeDone } from "../notice.js";
 import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
+import { mount as hero } from "../pieces/hero/piece.js";
 import { icon } from "../pieces/icons.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as nextDeck } from "../pieces/next_deck/piece.js";
@@ -20,7 +21,7 @@ import { mount as windowControls } from "../pieces/window/piece.js";
 /** @import { Tools } from "../main.js" */
 
 const TOP = ["search", "pairing", "devices", "shutdown"];
-const HERO = ["deck", "next_deck", "visor"];
+const HERO = ["hero", "deck", "next_deck", "visor"];
 const PANEL = ["mix", "mute", "effects", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
@@ -99,10 +100,11 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the deck with its visor, the place of the tabs and the
- * shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the queue.
- * Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping their
- * focus and an open dialog. The window controls come last, after the overlays.
+ * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
+ * the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the
+ * queue. Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping
+ * their focus and an open dialog. The height of the hero goes to --hero-height, which the lid of the deck leaves.
+ * The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -124,6 +126,8 @@ export function mount(root, tools) {
   deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
+  hero(places.hero, tools);
+  new ResizeObserver(() => root.style.setProperty("--hero-height", `${places.hero.offsetHeight}px`)).observe(places.hero);
   mix(places.mix, tools);
   muteVoice(places.mute, tools);
   nextDeck(places.next_deck, tools);

@@ -76,8 +76,10 @@ POWERSHELL = r"""      - name: The DirectML in the exe
           $names | ForEach-Object {
             "- $_"
           }
+          Compress-Archive dist\ritmelli ritmelli.zip `
+            -Force
           "dist\ritmelli: $((Get-ChildItem dist\ritmelli -Recurse -File | Measure-Object Length -Sum).Sum) bytes"
-          Write-Host "the exe has $manifest"
+          Write-Host "the exe at dist\ritmelli has $manifest"
           Write-Output $files
 """
 SHELLS = r"""          "$RUNNER_TEMP/actionlint"
@@ -110,12 +112,13 @@ def test_it_flags_each_occurrence(pr: str) -> None:
 
 
 def test_only_an_echo_that_nothing_reads_is_flagged() -> None:
-    step = SOMETHING_READS_IT + "          echo run=true\n" + NOTHING_READS_IT
-    assert flagged(".github/workflows/check.yml", 1, step) == [28]
+    plain = '          echo run=true\n          echo "tags match ^v[0-9.]+$"\n'
+    step = SOMETHING_READS_IT + plain + NOTHING_READS_IT
+    assert flagged(".github/workflows/check.yml", 1, step) == [29]
 
 
 def test_in_powershell_a_string_or_a_write_that_nothing_reads_is_flagged() -> None:
-    assert flagged(".github/workflows/build.yml", 1, POWERSHELL) == [13, 15, 16, 17]
+    assert flagged(".github/workflows/build.yml", 1, POWERSHELL) == [13, 17, 18, 19]
 
 
 def test_a_string_alone_prints_only_in_a_step_of_powershell() -> None:
