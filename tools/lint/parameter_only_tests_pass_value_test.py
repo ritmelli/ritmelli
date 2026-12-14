@@ -12,8 +12,8 @@ def send(
     ...
 
 
-def shadow() -> None:
-    send = 1
+def shadow(self: object) -> None:
+    send = self.box.send
 
 
 send(None, True, False, win32.CONST_2, http_local.OK)

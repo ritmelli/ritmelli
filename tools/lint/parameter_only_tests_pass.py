@@ -24,9 +24,9 @@ def index() -> dict[str, list[Use]]:
         heads = {id(n.func): n for n in nodes if isinstance(n, ast.Call)}
         held = {n.value for n in nodes if isinstance(n, ast.Attribute | ast.Subscript)}
         for n in {n for n in nodes if type(getattr(n, "ctx", None)) is ast.Load} - held:
-            *rest, name = ast.unparse(n).rsplit(".", 1)
-            if not rest or id(n) in heads or rest[0] in {*mods, "self", "cls"}:
-                s = mods.get(rest[0]) if rest else None if name in mods else where.stem
+            *r, name = ast.unparse(n).rsplit(".", 1)
+            if not r or id(n) in heads or r[0] in mods or r[0] in ("self", "cls"):
+                s = mods.get(r[0]) if r else None if name in mods else where.stem
                 calls.setdefault(name, []).append((s, where, heads.get(id(n))))
     return calls
 
