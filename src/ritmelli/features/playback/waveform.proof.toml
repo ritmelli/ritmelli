@@ -27,3 +27,9 @@ role = "pc"
 command = "waveform"
 args = {ref = "mock:broken"}
 reply = {ok = false, status = 409, error = {key = "playback.no_waveform", params = {detail = "mock stream broken"}}}
+
+[[step]]
+role = "phone"
+command = "waveform"
+args = {ref = "shelf:r1", layout = "phone"}
+reply = {ok = true, data = {columns = ""}}
