@@ -149,7 +149,7 @@ function droplet(surface) {
     const { mask, map } = dome(w, h, parseFloat(getComputedStyle(surface).getPropertyValue("--rail-height")));
     surface.style.setProperty("--volume-rail", `url(${mask})`);
     filter?.fit(w, h, map);
-  }).observe(surface, { box: "border-box" });
+  }).observe(surface);
 }
 
 /**
