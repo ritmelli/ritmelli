@@ -1,6 +1,8 @@
 import ast
+import compileall
 import configparser
 import copy
+import py_compile
 import re
 import shutil
 import subprocess
@@ -35,6 +37,7 @@ Node = ast.stmt | ast.expr | ast.keyword | ast.pattern
 Site = tuple[str, ast.AST, str, Node]
 GIT_TIMEOUT = 60.0
 TESTS_TIMEOUT = 120.0
+CHECKED_BY_SOURCE_HASH = py_compile.PycInvalidationMode.CHECKED_HASH
 
 
 def collected(root: Path) -> list[str]:
@@ -297,6 +300,7 @@ def copied(root: Path, into: Path) -> Path:
         if (root / name).is_file():
             (into / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(root / name, into / name)
+    compileall.compile_dir(into, quiet=True, invalidation_mode=CHECKED_BY_SOURCE_HASH)
     return into
 
 
