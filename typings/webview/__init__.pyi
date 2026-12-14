@@ -5,6 +5,7 @@ class Event:
     def __iadd__(self, handler: Callable[[], object], /) -> Self: ...
 
 class Events:
+    before_show: Event
     shown: Event
     maximized: Event
     restored: Event
@@ -20,9 +21,27 @@ class Rectangle:
     Width: int
     Height: int
 
+class CoreWebView2Settings:
+    IsNonClientRegionSupportEnabled: bool
+
+class WebView2Core:
+    Settings: CoreWebView2Settings
+
+class InitializationCompleted:
+    def __iadd__(self, handler: Callable[[object, object], object], /) -> Self: ...
+
+class WebView2:
+    CoreWebView2: WebView2Core
+    CoreWebView2InitializationCompleted: InitializationCompleted
+
+class Browser:
+    webview: WebView2
+
 class Form:
     Handle: IntPtr
     RestoreBounds: Rectangle
+    WindowState: object
+    browser: Browser
 
 class Window:
     events: Events
