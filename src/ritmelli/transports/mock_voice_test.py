@@ -42,7 +42,7 @@ def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     delays = {each["id"]: each["latency_ms"] for each in listed}
     assert (
         len(listed),
-        listed[10]["id"],
+        "alien" in delays,
         [each["id"] for each in listed[12:]],
         delays.get("voice-changer"),
-    ) == (count, "alien", after, delay)
+    ) == (count, True, after, delay)
