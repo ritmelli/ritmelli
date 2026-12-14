@@ -8,7 +8,7 @@
 [data-role="pc"] {
   --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px); --notice-gap: 12px;
-  --notice-room: calc(var(--notice-height, 0px) + 2 * var(--notice-gap));
+  --notice-room: calc(var(--notice-height) + 2 * var(--notice-gap));
 }
 .desk {
   position: relative; display: grid; height: 100dvh;
@@ -56,11 +56,9 @@
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100dvh - var(--window-top) - var(--notice-room) - var(--queue-bottom));
-  overflow: visible; padding: 18px 11px 11px; border-radius: 28px;
-  transition: opacity 180ms ease, translate 220ms var(--spring), scale 220ms var(--spring);
+  overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
-@media (prefers-reduced-motion: reduce) { .desk #queue[popover] { transition-property: opacity; } }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }

@@ -85,7 +85,6 @@ function row(entry, upNext, t) {
   const ring = '<span class="gauge"><span class="ring" aria-hidden="true"></span></span>';
   const kept = `<span class="kept">${icon("check")}${line("name", t("queue.saved")).outerHTML}</span>`;
   const looks = `${get}${ring}${kept}`;
-  const words = /** @type {Tools["t"]} */ ((key, params) => t(key === "save.button.saved" ? "queue.saved_label" : key, params));
   const play = button("play", t("queue.play", { title }), "");
   const remove = button("remove", t("queue.remove", { title }), icon("trash") + icon("x"));
   remove.append(line("name", t("queue.remove_short")));
@@ -98,7 +97,7 @@ function row(entry, upNext, t) {
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
     save.hidden = !showsSave(state, video, entry.similar);
-    if (!save.hidden) paintSave(save, state, words, looks);
+    if (!save.hidden) paintSave(save, state, look === "saved" ? () => t("queue.saved_label", { title }) : t, looks);
     save.ariaDisabled = look === "saved" ? "true" : null;
     const { stage, qid } = state.transition ?? {};
     ready.hidden = stage !== "armed" || qid !== entry.qid;

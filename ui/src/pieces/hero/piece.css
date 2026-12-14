@@ -3,10 +3,10 @@
    Nothing playing with the record to continue at its right. The error of the deck is a coral line under the title, or
    under the heading of the live transition. Beside the title of a track it keeps to one line, and the artist moves
    beside its tempo, as the prototype makes room for an alert:
-   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, and in a
-   window under 640 px high, all of it is smaller, and the two lines of the song share one where they fit. The bar is
-   24 px tall over its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of
-   its thumb, as wide as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
+   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, all of it
+   is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
+   paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
+   which the touch guard of seek.js reads, and which it does not draw. */
 #hero { color: var(--text); }
 #hero .hero-normal { display: flex; align-items: center; gap: 36px; padding: 2px 8px 24px 34px; }
 #hero .hero-cover {
@@ -146,7 +146,7 @@
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
 
-@media (max-width: 999.98px), (max-height: 639.98px) {
+@media (max-width: 999.98px) {
   #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
   #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
   #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
