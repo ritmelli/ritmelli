@@ -26,6 +26,7 @@ const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -42,10 +43,14 @@ await new Promise((done) => {
  * and the search, which the magnifier at the top of the player opens in a pane of its own, with no mini header and no
  * button row. The mini header on top of a pane, Esc and the back button of Android bring the player back too. The panes
  * share one entry of history, so going from one pane to another and then back shows the player, and the next back
- * leaves the page. Each pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens
- * Effects before the receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage.
- * The next line of the player opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search
- * bring the player back and empty the search, and so does a song played from the search, in this pane or on the Shelf.
+ * leaves the page. Each pane comes back scrolled where it was left. A tap on the row, the mini header or the next line,
+ * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
+ * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
+ * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
+ * Cancel and a song played from the search. The dial of the voice effect on the receiver opens Effects at once too,
+ * before the receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The
+ * next line of the player opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring
+ * the player back and empty the search, and so does a song played from the search, in this pane or on the Shelf.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
  * http of the home network, where it does not, it tells the person to paste in the field.
  * @param {HTMLElement} root
@@ -91,7 +96,7 @@ export function mount(root, tools) {
     draw(open, ICONS[name], tools.t(`phone.${name}`));
     open.dataset.pane = name;
     open.setAttribute("aria-pressed", "false");
-    open.addEventListener("click", () => show(shown === name ? "player" : name));
+    open.addEventListener("click", () => morph(shown === name ? "player" : name));
     panes[name].tabIndex = -1;
     panes[name].setAttribute("aria-label", open.textContent);
     return open;
@@ -121,9 +126,13 @@ export function mount(root, tools) {
    * of that pane in the row, or to the magnifier for its own pane, when the player comes back. Leaving a pane also
    * takes the entry of the search results, which stay as they are, so a back on another pane brings the player back and
    * does not close results out of sight.
+   * The pane already shown changes nothing: a morph shows its pane only once the browser has taken the page, a second
+   * tap or Esc in between asks for that pane again, and the player shown twice would hold one more entry of history,
+   * which each back would then put back.
    * @param {string} name
    */
   function show(name) {
+    if (name === shown) return;
     const from = shown;
     scrolled[from] = panes[from].scrollTop;
     popBack("search");
@@ -160,12 +169,22 @@ export function mount(root, tools) {
   field.addEventListener("input", () => {
     hint.textContent = "";
   });
-  /** @type {HTMLElement} */ (places.mini_header.querySelector(".open")).addEventListener("click", () => show("player"));
-  places.next_line.addEventListener("click", () => show("queue"));
+
+  /**
+   * Shows one pane in a view transition of the browser, the hero morph, when the browser has them and the person did
+   * not ask for reduced motion; else at once.
+   * @param {string} name
+   */
+  function morph(name) {
+    if (reducedMotion.matches || !("startViewTransition" in document)) show(name);
+    else document.startViewTransition(() => show(name));
+  }
+  /** @type {HTMLElement} */ (places.mini_header.querySelector(".open")).addEventListener("click", () => morph("player"));
+  places.next_line.addEventListener("click", () => morph("queue"));
   places.mix.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
   }, true);
-  onEscape("pane", () => shown !== "player", () => show("player"));
+  onEscape("pane", () => shown !== "player", () => morph("player"));
 
   function drawMute() {
     const muted = String(Boolean(tools.mirror.state.voice?.muted));

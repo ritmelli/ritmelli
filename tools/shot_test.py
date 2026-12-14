@@ -32,6 +32,8 @@ RESULTS = {
 }
 READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
+MISSING = shot.called(shot.MISSING)
+NO_MISSING: list[str] = []
 STEPS = ["--click", "#deck .bar", "--type", "#search [name=q]=a=b", "--wait", "1500"]
 SAID = """PASS browser
 PASS ready
@@ -41,6 +43,7 @@ PASS --wait 1500
 PASS --expect #deck .title=Three
 PASS --expect body[data-role=pc]
 PASS fits 1366x768
+PASS texts
 """
 DOM = """globalThis.Node = { TEXT_NODE: 3 };
 const element = (localName, id, shown, nodes = [], box = null, select = null) => {
@@ -164,7 +167,10 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     typed = f'({shot.FOCUSED})(...["#search [name=q]"])'
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
-    flat = {FITS: {"width": 1367, "height": 769, "past": "", "top": ""}}
+    flat = {
+        FITS: {"width": 1367, "height": 769, "past": "", "top": ""},
+        MISSING: NO_MISSING,
+    }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
     argv = options(tmp_path, "1366x768") + STEPS + expects
     code, made, asked = shoot(monkeypatch, answers | flat, argv, None)
@@ -175,13 +181,15 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
         ("Target.createTarget", {"url": "about:blank"}, None),
         ("Target.attachToTarget", {"targetId": "t", "flatten": True}, None),
         ("Emulation.setDeviceMetricsOverride", metrics, "s"),
+        ("Page.enable", {}, "s"),
+        ("Page.addScriptToEvaluateOnNewDocument", {"source": shot.TRACK}, "s"),
         ("Page.navigate", {"url": PC + shot.PAGE}, "s"),
         *map(evaluated, [READY, center]),
         *map(pressed, ["mousePressed", "mouseReleased"]),
         evaluated(typed),
         ("Input.insertText", {"text": "a=b"}, "s"),
         evaluated("new Promise((done) => setTimeout(done, 1500))"),
-        *map(evaluated, [*seen, FITS]),
+        *map(evaluated, [*seen, FITS, MISSING]),
         ("Page.captureScreenshot", {"format": "png"}, "s"),
     ]
     (mock, first), (browser, _) = made
@@ -200,12 +208,12 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="cp1252")
     page = {"width": 3000, "height": 844, "past": "body", "top": ""}
-    wide = {READY: True, FITS: page}
+    wide = {READY: True, FITS: page, MISSING: NO_MISSING}
     steps = ["--click", "#gone", "--type", "#gone=曲", "--expect", "#gone"]
     argv = options(tmp_path, "390x844") + steps
     code, made, asked = shoot(monkeypatch, wide, argv, "chrome")
     said = "FAIL --click #gone\nFAIL --type #gone=曲\nFAIL --expect #gone\n"
-    fits = "FAIL fits 390x844: body goes past the screen\n"
+    fits = "FAIL fits 390x844: body goes past the screen\nPASS texts\n"
     assert capsys.readouterr().out == f"PASS browser\nPASS ready\n{said}{fits}"
     sent = [method for method, _, _ in asked if method.startswith("Input.")]
     assert (code, [c[0] for c, _ in made], sent) == (1, [sys.executable, "chrome"], [])
