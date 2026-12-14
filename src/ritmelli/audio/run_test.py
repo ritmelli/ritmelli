@@ -3,7 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from ritmelli.audio import run
-from ritmelli.audio.core.meters import Laps, Meter
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     DeckFailed,
     DeckStarted,
@@ -37,7 +37,6 @@ class Recorded:
     def __init__(self) -> None:
         self.calls: list[object] = []
         self.decks: list[int] = []
-        self.laps = Laps(1)
         self.now: Meter | None = NOW
         self.dones: list[Callable[[Planned | Plan], None]] = []
         self.asked: list[tuple[str, Callable[[float | None], None]]] = []
@@ -170,6 +169,6 @@ def test_the_executors_raise_and_nothing_is_read_until_the_sound_attaches() -> N
     with pytest.raises(RuntimeError) as raised:
         run.load_deck(A, posted.append)
     assert str(raised.value) == "the sound is not started"
-    assert (run.meter(), run.laps()) == (None, None)
-    sound, _ = attached()
-    assert (run.meter(), run.laps()) == (NOW, sound.laps)
+    assert run.meter() is None
+    attached()
+    assert run.meter() == NOW

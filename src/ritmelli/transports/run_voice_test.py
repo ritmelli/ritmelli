@@ -64,7 +64,7 @@ class Pc:
     ("saved_voice", "saved_hz", "voice", "hz"),
     [("high", 112.4, "high", 112.4), ("gone", 30.0, "deep", None)],
 )
-def test_with_a_card_and_every_voice_file_the_pedal_takes_the_place_of_the_alien(
+def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
     saved_voice: str,
     saved_hz: float,
     voice: str,
@@ -79,7 +79,7 @@ def test_with_a_card_and_every_voice_file_the_pedal_takes_the_place_of_the_alien
     run.served(0).close()
     [started] = seen.started
     late = {each.id: each.latency_ms for each in started.effects}
-    assert late["voice-changer"] == 380.0
+    assert (late["voice-changer"], "alien" in late) == (380.0, True)
     assert (started.pedal, started.pedal_voice, started.speaker_hz) == (
         Pedal(("deep", "high")),
         voice,
@@ -101,7 +101,7 @@ def test_with_a_card_and_every_voice_file_the_pedal_takes_the_place_of_the_alien
     ],
     ids=["no card", "two files missing"],
 )
-def test_with_no_card_or_a_voice_file_missing_the_alien_stays_and_the_log_says_why(
+def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_says_why(
     cards: list[str],
     missing: list[str],
     blocker: str,
@@ -115,7 +115,7 @@ def test_with_no_card_or_a_voice_file_missing_the_alien_stays_and_the_log_says_w
     run.served(0).close()
     [started] = seen.started
     ids = [each.id for each in started.effects]
-    assert (started.pedal, "alien" in ids) == (None, True)
+    assert (started.pedal, "voice-changer" in ids) == (None, False)
     assert capsys.readouterr().err == f"voice changer pedal off: {blocker}\n"
 
 

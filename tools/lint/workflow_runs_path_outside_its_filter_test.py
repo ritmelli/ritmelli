@@ -24,35 +24,58 @@ on:
   push:
     branches: [main]
 """
+WIDENED = """name: Build
+
+on:
+  pull_request:
+    paths:
+      - installer/**
+      - filter/**
+      - src/ritmelli/**
+      - ui/**
+      - pytest.ini
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/build.yml
+      - .github/actions/**
+  push:
+    branches: [main]
+"""
 OCCURRENCES = {
     "#417": (
+        BEFORE,
         """\
 pytest_ini.read(os.path.join(SPECPATH, os.pardir, "pytest.ini"), encoding="utf-8")
     hiddenimports=collect_submodules(
         "ritmelli", filter=lambda name: not any(fnmatchcase(f"{name.split('.')[-1]}.py", t) for t in tests)
 """,
-        ["src/ritmelli/**", "pytest.ini"],
-    ),
-    "#445": (
-        """\
-data = collect_data_files("ritmelli", includes=["**/messages.toml", "features/voice/effects/*.toml"])
-""",
-        ["src/ritmelli/**"],
+        "",
+        ["src/ritmelli/**", "pytest.ini", ".python-version"],
     ),
     "#984": (
+        BEFORE,
         """\
 data = collect_data_files(
     "ritmelli", includes=["**/messages.toml", "features/voice/effects/*.toml", "ports/voice_changer/voices.json"]
 )
 ui = os.path.join(SPECPATH, os.pardir, "ui")
 """,
-        ["src/ritmelli/**", "ui/**"],
+        "",
+        ["src/ritmelli/**", "ui/**", ".python-version"],
+    ),
+    "#1168": (
+        WIDENED,
+        'data = collect_data_files("ritmelli")\n',
+        rule.ISS.read_text("utf-8"),
+        ["LICENSE", ".python-version"],
     ),
 }
 NO_FILTER = """on:
   pull_request:
   push:
     branches: [main]
+    paths:
+      - docs/**
 """
 NARROWER = """on:
   pull_request:
@@ -70,24 +93,29 @@ data += [(os.path.join(SPECPATH, "vendor", "downbeat.onnx"), "models")]
 ui = os.path.join(SPECPATH, os.pardir, "ui")
 pytest_ini.read(os.path.join(SPECPATH, os.pardir, "pytest.ini"), encoding="utf-8")
 """
+OTHER_PACKAGE = 'data += collect_data_files("ytmusicapi")\n'
 
 
-def flagged(workflow: str, spec: Path = rule.SPEC) -> list[tuple[int, str]]:
-    with mock.patch.object(rule, "SPEC", spec):
+def flagged(
+    workflow: str, spec: Path = rule.SPEC, iss: Path = rule.ISS
+) -> list[tuple[int, str]]:
+    with mock.patch.multiple(rule, SPEC=spec, ISS=iss):
         found = rule.check(Path(rule.FILES), ast.parse(""), workflow)
     return [(line, message.split()[0]) for line, message in found]
 
 
-def written(tmp_path: Path, spec: str) -> Path:
-    path = tmp_path / "ritmelli.spec"
-    path.write_text(spec, "utf-8")
+def written(tmp_path: Path, name: str, text: str) -> Path:
+    path = tmp_path / name
+    path.write_text(text, "utf-8")
     return path
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
 def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
-    spec, missing = OCCURRENCES[pr]
-    assert flagged(BEFORE, written(tmp_path, spec)) == [(5, m) for m in missing]
+    workflow, spec, iss, missing = OCCURRENCES[pr]
+    setup = written(tmp_path, "ritmelli.iss", iss)
+    found = flagged(workflow, written(tmp_path, "ritmelli.spec", spec), setup)
+    assert found == [(5, m) for m in missing]
 
 
 def test_the_build_of_today_and_a_build_with_no_filter_pass() -> None:
@@ -96,14 +124,18 @@ def test_the_build_of_today_and_a_build_with_no_filter_pass() -> None:
 
 
 def test_a_glob_covers_only_what_it_matches(tmp_path: Path) -> None:
-    spec = written(tmp_path, PACKED)
-    assert flagged(NARROWER, spec) == [
+    spec = written(tmp_path, "ritmelli.spec", PACKED)
+    setup = written(tmp_path, "ritmelli.iss", "")
+    assert flagged(NARROWER, spec, setup) == [
         (4, "src/ritmelli/**"),
         (4, "installer/vendor/downbeat.onnx"),
         (4, "ui/**"),
+        (4, "pyproject.toml"),
+        (4, "uv.lock"),
+        (4, ".python-version"),
     ]
 
 
 def test_a_spec_that_collects_no_ritmelli_package_is_flagged(tmp_path: Path) -> None:
-    spec = written(tmp_path, 'data += collect_data_files("ytmusicapi")\n')
+    spec = written(tmp_path, "ritmelli.spec", OTHER_PACKAGE)
     assert flagged(BEFORE, spec) == [(5, "installer/ritmelli.spec")]

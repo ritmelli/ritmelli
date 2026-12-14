@@ -3,16 +3,32 @@ en = "Voice effects"
 pt = "Efeitos de voz"
 
 ["effects.none"]
-en = "No effect"
-pt = "Sem efeito"
+en = "Natural"
+pt = "Natural"
+
+["effects.all"]
+en = "All ({count})"
+pt = "Todos ({count})"
+
+["effects.back"]
+en = "Back"
+pt = "Voltar"
+
+["effect.none.desc"]
+en = "Your clean voice, with no filter added."
+pt = "Sua voz limpa sem filtros adicionais."
 
 ["effects.delay"]
 en = "{ms} ms delay"
 pt = "atraso de {ms} ms"
 
+["effects.ms"]
+en = "{ms} ms"
+pt = "{ms} ms"
+
 ["effect.group.radio"]
-en = "Radio and speakers"
-pt = "Rádio e alto-falantes"
+en = "Radio"
+pt = "Rádio"
 
 ["effect.group.ambiente"]
 en = "Ambience"
@@ -20,7 +36,27 @@ pt = "Ambiente"
 
 ["effect.group.personagem"]
 en = "Characters"
-pt = "Personagens"
+pt = "Personagem"
+
+["effect.radio-policia.short"]
+en = "Radio"
+pt = "Rádio"
+
+["effect.locutor.short"]
+en = "FM voice"
+pt = "Locutor"
+
+["effect.voz-grossa.short"]
+en = "Deep voice"
+pt = "Grave"
+
+["effect.alien.short"]
+en = "Alien"
+pt = "Alien"
+
+["effect.estourado.short"]
+en = "Blown speaker"
+pt = "Estourado"
 
 ["effect.voice-changer.name"]
 en = "Voice changer"

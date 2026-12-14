@@ -1,4 +1,5 @@
 /** @import { PlaybackTrack, QueueEntry } from "../contract.js" */
+/** @import { Tools } from "../main.js" */
 
 const SAME_SPEED = 0.0005;
 const decimal = new Intl.NumberFormat(document.documentElement.lang, {
@@ -32,4 +33,15 @@ export function speedText(shift) {
 export function tempoOf(track) {
   const bpm = track?.tempo?.start ?? track?.tempo?.end;
   return bpm ? Math.round(bpm * 10) / 10 : null;
+}
+
+/**
+ * The tempo of the track on the deck as the player writes it beside the artist: the text of `player.bpm` with the tempo
+ * of `bpmText`, or nothing when none is known.
+ * @param {PlaybackTrack | null | undefined} track
+ * @param {Tools["t"]} t
+ */
+export function tempoText(track, t) {
+  const bpm = tempoOf(track);
+  return bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
 }

@@ -7,6 +7,7 @@ import check_citations
 import pytest
 
 NAMES = {
+    "LICENSE": 21,
     "installer/ritmelli.iss": 120,
     "src/ritmelli/machine/mic_setup.py": 140,
     "src/ritmelli/update/client.py": 210,
@@ -63,7 +64,10 @@ def test_a_citation_fails_until_it_names_its_code_and_its_tree() -> None:
         "line 11: src/ritmelli/audio/core/mixer.py:145-147: a citation needs for and code",
     ]
     drafts = "the draft cited `mic_setup.py:999` of `instala()`\ncited `mic_setup.py:9`"
-    assert wrong(drafts) == ["line 1: mic_setup.py:999: the file has 140 lines"]
+    assert wrong(f"{drafts}\nrecited `mic_setup.py:9`") == [
+        "line 1: mic_setup.py:999: the file has 140 lines",
+        "line 3: mic_setup.py:9: a citation needs for and code",
+    ]
 
 
 def test_a_line_past_the_end_of_the_file_fails() -> None:
@@ -84,10 +88,11 @@ def test_the_proof_and_the_review_are_read() -> None:
     ]
 
 
-def test_an_address_and_a_repo_are_not_citations() -> None:
+def test_an_address_a_repo_and_a_line_0_are_not_citations() -> None:
     body = (
         "serves the test manifests on `127.0.0.1:8765` and `example.com:8443`, as"
-        " `ritmelli/ritmelli-legado:app/server.py:2414-2420` does"
+        " `ritmelli/ritmelli-legado:app/server.py:2414-2420` does, and on"
+        " `example.com.:8443`; no file has `server.py:0` or `server.py:2-0`"
     )
     assert wrong(body) == []
 

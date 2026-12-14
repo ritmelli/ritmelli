@@ -46,6 +46,7 @@ PLANTED = {
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
     "src/ritmelli/machine/installed.py": NAMED,
+    "src/ritmelli/storage/legacy/folder.py": "",
     "tools/lint/reads_check.py": READS,
     "tools/lint/reads_check_test.py": "",
 }

@@ -1,9 +1,5 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run pyright", "time": "2026-12-05T15:56:20+00:00", "tool": "pyright"},
-    {"file": "", "rule": "uv run pytest", "time": "2026-12-05T15:57:08+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-05T15:57:30+00:00", "tool": "python tools/proof/prove.py"},
-    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-05T16:02:50+00:00", "tool": "pytest"}
   ],
   "fingerprint": "bed181e204887ca64f85f3c5162165356c06a4624c8b1dcf4231ab0645799d40"
 }

@@ -1,11 +1,13 @@
 from ritmelli.audio import run
 from ritmelli.audio.effects import (
+    ArmTransition,
     DeckMoved,
     DeckPaused,
     DeckResumed,
     LoadDeck,
     PauseDeck,
     PositionRead,
+    PrepareTransition,
     ReadPosition,
     RepeatDeck,
     ResumeDeck,
@@ -17,6 +19,7 @@ from ritmelli.audio.messages import (
     Continue,
     Continued,
     DeckGain,
+    HandedOver,
     Held,
     Hold,
     Jump,
@@ -27,6 +30,7 @@ from ritmelli.audio.messages import (
 )
 from ritmelli.audio.run_test import NOW, A, B, attached
 from ritmelli.audio.run_test import detached as detached
+from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.kernel import Event
 
 
@@ -101,24 +105,28 @@ def test_read_position_says_the_second_of_the_meter_only_with_a_track_on() -> No
 
 def test_with_deck_1_on_air_each_executor_reaches_deck_1_and_its_feeder() -> None:
     sound, posted = attached()
-    vars(run)["_attached"].deck = 1
+    following = LoadDeck("c.webm", 0.0, False, -14.0)
+    run.prepare_transition(PrepareTransition(following), posted.append)
+    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+    run.arm_transition(ArmTransition("q1"), posted.append)
+    run.on_event(HandedOver(token=1, frame=0, seconds=0.0, out_seconds=0.0))
     run.load_deck(LoadDeck("a.webm", 0.0, False, -20.0), posted.append)
     run.pause_deck(PauseDeck(), posted.append)
     run.resume_deck(ResumeDeck(), posted.append)
     run.seek_deck(SeekDeck(30.0), posted.append)
     run.repeat_deck(RepeatDeck(True), posted.append)
     run.stop_deck(StopDeck(), posted.append)
-    assert sound.calls == [
-        Feed(generation=1, stream="a.webm", seconds=0.0, measure=False, repeat=False),
-        Load(token=1, deck=1, generation=1, seconds=0.0),
+    assert sound.calls[2:] == [
+        Feed(generation=2, stream="a.webm", seconds=0.0, measure=False, repeat=False),
+        Load(token=3, deck=1, generation=2, seconds=0.0),
         Loop(on=False),
         DeckGain(deck=1, db=9.0),
-        Hold(token=2, deck=1),
-        Continue(token=3, deck=1),
-        Feed(generation=2, stream="a.webm", seconds=30.0, measure=False, repeat=False),
-        Jump(token=4, deck=1, generation=2, seconds=30.0),
+        Hold(token=4, deck=1),
+        Continue(token=5, deck=1),
+        Feed(generation=3, stream="a.webm", seconds=30.0, measure=False, repeat=False),
+        Jump(token=6, deck=1, generation=3, seconds=30.0),
         "repeat True",
         "halt",
-        Unload(token=5, deck=1),
+        Unload(token=7, deck=1),
     ]
     assert sound.decks == [1, 1, 1, 1]

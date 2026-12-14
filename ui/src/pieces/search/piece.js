@@ -3,10 +3,13 @@ import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
-import { MODAL, covered, onEscape } from "../overlay.js";
+import { icon } from "../icons.js";
+import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
+import { refract } from "../refraction.js";
+import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { splitTitle } from "../title.js";
 
 /** @import { Message } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -29,22 +32,26 @@ const LINK = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
+const COMPACT = matchMedia("(max-width: 999.98px)");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-const TWO_DECK = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
-const SWALLOW_MS = 500;
-const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"];
-const OUTSIDE_SKIP = "#notice, :popover-open, .desk > .side-panel";
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
-const PLACE = `<form role="search"><button class="back" type="button" hidden>
+const PLACE = `<button class="pill" type="button">${icon("search")}<span class="wide"></span><span class="short"></span>
+<kbd>Ctrl+K</kbd><span class="badge" hidden>${icon("wifi-off")}<span></span></span></button><div class="overlay">
+<form role="search"><button class="back" type="button" hidden>
 <svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true"><path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/></svg></button>
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button><button class="clear" type="button">
-<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/></svg></button></form>
-<div class="found" hidden><header><h2></h2><button class="to-shelf" type="button"></button></header>
+${icon("search")}</button><button class="clear" type="button">
+<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<button class="esc" type="button">Esc</button></form><div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
-<div class="roll"><ul></ul><p class="more" aria-live="polite"></p></div></div>`;
+<div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
+<div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
+const SHELF_HITS = 5;
+
+/** @param {string} text */
+const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** @param {number} seconds */
 function clock(seconds) {
@@ -91,7 +98,17 @@ export function mount(root, { send, mirror, t }) {
   const pick = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   const input = /** @type {HTMLInputElement} */ (pick("input"));
   const [found, heading, status, error, list, tail] = [".found", "h2", ".status", ".error", "ul", ".more"].map(pick);
-  const [roll, back, toShelf] = [".roll", ".back", ".to-shelf"].map(pick);
+  const [roll, back, pill, overlay, form] = [".roll", ".back", ".pill", ".overlay", "form"].map(pick);
+  const [youtube, shelf, shelfList] = [".roll > .group", ".shelf", ".shelf ul"].map(pick);
+  const [wide, kbd, badge] = [".pill .wide", ".pill kbd", ".pill .badge"].map(pick);
+  const lit = Boolean(root.closest(".desk"));
+  const down = () => Boolean(mirror.state.library?.youtube_down);
+  const worded = (/** @type {string} */ part, /** @type {"download" | "check"} */ drawing, /** @type {string} */ key) =>
+    `<span class="${part}">${icon(drawing)}${made("span", "", t(key)).outerHTML}</span>`;
+  const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
+  const looks = lit
+    ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + gauge
+    : "";
   const watcher = new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
@@ -103,27 +120,32 @@ export function mount(root, { send, mirror, t }) {
   /** @type {readonly Hit[]} */
   let drawn = [];
   let timer = 0;
-  /** @type {number | null} */
-  let swallowed = null;
-  let swallowUntil = 0;
-  let touchTimer = 0;
-  const staged = () => Boolean(root.closest(".desk")) && TWO_DECK.matches;
-  const swallowing = () => swallowed !== null && performance.now() < swallowUntil;
+  let opened = false;
+  let pressed = false;
+  let shelfDrawn = "[]";
+  let youtubeDown = false;
 
-  /** @param {Event} event */
-  function swallow(event) {
-    if (!swallowing() || !event.cancelable || !event.isTrusted) return;
-    if (event instanceof MouseEvent && event.type === "click" && !event.detail) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+  /**
+   * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
+   * its place.
+   */
+  function open() {
+    opened = lit;
+    show();
+    input.focus();
   }
 
-  function watchTouch() {
-    const on = (staged() && Boolean(looked)) || swallowing();
-    for (const type of TOUCH_EVENTS) {
-      if (on) addEventListener(type, swallow, { capture: true, passive: false });
-      else removeEventListener(type, swallow, true);
-    }
+  /** Closes the search over the desk, and gives the focus back to its pill when it was in the search or fell. */
+  function shut() {
+    const inside = root.contains(document.activeElement) || document.activeElement === document.body;
+    opened = false;
+    show();
+    if (inside) pill.focus();
+  }
+
+  function show() {
+    overlay.hidden = lit && !opened;
+    root.toggleAttribute("data-open", opened);
   }
 
   /**
@@ -152,7 +174,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (NARROW.matches) {
+    if (NARROW.matches && !lit) {
       scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
       pushBack("search", close);
     }
@@ -210,7 +232,8 @@ export function mount(root, { send, mirror, t }) {
     } else if (failed.key === NO_REPLY) {
       error.replaceChildren(made("strong", "", `${t("search.error.offline")} `), t("search.error.offline_hint"));
     } else if (failed.key === "search.failed") {
-      const detail = typeof failed.params.detail === "string" ? failed.params.detail : "";
+      const { detail: given = "" } = failed.params;
+      const detail = typeof given === "string" ? given : said(given);
       const hint = t(RATE_LIMIT.test(detail) ? "search.error.rate_limit_hint" : "search.error.youtube_hint");
       error.replaceChildren(
         made("strong", "", `${t("search.error.youtube")} `),
@@ -223,15 +246,26 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    found.hidden = back.hidden = !looked;
-    watchTouch();
+    found.hidden = !looked;
+    back.hidden = !looked || lit;
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
+    const youtubeHidden = lit && youtubeDown && !link;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
-    const empty = failed || hits.length ? "" : t("search.no_results");
-    if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
-    else status.textContent = link ? t("search.link_hint") : empty;
-    showError(failed);
+    youtube.hidden = !lit || !hits.length || youtubeHidden;
+    if (youtubeHidden && list.contains(document.activeElement)) input.focus();
+    list.hidden = tail.hidden = youtubeHidden;
+    drawShelf();
+    const none = !youtubeHidden && !busy && !failed && !hits.length && !shelfList.childElementCount;
+    status.classList.toggle("none", lit && none);
+    status.classList.toggle("youtube-down", youtubeHidden);
+    if (youtubeHidden) status.textContent = t("search.youtube_down.group");
+    else if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
+    else if (lit && none) {
+      status.innerHTML = icon("search");
+      status.append(made("strong", "", t("search.no_match")), made("small", "", t("search.no_match_hint")));
+    } else status.textContent = link ? t("search.link_hint") : none ? t("search.no_results") : "";
+    showError(youtubeHidden && failed?.key === "search.failed" ? null : failed);
     const over = end && hits.length ? t("search.end") : "";
     if (more) tail.replaceChildren(made("span", "lamp"), t("search.loading_more"));
     else tail.textContent = stuck ? t("search.more_failed") : over;
@@ -245,17 +279,46 @@ export function mount(root, { send, mirror, t }) {
     mark();
   }
 
+  /**
+   * The first records of the shelf whose title, channel or album holds the text, in a group under the YouTube rows on
+   * the desk, each by its song and its artist, as the shelf names it. Tells whether they changed; a focus on a row that
+   * leaves goes to the field.
+   */
+  function drawShelf() {
+    const asked = lit && looked && !looked.link ? folded(looked.text) : "";
+    const named = (/** @type {string | null} */ name) => Boolean(name && folded(name).includes(asked));
+    const records = (mirror.state.library?.shelf ?? [])
+      .filter((each) => asked && [each.title, each.channel, each.album_title, each.album_artist].some(named))
+      .slice(0, SHELF_HITS);
+    const shown = JSON.stringify(records.map((each) =>
+      [each.id, each.title, each.channel, each.album_title, each.album_artist, each.thumb, each.duration]));
+    if (shown === shelfDrawn) return false;
+    shelfDrawn = shown;
+    const held = shelfList.contains(document.activeElement);
+    shelf.hidden = !records.length;
+    shelfList.replaceChildren(...records.map((each) => {
+      const { song, artist } = splitTitle(each, t("shelf.untitled"));
+      const { id, title, duration, thumb } = each;
+      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title);
+    }));
+    if (held) input.focus();
+    return true;
+  }
+
   function mark() {
     const deck = mirror.state.playback;
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
-      paintSave(save, mirror.state, t);
+      paintSave(save, mirror.state, t, looks);
       const { video = "", title = "" } = save.dataset;
+      const { look, percent } = saveLook(mirror.state, video);
+      const figure = save.querySelector(".percent");
+      if (figure) figure.textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
       const status =
         deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
-      const failed = saveLook(mirror.state, video).look === "retry";
+      const failed = look === "retry";
       li.toggleAttribute("data-on-deck", status !== "ended");
       li.toggleAttribute("data-loading", status === "loading");
       from.classList.toggle("failed", failed);
@@ -263,55 +326,117 @@ export function mount(root, { send, mirror, t }) {
       const play = status === "ended" ? "search.result.play" : "search.result.play_on_deck";
       line.setAttribute("aria-label", t(play, { title }));
     }
+    if (lit) markQueued();
+  }
+
+  /** On the desk, + Queue of a row reads Queued while the queue holds its video or its record. */
+  function markQueued() {
+    const items = mirror.state.queue?.items ?? [];
+    for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
+      const { ref = "" } = queue.dataset;
+      const video = videoOn(mirror.state, ref);
+      const same = (/** @type {(typeof items)[number]} */ each) =>
+        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+      queue.toggleAttribute("data-queued", items.some(same));
+    }
   }
 
   /**
    * @param {Hit} hit
    * @param {string | null} link
+   * @param {string} [name] the title in full, for the tooltip and the names a screen reader reads, when the row shows
+   *   a shorter one
    */
-  function row(hit, link) {
+  function row(hit, link, name = hit.title) {
     const { ref, title, channel, thumb, duration } = hit;
     const video = videoOf(ref);
+    const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
     const li = document.createElement("li");
-    const line = made(video ? "button" : "div", "line");
+    const line = made(video || id ? "button" : "div", "line");
     const from = link ? t("search.pasted_link") : (channel ?? t("search.result.no_channel"));
     const words = made("span", "words");
     const sub = made("span", "sub");
     sub.append(made("span", "lamp"), made("span", "from", from));
-    words.append(made("span", "title", title), sub);
+    words.append(Object.assign(made("span", "title", title), { title: name }), sub);
     line.append(cover({ ref, title: link && !thumb ? from : title, thumb }, false), words);
     if (duration) {
       sub.append(made("span", "time", `· ${clock(duration)}`));
       line.append(made("span", "time", clock(duration)));
     }
     li.append(line);
-    if (!video) return li;
-    li.dataset.from = from;
+    if (!video && !id) return li;
+    if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
     const about = link ? { url: link } : { youtube_id: video, title, channel, thumb, duration };
-    const save = saveButton(video, title);
     const queue = made("button", "queue");
-    queue.innerHTML = QUEUE;
-    queue.setAttribute("aria-label", t("search.result.queue", { title }));
-    line.addEventListener("click", () => send("play_now", about).then(told));
-    save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
-    queue.addEventListener("click", () => {
-      send("enqueue", about).then((reply) => noticeQueued(reply, title, false, { t }));
+    if (lit) queue.append(made("span", "add", t("search.result.add")), made("span", "queued", t("search.result.queued")));
+    else queue.innerHTML = QUEUE;
+    queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
+    queue.dataset.ref = ref;
+    if (id) line.setAttribute("aria-label", t("search.result.play", { title: name }));
+    line.addEventListener("click", () => {
+      (id ? send("play", { id }) : send("play_now", about)).then(told);
+      if (lit) shut();
     });
-    li.append(save, queue);
+    queue.addEventListener("click", () => {
+      send("enqueue", id ? { id } : about).then((reply) => noticeQueued(reply, name, false, { t }));
+    });
+    if (video) {
+      li.dataset.from = from;
+      const save = saveButton(video, title);
+      save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
+      li.append(save);
+    }
+    li.append(queue);
     return li;
   }
 
+  const short = lit ? COMPACT : NARROW;
   const showPrompt = () => {
-    input.placeholder = t(NARROW.matches ? "search.prompt_short" : "search.prompt");
+    const key = youtubeDown ? "search.youtube_down.prompt" : short.matches ? "search.prompt_short" : "search.prompt";
+    input.placeholder = t(key);
   };
-  showPrompt();
-  NARROW.addEventListener("change", showPrompt);
-  input.setAttribute("aria-label", t("search.prompt"));
+
+  /**
+   * While YouTube is down, names the search of the shelf in the field and in its name for screen readers, and in the
+   * wide text of the pill of the desk, which the compact window hides; the pill hides Ctrl+K and shows Offline at its
+   * end.
+   */
+  function showDown() {
+    youtubeDown = down();
+    const words = t(youtubeDown ? "search.youtube_down.prompt" : "search.prompt");
+    badge.hidden = !youtubeDown;
+    kbd.hidden = youtubeDown;
+    wide.textContent = words;
+    input.setAttribute("aria-label", words);
+    showPrompt();
+  }
+
+  short.addEventListener("change", showPrompt);
+  pick(".pill .short").textContent = t("search.pill_short");
+  pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
+  showDown();
+  youtube.textContent = t("search.group.youtube");
+  pick(".shelf .group").textContent = t("search.group.shelf");
+  pill.setAttribute("aria-keyshortcuts", "Control+K");
   back.title = t("search.back_to_shelf");
-  toShelf.textContent = t("search.back_to_shelf");
-  pick(".magnifier").setAttribute("aria-label", t("search.submit"));
+  const magnifier = pick(".magnifier");
+  magnifier.setAttribute("aria-label", t("search.submit"));
+  const esc = pick(".esc");
+  esc.title = t("search.close");
+  if (lit) {
+    heading.classList.add("sr");
+    magnifier.tabIndex = -1;
+    for (const glass of [form, found]) {
+      glass.classList.add("glass-floating");
+      refract(glass, "floating");
+    }
+  }
+  show();
   const clear = pick(".clear");
   clear.title = t("search.clear");
+  short.addEventListener("change", () => {
+    if (document.activeElement === clear && !clear.checkVisibility()) input.focus();
+  });
   clear.addEventListener("click", () => {
     clearTimeout(timer);
     input.value = "";
@@ -328,7 +453,7 @@ export function mount(root, { send, mirror, t }) {
       }, PAUSE_MS);
     }
   });
-  pick("form").addEventListener("submit", (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(timer);
     const text = input.value.trim();
@@ -338,56 +463,40 @@ export function mount(root, { send, mirror, t }) {
   });
   document.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
-    if (!pick("form").contains(/** @type {Node} */ (event.target))) input.blur();
+    if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
-  addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary) return;
-    swallowed = null;
-    swallowUntil = 0;
-    const target = event.target instanceof Element ? event.target : null;
-    if (
-      event.button !== 0 ||
-      !staged() ||
-      !looked ||
-      document.querySelector(MODAL) ||
-      (target && (root.contains(target) || target.closest(OUTSIDE_SKIP)))
-    ) {
-      return;
-    }
+  pill.addEventListener("click", open);
+  esc.addEventListener("click", shut);
+  overlay.addEventListener("pointerdown", (event) => {
+    pressed = event.target === overlay;
+  });
+  overlay.addEventListener("click", (event) => {
+    if (pressed && event.target === overlay) shut();
+  });
+  document.addEventListener("keydown", (event) => {
+    const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
+    const target = root.contains(/** @type {Node | null} */ (event.target)) ? null : event.target;
+    if (!asked || covered(target, "search")) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
-    swallowed = event.pointerId;
-    swallowUntil = Infinity;
-    input.blur();
-    hide();
-  }, true);
-  for (const type of ["pointerup", "pointercancel"]) {
-    addEventListener(type, (event) => {
-      if (!(event instanceof PointerEvent) || event.pointerId !== swallowed) return;
-      swallowUntil = performance.now() + SWALLOW_MS;
-      clearTimeout(touchTimer);
-      touchTimer = setTimeout(watchTouch, SWALLOW_MS + 100);
-    }, true);
-  }
-  addEventListener("click", swallow, true);
-  addEventListener("contextmenu", swallow, true);
-  TWO_DECK.addEventListener("change", watchTouch);
+    open();
+  });
+  document.addEventListener("ritmelli:open-search", open);
   input.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (covered()) event.preventDefault();
     else close();
   });
-  onEscape("search", () => Boolean(looked), () => {
+  onEscape("search", () => (lit ? opened : Boolean(looked)), lit ? shut : () => {
     const inside = root.contains(document.activeElement);
-    if (staged()) hide();
-    else close();
+    close();
     if (inside) input.focus();
   });
   back.addEventListener("click", close);
-  toShelf.addEventListener("click", () => {
-    hide();
-    if (!TOUCH.matches) input.focus();
+  mirror.subscribe(() => {
+    const turned = down() !== youtubeDown;
+    if (turned) showDown();
+    if (turned && lit && !youtubeDown && looked?.failed) look(looked.text);
+    else if (turned || drawShelf()) draw();
+    else mark();
   });
-  pressUnderFinger(found, ".to-shelf");
-  mirror.subscribe(mark);
 }

@@ -1,6 +1,7 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
 import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -27,10 +28,14 @@ function paragraph(text) {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  const dialog = Object.assign(document.createElement("dialog"), { id: root.id, ariaLabel: t("welcome.title") });
+  const dialog = Object.assign(document.createElement("dialog"), {
+    ariaLabel: t("welcome.title"),
+    id: root.id,
+    className: "glass-floating",
+  });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
   const lamp = Object.assign(document.createElement("span"), { className: "lamp" });
-  const lines = document.createElement("span");
+  const lines = Object.assign(document.createElement("span"), { className: "lines" });
   const found = Object.assign(document.createElement("p"), { className: "found" });
   found.append(lamp, lines);
   const steps = document.createElement("ol");
@@ -48,7 +53,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {string} opener
    */
   const opens = (key, opener) => {
-    const button = Object.assign(written("button", t(key)), { type: "button" });
+    const button = Object.assign(written("button", t(key)), { className: "glass-key", type: "button" });
     button.addEventListener("click", () => /** @type {HTMLElement | null} */ (document.querySelector(opener))?.click());
     return button;
   };
@@ -59,17 +64,19 @@ export function mount(root, { send, mirror, t }) {
       Object.assign(paragraph(t("devices.discord_hint")), { className: "tip" }),
       Object.assign(written("p", t("welcome.game.push_to_talk")), { className: "tip" }),
     ),
-    step("first", Object.assign(written("button", t("welcome.first.search")), { value: "search" })),
+    step("first", Object.assign(written("button", t("welcome.first.search")), { className: "glass-key", value: "search" })),
     step("phone", opens("welcome.phone.connect", "#pairing-open")),
   );
+  const roll = Object.assign(document.createElement("div"), { className: "roll" });
+  roll.append(written("p", t("welcome.intro")), steps);
   form.append(
     Object.assign(written("h2", t("welcome.title")), { tabIndex: -1, autofocus: true }),
-    written("p", t("welcome.intro")),
-    steps,
-    Object.assign(written("button", t("welcome.start")), { className: "close" }),
+    roll,
+    Object.assign(written("button", t("welcome.start")), { className: "glass-key close" }),
   );
   dialog.append(form);
   root.replaceWith(dialog);
+  refract(dialog, "floating");
 
   /**
    * @param {string} chosen
@@ -100,7 +107,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   dialog.addEventListener("close", async () => {
-    if (dialog.returnValue === "search") /** @type {HTMLElement | null} */ (document.querySelector("#search input"))?.focus();
+    if (dialog.returnValue === "search") document.dispatchEvent(new Event("ritmelli:open-search"));
     const reply = await send("dismiss_welcome", {});
     if (!reply.ok) notice(reply.error);
   });

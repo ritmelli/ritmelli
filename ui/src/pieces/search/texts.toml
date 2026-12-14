@@ -1,10 +1,30 @@
 ["search.prompt"]
-en = "Search YouTube or paste a link"
-pt = "Buscar no YouTube ou colar um link"
+en = "Search YouTube or paste a link..."
+pt = "Buscar no YouTube ou colar link..."
 
 ["search.prompt_short"]
 en = "Search or paste a link"
-pt = "Buscar ou colar um link"
+pt = "Buscar ou colar link"
+
+["search.pill_short"]
+en = "Search..."
+pt = "Buscar..."
+
+["search.youtube_down.prompt"]
+en = "Search the shelf"
+pt = "Buscar na Prateleira"
+
+["search.youtube_down.badge"]
+en = "Offline"
+pt = "Offline"
+
+["search.youtube_down.group"]
+en = "No connection — YouTube results are unavailable offline."
+pt = "Sem conexão — resultados do YouTube indisponíveis offline."
+
+["search.close"]
+en = "Close"
+pt = "Fechar"
 
 ["search.submit"]
 en = "Search"
@@ -18,6 +38,14 @@ pt = "Limpar a busca"
 en = "Results for \"{query}\""
 pt = "Resultados para \"{query}\""
 
+["search.group.youtube"]
+en = "YouTube"
+pt = "YouTube"
+
+["search.group.shelf"]
+en = "Shelf"
+pt = "Prateleira"
+
 ["search.pasted_link"]
 en = "Pasted link"
 pt = "Link colado"
@@ -29,6 +57,14 @@ pt = "Buscando no YouTube. Isso pode levar alguns segundos."
 ["search.no_results"]
 en = "No results. Try different words or paste the video link."
 pt = "Nenhum resultado. Tente outras palavras ou cole o link do vídeo."
+
+["search.no_match"]
+en = "No results"
+pt = "Nenhum resultado"
+
+["search.no_match_hint"]
+en = "Check the spelling or search for the artist's name."
+pt = "Confira a grafia ou busque pelo nome do artista."
 
 ["search.link_hint"]
 en = "Save the audio from this link to the shelf, or play it now."
@@ -93,3 +129,19 @@ pt = "Falha no download"
 ["search.result.queue"]
 en = "Add to queue: {title}"
 pt = "Adicionar à fila: {title}"
+
+["search.result.add"]
+en = "+ Queue"
+pt = "+ Fila"
+
+["search.result.queued"]
+en = "Queued"
+pt = "Na fila"
+
+["search.result.download"]
+en = "Download"
+pt = "Baixar"
+
+["search.result.saved"]
+en = "On the shelf"
+pt = "Na prateleira"

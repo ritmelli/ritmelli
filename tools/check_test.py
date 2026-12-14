@@ -22,6 +22,7 @@ STEPS = """    steps:
       - run: uv run ruff check --ignore-noqa
       - run: uv run ruff format --check
       - run: uv run pyright
+      # run: uv run mypy
       - run: uv run lint-imports
       - run: echo uv
       - run: uv run python tools/check_layout.py
@@ -37,7 +38,7 @@ OUTPUTS = {
     "uv run ruff check --ignore-noqa": "F401 [*] `os` imported but unused\n",
     "uv run ruff format --check": " --> src\\e.py:7:14\n",
     "uv run pyright": "2 errors, 1 warning\n",
-    "uv run lint-imports": "Contracts\r\nSubprocess BROKEN\r\nWindows KEPT\r\n",
+    "uv run lint-imports": "Contracts\r\nSubprocess BROKEN\r\nNo BROKEN port KEPT\r\n",
     "uv run python tools/check_layout.py": "src/f.py: 301 lines.\nSyntaxError: x\n",
     "uv run python tools/lint/run.py": "src/g.py:5: no-comments: a.\n",
     "uv run pytest": "FAILED tools/h_test.py::test_h - assert\npkg\\slow_test.py .+ Timeout +\n+ Timeout +\n",
@@ -128,8 +129,7 @@ def red(root: Path) -> Callable[..., CompletedProcess[bytes]]:
 def test_a_red_run_notes_what_each_tool_caught_and_writes_no_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    git(tmp_path, "init", "-q", "-b", "feature/x")
-    planted(tmp_path, {".github/workflows/check.yml": STEPS})
+    forked(tmp_path, STEPS)
     ran = red(tmp_path)
     monkeypatch.setattr(check, "ran", ran)
     monkeypatch.setattr(check, "echoed", ran)
@@ -153,7 +153,7 @@ def test_a_note_takes_the_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         held.seek(1 << 40)
         check.msvcrt.locking(held.fileno(), check.msvcrt.LK_NBLCK, 1)
         with pytest.raises(PermissionError):
-            check.noted(tmp_path, "feature/x", NOTED)
+            check.noted(tmp_path, "feature/x", "", NOTED)
 
 
 @pytest.mark.timeout(20)
@@ -173,7 +173,7 @@ def test_a_green_run_writes_each_catch_of_the_branch_once_and_verify_passes_on_i
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")
     assert (done.value.code, capfd.readouterr().out) == (0, f"{check.LEFT}\n")
-    written = (tmp_path / "elevator/caught/feature-x.json").read_text("utf-8")
+    written = (tmp_path / "elevator/caught/feature-x.json").read_bytes().decode()
     assert written == WRITTEN.replace("DIGEST", json.loads(written)["fingerprint"])
     committed(tmp_path, {})
     assert check.verify(tmp_path, "origin/main", "HEAD", "feature/x") == 0

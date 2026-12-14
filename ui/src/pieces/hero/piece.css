@@ -1,0 +1,132 @@
+/* The hero, as the approved prototype of the glass desk draws it: the cover, and beside it the song on two lines, the
+   artist over its tempo and the save, the bars of its waveform, then the time with its bar; with nothing on the deck,
+   Nothing playing with the record to continue at its right. The error of the deck is a coral line under the title.
+   Beside a track it keeps to one line, and the artist moves beside its tempo, as the prototype makes room for an alert:
+   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, and in a
+   window under 640 px high, close to the 612 px where the big hero ends the keys of the deck while it is no taller than
+   its cover, all of it is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over
+   its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide
+   as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
+#hero { color: var(--text); }
+#hero .hero-normal { display: flex; align-items: center; gap: 36px; padding: 2px 8px 24px 34px; }
+#hero .hero-cover {
+  flex: none; width: 268px; height: 268px; overflow: hidden; border-radius: 38px;
+  box-shadow: 0 24px 56px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
+}
+#hero .cover {
+  position: relative; display: grid; place-items: center; height: 100%; container-type: inline-size;
+  font-weight: 700;
+}
+#hero .cover img { width: 100%; height: 100%; object-fit: cover; }
+#hero .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
+#hero .cover .ring { border: 1.8cqw solid; opacity: .9; }
+#hero .cover .name {
+  position: absolute; inset: auto 9cqw 9cqw; overflow: hidden; overflow-wrap: anywhere; font-size: 15cqw; font-weight: 800;
+  line-height: .92; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+}
+#hero .hero-info {
+  display: flex; flex: 1; flex-direction: column; align-self: stretch; justify-content: center; min-width: 0;
+  padding-right: 8px;
+}
+/* The title clips its line, for the marquee and the ellipsis, and keeps room under it for the descenders of Segoe UI,
+   which go deeper than the short line: the room inside, given back outside, makes the hero no taller. */
+#hero .hero-title {
+  overflow: hidden; margin-bottom: calc(4px - .15em); padding-bottom: .15em; white-space: nowrap;
+  text-overflow: ellipsis; font-size: 52px; font-weight: 500; letter-spacing: -.025em; line-height: 1.04;
+}
+#hero .marquee { display: inline-flex; gap: 3rem; }
+#hero .marquee:not(:has(> :nth-child(2))) { display: inline; }
+#hero .hero-subtitle {
+  margin-bottom: 7px; font-size: 30px; font-weight: 300; letter-spacing: -.012em; line-height: 1.15;
+  color: rgb(244 247 255 / 92%);
+}
+#hero .hero-artist-row { display: flex; flex-direction: column; gap: 9px; margin-bottom: 18px; }
+#hero .hero-artist { font-size: 18px; letter-spacing: .06em; color: rgb(235 242 255 / 84%); }
+#hero .hero-tags { display: flex; align-items: center; gap: 10px; }
+#hero .hero-tags:not(:has(> :not([hidden]))) { display: none; }
+#hero .bpm-chip {
+  padding: 4px 13px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 999px; background: rgb(255 255 255 / 11%);
+  font-size: 13px; color: rgb(240 245 255 / 90%);
+}
+#hero .save {
+  display: grid; place-items: center; width: 44px; height: 44px; margin-block: -10px; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+}
+#hero .save svg { width: 22px; height: 22px; }
+#hero .error { margin: -4px 0 14px; font-size: 15px; color: var(--signal); }
+#hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#hero .hero-text:has(> .error:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
+/* The bars of the waveform over the time, --tall high over a margin of --below and apart by their gap at least, as
+   the approved prototype draws them; piece.js draws as many as fit. They take only the room the cover leaves beside
+   the song, its error, its artist and the time, so the hero is no taller with them, and the room stays, empty, while
+   the waveform is on its way. The song, its error and its artist keep a block of their own, .hero-text, where their
+   margins fold together as before. */
+#hero .waves {
+  --tall: 40px; --below: 10px;
+  display: flex; flex: 1 1 0; align-items: flex-end; justify-content: space-between; gap: 2px; min-height: 0;
+  max-height: calc(var(--tall) + var(--below));
+}
+#hero .waves > span {
+  flex: 0 0 2px; height: calc((100% - var(--below)) * var(--level)); margin-bottom: var(--below); border-radius: 99px;
+  background: rgb(255 255 255 / 36%);
+}
+#hero .waves > .played { background: rgb(255 255 255 / 95%); }
+@media (prefers-reduced-motion: no-preference) {
+  #hero .waves > span { transition: background 180ms ease, height 260ms ease; }
+}
+#hero .progress-row { display: flex; align-items: center; gap: 13px; font-size: 14px; color: rgb(238 244 255 / 86%); }
+#hero .progress-track { position: relative; flex: 1; height: 6px; }
+#hero .bar {
+  --thumb-width: 12px;
+  --track: linear-gradient(#fff, #fff) 0 0 / calc(var(--thumb-width) / 2 + (100% - var(--thumb-width)) * var(--f, 0)) 100%
+    no-repeat, rgb(255 255 255 / 24%);
+  position: absolute; top: -9px; width: 100%; height: 24px; margin: 0; appearance: none; background: none;
+  cursor: pointer;
+}
+#hero .bar:disabled { cursor: default; }
+#hero .bar::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--track); }
+#hero .bar::-webkit-slider-thumb { appearance: none; width: var(--thumb-width); }
+#hero .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
+#hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
+
+#hero .hero-idle { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0 30px; }
+#hero .idle-title { font-size: 32px; font-weight: 600; letter-spacing: -.035em; line-height: 1.14; }
+#hero .idle-sub { margin-top: 4px; font-size: 16px; color: rgb(232 240 255 / 78%); }
+#hero .idle-text .error { margin: 6px 0 0; }
+#hero .continue {
+  display: inline-flex; align-items: center; gap: 13px; min-width: 228px; max-width: 43%; padding: 8px 14px 8px 9px;
+  border: 1px solid rgb(255 255 255 / 26%); border-top-color: rgb(255 255 255 / 38%); border-radius: 24px;
+  background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%), 0 6px 16px rgb(3 7 16 / 19%); text-align: left; font-size: 14px;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+@media (hover: hover) {
+  #hero .continue:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 36%); }
+}
+#hero .pic {
+  flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 15px; box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+  font-size: 1.5rem;
+}
+#hero .continue > :nth-child(2) { flex: 1; min-width: 0; }
+#hero .continue small { font-size: 13px; color: rgb(229 234 243 / 79%); }
+#hero .continue strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 600; }
+#hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
+#hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
+
+@media (max-width: 999.98px), (max-height: 639.98px) {
+  #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
+  #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
+  #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+  #hero .hero-title { margin: 0 0 -.15em; font-size: 30px; line-height: 1.15; }
+  #hero .hero-subtitle { margin: 0; font-size: 20px; }
+  #hero .hero-artist-row { gap: 6px; margin: 4px 0 10px; }
+  #hero .hero-artist { font-size: 16px; }
+  #hero .bpm-chip { padding: 2px 10px; font-size: 12px; }
+  #hero .waves { --tall: 28px; --below: 6px; }
+  #hero .progress-row { font-size: 12.5px; }
+  #hero .hero-idle { gap: 16px; padding: 12px 0 21px; }
+  #hero .idle-title { font-size: 29px; }
+  #hero .idle-sub { font-size: 15px; }
+  #hero .continue { min-width: 218px; }
+  #hero .continue strong { font-size: 16px; }
+}

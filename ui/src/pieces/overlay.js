@@ -1,9 +1,10 @@
 import { popBack, pushBack } from "./back.js";
 
-const STEPS = /** @type {const} */ (["flight", "stage", "search"]);
-export const MODAL = "dialog:modal";
-const COVERS = `${MODAL}, :popover-open`;
-const TAKERS = "dialog:modal, :popover-open";
+const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
+const MODAL = "dialog:modal";
+/** The notice is a popover on the desk only to show over what is open, and takes no key, so no key waits for it. */
+const COVERS = `${MODAL}, :popover-open:not(#notice)`;
+const TAKERS = "dialog:modal, :popover-open:not(#notice)";
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
@@ -18,9 +19,9 @@ let watched = 0;
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
  * covers the page, only a record in flight goes back, and the key goes on to the browser, which closes the dialog or an
- * auto popover such as the record menu, and leaves open a manual popover such as the closing card. The off card keeps
- * the key from the browser, which then closes nothing. When the key went to the search field, the field cancels it to
- * keep its text, and the browser closes nothing.
+ * auto popover such as the record menu, and leaves open a dialog that takes no close request, such as the closing card.
+ * The off card keeps the key from the browser, which then closes nothing. When the key went to the search field, the
+ * field cancels it to keep its text, and the browser closes nothing.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close
@@ -30,17 +31,20 @@ export function onEscape(step, open, close) {
 }
 
 /**
- * Whether the keys of the page wait: something covers the page, or the key went to a text field.
+ * Whether the keys of the page wait: something covers the page, or the key went to a text field. A pane of the phone
+ * and the list of all the effects in the side panel of the desk are the page itself, so their steps hold no key: only
+ * Esc takes them. A step that asks for its own key leaves itself out: what it shows does not cover it.
  * @param {EventTarget | null} [target]
+ * @param {(typeof STEPS)[number] | null} [own]
  */
-export function covered(target = null) {
-  const open = STEPS.some((step) => step !== "flight" && steps.get(step)?.open());
+export function covered(target = null, own = null) {
+  const open = STEPS.some((step) => !["flight", "slide", "pane"].includes(step) && step !== own && steps.get(step)?.open());
   return Boolean(document.querySelector(COVERS)) || open || typed(target);
 }
 
 /**
- * Whether the browser keeps what a key does: a dialog or a popover is open, whose controls take the key, or the key
- * went to a text field.
+ * Whether the browser keeps what a key does: a dialog or a popover other than the notice is open, whose controls take
+ * the key, or the key went to a text field.
  * @param {EventTarget | null} target
  */
 export function browserKeeps(target) {

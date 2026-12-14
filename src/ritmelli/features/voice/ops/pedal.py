@@ -18,7 +18,7 @@ LOOK = EffectLook("#4B2245", "#EBCB7A", "VOX", "wide", "plain", PEDAL, "#582250"
 
 def with_pedal(latency_ms: Callable[[], float], /) -> tuple[VoiceEffectOption, ...]:
     pedal = VoiceEffectOption(PEDAL, "Voice changer", "personagem", LOOK, latency_ms())
-    return tuple(pedal if each.id == "alien" else each for each in options())
+    return (*options(), pedal)
 
 
 def switched(voice: VoiceState, effect_id: str, /) -> tuple[Effect, ...]:

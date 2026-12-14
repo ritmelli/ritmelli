@@ -1,0 +1,39 @@
+["mini_header.open"]
+en = "Open the player"
+pt = "Abrir o tocador"
+
+["mini_header.empty"]
+en = "No record on the platter"
+pt = "Nenhum disco no prato"
+
+["mini_header.hint"]
+en = "Tap a cover to play it"
+pt = "Toque numa capa e ouça"
+
+["mini_header.hint_empty"]
+en = "Search on the Shelf"
+pt = "Busque na Prateleira"
+
+["mini_header.no_channel"]
+en = "Unknown channel"
+pt = "Canal desconhecido"
+
+["mini_header.failed"]
+en = "Stopped due to an error"
+pt = "Interrompido por erro"
+
+["mini_header.play"]
+en = "Play"
+pt = "Tocar"
+
+["mini_header.pause"]
+en = "Pause"
+pt = "Pausar"
+
+["mini_header.resume"]
+en = "Resume"
+pt = "Continuar"
+
+["mini_header.again"]
+en = "Play again"
+pt = "Tocar novamente"

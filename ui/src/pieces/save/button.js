@@ -5,9 +5,11 @@
  * download brought to the shelf is found by the record_id of its download.
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
  * on the ✓ sends delete, with Undo in the notice. A click while it downloads says that it is already downloading.
- * The deck and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry, the deck
- * for a track it plays from YouTube, and both for a video the page showed off it. The page keeps one memory of the
- * videos it showed off the shelf, filled by both.
+ * The deck, the hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
+ * the deck and the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
+ * keeps one memory of the videos it showed off the shelf, filled by all.
+ * A piece can give the button looks of its own in place of these icons, as the search on the desk does: Download, the
+ * ring with its percent inside, and On the shelf, one over the other, its sheet showing the one of the look.
  */
 
 import { notice, noticeDone } from "../../notice.js";
@@ -28,6 +30,8 @@ const LOOK_RANK = { save: 0, retry: 1, downloading: 2, saved: 3 };
 
 /** @type {Set<string>} */
 const offShelf = new Set();
+/** @type {Map<string, string>} */
+const onDeck = new Map();
 
 document.head.append(
   Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("button.css", import.meta.url).href }),
@@ -97,6 +101,25 @@ export function showsSave(state, video, alwaysShown) {
 }
 
 /**
+ * The button of the track on the deck, for the deck and the hero: its video, once found for the ref of the track, is
+ * kept for that ref, for when the state stops naming it, and it shows and paints as the top of this file says.
+ * @param {HTMLButtonElement} button
+ * @param {State} state
+ * @param {Tools["t"]} t
+ */
+export function paintTrackSave(button, state, t) {
+  const track = state.playback?.track;
+  const ref = track?.ref ?? "", onTrack = track?.video ?? "";
+  const found = videoOn(state, ref, onTrack);
+  if (found) onDeck.set(ref, found);
+  const video = onDeck.get(ref) ?? onTrack;
+  Object.assign(button.dataset, { video, title: track?.title ?? "" });
+  const trackShown = showsSave(state, onTrack, false);
+  button.hidden = !(showsSave(state, video, Boolean(videoOf(ref))) || trackShown);
+  if (!button.hidden) paintSave(button, state, t);
+}
+
+/**
  * @param {HTMLButtonElement} button
  * @param {Tools} tools
  */
@@ -123,14 +146,15 @@ export function pressSave(button, { send, mirror, t }) {
  * @param {HTMLButtonElement} button
  * @param {State} state
  * @param {Tools["t"]} t
+ * @param {string} [looks] the markup of every look, in place of its icon
  */
-export function paintSave(button, state, t) {
+export function paintSave(button, state, t, looks = "") {
   const { video, title = "", drawn = "" } = button.dataset;
   const { look, percent } = saveLook(state, video);
   if (drawn === `${look} ${percent} ${title}`) return;
   if (!drawn.startsWith(`${look} `)) {
     button.className = `save ${look}`;
-    button.innerHTML = ICONS[look];
+    if (!looks || !drawn) button.innerHTML = looks || ICONS[look];
   }
   button.dataset.drawn = `${look} ${percent} ${title}`;
   button.style.setProperty("--p", `${percent}%`);

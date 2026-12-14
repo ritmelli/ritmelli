@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/lint/accessible_name_set_twice_test.py", "rule": "uv run pytest", "time": "2026-12-14T06:00:39+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "cf3cc9872d66d912cf79d38c6f60934d5a9d409e193d6b5414e493e6bdc13db0"
+}

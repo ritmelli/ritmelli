@@ -1,3 +1,4 @@
+/** @import { PlaybackTrack, State } from "../contract.js" */
 /** @typedef {{readonly title: string, readonly channel: string | null, readonly album_title: string | null, readonly album_artist: string | null}} Titled */
 
 const TITLE_NOISE = /\s*[([](official( music)? video|official audio|audio|video ?clip|clipe oficial|lyric video|lyrics?|letra|visualizer|videoclipe|v[ií]deo oficial)[)\]]/gi;
@@ -26,4 +27,15 @@ export function splitTitle(item, untitled = "") {
     artist = left;
   }
   return { song: song || item.title, artist };
+}
+
+/**
+ * The song and the artist of the track on the deck: those of its record when it is a track of the shelf, which knows
+ * the title of its album, else those split from its title.
+ * @param {PlaybackTrack} track
+ * @param {State["library"]} library
+ */
+export function splitTrack(track, library) {
+  const record = library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
+  return splitTitle(record ?? { ...track, album_title: null, album_artist: null });
 }

@@ -32,6 +32,12 @@ numbers = itertools.count()
 class SourceFailed(Exception): ...
 
 
+class SourceLate(SourceFailed): ...
+
+
+class SourceQuit(ChildProcessError): ...
+
+
 @dataclass
 class LiveChild:
     child: Child
@@ -104,7 +110,7 @@ def _answer(name: str, live: LiveChild, number: int, end: float) -> dict[str, An
     while line := live.lines.get(timeout=max(0.0, end - clock())):
         if (answer := json.loads(line))["id"] == number:
             return answer
-    raise ChildProcessError(f"the {name} source quit without an answer")
+    raise SourceQuit(f"the {name} source quit without an answer")
 
 
 def _asked(
@@ -119,9 +125,7 @@ def _asked(
         live.missed += 1
         if live.missed >= MISSES:
             place.pop(name).child.kill()
-        raise SourceFailed(
-            f"the {name} source didn't answer in {timeout:g} s"
-        ) from None
+        raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
         raise

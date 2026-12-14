@@ -87,6 +87,22 @@ export function cover(track, short) {
 }
 
 /**
+ * Draws the cover of a track in `place`, again only when the track, its picture or its title changed. A big one takes
+ * the biggest picture YouTube has.
+ * @param {HTMLElement} place
+ * @param {Covered} track
+ * @param {boolean} small
+ */
+export function picture(place, track, small) {
+  const drawn = JSON.stringify([track.ref, track.thumb, track.title]);
+  if (place.dataset.drawn === drawn) return;
+  place.dataset.drawn = drawn;
+  place.replaceChildren(cover(track, small));
+  const img = place.querySelector("img");
+  if (img && !small) whole(img);
+}
+
+/**
  * The bands YouTube puts around the picture of a video, as an inset that cuts them: the rows, then the columns, of the
  * color of the middle of their edge. A band under 4% of the height is no band. The side bands are cut only when both
  * reach 6% of the width. Bands that would cut more than 80% stay.
@@ -142,8 +158,8 @@ function shown(img, picture) {
 }
 
 /**
- * The cover of a record in the case is as wide as the record, where the 320 px picture of the queue blurs: it takes the
- * biggest picture YouTube has, loaded once a video, with CORS so its bands can be measured and cut.
+ * A big cover, the hero's, where the small picture YouTube gives a track blurs: it takes the biggest picture YouTube
+ * has, loaded once a video, with CORS so its bands can be measured and cut.
  * @param {HTMLImageElement} img
  */
 export function whole(img) {

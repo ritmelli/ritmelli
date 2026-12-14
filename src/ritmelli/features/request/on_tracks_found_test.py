@@ -31,6 +31,7 @@ REMIX = Hit("youtube:remix123456", "Tide (Remix)", 100.0, None, None)
 SPED = Hit("youtube:spedup12345", "Tide (Speed Up)", 100.0, None, None)
 EIGHT_D = Hit("youtube:eightd12345", "Tide 8D", 100.0, None, None)
 ACOUSTIC = Hit("youtube:acoustic123", "Tide (Acústico)", 100.0, None, None)
+ALIVE = Hit("youtube:alivecovers", "Tide Alive Covers", 100.0, None, None)
 
 
 def found(start: State, hits: tuple[Hit, ...], mode: str) -> Outcome[Requested]:
@@ -62,7 +63,16 @@ def test_no_hit_is_not_found_and_a_new_hit_plays_now_or_goes_before_similar() ->
     assert found(start, (), "now") == Outcome(start, result=none)
     measured = replace(NEW_TRACK, tempo=TEMPO)
     assert found(start, (NEW,), "now") == asked(start, measured, "New")
-    entry = Entry("q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", tempo=TEMPO)
+    entry = Entry(
+        "q5",
+        NEW.ref,
+        "New",
+        90.0,
+        "Channel",
+        "mock:thumb",
+        tempo=TEMPO,
+        video=NEW_TRACK.video,
+    )
     left = QueueState(items=(Q1, entry, similar), next_qid=6)
     queued = Requested("queued", "New", 2)
     added = (TempoAsked(),)
@@ -115,7 +125,7 @@ def test_another_skips_the_deck_the_queue_the_played_and_the_song_on_deck() -> N
 
 def test_exact_title_passes_over_a_version_unless_the_text_names_it() -> None:
     versions = (LIVE, SPED, EIGHT_D, ACOUSTIC)
-    assert exact("tide", (*versions, NEW)) == plays(NEW)
+    assert exact("tide", (*versions, ALIVE, NEW)) == plays(ALIVE)
     assert exact("tide", versions) == plays(LIVE)
     assert exact("Tide remixed ao vivo", (REMIX, LIVE_REMIX)) == plays(LIVE_REMIX)
     assert exact("Ao vivo Tide", (REMIX, LIVE)) == plays(LIVE)

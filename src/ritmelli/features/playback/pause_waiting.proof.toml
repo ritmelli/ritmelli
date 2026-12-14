@@ -1,0 +1,26 @@
+[seed.playback]
+track = {ref = "mock:two", title = "Two"}
+status = "loading"
+anchor = {frame = 0, seconds = 30.0}
+starting = true
+
+[[step]]
+role = "phone"
+command = "pause"
+args = {}
+reply = {ok = true}
+state = {"playback.status" = "paused"}
+
+[[step]]
+role = "pc"
+command = "save"
+args = {query = "two"}
+reply = {ok = true}
+state = {"playback.track" = {ref = "shelf:two"}, "playback.status" = "paused", "playback.starting" = false}
+
+[[step]]
+role = "phone"
+command = "resume"
+args = {}
+reply = {ok = true}
+state = {"playback.track" = {ref = "shelf:two"}, "playback.status" = "playing"}

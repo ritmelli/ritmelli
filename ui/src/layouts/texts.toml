@@ -1,15 +1,27 @@
-["stage.label"]
-en = "Turntable"
-pt = "Toca-discos"
+["phone.mute"]
+en = "Mute voice"
+pt = "Cortar voz"
 
-["stage.close"]
-en = "Close the turntable"
-pt = "Fechar o toca-discos"
-
-["top.muted"]
+["phone.muted"]
 en = "Voice muted"
-pt = "Voz silenciada"
+pt = "Voz cortada"
 
-["top.muted_click"]
-en = "Voice muted: click to unmute"
-pt = "Voz silenciada: clique para reativar"
+["phone.effects"]
+en = "Effects"
+pt = "Efeitos"
+
+["phone.queue"]
+en = "Queue"
+pt = "Fila"
+
+["phone.shelf"]
+en = "Shelf"
+pt = "Prateleira"
+
+["phone.muted_notice"]
+en = "Voice muted: nobody in the game can hear you, but the music keeps playing."
+pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocando."
+
+["phone.back_notice"]
+en = "Your voice is back in the game."
+pt = "A sua voz voltou ao jogo."

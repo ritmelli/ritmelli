@@ -1,0 +1,23 @@
+["player.bpm"]
+en = "{bpm} BPM"
+pt = "{bpm} BPM"
+
+["player.idle"]
+en = "Nothing playing"
+pt = "Nada tocando"
+
+["player.hint_empty"]
+en = "Tap Shelf to find a song"
+pt = "Toque em Prateleira para buscar uma música"
+
+["player.hint"]
+en = "Tap Shelf to play a record or find a song"
+pt = "Toque em Prateleira para tocar um disco ou buscar uma música"
+
+["player.continue"]
+en = "Continue from {time} · {title}"
+pt = "Continuar de {time} · {title}"
+
+["player.loading"]
+en = "Loading…"
+pt = "Carregando…"

@@ -5,15 +5,9 @@ from queue import SimpleQueue
 import pytest
 
 import ritmelli
-from ritmelli import app
-from ritmelli.ports.analysis import child
 from ritmelli.ports.process.child import app_argv, open_child
 
 WAIT_S = 15
-
-
-def test_analyze_runs_the_analysis_child() -> None:
-    assert app.MODES["--analyze"] is child.main
 
 
 @pytest.mark.timeout(2 * WAIT_S)

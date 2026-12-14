@@ -18,9 +18,10 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Event, Role, State
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
-from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.sources import children, run
 from ritmelli.sources.effects import (
+    AlbumTrackSkipped,
     ChannelFound,
     DownloadAudio,
     Downloaded,
@@ -37,6 +38,24 @@ from ritmelli.sources.run_find_test import (
     plant_once,
 )
 from ritmelli.sources.run_test import NOT_STARTED, plant_source
+
+
+class Recording(Keeper):
+    def __init__(self, *given: Any) -> None:
+        super().__init__(*given)
+        self.posted: list[Event] = []
+        self.subscribers = 0
+
+    def post(self, event: Event, /) -> None:
+        self.posted.append(event)
+        super().post(event)
+
+    def subscribe(self, watcher: Callable[[Snapshot], None], /) -> Callable[[], None]:
+        self.subscribers += 1
+        return super().subscribe(watcher)
+
+    def skipped(self) -> list[str]:
+        return [e.of.hit.ref for e in self.posted if isinstance(e, AlbumTrackSkipped)]
 
 
 def test_a_download_sends_progress_then_its_file_and_when_it_came(
@@ -140,7 +159,7 @@ def test_autoplay_lookups_skip_when_invalidated_and_order_launch_with_off(
     s, find = AutoplayState, Executor(FindAlbumTrack, "sources", run.find_album_track)
     ex = {**executors("mock", EFFECT_PACKAGES), FindAlbumTrack: find}
     state = State().put(s(False, found=tuple(Similar(h, "video") for h in hits)))
-    keeper = Keeper(discover(ritmelli.features), ex, state)
+    keeper = Recording(discover(ritmelli.features), ex, state)
     keeper.subscribe(lambda n: freed.set() if not n.state[s].looking_up else None)
     request.addfinalizer(keeper.stop)
     keeper.start()
@@ -151,7 +170,11 @@ def test_autoplay_lookups_skip_when_invalidated_and_order_launch_with_off(
     keeper.submit("autoplay", {"on": False}, Role.PHONE, "off1").result()
     hold.clear()
     go.set()
-    assert freed.wait(1.0) and opened == [] and vars(keeper)["_emitted"] == {}
+    assert (
+        freed.wait(1.0)
+        and opened == []
+        and sorted(keeper.skipped()) == [h.ref for h in hits[:n]]
+    )
     run.find_album_track(FindAlbumTrack(HIT, None, tag="cover"), keeper.post)
     go.clear()
     hold[hits[0].ref] = lambda: (paused.set(), go.wait(1.0))
@@ -163,13 +186,13 @@ def test_autoplay_lookups_skip_when_invalidated_and_order_launch_with_off(
     assert (
         in_once.wait(1.0)
         and set(keeper.snapshot().state[s].looking_up) == {h.ref for h in hits[1:]}
-        and all(e.hit.ref != hits[0].ref for e, _ in vars(keeper)["_emitted"].values())
+        and keeper.skipped()[n:] == [hits[0].ref]
     )
     off = keeper.submit("autoplay", {"on": False}, Role.PHONE, "off2")
     with pytest.raises(TimeoutError):
         off.result(0.05)
     let.set()
-    assert off.result(1.0).error is None and len(vars(keeper)["_subscribers"]) == 2
+    assert off.result(1.0).error is None and keeper.subscribers == 2
     assert (len(opened), set(opened)) == (n + 1, {HIT.ref, *(h.ref for h in hits[1:])})
 
 

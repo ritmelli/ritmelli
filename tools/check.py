@@ -4,6 +4,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 from operator import itemgetter
 from pathlib import Path
@@ -64,29 +65,54 @@ def tool(step: str) -> str:
     return " ".join(word for word in words[2:] if not word.startswith("-"))
 
 
+def killed(child: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
+        subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
+    child.terminate()
+    try:
+        child.wait(KILL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
 def ran(root: Path, command: list[str], stderr: int) -> CompletedProcess[bytes]:
     child = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=stderr)
     try:
         out = child.communicate(timeout=STEP_TIMEOUT)[0]
     except subprocess.TimeoutExpired:
-        if sys.platform == "win32":
-            tree = ["taskkill", "/T", "/F", "/PID", str(child.pid)]
-            subprocess.run(tree, capture_output=True, timeout=KILL_TIMEOUT)
-        child.kill()
-        child.wait()
+        killed(child)
         raise
     return CompletedProcess(command, child.returncode, out)
 
 
-def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
-    lines: list[bytes] = []
-    with subprocess.Popen(
-        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    ) as step:
+def relayed(
+    step: subprocess.Popen[bytes], lines: list[bytes], failed: list[Exception]
+) -> None:
+    try:
         for line in cast(IO[bytes], step.stdout):
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
             lines.append(line)
+    except Exception as error:
+        failed.append(error)
+    else:
+        step.wait()
+
+
+def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
+    lines: list[bytes] = []
+    failed: list[Exception] = []
+    step = subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    relay = threading.Thread(target=relayed, args=(step, lines, failed), daemon=True)
+    relay.start()
+    relay.join(STEP_TIMEOUT)
+    if step.returncode is None:
+        killed(step)
+        raise failed[0] if failed else subprocess.TimeoutExpired(command, STEP_TIMEOUT)
     return CompletedProcess(command, step.returncode, b"".join(lines))
 
 
@@ -119,9 +145,12 @@ def caught(root: Path, step: str, output: str) -> list[tuple[str, str, str]]:
     return [(name, r, relative(root, f)) for r, f in found] or [(name, step, "")]
 
 
-def noted(common: Path, branch: str, found: list[tuple[str, str, str]]) -> None:
-    stamp = {"branch": branch, "time": datetime.now(UTC).isoformat(timespec="seconds")}
-    rows = [stamp | {"file": f, "rule": r, "tool": n} for n, r, f in found]
+def noted(
+    common: Path, branch: str, digest: str, found: list[tuple[str, str, str]]
+) -> None:
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    stamp = {"branch": branch, "fingerprint": digest, "time": now}
+    rows = [stamp | {"file": f, "rule": r, "tool": n} for n, r, f in found] or [stamp]
     with (common / RECORD).open("ab") as record:
         if sys.platform == "win32":
             record.seek(1 << 40)
@@ -144,9 +173,20 @@ def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str
     )
     record = common / RECORD
     lines = record.read_text("utf-8").splitlines() if record.exists() else []
-    recorded = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
+    mine = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
+    passed: set[str] = set()
+    recorded: list[dict[str, str]] = []
+    dropped: list[dict[str, str]] = []
+    for row in reversed(mine):
+        tree = row.pop("fingerprint", "")
+        if "tool" not in row:
+            passed.add(tree)
+        elif tree not in passed:
+            recorded.append(row)
+        else:
+            dropped.append(row)
     first: dict[tuple[str, str, str], dict[str, str]] = {}
-    for row in [*held, *recorded]:
+    for row in [*(r for r in held if r not in dropped), *reversed(recorded)]:
         key = (row["tool"], row["rule"], row["file"])
         first[key] = min(first.get(key, row), row, key=itemgetter("time"))
     rows = ",".join(f"\n    {json.dumps(r, sort_keys=True)}" for r in first.values())
@@ -164,6 +204,7 @@ def main(root: Path) -> int:
         print(DETACHED)
         return 1
     common = root / git(root, "rev-parse", "--git-common-dir").strip()
+    digest = fingerprint(worktree(root))
     failed = False
     for step in STEP.findall((root / ".github/workflows/check.yml").read_text("utf-8")):
         print(f"$ {step}", flush=True)
@@ -171,15 +212,17 @@ def main(root: Path) -> int:
         if done.returncode:
             failed = True
             output = done.stdout.decode("utf-8", "replace")
-            noted(common, branch, caught(root, step, output))
+            ran_on = digest if fingerprint(worktree(root)) == digest else ""
+            noted(common, branch, ran_on, caught(root, step, output))
     print(LEFT)
     if failed:
         return 1
+    files = worktree(root)
+    if fingerprint(files) == digest:
+        noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        written(path, common, branch, worktree(root)), "utf-8", newline="\n"
-    )
+    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
     return 0
 
 
