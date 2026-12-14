@@ -1,8 +1,9 @@
 import { notice, noticeDone } from "../../notice.js";
-import { scale } from "../../pixel/engine.js";
 import { cover } from "../cover.js";
+import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
+import "../sheen.js";
 import { switchButton } from "../switch.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
@@ -11,15 +12,17 @@ import { splitTitle } from "../title.js";
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
-const DRAWN_CROSS_PX = 10;
-const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const DRAWING_PX = 10;
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>';
-const SKELETON = `<header><h2></h2><span class="count"></span><button type="button" class="clear"></button></header><ol></ol>
-<p class="empty"></p><label class="autoplay"><span aria-hidden="true"></span></label>
+const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
+<ol><li class="section" role="none"><h3></h3><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
+<p class="off"></p><p class="empty"></p>
 <dialog aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button value="no"></button><button value="yes"></button></form></dialog>`;
 const WORDS = [
-  ["h2", "queue.title"],
+  ["h2", "queue.heading"],
+  ["h3", "queue.title"],
   [".clear", "queue.clear"],
+  [".off", "queue.similar_off"],
   [".empty", "queue.no_entries"],
   [".autoplay span", "queue.autoplay"],
   ["dialog p", "queue.clear_asked"],
@@ -38,10 +41,10 @@ function clock(seconds) {
 /**
  * @param {string} className
  * @param {string} label
- * @param {string} icon
+ * @param {string} drawing
  */
-function button(className, label, icon) {
-  const made = Object.assign(document.createElement("button"), { type: "button", className, innerHTML: icon });
+function button(className, label, drawing) {
+  const made = Object.assign(document.createElement("button"), { type: "button", className, innerHTML: drawing });
   made.setAttribute("aria-label", label);
   return made;
 }
@@ -55,20 +58,31 @@ function line(className, text) {
 }
 
 /**
+ * The row of an entry. Save holds its drawings one over the other and shows the one of its look: the bookmark with its
+ * short name under it, as Remove has, also for a download to try again; the ring of the download; the check of a
+ * video on the shelf. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says
+ * that it is one, as the title over it does not.
  * @param {QueueEntry} entry
+ * @param {boolean} upNext
  * @param {Tools["t"]} t
  */
-function row(entry, t) {
+function row(entry, upNext, t) {
   const { title } = entry;
   const { song, artist } = splitTitle(entry);
-  const li = Object.assign(document.createElement("li"), { className: entry.similar ? "similar" : "" });
+  const li = Object.assign(document.createElement("li"), { className: upNext ? "up-next sheen" : "sheen" });
   li.dataset.qid = entry.qid;
   const length = entry.duration !== null && clock(entry.duration);
   const about = line("about", "");
+  const ready = line("sync", t("queue.sync_ready"));
+  ready.insertAdjacentHTML("afterbegin", icon("sync-ready"));
   const save = saveButton("", title);
+  const get = `<span class="get">${icon("bookmark")}${line("name", t("queue.save_short")).outerHTML}</span>`;
+  const looks = `${get}<span class="ring" aria-hidden="true"></span><span class="kept">${icon("check")}</span>`;
   const play = button("play", t("queue.play", { title }), "");
+  const remove = button("remove", t("queue.remove", { title }), icon("trash"));
+  remove.append(line("name", t("queue.remove_short")));
   play.append(cover(entry, true), line("title", song), about);
-  li.append(play, save, button("remove", t("queue.remove", { title }), CROSS), button("handle", t("queue.move", { title }), GRIP));
+  li.append(play, ready, save, remove, button("handle", t("queue.move", { title }), GRIP));
   /** @param {State} state */
   const paint = (state) => {
     const video = videoOn(state, entry.ref, entry.video);
@@ -76,9 +90,11 @@ function row(entry, t) {
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
     save.hidden = !showsSave(state, video, entry.similar);
-    if (!save.hidden) paintSave(save, state, t);
+    if (!save.hidden) paintSave(save, state, t, looks);
+    const { stage, qid } = state.transition ?? {};
+    ready.hidden = stage !== "armed" || qid !== entry.qid;
     const bpm = tempoOf(entry);
-    const usual = [entry.similar && t("queue.similar"), artist, bpm && t("queue.bpm", { bpm: Math.round(bpm) }), length];
+    const usual = [upNext && entry.similar && t("queue.similar"), artist, bpm && t("queue.bpm", { bpm: Math.round(bpm) }), length];
     const text = look === "downloading" ? t("queue.downloading", { percent })
       : look === "retry" ? t("queue.not_downloaded") : usual.filter(Boolean).join(" · ");
     if (about.textContent !== text) about.textContent = text;
@@ -87,6 +103,9 @@ function row(entry, t) {
 }
 
 /**
+ * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
+ * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
+ * move and a drag count the place of an entry in the whole queue, across the two parts.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -97,11 +116,13 @@ export function mount(root, { send, mirror, t }) {
   root.innerHTML = SKELETON;
   const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   for (const [selector, key] of WORDS) found(selector).textContent = t(key);
-  const [list, clear, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".empty"), found(".autoplay")];
+  const [list, clear, off, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".off"), found(".empty"), found(".autoplay")];
+  const [upHead, similarHead, similarTitle] = [found(".section"), found(".section + .section"), found(".section + .section h3")];
   const autoplay = switchButton(t("queue.autoplay"));
   autoplayLabel.append(autoplay);
   const count = found(".count");
   const asked = /** @type {HTMLDialogElement} */ (found("dialog"));
+  const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
@@ -115,27 +136,38 @@ export function mount(root, { send, mirror, t }) {
     const on = mirror.state.autoplay?.on;
     autoplayLabel.hidden = on === undefined;
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
-    const hiddenWithFocus = !items.length && document.activeElement === clear;
-    clear.hidden = !items.length;
+    const chosen = items.reduce((upTo, entry, at) => (entry.similar ? upTo : at + 1), 0);
+    const hiddenWithFocus = !chosen && document.activeElement === clear;
+    upHead.hidden = !chosen;
+    similarHead.hidden = chosen === items.length;
+    off.hidden = on !== false;
     if (hiddenWithFocus) autoplay.focus();
     const n = items.length.toLocaleString(document.documentElement.lang);
     const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
     if (count.textContent !== counted) count.textContent = counted;
+    const seed = items[chosen]?.seed_title;
+    const titled = seed && splitTitle({ title: seed, channel: null, album_title: null, album_artist: null }).song;
+    const similar = titled ? t("queue.similar_to", { title: titled }) : t("queue.autoplay");
+    if (similarTitle.textContent !== similar) similarTitle.textContent = similar;
     empty.hidden = items.length > 0 || mirror.rev < 0;
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
-    if (built) rows = items.map((entry) => row(entry, t));
+    if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
     for (const { paint } of rows) paint(mirror.state);
     if (!built) return;
     last = seen;
     const focused = document.activeElement;
-    const held = focused && list.contains(focused) && focused.closest("li");
-    const control = held ? `.${focused.classList[0]}` : "";
-    const at = held ? [...list.children].indexOf(held) : -1;
-    list.replaceChildren(...rows.map(({ li }) => li));
-    const near = list.children[Math.min(at, list.children.length - 1)];
-    const again = held && (list.querySelector(`[data-qid="${held.dataset.qid}"] ${control}`)
-      ?? near?.querySelector(`${control}:not([hidden])`) ?? near?.querySelector(".play") ?? autoplay);
+    const held = focused && list.contains(focused) && focused.closest("li[data-qid]");
+    const control = held ? `.${focused.classList[0]}:not([hidden])` : "";
+    const at = held ? entries().indexOf(held) : -1;
+    for (const each of entries()) each.remove();
+    upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
+    similarHead.after(...rows.slice(chosen).map(({ li }) => li));
+    if (!held) return;
+    const now = entries();
+    const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
+    back?.querySelector("button")?.focus();
+    const again = back?.querySelector(control) ?? back?.querySelector("button") ?? autoplay;
     if (again instanceof HTMLElement) again.focus();
   };
   const redraw = () => {
@@ -148,9 +180,9 @@ export function mount(root, { send, mirror, t }) {
     else if (done) noticeDone(done);
     return reply.ok;
   };
-  const onCross = (/** @type {Element} */ pressed) => {
-    const { left, top, width, height } = pressed.getBoundingClientRect();
-    const near = (/** @type {number} */ off) => Math.abs(off) <= (DRAWN_CROSS_PX * scale.factor) / 2;
+  const onDrawing = (/** @type {Element} */ pressed) => {
+    const { left, top, width, height } = (pressed.querySelector("svg") ?? pressed).getBoundingClientRect();
+    const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
     return !touched || (near(touched.clientX - left - width / 2) && near(touched.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
@@ -162,54 +194,41 @@ export function mount(root, { send, mirror, t }) {
     const qid = pressed?.closest("li")?.dataset.qid;
     if (!pressed || !qid) return;
     if (pressed.classList.contains("play")) told(send("play_queued", { qid }));
-    if (pressed.classList.contains("remove") && (!event.detail || onCross(pressed))) told(send("remove", { qid }));
+    if (pressed.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
     if (pressed.classList.contains("save")) pressSave(pressed, { send, mirror, t });
   });
-  const sideways = () => getComputedStyle(list).display === "flex";
   list.addEventListener("keydown", (event) => {
-    const side = sideways();
-    const step = event.key === "ArrowUp" || (side && event.key === "ArrowLeft") ? -1
-      : event.key === "ArrowDown" || (side && event.key === "ArrowRight") ? 1 : 0;
+    const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     const li = event.target instanceof Element && event.target.matches(".handle") ? event.target.closest("li") : null;
     if (!step || !li) return;
     event.preventDefault();
-    const to = [...list.children].indexOf(li) + step;
-    if (to >= 0 && to < list.children.length) move(li, to);
+    const to = entries().indexOf(li) + step;
+    if (to >= 0 && to < entries().length) move(li, to);
   });
   list.addEventListener("pointerdown", (event) => {
     const handle = event.target instanceof Element ? event.target.closest(".handle") : null;
     const li = handle?.closest("li");
     if (!(handle instanceof HTMLElement) || !li || event.button > 0) return;
-    const side = sideways();
-    const axis = (/** @type {PointerEvent} */ each) => (side ? each.clientX : each.clientY);
-    const gap = side ? parseFloat(getComputedStyle(list).columnGap) || 0 : 0;
-    const span = (/** @type {HTMLElement} */ each) => (side ? each.offsetWidth + gap : each.offsetHeight);
-    const from = [...list.children].indexOf(li);
+    const from = entries().indexOf(li);
     const done = new AbortController();
-    let start = axis(event);
+    let start = event.clientY;
     handle.setPointerCapture(event.pointerId);
     dragging = true;
     li.classList.add("dragged");
     handle.addEventListener("pointermove", (moving) => {
-      let delta = (axis(moving) - start) / scale.factor;
       const { previousElementSibling: before, nextElementSibling: after } = li;
-      if (before instanceof HTMLElement && delta < -span(before) / 2) {
-        li.after(before);
-        start -= span(before) * scale.factor;
-        delta += span(before);
-      } else if (after instanceof HTMLElement && delta > span(after) / 2) {
-        li.before(after);
-        start += span(after) * scale.factor;
-        delta -= span(after);
-      }
-      li.style.transform = `${side ? "translateX" : "translateY"}(${delta}px)`;
+      const [top, delta] = [li.offsetTop, moving.clientY - start];
+      if (before instanceof HTMLElement && delta < -before.offsetHeight / 2) li.after(before);
+      else if (after instanceof HTMLElement && delta > after.offsetHeight / 2) li.before(after);
+      start += li.offsetTop - top;
+      li.style.transform = `translateY(${moving.clientY - start}px)`;
     }, { signal: done.signal });
     const dropped = () => {
       done.abort();
       dragging = false;
       li.style.transform = "";
       li.classList.remove("dragged");
-      const to = [...list.children].indexOf(li);
+      const to = entries().indexOf(li);
       if (to === from) redraw();
       else move(li, to);
     };
@@ -218,7 +237,7 @@ export function mount(root, { send, mirror, t }) {
   });
   clear.addEventListener("click", () => {
     asked.returnValue = "";
-    openModal(asked, () => (clear.hidden ? autoplay : clear));
+    openModal(asked, () => (upHead.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));

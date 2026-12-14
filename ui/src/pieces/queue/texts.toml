@@ -1,14 +1,18 @@
+["queue.heading"]
+en = "Queue"
+pt = "Fila"
+
 ["queue.title"]
 en = "Up next"
 pt = "A seguir"
 
 ["queue.count_one"]
-en = "{n} record"
-pt = "{n} disco"
+en = "{n} track"
+pt = "{n} música"
 
 ["queue.count_other"]
-en = "{n} records"
-pt = "{n} discos"
+en = "{n} tracks"
+pt = "{n} músicas"
 
 ["queue.no_entries"]
 en = "The queue is empty."
@@ -27,8 +31,28 @@ en = "Move {title} in the queue: drag it, or use the up and down arrow keys"
 pt = "Mover {title} na fila: arraste ou use as setas para cima e para baixo"
 
 ["queue.similar"]
-en = "Auto"
-pt = "Automático"
+en = "Similar"
+pt = "Parecida"
+
+["queue.similar_to"]
+en = "Similar to {title}"
+pt = "Parecidas com {title}"
+
+["queue.similar_off"]
+en = "Similar suggestions off."
+pt = "Sugestões parecidas desligadas."
+
+["queue.sync_ready"]
+en = "SYNC ready"
+pt = "SYNC pronto"
+
+["queue.save_short"]
+en = "Save"
+pt = "Salvar"
+
+["queue.remove_short"]
+en = "Remove"
+pt = "Remover"
 
 ["queue.bpm"]
 en = "{bpm} BPM"
@@ -43,8 +67,8 @@ en = "Not downloaded: plays from YouTube"
 pt = "Não baixado: toca pelo YouTube"
 
 ["queue.autoplay"]
-en = "Play similar songs"
-pt = "Tocar parecidas"
+en = "Similar"
+pt = "Parecidas"
 
 ["queue.clear"]
 en = "Clear the queue"
