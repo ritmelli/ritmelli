@@ -1,11 +1,15 @@
-#usage {
-  width: 520px; padding: 18px 20px 16px; border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case);
-  color: var(--ink); background: var(--case-background); box-shadow: var(--case-shadow); color-scheme: light;
-}
-#usage::backdrop { background: rgb(20 10 6 / .62); }
+/* The request of the usage data is a dialog of floating glass (pieces/glass.css), in the look of the dialogs of the
+   approved prototype of the glass desk, which draws no such request. Its two keys are the same pill of glass, in place
+   of the aluminium key that base.css gives each button of a dialog, so neither answer stands out. */
+#usage { width: 520px; }
 #usage form { display: grid; gap: 14px; }
-#usage h2 { font-family: "Jersey 10", "Archivo", sans-serif; font-size: 37.333px; font-weight: 400; line-height: 36px; }
+#usage h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white; }
 #usage h2:focus { outline: none; }
-#usage p { font-size: .9375rem; color: #3f2f24; }
-#usage div { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; }
-#usage button { min-height: 2.75rem; padding: 0 1rem; }
+#usage p { font-size: 14px; color: var(--text-soft); }
+#usage div { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+#usage button {
+  min-height: 34px; padding: 0 14px 1px; border: 1px solid rgb(255 255 255 / 15%); border-image: none; border-radius: 999px;
+  background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 7%); transform: none; color: var(--text); font-size: 13.5px; font-weight: 400;
+}
+@media (hover: hover) { #usage button:hover { background: rgb(255 255 255 / 20%); } }

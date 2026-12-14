@@ -1,6 +1,7 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
 import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -27,10 +28,14 @@ function paragraph(text) {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  const dialog = Object.assign(document.createElement("dialog"), { id: root.id, ariaLabel: t("welcome.title") });
+  const dialog = Object.assign(document.createElement("dialog"), {
+    ariaLabel: t("welcome.title"),
+    id: root.id,
+    className: "glass-floating",
+  });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
   const lamp = Object.assign(document.createElement("span"), { className: "lamp" });
-  const lines = document.createElement("span");
+  const lines = Object.assign(document.createElement("span"), { className: "lines" });
   const found = Object.assign(document.createElement("p"), { className: "found" });
   found.append(lamp, lines);
   const steps = document.createElement("ol");
@@ -62,14 +67,16 @@ export function mount(root, { send, mirror, t }) {
     step("first", Object.assign(written("button", t("welcome.first.search")), { value: "search" })),
     step("phone", opens("welcome.phone.connect", "#pairing-open")),
   );
+  const roll = Object.assign(document.createElement("div"), { className: "roll" });
+  roll.append(written("p", t("welcome.intro")), steps);
   form.append(
     Object.assign(written("h2", t("welcome.title")), { tabIndex: -1, autofocus: true }),
-    written("p", t("welcome.intro")),
-    steps,
+    roll,
     Object.assign(written("button", t("welcome.start")), { className: "close" }),
   );
   dialog.append(form);
   root.replaceWith(dialog);
+  refract(dialog, "floating");
 
   /**
    * @param {string} chosen
