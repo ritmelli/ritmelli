@@ -244,7 +244,7 @@
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
 .desk #search .save { justify-items: end; background: none; }
-.desk #search :is(.save, .gauge, .queue) > * { grid-area: 1 / 1; }
+.desk #search :is(.gauge, .queue) > * { grid-area: 1 / 1; }
 .desk #search :is(.get, .kept) { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
 .desk #search :is(.get, .percent) { color: rgb(242 246 255 / 90%); }
 .desk #search .get { padding: 6px 8px; }
@@ -253,12 +253,10 @@
   color: rgb(240 246 255 / 90%); font-size: 13px; translate: 0 -1px;
 }
 .desk #search .save svg { width: 16px; height: 16px; }
-.desk #search .gauge { display: grid; place-items: center; width: 80px; }
+.desk #search .gauge { width: 80px; }
 .desk #search .save .ring { width: 40px; height: 40px; mask: radial-gradient(transparent 60%, black 63%); }
 .desk #search .percent { font-size: 11.5px; font-weight: 500; }
-.desk #search .save:not(.saved) .kept, .desk #search .save:is(.saved, .downloading) .get,
-.desk #search .save:not(.downloading) .gauge, .desk #search .queue:not([data-queued]) > .queued,
-.desk #search .queue[data-queued] > .add { visibility: hidden; }
+.desk #search .queue:not([data-queued]) > .queued, .desk #search .queue[data-queued] > .add { visibility: hidden; }
 @media (hover: hover) {
   .desk #search li:hover { background: rgb(255 255 255 / 8%); }
   .desk #search li:hover .play { opacity: 1; }

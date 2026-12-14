@@ -1,6 +1,9 @@
 .save { color: var(--text-soft); }
 .save.saved { color: var(--text); }
 .save.retry { color: var(--ruby); }
+.save > :is(.get, .gauge, .kept) { grid-area: 1 / 1; }
+.save .gauge { display: grid; place-items: center; }
+.save:is(.saved, .downloading) > .get, .save:not(.downloading) > .gauge, .save:not(.saved) > .kept { visibility: hidden; }
 .save .ring {
   width: 22px; height: 22px; border-radius: 50%;
   background: conic-gradient(var(--accent) var(--p), rgb(255 255 255 / 20%) 0);
