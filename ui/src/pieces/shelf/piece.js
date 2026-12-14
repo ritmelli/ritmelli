@@ -437,6 +437,14 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     compact.addEventListener("change", lay);
     lay();
   }
+  /** A button of the order that loses the focus as its place hides, as the window widens, takes it back once laid out. */
+  orders.addEventListener("focusout", (event) => {
+    const left = event.target;
+    if (event.relatedTarget || orders.checkVisibility() || !(left instanceof HTMLElement)) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && left.checkVisibility()) left.focus();
+    });
+  });
   menu.addEventListener("click", () => menu.hidePopover());
   addEventListener("resize", () => menu.hidePopover());
   menu.addEventListener("toggle", () => {
