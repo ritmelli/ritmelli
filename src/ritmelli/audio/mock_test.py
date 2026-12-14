@@ -1,3 +1,4 @@
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     DeckEnded,
     DeckFailed,
@@ -7,7 +8,14 @@ from ritmelli.audio.effects import (
     SetMusicGain,
     StopDeck,
 )
-from ritmelli.audio.mock import gains, load_deck, set_music_gain, stop_deck, stops
+from ritmelli.audio.mock import (
+    gains,
+    load_deck,
+    meter,
+    set_music_gain,
+    stop_deck,
+    stops,
+)
 from ritmelli.kernel import Event
 
 
@@ -47,3 +55,20 @@ def test_a_stream_that_ends_ends_at_once_unless_it_repeats() -> None:
         DeckStarted(once, 0, 30.0),
         DeckEnded(once, 0, 30.0),
     ]
+
+
+def test_the_mock_meter_is_fixed_at_the_given_anchor() -> None:
+    assert meter(480, 12.5) == Meter(
+        frame=480,
+        seconds=12.5,
+        aired=480,
+        out_seconds=0.0,
+        track=0.0,
+        mic=0.0,
+        out=0.0,
+        ring=True,
+        readers=1,
+        headroom_min_ms=None,
+        dry_outs=0,
+        lap_max_ms=0.0,
+    )

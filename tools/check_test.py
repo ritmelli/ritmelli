@@ -115,12 +115,8 @@ def red(root: Path) -> Callable[..., CompletedProcess[bytes]]:
     }
     texts = OUTPUTS | reruns
 
-    def ran(
-        _: Path, command: list[str], stderr: int = subprocess.STDOUT
-    ) -> CompletedProcess[bytes]:
-        shown = " ".join(command)
-        assert stderr == (subprocess.DEVNULL if shown in reruns else subprocess.STDOUT)
-        return CompletedProcess(command, 1, texts[shown].encode())
+    def ran(_: Path, command: list[str]) -> CompletedProcess[bytes]:
+        return CompletedProcess(command, 1, texts[" ".join(command)].encode())
 
     return ran
 
