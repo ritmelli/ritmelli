@@ -28,6 +28,7 @@ class Record:
     video_thumb: str | None = None
     cover_looked_up: bool = False
     tempo: Tempo | None = None
+    short_title: str | None = None
 
 
 @dataclass(frozen=True)
