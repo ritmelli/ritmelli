@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "ui/src/layouts/desk-columns.css", "rule": "clean-merge-keeps-both-copies-of-a-line", "time": "2026-12-14T23:21:42+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-14T23:22:57+00:00", "tool": "python tools/ui.py"}
   ],
-  "fingerprint": "34acaa4faee9d4b26d1303eac041c22b466c80ca985627a83465387d36203634"
+  "fingerprint": "82e8e410e7478ec73820d99c37e387c7abc89100538597d34804b36010dbb7af"
 }

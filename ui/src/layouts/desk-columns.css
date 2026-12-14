@@ -57,8 +57,8 @@
    its hero: past the padding of the column, level with the top of the cover, from the left of the text to the right of
    the column, which the hero gives in --hero-cover-top and --hero-text-left, and no taller than the room the hero keeps
    above its text, less a gap that keeps it off that text. There it takes no room from the lid, and the hero and the
-   deck keep their place. layouts/desk.js lays it there while its whole text fits, and else at the top of the column. */
-.desk > .column { position: relative; }
+   deck keep their place. layouts/desk.js lays it there while its whole text fits and the alert of YouTube down does
+   not lie there, and else at the top of the column. */
 .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
   position: absolute; top: calc(var(--room) + var(--hero-cover-top));
   left: calc(var(--room) + var(--hero-text-left)); right: var(--room);

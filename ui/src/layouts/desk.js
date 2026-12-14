@@ -169,11 +169,14 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
  * alert of YouTube down, the hero, the deck and the place of the tabs, which holds the shelf, with the dock over its
  * bottom, whose queue button opens the queue as a popover, and the side panel holds the mixer, Mute voice and the
- * effects, on a glass fixed to the window that stays while the panel scrolls. The warning lies over the hero while the
- * hero shows a track and the whole text of the warning fits the room the hero keeps above its text, and the hero then
- * takes data-alert; else it sits at the top of the column, and its height with the gap under it goes to --unread-room,
- * which the lid of the deck gives up while it has height left. Where it lies is measured again as the warning or the
- * hero change size and as a font loads, since over the hero its box keeps the height of the room while its text grows.
+ * effects, on a glass fixed to the window that stays while the panel scrolls. One thing lies over the hero at a time,
+ * and the alert of YouTube down keeps that place, as the prototype lays it there. The warning lies over the hero while
+ * the hero shows a track, the alert does not lie there and the whole text of the warning fits the room the hero keeps
+ * above its text, and the hero then takes data-alert; else it sits at the top of the column, and its height with the
+ * gap under it goes to --unread-room, which the lid of the deck gives up while it has height left. Where it lies is
+ * measured again as the warning, the hero or the alert change size and as a font loads, since over the hero its box
+ * keeps the height of the room while its text grows. Its observer is made before the one of the alert, and observers of
+ * a size run in the order they were made, so the alert then measures the text of the hero without data-alert.
  * The warning moving into or out of the column, the room it takes from the lid and its trial out of the column, which
  * can shorten the column under its scroll, move what the column shows, so while the column is scrolled the layout
  * notes, as it scrolls, how far below its top sits the place of the tabs while the shelf shows above the dock, else the
@@ -248,6 +251,8 @@ export function mount(root, tools) {
   shelf(places.shelf, tools);
   const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
   const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
+  const alert = places.youtube_down;
+  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
   column.prepend(unread);
   const held = [places.hero, places.deck];
   /** @type {HTMLElement | undefined} */
@@ -263,24 +268,23 @@ export function mount(root, tools) {
   column.addEventListener("scroll", look);
   const lay = () => {
     if (!seen || Math.abs(below(seen, column) - was + column.scrollTop - noted) < 1) look();
-    unread.toggleAttribute("data-over-hero", true);
-    const over = getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
+    const taken = !alert.hidden && text.checkVisibility();
+    unread.toggleAttribute("data-over-hero", !taken);
+    const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     const height = over ? 0 : unread.offsetHeight;
     document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
     if (seen) column.scrollTop += below(seen, column) - was;
   };
-  const placed = new ResizeObserver(lay);
-  for (const each of [unread, places.hero]) placed.observe(each);
+  const resized = new ResizeObserver(lay);
+  for (const each of [unread, places.hero, alert]) resized.observe(each);
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const alert = places.youtube_down;
-  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
   const placed = new ResizeObserver(() => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
