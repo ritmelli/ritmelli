@@ -20,7 +20,9 @@ document.head.append(sheet);
  * its album. The cover takes the biggest picture YouTube has, drawn again only when the track, its picture or its title
  * changed. The time played shows at the left under the bar and the time left at the right, both at the second the bar
  * shows, which a drag moves before the deck does. The bar that turns off under the focus, as when Esc stops the track,
- * passes the focus to play or pause. Space and Esc of the page play, pause and stop the track, as on the deck.
+ * passes the focus to play or pause, or, when that is off too, as after the stop of a record deleted from the shelf
+ * with nothing in the history, to the first control after the bar that shows and is on, such as next. Space and Esc of
+ * the page play, pause and stop the track, as on the deck.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -73,7 +75,11 @@ export function mount(root, tools) {
     bar.max = String(length);
     bar.disabled = !length;
     buttons.draw();
-    if (focused && bar.disabled) toggler.focus();
+    if (focused && bar.disabled) {
+      const controls = /** @type {HTMLElement[]} */ ([...document.querySelectorAll("button, input")]);
+      const after = controls.filter((each) => bar.compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING);
+      [toggler, ...after].find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus();
+    }
     tick();
   }
 
