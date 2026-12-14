@@ -1,11 +1,3 @@
-["visor.sync"]
-en = "SYNC"
-pt = "NO RITMO"
-
-["visor.fade"]
-en = "FADE"
-pt = "FADE"
-
 ["visor.beat"]
 en = "Beat-matched transition"
 pt = "Transição no ritmo"
