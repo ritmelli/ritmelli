@@ -3,6 +3,7 @@ import { paint } from "../../pixel/engine.js";
 import { woodenBox } from "../../pixel/sheets/quick.js";
 import { said } from "../../texts.js";
 import { cover } from "../cover.js";
+import { icon } from "../icons.js";
 import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { splitTitle } from "../title.js";
@@ -17,20 +18,13 @@ const RESUME_PAST_SECONDS = 5;
 const RESUME_BEFORE_END_SECONDS = 10;
 const RESUME_CARDS = 12;
 const KEYS = 9;
-const END_SLOP = 2;
-const STEP_MIN = 120;
-const STEP_SHARE = 0.8;
 const HOP_PX = 6;
 const HOP_MS = 300;
-const PAGE_SIZE = 9;
-const PAGE_COLUMNS = 3;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
-const ARROW_LEFT = '<svg viewBox="0 0 5 7" width="10" height="14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v1h-2zM2 1h2v1h-2zM1 2h2v1h-2zM0 3h2v1h-2zM1 4h2v1h-2zM2 5h2v1h-2zM3 6h2v1h-2z"/></svg>';
-const ARROW_RIGHT = '<svg viewBox="0 0 5 7" width="10" height="14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM2 4h2v1h-2zM1 5h2v1h-2zM0 6h2v1h-2z"/></svg>';
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
@@ -84,9 +78,7 @@ function made(tag, name, text = "") {
 export function mount(root, { send, mirror, t }) {
   root.innerHTML = `<div class="unread" role="status"></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
-<h2>${t("shelf.title")}</h2><p class="count"></p><ul class="records"></ul><div class="dots" aria-hidden="true" hidden></div>
-<button type="button" class="arrow prev" aria-label="${t("shelf.prev")}" title="${t("shelf.prev")}">${ARROW_LEFT}</button>
-<button type="button" class="arrow next" aria-label="${t("shelf.next")}" title="${t("shelf.next")}">${ARROW_RIGHT}</button>
+<h2>${t("shelf.title")} <span class="count"></span></h2><ul class="records"></ul>
 <p class="empty"><strong>${t("shelf.empty")}</strong> ${t("shelf.empty_hint")}</p>
 <section class="continue"><h2>${t("shelf.continue_listening")}</h2><div class="cards"></div></section>
 <div class="menu" popover><button class="resume"></button><button class="next">${t("shelf.play_next")}</button>
@@ -102,11 +94,8 @@ export function mount(root, { send, mirror, t }) {
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unread, quickSounds, sounds, continueListening, cards, records, dots, empty, menu] =
-    ["unread", "quick", "sounds", "continue", "cards", "records", "dots", "empty", "menu"].map(part);
-  const onDesk = Boolean(root.closest(".desk"));
-  const prev = /** @type {HTMLButtonElement} */ (root.querySelector(".prev"));
-  const next = /** @type {HTMLButtonElement} */ (root.querySelector(".next"));
+  const [unread, quickSounds, sounds, continueListening, cards, records, empty, menu] =
+    ["unread", "quick", "sounds", "continue", "cards", "records", "empty", "menu"].map(part);
   const [soundCount, recordCount] = root.querySelectorAll(".count");
   const [toResume, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
   const [renaming, deleting] = root.querySelectorAll("dialog");
@@ -204,19 +193,12 @@ export function mount(root, { send, mirror, t }) {
     };
   }
 
-  /** @param {LibraryRecord} each */
-  function tagText(each) {
-    const { song, artist } = splitTitle(each, t("shelf.untitled"));
-    const time = each.duration ? clock(each.duration) : "";
-    return { song, about: [artist, time].filter(Boolean).join(" · "), time };
-  }
-
   /**
    * @param {LibraryRecord} each
    * @param {number} index
    */
   function record(each, index) {
-    const li = document.createElement("li");
+    const li = made("li", "record");
     li.dataset.id = each.id;
     const play = made("button", "play");
     play.setAttribute("aria-label", t("shelf.play_from_start", { title: each.title }));
@@ -230,23 +212,20 @@ export function mount(root, { send, mirror, t }) {
         );
       }
     });
-    play.append(shelfCover(each));
+    const dot = made("span", "dot");
+    dot.innerHTML = icon("play");
+    play.append(shelfCover(each), dot);
     const tag = made("span", "tag");
     if (index < KEYS) {
       const key = made("kbd", "key", String(index + 1));
       key.title = t("shelf.key_hint", { n: index + 1 });
       tag.append(key);
     }
-    const { song, about, time } = tagText(each);
-    tag.append(
-      made("span", "title", each.title),
-      made("span", "song", song),
-      made("span", "about", about),
-      made("span", "time", time),
-      made("span", "on-deck", t("shelf.on_deck")),
-    );
+    const { song, artist } = splitTitle(each, t("shelf.untitled"));
+    tag.append(made("span", "title", song), made("span", "artist", artist));
     play.append(tag);
-    const more = made("button", "more", "⋯");
+    const more = made("button", "more");
+    more.innerHTML = icon("more");
     more.setAttribute("aria-label", t("shelf.more", { title: each.title }));
     more.setAttribute("aria-expanded", "false");
     more.popoverTargetElement = menu;
@@ -317,50 +296,6 @@ export function mount(root, { send, mirror, t }) {
     return order.flatMap((id) => byId.get(id) ?? []);
   }
 
-  function syncArrows() {
-    const max = records.scrollWidth - records.clientWidth;
-    const atStart = records.scrollLeft <= END_SLOP;
-    const atEnd = records.scrollLeft >= max - END_SLOP;
-    const focused = document.activeElement;
-    if (prev.disabled !== atStart) prev.disabled = atStart;
-    if (next.disabled !== atEnd) next.disabled = atEnd;
-    if (focused === prev && atStart) (atEnd ? records.querySelector("button") : next)?.focus();
-    if (focused === next && atEnd) (atStart ? records.querySelector("button") : prev)?.focus();
-  }
-
-  function markPage() {
-    if (dots.hidden) return;
-    const limit = records.scrollWidth - records.clientWidth;
-    const origin = records.getBoundingClientRect().left - records.scrollLeft;
-    let current = 0;
-    let nearest = Infinity;
-    records.querySelectorAll(":scope > li.page").forEach((page, at) => {
-      const stop = Math.min(limit, page.getBoundingClientRect().left - origin);
-      const distance = Math.abs(records.scrollLeft - stop);
-      if (distance < nearest) {
-        nearest = distance;
-        current = at;
-      }
-    });
-    [...dots.children].forEach((dot, at) => dot.classList.toggle("here", at === current));
-  }
-
-  function paginate() {
-    const items = [...records.children];
-    items.forEach((li, at) => {
-      const item = /** @type {HTMLLIElement} */ (li);
-      item.style.setProperty("--column", String(Math.floor(at / PAGE_SIZE) * PAGE_COLUMNS + (at % PAGE_COLUMNS) + 1));
-      item.style.setProperty("--row", String(Math.floor((at % PAGE_SIZE) / PAGE_COLUMNS) + 1));
-      item.classList.toggle("page", at % PAGE_SIZE === 0);
-    });
-    const pages = Math.ceil(items.length / PAGE_SIZE);
-    dots.hidden = pages < 2;
-    if (dots.childElementCount !== pages) {
-      dots.replaceChildren(...Array.from({ length: pages }, () => document.createElement("span")));
-    }
-    markPage();
-  }
-
   function draw() {
     shelf = ordered(mirror.state.library?.shelf ?? []);
     const files = mirror.state.library?.unread ?? [];
@@ -369,13 +304,11 @@ export function mount(root, { send, mirror, t }) {
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
-    let changed = false;
     if (downloadsShown !== downloadsDrawn) {
       downloadsDrawn = downloadsShown;
       for (const li of downloadItems) li.remove();
       downloadItems = downloads.map(download);
       records.append(...downloadItems);
-      changed = true;
     }
     downloads.forEach((each, at) => downloadItems[at].style.setProperty("--progress", `${Math.round(each.progress * 100)}%`));
     if (shown !== drawn) {
@@ -394,17 +327,15 @@ export function mount(root, { send, mirror, t }) {
       recordCount.textContent = counted(shelf.length, "shelf.record_count_one", "shelf.record_count");
       unread.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
-      changed = true;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
       shelf.forEach((each, at) => {
         const li = records.children[at];
-        const { song, about } = tagText(each);
-        /** @type {HTMLElement} */ (li.querySelector(".song")).textContent = song;
-        /** @type {HTMLElement} */ (li.querySelector(".about")).textContent = about;
+        const { song, artist } = splitTitle(each, t("shelf.untitled"));
+        /** @type {HTMLElement} */ (li.querySelector(".title")).textContent = song;
+        /** @type {HTMLElement} */ (li.querySelector(".artist")).textContent = artist;
       });
     }
-    if (changed && !onDesk) paginate();
     quickSounds.hidden = !sounds.childElementCount;
     continueListening.hidden = !cards.childElementCount;
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0;
@@ -417,7 +348,6 @@ export function mount(root, { send, mirror, t }) {
       button.toggleAttribute("data-playing", onTop.has(`shelf:${button.value}`));
     }
     if (root.closest(".desk")) paint(quickSounds, woodenBox(quickSounds));
-    syncArrows();
   }
 
   cancel.addEventListener("click", () => renaming.close());
@@ -431,16 +361,6 @@ export function mount(root, { send, mirror, t }) {
   sounds.addEventListener("scroll", () => {
     if (quickSounds.querySelector(":scope > canvas")) paint(quickSounds, woodenBox(quickSounds));
   });
-  for (const [arrow, side] of /** @type {const} */ ([[prev, -1], [next, 1]])) {
-    arrow.addEventListener("click", () => {
-      records.scrollBy({
-        left: side * Math.max(STEP_MIN, records.clientWidth * STEP_SHARE),
-        behavior: reducedMotion.matches ? "auto" : "smooth",
-      });
-    });
-  }
-  records.addEventListener("scroll", syncArrows, { passive: true });
-  new ResizeObserver(syncArrows).observe(records);
   document.addEventListener("keydown", (event) => {
     const each = /^[1-9]$/.test(event.key) ? shelf[Number(event.key) - 1] : undefined;
     const held = event.ctrlKey || event.altKey || event.metaKey;
@@ -465,12 +385,11 @@ export function mount(root, { send, mirror, t }) {
     record: (id) => shelf.find((each) => each.id === id),
     play: (each) => ask("play", { id: each.id }),
     playNext: (each) => enqueue(each, true),
-    openMenu,
     mirror,
     t,
   });
-  if (!onDesk) {
-    records.addEventListener("scroll", () => requestAnimationFrame(markPage), { passive: true });
+  /** A long press on a record, or a right click, opens its menu, on every layout. */
+  function openMenuOnHold() {
     /** @type {{id: number, recordId: string, x: number, y: number, ready: boolean, timer: number} | null} */
     let hold = null;
     let touchedAt = 0;
@@ -530,6 +449,7 @@ export function mount(root, { send, mirror, t }) {
       openMenu(recordId);
     });
   }
+  openMenuOnHold();
   mirror.subscribe(draw);
   draw();
 }

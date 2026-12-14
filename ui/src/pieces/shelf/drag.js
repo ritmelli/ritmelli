@@ -1,9 +1,9 @@
 /**
  * Drag a record from the shelf onto the deck, as on the two-deck desk of v0.7.0 (themes/ritmelli/shelf.js): with the
  * mouse, moving past DRAG_PX lifts the cover; with touch, holding HOLD_MS lifts it with a short vibration, locking
- * shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX, suppressing the browser's long-press menu,
- * and opening the record menu when released without moving. Dropping on the deck plays the record now; dropping
- * elsewhere or pressing Esc returns the cover to the shelf.
+ * shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX, and suppressing the browser's long-press
+ * menu; released without moving, the cover goes back, and the piece opens the record menu. Dropping on the deck plays
+ * the record now; dropping elsewhere or pressing Esc returns the cover to the shelf.
  */
 
 import { onEscape } from "../overlay.js";
@@ -31,11 +31,10 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  * @param {HTMLElement} root
  * @param {HTMLElement} records
  * @param {{record: (id: string) => LibraryRecord | undefined, play: (each: LibraryRecord) => void,
- *   playNext: (each: LibraryRecord) => void, openMenu: (id: string) => void,
- *   mirror: Tools["mirror"], t: Tools["t"]}} actions
+ *   playNext: (each: LibraryRecord) => void, mirror: Tools["mirror"], t: Tools["t"]}} actions
  * @returns {() => void}
  */
-export function dragToDeck(root, records, { record: find, play, playNext, openMenu, mirror, t }) {
+export function dragToDeck(root, records, { record: find, play, playNext, mirror, t }) {
   if (!root.closest(".desk")) return () => {};
   const twoDecks = matchMedia(TWO_DECKS);
   const reduced = matchMedia(REDUCED);
@@ -219,11 +218,7 @@ export function dragToDeck(root, records, { record: find, play, playNext, openMe
     if (drag.phase === "waiting") return finish();
     suppress();
     const { record, phase, flying } = drag;
-    if (phase === "lifted") {
-      finish();
-      setTimeout(() => { if (twoDecks.matches) openMenu(record.id); }, 0);
-      return;
-    }
+    if (phase === "lifted") return finish();
     const found = twoDecks.matches ? targetAt(event.clientX, event.clientY) : null;
     if (!found) return flying ? returnBack(drag, flying) : finish();
     finish();
@@ -251,14 +246,7 @@ export function dragToDeck(root, records, { record: find, play, playNext, openMe
     if (drag?.touch || Date.now() - touchedAt < CONTEXT_MS) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      return;
     }
-    if (event.button !== 2) return;
-    const id = event.target.closest(".cover, .key")?.closest("li[data-id]")?.getAttribute("data-id");
-    if (!id) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (!drag) openMenu(id);
   }, true);
 
   records.addEventListener("dragstart", (event) => {
