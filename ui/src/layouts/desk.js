@@ -74,6 +74,10 @@ function lockSearch(place, panel, under) {
   }).observe(place, { attributeFilter: ["data-open"] });
 }
 
+/** How far below the top of the column the top of a place sits, as the column shows it now. */
+const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ column) =>
+  place.getBoundingClientRect().top - column.getBoundingClientRect().top;
+
 /**
  * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
  * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
@@ -137,7 +141,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
     if (!name || name === open) return;
     scrolled[open] = column.scrollTop;
-    const sticks = place.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+    const sticks = below(place, column) + column.scrollTop;
     place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
     open = name;
     lay();
@@ -170,10 +174,10 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * while it has height left. Where it lies is measured again as the warning or the hero change size and as a font loads,
  * since over the hero its box keeps the height of the room while its text grows. The warning moving into or out of the
  * column, the room it takes from the lid and its trial out of the column, which can shorten the column under its
- * scroll, move what the column shows, so while the column is scrolled the layout notes, as it scrolls and after each
- * measure, how far below its top sits the first of the hero, the deck, the place of the tabs and the shelf whose top
- * it shows, else the shelf, and the measure puts that one back there. A scroll the column has not reported yet is
- * noted first: the first one, or one that moved that one by the scroll alone.
+ * scroll, move what the column shows, so while the column is scrolled the layout notes, as it scrolls, how far below
+ * its top sits the place of the tabs while the shelf shows above the dock, else the first of the hero and the deck
+ * whose top it shows, else the place of the tabs, and the measure puts that one back there. A scroll the column has
+ * not reported yet is noted first: the first one, or one that moved that one by the scroll alone.
  * Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move to the tabs,
  * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
@@ -240,28 +244,27 @@ export function mount(root, tools) {
   const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
   const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
   column.prepend(unread);
-  const held = [places.hero, places.deck, tabs, places.shelf];
-  const below = (/** @type {HTMLElement} */ place) => place.getBoundingClientRect().top - column.getBoundingClientRect().top;
+  const held = [places.hero, places.deck];
   /** @type {HTMLElement | undefined} */
   let seen;
   let was = 0;
   let noted = 0;
   const look = () => {
     noted = column.scrollTop;
-    seen = noted ? (held.find((place) => below(place) >= 0) ?? places.shelf) : undefined;
-    was = seen ? below(seen) : 0;
+    const shelfShows = below(tabs, column) < below(bottom, column);
+    seen = noted ? (shelfShows ? tabs : (held.find((place) => below(place, column) >= 0) ?? tabs)) : undefined;
+    was = seen ? below(seen, column) : 0;
   };
   column.addEventListener("scroll", look);
   const lay = () => {
-    if (!seen || Math.abs(below(seen) - was + column.scrollTop - noted) < 1) look();
+    if (!seen || Math.abs(below(seen, column) - was + column.scrollTop - noted) < 1) look();
     unread.toggleAttribute("data-over-hero", true);
     const over = getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     const height = over ? 0 : unread.offsetHeight;
     document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
-    if (seen) column.scrollTop += below(seen) - was;
-    look();
+    if (seen) column.scrollTop += below(seen, column) - was;
   };
   const placed = new ResizeObserver(lay);
   for (const each of [unread, places.hero]) placed.observe(each);
