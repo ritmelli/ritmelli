@@ -13,6 +13,7 @@
   --ruby-edge: color-mix(in srgb, var(--ruby) 45%, transparent);
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
+  --accent: rgb(99 183 255);
   --ok: rgb(74 222 128);
   --warn: rgb(255 211 129);
   --veil-search: rgb(4 7 15 / 18%);
