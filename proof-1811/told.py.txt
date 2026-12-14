@@ -1,0 +1,24 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import mutate
+
+mutant, failure = mutate.mutant, mutate.failure
+ran = ["the run with no change"]
+
+
+def told_mutant(source, node, new):
+    ran[0] = f"line {node.lineno}: {mutate.ast.unparse(node)} -> {new}"
+    return mutant(source, node, new)
+
+
+def told_failure(root, tests):
+    output = failure(root, tests)
+    print(ran[0], "| killed" if output is not None else "| lived", flush=True)
+    ran[0] = "the run with no change"
+    return output
+
+
+mutate.mutant, mutate.failure = told_mutant, told_failure
+sys.exit(mutate.main(Path.cwd(), sys.argv[2]))
