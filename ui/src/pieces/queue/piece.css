@@ -13,7 +13,7 @@
 @media (max-width: 899.98px) {
   .desk #queue :is(.count, .clear, .empty, li:not(.similar) .about) { color: var(--cream); }
 }
-#queue ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; }
+#queue ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 #queue li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; border-radius: 8px; }
 #queue li:has(> .save:not([hidden])) { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; }
 #queue li.dragged { position: relative; z-index: 2; background: var(--rosewood-2); }
