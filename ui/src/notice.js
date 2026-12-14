@@ -3,6 +3,7 @@ import { refract } from "./pieces/refraction.js";
 import { said } from "./texts.js";
 
 /** @import { Message } from "./contract.js" */
+/** @import { Reply } from "./send.js" */
 /** @typedef {{label: string, run: () => void}} Action */
 
 const REFUSED_MS = 6000;
@@ -51,6 +52,15 @@ function show(text, refused, action) {
 /** @param {Message} error */
 export function notice(error) {
   show(said(error), true);
+}
+
+/**
+ * Waits for the reply of a command, and shows its refusal.
+ * @param {Promise<Reply>} sent
+ */
+export async function told(sent) {
+  const reply = await sent;
+  if (!reply.ok) notice(reply.error);
 }
 
 /**

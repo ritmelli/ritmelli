@@ -14,6 +14,7 @@
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null.
  * - onWave(fn): fn runs after each waveform kept.
+ * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
 /** @import { Tools } from "../../main.js" */
@@ -47,11 +48,19 @@ function shaped(columns) {
   const bytes = Uint8Array.from(atob(columns), (letter) => letter.charCodeAt(0));
   const count = Math.floor(bytes.length / 3);
   const loudest = new Uint32Array(256);
-  for (let i = 0; i < count; i++) loudest[Math.max(bytes[3 * i], bytes[3 * i + 1], bytes[3 * i + 2])]++;
+  for (let i = 0; i < count; i++) loudest[loudestOf(bytes, i)]++;
   let top = 255;
   for (let sum = 0; top > 0 && sum < count * LOUD_SHARE; top--) sum += loudest[top];
   const ceiling = Math.max(AMPLITUDE[top], 1e-3);
   return { bytes, count, height: AMPLITUDE.map((amplitude) => Math.min(1, amplitude / ceiling) ** 0.8) };
+}
+
+/**
+ * @param {Uint8Array} bytes
+ * @param {number} i
+ */
+export function loudestOf(bytes, i) {
+  return Math.max(bytes[3 * i], bytes[3 * i + 1], bytes[3 * i + 2]);
 }
 
 /** @param {string} ref */

@@ -10,7 +10,6 @@ import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
-import { encase } from "../pieces/queue/case.js";
 import { mount as queue } from "../pieces/queue/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
@@ -86,7 +85,6 @@ export function mount(root, tools) {
   offline(places.offline, tools);
   player(places.player, tools);
   queue(places.queue, tools);
-  encase(places.queue, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
   /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);

@@ -1,9 +1,12 @@
+import { told } from "../../notice.js";
+import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { cover, whole } from "../cover.js";
-import { crossing, outgoing } from "../deck/air.js";
+import { clock, crossing, outgoing } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
+import { resumable } from "../shelf/resume.js";
 import { bpmText, speedText, tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -21,7 +24,14 @@ document.head.append(sheet);
  * nothing over it, its song, its artist and its tempo, and previous, play or pause and next. The song and the artist
  * are those of its record when the track is one of the shelf, which knows the title of its album. A cover takes the
  * biggest picture YouTube has, drawn again only when its track, its picture or its title changed. Space and Esc of the
- * page play, pause and stop the track, as on the deck.
+ * page play, pause and stop the track, as on the deck. While the track loads, Loading shows where its artist shows, in
+ * the room the artist keeps, so nothing under it moves when the load ends. With nothing on the deck: an empty cover,
+ * Nothing playing, a hint that sends to the Shelf pane, which holds the search, and Continue on the record that the
+ * hero of the desk offers, which plays it from where it was left. An error of the deck takes the place of the artist or
+ * of the hint, and of Loading, in the color of an alert, so it never reads as the empty player. When the part with the
+ * focus leaves or turns off, as Continue after its tap, or play or pause when that play fails with nothing in the
+ * history, the focus goes to Continue when it shows, else to play or pause, else to next, else to the title of the
+ * player.
  * While two tracks cross, from the handover until the track going out falls silent, the player says SYNC or FADE,
  * Crossing now, and the tempo of the beat with the speed the track coming in starts at when the plan knows it. Over the
  * room of the cover, the song and the artist, which keep it unseen, it shows both covers side by side, the one going out
@@ -32,19 +42,22 @@ document.head.append(sheet);
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const { mirror, t } = tools;
+  const { send, mirror, t } = tools;
   root.innerHTML = `<div class="crossing"><p class="status"></p>
 <div class="covers"><div class="a"></div><div class="b"></div></div>
 <div class="names"><div class="a">${NAMES}</div><div class="b">${NAMES}</div></div></div>
 <div class="art"></div><h2 class="title"></h2>
-<p class="sub"><span></span><span class="bpm"></span></p>
+<p class="sub"><span></span><span class="error" role="alert" hidden></span><span class="loading" hidden></span><span class="bpm"></span></p>
+<button class="continue" type="button" hidden>${icon("play")}<span></span></button>
 <div class="buttons"><button class="previous" type="button">${icon("previous")}</button>
 <button class="toggle" type="button">${icon("play")}${icon("pause")}</button>
 <button class="next" type="button">${icon("next")}</button></div>`;
   /** @param {string} selector */
   const part = (selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
-  const parts = [".art", ":scope > .title", ".sub > span", ".bpm", ".status", ".crossing", ".buttons"];
-  const [art, title, artist, tempo, status, over, keys] = parts.map(part);
+  const parts = [".art", ":scope > .title", ".sub > span", ".error", ".loading", ".bpm", ".continue span", ".status"];
+  const [art, title, artist, error, loading, tempo, from, status] = parts.map(part);
+  const onward = /** @type {HTMLButtonElement} */ (part(".continue"));
+  const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   /** @type {WeakMap<HTMLElement, string>} */
   const drawn = new WeakMap();
@@ -64,7 +77,8 @@ export function mount(root, tools) {
     const pictured = JSON.stringify([track?.ref, track?.thumb, track?.title]);
     if (drawn.get(box) === pictured) return;
     drawn.set(box, pictured);
-    box.replaceChildren(...(track ? [cover(track, false)] : []));
+    const empty = Object.assign(document.createElement("span"), { className: "cover" });
+    box.replaceChildren(track ? cover(track, false) : empty);
     const img = box.querySelector("img");
     if (img) whole(img);
   }
@@ -91,7 +105,8 @@ export function mount(root, tools) {
   }
 
   function draw() {
-    const track = mirror.state.playback?.track;
+    const { playback, library } = mirror.state;
+    const track = playback?.track;
     const going = outgoing(mirror);
     const done = crossing(mirror)?.plan;
     root.toggleAttribute("data-crossing", Boolean(done));
@@ -104,14 +119,33 @@ export function mount(root, tools) {
     }
     const name = named(track);
     const bpm = tempoOf(track);
-    title.textContent = name?.song ?? "";
-    artist.textContent = name?.artist ?? "";
+    const problem = playback?.error ? said(playback.error) : "";
+    const kept = track ? null : resumable(mirror.state);
+    const held = document.activeElement;
+    title.textContent = name?.song ?? t("player.idle");
+    artist.textContent = name?.artist ?? t(library?.shelf.length ? "player.hint" : "player.hint_empty");
+    artist.hidden = Boolean(problem);
+    if (error.textContent !== problem) error.textContent = problem;
+    error.hidden = !problem;
+    loading.hidden = playback?.status !== "loading" || Boolean(problem);
     tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
+    onward.hidden = !kept;
+    if (kept) {
+      onward.value = kept.id;
+      from.textContent = t("player.continue", { time: clock(kept.last_position), title: splitTitle(kept).song });
+    }
     picture(art, track);
     buttons.draw();
+    if (held && root.contains(held) && (!held.checkVisibility() || held.matches(":disabled"))) {
+      const near = [onward, part(".toggle"), part(".next"), title];
+      near.find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus({ preventScroll: true });
+    }
     fit();
   }
 
+  title.tabIndex = -1;
+  loading.textContent = t("player.loading");
+  onward.addEventListener("click", () => told(send("play", { id: onward.value, resume: true })));
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   mirror.hear(() => {

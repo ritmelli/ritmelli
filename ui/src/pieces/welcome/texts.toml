@@ -43,8 +43,8 @@ en = "Use the same microphone in the game and the call"
 pt = "Use o mesmo microfone no jogo e na chamada"
 
 ["welcome.game.text"]
-en = "In the audio settings of your game and your call app, make sure the microphone is the same one as in step\u00A01. If it isn't, choose the same microphone in Ritmelli, in the game, and in the call: the one you speak into. To review this later, use the <b>Mic and headphones</b> button."
-pt = "Nas configurações de áudio do jogo e do programa de chamada, verifique se o microfone é o mesmo do passo\u00A01. Se não for, escolha o mesmo microfone no Ritmelli, no jogo e na chamada: o que você usa para falar. Para revisar depois, use o botão <b>Microfone e fone</b>."
+en = "In the audio settings of your game and your call app, make sure the microphone is the same one as in step\u00A01. If it isn't, choose the same microphone in Ritmelli, in the game, and in the call: the one you speak into. To review this later, use the <b>Audio devices</b> button."
+pt = "Nas configurações de áudio do jogo e do programa de chamada, verifique se o microfone é o mesmo do passo\u00A01. Se não for, escolha o mesmo microfone no Ritmelli, no jogo e na chamada: o que você usa para falar. Para revisar depois, use o botão <b>Dispositivos de áudio</b>."
 
 ["devices.discord_hint"]
 en = "In Discord, go to <b>User Settings > Voice & Video</b>, check the microphone under <b>Input Device</b>, and choose <b>Studio</b> under <b>Input Profile</b>. The other profiles can cut out the music."
