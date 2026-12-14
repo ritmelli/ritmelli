@@ -8,11 +8,11 @@ pt = "Nenhum disco no prato"
 
 ["mini_header.hint"]
 en = "Tap a cover to play it"
-pt = "Toque em uma capa para ouvir"
+pt = "Toque numa capa e ouça"
 
 ["mini_header.hint_empty"]
-en = "Use the search at the top"
-pt = "Use a busca no topo"
+en = "Search on the Shelf"
+pt = "Busque na Prateleira"
 
 ["mini_header.no_channel"]
 en = "Unknown channel"

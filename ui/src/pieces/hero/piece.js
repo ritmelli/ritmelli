@@ -8,7 +8,7 @@ import { icon } from "../icons.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { splitTitle, splitTrack } from "../title.js";
 
 /** @import { Covered } from "../cover.js" */
 /** @import { Tools } from "../../main.js" */
@@ -95,8 +95,7 @@ export function mount(root, { send, mirror, t }) {
     playing.hidden = !track;
     idle.hidden = Boolean(track);
     if (track) {
-      const record = library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
-      const { song, artist: by } = splitTitle(record ?? { ...track, album_title: null, album_artist: null });
+      const { song, artist: by } = splitTrack(track, library);
       const [first, second] = lines(song);
       if (song !== written) {
         written = song;

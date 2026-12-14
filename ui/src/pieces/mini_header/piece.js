@@ -1,10 +1,10 @@
-import { notice } from "../../notice.js";
+import { told } from "../../notice.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
-import { bpmText, tempoOf } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { tempoText } from "../tempo.js";
+import { splitTrack } from "../title.js";
 
 /** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -33,10 +33,11 @@ function busy(playback) {
 
 /**
  * The mini header of the phone, pinned on top of the panes as the approved prototype draws it: the cover of the track
- * on the deck, its song over its artist and its tempo, play or pause, and a thin bar of how far it played. The song,
- * the artist and the tempo are those of the player, and a long artist gives up its end before the tempo does. A tap anywhere on it but on play or pause opens the player, which the layout
- * does on a click of its open button. The clock of the bar runs only while the track plays and the mini header shows
- * on a page in sight, and it starts again as the page or the mini header comes back into view.
+ * on the deck, its song over its artist and its tempo, play or pause, and a thin bar of how far it played. It names the
+ * song and the artist as the player does, and a long artist gives up its end before the tempo does. A tap anywhere on
+ * it but on play or pause opens the player, which the layout does on a click of its open button. The clock of the bar
+ * runs only while the track plays and the mini header shows on a page in sight, and it starts again as the page or the
+ * mini header comes back into view.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -63,7 +64,8 @@ export function mount(root, { send, mirror, t }) {
 
   function time() {
     const playback = mirror.state.playback;
-    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && root.checkVisibility();
+    const shows = root.getClientRects().length > 0;
+    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && shows;
     clearInterval(ticking);
     ticking = runs ? setInterval(drawTime, TICK_MS) : 0;
     drawTime();
@@ -75,16 +77,14 @@ export function mount(root, { send, mirror, t }) {
     const status = playback?.status;
     const over = Boolean(playback?.on_top.length);
     const failed = playback?.error && status !== "playing";
-    const record = track && library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
-    const named = track ? splitTitle(record ?? { ...track, album_title: null, album_artist: null }) : null;
-    const bpm = named && !failed ? tempoOf(track) : null;
+    const named = track ? splitTrack(track, library) : null;
     title.textContent = named?.song ?? t("mini_header.empty");
     by.textContent = failed ? t("mini_header.failed")
       : !named ? t(library?.shelf.length ? "mini_header.hint" : "mini_header.hint_empty")
       : named.artist || t("mini_header.no_channel");
-    tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
-    const told = [title, by, tempo].map((part) => part.textContent).filter(Boolean).join(", ");
-    open.setAttribute("aria-label", `${t("mini_header.open")}: ${told}`);
+    tempo.textContent = failed ? "" : tempoText(track, t);
+    const spoken = [title, by, tempo].map((part) => part.textContent).filter(Boolean).join(", ");
+    open.setAttribute("aria-label", `${t("mini_header.open")}: ${spoken}`);
     const shown = JSON.stringify([track?.ref, track?.title, track?.thumb]);
     if (shown !== covered) {
       covered = shown;
@@ -103,10 +103,7 @@ export function mount(root, { send, mirror, t }) {
     time();
   }
 
-  play.addEventListener("click", async () => {
-    const reply = await send(playKey(mirror.state.playback), {});
-    if (!reply.ok) notice(reply.error);
-  });
+  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
   pressUnderFinger(root, "button");
   document.addEventListener("visibilitychange", time);
   new ResizeObserver(time).observe(root);

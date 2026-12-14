@@ -2,8 +2,8 @@ import { cover, whole } from "../cover.js";
 import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
-import { bpmText, tempoOf } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { tempoText } from "../tempo.js";
+import { splitTrack } from "../title.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -36,12 +36,10 @@ export function mount(root, tools) {
   function draw() {
     const { playback, library } = mirror.state;
     const track = playback?.track;
-    const record = track && library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
-    const named = track ? splitTitle(record ?? { ...track, album_title: null, album_artist: null }) : null;
-    const bpm = tempoOf(track);
+    const named = track ? splitTrack(track, library) : null;
     title.textContent = named?.song ?? "";
     artist.textContent = named?.artist ?? "";
-    tempo.textContent = bpm ? t("player.bpm", { bpm: bpmText(bpm) }) : "";
+    tempo.textContent = tempoText(track, t);
     const pictured = JSON.stringify([track?.ref, track?.thumb, track?.title]);
     if (pictured !== drawn) {
       drawn = pictured;
