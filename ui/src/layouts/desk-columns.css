@@ -1,10 +1,12 @@
+@import url(desk-tabs.css);
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor, and the height of the hero over the deck: its keys
    stay in the window while the hero is no taller than its cover, as it takes its small size in a low window, and the
    visor too while the lid shows and the top keeps one row. The column keeps room around what it holds, and scrolls a
-   control that takes the focus clear of its edges, so the focus ring stays whole. */
+   control that takes the focus clear of its edges, and of the tabs that stick to its top, so the focus ring stays whole
+   and in sight. */
 .desk {
   --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
@@ -41,8 +43,11 @@
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
 .desk > .side-panel :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: dock; }
-.desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
-.desk > .column { padding: 8px 8px 24px; scroll-padding-block: 8px; }
+.desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
+.desk > .column {
+  --room: 8px; padding: var(--room) var(--room) 24px;
+  scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) var(--room);
+}
 .desk #next_deck { display: none; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
    two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
@@ -58,9 +63,9 @@
 .desk #search { display: contents; }
 .desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
 
-/* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
-   layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
-   keeps its focus until the move. */
+/* The compact window, below 1000 px: one column, with the pieces of the side panel in the tabs, where layouts/desk.js
+   moves them, and no glass at its side. The side panel gives up its box rather than hiding, so a piece it holds keeps
+   its focus until the move. */
 @media (max-width: 999.98px) {
   .desk { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock"; padding-inline: 16px; }
   .desk > .side-panel { display: contents; }

@@ -25,6 +25,8 @@ const HERO = ["hero", "deck", "next_deck", "visor"];
 const PANEL = ["mix", "mute", "effects", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
+const TABS = ["shelf", "quick", "mix"];
+const SCROLLED_PX = 20;
 const SEARCH_WIDEST = 600;
 const SEARCH_MARGIN = 24;
 
@@ -70,12 +72,93 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
- * the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the
- * queue, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one column, with
- * no glass, and the pieces of the side panel move to the place of the tabs, keeping their focus and an open dialog. The
- * height of the hero goes to --hero-height, which the lid of the deck leaves. The window controls come last, after the
- * overlays.
+ * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
+ * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
+ * glass, Mute voice at their right and under them the place of the shelf order, #shelf-order, over the pane of the open
+ * tab. The pane of Mix & voice holds the other pieces of the side panel, on a glass of its own; the pane of Quick sounds
+ * is empty until the piece of the quick sounds comes. The pill of the open tab slides to the tab clicked, and the
+ * column comes back to where it was scrolled while that tab was last open, so the shelf shows again the records it
+ * showed. While the column is scrolled the strip lies on a veil, and its height goes to --tabs-height, which the column
+ * keeps clear over a control it scrolls to. As the window narrows, the tab whose pane holds the focus opens, so an open
+ * dialog stays shown; as it widens, a tab that has the focus hands it to the first control shown of what it opened.
+ * From 1000 px only the shelf shows, and the pieces go back to the side panel.
+ * @param {HTMLElement} column
+ * @param {HTMLElement} place
+ * @param {HTMLElement} panel
+ * @param {Record<string, HTMLElement>} places
+ * @param {Tools} tools
+ */
+function tabsIn(column, place, panel, places, { mirror, t }) {
+  const strip = Object.assign(document.createElement("div"), { className: "tabs" });
+  strip.innerHTML = `<div class="tab-row"><div class="tab-list glass-anchored" role="tablist"><span class="tab-pill"></span>
+${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></button>`).join("")}</div></div>
+<div id="shelf-order"></div>`;
+  const row = /** @type {HTMLElement} */ (strip.firstElementChild);
+  const list = /** @type {HTMLElement} */ (row.firstElementChild);
+  const pill = /** @type {HTMLElement} */ (list.firstElementChild);
+  const buttons = [...list.querySelectorAll("button")];
+  /** @type {Record<string, HTMLElement>} */
+  const panes = { shelf: places.shelf, quick: document.createElement("div"), mix: document.createElement("div") };
+  panes.mix.className = "mix-place glass-anchored";
+  place.append(strip, ...Object.values(panes));
+  refract(list, "anchored");
+  refract(panes.mix, "anchored");
+  /** @type {Record<string, number>} */
+  const scrolled = {};
+  let open = "shelf";
+  const slide = (/** @type {boolean} */ animate) => {
+    const { offsetWidth, offsetLeft } = buttons[TABS.indexOf(open)];
+    Object.assign(pill.style, { transition: animate ? "" : "none", width: `${offsetWidth}px`, translate: `${offsetLeft}px` });
+  };
+  const lay = () => {
+    for (const [name, pane] of Object.entries(panes)) pane.hidden = name !== (COMPACT.matches ? open : "shelf");
+    for (const button of buttons) button.setAttribute("aria-selected", String(button.dataset.tab === open));
+  };
+  const move = () => {
+    const compact = COMPACT.matches;
+    for (const id of PANEL) (compact ? (id === "mute" ? row : panes.mix) : panel).moveBefore(places[id], null);
+    open = (compact && TABS.find((name) => panes[name].contains(document.activeElement))) || open;
+    lay();
+  };
+  list.addEventListener("focusout", (event) => {
+    if (event.relatedTarget || list.checkVisibility()) return;
+    const shown = open === "mix" ? PANEL.map((id) => places[id]) : [places.shelf];
+    const controls = shown.flatMap((each) => /** @type {HTMLElement[]} */ ([...each.querySelectorAll("button, input")]));
+    controls.find((each) => each.checkVisibility())?.focus();
+  });
+  list.addEventListener("click", (event) => {
+    const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
+    if (!name || name === open) return;
+    scrolled[open] = column.scrollTop;
+    place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
+    open = name;
+    lay();
+    slide(true);
+    column.scrollTop = scrolled[name] ?? 0;
+  });
+  new ResizeObserver(() => slide(false)).observe(list);
+  new ResizeObserver(() => column.style.setProperty("--tabs-height", `${strip.offsetHeight}px`)).observe(strip);
+  column.addEventListener("scroll", () => strip.toggleAttribute("data-scrolled", column.scrollTop > SCROLLED_PX));
+  const draw = () => {
+    const n = (mirror.state.library?.shelf.length ?? 0).toLocaleString(document.documentElement.lang);
+    for (const button of buttons) {
+      const text = t(`tabs.${button.dataset.tab}`, { n });
+      if (button.textContent !== text) button.textContent = text;
+    }
+  };
+  mirror.subscribe(draw);
+  draw();
+  COMPACT.addEventListener("change", move);
+  move();
+}
+
+/**
+ * The desk in two columns under its top: the left one holds the hero, the deck with its visor and the place of the
+ * tabs, which holds the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the
+ * effects and the queue, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is
+ * one column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an
+ * open dialog. The height of the hero goes to --hero-height, which the lid of the deck leaves. The window controls come
+ * last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -92,10 +175,11 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
-  const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
+  const column = area("column", area("hero-place", ...pick(HERO)), tabs);
   const dock = area("dock-place");
   root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, dock), ...pick(OVER), places.window);
   refract(glass, "anchored");
+  tabsIn(column, tabs, panel, places, tools);
   deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
@@ -115,11 +199,5 @@ export function mount(root, tools) {
   usage(places.usage, tools);
   visor(places.visor, tools);
   windowControls(places.window, tools);
-  const move = () => {
-    const place = COMPACT.matches ? tabs : panel;
-    for (const piece of pick(PANEL)) place.moveBefore(piece, null);
-  };
-  COMPACT.addEventListener("change", move);
-  move();
   pressUnderFinger(root, PRESSABLE);
 }
