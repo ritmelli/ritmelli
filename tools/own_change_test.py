@@ -25,6 +25,36 @@ MERGES: tuple[tuple[str, dict[str, str]], ...] = (
     ("binary", {"e.bin": "\0"}),
     ("unreadable", {"u.py": LOST.decode()}),
 )
+SHEET = "await sheet;\n\n"
+MUTE = "/**\n * The Mute voice key.\n */\nfunction muteVoice() {}\n\n"
+LOCK = "/**\n * Locks the open search.\n */\nfunction lockSearch() {}\n\n"
+DESK = "/**\n * The desk.\n */\nexport function mount() {}\n"
+Tree = dict[str, str | None]
+BEFORE: Tree = {
+    "desk.js": SHEET + MUTE + DESK,
+    "f.py": "def f():\n    pass\ndef g():\n    return 1\n",
+    "vu.js": "export function vu() {}\n",
+    "x.py": "x = 1\n",
+}
+MAIN: Tree = {
+    "desk.js": SHEET + MUTE + LOCK + DESK,
+    "f.py": "def f():\n    y = 2\ndef g():\ndef g():\n    return 1\n",
+    "vu.js": "export function vu() {\n  draw();\n}\n",
+}
+OPENED: dict[str, Tree] = {
+    "vu": {"vu.js": None},
+    "desk": {"desk.js": SHEET + DESK},
+    "f": {"f.py": "def f():\n    x = 1\ndef g():\n    return 1\n"},
+}
+KEPT = SHEET + LOCK + DESK
+BOTH = "def f():\n    x = 1\n    y = 2\ndef g():\n    return 1\n"
+RESOLVED: dict[str, tuple[str, Tree]] = {
+    "deleted": ("vu", {"vu.js": None}),
+    "above": ("desk", {"desk.js": KEPT}),
+    "below": ("f", {"f.py": BOTH}),
+    "deleted-and-outside": ("vu", {"vu.js": None, "x.py": None}),
+    "above-and-outside": ("desk", {"desk.js": KEPT.replace("desk", "top")}),
+}
 
 
 def history(root: Path) -> None:
@@ -54,6 +84,34 @@ def history(root: Path) -> None:
     lost = root / ".git" / "objects" / blob[:2] / blob[2:]
     lost.chmod(0o644)
     lost.unlink()
+
+
+def put(root: Path, tree: Tree) -> None:
+    for path, text in tree.items():
+        if text is None:
+            (root / path).unlink(missing_ok=True)
+    committed(root, {path: text for path, text in tree.items() if text is not None})
+
+
+@pytest.fixture(scope="module")
+def pulled(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("pulled")
+    git(root, "init", "-q", "-b", "main")
+    put(root, BEFORE)
+    for name, tree in OPENED.items():
+        git(root, "switch", "-qc", name, "main")
+        put(root, tree)
+    git(root, "switch", "-q", "main")
+    put(root, MAIN)
+    for name, (opened, tree) in RESOLVED.items():
+        git(root, "switch", "-qc", name, opened)
+        git(root, "merge", "-q", "-s", "ours", "--no-commit", "main")
+        put(root, MAIN | tree)
+    return root
+
+
+def keeps_the_id(merge: str) -> bool:
+    return own_change("main", merge) == own_change("main", RESOLVED[merge][0])
 
 
 @pytest.mark.timeout(10)
@@ -91,3 +149,28 @@ def test_it_prints_one_id_per_head_and_a_head_the_clone_lacks_or_the_base_holds_
     printed = capsys.readouterr().out
     first = printed.split("\n")[0]
     assert (printed, len(first)) == (f"{first}\n{first}\n1234567\nmain\n", 40)
+
+
+@pytest.mark.timeout(10)
+def test_a_merge_that_resolves_a_modify_delete_conflict_by_deleting_the_file_keeps_the_id(
+    pulled: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(pulled)
+    assert keeps_the_id("deleted")
+
+
+@pytest.mark.timeout(10)
+def test_a_line_the_diff_slides_out_of_a_conflict_that_holds_its_copy_keeps_the_id(
+    pulled: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(pulled)
+    assert (keeps_the_id("above"), keeps_the_id("below")) == (True, True)
+
+
+@pytest.mark.timeout(10)
+def test_a_change_outside_the_conflicts_of_those_merges_still_counts(
+    pulled: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(pulled)
+    outside = ("deleted-and-outside", "above-and-outside")
+    assert [keeps_the_id(merge) for merge in outside] == [False, False]
