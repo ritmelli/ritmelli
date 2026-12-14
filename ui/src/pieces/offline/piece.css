@@ -1,5 +1,3 @@
-#offline dialog { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
-#offline h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
-#offline p { margin-top: 12px; font-size: 15px; color: var(--text-soft); }
+#offline p { margin-top: 12px; }
 #offline code { font-family: inherit; font-weight: 700; color: var(--text); }
 #offline .retrying { font-size: 13px; color: var(--text-muted); }

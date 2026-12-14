@@ -25,7 +25,6 @@ const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
-const MENU_GAP = 4;
 const SHELF_FILE = "library/shelf.json";
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 
@@ -59,9 +58,12 @@ function stopped(record) {
   return record.last_position > RESUME_PAST_SECONDS && (record.duration ?? 0) - record.last_position > RESUME_BEFORE_END_SECONDS;
 }
 
-/** @param {LibraryRecord} record */
-function shelfCover(record) {
-  return cover({ ...record, ref: `shelf:${record.id}` }, false);
+/**
+ * @param {LibraryRecord} record
+ * @param {boolean} [small]
+ */
+function shelfCover(record, small = false) {
+  return cover({ ...record, ref: `shelf:${record.id}` }, small);
 }
 
 /**
@@ -101,12 +103,12 @@ export function mount(root, { send, mirror, t }) {
 ${item("now", "play", t("shelf.play_now"))}${item("next", "plus", t("shelf.play_next"))}
 ${item("enqueue", "queue", t("shelf.add_to_queue"))}<hr>${item("quick-sounds", "bolt")}${item("rename", "edit", t("shelf.rename"))}
 ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "trash", t("shelf.delete"))}</div>
-<dialog class="glass-floating" aria-labelledby="shelf-rename-title"><form method="dialog">
+<dialog class="glass-floating compact" aria-labelledby="shelf-rename-title"><form method="dialog">
 <h2 id="shelf-rename-title">${t("shelf.rename_title")}</h2><label>${t("shelf.rename_label")} <input></label>
 <label>${t("shelf.short_title_label")} <input></label><fieldset><legend>${t("shelf.icon")}</legend>
 ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
-<dialog class="glass-floating" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
+<dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
 <p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
@@ -187,7 +189,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const { song, artist } = splitTitle(each, t("shelf.untitled"));
     const named = document.createElement("div");
     named.append(made("strong", "", song), made("small", "", artist));
-    heading.replaceChildren(cover({ ...each, ref: `shelf:${each.id}` }, true), named);
+    heading.replaceChildren(shelfCover(each, true), named);
     toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
     resumeText.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
@@ -202,11 +204,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     toYoutube.hidden = !each.youtube_id;
     toYoutube.onclick = () => window.open(`https://www.youtube.com/watch?v=${each.youtube_id}`, "_blank", "noopener");
     toRename.onclick = () => {
-      const sound = quick(each);
       field.value = each.title;
       shortField.value = each.short_title ?? "";
       shortField.placeholder = each.title;
-      shortLabel.hidden = icons.hidden = !sound;
+      shortLabel.hidden = icons.hidden = !quick(each);
       for (const pick of picks) pick.checked = pick.value === (each.icon ?? "");
       renaming.onclose = () => {
         if (renaming.returnValue !== "save") return;
@@ -215,9 +216,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
         const title = field.value.trim();
         if (title && title !== each.title) args.title = title;
         const picked = picks.find((pick) => pick.checked)?.value ?? "";
-        if (sound && picked !== (each.icon ?? "")) args.icon = picked;
+        if (picked !== (each.icon ?? "")) args.icon = picked;
         const shortTitle = shortField.value.trim();
-        if (sound && shortTitle !== (each.short_title ?? "")) args.short_title = shortTitle;
+        if (shortTitle !== (each.short_title ?? "")) args.short_title = shortTitle;
         if (Object.keys(args).length > 1) ask("edit", args, t(args.title ? "shelf.renamed" : "shelf.saved"));
       };
       renaming.returnValue = "";
@@ -276,8 +277,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
         menu.hidePopover();
         return;
       }
-      const { left, bottom } = more.getBoundingClientRect();
-      showMenu(each.id, left, bottom + MENU_GAP);
+      showMenu(each.id);
     });
     li.append(play, more);
     return li;
@@ -394,6 +394,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
   cancel.addEventListener("click", () => renaming.close());
   menu.addEventListener("click", () => menu.hidePopover());
+  addEventListener("resize", () => menu.hidePopover());
   menu.addEventListener("toggle", () => {
     if (!opener) return;
     const open = menu.matches(":popover-open");
@@ -411,12 +412,11 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     ask("play", { id: each.id });
   });
   /**
-   * Opens the menu of a record at a point of the window, as its More button.
+   * Opens the menu of a record, as its More button, at the point of a right click or a long press, or under that button.
    * @param {string} id
-   * @param {number} x
-   * @param {number} y
+   * @param {{x: number, y: number}} [point]
    */
-  function showMenu(id, x, y) {
+  function showMenu(id, point) {
     const current = shelf.find((each) => each.id === id);
     const more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`);
     if (!current || !(more instanceof HTMLButtonElement)) return;
@@ -424,7 +424,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     menu.hidePopover();
     opener = more;
     opened(current);
-    openMenu(menu, x, y, more);
+    openMenu(menu, more, point);
     more.setAttribute("aria-expanded", "true");
   }
 
@@ -485,7 +485,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       touchedAt = Date.now();
       suppressClick = true;
       suppressTimer = setTimeout(() => { suppressClick = false; }, CLICK_GUARD_MS);
-      setTimeout(() => showMenu(recordId, x, y), 0);
+      setTimeout(() => showMenu(recordId, { x, y }), 0);
     });
 
     addEventListener("pointercancel", (event) => {
@@ -497,7 +497,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       if (!recordId) return;
       event.preventDefault();
       if (hold || Date.now() - touchedAt < CONTEXT_GUARD_MS) return;
-      const open = () => showMenu(recordId, event.clientX, event.clientY);
+      const open = () => showMenu(recordId, { x: event.clientX, y: event.clientY });
       if (!event.buttons) return open();
       addEventListener("pointerup", () => setTimeout(open, 0), { once: true });
     });

@@ -13,6 +13,7 @@ const MENU_LEFT = 12;
 const MENU_RIGHT = 16;
 const MENU_TOP = 60;
 const MENU_BOTTOM = 108;
+const MENU_GAP = 4;
 /** @type {Map<string, {open: () => boolean, close: () => void}>} */
 const steps = new Map();
 /** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
@@ -73,21 +74,31 @@ export function openModal(dialog, opener) {
 }
 
 /**
- * Opens a menu, a popover, at a point of the window, as the approved prototype opens its record menu: its top left
- * corner at the point, moved as little as it takes to keep it 12 px from the left of the window, 16 px from its right,
- * 60 px from its top and 108 px from its bottom, where the prototype keeps it above its dock. A menu taller than that
- * room keeps the margin at its bottom. The control it belongs to is its source, so the Tab key goes from that control
- * into the menu.
+ * Opens a menu, a popover, as the approved prototype opens its record menu: its top left corner at the point of a
+ * right click or a long press, or MENU_GAP under its source with no point, moved as little as it takes to keep the
+ * margins of the prototype from the edges of the window, the one at the bottom above its dock. A menu taller than that
+ * room keeps the margin at its bottom. A menu with no point that this move lifts over its source turns above it, or
+ * opens beside it where there is no room above, so a second click on the source still lands on it. The source is the
+ * control the menu belongs to, so the Tab key goes from that control into the menu.
  * @param {HTMLElement} box
- * @param {number} x
- * @param {number} y
  * @param {HTMLElement} source
+ * @param {{x: number, y: number}} [point]
  */
-export function openMenu(box, x, y, source) {
+export function openMenu(box, source, point) {
   box.showPopover({ source });
   const { width, height } = box.getBoundingClientRect();
-  box.style.left = `${Math.min(innerWidth - MENU_RIGHT - width, Math.max(MENU_LEFT, x))}px`;
-  box.style.top = `${Math.min(innerHeight - MENU_BOTTOM - height, Math.max(MENU_TOP, y))}px`;
+  const control = source.getBoundingClientRect();
+  const { x, y } = point ?? { x: control.left, y: control.bottom + MENU_GAP };
+  let left = Math.min(innerWidth - MENU_RIGHT - width, Math.max(MENU_LEFT, x));
+  let top = Math.min(innerHeight - MENU_BOTTOM - height, Math.max(MENU_TOP, y));
+  if (!point && top < control.bottom && top + height > control.top) {
+    const above = control.top - MENU_GAP - height;
+    const right = control.right + MENU_GAP;
+    if (above >= MENU_TOP) top = above;
+    else left = right + width <= innerWidth - MENU_RIGHT ? right : Math.max(MENU_LEFT, control.left - MENU_GAP - width);
+  }
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
 }
 
 /**

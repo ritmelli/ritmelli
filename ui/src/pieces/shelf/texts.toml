@@ -147,7 +147,7 @@ en = "Untitled"
 pt = "Sem título"
 
 ["shelf.short_title_label"]
-en = "Short name on the phone"
+en = "Short title on the phone"
 pt = "Nome curto no celular"
 
 ["shelf.icon"]
