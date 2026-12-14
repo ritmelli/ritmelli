@@ -2,7 +2,7 @@ import { notice } from "../../notice.js";
 import { dress } from "../../pixel/sheets/visor.js";
 import { deckSecond, untilCross } from "../deck/air.js";
 import { bpmText, tempoOf } from "../tempo.js";
-import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
+import { STEP_S, ask, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -15,7 +15,6 @@ import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
  */
 /** @typedef {"both" | "top" | "bottom" | null} Halves */
 
-const NEAR_S = 10;
 const DRAG_PX = 3;
 const COLUMN_PX = 3;
 const BAR_PX = 2.6;
@@ -486,8 +485,7 @@ export function mount(root, tools) {
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
     view = scene(seconds, Math.floor(width / COLUMN_PX) * STEP_S);
-    const counts = `${wave?.count} ${next?.count} ${gone?.count}`;
-    const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${counts} ${width} ${height} ${ratio}`;
+    const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
     const [across, down] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -509,7 +507,6 @@ export function mount(root, tools) {
       followMeter();
     }
     if (root.checkVisibility({ visibilityProperty: true })) render();
-    if (running && wave && wave.count * STEP_S - position() < NEAR_S) askAgain(tools);
     if (running) drawing = requestAnimationFrame(tick);
   }
 
@@ -606,10 +603,6 @@ export function mount(root, tools) {
   root.addEventListener("pointerup", drop);
   root.addEventListener("pointercancel", drop);
   mirror.subscribe(sync);
-  onWave(() => {
-    pick();
-    wake();
-  });
   mirror.hear(() => {
     heardAt = performance.now();
   });
@@ -617,6 +610,10 @@ export function mount(root, tools) {
     painted = "";
     wake();
   };
+  onWave(() => {
+    pick();
+    again();
+  });
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
   new ResizeObserver(wake).observe(root);
