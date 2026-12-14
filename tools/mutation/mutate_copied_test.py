@@ -12,7 +12,7 @@ FILES = {
     "filter/apo/saida/voz.dll": "built",
     "build/other.dll": "built",
 }
-READ = [sys.executable, "-c", "import planted; print(planted.X)"]
+READ = [sys.executable, "-c", "import pkg.planted as planted; print(planted.X)"]
 
 
 @pytest.mark.timeout(10)
@@ -36,10 +36,10 @@ def test_a_copied_module_starts_compiled_and_a_mutant_of_its_size_and_time_is_re
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     root, into = tmp_path / "root", tmp_path / "into"
-    root.mkdir()
-    (root / "planted.py").write_text("X = 1\n", "utf-8")
+    (root / "pkg").mkdir(parents=True)
+    (root / "pkg" / "planted.py").write_text("X = 1\n", "utf-8")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    module = mutate.copied(root, into) / "planted.py"
+    module = mutate.copied(root, into) / "pkg" / "planted.py"
     compiled = Path(importlib.util.cache_from_source(module)).is_file()
     stamp = module.stat()
     module.write_text("X = 2\n", "utf-8")
