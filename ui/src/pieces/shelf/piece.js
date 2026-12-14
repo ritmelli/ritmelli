@@ -64,21 +64,15 @@ function shelfCover(record) {
 }
 
 /**
- * The records in a shelf order. All keeps the order of the shelf with the record on the deck last, so the hero over the
- * shelf does not show its cover again right above it. Most played puts the most played first, and a tie to the one
- * that came in first. Recent puts first the record that last counted a listen, then the ones never played, from the
- * newest to the oldest.
+ * The records in Most played or in Recent. Most played puts the most played first, and a tie to the one that came in
+ * first. Recent puts first the record that last counted a listen, then the records with no time of a listen counted,
+ * from the newest to the oldest: the ones never played, and the ones played only before the app kept that time.
  * @param {readonly LibraryRecord[]} given
  * @param {string} order
- * @param {string | undefined} onDeck
  */
-function inOrder(given, order, onDeck) {
+function inOrder(given, order) {
   if (order === "most_played") return [...given].sort((a, b) => b.plays - a.plays || a.added.localeCompare(b.added));
-  if (order === "recent") {
-    return [...given].sort((a, b) => (b.played_at ?? "").localeCompare(a.played_at ?? "") || b.added.localeCompare(a.added));
-  }
-  const playing = (/** @type {LibraryRecord} */ each) => `shelf:${each.id}` === onDeck;
-  return [...given.filter((each) => !playing(each)), ...given.filter(playing)];
+  return [...given].sort((a, b) => (b.played_at ?? "").localeCompare(a.played_at ?? "") || b.added.localeCompare(a.added));
 }
 
 /**
@@ -311,15 +305,21 @@ export function mount(root, { send, mirror, t }) {
     return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
   }
 
+  /** @param {string | undefined} id */
+  const onDeck = (id) => mirror.state.playback?.track?.ref === `shelf:${id}`;
+
   /**
-   * The records in the shelf order picked. The order is made at the first draw that has records, since the state comes
-   * after the piece mounts, and made again when a button of the order is pressed. A record that comes in between goes to
-   * the end, and no play moves a record while the page is open, so a record clicked to play stays under the pointer.
+   * The records in the shelf order picked. All is the order of the shelf with the record on the deck last, so the hero
+   * over the shelf does not show its cover again right above it: it changes when a record comes in or leaves or another
+   * track takes the deck, as in the approved prototype of the glass desk. Most played and Recent are made at the first
+   * draw that has records after a button of the order is pressed; a record that comes in later goes to the end, and a
+   * listen counted moves no record until the next press.
    * @param {readonly LibraryRecord[]} given
    */
   function ordered(given) {
+    if (order === "all") return [...given.filter((each) => !onDeck(each.id)), ...given.filter((each) => onDeck(each.id))];
     const placed = new Set(sequence);
-    const fresh = placed.size ? given : inOrder(given, order, mirror.state.playback?.track?.ref);
+    const fresh = placed.size ? given : inOrder(given, order);
     sequence.push(...fresh.map((each) => each.id).filter((id) => !placed.has(id)));
     const byId = new Map(given.map((each) => [each.id, each]));
     return sequence.flatMap((id) => byId.get(id) ?? []);
@@ -371,7 +371,7 @@ export function mount(root, { send, mirror, t }) {
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0;
     const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {
-      li.toggleAttribute("data-on-deck", deck?.track?.ref === `shelf:${li.dataset.id}`);
+      li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));
     }
     const onTop = new Set(deck?.on_top.map((each) => each.ref));
     for (const button of sounds.querySelectorAll("button")) {

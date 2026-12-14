@@ -25,16 +25,17 @@
 /* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so the title row leaves, and the
    order lies under the tabs, in their place for it, #shelf-order. There it shows while the shelf tab is open and the
    column is scrolled, as in the prototype, or while a key put the focus in it, on a lighter shade, more blurred, that
-   reaches further under the strip. */
+   reaches further under the strip. As the window narrows, the title row stays while a key put the focus in it, until
+   the order leaves it for the strip, so the focus moves with the order rather than falling to the page. */
 @media (max-width: 999.98px) {
-  .desk #shelf > .head { display: none; }
+  .desk #shelf > .head:not(:has(:focus-visible)) { display: none; }
   #shelf-order > .order { gap: 6px; margin-top: 8px; padding-block: 2px; }
   #shelf-order > .order button { padding: 4px 15px 6px; color: #f7f8ffed; text-shadow: 0 1px 4px #0005; }
   #shelf-order > .order [aria-pressed="true"] {
-    border-color: #ffffff3d; color: var(--text); background: #ffffff24; box-shadow: inset 0 1px #ffffff13, 0 1px 4px #0001;
+    border-color: #ffffff3d; background: #ffffff24; box-shadow: inset 0 1px #ffffff13, 0 1px 4px #0001;
   }
   .desk .tabs:not([data-scrolled]) #shelf-order > .order:not(:has(:focus-visible)),
-  .desk .tabs:has(~ #shelf[hidden]) #shelf-order > .order { display: none; }
+  .desk .tabs:has(~ #shelf[hidden]) #shelf-order > .order:not(:has(:focus-visible)) { display: none; }
   .desk .tabs[data-scrolled]:has(#shelf-order > .order:not([hidden])):not(:has(~ #shelf[hidden]))::before {
     bottom: -30px;
     background: linear-gradient(rgb(10 8 15 / 57%), rgb(10 8 15 / 40%) 55%, rgb(10 8 15 / 46%) 78%, rgb(10 8 15 / 25%));
