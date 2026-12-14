@@ -148,10 +148,16 @@ def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str
     record = common / RECORD
     lines = record.read_text("utf-8").splitlines() if record.exists() else []
     mine = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
-    passed = {row["fingerprint"] for row in mine if "tool" not in row}
-    recorded = [row for row in mine if row.pop("fingerprint", "") not in passed]
+    passed: set[str] = set()
+    recorded: list[dict[str, str]] = []
+    for row in reversed(mine):
+        tree = row.pop("fingerprint", "")
+        if "tool" not in row:
+            passed.add(tree)
+        elif tree not in passed:
+            recorded.append(row)
     first: dict[tuple[str, str, str], dict[str, str]] = {}
-    for row in [*held, *recorded]:
+    for row in [*held, *reversed(recorded)]:
         key = (row["tool"], row["rule"], row["file"])
         first[key] = min(first.get(key, row), row, key=itemgetter("time"))
     rows = ",".join(f"\n    {json.dumps(r, sort_keys=True)}" for r in first.values())
@@ -181,12 +187,12 @@ def main(root: Path) -> int:
     print(LEFT)
     if failed:
         return 1
-    noted(common, branch, digest, [])
+    files = worktree(root)
+    if fingerprint(files) == digest:
+        noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        written(path, common, branch, worktree(root)), "utf-8", newline="\n"
-    )
+    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
     return 0
 
 

@@ -39,21 +39,28 @@ def test_a_tool_that_stops_without_a_report_is_noted_as_its_step_and_the_run_goe
 
 
 @pytest.mark.timeout(20)
-def test_a_catch_leaves_the_file_only_when_the_same_files_pass_again(
+def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     forked(tmp_path, "- run: uv run pytest\n")
-    runs = iter([(1, TIMED_OUT), (0, b""), (1, FAILED), (0, b"")])
+    runs = iter(
+        [
+            ("a\n", 1, TIMED_OUT),
+            ("a\n", 0, b""),
+            ("a\n", 1, FAILED),
+            ("saved while the step ran\n", 0, b""),
+            ("saved while the step ran\n", 0, b""),
+        ]
+    )
 
-    def echoed(_: Path, command: list[str]) -> CompletedProcess[bytes]:
-        return CompletedProcess(command, *next(runs))
+    def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
+        text, code, output = next(runs)
+        planted(root, {"a.py": text})
+        return CompletedProcess(command, code, output)
 
     monkeypatch.setattr(check, "echoed", echoed)
-    held = tmp_path / check.kept("feature/x")
-    verdicts = [check.main(tmp_path), check.main(tmp_path)]
-    first = json.loads(held.read_text("utf-8"))["caught"]
-    for text in ("red\n", "green\n"):
-        planted(tmp_path, {"a.py": text})
-        verdicts.append(check.main(tmp_path))
-    files = [row["file"] for row in json.loads(held.read_text("utf-8"))["caught"]]
-    assert (verdicts, first, files) == ([1, 0, 1, 0], [], ["tools/h_test.py"])
+    for _ in range(5):
+        check.main(tmp_path)
+    held = json.loads((tmp_path / check.kept("feature/x")).read_text("utf-8"))
+    rows = [{k: v for k, v in row.items() if k != "time"} for row in held["caught"]]
+    assert rows == [{"file": "tools/h_test.py", "rule": "uv run pytest", "tool": "pytest"}]

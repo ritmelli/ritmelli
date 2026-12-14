@@ -53,16 +53,17 @@ When a step fails, `tools/check.py` adds what it caught to `elevator-caught.json
 `git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
 file, and the fingerprint (below) of the files as the run started. A tool with no rule names, such as pytest, gives the
 step as the rule; a broken contract gives no file. That folder never goes to GitHub.
-A green run adds a line there too, with the branch, the time and that fingerprint. `elevator/caught/<branch>.json`
-leaves out each catch whose fingerprint a green run of the branch also had: the same files failed and then passed with
-no change, so the machine failed, such as a test past its time limit on a loaded machine, and not the code. A catch of
-files that changed before the green run stays.
+A green run adds a line there too, with the branch, the time and that fingerprint, when the files at its end are still
+the ones it started with. `elevator/caught/<branch>.json` leaves out each catch that a later green run of the same
+files followed: those files failed and then passed, so the failure came from outside them, such as a test past its time
+limit on a loaded machine. A catch stays when the only green runs of its files came before it, as after a merge of
+`main` that changed no file of the PR, or when the files changed before the next green run.
 A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, so a branch that goes on in
 another clone loses nothing; after a merge conflict in that file, keep the other clone's side, commit the merge, then
 run the Check again: while a merge is open, `tools/check.py` stops before any step.
 
 When every step passes, it writes `elevator/caught/<branch>.json`, with each `/` of the branch as `-`. The file lists
-each catch of the branch once, with the first time it came. It also holds a fingerprint of the files the PR changes
+each catch it keeps once, with the first time it came. It also holds a fingerprint of the files the PR changes
 since its merge base with `origin/main`, committed or not, new files too. Commit that file with the PR.
 
 The `Caught` step of the Budget check fails when the PR lacks that file, or when a file of the PR changed after the last
