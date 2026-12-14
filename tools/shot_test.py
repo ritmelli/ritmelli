@@ -50,7 +50,7 @@ const element = (localName, id, shown, nodes = [], box = null, select = null) =>
     get children() { return this.childNodes.filter((each) => each.nodeType === 1); },
     checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
     getBoundingClientRect: () => box,
-    closest: () => select,
+    closest: (name) => (name === "select" ? select : null),
   };
   made.childNodes = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
   return made;
@@ -73,7 +73,15 @@ globalThis.document = {
   querySelector: (selector) => found[selector] ?? null,
   querySelectorAll: (selector) => ({ "body, body *": [], "dialog[open], :popover-open": layer.map(dialog) })[selector],
 };
-for (const code of process.argv.slice(1)) console.log(JSON.stringify(eval(code)));
+for (const code of process.argv.slice(1)) {
+  let value;
+  try {
+    value = eval(code);
+  } catch (error) {
+    value = error.name;
+  }
+  console.log(JSON.stringify(value));
+}
 """
 
 type Started = list[tuple[list[str], subprocess.Popen[Any]]]
