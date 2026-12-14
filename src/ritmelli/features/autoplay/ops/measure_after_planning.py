@@ -1,4 +1,4 @@
-from ritmelli.features.autoplay.tuning import RETRY
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
