@@ -1,0 +1,15 @@
+["hero.nothing_playing"]
+en = "Nothing playing"
+pt = "Nada tocando"
+
+["hero.choose"]
+en = "Choose a record or search for a song."
+pt = "Escolha um disco ou busque uma música."
+
+["hero.continue_from"]
+en = "Continue from {time}"
+pt = "Continuar de {time}"
+
+["hero.bpm"]
+en = "{bpm} BPM"
+pt = "{bpm} BPM"
