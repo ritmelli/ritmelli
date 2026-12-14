@@ -29,11 +29,11 @@ const MARKUP = `
 <header><h2 id="devices-title" data-text="devices.button"></h2><button class="close">${icon("x")}</button></header>
 <div class="roll">
 <section><label for="devices-mic" data-text="devices.mic"></label>
-<span class="pick">${icon("mic")}<select id="devices-mic"></select>${icon("up-down")}</span>
-<small class="heard"><span class="dot" aria-hidden="true"></span><span></span></small>
+<span class="pick">${icon("mic")}<select id="devices-mic" aria-describedby="devices-mic-in-use"></select>${icon("up-down")}</span>
+<small class="heard" id="devices-mic-in-use"><span class="dot" aria-hidden="true"></span><span></span></small>
 <span class="level" aria-hidden="true"><span></span></span></section>
 <section><label for="devices-headphones" data-text="devices.headphones"></label>
-<span class="pick">${icon("headset")}<select id="devices-headphones"></select>${icon("up-down")}</span><small></small></section>
+<span class="pick">${icon("headset")}<select id="devices-headphones" aria-describedby="devices-headphones-in-use"></select>${icon("up-down")}</span><small id="devices-headphones-in-use"></small></section>
 <label class="toggle auto-level"><span aria-hidden="true" data-text="devices.auto_level"></span><small id="devices-auto-level"></small></label>
 <label class="toggle usage"><span aria-hidden="true" data-text="devices.usage"></span><small id="devices-usage" data-text="devices.usage_text"></small></label>
 <p class="tips"><span data-text="devices.same_mic"></span>

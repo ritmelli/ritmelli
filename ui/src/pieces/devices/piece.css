@@ -3,7 +3,7 @@
    the dialog itself never scrolls (pieces/glass.css). Its close button drops the aluminium key that base.css gives each
    button of a dialog. */
 #devices > .open {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 15px;
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 15px;
   border: 0; border-radius: 999px; background: none; color: rgb(246 249 255 / 94%); transition: background 160ms ease;
 }
 #devices > .open svg { width: 24px; height: 24px; stroke-width: 1.85; }
@@ -63,7 +63,7 @@
 #devices .toggle > .switch { grid-area: 1 / 2 / 3; align-self: center; }
 #devices .tips {
   padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 14%); font-size: 13px; line-height: 1.4;
-  color: rgb(241 245 255 / 80%); text-wrap: balance;
+  color: rgb(241 245 255 / 80%);
 }
 #devices .said { margin-top: 10px; font-size: 13px; }
 #devices .said:empty { display: none; }
