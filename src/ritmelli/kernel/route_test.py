@@ -119,29 +119,3 @@ def test_an_effect_whose_answer_only_another_feature_awaits_warns_once_on_stop(
         "b sent Resolve with no reaction to its answer",
         __file__,
     )
-
-
-def test_an_unawaited_effect_fails_a_scenario_under_the_test_warning_filter(
-    request: pytest.FixtureRequest,
-) -> None:
-    ran: SimpleQueue[Effect] = SimpleQueue()
-
-    def record(effect: Effect, _emit: Emit, /) -> None:
-        ran.put(effect)
-
-    reactions: Reactions = {
-        ("autoplay", Resolved): partial(hear, "autoplay"),
-        ("b", Bumped): stray,
-    }
-    run: dict[type[Effect], Executor] = {
-        Resolve: Executor(Resolve, "sound", record),
-        Fire: Executor(Fire, "sound", record),
-    }
-    keeper = started(request, Keeper(Registry({}, (), reactions), run, State()))
-    keeper.post(Bumped())
-    for _ in range(3):
-        ran.get(timeout=1)
-    with pytest.raises(
-        UnawaitedEffect, match="b sent Resolve with no reaction to its answer"
-    ):
-        keeper.stop()

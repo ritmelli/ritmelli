@@ -7,5 +7,5 @@
     {"file": "src/ritmelli/transports/run_sound_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/transports/run_sound_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:20:48+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "f32a3fee9e19299c5ea7ce24f4782f94cc802c9c87270a4d0e7d35d5908e52bb"
+  "fingerprint": "caf867d944bbedf66262fe24b8d3e1fc867f3064ea0c8ecc9aa940dcc478813a"
 }

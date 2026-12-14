@@ -26,7 +26,7 @@ SAVED = (
         (State().put(MixState(monitor=False)), (0.6, False, 0.6, True, False, 0.8)),
     ],
 )
-def test_the_started_sound_gets_the_start_levels_and_no_voice_effect_and_saves_nothing(
+def test_the_started_sound_gets_the_start_levels_and_saves_nothing(
     start: State, levels: tuple[float, bool, float, bool, bool, float]
 ) -> None:
     music, monitor, monitor_level, auto, voice, voice_level = levels
