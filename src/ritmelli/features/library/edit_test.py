@@ -34,12 +34,12 @@ def test_a_title_renames_the_record_and_its_deck_and_a_short_title_is_saved() ->
 
 
 def test_a_blank_title_keeps_the_name_quick_moves_it_and_an_icon_stays() -> None:
-    shelf = (ONE, replace(TWO, quick=False, icon="bell"))
+    shelf = (ONE, replace(TWO, quick=False, icon="b"))
     saved = START.put(replace(LIBRARY, shelf=shelf))
-    assert run(START, Edit("r2", "  ", False, "bell")) == Outcome(
+    assert run(START, Edit("r2", "  ", False, "b")) == Outcome(
         saved, effects=(SaveShelf(shelf),)
     )
-    back = (ONE, replace(TWO, icon="bell"))
+    back = (ONE, replace(TWO, icon="b"))
     assert run(saved, Edit("r2", quick=True)) == Outcome(
         START.put(replace(LIBRARY, shelf=back)), effects=(SaveShelf(back),)
     )
