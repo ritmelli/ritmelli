@@ -1,9 +1,9 @@
 /**
  * Drag a record from the shelf onto the deck, as on the two-deck desk of v0.7.0 (themes/ritmelli/shelf.js): with the
  * mouse, moving past DRAG_PX lifts the cover; with touch, holding HOLD_MS lifts it with a short vibration, locking
- * shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX, and suppressing the browser's long-press
- * menu; released without moving, the cover goes back, and the piece opens the record menu. Dropping on the deck plays
- * the record now; dropping elsewhere or pressing Esc returns the cover to the shelf.
+ * shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX, suppressing the browser's long-press menu,
+ * and putting the cover back when released without moving. Dropping on the deck plays the record now; dropping
+ * elsewhere or pressing Esc returns the cover to the shelf.
  */
 
 import { onEscape } from "../overlay.js";
@@ -22,7 +22,7 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
  * @typedef {{id: number, touch: boolean, origin: Element, li: HTMLLIElement, cover: HTMLElement,
- *   record: LibraryRecord, x0: number, y0: number, x: number, y: number, xl: number, yl: number,
+ *   record: LibraryRecord, x0: number, y0: number, x: number, y: number,
  *   dx: number, dy: number, phase: "waiting" | "lifted" | "dragging", timer: number,
  *   target: HTMLElement | null, flying: HTMLDivElement | null}} Drag
  */
@@ -114,8 +114,6 @@ export function dragToDeck(root, records, { record: find, play, playNext, mirror
     if (!twoDecks.matches || !active.li.isConnected) return finish();
     const box = active.cover.getBoundingClientRect();
     active.phase = "lifted";
-    active.xl = active.x;
-    active.yl = active.y;
     active.dx = active.x0 - box.left;
     active.dy = active.y0 - box.top;
     const flying = Object.assign(document.createElement("div"), { className: "flying-record" });
@@ -177,7 +175,7 @@ export function dragToDeck(root, records, { record: find, play, playNext, mirror
     const active = {
       id: event.pointerId, touch: event.pointerType !== "mouse", origin, li, cover, record,
       x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY,
-      xl: event.clientX, yl: event.clientY, dx: 0, dy: 0, phase: "waiting",
+      dx: 0, dy: 0, phase: "waiting",
       timer: 0, target: null, flying: null,
     };
     drag = active;
@@ -203,7 +201,7 @@ export function dragToDeck(root, records, { record: find, play, playNext, mirror
       if (!drag?.flying) return;
       drag.phase = "dragging";
     } else if (drag.phase === "lifted") {
-      if (Math.hypot(drag.x - drag.xl, drag.y - drag.yl) < TOUCH_PX) return;
+      if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) <= TOUCH_PX) return;
       drag.phase = "dragging";
     }
     if (!twoDecks.matches) return drag.flying ? returnBack(drag, drag.flying) : finish();

@@ -145,6 +145,7 @@
   #shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
   #shelf .more:is(:active, .down) { background: rgba(255, 240, 220, .12); }
   #shelf:not(.desk *) .key { display: none; }
+  #shelf:not(.desk *) .more::after { content: ""; position: absolute; inset: -7px; }
 }
 #shelf .download {
   display: grid; align-content: start; gap: 2px; padding: 8px 8px 10px; border-radius: 6px; background: var(--rosewood-2);
