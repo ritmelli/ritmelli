@@ -35,6 +35,7 @@ BEFORE: Tree = {
     "desk.js": SHEET + MUTE + DESK,
     "e.py": "",
     "f.py": "def f():\n    pass\ndef g():\n    return 1\n",
+    "vu.css": ".vu {}\n",
     "vu.js": "export function vu() {}\n",
     "vu.webp": "\0vu\n",
     "x.py": "x = 1\n",
@@ -43,11 +44,17 @@ MAIN: Tree = {
     "desk.css": "a { top: 0; }\n",
     "desk.js": SHEET + MUTE + LOCK + DESK,
     "f.py": "def f():\n    y = 2\ndef g():\ndef g():\n    return 1\n",
+    "vu.css": ".vu { top: 0; }\n",
     "vu.js": "export function vu() {\n  draw();\n}\n",
     "vu.webp": "\0vu 2\n",
 }
 OPENED: dict[str, Tree] = {
-    "vu": {"desk.css": "a { left: 0; }\n", "vu.js": None, "vu.webp": None},
+    "vu": {
+        "desk.css": "a { left: 0; }\n",
+        "vu.css": None,
+        "vu.js": None,
+        "vu.webp": None,
+    },
     "desk": {"desk.js": SHEET + DESK},
     "f": {"f.py": "def f():\n    x = 1\ndef g():\n    return 1\n"},
 }
@@ -55,7 +62,7 @@ GONE: Tree = {"desk.css": None, "vu.js": None, "vu.webp": None}
 KEPT = SHEET + LOCK + DESK
 BOTH = "def f():\n    x = 1\n    y = 2\ndef g():\n    return 1\n"
 RESOLVED: dict[str, tuple[str, Tree]] = {
-    "deleted": ("vu", GONE),
+    "deleted-and-kept": ("vu", GONE | {"vu.css": ".vu { top: 1; }\n"}),
     "above": ("desk", {"desk.js": KEPT}),
     "below": ("f", {"f.py": BOTH}),
     "deleted-and-outside": ("vu", GONE | {"x.py": "x = 2\n"}),
@@ -159,11 +166,11 @@ def test_it_prints_one_id_per_head_and_a_head_the_clone_lacks_or_the_base_holds_
 
 
 @pytest.mark.timeout(10)
-def test_a_merge_that_resolves_a_conflict_by_deleting_the_file_keeps_the_id(
+def test_a_merge_that_resolves_a_conflict_by_deleting_the_file_or_keeping_and_changing_it_keeps_the_id(
     pulled: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(pulled)
-    assert keeps_the_id("deleted")
+    assert keeps_the_id("deleted-and-kept")
 
 
 @pytest.mark.timeout(10)
