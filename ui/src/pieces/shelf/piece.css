@@ -151,7 +151,7 @@
 }
 #shelf .percent::before {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(#63B7FF var(--progress), #FFFFFF33 0); mask: radial-gradient(transparent 60%, black 63%);
+  background: conic-gradient(var(--accent) var(--progress), #FFFFFF33 0); mask: radial-gradient(transparent 60%, black 63%);
 }
 #shelf .sleeve > svg { width: 30px; height: 30px; color: var(--signal); }
 #shelf .download .error { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--signal); overflow-wrap: anywhere; }
