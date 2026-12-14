@@ -46,6 +46,7 @@ PLANTED = {
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
     "src/ritmelli/machine/installed.py": NAMED,
+    "src/ritmelli/storage/legacy/folder.py": 'LIBRARY = "planted"\n',
     "tools/lint/reads_check.py": READS,
     "tools/lint/reads_check_test.py": "",
 }
@@ -57,6 +58,7 @@ FOUND = {
         "src/c/one_test.py",
         "src/d/two_test.py",
         "src/ritmelli/machine/installed.py",
+        "src/ritmelli/storage/legacy/folder.py",
     ],
     "mutate.survivors": [
         "src/a/same.py:1: <module>: X = 1 -> pass",
