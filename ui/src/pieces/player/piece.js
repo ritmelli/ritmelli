@@ -36,8 +36,9 @@ document.head.append(sheet);
  * Crossing now, and the tempo of the beat with the speed the track coming in starts at when the plan knows it. Over the
  * room of the cover, the song and the artist, which keep it unseen, it shows both covers side by side, the one going out
  * smaller and dimmed, each over its song cut before " (" and its artist, so the transport stays where it is when they
- * start and stop crossing. The one going out is the `outgoing` track of deck/air.js, as on the ambient. While they
- * cross, each meter asks whether they still do.
+ * start and stop crossing. Only where that room is short, as on a phone turned sideways, names that need more lines
+ * than it keeps grow it and move the transport down by what they lack. The one going out is the `outgoing` track of
+ * deck/air.js, as on the ambient. While they cross, each meter asks whether they still do.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -96,10 +97,13 @@ export function mount(root, tools) {
 
   /**
    * Lays the crossing over the room the parts it hides keep, from its top to the transport: as tall as they are, or as
-   * its own parts when they need more, and with no room of its own in the column.
+   * its own parts when they need more, and with no room of its own in the column. It first takes at least the height
+   * of its own parts as that room, so it squeezes none of them while their room is measured.
    */
   function fit() {
     if (!root.hasAttribute("data-crossing")) return;
+    room = Math.max(room, over.offsetHeight);
+    over.style.setProperty("--room", `${room}px`);
     room += keys.offsetTop - over.offsetTop - over.offsetHeight;
     over.style.setProperty("--room", `${room}px`);
   }

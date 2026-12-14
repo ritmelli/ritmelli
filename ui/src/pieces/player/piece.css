@@ -8,7 +8,7 @@
    takes the place of the one a flex item gets from its text, so the line no longer shrinks at all. */
 #player { display: flex; flex-direction: column; color: var(--text); }
 #player > * { margin-inline: 16px; }
-#player .art { flex: 0 1 244px; margin-block: 2px 16px; container-type: size; }
+#player .art { flex: 0 1 244px; min-height: 49px; margin-block: 2px 16px; container-type: size; }
 #player .cover {
   position: relative; display: block; width: min(100cqw, 100cqh); aspect-ratio: 1; margin-inline: auto;
   overflow: hidden; border-radius: 21px; container-type: inline-size;
@@ -49,8 +49,10 @@
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
    cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
    so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
-   the visor, and the names never: with less room than the pill, the names and the margin of the visor take, as on a
-   phone turned sideways, the block grows and the column scrolls. */
+   the visor, and the names never. The cover of the player keeps at least what the block with names of one line needs
+   over the song and the artist, so on a phone turned sideways the block still fits, with no room left for its covers
+   and its visor; there, names that need more lines than the room keeps grow it, move the transport down by what they
+   lack, and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
