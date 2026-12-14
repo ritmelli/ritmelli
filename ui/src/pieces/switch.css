@@ -1,6 +1,6 @@
-/* The switch of ui/src/pieces/switch.js, as the approved prototype of the glass desk draws it: a pin of 28 x 17 px
-   that slides on the spring of the glass, over a track that turns blue when on. Pressed, the pin turns translucent,
-   and stays white where the system asks for less transparency. */
+/* The switch of ui/src/pieces/switch.js, as the approved prototype of the glass desk draws it: a pin that slides on
+   the spring of the glass, over a rail that turns blue when on. Pressed, the pin turns translucent, and stays white
+   where the system asks for less transparency. */
 .switch {
   position: relative; width: 48px; height: 21px; border: 0; border-radius: 999px;
   background: rgb(255 255 255 / 20%); transition: background 200ms ease;
