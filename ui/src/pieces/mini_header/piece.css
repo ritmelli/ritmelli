@@ -95,6 +95,7 @@
 #bar .effect::after { inset: -5px -12px -21px; }
 #bar .effect svg { width: 8px; height: 8px; }
 #bar .effect:is(:active, .down) { transform: translateY(1px); }
+#bar .effect:is(:active, .down)::after { top: -6px; }
 #bar .progress span { background: linear-gradient(180deg, #FFD08A 0 1px, var(--amber) 1px); }
 #bar::after {
   border-radius: 0;
