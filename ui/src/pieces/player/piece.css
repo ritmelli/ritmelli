@@ -45,17 +45,17 @@
 }
 #player .continue svg { flex: none; width: 14px; height: 14px; }
 #player .continue span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* While two tracks cross, the pill that says how, the two covers side by side, the one going out smaller and dimmed,
-   and their songs and artists under them, as in the approved prototype. They lie over the room the cover, the song,
-   the artist and each part under them but the transport keep unseen, which piece.js writes in --room, so nothing
-   under them moves when the tracks start or stop crossing; with less room than the pill, the names and the gap of
-   the visor take, the block grows and the column scrolls. The covers give up their height first, and the names
-   never. */
+/* While two tracks cross: the pill that says how, the two covers side by side, the one going out smaller and dimmed,
+   and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
+   cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
+   so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
+   the visor, and the names never: with less room than the pill, the names and the margin of the visor take, as on a
+   phone turned sideways, the block grows and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
-  display: flex; flex-direction: column; min-height: var(--room, 0px); margin-bottom: calc(-1 * var(--room, 0px));
-  padding-bottom: 15px; text-align: center;
+  display: flex; flex-direction: column; flex-shrink: 0; min-height: var(--room, 0px);
+  margin-bottom: calc(-1 * var(--room, 0px)); padding-bottom: 15px; text-align: center;
 }
 #player .status {
   margin: 0 auto 15px; padding: 6px 14px; border-radius: 24px;
