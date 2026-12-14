@@ -39,7 +39,7 @@
   --tint: transparent;
   position: relative; isolation: isolate; display: grid; place-items: center; width: 58px; height: 58px;
   border-radius: 50%; color: #FFF; box-shadow: .9px 0 1.4px rgb(0 0 0 / 22%);
-  backdrop-filter: blur(14px) saturate(1.65) brightness(1.06);
+  backdrop-filter: var(--glass-pill);
 }
 #buttons .circle, #buttons .circle > .refraction { background: var(--shine) var(--tint); }
 #buttons .circle > .refraction { inset: 0; }
