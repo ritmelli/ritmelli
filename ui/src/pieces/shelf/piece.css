@@ -75,7 +75,7 @@
 #shelf li { position: relative; }
 #shelf .record { container-type: inline-size; }
 #shelf .play {
-  display: grid; align-content: start; width: 100%; padding: 0;
+  display: grid; width: 100%; padding: 0;
   border: 0; border-radius: 12px; text-align: left; background: none; -webkit-touch-callout: none;
 }
 #shelf .records .cover { margin-bottom: 7px; border-radius: 12px; background: #141A28; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
@@ -87,7 +87,7 @@
 #shelf .play .title { font-size: 14px; font-weight: 500; color: var(--text); }
 #shelf .artist { font-size: 12.5px; color: var(--text-soft); }
 #shelf .records :is(.dot, .more) {
-  position: absolute; top: calc(100cqw - 38px); display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  position: absolute; top: calc(100cqw - 38px); display: grid; place-items: center; width: 30px; height: 30px;
   border: 1px solid rgb(255 255 255 / 22%); border-radius: 50%; color: var(--text); background: rgb(14 20 34 / 72%);
 }
 #shelf .dot { left: 8px; }
@@ -110,7 +110,7 @@
   position: relative; display: block; aspect-ratio: 1; overflow: hidden;
   background: var(--vinyl); container-type: inline-size;
 }
-#shelf .cover { margin-bottom: 6px; border-radius: 3px; }
+#shelf .cover { border-radius: 3px; }
 :is(#shelf, .flying-record) .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(#shelf, .flying-record) .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
 :is(#shelf, .flying-record) .cover .ring { border: 1.8cqw solid; opacity: .9; }
@@ -124,7 +124,7 @@
   color: var(--ivory); background: color-mix(in srgb, var(--vinyl) 72%, transparent);
 }
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
-#shelf .time, #shelf .from { font-size: .8125rem; color: var(--ivory-2); }
+#shelf .from { font-size: .8125rem; color: var(--ivory-2); }
 #shelf .continue { display: grid; gap: 8px; min-width: 0; }
 #shelf .cards { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
 #shelf .card { flex: none; display: grid; gap: 2px; width: 11rem; padding: 0; border: 0; text-align: left; background: none; }

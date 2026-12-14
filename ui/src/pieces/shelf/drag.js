@@ -243,7 +243,7 @@ export function dragToDeck(root, records, { record: find, play, playNext, mirror
 
   records.addEventListener("contextmenu", (event) => {
     if (!twoDecks.matches || !(event.target instanceof Element) || !event.target.closest(".play")) return;
-    if (drag?.touch || Date.now() - touchedAt < CONTEXT_MS) {
+    if (drag || Date.now() - touchedAt < CONTEXT_MS) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }

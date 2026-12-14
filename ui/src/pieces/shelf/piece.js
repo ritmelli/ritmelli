@@ -388,7 +388,7 @@ export function mount(root, { send, mirror, t }) {
     mirror,
     t,
   });
-  /** A long press on a record, or a right click, opens its menu, on every layout. */
+  /** A long press on a record, or a right click, opens its menu once let go, so the release lands on no open menu. */
   function openMenuOnHold() {
     /** @type {{id: number, recordId: string, x: number, y: number, ready: boolean, timer: number} | null} */
     let hold = null;
@@ -446,7 +446,8 @@ export function mount(root, { send, mirror, t }) {
       if (!recordId) return;
       event.preventDefault();
       if (hold || Date.now() - touchedAt < CONTEXT_GUARD_MS) return;
-      openMenu(recordId);
+      if (!event.buttons) return openMenu(recordId);
+      addEventListener("pointerup", () => setTimeout(() => openMenu(recordId), 0), { once: true });
     });
   }
   openMenuOnHold();
