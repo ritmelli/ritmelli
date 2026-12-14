@@ -1,8 +1,8 @@
 import random
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
-from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
@@ -24,15 +24,19 @@ def test_every_unknown_key_file_and_aside_row_comes_back_and_the_old_names_go(
         "thumb_video": (None, "https://example.invalid/t.jpg"),
         "file": ("fixture.webm", "fixture.m4a"),
     }
-    unset: dict[str, Json] = {
-        "duration": None,
-        "youtube_id": None,
-        "thumb": None,
-        "channel": None,
-        "plays": 0,
-        "lufs": None,
-        "tempo": None,
-    }
+    renamed = (
+        "quick",
+        "cover_looked_up",
+        "album_title",
+        "album_artist",
+        "video_thumb",
+    )
+    disk.write(
+        tmp_path / "blank.json", asdict(Record("", "", None, None, None, None, ""))
+    )
+    blank = disk.read(tmp_path / "blank.json")
+    assert isinstance(blank, dict)
+    unset = {name: value for name, value in blank.items() if name not in renamed}
     unknown: list[Json] = ["", "Café", -7, 2.5, True, None, [1, "a"], {"b": [{}]}]
     old: list[Json] = []
     expected: list[Json] = []
