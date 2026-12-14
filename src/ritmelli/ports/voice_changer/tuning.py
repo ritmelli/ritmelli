@@ -9,6 +9,6 @@ STOP_S = Constant(
 RING_WAIT_S = Constant(
     10, "s", why="The app opens the microphone first: no ring by then means no filter."
 )
-RING_RETRY_S = Constant(
+RING_WAIT_STEP_S = Constant(
     0.25, "s", why="A try is one call to Windows, so the child tries often."
 )

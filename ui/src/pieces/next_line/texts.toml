@@ -1,0 +1,23 @@
+["next_line.up_next"]
+en = "Up next"
+pt = "A seguir"
+
+["next_line.crossing"]
+en = "Crossing to"
+pt = "Cruzando para"
+
+["next_line.sync_in"]
+en = "SYNC in <b>{time}</b>"
+pt = "SYNC em <b>{time}</b>"
+
+["next_line.fade_in"]
+en = "FADE in <b>{time}</b>"
+pt = "FADE em <b>{time}</b>"
+
+["next_line.repeating"]
+en = "Repeating"
+pt = "Repetindo"
+
+["next_line.open"]
+en = "Open the queue"
+pt = "Abrir a fila"
