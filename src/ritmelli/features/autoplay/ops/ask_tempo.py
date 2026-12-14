@@ -3,8 +3,8 @@ from dataclasses import replace
 from ritmelli.features.autoplay.ops.unanswered import unanswered
 from ritmelli.features.autoplay.ops.unmeasured import unmeasured
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.autoplay.tuning import RETRY
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.library.state import AnalysisAsked, LibraryState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.transition.state import TransitionState
