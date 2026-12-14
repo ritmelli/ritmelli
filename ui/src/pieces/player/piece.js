@@ -75,9 +75,9 @@ export function mount(root, tools) {
       if (img) whole(img);
     }
     buttons.draw();
-    if (held && root.contains(held) && (!held.checkVisibility() || held.matches(":disabled"))) {
+    if (held && root.contains(held) && (!held.getClientRects().length || held.matches(":disabled"))) {
       const near = [onward, part(".toggle"), part(".next"), title];
-      near.find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus({ preventScroll: true });
+      near.find((each) => each.getClientRects().length && !each.matches(":disabled"))?.focus({ preventScroll: true });
     }
   }
 
