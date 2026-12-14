@@ -4,7 +4,23 @@ from pathlib import Path
 import pressed_key_moves_off_the_pointer as rule
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+TOP = """\
+#app :is(#pairing-open, #devices > button, #shutdown > button):active {
+  transform: translateY(3px);
+}
+"""
+TOP_LAYER = """\
+#app :is(#mute > button, #pairing-open, #devices > button, #shutdown > button):is(:active, .down),
+#app #search .to-shelf:is(:active, .down) {
+  transform: translateY(3px); border-image: var(--mold-object-pressed);
+}
+/* A pressed key sinks, under a finger from the touch, by the class that pieces/press.js puts, since a phone gives
+   :active late. A layer keeps its old top under the pointer, so a press on its top edge still clicks it. */
+#app :is(#mute > button, #pairing-open, #devices > button, #shutdown > button):is(:active, .down)::after,
+#app #search .to-shelf:is(:active, .down)::after {
+  content: ""; position: absolute; inset: -3px 0 0;
+}
+"""
 DECK = """\
 #deck:not(.desk *) .buttons button:not(.toggle):is(:active, .down):not(:disabled) {
   transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(0, 0, 0, .3); border-image: var(--mold-object-pressed);
@@ -39,16 +55,16 @@ BUTTONS_LAYER = """\
 #buttons button:is(:active, .down)::before { content: ""; position: absolute; inset: -3px; }
 """
 CASES = {
-    "#1336": ("ui/src/pieces/deck/piece.css", 111, DECK, [112], DECK + DECK_LAYER),
-    "#1354": ("ui/src/layouts/phone.css", 67, STAGE, [67], STAGE + STAGE_LAYER),
+    "#1337": (23, TOP, [24], TOP_LAYER),
+    "#1336": (111, DECK, [112], DECK + DECK_LAYER),
+    "#1354": (67, STAGE, [67], STAGE + STAGE_LAYER),
     "#1358": (
-        "ui/src/pieces/bar/piece.css",
         36,
         MUTE + "\n" * 41 + PLAY + "\n" * 4 + EFFECT,
         [36, 78, 86],
         MUTE + PLAY + EFFECT + BAR_LAYERS,
     ),
-    "#1657": ("ui/src/layouts/phone.css", 18, BUTTONS, [18], BUTTONS + BUTTONS_LAYER),
+    "#1657": (18, BUTTONS, [18], BUTTONS + BUTTONS_LAYER),
 }
 FORMS = """\
 #stage > header .mute:active { transform: scale(.9); }
@@ -57,20 +73,22 @@ FORMS = """\
 #pairing-open:active, #search .to-shelf:is(:active, .down) { transform: translateY(3px); }
 #search .to-shelf:is(:active, .down)::after { content: ""; position: absolute; inset: -3px 0 0; }
 #buttons button:is(:active, .down) { transform: none !important; }
+#shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
+/* A key sinks while :active, or .down under a finger */ #search .to-shelf.down { transform: translateY(3px); }
 """
 
 
-def flagged(path: str, first: int, css: str) -> list[int]:
-    assert ROOT / path in ROOT.glob(rule.FILES)
-    found = rule.check(Path(path), ast.parse(""), "\n" * (first - 1) + css)
+def flagged(first: int, css: str) -> list[int]:
+    found = rule.check(Path(), ast.parse(""), "\n" * (first - 1) + css)
     return [line for line, _ in found]
 
 
 @pytest.mark.parametrize("pr", CASES)
 def test_it_flags_each_occurrence_and_not_the_key_with_its_layer(pr: str) -> None:
-    path, first, css, lines, layered = CASES[pr]
-    assert (flagged(path, first, css), flagged(path, 1, layered)) == (lines, [])
+    first, css, lines, layered = CASES[pr]
+    assert (flagged(first, css), flagged(1, layered)) == (lines, [])
 
 
-def test_each_form_of_a_press_and_of_a_move_is_flagged_but_none() -> None:
-    assert flagged("ui/src/base.css", 1, FORMS) == [1, 2, 3, 4]
+def test_each_press_and_move_is_flagged_but_none_a_descendant_or_a_comment() -> None:
+    assert Path("ui/src/layouts/phone.css").match(rule.FILES)
+    assert flagged(1, FORMS) == [1, 2, 3, 4]

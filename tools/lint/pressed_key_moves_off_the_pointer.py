@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 FILES = "ui/src/**/*.css"
+COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 RULE = re.compile(r"([^}]*)\{([^{]*?)\}")
 SELECTOR = re.compile(r"(?:[^,(]|\([^)]*\))+")
 PRESSED = re.compile(
@@ -23,6 +24,7 @@ def keys(prelude: str) -> list[tuple[str, str | None]]:
 
 
 def check(_path: Path, _tree: ast.Module, source: str) -> list[tuple[int, str]]:
+    source = COMMENT.sub(lambda comment: "\n" * comment[0].count("\n"), source)
     rules = [(rule.start(2), rule[2], keys(rule[1])) for rule in RULE.finditer(source)]
     held = {
         key

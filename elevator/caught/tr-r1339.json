@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "tools/lint/pressed_key_moves_off_the_pointer.py", "rule": "uv run ruff format --check", "time": "2026-12-14T06:58:27+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "b6f99444f37305f85b6de7cfabe696b7690401d1b58c099826ebb3ac31484360"
+  "fingerprint": "5daaab29a2b452924910aeef558c5e65223b75f43d73625a092f92871435bb59"
 }
