@@ -9,7 +9,7 @@ import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText, speedText, tempoText } from "../tempo.js";
-import { splitTitle } from "../title.js";
+import { splitTitle, splitTrack } from "../title.js";
 
 /** @import { PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -71,10 +71,7 @@ export function mount(root, tools) {
   let room = 0;
 
   /** @param {PlaybackTrack | null | undefined} track */
-  function named(track) {
-    const record = track && mirror.state.library?.shelf.find((each) => `shelf:${each.id}` === track.ref);
-    return track ? splitTitle(record ?? { ...track, album_title: null, album_artist: null }) : null;
-  }
+  const named = (track) => (track ? splitTrack(track, mirror.state.library) : null);
 
   /**
    * @param {HTMLElement} box
@@ -104,7 +101,9 @@ export function mount(root, tools) {
   /**
    * Lays the crossing over the room the parts it hides keep, from its top to the transport: as tall as they are, or as
    * its own parts when they need more, and with no room of its own in the column. It first takes at least the height
-   * of its own parts as that room, so it squeezes none of them while their room is measured.
+   * of its own parts as that room, so it squeezes none of them while their room is measured. A pane that shows
+   * measures it again before the frame lays it out, so the player that comes back during a crossing that started out
+   * of sight lays it out with its room from its first frame.
    */
   function fit() {
     if (!root.hasAttribute("data-crossing")) return;
@@ -179,5 +178,6 @@ export function mount(root, tools) {
   });
   const watch = new ResizeObserver(fit);
   for (const each of root.children) if (each !== over) watch.observe(each);
+  document.addEventListener("ritmelli:pane", fit);
   draw();
 }

@@ -81,10 +81,9 @@
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
    cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
    so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
-   the visor, and the names never. The cover of the player keeps at least what the block with names of one line needs
-   over the song and the artist, so on a phone turned sideways the block still fits, with no room left for its covers
-   and its visor; there, names that need more lines than the room keeps grow it, move the transport down by what they
-   lack, and the column scrolls. */
+   the visor, and the names never. The cover of the player keeps a small square, so on a phone turned sideways its
+   room, with the song, the artist and the time, still holds the block with names of two lines; there, names that need
+   more lines than the room keeps grow it, move the transport down by what they lack, and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
