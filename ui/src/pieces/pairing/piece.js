@@ -1,24 +1,17 @@
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { openModal } from "../overlay.js";
+import { screen } from "./screen.js";
+import { say, written } from "./written.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 /** @import { PairingPhone } from "../../contract.js" */
 /** @typedef {{url: string | null, code: string | null, burned: boolean, qr: readonly string[]}} Pairing */
 
-const DIGITS = 6;
 const QR_PX = 220;
 const QR_MIN_PX = 3;
 const QR_BORDER = 4;
-const SCREEN = `<form class="screen dialog" novalidate>
-<h2 data-text="pairing.connect_title"></h2>
-<p data-text="pairing.how_to"></p>
-<label><span data-text="pairing.code_label"></span>
-<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false"></label>
-<p class="message" role="status"></p>
-<button class="send" type="submit" data-text="pairing.connect"></button>
-</form>`;
 const PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg>`;
 const PANEL = `<button id="pairing-open" type="button">${PHONE}<span data-text="pairing.open"></span></button>
 <dialog aria-labelledby="pairing-title"><form method="dialog">
@@ -41,30 +34,6 @@ const PANEL = `<button id="pairing-open" type="button">${PHONE}<span data-text="
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-const given = new URLSearchParams(location.search).get("pair");
-if (given) history.replaceState(null, "", location.pathname + location.hash);
-
-/**
- * @param {HTMLElement} root
- * @param {string} markup
- * @param {Tools["t"]} t
- */
-function written(root, markup, t) {
-  root.innerHTML = markup;
-  for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
-    each.replaceChildren(...bolded(t(each.dataset.text ?? "")));
-  }
-  return (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
-}
-
-/**
- * @param {HTMLElement} line
- * @param {string} text
- */
-function say(line, text, error = false) {
-  line.textContent = text;
-  line.classList.toggle("error", error);
-}
 
 /** @param {readonly string[]} rows */
 function drawn(rows) {
@@ -74,39 +43,6 @@ function drawn(rows) {
     [...row.matchAll(/1+/g)].map(({ 0: run, index }) => `M${index + QR_BORDER} ${y + QR_BORDER}h${run.length}v1h-${run.length}z`));
   return `<svg width="${side * px}" height="${side * px}" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img">`
     + `<rect width="${side}" height="${side}" fill="#F4EFE6"/><path fill="#2A1812" d="${path.join("")}"/></svg>`;
-}
-
-/**
- * @param {HTMLElement} root
- * @param {Tools} tools
- */
-function screen(root, { send, t }) {
-  const pick = written(root, SCREEN, t);
-  const input = /** @type {HTMLInputElement} */ (pick("input"));
-  const message = pick(".message");
-  const button = /** @type {HTMLButtonElement} */ (pick(".send"));
-
-  /** @param {string} code */
-  async function pair(code) {
-    button.disabled = true;
-    say(message, t("pairing.connecting"));
-    const reply = await send("pair", { code, device: navigator.userAgent });
-    if (reply.ok) return location.reload();
-    button.disabled = false;
-    say(message, said(reply.error), true);
-  }
-
-  pick("form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const code = input.value.replace(/\D/g, "");
-    if (code.length !== DIGITS) return say(message, t("pairing.need_code"), true);
-    input.blur();
-    pair(code);
-  });
-  if (given) {
-    input.value = given;
-    pair(given);
-  }
 }
 
 /**

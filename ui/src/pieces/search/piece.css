@@ -126,9 +126,9 @@
   display: flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 44px; padding-bottom: 4px; font-size: .875rem; text-align: center;
 }
-/* On the one-deck desk the results lie on the wall of the house (ui/src/layouts/desk.css), as on the wall of v0.7.0:
-   the small texts take the cream that v0.7.0 gave the small texts on its wall, and the error headline a lighter signal
-   red that reads 4.5:1 on the wall. */
+/* On the one-deck desk the results lie on the ambient (ui/src/pieces/ambient/), as on the wall of v0.7.0: the small
+   texts take the cream that v0.7.0 gave the small texts on its wall, and the error headline a lighter signal red that
+   reads 4.5:1 on that wall. */
 @media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
   .desk #search :is(.status, .more, .sub, .detail) { color: var(--cream); }
   .desk #search .error strong { color: #FFD1C6; }
