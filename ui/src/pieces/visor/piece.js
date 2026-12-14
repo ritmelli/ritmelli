@@ -10,7 +10,7 @@ import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 /** @import { Wave } from "./waves.js" */
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
- * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null, handed: boolean,
+ * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null,
  *   secondOf: (u: number) => number}} View
  */
 /** @typedef {"both" | "top" | "bottom" | null} Halves */
@@ -59,13 +59,6 @@ document.head.append(sheet);
 await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
-
-/** @param {number} seconds */
-function clock(seconds) {
-  const whole = Math.max(0, Math.floor(seconds));
-  const rest = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
-  return whole < 3600 ? rest : `${Math.floor(whole / 3600)}:${rest.padStart(5, "0")}`;
-}
 
 /** @param {number} value */
 const part = (value) => Math.min(Math.max(value, 0), 1);
@@ -184,15 +177,8 @@ function gains(plan, u) {
 }
 
 /**
- * @param {HTMLElement} node
- * @param {string} text
- */
-function write(node, text) {
-  if (node.textContent !== text) node.textContent = text;
-}
-
-/**
- * The visor of the transition. On the phone, as in the approved prototype, it draws narrower columns, of
+ * The visor, as the approved prototype of the glass desk draws it in the hero: the waveforms alone, with the kind of
+ * the transition it shows in its title. On the phone, as in the approved prototype, it draws narrower columns, of
  * PHONE_COLUMN_PX, so a narrow screen still shows the beats around the needle; it asks for waveforms only while a
  * transition is armed or its tracks overlap, and moves the track on air only when a drag passed DRAG_PX, never on a
  * tap that stays put.
@@ -203,10 +189,6 @@ export function mount(root, tools) {
   const { send, mirror, t } = tools;
   const phone = mirror.role === "phone";
   const [columnPx, barPx] = phone ? [PHONE_COLUMN_PX, PHONE_BAR_PX] : [COLUMN_PX, BAR_PX];
-  root.innerHTML =
-    '<span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
-    '<span class="badge" aria-hidden="true" hidden></span>';
-  const [elapsed, left, badge] = /** @type {HTMLElement[]} */ ([...root.children]);
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
@@ -217,8 +199,6 @@ export function mount(root, tools) {
   });
   /** @type {Wave | null} */
   let wave = null;
-  /** @type {Wave | null} */
-  let next = null;
   /** @type {Wave | null} */
   let gone = null;
   let onDeck = "";
@@ -232,10 +212,6 @@ export function mount(root, tools) {
   let looping = false;
   /** @type {[number, number] | null} */
   let jumped = null;
-  /** @type {EffectsPlan | null} */
-  let bentBy = null;
-  let toggled = false;
-  let reread = false;
   let nudge = 0;
   /** @type {number | null} */
   let otherSince = null;
@@ -249,8 +225,6 @@ export function mount(root, tools) {
   let drawing = 0;
   /** @type {Covered | null} */
   let deckTrack = null;
-  /** @type {Covered | null} */
-  let upNext = null;
   /** @type {Covered | null} */
   let goneTrack = null;
   let colored = "";
@@ -267,13 +241,7 @@ export function mount(root, tools) {
     const run = elapsed + nudge * Math.min(elapsed, NUDGE_S);
     const done = mirror.state.transition?.done;
     const u = done ? behind(done, from - done.start) : 0;
-    let seconds = from + (done ? reach(done, u + run) - reach(done, u) : run);
-    if (bentBy && seconds > bentBy.ramp_out_at) {
-      const start = Math.max(from, bentBy.ramp_out_at);
-      const spent = done ? behind(done, start - done.start) - u : start - from;
-      const v = outputAt(bentBy, start);
-      seconds = start + (outgoing(bentBy, v + run - spent) - outgoing(bentBy, v));
-    }
+    const seconds = from + (done ? reach(done, u + run) - reach(done, u) : run);
     return looping && length() ? seconds % length() : Math.min(seconds, length() || Infinity);
   }
 
@@ -285,41 +253,32 @@ export function mount(root, tools) {
    * @returns {View}
    */
   function scene(seconds, span) {
-    const coming = mirror.state.transition?.coming;
     const done = mirror.state.transition?.done;
     if (done) {
       const now = behind(done, seconds - done.start);
       const ends = untilCross(done) + done.fade_out;
       if (now - span / 2 < Math.max(done.held + done.ramp, ends + TURN_S)) {
         const secondOf = (/** @type {number} */ u) => (u < 0 ? 0 : done.start + reach(done, u));
-        return { plan: done, now, out: gone, into: wave, handed: true, secondOf };
+        return { plan: done, now, out: gone, into: wave, secondOf };
       }
     }
-    if (coming && outputAt(coming, seconds) > -span) {
-      const now = outputAt(coming, seconds);
-      return { plan: coming, now, out: wave, into: next, handed: false, secondOf: (u) => outgoing(coming, u) };
-    }
-    return { plan: null, now: seconds, out: wave, into: wave, handed: false, secondOf: (u) => u };
+    return { plan: null, now: seconds, out: wave, into: wave, secondOf: (u) => u };
   }
 
   let view = scene(0, 0);
 
   /** @param {EffectsPlan | null} plan */
   function label(plan) {
-    let [text, hint] = ["", ""];
+    let hint = "";
     if (plan?.beat) {
       const pct = (plan.speed - 1) * 100;
       const pitch = `${pct > 0 ? "+" : "-"}${percent.format(Math.abs(pct))}`;
       const pitched = Math.abs(pct) >= PITCHED_PCT;
       const [out, into] = [plan.grid_out, plan.grid_in].map((grid) => (grid ? Math.round(grid.bpm) : 0));
-      text = t("visor.sync") + (pitched ? ` ${pitch}%` : "");
       hint = t(`visor.beat${out && into ? "_bpm" : ""}${pitched ? "_pitch" : ""}`, { out, in: into, pitch });
     } else if (plan) {
-      [text, hint] = [t("visor.fade"), t(plan.reason ? `visor.reason.${plan.reason}` : "visor.volume")];
+      hint = t(plan.reason ? `visor.reason.${plan.reason}` : "visor.volume");
     }
-    write(badge, text);
-    badge.hidden = !text;
-    badge.classList.toggle("fade", !plan?.beat);
     if (root.title !== hint) root.title = hint;
   }
 
@@ -330,7 +289,7 @@ export function mount(root, tools) {
    * @param {number} height
    */
   function draw(width, height) {
-    const { plan, now, out, into, handed } = view;
+    const { plan, now, out, into } = view;
     const columns = Math.floor(width / columnPx);
     const at = Math.floor(now / STEP_S);
     const axis = Math.round(height / 2);
@@ -338,10 +297,10 @@ export function mount(root, tools) {
     else if (at < page + columns * 0.05 || at > page + columns * 0.9) page = at - Math.floor(columns * 0.15);
     const edge = page * STEP_S;
     const ends = plan ? untilCross(plan) + plan.fade_out : 0;
-    const turned = handed ? part((edge - ends) / TURN_S) : 0;
+    const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
-    const leaving = handed ? bands.gone : bands.deck;
-    const entering = handed ? bands.deck.map((color, band) => blend(bands.back[band], color, tint)) : bands.next;
+    const leaving = bands.gone;
+    const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
 
     /**
      * @param {number} u
@@ -418,10 +377,7 @@ export function mount(root, tools) {
       const back = (/** @type {number} */ second) => behind(plan, second - plan.start);
       beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), leaving[2]);
       beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
-    } else if (!plan) {
-      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
-      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", bands.deck[2]);
-    }
+    } else if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
     const needle = (at - page) * columnPx + barPx / 2;
@@ -435,9 +391,6 @@ export function mount(root, tools) {
 
   function render() {
     const seconds = shown();
-    const total = length();
-    write(elapsed, clock(seconds));
-    write(left, total ? `-${clock(Math.ceil(total - seconds))}` : clock(0));
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
     view = scene(seconds, Math.floor(width / columnPx) * STEP_S);
@@ -452,10 +405,9 @@ export function mount(root, tools) {
   }
 
   /**
-   * A frame of the visor, none while the page is hidden. A visor that the search results hide skips its paint, and the
-   * frame after they close paints it. On the phone, a visor out of sight, as in a pane other than the player or while
-   * no tracks cross, takes no more frames, and its box that shows again wakes it. A browser with no checkVisibility, as
-   * Safari before 17.4 on an older iPhone, tells it by the boxes of the visor and its visibility.
+   * A frame of the visor, none while the page is hidden. A visor out of sight, as while the hero shows no live
+   * transition, asks for no frame, and the observer of its size wakes it when it shows again. A browser with no
+   * checkVisibility, as Safari before 17.4 on an older iPhone, tells it by the boxes of the visor and its visibility.
    */
   function tick() {
     drawing = 0;
@@ -466,8 +418,9 @@ export function mount(root, tools) {
     }
     const seen = root.checkVisibility?.({ visibilityProperty: true }) ??
       (root.getClientRects().length > 0 && getComputedStyle(root).visibility === "visible");
-    if (seen) render();
-    if (running && (seen || !phone)) drawing = requestAnimationFrame(tick);
+    if (!seen) return;
+    render();
+    if (running) drawing = requestAnimationFrame(tick);
   }
 
   function wake() {
@@ -475,7 +428,7 @@ export function mount(root, tools) {
   }
 
   function pick() {
-    [wave, next] = [waveOf(onDeck), waveOf(queued)];
+    wave = waveOf(onDeck);
     gone ??= waveOf(goneRef);
   }
 
@@ -484,11 +437,11 @@ export function mount(root, tools) {
    * paints again. The palettes of the covers before go.
    */
   function recolor() {
-    const covers = JSON.stringify([deckTrack, upNext, goneTrack].map((track) => [track?.ref, track?.thumb]));
+    const covers = JSON.stringify([deckTrack, goneTrack].map((track) => [track?.ref, track?.thumb]));
     if (covers === colored) return;
     colored = covers;
     palettes.clear();
-    bands = bandsOf({ deck: deckTrack, next: upNext, gone: goneTrack }, () => {
+    bands = bandsOf({ deck: deckTrack, gone: goneTrack }, () => {
       [colored, painted] = ["", ""];
       recolor();
       wake();
@@ -513,26 +466,21 @@ export function mount(root, tools) {
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
     const go = deck?.status === "playing" && !deck.starting;
     const repeat = Boolean(deck?.repeat);
-    const turned = toggled || go !== running;
     if (anchored !== mark) {
-      if (mark && !turned) [bentBy, reread] = [null, true];
-      [mark, base, since, jumped, toggled] = [anchored, deck?.anchor?.seconds ?? 0, performance.now(), null, false];
+      [mark, base, since, jumped] = [anchored, deck?.anchor?.seconds ?? 0, performance.now(), null];
       [nudge, otherSince] = [0, null];
     } else if (go !== running || repeat !== looping) {
-      [base, since, jumped, toggled, nudge] = [position(), performance.now(), null, turned, 0];
+      [base, since, jumped, nudge] = [position(), performance.now(), null, 0];
     }
     [running, looping] = [go, repeat];
-    if (ref !== onDeck || repeat || !(go || deck?.status === "paused")) bentBy = null;
     const coming = mirror.state.transition?.coming;
-    if (!coming) reread = false;
-    if (coming && coming.speed_out !== 1 && !reread) bentBy = coming;
     const overlap = mirror.state.transition?.stage === "overlap";
     if (overlap && !overlapping) [gone, goneTrack] = [wave, deckTrack];
     overlapping = overlap;
     [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
     if (overlap) goneTrack ??= mirror.state.queue?.history?.at(-1) ?? null;
     goneRef = (overlap && !gone && goneTrack?.ref) || "";
-    [deckTrack, upNext] = [deck?.track ?? null, (coming && mirror.state.queue?.items[0]) || null];
+    deckTrack = deck?.track ?? null;
     recolor();
     if (phone && !overlap && mirror.state.transition?.stage !== "armed") hush();
     else ask(tools, queued, goneRef);
@@ -597,8 +545,6 @@ export function mount(root, tools) {
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
   new ResizeObserver(wake).observe(root);
-  const found = /** @type {HTMLElement} */ (document.querySelector("#search .found"));
-  new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
   root.append(canvas);
 }

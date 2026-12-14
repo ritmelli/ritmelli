@@ -24,6 +24,10 @@ const DRAWINGS = {
   "blown-speaker": '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   play: '<path d="M7 4.8L19.2 12L7 19.2Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>',
   more: '<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  bookmark: '<path d="M6 4h12v17l-6-4-6 4V4z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  "sync-ready": '<path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4" stroke-width="2.2"/>',
+  grip: '<path d="M5 9h14M5 15h14"/>',
   copy: '<rect x="8.5" y="8.5" width="12" height="13" rx="2.7"/><path d="M5 16H4.8A2.3 2.3 0 0 1 2.5 13.7V5.2A2.7 2.7 0 0 1 5.2 2.5h6.6a2.7 2.7 0 0 1 2.7 2.7"/>',
   phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -41,6 +45,7 @@ const DRAWINGS = {
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
   restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
   download: '<path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/>',
+  "wifi-off": '<path d="M2 8.8a15 15 0 0 1 11-3.5M18.3 6.8A15 15 0 0 1 22 8.8M5 12.6a10 10 0 0 1 7.4-2.5M16.2 11.4a10 10 0 0 1 2.8 1.2M8.5 16.4a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor"/><path d="M3 3l18 18"/>',
 };
 
 /**

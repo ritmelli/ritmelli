@@ -1,7 +1,6 @@
 {
   "caught": [
-    {"file": "ui/src/pieces/mix/piece.css", "rule": "css-literal-repeats-a-token", "time": "2026-12-06T17:57:09+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-07T03:00:01+00:00", "tool": "pytest"}
+    {"file": "ui/src/pieces/mix/piece.css", "rule": "css-literal-repeats-a-token", "time": "2026-12-06T17:57:09+00:00", "tool": "python tools/lint/run.py"}
   ],
   "fingerprint": "48d948c5a1d1a99ae89c5b796359fc9bc1e2d8b7e2fd5d6810ba76f3702775d2"
 }

@@ -1,13 +1,3 @@
-#visor { position: relative; height: 50px; margin-top: .5rem; cursor: grab; touch-action: none; }
+#visor { position: relative; height: 100%; cursor: grab; touch-action: none; }
 #visor.dragging { cursor: grabbing; }
 #visor > canvas { position: absolute; width: 100%; height: 100%; border-radius: 6px; }
-#visor > span {
-  position: absolute; z-index: 1; top: 0; left: 0; padding: 1px 4px 0 3px;
-  font: 1rem/13px "Jersey 10", monospace; letter-spacing: .05em; color: var(--ivory); background: rgba(11, 8, 7, .82);
-}
-#visor .left { left: auto; right: 0; padding: 1px 3px 0 4px; color: var(--cream); }
-#visor .badge { top: auto; bottom: 0; color: #7FE3F5; }
-#visor .badge.fade { color: var(--cream); }
-/* On the phone the visor is the bare waveform of the approved prototype: the pill of the player over it says the kind
-   of the transition, and the player shows no time while two tracks cross. */
-[data-role="phone"] #visor > span { display: none; }

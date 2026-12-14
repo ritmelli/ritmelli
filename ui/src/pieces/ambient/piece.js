@@ -16,7 +16,7 @@
  */
 
 import { mirror } from "../../mirror.js";
-import { crossing, outgoing } from "../deck/air.js";
+import { crossedNow, outgoingTrack } from "../deck/air.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -49,9 +49,10 @@ const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => (
 }));
 /** @type {Map<string, Tone>} */
 const tones = new Map();
+const going = outgoingTrack(mirror);
 let frame = 0;
 let rev = -1;
-/** @type {{thumb?: string | null} | null} */
+/** @type {string | null} */
 let left = null;
 
 function schedule() {
@@ -99,12 +100,12 @@ function paint() {
   frame = 0;
   const thumb = mirror.state.playback?.track?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const share = cover !== null ? (crossing(mirror)?.share ?? null) : null;
+  const share = cover !== null ? crossedNow(mirror) : null;
   const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
   root.dataset.state = cover === null ? "graphite" : "cover";
   root.toggleAttribute("data-crossing", share !== null);
   if (share !== null) {
-    show(under, left?.thumb ?? null);
+    show(under, left);
     show(over, cover);
     over.element.style.opacity = String(mirror.role === "phone" ? share : Math.max(LEAST_CROSSED, share));
     return;
@@ -127,7 +128,7 @@ function changed() {
     for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
   }
   rev = mirror.rev;
-  left = outgoing(mirror);
+  left = going()?.thumb ?? null;
   schedule();
 }
 
