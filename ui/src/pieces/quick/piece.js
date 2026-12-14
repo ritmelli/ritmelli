@@ -31,7 +31,7 @@ export function quick(record) {
 
 /**
  * The seconds a quick sound plays over the music: its length, up to QUICK_MOST_SECONDS, which a record put in by hand
- * plays at most, and which is also how long a record of no known length plays.
+ * plays at most. A record of no known length plays at most QUICK_MOST_SECONDS, and its bar fills over that time.
  * @param {LibraryRecord} record
  */
 function playsFor(record) {
@@ -158,6 +158,7 @@ export function mount(root, { send, mirror, t }) {
     const id = button?.closest(".sound")?.getAttribute("data-id");
     if (button?.matches(".add, .first-add")) document.dispatchEvent(new Event("ritmelli:open-search"));
     else if (id && button?.matches(".more")) {
+      event.preventDefault();
       button.dispatchEvent(new CustomEvent("ritmelli:record-menu", { bubbles: true, detail: { id } }));
     } else if (id) told(send("play", { id, on_top: true }));
   });

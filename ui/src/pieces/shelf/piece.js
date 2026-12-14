@@ -263,10 +263,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     more.popoverTargetElement = menu;
     more.addEventListener("click", (event) => {
       event.preventDefault();
-      if (opener === more && menu.matches(":popover-open")) {
-        menu.hidePopover();
-        return;
-      }
       showMenu(each.id);
     });
     li.append(play, more);
@@ -404,20 +400,23 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   /**
    * Opens the menu of a record, at the point of a right click or a long press, or under the control that asks for it:
    * its More button, or a control of another piece, such as the ⋯ of a quick sound, that sends ritmelli:record-menu
-   * with the id of the record.
+   * with the id of the record and keeps its click from toggling the menu. The control then targets the menu, so a press
+   * on it leaves the menu open, and its next click closes it.
    * @param {string} id
    * @param {{x: number, y: number}} [point]
-   * @param {EventTarget | null} [from]
+   * @param {EventTarget | null} [more]
    */
-  function showMenu(id, point, from = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
+  function showMenu(id, point, more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    if (!current || !(from instanceof HTMLButtonElement)) return;
+    if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!point && opener === more && menu.matches(":popover-open")) return menu.hidePopover();
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
-    opener = from;
-    opened(current, from);
-    openMenu(menu, from, point);
-    from.setAttribute("aria-expanded", "true");
+    opener = more;
+    more.popoverTargetElement = menu;
+    opened(current, more);
+    openMenu(menu, more, point);
+    more.setAttribute("aria-expanded", "true");
   }
   document.addEventListener("ritmelli:record-menu", (event) => {
     if (event instanceof CustomEvent) showMenu(event.detail.id, undefined, event.target);
