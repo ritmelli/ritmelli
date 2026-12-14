@@ -149,18 +149,19 @@ def test_of_three_waveforms_asked_before_the_thread_took_one_the_two_older_fail(
     ]
 
 
-def test_two_waveforms_of_two_lanes_asked_before_the_thread_took_one_both_come_drawn(
+def test_a_newer_waveform_fails_the_older_of_its_lane_and_waits_behind_the_other_lane(
     request: pytest.FixtureRequest,
 ) -> None:
     events = SimpleQueue[Event]()
     drawn = drawer(Tape(music(), None), Tape(music(), None))
     sound = attached(request, opener(), drawn, list[Event]().append)
-    for each in (A, PHONE):
+    for each in (A, PHONE, B):
         run.draw_waveform(each, events.put)
     sound.start()
-    assert [events.get(timeout=1) for _ in range(2)] == [
-        WaveformDrawn(A, ""),
+    assert [events.get(timeout=1) for _ in range(3)] == [
+        WaveformFailed(A, "superseded"),
         WaveformDrawn(PHONE, ""),
+        WaveformDrawn(B, ""),
     ]
 
 
