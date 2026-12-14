@@ -1,5 +1,5 @@
 const PRESS_MS = 90;
-/** The buttons that v0.7.0 pressed under a finger. */
+/** Some of the buttons that v0.7.0 pressed under a finger; the layouts press them on the whole page. */
 export const PRESSABLE = [
   "#search :is(button.line, .save, .queue, .back)",
   "#queue :is(.play, .save)",

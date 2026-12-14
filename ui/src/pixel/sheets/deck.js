@@ -1,15 +1,15 @@
 /**
  * The turntable of the desk in pixel art, over the deck piece, as v0.7.0 drew it.
  *
- * The case of wood around the cream plate, with two screws and the round knob of the corner; where the side of the deck
- * shows, the plaque with its letter in place of the upper screw and the nameplate RITMELLI 33 / 45 RPM under the keys,
- * and where the parts lie beside the lid, a thinner case, as the DJ desk of v0.7.0 drew them; no layout shows the side
- * or lays the parts beside the lid now. Elsewhere, on the phone and on the desk, the nameplate is printed at the right
- * of the plate, under the canvas, which leaves its cells clear, in letters sized to the turntable as v0.7.0 sized them;
- * on the phone it sits at the bottom right corner of the plate, in place of the lower screw, and on the desk at the
- * foot of the lid. On the lid: the platter with its strobe marks, the record with its grooves and its label, or the
- * bare mat with no record, with the word ritmelli faded on it but where the side shows, the spindle, the base of the
- * pivot, the rest and the arm. Under the lid, or on its right where the parts lie beside it, as the DJ desk of v0.7.0
+ * The case of wood around the cream plate, with two screws and the round knob of the corner, and where the parts lie
+ * beside the lid, a thinner case, as the DJ desk of v0.7.0 drew it; no layout lays the parts beside the lid now. The
+ * sheet reads no side of the deck, so it passes still() no letter and no plate: no plaque in place of the upper screw
+ * and no nameplate under the keys. On the phone and on the desk, the nameplate RITMELLI 33 / 45 RPM is printed at
+ * the right of the plate, under the canvas, which leaves its cells clear, in letters sized to the turntable as v0.7.0
+ * sized them; on the phone it sits at the bottom right corner of the plate, in place of the lower screw, and on the
+ * desk at the foot of the lid. On the lid: the platter with its strobe marks, the record with its grooves and its
+ * label, or the bare mat with no record, with the word ritmelli faded on it, the spindle, the base of the pivot, the
+ * rest and the arm. Under the lid, or on its right where the parts lie beside it, as the DJ desk of v0.7.0
  * did: the label of the state with its lamp on the screen of the title, the title, its channel and its tempo on the
  * glass, the times, the bar and the keys. The texts are in a 5x7 bitmap face, bold but for the channel and the tempo,
  * and a letter the face lacks is read from VT323 on its grid. On the glass, an empty deck shows the short form of its
@@ -884,18 +884,18 @@ function zoomed(brush, zoom, draw) {
 
 /**
  * What does not move: the shadow of the case, the case and the plate, the screws and the knob of the corners when the
- * lid and the keys leave them room, where the side of the deck shows, which no layout does now, the plaque of the side
- * in place of the upper screw and the nameplate under the keys, and the platter when the lid has room for it, with the
- * word on its bare mat but where the side shows, as v0.7.0 drew them. Under the canvas of the cover, the cells of the
- * plain label stay clear; under the printed nameplate, every cell of its box but its four corners.
+ * lid and the keys leave them room, with a letter the plaque of the side in place of the upper screw, with a plate the
+ * nameplate under the keys, and the platter when the lid has room for it, with the word on its bare mat when there is
+ * no letter, as v0.7.0 drew them. Under the canvas of the cover, the cells of the plain label stay clear; under the
+ * printed nameplate, every cell of its box but its four corners.
  * @param {number} W
  * @param {number} H
  * @param {Turntable | null} g
  * @param {number} zoom
  * @param {boolean} corners
  * @param {Box | null} hole the canvas of the cover, in cells of the turntable
- * @param {string} letter the letter of the side where it shows, A or B, else none
- * @param {Box | null} plate the column and foot of the nameplate under the keys where the side shows, else none
+ * @param {string} letter the letter of the plaque, A or B, else none
+ * @param {Box | null} plate the column and foot of the nameplate under the keys, else none
  * @param {Box | null} printed the cells of the printed nameplate, else none
  * @param {number} rim the cells of wood of the case
  */

@@ -219,9 +219,7 @@
 #deck:has(> canvas[data-drawn]) .save { translate: 0 -11px; }
 #deck:has(> canvas[data-drawn]) .save > * { visibility: hidden; }
 #deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. Where the side of the deck shows, which no layout does
-   now, the sheet draws it under the keys, as the DJ desk of v0.7.0 did, when no error shows and the plate leaves it
-   room. On the phone and on the desk it is printed, in the
+/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. On the phone and on the desk it is printed, in the
    weights, the spacing, the mold and the cream of v0.7.0 and in the font of the page, where the sheet lays it, under
    the canvas, which leaves its cells clear so the arm passes over it; its spread in the color of the plate fills those
    cells. */
