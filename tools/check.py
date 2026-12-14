@@ -187,12 +187,13 @@ def main(root: Path) -> int:
     print(LEFT)
     if failed:
         return 1
-    files = worktree(root)
-    if fingerprint(files) == digest:
+    if fingerprint(worktree(root)) == digest:
         noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
+    path.write_text(
+        written(path, common, branch, worktree(root)), "utf-8", newline="\n"
+    )
     return 0
 
 
