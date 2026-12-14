@@ -1,17 +1,23 @@
+import asyncio
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from aiohttp import web
 
 from ritmelli.features.pairing.ops.hashed import hashed
-from ritmelli.features.pairing.state import PairingState, Phone, PhoneSeen
+from ritmelli.features.pairing.state import PairingState, Phone, PhoneOnline, PhoneSeen
 from ritmelli.kernel import Constant, Role
 from ritmelli.kernel.keeper import Keeper
-from ritmelli.transports.http_local import COOKIE, PHONE, RoleOf
+from ritmelli.transports.http_local import COOKIE, PHONE, Online, RoleOf
 
 SEEN_EVERY = Constant(300, "s", why="Each mark is a new rev that goes to every screen.")
+GONE_AFTER = Constant(
+    3, "s", why="A page back in view closes its stream and at once opens another."
+)
 
 clock = time.monotonic
+running_loop = asyncio.get_running_loop
 
 
 def by_cookie(keeper: Keeper, /) -> RoleOf:
@@ -44,3 +50,30 @@ def by_address(keeper: Keeper, /) -> RoleOf:
         return Role.PC if request.remote == "127.0.0.1" else phone_or_public(request)
 
     return role_of
+
+
+def online(keeper: Keeper, /) -> Online:
+    streams: dict[str, int] = {}
+    going: dict[str, asyncio.TimerHandle] = {}
+
+    def gone(phone: str, /) -> None:
+        del streams[phone], going[phone]
+        keeper.post(PhoneOnline(phone, False))
+
+    def opened(phone: str | None, /) -> Callable[[], None]:
+        if phone is None:
+            return lambda: None
+        if phone in going:
+            going.pop(phone).cancel()
+        elif phone not in streams:
+            keeper.post(PhoneOnline(phone, True))
+        streams[phone] = streams.get(phone, 0) + 1
+
+        def closed() -> None:
+            streams[phone] -= 1
+            if not streams[phone]:
+                going[phone] = running_loop().call_later(GONE_AFTER, gone, phone)
+
+        return closed
+
+    return opened
