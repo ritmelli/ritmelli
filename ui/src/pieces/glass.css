@@ -11,6 +11,7 @@
   --text-muted: rgb(215 226 248 / 48%);
   --ok: rgb(74 222 128);
   --veil-dialog: rgb(4 7 15 / 35%);
+  --veil-search: rgb(4 7 15 / 18%);
   --spring: cubic-bezier(.22, 1, .36, 1);
 }
 
