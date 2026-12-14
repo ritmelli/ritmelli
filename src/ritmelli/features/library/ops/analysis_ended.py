@@ -3,8 +3,8 @@ from dataclasses import replace
 from ritmelli.features.library.ops.analysis_if_due import deck_analysis_if_due
 from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.tuning import FAILED_AGAIN_AFTER
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.library.tuning import FAILED_AGAIN_AFTER
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.storage.effects import DeleteAudio

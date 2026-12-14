@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.features.autoplay.ops.ask_album_tracks import next_album_lookups
 from ritmelli.features.autoplay.ops.look_again import look_again
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.autoplay.tuning import FAILED_AGAIN_AFTER
+from ritmelli.features.library.ops.tuning import FAILED_AGAIN_AFTER
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import AlbumTrackFailed, Similar
