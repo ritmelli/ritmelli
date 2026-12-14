@@ -1,3 +1,4 @@
+import { holdBack } from "../back.js";
 import { bolded } from "../bold.js";
 import { refract } from "../refraction.js";
 
@@ -26,7 +27,7 @@ function keys(mirror) {
 /**
  * The card of the app out of reach: a modal dialog that only the app coming back closes, not Escape, so the page under
  * it stays inert and Tab reaches no control under it. It keeps Escape from the browser, which would close a dialog under
- * it that opened with no click or key since, such as the welcome.
+ * it that opened with no click or key since, such as the welcome, and holds the back button, which would close any.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -40,6 +41,7 @@ export function mount(root, { mirror, t }) {
   addEventListener("keydown", (event) => {
     if (event.key === "Escape" && dialog.open) event.preventDefault();
   }, true);
+  holdBack(() => dialog.open);
   refract(dialog, "floating");
 
   function draw() {
