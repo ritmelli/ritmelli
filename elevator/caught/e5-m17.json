@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/audio/loudness/meter_test.py", "rule": "uv run pytest", "time": "2026-12-14T03:14:43+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "3b0975af4c3add1b4916c9024489d58c44c16472cef1fbede8fed321f25ad7f3"
+  "fingerprint": "a5d11013682aa8898fb1081e124869766794a40b349da560c35ec24ff2e6b42b"
 }
