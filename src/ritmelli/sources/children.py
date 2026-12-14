@@ -175,22 +175,28 @@ def once(
     progress: Callable[[float], None],
     done: Callable[[Any], None],
 ) -> None:
-    answered = False
+    answering = Lock()
+
+    def finish(outcome: Any) -> None:
+        if answering.acquire(blocking=False):
+            done(outcome)
 
     def heard(line: str | None) -> None:
-        nonlocal answered
         gone = {"error": f"the {name} source quit without an answer"}
         answer: dict[str, Any] = gone if line is None else json.loads(line)
         if "progress" in answer:
             progress(answer["progress"])
-        elif not answered:
-            answered = True
+        else:
             failed = "error" in answer
-            done(SourceFailed(answer["error"]) if failed else answer["result"])
+            finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
     child = _child(name, heard, timeout)
-    child.send(json.dumps({"id": next(numbers), **request}))
-    child.close()
+    try:
+        child.send(json.dumps({"id": next(numbers), **request}))
+    except OSError as error:
+        finish(SourceFailed(str(error)))
+    finally:
+        child.close()
 
 
 def _free() -> list[Place]:

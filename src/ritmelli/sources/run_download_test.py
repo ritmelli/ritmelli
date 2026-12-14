@@ -3,6 +3,7 @@ import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -82,6 +83,38 @@ def test_a_download_whose_child_cannot_start_fails_with_its_reason(
     events: list[Event] = []
     run.download_audio(effect, events.append)
     assert events == [DownloadFailed(effect, NOT_STARTED)]
+
+
+def test_a_download_whose_child_quits_before_the_request_fails_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    plant_source(monkeypatch)
+    monkeypatch.setattr(run, "downloads", tmp_path)
+    ends: list[Callable[[str | None], None]] = []
+    closed: list[int] = []
+
+    def broken(_line: str) -> None:
+        raise BrokenPipeError(32, "Broken pipe")
+
+    def opened(
+        _argv: object, heard: Callable[[str | None], None], *_rest: object
+    ) -> SimpleNamespace:
+        ends.append(heard)
+        if len(ends) == 1:
+            heard(None)
+        return SimpleNamespace(send=broken, close=lambda: closed.append(len(ends)))
+
+    monkeypatch.setattr(children, "open_child", opened)
+    gone, broke = (DownloadAudio(job, "planted:abcdefghijk") for job in ("j1", "j2"))
+    events: list[Event] = []
+    run.download_audio(gone, events.append)
+    run.download_audio(broke, events.append)
+    ends[-1](None)
+    assert events == [
+        DownloadFailed(gone, "the planted source quit without an answer"),
+        DownloadFailed(broke, "[Errno 32] Broken pipe"),
+    ]
+    assert closed == [1, 2]
 
 
 def test_autoplay_lookups_skip_when_invalidated_and_order_launch_with_off(
