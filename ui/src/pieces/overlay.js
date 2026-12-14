@@ -9,6 +9,10 @@ const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
 ].join(", ");
+const MENU_LEFT = 12;
+const MENU_RIGHT = 16;
+const MENU_TOP = 60;
+const MENU_BOTTOM = 108;
 /** @type {Map<string, {open: () => boolean, close: () => void}>} */
 const steps = new Map();
 /** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
@@ -66,6 +70,24 @@ function typed(target) {
  */
 export function openModal(dialog, opener) {
   (modals.get(dialog) ?? watch(dialog))(opener);
+}
+
+/**
+ * Opens a menu, a popover, at a point of the window, as the approved prototype opens its record menu: its top left
+ * corner at the point, moved as little as it takes to keep it 12 px from the left of the window, 16 px from its right,
+ * 60 px from its top and 108 px from its bottom, where the prototype keeps it above its dock. A menu taller than that
+ * room keeps the margin at its bottom. The control it belongs to is its source, so the Tab key goes from that control
+ * into the menu.
+ * @param {HTMLElement} box
+ * @param {number} x
+ * @param {number} y
+ * @param {HTMLElement} source
+ */
+export function openMenu(box, x, y, source) {
+  box.showPopover({ source });
+  const { width, height } = box.getBoundingClientRect();
+  box.style.left = `${Math.min(innerWidth - MENU_RIGHT - width, Math.max(MENU_LEFT, x))}px`;
+  box.style.top = `${Math.min(innerHeight - MENU_BOTTOM - height, Math.max(MENU_TOP, y))}px`;
 }
 
 /**
