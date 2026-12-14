@@ -1,0 +1,127 @@
+import importlib.util
+import json
+import os
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+REQUEST = (json.dumps({"id": 1, "op": "conformance"}) + "\n").encode()
+ANSWER = {"id": 1, "error": "unknown request: conformance", "keep": True}
+PYTHON = sys.executable
+WINDOWS = sys.platform == "win32"
+
+
+def loaded(root, name):
+    path = Path(root) / "tools" / "mutation" / "mutate.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def first_answer(src, flags, err_path):
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+    env["PYTHONPATH"] = str(src)
+    argv = [PYTHON, *flags, "-m", "ritmelli.app", "--source", "youtube"]
+    with open(err_path, "wb") as err:
+        began = time.perf_counter()
+        child = subprocess.Popen(
+            argv,
+            cwd=Path(PYTHON).parent,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=err,
+            creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0,
+        )
+        child.stdin.write(REQUEST)
+        child.stdin.flush()
+        line = child.stdout.readline()
+        took = time.perf_counter() - began
+        child.stdin.close()
+        child.stdout.read()
+        child.wait(timeout=60)
+    tail = Path(err_path).read_text("utf-8", errors="replace")[-1500:]
+    assert json.loads(line) == ANSWER, (line, tail)
+    return took
+
+
+def importtime(src, err_path):
+    took = first_answer(src, ["-X", "importtime"], err_path)
+    by_package = {}
+    count = 0
+    for text in Path(err_path).read_text("utf-8", errors="replace").splitlines():
+        if not text.startswith("import time:") or "self [us]" in text:
+            continue
+        own, _, name = text[len("import time:") :].split("|")
+        top = name.strip().split(".")[0]
+        by_package[top] = by_package.get(top, 0) + int(own)
+        count += 1
+    ours = sum(1 for t in Path(err_path).read_text("utf-8", errors="replace").splitlines()
+               if t.startswith("import time:") and "|" in t and t.split("|")[2].strip().startswith("ritmelli"))
+    ritmelli = by_package.pop("ritmelli", 0) / 1e6
+    other = sum(by_package.values()) / 1e6
+    heaviest = sorted(by_package.items(), key=lambda item: -item[1])[:4]
+    shown = ", ".join(f"{name} {us / 1e6:.2f} s" for name, us in heaviest)
+    return f"first answer {took:.2f} s; {count} modules, {ours} of them ritmelli; self time ritmelli {ritmelli:.3f} s, the other packages {other:.3f} s; heaviest: {shown}"
+
+
+def summary(label, times):
+    listed = " ".join(f"{t:.2f}" for t in times)
+    over = sum(1 for t in times if t > 2.0)
+    return f"{label}: {listed} s (median {statistics.median(times):.2f}, max {max(times):.2f}, {over} of {len(times)} past 2 s)"
+
+
+def main():
+    head, main_tree, out = (Path(p).resolve() for p in sys.argv[1:4])
+    starts, quiet_starts = int(sys.argv[4]), int(sys.argv[5])
+    copiers = {"main": (main_tree, loaded(main_tree, "mutate_of_main").copied),
+               "head": (head, loaded(head, "mutate_of_head").copied)}
+    work = Path(tempfile.mkdtemp(prefix="measure-"))
+    err = work / "stderr.txt"
+    print("python:", PYTHON, sys.version.split()[0], flush=True)
+    print("warm-up start out of the copy:", f"{first_answer(out / 'src', [], err):.2f} s", flush=True)
+    times = {}
+    copying = {"main": [], "head": []}
+
+    def in_a_copy(label, flags, run):
+        root, copy = copiers[label]
+        into = work / f"{label}-{run}"
+        began = time.perf_counter()
+        copy(root, into)
+        copying[label].append(time.perf_counter() - began)
+        compiled = sum(1 for _ in (into / "src").rglob("*.pyc"))
+        try:
+            return compiled, first_answer(into / "src", flags, err)
+        finally:
+            shutil.rmtree(into, ignore_errors=True)
+
+    run = 0
+    for flags, n, tag in (([], starts, ""), (["-B"], quiet_starts, " with -B")):
+        for _ in range(n):
+            for label in ("main", "head"):
+                run += 1
+                compiled, took = in_a_copy(label, flags, run)
+                times.setdefault(f"in the copy of {label}{tag} (.pyc in src after the copy: {compiled})", []).append(took)
+            times.setdefault(f"out of the copy{tag}", []).append(first_answer(out / "src", flags, err))
+            print(".", end="", flush=True)
+    print(flush=True)
+    for label, values in times.items():
+        print(summary(label, values), flush=True)
+    for label, values in copying.items():
+        print(f"mutate.copied of {label}: {min(values):.2f} to {max(values):.2f} s over {len(values)} copies", flush=True)
+    for label in ("main", "head"):
+        root, copy = copiers[label]
+        into = work / f"{label}-importtime"
+        copy(root, into)
+        print(f"-X importtime in the copy of {label}:", importtime(into / "src", err), flush=True)
+        shutil.rmtree(into, ignore_errors=True)
+    print("-X importtime out of the copy:", importtime(out / "src", err), flush=True)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+main()
