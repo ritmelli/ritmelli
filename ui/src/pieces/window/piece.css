@@ -1,0 +1,29 @@
+/* The window controls of the approved prototype of the glass desk: three keys of 34 by 26 px, 2 px apart, 6 px from
+   the top of the window and 8 px from its right, over the page and its top. While they show, the top of the desk keeps
+   clear the width they take from the right edge. Maximized, the window has no border to resize at its top, so each key
+   takes the clicks up to the top edge, and the close key up to the right edge too, as on the title bar of Windows,
+   while its drawing stays in place. The focus ring is drawn inside the key, where the edge of the window cannot cut
+   it. */
+:root:has(#window:not([hidden])) { --window-controls-width: 114px; }
+#window { position: fixed; top: 6px; right: 8px; z-index: 55; display: flex; gap: 2px; }
+#window button {
+  position: relative; display: grid; place-items: center; width: 34px; height: 26px;
+  border: 0; border-radius: 6px; background: transparent; color: rgb(235 242 255 / 78%);
+  transition: background 140ms ease, color 140ms ease;
+}
+#window svg { width: 16px; height: 16px; }
+#window button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+#window[data-maximized] button::before { content: ""; position: absolute; inset: -6px 0 0; app-region: no-drag; }
+#window[data-maximized] .close::before { right: -8px; }
+@media (hover: hover) {
+  #window button:hover { background: rgb(255 255 255 / 10%); color: white; }
+  #window .close:hover { background: rgb(220 48 72 / 78%); }
+}
+
+/* The drag region: the band along the top of the window that acts as its title bar, under every control. It takes no
+   clicks of the page, which go to what lies under it, and the window does not move while a dialog covers the page,
+   but for the card of the app out of reach, under which the window still moves while the app is gone. */
+.window-drag {
+  position: fixed; inset: 0 0 auto; height: var(--window-top, 70px); app-region: drag; pointer-events: none;
+}
+:root:has(dialog:modal:not(#offline dialog)) .window-drag { app-region: no-drag; }
