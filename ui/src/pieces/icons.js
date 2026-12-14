@@ -8,6 +8,7 @@ const DRAWINGS = {
   "layers-filled": '<polygon points="12 3 3 7.8 12 12.6 21 7.8 12 3" fill="currentColor" stroke="none"/><path d="M3.5 12.6 12 17.2l8.5-4.6" stroke-width="2.1"/><path d="M3.5 16.6 12 21.2l8.5-4.6" stroke-width="2.1"/>',
   music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   check: '<path d="M5 12.5 9.5 17 19 7"/>',
+  back: '<path d="m14 5-7 7 7 7" stroke-width="2.3"/>',
   natural: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
   "radio-set": '<rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M8 8l7-4"/><circle cx="9" cy="13.5" r="2"/><path d="M14 12h3M14 15h3"/>',
   megaphone: '<path d="M3 11v2a2 2 0 0 0 2 2h2l9 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M7 15l1.5 5"/>',

@@ -6,6 +6,14 @@ pt = "Efeitos de voz"
 en = "Natural"
 pt = "Natural"
 
+["effects.all"]
+en = "All ({count})"
+pt = "Todos ({count})"
+
+["effects.back"]
+en = "Back"
+pt = "Voltar"
+
 ["effect.none.desc"]
 en = "Your clean voice, with no filter added."
 pt = "Sua voz limpa sem filtros adicionais."
