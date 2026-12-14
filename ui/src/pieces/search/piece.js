@@ -4,6 +4,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
+import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -33,7 +34,6 @@ const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
 const COMPACT = matchMedia("(max-width: 999.98px)");
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
@@ -184,7 +184,7 @@ export function mount(root, { send, mirror, t }) {
     roll.scrollTop = 0;
     draw();
     if (holdsEntry()) {
-      scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
+      scrollTo({ top: 0, behavior: scrollBehavior() });
       pushBack("search", close);
     }
     if (link) return;

@@ -41,3 +41,15 @@ pt = "Voz silenciada: ninguém no jogo ouve você, mas a música continua tocand
 ["phone.back_notice"]
 en = "Your voice is back in the game."
 pt = "A sua voz voltou ao jogo."
+
+["tabs.shelf"]
+en = "Shelf ({n})"
+pt = "Prateleira ({n})"
+
+["tabs.quick"]
+en = "Quick sounds"
+pt = "Sons rápidos"
+
+["tabs.mix"]
+en = "Mix & voice"
+pt = "Mix & Voz"

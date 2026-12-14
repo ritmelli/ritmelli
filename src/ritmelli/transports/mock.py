@@ -3,6 +3,7 @@ import gc
 import json
 import secrets
 import sys
+import warnings
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
@@ -21,7 +22,7 @@ from ritmelli.kernel.codec import Json, decode
 from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import EFFECT_PACKAGES, Effect, Executor, executors
-from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper import Keeper, UnawaitedEffect
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import REMOTE, app
@@ -133,5 +134,7 @@ def main(args: Sequence[str]) -> int:
     keeper.start()
     gc.freeze()
     asyncio.run(_serve(keeper, contract(registry)))
-    keeper.stop()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UnawaitedEffect)
+        keeper.stop()
     return 0
