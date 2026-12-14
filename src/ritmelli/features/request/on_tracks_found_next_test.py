@@ -31,7 +31,9 @@ def test_a_request_queued_before_the_similar_entries_is_the_new_first() -> None:
     similar = Entry("q2", "mock:two", "Two", similar=True)
     queue = QueueState(items=(similar,), next_qid=5)
     start = State().put(queue).put(PlaybackState(ZERO, "playing"))
-    entry = Entry("q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb")
+    entry = Entry(
+        "q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video
+    )
     queued = QueueState(items=(entry, similar), next_qid=6)
     assert found(start, (NEW,), "queue") == Outcome(
         start.put(queued),

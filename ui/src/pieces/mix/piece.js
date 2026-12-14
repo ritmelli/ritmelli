@@ -1,38 +1,21 @@
 import { notice } from "../../notice.js";
-import * as pixel from "../../pixel/engine.js";
-import { dressMeters, mixer } from "../../pixel/sheets/mix.js";
 import { clock, comingIn, crossed, position, since } from "../deck/air.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
-import { dressPhoneMeters } from "./vu.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
-const UPRIGHT_THUMB_PX = 24;
 const FINGER_PX = 24;
 const MINUS = "−";
 const NONE = "none";
 const PEDAL = "voice-changer";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
-const DEFAULT_VOICE = { mic_volume: 1, muted: false };
-const LEVELS = /** @type {const} */ (["mic", "track", "out"]);
-const FLOOR_DB = -50;
-const SWING_DEG = 50;
-const SCALE_CURVE = 1.6;
-const FALL_SHARE = 0.2;
-const STEP_MS = 66;
-const STILL_DEG = 0.3;
-const DRAWN_DEG = 0.5;
+const DEFAULT_VOICE = { mic_volume: 1 };
 const MARKUP = `
 <span class="brand" aria-hidden="true"><b>RITMELLI</b><span data-text="mix.plate"></span></span>
-<span class="meters" role="img">
-<span class="meter" data-level="mic"><span class="needle"></span><span class="name"></span></span>
-<span class="meter" data-level="track"><span class="needle"></span><span class="name" data-text="mix.meter.track"></span></span>
-<span class="meter" data-level="out"><span class="needle"></span><span class="name" data-text="mix.meter.out"></span></span>
-</span>
 <button class="effect" type="button">
 <span class="dial" aria-hidden="true"><svg class="marks" viewBox="0 0 40 40"></svg><span class="cap"><span class="pointer"></span></span></span>
 <span class="visor"><span class="sr" data-text="mix.effect_label"></span><span class="name"></span><span class="sr delay-sr"></span><span class="delay" aria-hidden="true"></span></span>
@@ -66,17 +49,6 @@ function answered(reply) {
   if (!reply.ok) notice(reply.error);
 }
 
-/** @param {number} db */
-function angleOfDb(db) {
-  const share = Math.min(Math.max((db - FLOOR_DB) / -FLOOR_DB, 0), 1);
-  return SWING_DEG * (2 * share ** SCALE_CURVE - 1);
-}
-
-/** @param {number} rms */
-function angleOf(rms) {
-  return angleOfDb(20 * Math.log10(rms));
-}
-
 /**
  * @param {number} index
  * @param {number} total
@@ -107,21 +79,6 @@ export function mount(root, { send, mirror, t }) {
   for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
     each.prepend(t(/** @type {string} */ (each.dataset.text)));
   }
-  const meters = /** @type {HTMLElement} */ (root.querySelector(".meters"));
-  meters.setAttribute("aria-label", t("mix.meters"));
-  const voiceMeter = /** @type {HTMLElement} */ (root.querySelector(".meter[data-level=mic]"));
-  const voiceName = /** @type {HTMLElement} */ (voiceMeter.querySelector(".name"));
-  const needles = LEVELS.map((key) => ({
-    key,
-    layer: /** @type {HTMLElement} */ (root.querySelector(`.meter[data-level=${key}] .needle`)),
-    angle: -SWING_DEG,
-    drawn: NaN,
-  }));
-  let falling = 0;
-  let live = false;
-  const art = root.closest(".receiver") ? () => pixel.paint(root, mixer(root)) : () => {};
-  if (root.closest(".receiver")) dressMeters(root, LEVELS.map((key) => t(`mix.meter.${key}`)));
-  const phoneNeedles = root.closest(".desk") ? null : dressPhoneMeters(meters, angleOfDb);
   const effectButton = /** @type {HTMLElement} */ (root.querySelector(".effect"));
   const marks = /** @type {SVGElement} */ (effectButton.querySelector(".marks"));
   const pointer = /** @type {HTMLElement} */ (effectButton.querySelector(".pointer"));
@@ -193,12 +150,9 @@ export function mount(root, { send, mirror, t }) {
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
-      const upright = box.height > box.width;
-      const along = upright ? box.bottom - event.clientY : event.clientX - box.left;
-      const flatThumb = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width"));
-      const size = (upright ? UPRIGHT_THUMB_PX : flatThumb) * pixel.scale.factor;
-      const thumb = size / 2 + (Number(range.value) / 100) * ((upright ? box.height : box.width) - size);
-      offThumb = event.pointerType === "touch" && Math.abs(along - thumb) > FINGER_PX;
+      const size = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width"));
+      const thumb = size / 2 + (Number(range.value) / 100) * (box.width - size);
+      offThumb = event.pointerType === "touch" && Math.abs(event.clientX - box.left - thumb) > FINGER_PX;
     });
     range.addEventListener("keydown", () => {
       offThumb = false;
@@ -220,7 +174,6 @@ export function mount(root, { send, mirror, t }) {
       const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
       paint(gain);
       moved(gain);
-      art();
     });
     faders.push(() => {
       if (!held) fromState();
@@ -288,36 +241,14 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    const { voice } = now();
     for (const each of faders) each();
     drawEffect();
-    voiceMeter.toggleAttribute("data-muted", voice.muted);
-    voiceName.textContent = t(voice.muted ? "mix.meter.mic_muted" : "mix.meter.mic");
     if (mirror.rev >= 0) {
       const done = JSON.stringify(mirror.state.transition?.done ?? null);
       if (brought !== undefined && done !== "null" && done !== brought) onAir = 1 - onAir;
       brought = done;
     }
     if (!crossfader.hidden) travel();
-    art();
-  }
-
-  function heard() {
-    clearTimeout(falling);
-    let moving = false;
-    for (const needle of needles) {
-      const target = angleOf(live ? (mirror.meter?.[needle.key] ?? 0) : 0);
-      const fall = reducedMotion.matches ? 1 : FALL_SHARE;
-      needle.angle = target > needle.angle ? target : needle.angle + (target - needle.angle) * fall;
-      if (Math.abs(needle.angle - target) < STILL_DEG) needle.angle = target;
-      else moving = true;
-      const drawn = Math.round(needle.angle / DRAWN_DEG) * DRAWN_DEG;
-      if (drawn === needle.drawn) continue;
-      needle.drawn = drawn;
-      needle.layer.style.transform = `rotate(${drawn}deg)`;
-      phoneNeedles?.(needle.key, drawn);
-    }
-    if (moving) falling = setTimeout(heard, STEP_MS);
   }
 
   fader("volume", true, () => now().mix.volume, (level) => {
@@ -337,19 +268,9 @@ export function mount(root, { send, mirror, t }) {
   });
   effectButton.addEventListener("click", goEffects);
   crossfader.hidden = plate.hidden = !root.closest(".desk");
-  root.addEventListener("focusin", art);
-  root.addEventListener("focusout", art);
-  mirror.subscribe(() => {
-    draw();
-    if (mirror.online) return;
-    live = false;
-    heard();
-  });
+  mirror.subscribe(draw);
   mirror.hear(() => {
-    live = true;
-    heard();
     if (!crossfader.hidden) travel();
   });
   draw();
-  heard();
 }

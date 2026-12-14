@@ -130,7 +130,7 @@ export function mount(root, { send, mirror, t }) {
     if (event.code === "Space") {
       event.preventDefault();
       if (!event.repeat && !covered()) buttons.toggle();
-    } else if (event.key === "Escape" && mirror.state.playback?.track && !covered()) {
+    } else if (event.key === "Escape" && !event.repeat && mirror.state.playback?.track && !covered()) {
       event.preventDefault();
       send("stop", {}).then(told);
     }

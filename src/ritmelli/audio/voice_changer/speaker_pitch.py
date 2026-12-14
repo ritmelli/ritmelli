@@ -6,8 +6,8 @@ from numpy.typing import NDArray
 from ritmelli.audio.voice_changer.tuning import (
     HZ_MAX,
     HZ_MIN,
-    MEASURE_S,
     PERCENTILE,
+    PITCH_MEASURE_S,
     SHIFT_MAX,
 )
 
@@ -35,7 +35,7 @@ class PitchMeasure:
 
     def add(self, f0: NDArray[np.float32]) -> float:
         self._pitched = np.concatenate([self._pitched, f0[f0 != 0]])
-        return min(1.0, self._pitched.size / (MEASURE_S * PITCH_FRAMES_PER_S))
+        return min(1.0, self._pitched.size / (PITCH_MEASURE_S * PITCH_FRAMES_PER_S))
 
     def done(self) -> tuple[float, float] | None:
         percentile = np.percentile(self._pitched, float(PERCENTILE))

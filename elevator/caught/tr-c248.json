@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/run.py", "rule": "reportUnknownVariableType", "time": "2026-12-14T06:54:36+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/run.py", "rule": "reportCallIssue", "time": "2026-12-14T06:54:36+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/run.py", "rule": "reportArgumentType", "time": "2026-12-14T06:54:36+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/run.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T06:54:36+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "769fec339abc64f8e9a194f10cdf7a0d47c41042778bc8ced293326b00693bdf"
+}

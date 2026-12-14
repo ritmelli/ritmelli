@@ -6,26 +6,6 @@ pt = "Mixagem"
 en = "STEREO RECEIVER R-77"
 pt = "RECEIVER ESTÉREO R-77"
 
-["mix.meters"]
-en = "Live meters: voice, music, and what goes to the game"
-pt = "Medidores ao vivo: voz, disco e o que vai para o jogo"
-
-["mix.meter.mic"]
-en = "voice"
-pt = "voz"
-
-["mix.meter.mic_muted"]
-en = "voice muted"
-pt = "voz silenciada"
-
-["mix.meter.track"]
-en = "music"
-pt = "disco"
-
-["mix.meter.out"]
-en = "game"
-pt = "jogo"
-
 ["mix.volume"]
 en = "Game"
 pt = "Jogo"
