@@ -7,7 +7,10 @@
     0 22px 54px -14px rgb(0 0 0 / 58%);
   --refraction-floating-fill: linear-gradient(172deg, rgb(255 255 255 / 5%), rgb(8 8 17 / 16%) 70%, rgb(8 8 17 / 12%));
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
+  --glass-anchored: blur(22px) saturate(1.75) brightness(.92);
+  --glass-pill: blur(14px) saturate(1.65) brightness(1.06);
   --ruby-fill: rgb(220 48 72 / 34%);
+  --ruby-edge: color-mix(in srgb, var(--ruby) 45%, transparent);
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
   --ok: rgb(74 222 128);
@@ -26,6 +29,50 @@
   color: var(--text); text-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 }
 .glass-floating :focus-visible { outline: 2px solid var(--text); }
+
+/* A glass fixed to the window, such as the side panel of the desk: no shadow under it, a soft light inside its edge. */
+.glass-anchored {
+  border: 1px solid rgb(255 255 255 / 22%); border-block-color: rgb(255 255 255 / 46%) rgb(255 255 255 / 28%);
+  background: linear-gradient(168deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 4%) 48%, rgb(255 255 255 / 9%));
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 46%), inset 0 -1px 2px rgb(255 255 255 / 20%),
+    inset 0 0 16px rgb(255 255 255 / 9%);
+  -webkit-backdrop-filter: var(--glass-anchored); backdrop-filter: var(--glass-anchored);
+}
+
+/* A pill of glass fixed to the window, such as a key, in the anchored tier with the look the approved prototype gives
+   its pills: the page behind it bent along its edges, and a tint and an edge that its state sets in --tint and --edge.
+   Where it refracts, its layer paints the fill and the tint over what it bends, and the edge is the light of the layer. */
+.glass-pill {
+  --tint: rgb(255 255 255 / 3.5%); --edge: rgb(255 255 255 / 18%);
+  border: 1px solid var(--edge); border-radius: 999px; color: var(--text);
+  -webkit-backdrop-filter: var(--glass-pill); backdrop-filter: var(--glass-pill);
+}
+.glass-pill, .glass-pill > .refraction {
+  background: radial-gradient(75% 48% at 50% 100%, rgb(255 255 255 / 9%), transparent 72%),
+    radial-gradient(75% 44% at 50% 0%, rgb(255 255 255 / 8%), transparent 68%),
+    linear-gradient(rgb(255 255 255 / 4%), rgb(255 255 255 / 1.5%), rgb(255 255 255 / 3%)) var(--tint);
+  box-shadow: inset 0 0 8px rgb(255 255 255 / 3.5%), .5px 0 1.2px rgb(0 0 0 / 13%);
+  transition: background-color 150ms;
+}
+.glass-pill:focus-visible { outline: 2px solid var(--text); }
+@media (hover: hover) { .glass-pill:hover { --tint: rgb(255 255 255 / 8%); } }
+/* A pressed pill gives a little, and an empty layer past it keeps a press near its edge on it. */
+@media (prefers-reduced-motion: no-preference) {
+  .glass-pill { transition: background-color 150ms, scale 150ms; }
+  .glass-pill:active { scale: .97; }
+  .glass-pill:active::before { content: ""; position: absolute; inset: -2px -4px; border-radius: inherit; }
+}
+
+/* The light that follows the mouse over a control, at the --mx and --my the sheen listener of the pieces writes. It
+   keeps to the round corners of the control, so the control clips nothing and the focus ring of a child at its edge
+   stays whole. */
+.sheen { position: relative; }
+.sheen::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle 85px at var(--mx) var(--my), rgb(255 255 255 / 16%), transparent 72%);
+  opacity: 0; transition: opacity 180ms;
+}
+@media (hover: hover) { .sheen:hover::after { opacity: 1; } }
 
 /* A dialog of glass rises into place over a veil. It keeps the edge and the inset of its tier, and never scrolls: the
    layer of its refraction passes its box by 1 px, which would scroll it by 1 px with a bar in WebView2, so a dialog
@@ -46,9 +93,10 @@ dialog.glass-floating::backdrop { background: var(--veil-dialog); }
    out of reach none of them does, so the window still moves while the app is gone. */
 :root:not(:has(#offline dialog:modal)) :is(dialog, :popover-open, #notice) { app-region: no-drag; }
 
-/* A glass of one line with round ends. Its text is trimmed to the caps, so any font sits in its middle. */
+/* A glass of one line with round ends. Its text, as the text of a pill, is trimmed to the caps, so any font sits in
+   the middle. */
 .capsule { border-radius: 999px; padding: 10px 10px 10px 15px; }
-.capsule > span { text-box: trim-both cap alphabetic; }
+:is(.capsule, .glass-pill) > span { text-box: trim-both cap alphabetic; }
 
 /* The layer that refracts: the first child of its glass, under the content, with a thin light along its edge. */
 .refraction {
@@ -64,16 +112,25 @@ dialog.glass-floating::backdrop { background: var(--veil-dialog); }
 .glass-floating > .refraction {
   background: var(--refraction-floating-fill); box-shadow: var(--refraction-floating-shadow);
 }
+.glass-anchored > .refraction {
+  background: linear-gradient(175deg, rgb(255 255 255 / 9.5%), rgb(255 255 255 / 1.5%) 55%, rgb(255 255 255 / 5%));
+}
 
 /* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
-   the panel leave them to the layer. The panel isolates the layer, so it paints over what lies behind the panel. */
+   the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the glass. */
 @media (prefers-reduced-transparency: no-preference) {
-  html[data-refraction] .glass-floating {
+  html[data-refraction] :is(.glass-floating, .glass-anchored, .glass-pill) {
     border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
     isolation: isolate;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-floating { background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is(.glass-floating, .glass-anchored) {
+    background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .glass-pill {
+    background: linear-gradient(var(--tint) 0 0) var(--glass-opaque);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
   .refraction { display: none; }
 }
