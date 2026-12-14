@@ -57,7 +57,6 @@ OCCURRENCES = {
         "src/ritmelli/features/queue/ops/add_similar.py": ADD_SIMILAR,
         "src/ritmelli/features/queue/ops/add_similar_test.py": (
             "from ritmelli.features.queue.ops.add_similar import add_similar\n"
-            'LABEL = "Áudio"\n'
         ),
         "src/ritmelli/features/library/delete_order_test.py": (
             "from ritmelli.features.queue.ops.add_similar import add_similar\n"
@@ -65,6 +64,9 @@ OCCURRENCES = {
         "src/ritmelli/features/queue/ops/numbered.py": (
             "def numbered(state: State, entry: Entry, /) -> tuple[State, Entry]:\n"
             "    return state, entry\n"
+        ),
+        "src/ritmelli/features/queue/ops/numbered_test.py": (
+            "from ritmelli.features.queue.ops.numbered import numbered\n"
         ),
         "src/ritmelli/features/queue/enqueue.py": (
             "from ritmelli.features.queue.ops.numbered import numbered\n"
@@ -79,23 +81,13 @@ FLAGGED = {
     "#1235": [("src/ritmelli/features/queue/ops/add_similar.py", 9, "add_similar")],
 }
 READ_WHERE_TESTS_CANNOT_SEE = {
-    "src/ritmelli/machine/processes.py": (
-        "def app_open() -> bool:\n    return False\n\n\n"
-        "def alive(pid: int) -> bool:\n    return pid in _processes()\n"
-    ),
-    "src/ritmelli/machine/processes_test.py": (
-        "from ritmelli.machine import processes\n"
-        "assert (processes.app_open(), processes.alive(1)) == (False, False)\n"
-    ),
     "src/ritmelli/storage/__init__.py": "def folder() -> Path:\n    return Path()\n",
     "src/ritmelli/storage/folder_test.py": "from ritmelli import storage\nstorage.folder()\n",
     "src/ritmelli/app.py": (
         "import sys\n"
         "import ritmelli.transports.run\n"
-        "from ritmelli import storage\n"
-        "from ritmelli.machine import processes\n\n"
+        "from ritmelli import storage\n\n"
         'MODES = {"--run": ritmelli.transports.run.main}\n'
-        "client.run_round(config, processes)\n"
         "keeper.start(storage)\n"
     ),
     "src/ritmelli/transports/run.py": "def main(args: Sequence[str]) -> int:\n    return 0\n",
@@ -111,12 +103,6 @@ READ_WHERE_TESTS_CANNOT_SEE = {
     "src/ritmelli/sources/youtube/source_test.py": (
         "from ritmelli.sources.youtube import source\nsource.said(ValueError())\n"
     ),
-    "installer/e2e/filter_dll.ps1": (
-        "$out = uv run --project $root python -c 'import sys; from ritmelli.machine"
-        " import filter_dll; sys.exit(filter_dll.place(*sys.argv[1:]))' $dll\n"
-    ),
-    "src/ritmelli/machine/filter_dll.py": "def place(dll: str, folder: str) -> int:\n    return 0\n",
-    "src/ritmelli/machine/filter_dll_test.py": "from ritmelli.machine.filter_dll import place\n",
     "tools/ui.py": (
         "from ritmelli.transports import contract\n"
         'if contract.main(["--types", str(ui / "src" / "contract.d.ts")]):\n'
@@ -156,12 +142,27 @@ READ_BY_TEST_SIDE_ONLY = {
         "from ritmelli.machine import mic_check as check\ncheck.device_of(name)\n"
     ),
     "tools/lint/ruff/I001/pr68.py": "from ritmelli.machine.mic_check import device_of\n",
-    "src/ritmelli/kernel/codec.py": "def encode(value: object) -> str:\n    return ''\n",
+    "src/ritmelli/kernel/codec.py": (
+        "def encode(value: object) -> str:\n    return ''\n\n\n"
+        "def _decode(kind: Any, given: Json, name: str) -> object:\n"
+        "    return tuple(_decode(kind, each, name) for each in given)\n\n\n"
+        "def _fits(kind: Any, given: Json) -> bool:\n    return True\n\n\n"
+        "def _known(pairs: list[tuple[Any, bool]]) -> list[Any]:\n"
+        "    return [kind for kind, _fits in pairs]\n"
+    ),
     "src/ritmelli/testing.py": "from ritmelli.kernel.codec import decode, encode\n",
+    "src/ritmelli/kernel/codec_test.py": "from ritmelli.kernel.codec import _decode, _fits\n",
     "src/ritmelli/machine/__init__.py": "def describe() -> str:\n    return ''\n",
     "src/ritmelli/machine/describe_test.py": "from ritmelli.machine import describe\n",
     "installer/voices.py": "def shipped(root: Path) -> list[str]:\n    return []\n",
     "installer/voices_test.py": "from voices import shipped\n",
+    "src/ritmelli/transports/run.py": (
+        "async def home_site(runner: AppRunner, address: str, port: int, /) -> Home:\n"
+        "    return Home(address)\n"
+    ),
+    "src/ritmelli/transports/run_home_test.py": (
+        'from ritmelli.transports import run\nrun.home_site(runner, "127.0.0.1", 0)\n'
+    ),
 }
 
 
@@ -173,7 +174,6 @@ def flagged(root: Path, files: dict[str, str]) -> list[str]:
         return [
             f"{where}:{line}: {message}"
             for where, text in files.items()
-            if not where.endswith(".ps1")
             for line, message in rule.check(Path(where), ast.parse(text), text)
         ]
 
@@ -189,7 +189,7 @@ def test_it_flags_each_occurrence_and_not_the_neighbour_the_code_calls(
     assert flagged(tmp_path, OCCURRENCES[pr]) == [said(*hit) for hit in FLAGGED[pr]]
 
 
-def test_a_read_through_a_module_passed_as_a_value_a_runtime_import_a_script_or_tools_passes(
+def test_a_read_through_a_passed_module_its_stem_a_dotted_import_or_tools_passes(
     tmp_path: Path,
 ) -> None:
     assert flagged(tmp_path, READ_WHERE_TESTS_CANNOT_SEE) == []
@@ -201,12 +201,15 @@ def test_a_registered_function_one_its_file_reads_one_no_file_reads_and_tools_pa
     assert flagged(tmp_path, LEFT_TO_OTHERS) == []
 
 
-def test_a_read_from_conftest_the_test_runner_or_a_ruff_case_alone_is_flagged(
+def test_a_def_only_the_test_side_reads_is_flagged_also_async_self_calling_or_stored(
     tmp_path: Path,
 ) -> None:
     assert flagged(tmp_path, READ_BY_TEST_SIDE_ONLY) == [
         said("src/ritmelli/machine/mic_check.py", 1, "device_of"),
         said("src/ritmelli/kernel/codec.py", 1, "encode"),
+        said("src/ritmelli/kernel/codec.py", 5, "_decode"),
+        said("src/ritmelli/kernel/codec.py", 9, "_fits"),
         said("src/ritmelli/machine/__init__.py", 1, "describe"),
         said("installer/voices.py", 1, "shipped"),
+        said("src/ritmelli/transports/run.py", 1, "home_site"),
     ]
