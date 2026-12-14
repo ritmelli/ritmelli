@@ -1,5 +1,5 @@
 /**
- * The pixel VU meters of the phone stage, as in v0.7.0 (themes/ritmelli/dj-desk.js): a face canvas with the 120 x 78
+ * The pixel VU meters of the phone, as in v0.7.0 (themes/ritmelli/dj-desk.js): a face canvas with the 120 x 78
  * scale, red 0 dB zone, minor and major ticks and 6-cell digits, and a needle canvas painted only when the window is
  * visible and the angle moves.
  */
@@ -139,8 +139,9 @@ function drawNeedle(slot) {
 
 /**
  * Attaches the face and needle canvases of v0.7.0 to the phone meters and returns the updater that paints a needle
- * when its angle moves. Never paints while the tab or the window is hidden; invalidates and repaints on resize,
- * stage open, tab return, bfcache restore and context restore.
+ * when its angle moves. Never paints while the tab, the window or the pane of the meters is hidden; repaints on a
+ * resize, which the pane gives as it shows again, and invalidates and repaints on tab return, bfcache restore and
+ * context restore.
  * @param {HTMLElement} strip
  * @param {(db: number) => number} angleOfDb
  */
@@ -179,8 +180,6 @@ export function dressPhoneMeters(strip, angleOfDb) {
     paintAll();
   };
   new ResizeObserver(() => paintAll()).observe(strip);
-  const stage = strip.closest("#stage");
-  if (stage) new MutationObserver(() => paintAll()).observe(stage, { attributeFilter: ["data-open"] });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) invalidate();
   });
