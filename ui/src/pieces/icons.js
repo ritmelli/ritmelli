@@ -8,7 +8,6 @@ const DRAWINGS = {
   headphones: '<path d="M4 14a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/>',
   headset: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="3.8" height="6.2" rx="1.9"/><rect x="17.2" y="12" width="3.8" height="6.2" rx="1.9"/><path d="M19 18v.6a3 3 0 0 1-3 3h-3.6"/>',
   "up-down": '<path d="M7 9l5-5 5 5m-10 6 5 5 5-5"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 
 /**

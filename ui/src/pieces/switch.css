@@ -5,7 +5,7 @@
    more specific than theirs. */
 .switch {
   --switch-background: rgb(255 255 255 / 20%); position: relative; width: 48px; height: 21px; min-height: 0;
-  border: 0; border-image: none; border-radius: 999px; background: var(--switch-background);
+  border: 0; border-radius: 999px; background: var(--switch-background);
   transition: background 200ms ease;
 }
 .switch::after {
