@@ -214,7 +214,8 @@ export function mount(root, { send, mirror, t }) {
     } else if (failed.key === NO_REPLY) {
       error.replaceChildren(made("strong", "", `${t("search.error.offline")} `), t("search.error.offline_hint"));
     } else if (failed.key === "search.failed") {
-      const detail = typeof failed.params.detail === "string" ? failed.params.detail : "";
+      const { detail: given = "" } = failed.params;
+      const detail = typeof given === "string" ? given : said(given);
       const hint = t(RATE_LIMIT.test(detail) ? "search.error.rate_limit_hint" : "search.error.youtube_hint");
       error.replaceChildren(
         made("strong", "", `${t("search.error.youtube")} `),
