@@ -31,7 +31,7 @@ def packed(spec: str, iss: str) -> list[str]:
         for part in PART.finditer(joined[1]):
             path = path.parent if part[1] else path / part[2]
         found.append(path.as_posix() if path.suffix else f"{path}/**")
-    found += [source.replace("\\", "/") for source in SOURCE.findall(iss)]
+    found += SOURCE.findall(iss)
     return [*found, *SYNCED]
 
 
