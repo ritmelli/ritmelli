@@ -16,7 +16,7 @@ role = "pc"
 command = "save"
 args = {query = "two"}
 reply = {ok = true}
-state = {"playback.track" = {ref = "shelf:two"}, "playback.status" = "paused"}
+state = {"playback.track" = {ref = "shelf:two"}, "playback.status" = "paused", "playback.starting" = false}
 
 [[step]]
 role = "phone"

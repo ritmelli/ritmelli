@@ -39,8 +39,11 @@ def test_a_failure_that_finds_no_track_on_the_deck_drops() -> None:
     assert deck_failed(empty, event) == Outcome(empty)
 
 
-def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file() -> None:
-    start = State().put(LibraryState(downloads=(RUNNING,))).put(LOADING)
+@pytest.mark.parametrize("deck", (LOADING, replace(LOADING, status="paused")))
+def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file_paused_or_not(
+    deck: PlaybackState,
+) -> None:
+    start = State().put(LibraryState(downloads=(RUNNING,))).put(deck)
     assert deck_failed(start, FORBIDDEN) == Outcome(
         start, result=NowPlaying(TWO, "Two")
     )
@@ -51,7 +54,6 @@ def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file() -> Non
     (
         (replace(RUNNING, status="done"), LOADING),
         (replace(RUNNING, id="youtube:ccccccccccc"), LOADING),
-        (RUNNING, replace(LOADING, status="paused")),
     ),
 )
 def test_a_deck_with_no_download_of_its_video_running_says_why(

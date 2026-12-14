@@ -9,8 +9,7 @@ from ritmelli.kernel import Outcome, State, message
 
 TWO = Track("youtube:bbbbbbbbbbb", "Two")
 LOST = DownloadLost(TWO.ref, "gone")
-REFUSED = message("ritmelli.features.queue", "queue.stream_refused", detail="403")
-WAITING = PlaybackState(TWO, "paused", REFUSED, starting=True)
+WAITING = PlaybackState(TWO, "paused", starting=True)
 
 
 def test_a_deck_paused_while_it_waits_for_the_file_stops_when_it_is_lost() -> None:
@@ -23,6 +22,6 @@ def test_a_deck_paused_while_it_waits_for_the_file_stops_when_it_is_lost() -> No
     )
 
 
-def test_a_paused_deck_that_plays_the_stream_stays_when_the_file_is_lost() -> None:
-    on_stream = State().put(replace(WAITING, error=None, starting=False))
-    assert download_lost(on_stream, LOST) == Outcome(on_stream)
+def test_a_paused_deck_whose_stream_opens_stays_when_the_file_is_lost() -> None:
+    opening = State().put(replace(WAITING, load_sent=True))
+    assert download_lost(opening, LOST) == Outcome(opening)

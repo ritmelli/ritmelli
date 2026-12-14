@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/features/queue/on_download_lost_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:54:28+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/features/queue/on_download_lost_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:54:28+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/queue/on_deck_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-14T06:37:57+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "4e86b11557977796577448e1bfe8830412a8d423775767ee1a3e5e2f5fed71df"
+  "fingerprint": "b258d4bcb9a95195346565dd3cbae4c7272223cb69f034b1ad388c9e6e84018a"
 }
