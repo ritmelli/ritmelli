@@ -18,6 +18,9 @@
 .desk > .top > #pairing { margin-left: auto; }
 /* The column is one track as wide as it, so a title longer than the hero runs as its marquee and widens nothing. */
 .desk > .column { grid-template-columns: minmax(0, 1fr); grid-area: column; overflow-y: auto; overscroll-behavior: contain; }
+/* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
+   whole width while it scrolls. */
+.desk > .column { scrollbar-width: none; }
 .desk > .side-panel { grid-area: side-panel; overflow-y: auto; overscroll-behavior: contain; }
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
