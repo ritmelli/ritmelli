@@ -68,9 +68,9 @@
   flex-direction: row; align-items: center; gap: 13px;
 }
 /* While an alert lies over the hero, the layout marks it with data-alert, as the prototype makes room for its alert:
-   the text keeps a fixed room below the top of the cover, with the artist beside its tempo as for the error, and the
-   big hero writes the song smaller, so the hero keeps its height. */
-#hero[data-alert] .hero-info { padding-top: var(--hero-alert-room); }
+   the text keeps a fixed room below the top of the cover and sits at the bottom of the cover, with the artist beside
+   its tempo as for the error, and the big hero writes the song smaller, so the hero keeps its height. */
+#hero[data-alert] .hero-info { justify-content: flex-end; padding-top: var(--hero-alert-room); }
 @media (min-width: 1000px) and (min-height: 640px) {
   #hero[data-alert] .hero-title { font-size: 38px; }
   #hero[data-alert] .hero-subtitle { font-size: 22px; }

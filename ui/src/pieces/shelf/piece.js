@@ -296,7 +296,7 @@ export function mount(root, { send, mirror, t }) {
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
-    const held = downloadItems.find((li) => li.contains(document.activeElement))?.dataset.download ?? "";
+    const held = downloadItems.find((li) => li.contains(document.activeElement))?.dataset.download;
     if (downloadsShown !== downloadsDrawn) {
       downloadsDrawn = downloadsShown;
       for (const li of downloadItems) li.remove();
@@ -341,7 +341,7 @@ export function mount(root, { send, mirror, t }) {
       (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });
     }
     quickSounds.hidden = !sounds.childElementCount;
-    empty.hidden = mirror.rev < 0 || records.childElementCount > 0;
+    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
     heading.hidden = !empty.hidden;
     const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {

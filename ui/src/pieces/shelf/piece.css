@@ -42,7 +42,7 @@
   --title-outline: var(--thin-outline), 0 4px 0 var(--outline), 2px 4px 0 var(--outline), -2px 4px 0 var(--outline);
 }
 #shelf:not(.desk *) section > h2 {
-  font: var(--title-letter); letter-spacing: 0; text-transform: none; color: #FBEFD9; text-shadow: var(--title-outline);
+  font: var(--title-letter); color: #FBEFD9; text-shadow: var(--title-outline);
 }
 #shelf .quick:not(:has(> canvas)) { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
 #shelf .quick > .sounds { grid-column: 1 / -1; }
@@ -93,7 +93,7 @@
 #shelf .records .cover::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(6 10 18 / 65%), transparent 55%);
 }
-#shelf :is(.play, .download) :is(.title, .artist) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#shelf .play :is(.title, .artist) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #shelf :is(.play, .download) .title { font-size: 14px; font-weight: 500; color: var(--text); }
 #shelf .artist { font-size: 12.5px; color: var(--text-soft); }
 #shelf .records :is(.dot, .more) {
@@ -153,7 +153,8 @@
 }
 #shelf .percent::before {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--progress), #FFFFFF33 0); mask: radial-gradient(transparent 60%, black 63%);
+  background: conic-gradient(var(--accent) var(--progress), #FFFFFF33 0);
+  -webkit-mask: radial-gradient(transparent 60%, black 63%); mask: radial-gradient(transparent 60%, black 63%);
 }
 #shelf .sleeve > svg { width: 30px; height: 30px; color: var(--signal); }
 #shelf .download .error { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--signal); overflow-wrap: anywhere; }
@@ -163,10 +164,12 @@
   background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
 }
 @media (hover: hover) and (pointer: fine) { #shelf .retry:hover { background: #FFFFFF35; } }
-/* The first open, with no record and no download, as the approved prototype draws it: a tile of glass with a
-   waveform, tilted over a record, then a title and where to look for music. On the desk the stage takes the height the
-   prototype gives it in its frame of the window, the window less the rest of that frame, no taller than the stage of
-   the frame and no shorter than a least height, in the wide window and in the compact one, and centers them in it. */
+/* The first open, with no record, no download and no file of the shelf unread, as the approved prototype draws it: a
+   tile of glass with a waveform, tilted over a record, then a title and where to look for music. While a file is
+   unread, whose records may be missing, the shelf shows its title and the warning in its place. On the desk the stage
+   takes the height the prototype gives it in its frame of the window, the window less the rest of that frame, no
+   taller than the stage of the frame and no shorter than a least height, in the wide window and in the compact one,
+   and centers them in it. */
 #shelf .empty { display: grid; justify-items: center; align-content: center; padding: 24px 16px; text-align: center; }
 .desk #shelf .empty { min-height: clamp(350px, calc(100dvh - 235px), 555px); }
 #shelf .first-record { position: relative; width: 144px; height: 104px; margin-bottom: 32px; }

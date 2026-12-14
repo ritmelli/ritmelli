@@ -5,10 +5,10 @@
    the deck, with the visor in it during a live transition, and the room that layouts/desk.js measures for the warning
    of the shelf while it sits at the top of the column: while the lid shows and the top keeps one row, the keys of the
    deck stay above the dock. Where the lid is gone, they can sit under the dock until the column scrolls them clear.
-   The column keeps 8 px around what it holds, and scrolls a control that takes the focus 8 px clear of its edges and of
-   the dock: the room of the focus ring. */
+   The column keeps --column-edge around what it holds, and scrolls a control that takes the focus as far clear of its
+   edges and of the dock: the room of the focus ring. */
 [data-role="pc"] {
-  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
+  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px; --column-edge: 8px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {
@@ -50,19 +50,19 @@
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
-  padding: 8px 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
-  scroll-padding-block: 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
+  padding: var(--column-edge) var(--column-edge) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
+  scroll-padding-block: var(--column-edge) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--column-edge));
 }
 /* While the hero shows a track, the warning of the shelf may lie over it, as the approved prototype lays its alert over
    its hero: past the padding of the column, level with the top of the cover, from the left of the text to the right of
    the column, which the hero gives in --hero-cover-top and --hero-text-left, and no taller than the room the hero keeps
-   above its text, less a gap of 12 px to that text. There it takes no room from the lid, and the hero, the keys of the
-   deck and the visor keep their place. layouts/desk.js lays it there while its whole text fits, and else at the top of
-   the column. */
+   above its text, less a gap that keeps it off that text. There it takes no room from the lid, and the hero and the
+   deck keep their place. layouts/desk.js lays it there while its whole text fits, and else at the top of the column. */
 .desk > .column { position: relative; }
 .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
-  position: absolute; top: calc(8px + var(--hero-cover-top)); left: calc(8px + var(--hero-text-left)); right: 8px;
-  max-width: none; max-height: calc(var(--hero-alert-room) - 12px); margin: 0;
+  position: absolute; top: calc(var(--column-edge) + var(--hero-cover-top));
+  left: calc(var(--column-edge) + var(--hero-text-left)); right: var(--column-edge);
+  max-width: none; max-height: calc(var(--hero-alert-room) - 10px);
 }
 /* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
    the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
