@@ -26,8 +26,8 @@ METERS = """\
     const face = Object.assign(document.createElement("canvas"), { className: "vu-face" });
     const needle = Object.assign(document.createElement("canvas"), { className: "vu-needle" });
     meter.append(face, needle);
-    face.addEventListener("contextrestored", () => {
     needle.addEventListener("contextrestored", () => {
+    face.addEventListener("contextrestored", () => {
 """
 STOMPBOX = """\
   const canvas = document.createElement("canvas");
@@ -35,7 +35,7 @@ STOMPBOX = """\
       else if (canvas.parentElement !== button) art.after(canvas);
 """
 TODAY = {
-    "ui/src/pieces/mix/vu.js": (152, METERS, [152]),
+    "ui/src/pieces/mix/vu.js": (152, METERS, [153]),
     "ui/src/pixel/sheets/stompboxes.js": (1343, STOMPBOX, [1343]),
 }
 LISTENER = '.addEventListener("contextrestored"'
