@@ -1,9 +1,9 @@
 import { scale } from "../../pixel/engine.js";
 import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
-import { paintSave, pressSave, saveButton, showsSave, videoOf, videoOn } from "../save/button.js";
-import { bpmText, speedText, tempoOf } from "../tempo.js";
-import { clock, position, since, speedAt } from "./air.js";
+import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
+import { bpmText } from "../tempo.js";
+import { clock, paceOf } from "./air.js";
 import { pageKeys } from "./keys.js";
 import { marquee } from "./marquee.js";
 import { seekBar } from "./seek.js";
@@ -52,16 +52,11 @@ export function mount(root, { send, mirror, t }) {
   const [tempo, speedPart] = ["tempo", "speed"].map(part);
   const save = saveButton("", "");
   part("channel").append(save);
-  /** @type {Map<string, string>} */
-  const videos = new Map();
   const bpmPart = /** @type {HTMLElement} */ (tempo.querySelector("b"));
   let named = "";
 
   function pace() {
-    const deck = mirror.state.playback;
-    const { coming, done } = mirror.state.transition ?? {};
-    const bpm = coming?.grid_out?.bpm ?? done?.grid_in?.bpm ?? tempoOf(deck?.track);
-    const speed = speedText(done?.beat ? speedAt(done, since(done, position(mirror))) - 1 : 0);
+    const { bpm, speed } = paceOf(mirror);
     const shown = bpmText(bpm);
     if (bpmPart.textContent !== shown) bpmPart.textContent = shown;
     if (speedPart.textContent !== speed) speedPart.textContent = speed;
@@ -92,15 +87,7 @@ export function mount(root, { send, mirror, t }) {
     bar.disabled = !length;
     part("length").textContent = clock(length);
     buttons.draw();
-    const ref = deck?.track?.ref ?? "";
-    const onTrack = deck?.track?.video ?? "";
-    const found = videoOn(mirror.state, ref, onTrack);
-    if (found) videos.set(ref, found);
-    const video = videos.get(ref) ?? onTrack;
-    Object.assign(save.dataset, { video, title });
-    const trackShown = showsSave(mirror.state, onTrack, false);
-    save.hidden = !(showsSave(mirror.state, video, Boolean(videoOf(ref))) || trackShown);
-    if (!save.hidden) paintSave(save, mirror.state, t);
+    paintTrackSave(save, mirror.state, t);
     const text = deck?.error ? said(deck.error) : "";
     if (errorText.textContent !== text) errorText.textContent = text;
     error.hidden = !text;

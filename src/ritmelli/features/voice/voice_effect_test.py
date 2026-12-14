@@ -16,6 +16,7 @@ from ritmelli.testing import run, sent
 
 SENT = sent(VoiceEffect)
 ECHO = next(each for each in effects() if each.id == "eco")
+ALIEN = next(each for each in effects() if each.id == "alien")
 LISTED = options()
 WITH_PEDAL = with_pedal(lambda: 380.0)
 EMPTY = SendVoicePreset(b"", b"", lane="voice.preset")
@@ -63,19 +64,26 @@ def test_the_pedal_sends_no_preset_and_starts_the_voice_changer_and_none_stops_i
     )
 
 
-def test_an_unknown_id_or_the_alien_with_the_pedal_refuses_and_an_unfit_one_goes_empty(
+def test_the_alien_with_the_pedal_stops_it_an_unknown_id_refuses_an_unfit_one_goes_empty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    on = VoiceState(effect="voice-changer", effects=WITH_PEDAL, pedal=Pedal(VOICES))
+    alien = run(on, VoiceEffect("alien"))
     monkeypatch.setattr(
         "ritmelli.features.voice.ops.preset_of.effects", lambda: (UNFIT_AT_16000,)
     )
     voice = VoiceState(effect="eco", rate=16000, effects=WITH_PEDAL)
     before = State().put(voice)
     unknown = run(before, VoiceEffect("nope"))
-    alien = run(before, VoiceEffect("alien"))
     unfit = run(before, VoiceEffect("locutor"))
+    assert alien == Outcome(
+        State().put(replace(on, asked="alien")),
+        effects=(StopVoiceChanger(lane="voice.changer"),),
+        reply_on=SendVoicePreset(
+            preset(ALIEN, 48000), preset(ALIEN, 48000), lane="voice.preset"
+        ),
+    )
     assert unknown == Outcome(before, rejected=Rejected("voice.no_effect", name="nope"))
-    assert alien == Outcome(before, rejected=Rejected("voice.no_effect", name="alien"))
     assert unfit == Outcome(
         State().put(replace(voice, asked="locutor")),
         reply_on=SendVoicePreset(

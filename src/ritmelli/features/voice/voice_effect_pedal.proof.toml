@@ -13,4 +13,5 @@ state = {"voice.effect" = "voice-changer"}
 role = "pc"
 command = "voice_effect"
 args = {id = "alien"}
-reply = {ok = false, status = 409, error = {key = "voice.no_effect"}}
+reply = {ok = true}
+state = {"voice.effect" = "alien"}
