@@ -50,12 +50,7 @@
 #queue .play:is(:active, .down) .cover { filter: brightness(.6); }
 #queue .save:is(:active, .down) { background: rgba(255, 240, 220, .12); }
 #queue .empty { color: var(--ivory-2); }
-#queue .autoplay { display: flex; align-items: center; gap: 10px; justify-self: start; padding: 6px; border: 0; background: none; }
-#queue .autoplay::before {
-  content: ""; flex: none; width: 34px; height: 18px; border-radius: 9px;
-  background: radial-gradient(circle at 9px 50%, var(--ivory) 6px, var(--ink-2) 7px);
-}
-#queue .autoplay[aria-checked="true"]::before { background: radial-gradient(circle at 25px 50%, var(--ivory) 6px, var(--amber) 7px); }
+#queue .autoplay { display: flex; align-items: center; gap: 10px; justify-self: start; padding: 6px; cursor: pointer; }
 #queue dialog {
   border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case); padding: 18px;
   background: var(--case-background); box-shadow: var(--case-shadow); color: var(--ink);
