@@ -1,6 +1,7 @@
 import sys
 import threading
 import traceback
+import warnings
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from functools import partial
@@ -27,6 +28,10 @@ class Reply(NamedTuple):
     rev: int
     result: Result | None
     error: Message | None
+
+
+class UnawaitedEffect(UserWarning):
+    pass
 
 
 def _drain(line: Line) -> None:
@@ -69,6 +74,8 @@ class Keeper:
             for feature, event in registry.reactions
             if event.feature is None
         }
+        self._answered = {effect for _, effect in self._awaited}
+        self._unawaited: list[str] = []
 
     def start(self) -> None:
         for line in (self._inbox, *self._lines):
@@ -81,6 +88,9 @@ class Keeper:
             line.put(None)
         for thread in self._threads:
             thread.join()
+        missed, self._unawaited = self._unawaited, []
+        for note in missed:
+            warnings.warn(note, UnawaitedEffect, stacklevel=2)
 
     def submit(
         self, name: str, args: Mapping[str, Json], role: Role, request_id: str, /
@@ -170,6 +180,12 @@ class Keeper:
             self._lanes[effect.lane] = effect
         if (feature, type(effect)) in self._awaited:
             self._emitted[id(effect)] = (effect, feature)
+        elif type(effect) in self._answered:
+            note = (
+                f"{feature} sent {type(effect).__name__} with no reaction to its answer"
+            )
+            if note not in self._unawaited:
+                self._unawaited.append(note)
         executor = self._executors[type(effect)]
         if executor.rail == "sound":
             self._run(executor.run, effect)

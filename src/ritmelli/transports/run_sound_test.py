@@ -3,13 +3,22 @@ import shutil
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from queue import SimpleQueue
 
 import pytest
 
+import ritmelli.features
+from ritmelli.audio.effects import SendVoicePreset, VoicePresetTaken
 from ritmelli.audio.messages import Load, MusicGain
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.kernel import Effect, Emit
-from ritmelli.kernel.effect import Executor
+from ritmelli.features.mix.state import SoundStarted
+from ritmelli.features.voice.ops.options import options
+from ritmelli.features.voice.state import VoiceSoundStarted, VoiceState
+from ritmelli.kernel import Effect, Emit, Role, State
+from ritmelli.kernel.command import discover
+from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
+from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.sources import children
 from ritmelli.storage.effects import SaveSettings
@@ -113,3 +122,41 @@ def test_the_music_level_of_the_start_comes_before_a_record_asked_and_is_not_sav
     loads = [each for each in sound.calls if isinstance(each, Load)]
     assert (sound.calls[0], len(loads), asked_to_save) == (MusicGain(0.3), 1, [])
     assert capsys.readouterr().out == "sound started at music level 0.3\n"
+
+
+def test_sound_start_clears_idle_preset_and_keeps_an_asked_voice_effect(
+    request: pytest.FixtureRequest,
+) -> None:
+    registry = discover(ritmelli.features)
+    sent: SimpleQueue[SendVoicePreset] = SimpleQueue()
+
+    def hold(effect: SendVoicePreset, _emit: Emit, /) -> None:
+        sent.put(effect)
+
+    made = executors("mock", EFFECT_PACKAGES)
+    held = {**made, SendVoicePreset: made[SendVoicePreset]._replace(run=hold)}
+
+    idle = started(request, Keeper(registry, held, State()))
+    idle.post(SoundStarted())
+    idle.post(VoiceSoundStarted())
+    cleared = sent.get(timeout=1)
+    idle.post(VoicePresetTaken(cleared, 0, "none"))
+    idle.stop()
+
+    voice = VoiceState(effects=options())
+    busy = started(request, Keeper(registry, held, State().put(voice)))
+    reply = busy.submit("voice_effect", {"id": "eco"}, Role.PC, "")
+    asked = sent.get(timeout=1)
+    busy.post(SoundStarted())
+    busy.post(VoiceSoundStarted())
+    busy.submit("volume", {"level": 0.5}, Role.PC, "").result(1)
+    assert sent.empty()
+    busy.post(VoicePresetTaken(asked, 0, "none"))
+    assert reply.result(1).error is None
+    now = busy.snapshot().state[VoiceState]
+    busy.stop()
+    assert (cleared, now.effect, now.asked) == (
+        SendVoicePreset(b"", b"", lane="voice.preset"),
+        "eco",
+        None,
+    )

@@ -1,7 +1,6 @@
 import pytest
 
 from ritmelli.audio.effects import (
-    SendVoicePreset,
     SetAutoLevel,
     SetMonitor,
     SetMonitorGain,
@@ -40,6 +39,5 @@ def test_the_started_sound_gets_the_start_levels_and_no_voice_effect_and_saves_n
             SetAutoLevel(auto),
             SetVoiceMonitor(voice),
             SetVoiceMonitorGain(voice_level),
-            SendVoicePreset(b"", b"", lane="voice.preset"),
         ),
     )
