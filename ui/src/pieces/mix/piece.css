@@ -66,9 +66,9 @@
 #mix .slider:has(:focus-visible) .droplet { outline: 2px solid var(--text); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) { #mix .slider:has(:active) .droplet { transform: scale(1.16); } }
 @media (prefers-reduced-transparency: reduce) { #mix .droplet { backdrop-filter: none; background: var(--glass-opaque); } }
-/* The glass desk shows no meters, no crossfader and no effect key in the mix: they hide there until the PRs that drop
-   them from the piece. */
-.desk #mix :is(.meters, .crossfader, .effect) { display: none; }
+/* The glass desk shows no crossfader and no effect key in the mix: they hide there until the PR that drops them from
+   the piece. */
+.desk #mix :is(.crossfader, .effect) { display: none; }
 /* In the compact window of the desk, below 1000 px, the names are larger and the rows 3 px closer, as the prototype
    draws its compact window. */
 @media (max-width: 999.98px) {
@@ -83,8 +83,8 @@
 #mix:not(.desk *) label svg { width: 21px; height: 21px; }
 /* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: the vertical grain over its orange
    wood, around its brushed cream plate with a screw at each corner and the brand printed over a rule at its top, in
-   the pixel frame of a box with its hard shadow, which lets every touch through, and 10 px between its meters and its
-   volumes. On the plate the texts are ink, and the focus ring is the burnt amber that reads on a light face. */
+   the pixel frame of a box with its hard shadow, which lets every touch through. On the plate the texts are ink, and
+   the focus ring is the burnt amber that reads on a light face. */
 #mix > .brand { display: none; }
 #mix:not(.desk *) {
   position: relative; isolation: isolate; padding: 27px 20px 17px; border-radius: 4px;
@@ -118,7 +118,6 @@
 }
 #mix:not(.desk *) label { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
 #mix:not(.desk *) :is(:focus-visible, .slider:has(:focus-visible) .droplet) { outline-color: #8F4A0C; }
-#mix:not(.desk *) .meters { margin-bottom: 4px; }
 #mix:not(.desk *) > .feet { z-index: 1; }
 
 #mix .effect {
@@ -171,44 +170,7 @@
 #mix .effect .delay { font-size: .625rem; font-weight: 800; letter-spacing: .06em; }
 @container (max-width: 290px) { #mix .effect .delay { display: none; } }
 #mix .effect .arrow { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
-/* The three meters of v0.7.0, in its viewBox of 120 x 78: the needle turns on a pivot at 60, 96, under the window, and
-   reaches 3 past the arc of radius 66. The band of the name covers the window from 54.5 down. */
-#mix .meters { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-#mix .meter { position: relative; aspect-ratio: 120 / 78; contain: paint; border-radius: 4px; background: #FDB238; }
-#mix .meter::before {
-  content: ""; box-sizing: border-box; position: absolute; left: -5%; top: 38.5%; width: 110%; aspect-ratio: 1;
-  border: 2px solid #120A04; border-radius: 50%;
-}
-#mix .needle {
-  position: absolute; left: calc(50% - 1px); top: 34.6%; width: 2px; height: 88.5%;
-  background: #1D120C; transform-origin: 50% 100%; will-change: transform;
-}
-#mix .meter .name {
-  position: absolute; inset: 70% 0 0; z-index: 1; display: grid; place-items: center; background: #2D1A0F;
-  color: var(--amber-light); font-size: .625rem; font-weight: 700; line-height: 1; text-transform: uppercase; white-space: nowrap;
-}
-#mix .meter::after { content: ""; position: absolute; inset: 0; background: rgba(40, 17, 6, .64); opacity: 0; transition: opacity .3s; }
-#mix .meter[data-muted]::after { opacity: 1; }
-#mix .meter[data-muted] .name { color: var(--signal); }
-@media (prefers-reduced-motion: reduce) { #mix .meter::after, #mix .pointer, #mix .visor { transition: none; } }
-/* On the phone stage, the three meters share one #FDB238 window in the stepped pixel frame of v0.7.0, with vertical
-   dividers between them, pixel faces and needles drawn by vu.js and names in Jersey 10 over the dark bottom band. */
-#mix:not(.desk *) .meters {
-  gap: 0; border-radius: 4px; overflow: hidden; background: #FDB238;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='32' viewBox='0 0 30 32' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='6' y='0' width='18' height='3'/%3E%3Crect x='6' y='27' width='18' height='3'/%3E%3Crect x='3' y='3' width='6' height='3'/%3E%3Crect x='3' y='24' width='6' height='3'/%3E%3Crect x='21' y='3' width='6' height='3'/%3E%3Crect x='21' y='24' width='6' height='3'/%3E%3Crect x='0' y='6' width='6' height='3'/%3E%3Crect x='0' y='21' width='6' height='3'/%3E%3Crect x='24' y='6' width='6' height='3'/%3E%3Crect x='24' y='21' width='6' height='3'/%3E%3Crect x='0' y='9' width='3' height='12'/%3E%3Crect x='27' y='9' width='3' height='12'/%3E%3C/g%3E%3Cg fill='%23FFECD6' fill-opacity='0.6'%3E%3Crect x='9' y='3' width='12' height='2'/%3E%3Crect x='9' y='5' width='2' height='1'/%3E%3Crect x='19' y='5' width='2' height='1'/%3E%3Crect x='6' y='6' width='5' height='2'/%3E%3Crect x='19' y='6' width='5' height='1'/%3E%3Crect x='19' y='7' width='4' height='1'/%3E%3Crect x='6' y='8' width='2' height='1'/%3E%3Crect x='6' y='21' width='2' height='2'/%3E%3Crect x='3' y='9' width='5' height='2'/%3E%3Crect x='3' y='19' width='5' height='2'/%3E%3Crect x='3' y='11' width='2' height='8'/%3E%3Crect x='6' y='23' width='1' height='1'/%3E%3C/g%3E%3Cg fill='%23502800' fill-opacity='0.2'%3E%3Crect x='11' y='5' width='8' height='3'/%3E%3Crect x='8' y='8' width='6' height='1'/%3E%3Crect x='16' y='8' width='6' height='1'/%3E%3Crect x='9' y='9' width='5' height='1'/%3E%3Crect x='16' y='9' width='5' height='1'/%3E%3Crect x='10' y='10' width='4' height='1'/%3E%3Crect x='16' y='10' width='4' height='1'/%3E%3C/g%3E%3Cg fill='%23FFECD6' fill-opacity='0.35'%3E%3Crect x='23' y='7' width='1' height='1'/%3E%3Crect x='22' y='8' width='2' height='1'/%3E%3Crect x='22' y='21' width='2' height='1'/%3E%3Crect x='22' y='9' width='5' height='2'/%3E%3Crect x='22' y='19' width='5' height='2'/%3E%3Crect x='25' y='11' width='2' height='8'/%3E%3Crect x='8' y='22' width='3' height='1'/%3E%3Crect x='19' y='22' width='5' height='2'/%3E%3Crect x='7' y='23' width='4' height='1'/%3E%3Crect x='9' y='24' width='2' height='1'/%3E%3Crect x='19' y='24' width='2' height='1'/%3E%3Crect x='9' y='25' width='12' height='2'/%3E%3C/g%3E%3Cg fill='%23FFFFFF' fill-opacity='0.55'%3E%3Crect x='0' y='24' width='3' height='2'/%3E%3Crect x='27' y='24' width='3' height='2'/%3E%3Crect x='3' y='27' width='3' height='2'/%3E%3Crect x='24' y='27' width='3' height='2'/%3E%3Crect x='6' y='30' width='18' height='2'/%3E%3C/g%3E%3C/svg%3E") 14 14 16 14 / 14px 14px 16px 14px / 3px 3px 5px 3px;
-}
-#mix:not(.desk *) .meter { contain: none; padding: 3px 4px 5px; border-radius: 0; background: none; container-type: inline-size; }
-#mix:not(.desk *) .meter + .meter { box-shadow: inset 2px 0 0 #120A04, inset 3px 0 0 rgba(255, 214, 120, .9); }
-#mix:not(.desk *) .meter::before { position: static; display: block; width: 100%; aspect-ratio: 120 / 78; border: 0; }
-@container (max-width: 100px) { #mix:not(.desk *) .meter::before { margin-bottom: 6px; } }
-#mix:not(.desk *) .meter canvas { position: absolute; left: 4px; top: 3px; image-rendering: pixelated; }
-#mix:not(.desk *) .meter:has(> .vu-needle[data-drawn]) .needle { display: none; }
-#mix:not(.desk *) .meter .name {
-  inset: calc(3px + 100cqw * 54.5 / 120) -1px 0; padding: 0 0 2px .1em;
-  font-family: "Jersey 10", "Archivo", sans-serif; font-size: 18.667px; font-weight: 400; letter-spacing: .1em;
-}
-#mix:not(.desk *) .meter[data-muted] .name { padding-left: .02em; font-size: min(18.667px, 24cqw); letter-spacing: .02em; }
-#mix:not(.desk *) .meter[data-muted] .name:lang(pt) { font-size: min(18.667px, 19.1cqw); }
+@media (prefers-reduced-motion: reduce) { #mix .pointer, #mix .visor { transition: none; } }
 
 #mix .crossfader { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 4px 0 0; }
 #mix .side {
@@ -228,39 +190,6 @@
 @keyframes mix-blink { 50% { opacity: .2; } }
 #mix .countdown { margin-left: auto; }
 
-/* The pixel art of ui/src/pixel/sheets/mix.js, once piece.js laid its canvas in the piece on the receiver of the desk.
-   The faders stand upright side by side, as on the mixer of v0.7.0, between the meters and the crossfader. The canvas
-   sits under the HTML, and the range and the output it draws are transparent. */
-#mix:has(> canvas) {
-  position: relative; isolation: isolate; width: min(100%, 23rem);
-  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; padding: 18px 18px 20px; color: var(--ink);
-}
-#mix > canvas { z-index: -1; }
-#mix:has(> canvas) > div {
-  position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 2.25rem 120px 20px;
-  align-items: end; justify-items: center;
-}
-#mix:has(> canvas) label {
-  padding-bottom: 6px; text-align: center; text-transform: uppercase; font-size: .75rem; font-weight: 700; line-height: 1.15;
-}
-#mix:has(> canvas) small { display: block; margin: 0; text-transform: none; font-size: .6875rem; color: var(--ink-2); }
-#mix:has(> canvas) output { grid-row: 3; opacity: 0; }
-#mix:has(> canvas) input {
-  position: absolute; left: 50%; top: calc(2.25rem + 60px); width: 120px; height: 40px; opacity: 0;
-  transform: translate(-50%, -50%) rotate(-90deg); touch-action: none;
-}
-#mix:has(> canvas) input::-webkit-slider-thumb { width: 24px; height: 40px; margin-top: -16px; }
-#mix:has(> canvas) .effect { grid-column: 1 / -1; padding: 3px 8px 3px 5px; }
-#mix:has(> canvas) .effect:focus-visible { outline-color: #8F4A0C; }
-#mix:has(> canvas) p { grid-column: 1 / -1; color: var(--ink-2); }
-#mix:has(> canvas) .crossfader { grid-column: 1 / -1; }
-/* The meters of v0.7.0 in pixel art, while their faces fit: the faces on the canvas of the mixer, and the needles on
-   the layer that ui/src/pixel/sheets/mix.js lays in the window of the meters. The meters under them are hidden, but
-   for a name with no data-drawn, which shows on its band. */
-#mix .meters:has(> .needles:not([hidden])) { position: relative; }
-#mix .needles { position: absolute; inset: 0; pointer-events: none; }
-#mix .meters:has(> .needles:not([hidden])) .meter { visibility: hidden; }
-#mix .meters:has(> .needles:not([hidden])) .name:not([data-drawn]) { visibility: visible; }
 /* On the phone, the two brass feet of v0.7.0 under the receiver, each with its hard shadow under it alone, where
    v0.7.0 put them under the box of its receiver. */
 #mix > .feet { display: none; }
