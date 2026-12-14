@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { dressMini } from "../../pixel/sheets/mini-pedals.js";
 import { dress } from "../../pixel/sheets/stompboxes.js";
-import { elsewhere } from "../deck/piece.js";
+import { covered } from "../overlay.js";
 
 /** @import { VoicePedal, VoiceVoiceEffectOption } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -159,7 +159,7 @@ export function mount(root, { send, mirror, t }) {
 
   document.addEventListener("keydown", (event) => {
     const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.key !== "0" || event.repeat || held || elsewhere(event.target)) return;
+    if (event.key !== "0" || event.repeat || held || covered(event.target)) return;
     event.preventDefault();
     pick(NONE);
   });
