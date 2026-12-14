@@ -8,14 +8,17 @@ TWO = Phone("f6e5d4c3", "iPhone · Safari", AT, AT, "f6e5d4c3b2")
 
 
 def test_a_paired_phone_comes_online_after_the_others_and_leaves_alone() -> None:
-    paired = PairingState(phones=(ONE, TWO), online=(TWO.id,))
-    both = PairingState(phones=(ONE, TWO), online=(TWO.id, ONE.id))
-    came = phone_online(State().put(paired), PhoneOnline(ONE.id, True))
-    left = phone_online(State().put(both), PhoneOnline(TWO.id, False))
-    assert (came, left) == (
-        Outcome(State().put(both)),
-        Outcome(State().put(PairingState(phones=(ONE, TWO), online=(ONE.id,)))),
-    )
+    def at(*online: str) -> State:
+        return State().put(PairingState(phones=(ONE, TWO), online=online))
+
+    sent = [(ONE.id, True), (TWO.id, True), (ONE.id, False), (TWO.id, False)]
+    heard = [phone_online(at(TWO.id), PhoneOnline(*each)) for each in sent]
+    assert heard == [
+        Outcome(at(TWO.id, ONE.id)),
+        Outcome(at(TWO.id)),
+        Outcome(at(TWO.id)),
+        Outcome(at()),
+    ]
 
 
 def test_a_phone_that_is_not_paired_does_not_come_online() -> None:

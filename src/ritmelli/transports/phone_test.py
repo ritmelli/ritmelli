@@ -1,7 +1,8 @@
 import asyncio
+from collections.abc import Callable
 
 import pytest
-from aiohttp import ClientSession, DummyCookieJar, web
+from aiohttp import ClientResponse, ClientSession, DummyCookieJar, web
 from aiohttp.test_utils import make_mocked_request
 
 from ritmelli.features.pairing.disconnect import Disconnect
@@ -106,35 +107,56 @@ def test_the_events_of_a_disconnected_phone_say_so_and_end_and_another_phones_go
     assert said[2] == ("state", {"rev": 1, "state": {"pairing": {}}})
 
 
-def test_a_phone_is_online_from_its_first_open_events_to_the_last_one_it_closes(
+class Waits:
+    def __init__(self) -> None:
+        self.held: list[tuple[float, asyncio.Handle, Callable[[], None]]] = []
+
+    def call_later(
+        self, seconds: float, then: Callable[[str], None], phone: str, /
+    ) -> asyncio.Handle:
+        handle = asyncio.Handle(then, (phone,), asyncio.get_running_loop())
+        self.held.append((seconds, handle, lambda: then(phone)))
+        return handle
+
+    def run_out(self) -> list[float]:
+        for _, handle, then in self.held:
+            if not handle.cancelled():
+                then()
+        return [seconds for seconds, _, _ in self.held]
+
+
+def test_a_phone_is_online_from_its_first_stream_until_none_comes_back_for_3_s(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     registry = Registry({}, (PairingState,), {})
     keeper = Keeper(registry, {}, State().put(PairingState(phones=TWO)))
     posted: list[object] = []
+    waits = Waits()
     monkeypatch.setattr(keeper, "post", posted.append)
+    monkeypatch.setattr(phone, "running_loop", lambda: waits)
 
-    async def talk(client: Client) -> list[list[object]]:
+    async def talk(client: Client) -> list[object]:
         left = leaving(keeper, monkeypatch)
-        said: list[list[object]] = []
 
-        def mark() -> None:
-            said.append([each for each in posted if isinstance(each, PhoneOnline)])
+        async def ends(tab: ClientResponse) -> None:
+            tab.close()
+            await left.get()
 
         url = client.make_url(EVENTS)
-        async with ClientSession(cookie_jar=DummyCookieJar()) as tabs:
-            stranger = await tabs.get(url)
+        async with (
+            ClientSession(cookie_jar=DummyCookieJar()) as tabs,
+            tabs.get(url),
+        ):
             first = await tabs.get(url, headers=keyed("one"))
-            mark()
             second = await tabs.get(url, headers=keyed("one"))
-            mark()
-            for each in (first, second, stranger):
-                each.close()
-                await left.get()
-                mark()
-        return said
+            await ends(first)
+            await ends(second)
+            await ends(await tabs.get(url, headers=keyed("one")))
+            ran = waits.run_out()
+            async with tabs.get(url, headers=keyed("one")):
+                return [ran, [each for each in posted if isinstance(each, PhoneOnline)]]
 
     up, down = PhoneOnline("p1", True), PhoneOnline("p1", False)
     given = (keeper, contract(registry))
     talked = served(given, by_cookie(keeper), talk, online(keeper))
-    assert talked == [[up], [up], [up], [up, down], [up, down]]
+    assert talked == [[3, 3], [up, down, up]]
