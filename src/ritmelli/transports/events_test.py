@@ -1,10 +1,11 @@
 import asyncio
 import json
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
 import pytest
-from aiohttp import ClientResponse, ClientSession, web
+from aiohttp import ClientConnectionError, ClientResponse, ClientSession, web
 
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.mix.volume import Volume
@@ -16,7 +17,7 @@ from ritmelli.kernel.effect import executors
 from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.kernel.keeper_test import Count, PlayQueued, started
 from ritmelli.kernel.state import visible
-from ritmelli.transports.http_local import Newest, app
+from ritmelli.transports.http_local import ROLE, Newest, app
 from ritmelli.transports.http_local_test import Client, Planted, served, uncounted
 
 EVENTS = "/api/events"
@@ -122,6 +123,26 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
             await runner.cleanup()
 
     asyncio.run(talk())
+
+
+@pytest.mark.parametrize(
+    "opened", [False, True], ids=["before the stream opens", "as its state is written"]
+)
+def test_a_reader_that_leaves_before_the_stream_opens_or_as_its_state_is_written_logs_no_error(
+    opened: bool, request: pytest.FixtureRequest, caplog: pytest.LogCaptureFixture
+) -> None:
+    def closing(asked: web.Request, /) -> Role:
+        if (ROLE in asked) is opened and asked.transport is not None:
+            asked.transport.close()
+        return Role.PHONE
+
+    async def talk(client: Client) -> None:
+        with suppress(ClientConnectionError):
+            async with client.get(EVENTS) as response:
+                await heard(response)
+
+    served(planted(request), closing, talk)
+    assert [record.getMessage() for record in caplog.records] == []
 
 
 def test_the_events_end_when_the_app_stops(request: pytest.FixtureRequest) -> None:

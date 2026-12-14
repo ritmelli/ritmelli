@@ -15,7 +15,9 @@
   grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
 }
 .desk > .top > #pairing { margin-left: auto; }
-.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; }
+/* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
+   whole width while it scrolls. */
+.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .desk > .side-panel { grid-area: side-panel; overflow-y: auto; overscroll-behavior: contain; }
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
@@ -31,16 +33,10 @@
   color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
 }
 
-/* The field of the search sits in the top. Its results take the place of the left column, which hides while they
-   are open, and scroll inside. From 900 px the back arrow in the field hides, and Escape closes the results. */
+/* The pill of the search is up to 440 px wide, and the room the top leaves goes in equal parts to each side of it and
+   before the keys; below 1000 px it sits at the start of the top. layouts/desk.js locks the open search to it. */
 .desk #search { display: contents; }
-.desk #search form { flex: 1 1 420px; }
-.desk #search .found {
-  position: absolute; grid-area: column; inset: 0; display: flex; flex-direction: column; margin: 0; padding: 8px 8px 0;
-}
-.desk #search .roll { max-height: none; overflow-y: auto; margin-inline: -8px; padding-inline: 8px; scroll-padding-block: 8px; }
-.desk:has(#search .found:not([hidden])) > .column { visibility: hidden; }
-@media (min-width: 900px) { .desk #search .back { display: none; } }
+.desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
 
 #mute > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -59,4 +55,5 @@
 @media (max-width: 999.98px) {
   .desk { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock"; padding-inline: 16px; }
   .desk > .side-panel { display: contents; }
+  .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
 }

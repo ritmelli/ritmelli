@@ -50,15 +50,22 @@ The Check also runs two steps of more than one line: the ring layout under g++, 
 `.github/workflows/`. They run only in the CI.
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
-`git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule and the
-file. A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That
-folder never goes to GitHub.
-A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, so a branch that goes on in
-another clone loses nothing; after a merge conflict in that file, keep the other clone's side, commit the merge, then
-run the Check again: while a merge is open, `tools/check.py` stops before any step.
+`git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
+file, and the fingerprint (below) of the files as the run started, left empty when they changed before the step ended.
+A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That folder
+never goes to GitHub.
+A green run adds a line there too, with the branch, the time and the fingerprint of the files as it started, when the
+files at its end are still the ones it started with. `elevator/caught/<branch>.json` leaves out each catch that a later
+green run of the same files followed: those files failed and then passed, so the failure came from outside them, such
+as a test past its time limit on a loaded machine. A catch stays when the only green runs of its files came before it,
+as after a merge of `main` that changed no file of the PR, or when the files changed while its step ran or before the
+next green run.
+A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, but one that the record leaves out
+as above, so a branch that goes on in another clone loses nothing; after a merge conflict in that file, keep the other
+clone's side, commit the merge, then run the Check again: while a merge is open, `tools/check.py` stops before any step.
 
 When every step passes, it writes `elevator/caught/<branch>.json`, with each `/` of the branch as `-`. The file lists
-each catch of the branch once, with the first time it came. It also holds a fingerprint of the files the PR changes
+each catch it keeps once, with the first time it came. It also holds a fingerprint of the files the PR changes
 since its merge base with `origin/main`, committed or not, new files too. Commit that file with the PR.
 
 The `Caught` step of the Budget check fails when the PR lacks that file, or when a file of the PR changed after the last
@@ -100,9 +107,12 @@ The `Title` step of the Budget check enforces these rules. It runs again when th
 | `chore` | Upkeep of the repo that is none of the above, such as a lint rule. |
 | `revert` | Undoes a merged PR. The title the Revert button of GitHub writes, `Revert "<title>"`, passes as it is. |
 
-The scope is the folder the PR is about: `machine`, `update`, `audio`, `features`, `kernel`, `storage`, `sources`,
-`ports` or `transports` in `src/ritmelli/`, or `installer`, `filter`, `ui` or `tools` at the root. Use
-`lint` for `tools/lint/`, and the name of the workflow for `ci`. Leave the scope out when the PR spans the repo.
+The scope is the folder the PR is about: a folder of `src/ritmelli/`, such as `audio` or `features`, or of the root,
+such as `installer`, `catalog` or `ui`. Use `lint` for `tools/lint/`, a folder of `.claude/` for its files, such as
+`workflows`, and the name of the workflow for `ci`, such as `budget`. A folder one level down, such as `queue` in
+`features/` or `mutation` in `tools/`, is no scope: write `features` or `tools`. The `Title` step takes `lint`, and
+checks each other scope against the workflows and the folders of `src/ritmelli/`, of the root and of `.claude/`, in
+the base and in the head. Leave the scope out when the PR spans the repo.
 
 Write the description in plain words, in the imperative (`port the silent device check`). In a `fix`, say what is true
 after the fix (`the build stops when ...`). No PR number.
@@ -235,7 +245,9 @@ The `remote` goes in through the `pc` port, with a token. The step reads the com
 
 It also runs each proof script, `src/ritmelli/features/<subject>/<command>.proof.toml`, in an app of its own. It prints
 one line per check, such as `PASS volume example as phone` or `FAIL skip.proof.toml step 2: ...`, and exits with 1
-when a line says `FAIL`. A proof script holds a seed and steps:
+when a line says `FAIL`. Each app writes its standard error to the log. Each line there that starts with
+`Traceback (most recent call last)` fails the script of that app, or `every command` for the app the examples are
+sent to: `FAIL skip.proof.toml: the app logged a traceback`. A proof script holds a seed and steps:
 
 ```toml
 [seed.queue]
@@ -306,8 +318,8 @@ A problem that a review finds climbs four steps, each with one actor:
 4. **Structure**, by the owner. The owner reads the lint rules from time to time, and a rule becomes structure, such as
    a contract in `.importlinter`. Then the rule goes.
 
-Step zero comes before them: what the Check caught while the PR was written stays in `elevator/caught/`. That problem
-never reached a review.
+Step zero comes before them: what the Check caught while the PR was written stays in `elevator/caught/`, except a
+failure that the same files passed on a later run. That problem never reached a review.
 
 `uv run python tools/elevator.py` prints the scoreboard. Its table Elevator has a row per rule of `tools/lint/` and per
 code of `tools/lint/ruff/`: what it caught while code was written and what escaped to review, after it was born. Its
@@ -333,6 +345,11 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
+The command and the output go out with no folder of the machine that records them: a path in the clone reads from its
+root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as stand-ins, which the
+dry run prints. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&` or
+`;`, goes; a `cd` into another folder stays.
+A folder of another machine, where the command ran, goes out as it is.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.
@@ -375,6 +392,7 @@ would ensure labels finding, promote, rule-missed
 would create issue finding: commented-out-code
 ```
 
+Then it prints the occurrence as the issue would hold it, with the command and the output of ruff.
 Without `--dry-run`, it creates the issue, say #41. The author of #31 runs the command again and removes the line.
 
 **3. The second occurrence, in another PR.** The review of #34 finds the same problem:

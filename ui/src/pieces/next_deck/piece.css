@@ -1,6 +1,5 @@
 /* The parts of the deck piece, in the same sizes, so the turntable of ui/src/pixel/sheets/deck.js draws on them as it
-   draws on the deck: the case around, the lid on the left of the parts, where the two-deck desk lays it
-   (ui/src/layouts/desk.css), and the parts see through over the canvas. The look of the
+   draws on the deck: the case around, the lid, and the parts see through over the canvas. The look of the
    channel and of the tempo, and the lines of the glass, are the ones of the deck piece (ui/src/pieces/deck/piece.css),
    which the desk loads with this piece. */
 #next_deck { display: grid; }

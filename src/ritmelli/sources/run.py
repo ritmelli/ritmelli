@@ -14,7 +14,7 @@ from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.kernel import Constant, Emit, Event, runs
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
-from ritmelli.sources.children import SourceFailed
+from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 from ritmelli.sources.effects import (
     AlbumTrack,
     AlbumTrackFailed,
@@ -114,7 +114,8 @@ def search_tracks(effect: SearchTracks, emit: Emit, /) -> None:
     try:
         found = children.ask("youtube", asked, SEARCH_TIMEOUT)
     except Exception as error:
-        emit(SearchFailed(effect, str(error)))
+        cases: dict[type[Exception], str] = {SourceLate: "late", SourceQuit: "quit"}
+        emit(SearchFailed(effect, str(error), case=cases.get(type(error), "")))
     else:
         emit(TracksFound(effect, tuple(map(children.hit, found))))
 

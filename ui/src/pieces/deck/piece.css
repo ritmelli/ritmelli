@@ -38,7 +38,7 @@
    in the font of the page. */
 #deck:not(.desk *)::before {
   content: ""; grid-area: 1 / 1 / 3; margin: 7px; background: #16110E;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='6' y='0' width='14' height='3'/%3E%3Crect x='6' y='23' width='14' height='3'/%3E%3Crect x='3' y='3' width='6' height='3'/%3E%3Crect x='3' y='20' width='6' height='3'/%3E%3Crect x='17' y='3' width='6' height='3'/%3E%3Crect x='17' y='20' width='6' height='3'/%3E%3Crect x='0' y='6' width='6' height='3'/%3E%3Crect x='0' y='17' width='6' height='3'/%3E%3Crect x='20' y='6' width='6' height='3'/%3E%3Crect x='20' y='17' width='6' height='3'/%3E%3Crect x='0' y='9' width='3' height='8'/%3E%3Crect x='23' y='9' width='3' height='8'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.55'%3E%3Crect x='9' y='3' width='8' height='3'/%3E%3Crect x='6' y='6' width='6' height='1'/%3E%3Crect x='14' y='6' width='6' height='1'/%3E%3Crect x='7' y='7' width='5' height='1'/%3E%3Crect x='14' y='7' width='5' height='1'/%3E%3Crect x='8' y='8' width='4' height='1'/%3E%3Crect x='14' y='8' width='4' height='1'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.4'%3E%3Crect x='6' y='7' width='1' height='1'/%3E%3Crect x='6' y='19' width='1' height='1'/%3E%3Crect x='6' y='8' width='2' height='1'/%3E%3Crect x='6' y='18' width='2' height='1'/%3E%3Crect x='3' y='9' width='6' height='3'/%3E%3Crect x='3' y='14' width='6' height='3'/%3E%3Crect x='3' y='12' width='3' height='2'/%3E%3Crect x='6' y='17' width='3' height='1'/%3E%3C/g%3E%3C/svg%3E") 12 / 12px / 3px;
+  border-image: var(--mold-recess) / 3px;
 }
 #deck:not(.desk *)::after {
   content: ""; order: -1; grid-area: 1 / 1 / 3; background: var(--grain, none), #74391A;
@@ -193,8 +193,7 @@
 /* With the pixel art drawn (ui/src/pixel/sheets/deck.js): room for its case around the piece and for its lid on top,
    5 by 4, as wide as the column, or as the height that --rest leaves in the window, and none when that
    is under 181 px, one cell above the 72 cells of the smallest turntable the sheet draws (LID_LEAST of
-   ui/src/pixel/sheets/deck.js). The two-deck desk lays the lid on the left of the parts (ui/src/layouts/desk.css).
-   While the error shows, the lid gives up its height.
+   ui/src/pixel/sheets/deck.js). While the error shows, the lid gives up its height.
    The parts stay over the canvas, see through, with their click and their focus. */
 #deck:has(> canvas[data-drawn]) {
   --lid: min(100%, (100dvh - var(--rest, 0px) - var(--error-room, 0px)) * 1.25);
@@ -220,9 +219,9 @@
 #deck:has(> canvas[data-drawn]) .save { translate: 0 -11px; }
 #deck:has(> canvas[data-drawn]) .save > * { visibility: hidden; }
 #deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. On the two-deck desk the sheet draws it under the keys,
-   as the DJ desk of v0.7.0 did, 10 cells under them and 22 high inside the 14 / 16 px vertical padding of
-   ui/src/layouts/desk.css, when the plate leaves it room. On the phone and on the one-deck desk it is printed, in the
+/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. Where the side of the deck shows, which no layout does
+   now, the sheet draws it under the keys, as the DJ desk of v0.7.0 did, when no error shows and the plate leaves it
+   room. On the phone and on the desk it is printed, in the
    weights, the spacing, the mold and the cream of v0.7.0 and in the font of the page, where the sheet lays it, under
    the canvas, which leaves its cells clear so the arm passes over it; its spread in the color of the plate fills those
    cells. */

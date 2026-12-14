@@ -19,7 +19,7 @@ from ritmelli.audio.voice_changer.writer import Measuring, Writer
 from ritmelli.ports.realtime.run import high_priority, sound_thread, trim_memory
 from ritmelli.ports.shared_memory.run import open_existing, tick_ms
 from ritmelli.ports.voice_changer import models
-from ritmelli.ports.voice_changer.tuning import RING_RETRY_S, RING_WAIT_S
+from ritmelli.ports.voice_changer.tuning import RING_WAIT_S, RING_WAIT_STEP_S
 
 CANNOT_RUN = 2
 NO_FILTER = 3
@@ -66,7 +66,7 @@ def start(
         if monotonic() - began >= RING_WAIT_S:
             say("error filter no microphone with the filter in use")
             return NO_FILTER
-        sleep(RING_RETRY_S)
+        sleep(RING_WAIT_STEP_S)
     _, close_ring = opened
     high_priority()
     try:
