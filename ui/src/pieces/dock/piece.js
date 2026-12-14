@@ -3,6 +3,7 @@ import { picture } from "../cover.js";
 import { position } from "../deck/air.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
+import { scrollBehavior } from "../motion.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
 import { splitTitle, splitTrack } from "../title.js";
@@ -21,8 +22,6 @@ const MARKUP = `<div class="buttons">
 <div class="right"><button class="autoplay sheen" type="button" aria-pressed="false"><span></span></button>
 <button class="queue sheen" type="button">${icon("queue")}<span></span></button></div>`;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
@@ -33,8 +32,10 @@ document.head.append(sheet);
  * play with nothing on the deck, whose click opens the queue; at the right Similar, which turns autoplay on and off,
  * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
  * queue, or with an empty shelf opens the search. While a track is on the deck and the column has scrolled `#hero` out
- * of sight, the middle cross-fades to that track, with its artist and a thin bar of its time, and its click scrolls
- * back to the hero; a hidden hero is never out of sight. The middle that fades out hands its focus to the other.
+ * of sight, the middle shows that track, with its artist and a thin bar of its time, and its click scrolls back to the
+ * hero. The two middles cross-fade, or swap at once with reduced motion, and the one that leaves hands its focus to
+ * the other. A hidden hero is never out of sight; the dock reads the hero again each time its box changes size, as
+ * when it shows out of sight.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -47,7 +48,7 @@ export function mount(root, { send, mirror, t }) {
     [".next-up", ".next-up .thumb", ".next-up small", ".next-up strong", ".autoplay", ".queue span"].map(part);
   const [onDeck, deckThumb, song, artist, time] =
     [".on-deck", ".on-deck .thumb", ".on-deck strong", ".on-deck small", ".on-deck .time"].map(part);
-  const hero = document.querySelector("#hero");
+  const hero = /** @type {HTMLElement} */ (document.querySelector("#hero"));
   let heroGone = false;
   const buttons = transport(root, { send, mirror, t }, () => {
     const first = mirror.state.queue?.items[0];
@@ -99,15 +100,16 @@ export function mount(root, { send, mirror, t }) {
   autoplay.title = t("dock.similar_title");
   autoplay.addEventListener("click", () => told(send("autoplay", { on: !mirror.state.autoplay?.on })));
   onDeck.title = t("dock.back_to_top");
-  onDeck.addEventListener("click", () =>
-    hero?.scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "auto" : "smooth" }),
-  );
-  if (hero) {
-    new IntersectionObserver((seen) => {
-      for (const { isIntersecting, boundingClientRect } of seen) heroGone = !isIntersecting && boundingClientRect.height > 0;
-      draw();
-    }).observe(hero);
-  }
+  onDeck.addEventListener("click", () => hero.scrollIntoView({ block: "start", behavior: scrollBehavior() }));
+  const sight = new IntersectionObserver((seen) => {
+    for (const { isIntersecting, boundingClientRect } of seen) heroGone = !isIntersecting && boundingClientRect.height > 0;
+    draw();
+  });
+  sight.observe(hero);
+  new ResizeObserver(() => {
+    sight.unobserve(hero);
+    sight.observe(hero);
+  }).observe(hero);
   mirror.subscribe(draw);
   mirror.hear(tick);
   draw();
