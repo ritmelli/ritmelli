@@ -18,13 +18,22 @@ const WEIGHED = `<feComponentTransfer in="bent" result="opaque"><feFuncA type="l
 const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
 /** The light of a circle: each channel of what it bends a little brighter. */
 const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
+/** The circles of glass of the approved prototype: its round buttons, 58 px across, and its magnifier, 38 px across. */
+const CIRCLES = [
+  { width: 58, blur: 1.6, scale: 24, bezel: 20 },
+  { width: 38, blur: 1.2, scale: 16, bezel: 13 },
+];
 /**
- * The optics of each kind of glass: the blur, the bend, the width of the bezel and the light of what it bends. A circle
- * takes the numbers of the round buttons of the approved prototype, 58 px across.
+ * The optics of each kind of glass: the light of what it bends, and at a width the blur, the bend and the width of the
+ * bezel. A circle takes those of the circle of the approved prototype nearest its width.
  */
 const KINDS = {
-  floating: { blur: 23, scale: 20, bezel: 28, light: WEIGHED },
-  circle: { blur: 1.6, scale: 24, bezel: 20, light: LIFTED },
+  floating: { light: WEIGHED, at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
+  circle: {
+    light: LIFTED,
+    at: (/** @type {number} */ w) =>
+      CIRCLES.reduce((near, each) => (Math.abs(each.width - w) < Math.abs(near.width - w) ? each : near)),
+  },
 };
 /**
  * The scale of the displacement map of a droplet, in px: a channel at 0.5 + d / DROPLET_SCALE moves the page under it
@@ -117,7 +126,7 @@ function dome(w, h, railHeight) {
 
 /**
  * A filter of its own in the hidden svg of the page, from its steps, with what sizes it and its displacement map to
- * a glass.
+ * a glass, and its node.
  * @param {string} steps
  */
 function filterOf(steps) {
@@ -141,7 +150,7 @@ function filterOf(steps) {
     }
     map.setAttribute("href", drawn);
   };
-  return { url: `url(#${id})`, fit };
+  return { url: `url(#${id})`, fit, node: filter };
 }
 
 /**
@@ -178,12 +187,12 @@ export function refract(surface, kind) {
     return;
   }
   if (!("chrome" in window)) return;
-  const { blur, scale, bezel, light } = KINDS[kind];
+  const { light, at } = KINDS[kind];
   document.documentElement.dataset.refraction = "";
   const filter = filterOf(`
-<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="blurred"/>
+<feGaussianBlur in="SourceGraphic" edgeMode="duplicate" result="blurred"/>
 <feImage x="0" y="0" preserveAspectRatio="none" result="map"/>
-<feDisplacementMap in="blurred" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>
+<feDisplacementMap in="blurred" in2="map" xChannelSelector="R" yChannelSelector="G" result="bent"/>
 ${light}
 `);
   const layer = Object.assign(document.createElement("span"), { className: "refraction" });
@@ -193,7 +202,10 @@ ${light}
   new ResizeObserver(() => {
     const { offsetWidth: w, offsetHeight: h } = surface;
     if (!w) return;
+    const { blur, scale, bezel } = at(w);
     const radius = Math.min(h / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
+    filter.node.querySelector("feGaussianBlur")?.setAttribute("stdDeviation", String(blur));
+    filter.node.querySelector("feDisplacementMap")?.setAttribute("scale", String(scale));
     filter.fit(w, h, displacementMap(w, h, radius, bezel));
   }).observe(surface, { box: "border-box" });
 }
