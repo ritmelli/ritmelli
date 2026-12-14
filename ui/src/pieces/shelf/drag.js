@@ -83,7 +83,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
 
   /**
    * The dock under the pointer takes the outline, and the flying cover the label of what the drop does, as the dock is
-   * lower than the cover, which would hide a label on it. Near either end of the dock the label moves in, so its text
+   * lower than the cover, which would hide a label on it. Near an edge of the window the label moves in, so its text
    * stays on the screen.
    * @param {Drag} active
    * @param {HTMLDivElement} flying
