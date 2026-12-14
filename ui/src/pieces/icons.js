@@ -1,3 +1,4 @@
+/** @type {Readonly<Record<string, string>>} */
 const DRAWINGS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
   "mic-off": '<path d="M9 5a3 3 0 0 1 6 0v5"/><path d="M5 11a7 7 0 0 0 11.4 5.4"/><path d="M12 18v3"/><path d="M3 3l18 18"/>',
@@ -5,6 +6,21 @@ const DRAWINGS = {
   "waves-filled": '<path d="M4 10v4M8 6.5v11M12 3.5v17M16 6.5v11M20 10v4" stroke-width="2.4"/>',
   "queue-filled": '<circle cx="4.5" cy="7" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17" r="1.4" fill="currentColor" stroke="none"/><path d="M9 7h11M9 12h11M9 17h8" stroke-width="2.2"/>',
   "layers-filled": '<polygon points="12 3 3 7.8 12 12.6 21 7.8 12 3" fill="currentColor" stroke="none"/><path d="M3.5 12.6 12 17.2l8.5-4.6" stroke-width="2.1"/><path d="M3.5 16.6 12 21.2l8.5-4.6" stroke-width="2.1"/>',
+  music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  check: '<path d="M5 12.5 9.5 17 19 7"/>',
+  natural: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
+  "radio-set": '<rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M8 8l7-4"/><circle cx="9" cy="13.5" r="2"/><path d="M14 12h3M14 15h3"/>',
+  megaphone: '<path d="M3 11v2a2 2 0 0 0 2 2h2l9 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M7 15l1.5 5"/>',
+  microphone: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9.5 9.5 0 0 0 0 13M18.5 5.5a9.5 9.5 0 0 1 0 13"/>',
+  spiral: '<circle cx="5" cy="12" r="1.1" fill="currentColor"/><path d="M9 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14m3-16a12 12 0 0 1 0 18"/>',
+  toilet: '<path d="M4 21V6a3.5 3.5 0 0 1 7 0v1M6 12a5 5 0 0 1 10 0zm2 3v1m3-1v1m3-1v1m-7 3v1m4-1v1m4-1v1" transform="translate(2 0)"/>',
+  cathedral: '<path d="M12 3l3 5v13H9V8l3-5z"/><path d="M4 13l5-3v11H4v-8zM20 13l-5-3v11h5v-8z"/>',
+  robot: '<rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M2 12v3m20-3v3M9 12v1m6-1v1m-5 3.5h4"/>',
+  head: '<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0"/>',
+  squirrel: '<path d="M9 17c-3-2-1-6 1-8 2-4-1-7-4-6C2 4 2 9 5 9m0 0c-5 5-2 12 5 12h9c0-2-1-3-4-3 2-1 2-3 2-5h2q4 0 2-3l-2-3-1-4-3 3q-3 2-2 6-4 1-4 5M18 9h.1"/>',
+  demon: '<circle cx="12" cy="13" r="6.5"/><path d="M6.5 8 5 3.5l4 3M17.5 8 19 3.5l-4 3"/><path d="M9.5 12.5h1M13.5 12.5h1M9.5 16c1.5-1 3.5-1 5 0"/>',
+  alien: '<path d="M12 3.5c-4.5 0-7 3.2-7 7.2 0 4.5 3.5 9.8 7 9.8s7-5.3 7-9.8c0-4-2.5-7.2-7-7.2z"/><ellipse cx="9.2" cy="11.5" rx="1.6" ry="1.1" transform="rotate(24 9.2 11.5)"/><ellipse cx="14.8" cy="11.5" rx="1.6" ry="1.1" transform="rotate(-24 14.8 11.5)"/>',
+  "blown-speaker": '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   play: '<path d="M7 4.8L19.2 12L7 19.2Z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>',
   more: '<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
   copy: '<rect x="8.5" y="8.5" width="12" height="13" rx="2.7"/><path d="M5 16H4.8A2.3 2.3 0 0 1 2.5 13.7V5.2A2.7 2.7 0 0 1 5.2 2.5h6.6a2.7 2.7 0 0 1 2.7 2.7"/>',
@@ -17,10 +33,12 @@ const DRAWINGS = {
 
 /**
  * The markup of a line drawing of the icon set, by its name, with the stroke of the approved prototype in the color of
- * the text around it. Its size is the CSS of the piece or the layout that shows it.
- * @param {keyof typeof DRAWINGS} name
+ * the text around it. A name with no drawing in the set, or no name, such as the look of a voice effect that has none,
+ * draws the music note, as the prototype does. Its size is the CSS of the piece or the layout that shows it.
+ * @param {string | null | undefined} name
  */
 export function icon(name) {
+  const drawing = name && Object.hasOwn(DRAWINGS, name) ? DRAWINGS[name] : DRAWINGS.music;
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
-stroke-linejoin="round" aria-hidden="true">${DRAWINGS[name]}</svg>`;
+stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`;
 }
