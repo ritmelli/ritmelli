@@ -22,15 +22,15 @@ pt = "nenhum"
 en = "None (only other people hear the music)"
 pt = "Nenhum (apenas os outros ouvem a música)"
 
-["devices.no_mic"]
+["devices.line_none"]
 en = "In use: none"
 pt = "Em uso: nenhum"
 
-["devices.mic_ready"]
+["devices.line_ready"]
 en = "The music plays through this microphone"
 pt = "A música toca neste microfone"
 
-["devices.mic_not_ready"]
+["devices.line_not_ready"]
 en = "The microphone isn't ready yet, so the music can't reach it. If it stays this way, close and reopen Ritmelli."
 pt = "O microfone ainda não está pronto: a música não chega a ele. Se continuar assim, feche e abra o Ritmelli."
 

@@ -116,8 +116,8 @@ export function mount(root, { send, mirror, t }) {
   function heard() {
     const name = mirror.state.devices?.active_mic;
     const readers = mirror.meter?.readers;
-    const reach = readers ? "devices.mic_ready" : "devices.mic_not_ready";
-    const text = !name ? t("devices.no_mic") : readers === undefined ? "" : t(reach);
+    const reach = readers ? "devices.line_ready" : "devices.line_not_ready";
+    const text = !name ? t("devices.line_none") : readers === undefined ? "" : t(reach);
     if (micState.textContent !== text) micState.textContent = text;
     const music = !name ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
     micDot.dataset.state = music;
