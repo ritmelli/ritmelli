@@ -48,6 +48,7 @@ def test_a_block_published_after_the_switch_never_plays() -> None:
     assert late_put(deck)
     assert deck.put(2, np.full((BLOCK, CHANNELS), 2.0, np.float32))
     deck.offer(2, [np.full((BLOCK, CHANNELS), 0.5, np.float32)] * 2, [0.0, 0.0])
+    deck.weigh_offer()
     first = deck.take()
     assert first is not None and float(first[0, 0]) == 2.0 and deck.take() is None
 
