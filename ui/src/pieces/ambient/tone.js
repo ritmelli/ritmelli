@@ -63,10 +63,24 @@ function distance(a, b) {
 }
 
 /**
- * The hue of the color that stands out most in RGBA pixels, in degrees: the hue of the pixel whose neighbours within
- * NEAR degrees add up to the most chroma, so a vivid color outweighs a wider dull one. Null when no pixel has a hue.
- * With from, the same among the pixels at least APART degrees from it: the second color of a cover whose first one is
- * near from, and its first one when that one is far enough.
+ * The hue of the pixel whose neighbours within NEAR degrees add up to the most chroma, or null with no pixel.
+ * @param {[number, number][]} colored the hue and the chroma of each pixel
+ */
+function lead(colored) {
+  /** @type {number | null} */
+  let found = null;
+  let most = 0;
+  for (const [hue] of colored) {
+    const weight = colored.reduce((sum, [other, chroma]) => (distance(hue, other) <= NEAR ? sum + chroma : sum), 0);
+    if (weight > most) [found, most] = [hue, weight];
+  }
+  return found;
+}
+
+/**
+ * The hue of the color that stands out most in RGBA pixels, in degrees, or null when no pixel has a hue. With from,
+ * that hue when it is at least APART degrees from from, and else the same among the pixels at least APART degrees from
+ * it: the second color of the cover.
  * @param {Uint8ClampedArray} pixels
  * @param {number | null} [from]
  */
@@ -79,15 +93,9 @@ export function accent(pixels, from = null) {
     const chroma = top - Math.min(r, g, b);
     if (chroma < GRAY) continue;
     const turn = top === r ? (g - b) / chroma : top === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
-    const hue = (turn * 60 + 360) % 360;
-    if (from === null || distance(hue, from) >= APART) colored.push([hue, chroma]);
+    colored.push([(turn * 60 + 360) % 360, chroma]);
   }
-  /** @type {number | null} */
-  let found = null;
-  let most = 0;
-  for (const [hue] of colored) {
-    const weight = colored.reduce((sum, [other, chroma]) => (distance(hue, other) <= NEAR ? sum + chroma : sum), 0);
-    if (weight > most) [found, most] = [hue, weight];
-  }
-  return found;
+  const first = lead(colored);
+  if (from === null || first === null || distance(first, from) >= APART) return first;
+  return lead(colored.filter(([hue]) => distance(hue, from) >= APART));
 }

@@ -1,11 +1,10 @@
 /**
  * The colors of the waveforms of the visor, from the cover of each track. A track takes the hue of the color that stands
  * out most on its cover, in a low, a mid and a high band from dark to light. While two tracks cross, the one coming in
- * takes the color of its cover that stands out most at least 45° from the hue of the one going out: its second color
- * when the first ones of the two covers are near. It turns to its own hue once the overlap has left the visor.
- * A cover with no hue, near gray all over, takes blue, and a track coming in whose cover has no hue far enough takes
- * the hue of the one going out turned by 50°, violet next to blue. A track with no picture, or whose picture gives no
- * sample, as one that does not load, takes the colors of the cover drawn for it. A picture is measured once a page,
+ * keeps that hue when it is far enough from the hue of the one going out to tell the two apart (APART of
+ * ambient/tone.js), and else takes the color of its cover that stands out most among those far enough: its second
+ * color. It turns to its own hue once the overlap has left the visor. A track with no picture, or whose picture gives
+ * no sample, as one that does not load, takes the colors of the cover drawn for it. A picture is measured once a page,
  * and until its sample comes the track takes the colors of a cover with no hue.
  */
 
@@ -88,10 +87,14 @@ function pixelsOf(track, ready) {
  * @returns {Bands}
  */
 export function bandsOf({ deck, next, gone }, ready) {
-  const [aired, queued, left] = [deck, next, gone].map((track) => pixelsOf(track, ready));
+  const [deckPixels, nextPixels, gonePixels] = [deck, next, gone].map((track) => pixelsOf(track, ready));
   /** @type {(pixels: Uint8ClampedArray | null, from?: number) => number} */
-  const hue = (pixels, from) =>
-    (pixels && accent(pixels, from)) ?? (from === undefined ? BLUE : (from + TURN) % 360);
-  const [own, went] = [hue(aired), hue(left)];
-  return { deck: shades(own), next: shades(hue(queued, own)), gone: shades(went), back: shades(hue(aired, went)) };
+  const hue = (pixels, from) => (pixels && accent(pixels, from)) ?? (from === undefined ? BLUE : from + TURN);
+  const [own, went] = [hue(deckPixels), hue(gonePixels)];
+  return {
+    deck: shades(own),
+    next: shades(hue(nextPixels, own)),
+    gone: shades(went),
+    back: shades(hue(deckPixels, went)),
+  };
 }

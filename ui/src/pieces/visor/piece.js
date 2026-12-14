@@ -244,7 +244,7 @@ export function mount(root, tools) {
   let markup = "";
   let drawing = 0;
   /** @type {Covered | null} */
-  let aired = null;
+  let deckTrack = null;
   /** @type {Covered | null} */
   let upNext = null;
   /** @type {Covered | null} */
@@ -531,11 +531,11 @@ export function mount(root, tools) {
    * paints again. The palettes of the covers before go.
    */
   function recolor() {
-    const covers = JSON.stringify([aired, upNext, goneTrack].map((track) => [track?.ref, track?.thumb]));
+    const covers = JSON.stringify([deckTrack, upNext, goneTrack].map((track) => [track?.ref, track?.thumb]));
     if (covers === colored) return;
     colored = covers;
     palettes.clear();
-    bands = bandsOf({ deck: aired, next: upNext, gone: goneTrack }, () => {
+    bands = bandsOf({ deck: deckTrack, next: upNext, gone: goneTrack }, () => {
       [colored, painted] = ["", ""];
       recolor();
       wake();
@@ -574,12 +574,12 @@ export function mount(root, tools) {
     if (!coming) reread = false;
     if (coming && coming.speed_out !== 1 && !reread) bentBy = coming;
     const overlap = mirror.state.transition?.stage === "overlap";
-    if (overlap && !overlapping) [gone, goneTrack] = [wave, aired];
+    if (overlap && !overlapping) [gone, goneTrack] = [wave, deckTrack];
     overlapping = overlap;
     [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
     goneRef = (overlap && !gone && mirror.state.queue?.history?.at(-1)?.ref) || "";
     if (overlap) goneTrack ??= mirror.state.queue?.history?.at(-1) ?? null;
-    [aired, upNext] = [deck?.track ?? null, (coming && mirror.state.queue?.items[0]) || null];
+    [deckTrack, upNext] = [deck?.track ?? null, (coming && mirror.state.queue?.items[0]) || null];
     recolor();
     ask(tools, queued, goneRef);
     pick();
