@@ -8,4 +8,4 @@
 #pane-player > #mix { width: 100%; margin-bottom: 12px; }
 /* The player pane. The next line is as wide as the receiver under it, with its text where the names of the sliders
    start. */
-#next_line { max-width: 358px; margin-inline: auto; padding-inline: 20px; }
+#next_line { width: 100%; max-width: 358px; margin-inline: auto; padding-inline: 20px; }
