@@ -1,0 +1,19 @@
+["mute.button"]
+en = "Mute voice"
+pt = "Cortar voz"
+
+["mute.muted"]
+en = "Voice muted"
+pt = "Voz cortada"
+
+["mute.muted_hint"]
+en = "Voice muted: click to unmute"
+pt = "Voz cortada: clique para reativar"
+
+["mute.muted_notice"]
+en = "Voice muted: nobody in the game can hear you, but the music keeps playing."
+pt = "Voz cortada: ninguém no jogo ouve você, mas a música continua tocando."
+
+["mute.back_notice"]
+en = "Your voice is back in the game."
+pt = "A sua voz voltou ao jogo."

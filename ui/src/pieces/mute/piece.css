@@ -1,0 +1,8 @@
+/* Mute voice as the approved prototype of the glass desk draws it: a pill 144 px wide and 36 px high, wider when its
+   text needs it, with the voice open in the neutral tint of the glass and muted in ruby. */
+#mute > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 144px; height: 36px; font-size: 14.5px;
+}
+#mute > button svg { width: 19px; height: 19px; }
+#mute > button[aria-pressed="true"] { --tint: var(--ruby-fill); --edge: var(--ruby-edge); color: #FFF0F3; }

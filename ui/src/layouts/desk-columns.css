@@ -2,8 +2,8 @@
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor: its keys stay in the window, and the visor too while
-   the top keeps one row. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the focus
-   8 px clear of their edges: the room of the focus ring. */
+   the top keeps one row. The column keeps 8 px above and beside what it holds and 24 px below it, and scrolls a
+   control that takes the focus 8 px clear of its edges: the room of the focus ring. */
 .desk {
   --rest: calc(405px + 100dvh * .0675);
   position: relative; display: grid; height: 100dvh;
@@ -18,10 +18,20 @@
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
    whole width while it scrolls. */
 .desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.desk > .side-panel { grid-area: side-panel; overflow-y: auto; overscroll-behavior: contain; }
+/* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
+   end 22 px above the window, with the round corners of the approved prototype, which clip what the panel scrolls.
+   The panel keeps what it holds 16 to 20 px inside its edges, and scrolls a control that takes the focus as far clear
+   of them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and
+   the panel isolates what it holds, so all of it paints over the glass. */
+.desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
+.desk > .panel-glass { position: relative; }
+.desk > .side-panel {
+  overflow-y: auto; overscroll-behavior: contain; isolation: isolate;
+  padding: 18px 20px 16px; scroll-padding-block: 18px 16px;
+}
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
-.desk > :is(.column, .side-panel) { padding: 8px 8px 24px; scroll-padding-block: 8px; }
+.desk > .column { padding: 8px 8px 24px; scroll-padding-block: 8px; }
 .desk #next_deck { display: none; }
 .desk #queue ol { max-height: none; overflow-y: visible; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
@@ -38,22 +48,12 @@
 .desk #search { display: contents; }
 .desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
 
-#mute > button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px; white-space: nowrap;
-  background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
-}
-#mute > button svg { width: 1.125rem; height: 1.125rem; }
-#mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
-@media (hover: hover) {
-  #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
-}
-
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
-   layouts/desk.js moves them. The side panel gives up its box rather than hiding, so a piece it holds keeps its focus
-   until the move. */
+   layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
+   keeps its focus until the move. */
 @media (max-width: 999.98px) {
   .desk { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock"; padding-inline: 16px; }
   .desk > .side-panel { display: contents; }
+  .desk > .panel-glass { display: none; }
   .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
 }
