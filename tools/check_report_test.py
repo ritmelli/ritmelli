@@ -63,4 +63,6 @@ def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
         check.main(tmp_path)
     held = json.loads((tmp_path / check.kept("feature/x")).read_text("utf-8"))
     rows = [{k: v for k, v in row.items() if k != "time"} for row in held["caught"]]
-    assert rows == [{"file": "tools/h_test.py", "rule": "uv run pytest", "tool": "pytest"}]
+    assert rows == [
+        {"file": "tools/h_test.py", "rule": "uv run pytest", "tool": "pytest"}
+    ]
