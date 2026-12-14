@@ -2,12 +2,14 @@
    corners, the song over the artist and the tempo, play or pause at the right, and under them a thin white bar of how
    far the track played. Its open button lies under all of it but play or pause, so a tap anywhere else opens the
    player, and its focus ring stays inside, at the top of the page. The cover shares its name with the one of the
-   player, for the morph from one to the other when a pane of the phone opens or closes. */
+   player, for the morph from one to the other when a pane of the phone opens or closes. That name makes the cover a
+   layer of its own, which would paint over the open button before it, so the open button and then play or pause take
+   a layer above it. */
 #mini_header {
   position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) 44px; column-gap: 12px;
   align-items: center; padding: 14px 20px 8px 24px; color: var(--text);
 }
-#mini_header .open { position: absolute; inset: 0; border: 0; border-radius: 16px; background: none; }
+#mini_header .open { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: 16px; background: none; }
 #mini_header .open:focus-visible { outline-offset: -3px; }
 #mini_header .open:is(:active, .down) { background: rgb(255 255 255 / 7%); }
 #mini_header .art { grid-area: 1 / 1 / 3; height: 48px; }
@@ -27,7 +29,7 @@
 #mini_header .sub > :first-child { overflow: hidden; text-overflow: ellipsis; }
 #mini_header .bpm:not(:empty)::before { content: "\00B7"; padding-inline: .3em; }
 #mini_header .play {
-  position: relative; grid-area: 1 / 3 / 3; display: grid; place-items: center; width: 44px; height: 44px;
+  position: relative; z-index: 1; grid-area: 1 / 3 / 3; display: grid; place-items: center; width: 44px; height: 44px;
   border: 0; border-radius: 50%; background: none;
 }
 #mini_header .play svg { width: 24px; height: 24px; }
