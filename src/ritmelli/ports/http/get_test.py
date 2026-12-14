@@ -1,6 +1,5 @@
 import http.client
 import http.server
-import socket
 import ssl
 import threading
 import urllib.error
@@ -53,6 +52,7 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     held = threading.Event()
+    entered = threading.Event()
     asking: list[threading.Thread] = []
     urlopen = urllib.request.urlopen
 
@@ -60,6 +60,7 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
         url: str, *, timeout: float, context: ssl.SSLContext
     ) -> http.client.HTTPResponse:
         asking.append(threading.current_thread())
+        entered.set()
         held.wait(5)
         return urlopen(url, timeout=timeout, context=context)
 
@@ -72,27 +73,39 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
         assert told.get(timeout=1) == GetFailed(sent, "no answer in 0.2 s")
     finally:
         held.set()
+    entered.wait(1)
     [asker] = asking
     asker.join()
     assert told.empty()
 
 
-def test_two_gets_with_no_answer_leave_the_general_rail_to_a_post_behind_them(
+def test_two_gets_still_asking_leave_the_general_rail_to_a_post_behind_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(run, "GET_TIMEOUT", 0.2)
+    answering = threading.Event()
+    urlopen = urllib.request.urlopen
+
+    def held(
+        url: str | urllib.request.Request, *, timeout: float, context: ssl.SSLContext
+    ) -> http.client.HTTPResponse:
+        if isinstance(url, str):
+            answering.wait(5)
+        return urlopen(url, timeout=timeout, context=context)
+
+    monkeypatch.setattr(urllib.request, "urlopen", held)
+    first, second = Get(f"{BASE}/ok"), Get(f"{BASE}/forbidden")
+    behind = Post(f"{BASE}/ok", b"")
     told: SimpleQueue[Event] = SimpleQueue()
-    with socket.create_server(("127.0.0.1", 0)) as mute:
-        port = mute.getsockname()[1]
-        first = Get(f"http://127.0.0.1:{port}/first")
-        second = Get(f"http://127.0.0.1:{port}/second")
-        behind = Post(f"{BASE}/ok", b"")
-        run.get(first, told.put)
-        run.get(second, told.put)
-        run.post(behind, told.put)
-        events = [told.get(timeout=1) for _ in range(3)]
-    assert events[0] == Posted(behind, 204)
-    assert {e.of for e in events[1:] if isinstance(e, GetFailed)} == {first, second}
+    run.get(first, told.put)
+    run.get(second, told.put)
+    run.post(behind, told.put)
+    assert told.get_nowait() == Posted(behind, 204)
+    assert told.empty()
+    answering.set()
+    assert {told.get(timeout=1), told.get(timeout=1)} == {
+        Got(first, 204),
+        Got(second, 403),
+    }
 
 
 def test_a_get_asks_and_tells_on_daemon_threads_with_tls_roots_and_3_s_and_a_refusal_fails(
