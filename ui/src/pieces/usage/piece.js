@@ -32,8 +32,8 @@ export function mount(root, { send, mirror, t }) {
     className: "glass-floating",
   });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
-  const no = Object.assign(written("button", t("usage.dont_send")), { className: "no", value: "no" });
-  const yes = Object.assign(written("button", t("usage.send")), { value: "yes" });
+  const no = Object.assign(written("button", t("usage.dont_send")), { className: "glass-key no", value: "no" });
+  const yes = Object.assign(written("button", t("usage.send")), { className: "glass-key", value: "yes" });
   const choices = document.createElement("div");
   choices.append(no, yes);
   form.append(

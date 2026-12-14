@@ -53,7 +53,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {string} opener
    */
   const opens = (key, opener) => {
-    const button = Object.assign(written("button", t(key)), { type: "button" });
+    const button = Object.assign(written("button", t(key)), { className: "glass-key", type: "button" });
     button.addEventListener("click", () => /** @type {HTMLElement | null} */ (document.querySelector(opener))?.click());
     return button;
   };
@@ -64,7 +64,7 @@ export function mount(root, { send, mirror, t }) {
       Object.assign(paragraph(t("devices.discord_hint")), { className: "tip" }),
       Object.assign(written("p", t("welcome.game.push_to_talk")), { className: "tip" }),
     ),
-    step("first", Object.assign(written("button", t("welcome.first.search")), { value: "search" })),
+    step("first", Object.assign(written("button", t("welcome.first.search")), { className: "glass-key", value: "search" })),
     step("phone", opens("welcome.phone.connect", "#pairing-open")),
   );
   const roll = Object.assign(document.createElement("div"), { className: "roll" });
@@ -72,7 +72,7 @@ export function mount(root, { send, mirror, t }) {
   form.append(
     Object.assign(written("h2", t("welcome.title")), { tabIndex: -1, autofocus: true }),
     roll,
-    Object.assign(written("button", t("welcome.start")), { className: "close" }),
+    Object.assign(written("button", t("welcome.start")), { className: "glass-key close" }),
   );
   dialog.append(form);
   root.replaceWith(dialog);
