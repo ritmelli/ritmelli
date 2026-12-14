@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { cover, whole } from "../cover.js";
 import { clock } from "../deck/air.js";
@@ -24,8 +24,9 @@ document.head.append(sheet);
  * the room the artist keeps, so nothing under it moves when the load ends. With nothing on the deck: an empty cover,
  * Nothing playing, a hint that sends to the Shelf pane, which holds the search, and Continue on the record that the
  * hero of the desk offers, which plays it from where it was left. An error of the deck takes the place of the artist or
- * of the hint, and of Loading, in the color of an alert, so it never reads as the empty player. When Continue leaves
- * with the focus, the focus goes to the first button of the transport that is on, play or pause first.
+ * of the hint, and of Loading, in the color of an alert, so it never reads as the empty player. When the part with the
+ * focus leaves or turns off, as Continue after its tap or play or pause when that play fails, the focus goes to
+ * Continue when it shows, else to play or pause, else to next, else to the title of the player.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -75,18 +76,15 @@ export function mount(root, tools) {
       if (img) whole(img);
     }
     buttons.draw();
-    if (held === onward && onward.hidden) {
-      const near = [".toggle", ".previous", ".next"].map(part).find((each) => !each.matches(":disabled"));
-      near?.focus({ preventScroll: true });
+    if (held && root.contains(held) && (!held.checkVisibility() || held.matches(":disabled"))) {
+      const near = [onward, part(".toggle"), part(".next"), title];
+      near.find((each) => each.checkVisibility() && !each.matches(":disabled"))?.focus({ preventScroll: true });
     }
   }
 
+  title.tabIndex = -1;
   loading.textContent = t("player.loading");
-  onward.addEventListener("click", () =>
-    send("play", { id: onward.value, resume: true }).then((reply) => {
-      if (!reply.ok) notice(reply.error);
-    }),
-  );
+  onward.addEventListener("click", () => told(send("play", { id: onward.value, resume: true })));
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   draw();
