@@ -103,6 +103,6 @@ def test_the_parents_need_no_listing() -> None:
     assert check(parents) == ""
 
 
-def test_a_long_name_with_a_tilde_passes() -> None:
-    for name in ("Ritmelli~Estudio", "Ritmelli~2026", "ABC\U0001f600DE~1"):
+def test_a_long_name_or_one_with_no_digit_after_its_tilde_passes() -> None:
+    for name in ("Ritmelli~Estudio", "Ritmelli~2026", "ABC\U0001f600DE~1", "RIT~X"):
         assert check({f"{ROOT}\\{name}": folder()}, f"{ROOT}\\{name}") == ""

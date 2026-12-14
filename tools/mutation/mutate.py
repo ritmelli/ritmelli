@@ -169,7 +169,7 @@ def quantified(pattern: str, start: int, end: int) -> tuple[int, int]:
     return start, after.end() if after else end
 
 
-def cuts(pattern: str, *, whole: bool) -> list[tuple[int, int]]:
+def cuts(pattern: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     groups = [[0]]
     bracket: list[tuple[int, int]] = []
@@ -192,14 +192,14 @@ def cuts(pattern: str, *, whole: bool) -> list[tuple[int, int]]:
             groups[-1].append(span[0])
         elif text == ")" and len(groups) > 1:
             found += alternatives([*groups.pop(), span[0]])
-    return found + (alternatives([*groups[0], len(pattern)]) if whole else [])
+    return found + alternatives([*groups[0], len(pattern)])
 
 
 def fstring_parts(pattern: ast.JoinedStr) -> Iterator[ast.AST]:
     for i, value in enumerate(pattern.values):
         if isinstance(value, ast.Constant):
             text = cast(str, value.value)
-            for start, end in cuts(text, whole=False):
+            for start, end in cuts(text):
                 cut = ast.Constant(text[:start] + text[end:])
                 values = [*pattern.values[:i], cut, *pattern.values[i + 1 :]]
                 yield ast.JoinedStr(values)
@@ -209,7 +209,7 @@ def parts(parent: ast.AST, node: Node) -> Iterator[ast.AST]:
     if isinstance(parent, ast.Call) and ast.unparse(parent.func).startswith("re."):
         pattern = node.value if isinstance(node, ast.Constant) else None
         if isinstance(pattern, str) and parent.args[:1] == [node]:
-            for start, end in cuts(pattern, whole=True):
+            for start, end in cuts(pattern):
                 yield ast.Constant(pattern[:start] + pattern[end:])
         if isinstance(node, ast.JoinedStr) and parent.args[:1] == [node]:
             yield from fstring_parts(node)

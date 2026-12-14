@@ -224,6 +224,12 @@ def test_an_open_ritmelli_keeps_the_setup_ready_until_it_closes(tmp_path) -> Non
     "src/ritmelli/machine/filter_dll.py": (
         "def place(dll: str, folder: str, key: str = SAVED_KEY) -> bool:\n    ...\n"
     ),
+    "src/ritmelli/machine/protected_folder.py": (
+        "def unprotected_reason(folder: str | None = None) -> str | None:\n    ...\n"
+    ),
+    "installer/e2e/protected_verdict.ps1": (
+        "$code = 'from ritmelli.machine.protected_folder import unprotected_reason'\n"
+    ),
     "installer/e2e/filter_dll.ps1": """\
 function Place($dll) {
   $out = uv run --project $root python -c 'import sys; from ritmelli.machine import filter_dll; sys.exit(filter_dll.place(*sys.argv[1:]))' $dll $folder $Key

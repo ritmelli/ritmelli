@@ -53,6 +53,8 @@ NO_FILTER = """on:
   pull_request:
   push:
     branches: [main]
+    paths:
+      - docs/**
 """
 NARROWER = """on:
   pull_request:

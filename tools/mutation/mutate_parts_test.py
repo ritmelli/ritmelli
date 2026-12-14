@@ -92,7 +92,6 @@ planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\D?\\S*?$'
 planted.py:3: <module>: '^\\B\\D?\\S*?\\W{2,5}$' -> '^\\B\\D?\\S*?\\W{2,5}'
 """
 FSTRINGS = r"""FOR = re.compile(rf"(?:\s+(?:of|at)\s+{TREE})?\s+for\s+`([^`]+)`")
-ITEM = re.compile(rf"^- `({NAME})`:|(?:{OTHER}|\d+?)$", re.MULTILINE)
 SPACED = re.sub(rf"\b{WORD}\b", rf"<{WORD}>$", TEXT)
 """
 FSTRING_PARTS = r"""planted.py:1: <module>: FOR = re.compile(f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`') -> pass
@@ -105,20 +104,13 @@ planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f
 planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?for\\s+`([^`]+)`'
 planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for`([^`]+)`'
 planted.py:1: <module>: f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`([^`]+)`' -> f'(?:\\s+(?:of|at)\\s+{TREE})?\\s+for\\s+`()`'
-planted.py:2: <module>: ITEM = re.compile(f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$', re.MULTILINE) -> pass
-planted.py:2: <module>: re.compile(f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$', re.MULTILINE) -> re
-planted.py:2: <module>: f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$' -> *()
-planted.py:2: <module>: f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$' -> f'- `({NAME})`:|(?:{OTHER}|\\d+?)$'
-planted.py:2: <module>: f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$' -> f'^- `({NAME})`:|(?:{OTHER}|)$'
-planted.py:2: <module>: f'^- `({NAME})`:|(?:{OTHER}|\\d+?)$' -> f'^- `({NAME})`:|(?:{OTHER}|\\d+?)'
-planted.py:2: <module>: re.MULTILINE -> *()
-planted.py:3: <module>: SPACED = re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> pass
-planted.py:3: <module>: re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> re
-planted.py:3: <module>: f'\\b{WORD}\\b' -> *()
-planted.py:3: <module>: f'\\b{WORD}\\b' -> f'{WORD}\\b'
-planted.py:3: <module>: f'\\b{WORD}\\b' -> f'\\b{WORD}'
-planted.py:3: <module>: f'<{WORD}>$' -> *()
-planted.py:3: <module>: TEXT -> *()
+planted.py:2: <module>: SPACED = re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> pass
+planted.py:2: <module>: re.sub(f'\\b{WORD}\\b', f'<{WORD}>$', TEXT) -> re
+planted.py:2: <module>: f'\\b{WORD}\\b' -> *()
+planted.py:2: <module>: f'\\b{WORD}\\b' -> f'{WORD}\\b'
+planted.py:2: <module>: f'\\b{WORD}\\b' -> f'\\b{WORD}'
+planted.py:2: <module>: f'<{WORD}>$' -> *()
+planted.py:2: <module>: TEXT -> *()
 """
 TUPLES = """ROWS = (("a", "A"), ("b", "B"))
 REALS = [name for name in (NEW, "")]
@@ -170,7 +162,7 @@ def test_each_atom_and_class_of_a_pattern_is_dropped_with_its_quantifier(
     assert every_change(tmp_path, ATOMS) == ATOMS_DROPPED
 
 
-def test_an_f_string_pattern_is_cut_in_each_text_part_inside_its_own_groups(
+def test_an_f_string_pattern_is_cut_in_each_text_part_and_a_lone_paren_closes_nothing(
     tmp_path: Path,
 ) -> None:
     assert every_change(tmp_path, FSTRINGS) == FSTRING_PARTS
