@@ -92,9 +92,10 @@
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
 /* While the layout lays something over its text, such as the alert of YouTube down, it marks the hero with data-room
-   and writes the height of what lies there in --hero-room. The text then takes the height of the cover and sits at its
-   foot, under that height and the gap the approved prototype keeps under its alert, and the big hero writes its title
-   and its subtitle smaller, as the prototype does, so the hero grows only by what still does not fit. */
+   and writes the height of what lies there in --hero-room. The text then reaches from the top of the cover and sits at
+   its foot, under that height and the gap the approved prototype keeps under its alert; the artist moves beside its
+   tempo, as with the error of the deck, and the big hero writes its title and its subtitle smaller, as the prototype
+   does. The hero grows only by what still does not fit beside the cover. */
 #hero:where([data-room]) .hero-info {
   display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch;
   padding-top: calc(var(--hero-room) + 7px);

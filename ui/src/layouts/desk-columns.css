@@ -3,9 +3,9 @@
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor, the height of the hero over the deck, and the room
    of the alert of YouTube down while it sits above the hero: its keys stay in the window while the hero is no taller
-   than its cover, as it takes its small size in a low window, and the visor too while the lid shows, the top keeps one
-   row and the lid has the room of that alert left to give up. The column keeps room around what it holds, and scrolls
-   a control that takes the focus clear of its edges, so the focus ring stays whole. */
+   than its cover, as it takes its small size in a low window, and the visor too while the lid shows and the top keeps
+   one row. The column keeps room around what it holds, and scrolls a control that takes the focus clear of its edges,
+   so the focus ring stays whole. */
 .desk {
   --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px) + var(--alert-room, 0px));
   position: relative; display: grid; height: 100dvh;
@@ -47,8 +47,8 @@
 .desk #next_deck { display: none; }
 /* The alert of YouTube down sits in the left column, under the search and never over the side panel. While the hero
    shows a track, it lies over the text of the hero, as the approved prototype lays it in a wide window, where
-   layouts/desk.js measures that text, and the hero makes room for it. With no track, it sits at the top of the column,
-   in the middle, as wide as the prototype draws it there. */
+   layouts/desk.js measures that text, and the hero makes room for it; the column holds it, so it scrolls with the
+   hero. With no track, it sits at the top of the column, in the middle, as wide as the prototype draws it there. */
 .desk > .column { position: relative; }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }
