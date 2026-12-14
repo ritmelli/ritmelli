@@ -92,6 +92,7 @@ def test_a_resize_tells_only_a_change_of_what_windows_reads_and_so_saves_it(
 
     def life(window: Window) -> None:
         window.events.before_show.set()
+        assert window.native.WindowState is False
         window.webview2_started()
         window.events.shown.set()
         window.zoomed = True
