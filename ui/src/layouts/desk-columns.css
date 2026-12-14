@@ -63,14 +63,6 @@
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
 #notice[popover] { top: auto; overflow: visible; }
-/* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
-   two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
-.desk #deck[data-drop-target] { position: relative; outline: 4px solid var(--amber); outline-offset: 2px; }
-.desk #deck[data-drop-target]::after {
-  content: attr(data-drop-target); position: absolute; z-index: 2; left: 50%; top: 8px; translate: -50%; pointer-events: none;
-  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
-  color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
-}
 
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
    layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
