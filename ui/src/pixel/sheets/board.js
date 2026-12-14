@@ -17,13 +17,13 @@ import { boxShadow, hash } from "./deck.js";
 /** @typedef {{left: number, right: number, bottom: number}} MixerBox */
 /** @typedef {{m: Map<number, Color>, x: number, y: number}} Plug */
 
-export const DESK_HEIGHT = 1026;
+const DESK_HEIGHT = 1026;
 const SHADE = 2;
 const FELT_TOP = 8;
 const FELT_PAD = 8;
 const JACK_ROW = 40;
 const HALF_THICK = 1.5;
-export const EPS = 1e-3;
+const EPS = 1e-3;
 const FELT_CANVAS = "position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; image-rendering: pixelated";
 const CABLE_CANVAS = "position: absolute; z-index: 0; pointer-events: none; image-rendering: pixelated";
 
@@ -56,7 +56,7 @@ const JACK_MID = /** @type {Color} */ ([154, 145, 137]);
 const JACK_DARK = /** @type {Color} */ ([96, 90, 84]);
 
 /** @param {number} v */
-export const even = (v) => Math.round(v / CELL + EPS) * CELL;
+const even = (v) => Math.round(v / CELL + EPS) * CELL;
 
 /**
  * @param {number} i
@@ -72,7 +72,7 @@ function cableRand(i, k) {
  * @param {Point[]} points
  * @returns {Point[]}
  */
-export function bspline(points) {
+function bspline(points) {
   const q = [points[0], points[0], ...points, points[points.length - 1], points[points.length - 1]];
   /** @type {Point[]} */
   const out = [];
@@ -96,7 +96,7 @@ export function bspline(points) {
  * @param {number} W
  * @param {number} H
  */
-export function cableGrid(W, H) {
+function cableGrid(W, H) {
   const px = new Uint8ClampedArray(W * H * 4);
   const owner = new Int16Array(W * H).fill(-1);
   let ids = 0;
@@ -215,7 +215,7 @@ export function cableGrid(W, H) {
  * @param {1 | -2 | 2} dir
  * @returns {Plug}
  */
-export function mixerPlug(T, col, row, dir) {
+function mixerPlug(T, col, row, dir) {
   /** @type {Map<number, Color>} */
   const m = new Map();
   const [light, mid, dark] = PLUG_CREAM;
@@ -507,7 +507,7 @@ function drawFelt(canvas, halfBox, rects, bottomPx) {
  * Painted panel rectangle of a pixel-art host in unscaled desk px, excluding its SHADE-cell drop shadow.
  * @param {HTMLElement} element
  */
-export function paintedBox(element) {
+function paintedBox(element) {
   const box = boxOf(element);
   const width = (Math.floor(element.clientWidth / CELL) - SHADE) * CELL;
   const height = (Math.floor(element.clientHeight / CELL) - SHADE) * CELL;
@@ -520,7 +520,7 @@ export function paintedBox(element) {
  * @param {{bottom: number}} M
  * @param {{bottom: number}} P
  */
-export function rightJacks(M, P) {
+function rightJacks(M, P) {
   const end = even(M.bottom - 24);
   const v = Math.min(even(P.bottom + 22), end - 60);
   return { v, b: v + 18, p: v + 40, p2: v + 60 };
