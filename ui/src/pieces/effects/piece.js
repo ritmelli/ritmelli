@@ -8,6 +8,7 @@ import { covered } from "../overlay.js";
 
 const NONE = "none";
 const PEDAL = "voice-changer";
+const SHORT_IN_GRID = "estourado";
 const BLOCKS = 6;
 const LABEL_KEYS = ["effects.voice_pedal.voice_low", "effects.voice_pedal.voice_high"];
 
@@ -96,12 +97,12 @@ export function mount(root, { send, mirror, t }) {
   /** @param {VoiceVoiceEffectOption} each */
   function described(each) {
     const name = t(`effect.${each.id}.name`);
-    const short = t(`effect.${each.id}.short`);
     const button = stompbox(each.id, name, each.look?.icon);
     const text = t(`effect.${each.id}.desc`) + (each.id === PEDAL ? ` ${t("effects.voice_pedal.how_to")}` : "");
     const said = Object.assign(document.createElement("span"), { id: `effect-${each.id}`, hidden: true });
     said.textContent = button.title = text;
-    button.append(made("span", "short", short === `effect.${each.id}.short` ? name : short), said);
+    if (each.id === SHORT_IN_GRID) button.append(made("span", "short", t(`effect.${each.id}.short`)));
+    button.append(said);
     if (each.latency_ms > 0) {
       const delay = Object.assign(document.createElement("span"), { id: `${said.id}-delay`, hidden: true });
       delay.textContent = t("effects.delay", { ms: Math.round(each.latency_ms) });

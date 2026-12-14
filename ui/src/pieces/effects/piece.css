@@ -1,11 +1,12 @@
 /* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel or the phone,
-   each group is a column of full names, the lit one with its latency; with the room of the compact window, a group is
-   three columns of short names, its title on its left, and the latency ends the line of what the lit effect does. The
-   desk shows Natural without its icon, as the prototype does; the voice changer pedal keeps its own row under them. */
+   each group is a column of names, the lit one with its latency; with the room of the compact window, 20 px in from
+   its sides as the pane of the prototype, a group is three columns, its title on its left and Blown speaker by its
+   short name, and the latency ends the line of what the lit effect does. The desk shows Natural without its icon, as
+   the prototype does; the voice changer pedal keeps its own row under them. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
-#effects h3 { margin: 9px 0 4px 3px; font-size: 14px; font-weight: 500; color: color-mix(in srgb, var(--text) 81%, transparent); }
+#effects h3 { margin: 9px 0 4px 3px; font-size: 14px; font-weight: 500; line-height: 17px; color: color-mix(in srgb, var(--text) 81%, transparent); }
 #effects .groups > h3:first-child { margin-top: 0; }
 #effects .group { display: grid; }
 #effects button {
@@ -35,12 +36,13 @@
 #effects .about strong { font-weight: 500; color: var(--text); }
 #effects .about strong::after { content: " · "; font-weight: 400; }
 @container (min-width: 520px) {
+  #effects :is(.head, .groups, .about, .pedal) { margin-inline: 20px; }
   #effects .groups { display: grid; grid-template-columns: 112px 1fr; row-gap: 3px; }
   #effects .groups > h3 { display: flex; align-items: center; height: 33px; margin: 0; font-weight: 400; }
   #effects .group { grid-template-columns: 1.12fr .93fr .95fr; row-gap: 3px; }
   #effects .group > button { justify-self: start; min-height: 33px; gap: 8px; padding-inline: 11px; font-size: 15.5px; }
   #effects .group > button > svg { width: 19px; height: 19px; }
-  #effects .group :is(.name, .ms), #effects .about strong { display: none; }
+  #effects .group .ms, #effects .group :has(> .short) > .name, #effects .about strong { display: none; }
   #effects .group .short { display: block; }
   #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 0; font-size: 13.5px; }
   #effects .about small { display: block; white-space: nowrap; font-size: 13px; }
