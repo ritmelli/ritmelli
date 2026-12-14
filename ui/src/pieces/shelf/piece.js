@@ -88,7 +88,6 @@ export function mount(root, { send, mirror, t }) {
   const [unreadFiles, quickSounds, sounds, records, empty, menu] =
     ["files", "quick", "sounds", "records", "empty", "menu"].map(part);
   const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
-  root.closest(".desk > .column")?.prepend(unread);
   refract(unread, "floating");
   const [soundCount, recordCount] = root.querySelectorAll(".count");
   const heading = /** @type {HTMLElement} */ (recordCount.parentElement);
@@ -297,10 +296,9 @@ export function mount(root, { send, mirror, t }) {
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
-    let held = "";
+    const held = downloadItems.find((li) => li.contains(document.activeElement))?.dataset.download ?? "";
     if (downloadsShown !== downloadsDrawn) {
       downloadsDrawn = downloadsShown;
-      held = downloadItems.find((li) => li.contains(document.activeElement))?.dataset.download ?? "";
       for (const li of downloadItems) li.remove();
       downloadItems = downloads.map(download);
       records.append(...downloadItems);
@@ -337,7 +335,7 @@ export function mount(root, { send, mirror, t }) {
         /** @type {HTMLElement} */ (li.querySelector(".artist")).textContent = artist;
       });
     }
-    if (held) {
+    if (held && !records.contains(document.activeElement)) {
       const card = downloadItems.find((li) => li.dataset.download === held);
       const record = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
       (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });

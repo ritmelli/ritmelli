@@ -98,8 +98,9 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the deck with its visor, the place of the tabs and the
- * shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the queue.
+ * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
+ * deck with its visor, the place of the tabs and the shelf, with the place of the dock under it, and the side panel
+ * holds the mixer, Mute voice, the effects and the queue.
  * Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping their
  * focus and an open dialog.
  * @param {HTMLElement} root
@@ -132,6 +133,8 @@ export function mount(root, tools) {
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, dock]);
   shelf(places.shelf, tools);
+  const unread = places.shelf.querySelector("#shelf-unread");
+  if (unread) column.prepend(unread);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
