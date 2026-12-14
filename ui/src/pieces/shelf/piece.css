@@ -7,15 +7,46 @@
 #shelf section > h2 {
   font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-2);
 }
-#shelf > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
-#shelf > h2 .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
-#shelf > h2 .count::before { content: "· "; }
-/* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so its heading leaves. */
-@media (max-width: 999.98px) { .desk #shelf > h2 { display: none; } }
-/* From 1000 px wide, the shelf drops its heading while the hero shows the live transition, as the approved prototype of
-   the glass desk does. */
+/* The title row of the shelf: its heading, and at its right the shelf order, as the approved prototype of the glass desk
+   draws them: All, Most played and Recent, the one in use on a light pill. Where the row is too narrow for both, the
+   order goes under the heading. */
+#shelf > .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+#shelf > .head > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
+#shelf > .head .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
+#shelf > .head .count::before { content: "· "; }
+:is(#shelf, #shelf-order) .order { display: flex; align-items: center; gap: 10px; }
+:is(#shelf, #shelf-order) .order button {
+  padding: 3.5px 14px 4.5px; border: 1px solid transparent; border-radius: 999px; background: none;
+  font-size: 15px; line-height: normal; color: rgb(235 242 255 / 84%);
+}
+:is(#shelf, #shelf-order) .order [aria-pressed="true"] {
+  border-color: rgb(255 255 255 / 22%); color: var(--text); background: rgb(255 255 255 / 15%);
+}
+/* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so the title row leaves, and the
+   order lies under the tabs, in their place for it, #shelf-order. There it shows while the shelf tab is open and the
+   column is scrolled, as in the prototype, or while a key put the focus in it, on a lighter shade, more blurred, that
+   reaches further under the strip. */
+@media (max-width: 999.98px) {
+  .desk #shelf > .head { display: none; }
+  #shelf-order > .order { gap: 6px; margin-top: 8px; padding-block: 2px; }
+  #shelf-order > .order button { padding: 4px 15px 6px; color: #f7f8ffed; text-shadow: 0 1px 4px #0005; }
+  #shelf-order > .order [aria-pressed="true"] {
+    border-color: #ffffff3d; color: var(--text); background: #ffffff24; box-shadow: inset 0 1px #ffffff13, 0 1px 4px #0001;
+  }
+  .desk .tabs:not([data-scrolled]) #shelf-order > .order:not(:has(:focus-visible)),
+  .desk .tabs:has(~ #shelf[hidden]) #shelf-order > .order { display: none; }
+  .desk .tabs[data-scrolled]:has(#shelf-order > .order:not([hidden])):not(:has(~ #shelf[hidden]))::before {
+    bottom: -30px;
+    background: linear-gradient(rgb(10 8 15 / 57%), rgb(10 8 15 / 40%) 55%, rgb(10 8 15 / 46%) 78%, rgb(10 8 15 / 25%));
+    -webkit-backdrop-filter: blur(34px) saturate(1.15); backdrop-filter: blur(34px) saturate(1.15);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), rgb(0 0 0 / 85%) calc(100% - 27px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 40px), rgb(0 0 0 / 85%) calc(100% - 27px), transparent);
+  }
+}
+/* From 1000 px wide, the shelf drops its title row, with the order, while the hero shows the live transition, as the
+   approved prototype of the glass desk does, unless a key put the focus in it. */
 @media (min-width: 1000px) {
-  .desk:has(#hero[data-live]) #shelf > h2 { display: none; }
+  .desk:has(#hero[data-live]) #shelf > .head:not(:has(:focus-visible)) { display: none; }
 }
 /* Under 900 px the small texts of the shelf of the desk sit on the ambient (ui/src/pieces/ambient/), in the cream that
    v0.7.0 gave the small texts on its wall. */

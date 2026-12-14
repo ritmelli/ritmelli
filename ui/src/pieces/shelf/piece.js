@@ -25,9 +25,11 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+const ORDERS = ["all", "most_played", "recent"];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
+const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
 
@@ -62,6 +64,24 @@ function shelfCover(record) {
 }
 
 /**
+ * The records in a shelf order. All keeps the order of the shelf with the record on the deck last, so the hero over the
+ * shelf does not show its cover again right above it. Most played puts the most played first, and a tie to the one
+ * that came in first. Recent puts first the record that last counted a listen, then the ones never played, from the
+ * newest to the oldest.
+ * @param {readonly LibraryRecord[]} given
+ * @param {string} order
+ * @param {string | undefined} onDeck
+ */
+function inOrder(given, order, onDeck) {
+  if (order === "most_played") return [...given].sort((a, b) => b.plays - a.plays || a.added.localeCompare(b.added));
+  if (order === "recent") {
+    return [...given].sort((a, b) => (b.played_at ?? "").localeCompare(a.played_at ?? "") || b.added.localeCompare(a.added));
+  }
+  const playing = (/** @type {LibraryRecord} */ each) => `shelf:${each.id}` === onDeck;
+  return [...given.filter((each) => !playing(each)), ...given.filter(playing)];
+}
+
+/**
  * @template {keyof HTMLElementTagNameMap} Tag
  * @param {Tag} tag
  * @param {string} name
@@ -78,7 +98,10 @@ function made(tag, name, text = "") {
 export function mount(root, { send, mirror, t }) {
   root.innerHTML = `<div class="unread" role="status"></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
-<h2>${t("shelf.title")} <span class="count"></span></h2><ul class="records"></ul>
+<div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
+<div class="order" role="group" aria-label="${t("shelf.order")}">${ORDERS.map((name) =>
+  `<button type="button" value="${name}" aria-pressed="${name === "all"}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
+<ul class="records"></ul>
 <p class="empty"><strong>${t("shelf.empty")}</strong> ${t("shelf.empty_hint")}</p>
 <section class="continue"><h2>${t("shelf.continue_listening")}</h2><div class="cards"></div></section>
 <div class="menu" popover><button class="resume"></button><button class="next">${t("shelf.play_next")}</button>
@@ -94,8 +117,8 @@ export function mount(root, { send, mirror, t }) {
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unread, quickSounds, sounds, continueListening, cards, records, empty, menu] =
-    ["unread", "quick", "sounds", "continue", "cards", "records", "empty", "menu"].map(part);
+  const [unread, quickSounds, sounds, continueListening, cards, records, empty, menu, head, orders] =
+    ["unread", "quick", "sounds", "continue", "cards", "records", "empty", "menu", "head", "order"].map(part);
   const [soundCount, recordCount] = root.querySelectorAll(".count");
   const [toResume, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
   const [renaming, deleting] = root.querySelectorAll("dialog");
@@ -104,8 +127,9 @@ export function mount(root, { send, mirror, t }) {
   const [question] = deleting.querySelectorAll("h2");
   /** @type {readonly LibraryRecord[]} */
   let shelf = [];
+  let order = "all";
   /** @type {string[]} */
-  const order = [];
+  const sequence = [];
   let drawn = "";
   let labelsDrawn = "";
   /** @type {HTMLLIElement[]} */
@@ -287,13 +311,18 @@ export function mount(root, { send, mirror, t }) {
     return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
   }
 
-  /** @param {readonly LibraryRecord[]} given */
+  /**
+   * The records in the shelf order picked. The order is made at the first draw that has records, since the state comes
+   * after the piece mounts, and made again when a button of the order is pressed. A record that comes in between goes to
+   * the end, and no play moves a record while the page is open, so a record clicked to play stays under the pointer.
+   * @param {readonly LibraryRecord[]} given
+   */
   function ordered(given) {
-    const placed = new Set(order);
-    const most = placed.size ? given : [...given].sort((a, b) => b.plays - a.plays || a.added.localeCompare(b.added));
-    order.push(...most.map((each) => each.id).filter((id) => !placed.has(id)));
+    const placed = new Set(sequence);
+    const fresh = placed.size ? given : inOrder(given, order, mirror.state.playback?.track?.ref);
+    sequence.push(...fresh.map((each) => each.id).filter((id) => !placed.has(id)));
     const byId = new Map(given.map((each) => [each.id, each]));
-    return order.flatMap((id) => byId.get(id) ?? []);
+    return sequence.flatMap((id) => byId.get(id) ?? []);
   }
 
   function draw() {
@@ -327,6 +356,7 @@ export function mount(root, { send, mirror, t }) {
       recordCount.textContent = counted(shelf.length, "shelf.record_count_one", "shelf.record_count");
       unread.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
+      orders.hidden = !shelf.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
       shelf.forEach((each, at) => {
@@ -351,6 +381,20 @@ export function mount(root, { send, mirror, t }) {
   }
 
   cancel.addEventListener("click", () => renaming.close());
+  orders.addEventListener("click", (event) => {
+    const picked = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!picked) return;
+    order = picked.value;
+    sequence.length = 0;
+    for (const each of orders.querySelectorAll("button")) each.setAttribute("aria-pressed", String(each === picked));
+    draw();
+  });
+  const place = document.getElementById("shelf-order");
+  if (place) {
+    const lay = () => (compact.matches ? place : head).moveBefore(orders, null);
+    compact.addEventListener("change", lay);
+    lay();
+  }
   menu.addEventListener("click", () => menu.hidePopover());
   menu.addEventListener("toggle", () => {
     if (!opener) return;
