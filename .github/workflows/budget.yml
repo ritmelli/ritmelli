@@ -85,6 +85,15 @@ jobs:
           [[ $TITLE =~ $revert ]] && exit 0
           re='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([[:lower:][:digit:]-]+(,[[:lower:][:digit:]-]+)*\))?!?: [[:lower:]]'
           [[ $TITLE =~ $re ]] || { echo "::error::the PR title must be '<type>(<scope>): <description>' or '<type>: <description>', with a type of build, chore, ci, docs, feat, fix, perf, refactor, revert, style or test, a lower-case scope, and a description that starts with a lower-case letter, for example 'fix(installer): the build stops when the Python license lacks a library the exe carries'"; exit 1; }
+          scopes=${BASH_REMATCH[2]//[(),]/ }
+          names=$(for ref in "$BASE" "$HEAD"; do
+            git ls-tree -d --name-only "$ref" ./
+            git ls-tree -d --name-only "$ref" src/ritmelli/ .claude/
+            git ls-tree --name-only "$ref" .github/workflows/
+          done | sed -E 's|.*/||; s|\.yml$||')
+          for scope in $scopes; do
+            [ "$scope" = lint ] || grep -qx "$scope" <<< "$names" || { echo "::error::the scope $scope is no folder of src/ritmelli/, of the root or of .claude/, nor lint or a workflow of .github/workflows/: see Its title in docs/CONTRIBUTING.md"; exit 1; }
+          done
           [[ $TITLE != *. ]] || { echo "::error::the PR title must not end with a period: drop it"; exit 1; }
           [ "${#TITLE}" -le 100 ] || { echo "::error::shorten the PR title (${#TITLE} characters, the limit is 100)"; exit 1; }
       - name: Proof

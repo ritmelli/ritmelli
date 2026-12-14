@@ -1,10 +1,18 @@
 ["search.prompt"]
-en = "Search YouTube or paste a link"
-pt = "Buscar no YouTube ou colar um link"
+en = "Search YouTube or paste a link..."
+pt = "Buscar no YouTube ou colar link..."
 
 ["search.prompt_short"]
 en = "Search or paste a link"
-pt = "Buscar ou colar um link"
+pt = "Buscar ou colar link"
+
+["search.pill_short"]
+en = "Search..."
+pt = "Buscar..."
+
+["search.close"]
+en = "Close"
+pt = "Fechar"
 
 ["search.submit"]
 en = "Search"
