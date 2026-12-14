@@ -232,8 +232,6 @@
 }
 #deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
 #deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
-/* The side of the deck, which no layout shows. */
-#deck .side { display: none; }
 /* On the phone, the lid where the sheet draws the turntable, where the stage of v0.7.0 drew it: 22 px under the header
    of the stage, as wide as the stage within its sides up to 340 px, 5 by 4, in the middle, and 18 px above the wooden
    frame of the glass. */

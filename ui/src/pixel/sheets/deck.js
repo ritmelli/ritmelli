@@ -24,7 +24,7 @@
  * piece.css makes them transparent once the canvas has data-drawn, and leaves room for the lid. The sheet reads their
  * place and their text, the record, its cover and the state from what shown() gives, and where the arm sits from
  * tonearm.js of the deck piece.
- * dress(root, shown) draws it on the desk, and again when the piece changes or when the function it returns runs. On
+ * dress(root, shown) draws it on the desk, and again when the piece changes. On
  * the phone it draws the turntable alone, in its case, on a lid of its own above the title, as the stage of v0.7.0
  * drew it, and only while the lid is in view and the page shows: a lid that changes size out of sight stays blank
  * until it comes into sight. There the record comes in and leaves, and the arm slides, as on the stage of v0.7.0.
@@ -316,8 +316,6 @@ const SPEED_FACE = {
   " ": [".."],
 };
 const NAMEPLATE_HIGH = 22;
-const NAMEPLATE_GAP = 10;
-const NAMEPLATE_SHADOW = 2;
 const NAMEPLATE_LINE = rgb(198, 182, 156);
 const NAMEPLATE_SPEEDS = rgb(48, 34, 26);
 const LETTERING_SIZE = 0.024;
@@ -1569,7 +1567,6 @@ function lidBeside(statusX0, H) {
 /**
  * @param {HTMLElement} root
  * @param {() => Shown | undefined} shown
- * @returns {() => void}
  */
 export function dress(root, shown) {
   const desk = Boolean(root.closest(".desk"));
@@ -1582,8 +1579,6 @@ export function dress(root, shown) {
     times: [part("elapsed"), part("length")], bar: /** @type {HTMLInputElement} */ (part("bar")),
     keys: [.../** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(".buttons button"))],
   };
-  const side = part("side");
-  const buttons = part("buttons");
   let shiftX = 0;
   let shiftY = 0;
   let cached = "";
@@ -1836,16 +1831,11 @@ export function dress(root, shown) {
     const ends = keys.length ? [keys[0], keys[keys.length - 1]].map((key) => rel(key, D)) : [];
     const corners = beside || (ends.length > 0 && ends[0].x0 > rim + 21 && ends[1].x1 < W - CASE_SHADOW - rim - 12);
     root.toggleAttribute("data-corners", !beside && corners);
-    const letter = side.checkVisibility() ? side.textContent ?? "" : "";
     const screen = { ...rel(parts.title, D), y1: rel(parts.tempo, D).y1 };
-    const plateFoot = rel(buttons, D).y1 + NAMEPLATE_GAP + NAMEPLATE_HIGH;
-    const plate = g && letter && !errorHeight && plateFoot + NAMEPLATE_SHADOW <= H - CASE_SHADOW - rim
-      ? { ...screen, y1: plateFoot }
-      : null;
-    const printed = g && !letter ? printPlate(Math.min(W, lid.x1 - lid.x0 + LID_ROOM), W - CASE_SHADOW - rim - LETTERING_GAP, lid.y1) : null;
+    const printed = g ? printPlate(Math.min(W, lid.x1 - lid.x0 + LID_ROOM), W - CASE_SHADOW - rim - LETTERING_GAP, lid.y1) : null;
     if (!printed) printedPlate.hidden = true;
-    const layout = [W, H, rim, lid.x0, lid.y0, lid.x1, lid.y1, g?.record, corners, Boolean(box), letter, plate?.x0, plate?.x1, plate?.y1, printed?.x0, printed?.y0].join();
-    if (layout !== cached) [cached, base] = [layout, still(W, H, g, zoom, corners, box, letter, plate, printed, rim)];
+    const layout = [W, H, rim, lid.x0, lid.y0, lid.x1, lid.y1, g?.record, corners, Boolean(box), printed?.x0, printed?.y0].join();
+    if (layout !== cached) [cached, base] = [layout, still(W, H, g, zoom, corners, box, "", null, printed, rim)];
     brush.cells.set(base);
     const written = parts.title.querySelector(".marquee > span")?.textContent ?? "";
     const title = SHORT.get(written) ?? written;
@@ -1935,7 +1925,7 @@ export function dress(root, shown) {
       again();
     }).observe(host);
     document.addEventListener("visibilitychange", again);
-    return redraw;
+    return;
   }
   root.addEventListener("pointerdown", () => requestAnimationFrame(redraw));
   for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => requestAnimationFrame(redraw));
@@ -1952,5 +1942,4 @@ export function dress(root, shown) {
     gridReady = true;
     redraw();
   });
-  return redraw;
 }
