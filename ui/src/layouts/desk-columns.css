@@ -1,11 +1,12 @@
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
-   desk for a top of one row, the parts of the deck and the visor: its keys stay in the window, and the visor too while
-   the top keeps one row. The column keeps room around what it holds, and scrolls a control that takes the focus clear
-   of its edges, so the focus ring stays whole. */
+   desk for a top of one row, the parts of the deck and the visor, and the height of the hero over the deck: its keys
+   stay in the window while the hero is no taller than its cover, as it takes its small size in a low window, and the
+   visor too while the lid shows and the top keeps one row. The column keeps room around what it holds, and scrolls a
+   control that takes the focus clear of its edges, so the focus ring stays whole. */
 .desk {
-  --rest: calc(405px + 100dvh * .0675);
+  --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 376px;
   grid-template-areas: "top top" "column side-panel" "dock side-panel";
@@ -15,9 +16,11 @@
   grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
 }
 .desk > .top > #pairing { margin-left: auto; }
+/* The column is one track as wide as it, so a title longer than the hero runs as its marquee and widens nothing. */
+.desk > .column { grid-template-columns: minmax(0, 1fr); grid-area: column; overflow-y: auto; overscroll-behavior: contain; }
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
    whole width while it scrolls. */
-.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.desk > .column { scrollbar-width: none; }
 /* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
    end above the bottom of the window, with the round corners of the approved prototype, which clip what the panel
    scrolls. The panel keeps what it holds inside its edges, and scrolls a control that takes the focus as far clear of

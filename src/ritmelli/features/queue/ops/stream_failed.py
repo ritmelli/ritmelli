@@ -22,9 +22,7 @@ def stream_failed(
     downloads = state[LibraryState].downloads
     running = {each.id for each in downloads if each.status == "running"}
     match state[PlaybackState]:
-        case PlaybackState(track=Track(ref, title), status="loading") as deck if (
-            ref in running
-        ):
+        case PlaybackState(track=Track(ref, title)) as deck if ref in running:
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
         case _:

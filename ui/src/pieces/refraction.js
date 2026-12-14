@@ -1,7 +1,7 @@
 /**
  * The refraction of a glass, in Chromium only (Edge, Chrome, WebView2, Chrome on Android): a layer at the start of the
  * glass, under its content, blurs the page behind it and bends it along its bezel through an SVG filter, whose
- * displacement map is drawn again for each size of the glass. Elsewhere the glass keeps the plain blur of its tier:
+ * displacement map is drawn again for each size of the glass. Elsewhere the glass keeps the plain blur of its sheet:
  * Safari takes url() in backdrop-filter and draws nothing, so no @supports tells them apart. A droplet, the thumb of a
  * slider of glass, has no blur: in Chromium its dome bends the page under it.
  */
@@ -18,17 +18,31 @@ const WEIGHED = `<feComponentTransfer in="bent" result="opaque"><feFuncA type="l
 <feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
 <feComponentTransfer in="luma" result="gain">${GAINS}</feComponentTransfer>
 <feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="0.049"/>`;
-const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" intercept="0.06"/>`).join("");
-/** The light of a pill: each channel of what it bends a little brighter. */
+const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
+/** The light of a circle: each channel of what it bends a little brighter. */
 const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
+const PILL_LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" intercept="0.06"/>`).join("");
+/** The light of a pill: each channel of what it bends a little brighter. */
+const PILL_LIFTED = `<feComponentTransfer in="bent">${PILL_LIFTS}</feComponentTransfer>`;
+/** The circles of glass of the approved prototype: its round buttons, 58 px across, and its magnifier, 38 px across. */
+const CIRCLES = [
+  { width: 58, blur: 1.6, scale: 24, bezel: 20 },
+  { width: 38, blur: 1.2, scale: 16, bezel: 13 },
+];
 /**
- * The optics of each kind of glass: the blur, the bend, the width of the bezel, and the light of what it bends. A pill
- * takes the bezel and the bend of the pills of the approved prototype.
+ * The optics of each kind of glass: the light of what it bends, and at a width the blur, the bend and the width of the
+ * bezel. A pill takes the bezel and the bend of the pills of the approved prototype, and a circle those of the circle
+ * of the approved prototype nearest its width.
  */
 const KINDS = {
-  floating: { blur: 23, scale: 20, bezel: 28, light: WEIGHED },
-  anchored: { blur: 13, scale: 20, bezel: 28, light: WEIGHED },
-  pill: { blur: 1.6, scale: 15.4, bezel: 11, light: LIFTED },
+  floating: { light: WEIGHED, at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
+  anchored: { light: WEIGHED, at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
+  pill: { light: PILL_LIFTED, at: () => ({ blur: 1.6, scale: 15.4, bezel: 11 }) },
+  circle: {
+    light: LIFTED,
+    at: (/** @type {number} */ w) =>
+      CIRCLES.reduce((near, each) => (Math.abs(each.width - w) < Math.abs(near.width - w) ? each : near)),
+  },
 };
 /**
  * The scale of the displacement map of a droplet, in px: a channel at 0.5 + d / DROPLET_SCALE moves the page under it
@@ -121,7 +135,7 @@ function dome(w, h, railHeight) {
 
 /**
  * A filter of its own in the hidden svg of the page, from its steps, with what sizes it and its displacement map to
- * a glass.
+ * a glass, and its node.
  * @param {string} steps
  */
 function filterOf(steps) {
@@ -145,7 +159,7 @@ function filterOf(steps) {
     }
     map.setAttribute("href", drawn);
   };
-  return { url: `url(#${id})`, fit };
+  return { url: `url(#${id})`, fit, node: filter };
 }
 
 /**
@@ -182,14 +196,16 @@ export function refract(surface, kind) {
     return;
   }
   if (!("chrome" in window)) return;
-  const { blur, scale, bezel, light } = KINDS[kind];
+  const { light, at } = KINDS[kind];
   document.documentElement.dataset.refraction = "";
   const filter = filterOf(`
-<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="blurred"/>
+<feGaussianBlur in="SourceGraphic" edgeMode="duplicate" result="blurred"/>
 <feImage x="0" y="0" preserveAspectRatio="none" result="map"/>
-<feDisplacementMap in="blurred" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>
+<feDisplacementMap in="blurred" in2="map" xChannelSelector="R" yChannelSelector="G" result="bent"/>
 ${light}
 `);
+  const blurred = /** @type {SVGFEGaussianBlurElement} */ (filter.node.querySelector("feGaussianBlur"));
+  const bent = /** @type {SVGFEDisplacementMapElement} */ (filter.node.querySelector("feDisplacementMap"));
   const layer = Object.assign(document.createElement("span"), { className: "refraction" });
   layer.setAttribute("aria-hidden", "true");
   layer.style.backdropFilter = filter.url;
@@ -197,7 +213,10 @@ ${light}
   new ResizeObserver(() => {
     const { offsetWidth: w, offsetHeight: h } = surface;
     if (!w) return;
+    const { blur, scale, bezel } = at(w);
     const radius = Math.min(h / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
+    blurred.setAttribute("stdDeviation", String(blur));
+    bent.setAttribute("scale", String(scale));
     filter.fit(w, h, displacementMap(w, h, radius, bezel));
   }).observe(surface, { box: "border-box" });
 }

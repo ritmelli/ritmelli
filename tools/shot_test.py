@@ -32,31 +32,41 @@ RESULTS = {
 }
 READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
-STEPS = ["--click", "#deck .bar", "--type", "#search input=a=b", "--wait", "1500"]
+STEPS = ["--click", "#deck .bar", "--type", "#search [name=q]=a=b", "--wait", "1500"]
 SAID = """PASS browser
 PASS ready
 PASS --click #deck .bar
-PASS --type #search input=a=b
+PASS --type #search [name=q]=a=b
 PASS --wait 1500
 PASS --expect #deck .title=Three
 PASS --expect body[data-role=pc]
 PASS fits 1366x768
 """
-DOM = """const element = (localName, id, textContent, shown, box, select = null, children = []) => ({
-  localName, id, textContent, children,
-  checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
-  getBoundingClientRect: () => box,
-  closest: () => select,
-});
-const list = element("select", "", "Windows default (Usb mic)Line in", true);
-const found = {
-  "#pairing .code": element("p", "", "123456", false),
-  "#devices .mic option": element("option", "", "Windows default (Usb mic)", false, null, list),
-  "#search": element("div", "search", "One", false, null, null, [element("form", "", "", true)]),
-  "#stage #effects": element("div", "effects", "Echo", "invisible", null, null, [element("button", "", "Echo", "invisible")]),
-  "#effects": element("div", "effects", "Echo", false, null, null, [element("div", "", "Echo", true)]),
+DOM = """globalThis.Node = { TEXT_NODE: 3 };
+const element = (localName, id, shown, nodes = [], box = null, select = null) => {
+  const made = {
+    localName, id, nodeType: 1,
+    get textContent() { return [...this.childNodes].map((each) => each.data ?? each.textContent).join(""); },
+    get children() { return [...this.childNodes].filter((each) => each.nodeType === 1); },
+    checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
+    getBoundingClientRect: () => box,
+    closest: (name) => (name === "select" ? select : null),
+  };
+  const held = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
+  made.childNodes = { length: held.length, item: (index) => held[index] ?? null, [Symbol.iterator]: () => held[Symbol.iterator]() };
+  return made;
 };
-const dialog = ([id, left, top, right, bottom]) => element("dialog", id, "", true, { left, top, right, bottom });
+const list = element("select", "", true, ["Windows default (Usb mic)"]);
+const found = {
+  "#pairing .code": element("p", "", false, ["123456"]),
+  "#devices .mic option": element("option", "", false, ["Windows default (Usb mic)"], null, list),
+  "#search": element("div", "search", true, [element("div", "", false, ["One"])]),
+  "#search .sub": element("span", "", true, [element("span", "", true, ["Mock"]), element("span", "", false, ["· 3:00"])]),
+  "#phone #search .sub": element("span", "", true, [element("span", "", true, ["Mock"]), element("span", "", true, ["· 3:00"])]),
+  "#stage #effects": element("div", "effects", "invisible", [element("button", "", "invisible", ["Echo"])]),
+  "#effects": element("div", "effects", false, [element("div", "", true, ["Echo"])]),
+};
+const dialog = ([id, left, top, right, bottom]) => element("dialog", id, true, [], { left, top, right, bottom });
 let layer = [];
 Object.assign(globalThis, { innerWidth: 390, innerHeight: 844 });
 globalThis.document = {
@@ -64,7 +74,15 @@ globalThis.document = {
   querySelector: (selector) => found[selector] ?? null,
   querySelectorAll: (selector) => ({ "body, body *": [], "dialog[open], :popover-open": layer.map(dialog) })[selector],
 };
-for (const code of process.argv.slice(1)) console.log(JSON.stringify(eval(code)));
+for (const code of process.argv.slice(1)) {
+  let value;
+  try {
+    value = eval(code);
+  } catch (error) {
+    value = error.name;
+  }
+  console.log(JSON.stringify(value));
+}
 """
 
 type Started = list[tuple[list[str], subprocess.Popen[Any]]]
@@ -143,7 +161,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
 ) -> None:
     pairs = [("#deck .title", "Three"), ("body[data-role=pc]", "")]
     seen = [shot.LATER.format(shot.called(shot.SEEN, *pair)) for pair in pairs]
-    typed = f'({shot.FOCUSED})(...["#search input"])'
+    typed = f'({shot.FOCUSED})(...["#search [name=q]"])'
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
     flat = {FITS: {"width": 1367, "height": 769, "past": "", "top": ""}}
@@ -230,10 +248,10 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
 ) -> None:
     seen = [
         ("#pairing .code", "123456"),
-        ("#pairing .code", ""),
         ("#devices .mic option", "Usb mic"),
-        ("#devices .mic option", "Line in"),
         ("#search", "One"),
+        ("#search .sub", "Mock· 3:00"),
+        ("#phone #search .sub", "Mock· 3:00"),
         ("#stage #effects", "Echo"),
         ("#effects", "Echo"),
     ]
@@ -251,7 +269,7 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     *found, bottom = [json.loads(line) for line in ran.stdout.splitlines()]
     page = {"width": 390, "height": 844, "past": ""}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
-    shown = [False, True, True, False, False, False, True]
+    shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
     assert [shot.fit(bottom, 390, 844), shot.fit(bottom, 1366, 900)] == [False, False]
     said = "FAIL fits {}: dialog#bottom goes past the screen\n"
