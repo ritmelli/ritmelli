@@ -11,6 +11,7 @@
     radial-gradient(ellipse 80% 50% at 95% 39%, #24215948, transparent),
     linear-gradient(155deg, #04142B, #020B1C 70%, #081832);
 }
+#pairing .app-icon { width: 72px; height: 72px; margin-bottom: 8px; border-radius: 19px; box-shadow: 0 10px 27px #00051A52; }
 #pairing .wordmark { font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
 #pairing .capsule {
   position: relative; display: flex; align-items: center; gap: 8px;

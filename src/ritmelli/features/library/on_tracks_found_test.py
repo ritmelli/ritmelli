@@ -3,11 +3,14 @@ from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import DownloadAudio, Hit, SearchTracks, TracksFound
 
+UP = State().put(LibraryState())
+DOWN = State().put(LibraryState(youtube_down=True))
 
-def test_the_hits_that_came_are_the_reply() -> None:
+
+def test_the_hits_that_came_are_the_reply_and_youtube_is_up_again() -> None:
     one = Hit("mock:one", "One", 180.0, "Mock", None)
     found = TracksFound(SearchTracks("one", 8, 0), (one,))
-    assert tracks_found(State(), found) == Outcome(State(), result=Found((one,)))
+    assert tracks_found(DOWN, found) == Outcome(UP, result=Found((one,)))
 
 
 def test_the_search_of_a_save_downloads_the_first_hit_and_no_hit_refuses() -> None:
@@ -22,4 +25,4 @@ def test_the_search_of_a_save_downloads_the_first_hit_and_no_hit_refuses() -> No
     )
     none = TracksFound(SearchTracks("zzz", 1, 0, tag="save"), ())
     refused = Rejected("save.not_found")
-    assert tracks_found(State(), none) == Outcome(State(), rejected=refused)
+    assert tracks_found(DOWN, none) == Outcome(UP, rejected=refused)

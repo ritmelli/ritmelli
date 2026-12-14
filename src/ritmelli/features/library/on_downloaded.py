@@ -32,7 +32,9 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
         else each
         for each in library.downloads
     )
-    state = state.put(replace(library, shelf=shelf, downloads=downloads))
+    state = state.put(
+        replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
+    )
     saved = SaveShelf(shelf, (AudioFile(video, event.file),))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
