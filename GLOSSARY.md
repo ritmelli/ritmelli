@@ -25,6 +25,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - bisel = bezel (the band along the edge of a glass where its refraction bends the page behind it)
 - bloco = block (480 frames at 48 kHz, 10 ms)
 - botões da janela = window controls (the minimize, maximize and close buttons that the page draws at the top right of the app window when the window has no Windows title bar)
+- brilho de fundo = ambient (the cover of the track on the deck, blurred and dimmed behind the whole page)
 - caixa de entrada = inbox
 - camada por cima = overlay (a dialog, a popover or a menu in the top layer of the page, or a panel drawn over it, such as the open search results; while a dialog or a menu is open, the keys of the page wait)
 - cápsula = capsule (a glass with round ends, for one line, such as the notice)
@@ -78,6 +79,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - geração = generation (the number of each load of a deck: a block of an older one never plays)
 - golpe final = last hit (the last strong beat of the outgoing track, where the next one's first beat falls)
 - grade de batidas = beat grid (the period and the phase of the beats of a part of a track, and whether the measure is firm)
+- grafite = graphite (the dark background of the page with no cover behind it)
 - guardar = keep (the feeder keeps the blocks it reads in a list of its own, for the planner)
 - herói = hero (the big block at the top of the left column of the desk: the cover, the title and the time of the track on air)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
@@ -114,7 +116,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
-- peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, piece.css and texts.toml)
+- peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)
 - pedal de efeito = stompbox (the button of one voice effect on the effect board)
 - pedal de troca de voz = voice changer pedal (the voice changer as the effect board offers it: its voices and the steps that measure the pitch; `pedal` in the voice slice)
 - pedaleira = effect board (the piece `effects`: the voice effects a person picks from)
@@ -156,6 +158,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - sobreposição = overlap (the time both tracks sound, inside the splice)
 - som rápido = quick sound (a short record of the shelf that plays on top of the music)
 - sorteio = draw (a value taken at random: a code or a key by the `Draw` effect of `ports/secret/`, or a place in the queue from its seed)
+- teto de luz = light ceiling (the lower brightness the ambient takes from a light cover, so white text reads over it)
 - thread do som = sound thread (the one thread that mixes and writes the ring)
 - tique = pump (the thread that brings the events of the sound thread to the keeper 15 times a second)
 - tocado em = played at (when a record of the shelf last counted a listen)

@@ -1,5 +1,4 @@
 import { mount as pairing } from "../pieces/pairing/piece.js";
-import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -9,5 +8,4 @@ import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
  */
 export function mount(root, tools) {
   pairing(root.appendChild(Object.assign(document.createElement("section"), { id: "pairing" })), tools);
-  pressUnderFinger(root, PRESSABLE);
 }
