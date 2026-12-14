@@ -1,0 +1,19 @@
+/* The switch of ui/src/pieces/switch.js, as the approved prototype of the glass desk draws it: a pin of 28 x 17 px
+   that slides on the spring of the glass, over a track that turns blue when on. Pressed, the pin turns translucent,
+   and stays white where the system asks for less transparency. */
+.switch {
+  position: relative; width: 48px; height: 21px; border: 0; border-radius: 999px;
+  background: rgb(255 255 255 / 20%); transition: background 200ms ease;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 17px; border-radius: 999px;
+  background: rgb(255 255 255); box-shadow: 0 1px 3px rgb(0 0 0 / 28%);
+  transition: transform 220ms var(--spring), background 160ms ease, box-shadow 160ms ease;
+}
+.switch[aria-checked="true"] { background: rgb(10 132 255); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch:active::after {
+  background: rgb(255 255 255 / 55%); box-shadow: 0 2px 8px rgb(0 0 0 / 28%), inset 0 0 0 1px rgb(255 255 255 / 85%);
+}
+@media (prefers-reduced-transparency: reduce) { .switch:active::after { background: rgb(255 255 255); } }
+@media (prefers-reduced-motion: reduce) { .switch::after { transition: background 160ms ease, box-shadow 160ms ease; } }
