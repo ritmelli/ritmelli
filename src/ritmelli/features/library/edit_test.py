@@ -23,22 +23,26 @@ def test_a_new_title_renames_the_record_and_the_deck_that_plays_it_and_saves() -
     )
 
 
-def test_a_blank_title_keeps_the_name_and_quick_takes_it_out_or_puts_it_in() -> None:
-    shelf = (ONE, replace(TWO, quick=False))
+def test_a_blank_title_keeps_the_name_quick_moves_it_and_an_icon_stays() -> None:
+    shelf = (ONE, replace(TWO, quick=False, icon="bell"))
     saved = START.put(replace(LIBRARY, shelf=shelf))
-    assert run(START, Edit("r2", "  ", False)) == Outcome(
+    assert run(START, Edit("r2", "  ", False, "bell")) == Outcome(
         saved, effects=(SaveShelf(shelf),)
     )
+    back = (ONE, replace(TWO, icon="bell"))
     assert run(saved, Edit("r2", quick=True)) == Outcome(
-        START, effects=(SaveShelf((ONE, TWO)),)
+        START.put(replace(LIBRARY, shelf=back)), effects=(SaveShelf(back),)
     )
 
 
-def test_a_record_off_the_shelf_or_a_shelf_file_that_did_not_open_refuses() -> None:
+def test_a_record_off_the_shelf_a_bad_icon_or_an_unread_shelf_file_refuses() -> None:
     unread = ("library/library.json", "library/shelf.json")
     blocked = START.put(replace(LIBRARY, unread=unread))
     assert run(START, Edit("r3", "Three")) == Outcome(
         START, rejected=Rejected("library.missing")
+    )
+    assert run(START, Edit("r2", icon="icons/bell")) == Outcome(
+        START, rejected=Rejected("library.bad_icon")
     )
     assert run(blocked, Edit("r2", "Deux")) == Outcome(
         blocked, rejected=Rejected("library.read_only")
