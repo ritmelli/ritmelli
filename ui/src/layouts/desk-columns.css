@@ -11,7 +11,7 @@
    and of the dock, and of the tabs that stick to its top: the room of the focus ring. The width of the side panel is a
    custom property, which the top reads in desk-top.css. */
 [data-role="pc"] {
-  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px; --column-edge: 8px;
+  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {

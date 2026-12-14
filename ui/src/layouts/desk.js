@@ -172,7 +172,8 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * column, the room it takes from the lid and its trial out of the column, which can shorten the column under its
  * scroll, move what the column shows, so while the column is scrolled the layout notes, as it scrolls and after each
  * measure, how far below its top sits the first of the hero, the deck, the place of the tabs and the shelf whose top
- * it shows, else the shelf, and the measure puts that one back there.
+ * it shows, else the shelf, and the measure puts that one back there. A scroll the column has not reported yet is
+ * noted first: the first one, or one that moved that one by the scroll alone.
  * Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move to the tabs,
  * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
@@ -244,12 +245,15 @@ export function mount(root, tools) {
   /** @type {HTMLElement | undefined} */
   let seen;
   let was = 0;
+  let noted = 0;
   const look = () => {
-    seen = column.scrollTop ? (held.find((place) => below(place) >= 0) ?? places.shelf) : undefined;
+    noted = column.scrollTop;
+    seen = noted ? (held.find((place) => below(place) >= 0) ?? places.shelf) : undefined;
     was = seen ? below(seen) : 0;
   };
   column.addEventListener("scroll", look);
   const lay = () => {
+    if (!seen || Math.abs(below(seen) - was + column.scrollTop - noted) < 1) look();
     unread.toggleAttribute("data-over-hero", true);
     const over = getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
