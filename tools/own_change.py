@@ -4,21 +4,26 @@ from pathlib import Path
 
 from check import PR_FILES, git
 
-HEADERS = ("remerge ", "index ", "--- ", "+++ ", "deleted file mode ")
-WHOLE_FILE = "remerge CONFLICT (modify/delete): "
+DELETED = "deleted file mode "
+CONFLICT = "remerge CONFLICT "
+HEADERS = ("remerge ", "index ", "--- ", "+++ ", DELETED)
+WHOLE_FILE = f"{CONFLICT}(modify/delete): "
 ALIGNMENTS = ("--indent-heuristic", "--no-indent-heuristic")
 
 
 def resolves_aligned(commit: str, alignment: str) -> bool:
     remerge = ("--remerge-diff", alignment, "--format=", "-U0")
     shown = git(Path(), "show", *remerge, commit, *PR_FILES)
+    files = shown.split("diff --git ")
+    if any(f"\n{DELETED}" in file and f"\n{CONFLICT}" not in file for file in files):
+        return False
     hunk = inside = replaced = False
     for line in shown.splitlines():
         if line.startswith(("diff --git ", "@@ ")):
             hunk, replaced = line.startswith("@@ "), False
             inside = inside and hunk
         elif not hunk:
-            if not line.startswith(HEADERS):
+            if not (inside or line.startswith(HEADERS)):
                 return False
             inside = inside or line.startswith(WHOLE_FILE)
         elif line.startswith("-"):
