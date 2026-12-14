@@ -11,6 +11,7 @@ import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
+import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
@@ -19,7 +20,7 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "quick", "shelf"],
 };
 const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
@@ -87,6 +88,7 @@ export function mount(root, tools) {
   offline(places.offline, tools);
   player(places.player, tools);
   queue(places.queue, tools);
+  quick(places.quick, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
   pressUnderFinger(places.devices, "#devices > button");

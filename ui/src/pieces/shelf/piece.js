@@ -6,14 +6,13 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
+import { playsFor, quick, short } from "../quick/piece.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
-const QUICK_SECONDS = 15;
-const QUICK_MOST_SECONDS = 120;
 const RESUME_PAST_SECONDS = 5;
 const RESUME_BEFORE_END_SECONDS = 10;
 const RESUME_CARDS = 12;
@@ -36,16 +35,6 @@ function clock(seconds) {
   const whole = Math.floor(seconds);
   const minutes = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
   return whole < 3600 ? minutes : `${Math.floor(whole / 3600)}:${minutes.padStart(5, "0")}`;
-}
-
-/** @param {LibraryRecord} record */
-function short(record) {
-  return (record.duration || Infinity) <= QUICK_SECONDS;
-}
-
-/** @param {LibraryRecord} record */
-function quick(record) {
-  return record.quick || short(record);
 }
 
 /**
@@ -155,10 +144,13 @@ export function mount(root, { send, mirror, t }) {
     return /** @type {HTMLElement | null | undefined} */ (near?.querySelector(control));
   }
 
-  /** @param {LibraryRecord} each */
-  function opened(each) {
+  /**
+   * @param {LibraryRecord} each
+   * @param {HTMLButtonElement} from
+   */
+  function opened(each, from) {
     const at = shelf.indexOf(each);
-    const more = () => again(each.id, at, ".more");
+    const more = () => (records.contains(from) ? again(each.id, at, ".more") : from);
     toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
     toResume.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
@@ -235,7 +227,7 @@ export function mount(root, { send, mirror, t }) {
         menu.hidePopover();
       }
       opener = more;
-      opened(each);
+      opened(each, more);
     });
     li.append(play, more);
     return li;
@@ -258,7 +250,7 @@ export function mount(root, { send, mirror, t }) {
     const button = Object.assign(made("button", "sound"), { value: each.id });
     button.setAttribute("aria-label", t("shelf.play_over", { title: each.title }));
     button.addEventListener("click", () => ask("play", { id: each.id, on_top: true }));
-    const time = each.duration ? clock(Math.min(each.duration, QUICK_MOST_SECONDS)) : "";
+    const time = each.duration ? clock(playsFor(each)) : "";
     if (root.closest(".desk")) button.title = time ? `${each.title} (${time})` : each.title;
     button.append(made("span", "lamp"), made("span", "title", each.title), made("span", "time", time));
     return button;
@@ -368,18 +360,25 @@ export function mount(root, { send, mirror, t }) {
     event.preventDefault();
     ask("play", { id: each.id });
   });
-  /** @param {string} id */
-  function openMenu(id) {
+  /**
+   * Opens the menu of a record at the control that asks for it: its ⋯ on the shelf, or a control of another piece, such
+   * as the ⋯ of a quick sound, that sends ritmelli:record-menu with the id of the record.
+   * @param {string} id
+   * @param {Element | null} [from]
+   */
+  function openMenu(id, from = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    const more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`);
-    if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!current || !(from instanceof HTMLButtonElement)) return;
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
-    opener = more;
-    opened(current);
-    menu.showPopover({ source: more });
-    more.setAttribute("aria-expanded", "true");
+    opener = from;
+    opened(current, from);
+    menu.showPopover({ source: from });
+    from.setAttribute("aria-expanded", "true");
   }
+  document.addEventListener("ritmelli:record-menu", (event) => {
+    if (event instanceof CustomEvent && event.target instanceof Element) openMenu(event.detail.id, event.target);
+  });
 
   const syncDrag = dragToDock(root, records, {
     record: (id) => shelf.find((each) => each.id === id),
