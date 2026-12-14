@@ -1,16 +1,30 @@
 /**
  * The refraction of a glass, in Chromium only (Edge, Chrome, WebView2, Chrome on Android): a layer at the start of the
  * glass, under its content, blurs the page behind it and bends it along its bezel through an SVG filter, whose
- * displacement map is drawn again for each size of the glass. Elsewhere the glass keeps the plain blur of its tier:
+ * displacement map is drawn again for each size of the glass. Elsewhere the glass keeps the plain blur of its sheet:
  * Safari takes url() in backdrop-filter and draws nothing, so no @supports tells them apart. A droplet, the thumb of a
  * slider of glass, has no blur: in Chromium its dome bends the page under it.
  */
 
 const SVG = "http://www.w3.org/2000/svg";
 const LUMA = ".2126 .7152 .0722 0 0 ".repeat(3) + "0 0 0 1 0";
-/** The optics of each tier: the blur, the gain of each brightness, the lift, the bend and the width of the bezel. */
+const CHANNELS = ["R", "G", "B"];
+const GAINS = CHANNELS.map((c) => `<feFunc${c} type="table" tableValues="1 1 .86 .73 .61 .525 .47 .42 .38"/>`).join("");
+/** The light of a panel: one gain for the three channels by the brightness of the page it bends, then a lift. */
+const WEIGHED = `<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+<feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
+<feComponentTransfer in="luma" result="gain">${GAINS}</feComponentTransfer>
+<feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="0.049"/>`;
+const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
+/** The light of a circle: each channel of what it bends a little brighter. */
+const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
+/**
+ * The optics of each kind of glass: the blur, the bend, the width of the bezel and the light of what it bends. A circle
+ * takes the numbers of the round buttons of the approved prototype, 58 px across.
+ */
 const KINDS = {
-  floating: { blur: 23, light: "1 1 .86 .73 .61 .525 .47 .42 .38", k1: 1.07, k4: 0.049, scale: 20, bezel: 28 },
+  floating: { blur: 23, scale: 20, bezel: 28, light: WEIGHED },
+  circle: { blur: 1.6, scale: 24, bezel: 20, light: LIFTED },
 };
 /**
  * The scale of the displacement map of a droplet, in px: a channel at 0.5 + d / DROPLET_SCALE moves the page under it
@@ -153,7 +167,7 @@ function droplet(surface) {
 }
 
 /**
- * Gives the glass its refraction, with the optics of its tier. The layer is a span.refraction that glass.css places
+ * Gives the glass its refraction, with the optics of its kind. The layer is a span.refraction that glass.css places
  * over the whole glass, so the glass must be positioned. A droplet takes its dome instead.
  * @param {HTMLElement} surface
  * @param {keyof typeof KINDS | "droplet"} kind
@@ -164,17 +178,13 @@ export function refract(surface, kind) {
     return;
   }
   if (!("chrome" in window)) return;
-  const { blur, light, k1, k4, scale, bezel } = KINDS[kind];
+  const { blur, scale, bezel, light } = KINDS[kind];
   document.documentElement.dataset.refraction = "";
-  const gains = ["R", "G", "B"].map((c) => `<feFunc${c} type="table" tableValues="${light}"/>`).join("");
   const filter = filterOf(`
 <feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" edgeMode="duplicate" result="blurred"/>
 <feImage x="0" y="0" preserveAspectRatio="none" result="map"/>
 <feDisplacementMap in="blurred" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="bent"/>
-<feComponentTransfer in="bent" result="opaque"><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
-<feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
-<feComponentTransfer in="luma" result="gain">${gains}</feComponentTransfer>
-<feComposite in="opaque" in2="gain" operator="arithmetic" k1="${k1}" k4="${k4}"/>
+${light}
 `);
   const layer = Object.assign(document.createElement("span"), { className: "refraction" });
   layer.setAttribute("aria-hidden", "true");
