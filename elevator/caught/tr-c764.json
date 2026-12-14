@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/on_download_lost_test.py", "rule": "uv run pytest", "time": "2026-12-14T05:54:28+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "4e86b11557977796577448e1bfe8830412a8d423775767ee1a3e5e2f5fed71df"
+}
