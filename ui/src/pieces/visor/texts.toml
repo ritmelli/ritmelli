@@ -58,30 +58,6 @@ pt = "Transição apenas pelo volume: as batidas das duas músicas não coincide
 en = "Volume-only transition: the plan of the beat-matched transition failed"
 pt = "Transição apenas pelo volume: o plano da transição no ritmo falhou"
 
-["visor.crossing"]
-en = "Crossfading"
-pt = "Em transição"
-
-["visor.ends_in"]
-en = "Ends in {time}"
-pt = "Termina em {time}"
-
-["visor.repeating"]
-en = "Repeating"
-pt = "Repetindo"
-
-["visor.no_next"]
-en = "Nothing up next"
-pt = "Nada a seguir"
-
-["visor.bpm"]
-en = "{a}/{b} BPM"
-pt = "{a}/{b} BPM"
-
 ["visor.label"]
 en = "DJ display"
 pt = "Visor de DJ"
-
-["visor.by_volume"]
-en = "Volume transition"
-pt = "Transição pelo volume"

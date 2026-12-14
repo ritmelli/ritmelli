@@ -3,5 +3,5 @@
     {"file": "tools/lint/accessible_name_set_twice_test.py", "rule": "uv run pytest", "time": "2026-12-14T06:00:39+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-14T07:30:27+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "dce2b8f48c270798cf0d80adf4f8452d55c1c491a157862d154f0ea512424281"
+  "fingerprint": "cf3cc9872d66d912cf79d38c6f60934d5a9d409e193d6b5414e493e6bdc13db0"
 }

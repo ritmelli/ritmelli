@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
@@ -9,6 +9,7 @@ from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.ops.resumed import resumed
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
@@ -17,7 +18,7 @@ from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.queue.state import DeckAsked, QueueState
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound
 
@@ -98,10 +99,7 @@ def _added(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
         return Outcome(state, rejected=Rejected("request.too_long"))
     if now or state[PlaybackState].status in ("idle", "ended"):
         return _asked(state, track, track.title)
-    entry = Entry(
-        "", track.ref, track.title, track.duration, track.channel, track.thumb
-    )
-    counted, entry = numbered(state, replace(entry, tempo=track.tempo))
+    counted, entry = numbered(state, entry_of(track))
     placed, at = place(counted, entry, False)
     ordered = order_by_tempo(placed)
     said = Requested("queued", track.title, at + 1)
