@@ -129,7 +129,7 @@ export function mount(root, tools) {
   windowControls(places.window, tools);
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
-    key.querySelector(":scope > [data-text]")?.classList.add("sr");
+    /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");
   }
   const move = () => {
     const place = COMPACT.matches ? tabs : panel;

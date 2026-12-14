@@ -5,15 +5,15 @@
    desk for a top of one row, the parts of the deck and the visor, and the height of the hero over the deck: its keys
    stay in the window while the hero is no taller than its cover, as it takes its small size in a low window, and the
    visor too while the lid shows and the top keeps one row. The column keeps room around what it holds, and scrolls a
-   control that takes the focus clear of its edges, so the focus ring stays whole. The room the desk keeps at its left
-   and its right and the width of the side panel are custom properties, which the top reads in desk-top.css. */
+   control that takes the focus clear of its edges, so the focus ring stays whole. The width of the side panel is a
+   custom property, which the top reads in desk-top.css. */
 .desk {
   --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px));
-  --edge-left: 40px; --edge-right: 30px; --side-panel-width: 376px;
+  --side-panel-width: 376px;
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--side-panel-width);
   grid-template-areas: "top top" "column side-panel" "dock side-panel";
-  column-gap: 22px; padding: 0 var(--edge-right) 0 var(--edge-left);
+  column-gap: 22px; padding: 0 30px 0 40px;
 }
 .desk > .top { grid-area: top; }
 /* The column is one track as wide as it, so a title longer than the hero runs as its marquee and widens nothing. */
@@ -27,7 +27,8 @@
    them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
    panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
    the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
-   lies on the glass, a dialog aside, takes the white focus ring of the glass. */
+   lies on the glass, and a key of the capsule of the top, a glass fixed to the window too, take the white focus ring
+   of the glass, a dialog aside. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
@@ -37,7 +38,7 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-.desk > .side-panel :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+:is(.desk > .side-panel, .desk .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > .column { padding: 8px 8px 24px; scroll-padding-block: 8px; }
@@ -55,10 +56,7 @@
    layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
    keeps its focus until the move. */
 @media (max-width: 999.98px) {
-  .desk {
-    --edge-left: 16px; --edge-right: 16px;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock";
-  }
+  .desk { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock"; padding-inline: 16px; }
   .desk > .side-panel { display: contents; }
   .desk > .panel-glass { display: none; }
 }
