@@ -56,7 +56,7 @@ def measured(argv: list[str]) -> bytes:
     child.stderr.readlines()
     next(child.stdout)
     lines = [line for line in child.stderr]
-    lines += [line for line in iter(child.stdout.readline, b"")]
+    lines += [line for line in iter(cast(IO[bytes], child.stdout).readline, b"")]
     return child.stdout.read()
 """
 LIMITED = """\

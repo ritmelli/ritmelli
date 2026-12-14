@@ -27,9 +27,11 @@ def unlimited(call: ast.Call) -> str | None:
 
 
 def bare(value: ast.expr) -> str:
+    if isinstance(value, ast.Attribute) and value.attr in READS:
+        return bare(value.value)
     if isinstance(value, ast.Call) and ast.unparse(value.func) in ("cast", "iter"):
         return bare(value.args[-1 if ast.unparse(value.func) == "cast" else 0])
-    return ast.unparse(value).removesuffix(".readline")
+    return ast.unparse(value)
 
 
 def pipe_reads(scope: ast.AST) -> set[int]:
@@ -44,9 +46,7 @@ def pipe_reads(scope: ast.AST) -> set[int]:
     pipes = {f"{name}.{pipe}" for name in popens for pipe in ("stdout", "stderr")}
     pipes |= {name for name, v in bound.items() if bare(v) in pipes}
     calls = [n for n in own if isinstance(n, ast.Call)]
-    funcs = [c.func for c in calls]
-    parts = [f.value for f in funcs if isinstance(f, ast.Attribute) and f.attr in READS]
-    parts += [c.args[0] for c in calls if ast.unparse(c.func) == "next"]
+    parts = [c.args[0] if ast.unparse(c.func) == "next" else c.func for c in calls]
     parts += [n.iter for n in own if isinstance(n, ast.For | ast.comprehension)]
     return {n.lineno for n in parts if bare(n) in pipes}
 
