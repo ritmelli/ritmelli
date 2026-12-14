@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import VoicePresetTaken
 from ritmelli.features.voice.ops.pedal import switched
+from ritmelli.features.voice.ops.used import counted
 from ritmelli.features.voice.state import Pedal, VoiceState
 from ritmelli.kernel import Outcome, Rejected, Result, State, on
 
@@ -13,7 +14,9 @@ def voice_preset_taken(state: State, event: VoicePresetTaken, /) -> Outcome[Resu
         return Outcome(state)
     taken = event.error == 0 and event.by_app != "missing"
     if voice.asked == "none" or taken or event.by_app == "chain":
-        return Outcome(state.put(replace(voice, effect=voice.asked, asked=None)))
+        kept, saved = counted(voice, voice.asked)
+        marked = replace(kept, effect=voice.asked, asked=None)
+        return Outcome(state.put(marked), effects=saved)
     raw = replace(voice, effect="none", asked=None)
     match switched(voice, "none"), voice.pedal:
         case (stop,), Pedal() as pedal:
