@@ -134,7 +134,7 @@ export function mount(root, { send, mirror, t }) {
       if (!(at instanceof HTMLElement) || !root.contains(at) || at.checkVisibility()) return;
       const value = at instanceof HTMLButtonElement ? at.value : "";
       const same = value ? /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(`button[value="${value}"]`)) : [];
-      [instead, ...same, back, all, natural].find((each) => each?.checkVisibility())?.focus();
+      [instead, ...same, all, natural].find((each) => each?.checkVisibility())?.focus();
     }
 
     /** @param {"open" | "closed"} to */

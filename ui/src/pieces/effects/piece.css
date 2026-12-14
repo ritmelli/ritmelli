@@ -58,7 +58,7 @@
 }
 .desk > .side-panel:has(> #effects[data-slide="open"]) { align-content: stretch; }
 .desk > .side-panel:has(> #effects[data-slide="open"]) > section:not(#effects) { display: none; }
-.desk #effects[data-slide="open"] { grid-template-rows: auto auto auto 1fr; }
+.desk > .side-panel > #effects[data-slide="open"] { grid-template-rows: auto auto auto 1fr; }
 @media (prefers-reduced-motion: no-preference) {
   .desk #effects[data-slide="open"] > :is(.head, .groups, .about, .pedal) { animation: effects-in 220ms ease; }
   .desk #effects[data-slide="closed"] > :is(.rest, .pedal) { animation: effects-back 280ms var(--spring); }
