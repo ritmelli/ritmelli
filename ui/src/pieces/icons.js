@@ -31,6 +31,8 @@ const DRAWINGS = {
   pause: '<rect x="4.5" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/><rect x="14.1" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/>',
   previous: '<path d="M12.2 5.4L3.4 12L12.2 18.6ZM21 5.4L12.2 12L21 18.6Z" fill="currentColor" stroke-width="2.4"/>',
   next: '<path d="M3 5.4L11.8 12L3 18.6ZM11.8 5.4L20.6 12L11.8 18.6Z" fill="currentColor" stroke-width="2.4"/>',
+  headset: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="12" width="3.8" height="6.2" rx="1.9"/><rect x="17.2" y="12" width="3.8" height="6.2" rx="1.9"/><path d="M19 18v.6a3 3 0 0 1-3 3h-3.6"/>',
+  "up-down": '<path d="M7 9l5-5 5 5m-10 6 5 5 5-5"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
   minimize: '<path d="M5 12h14"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',

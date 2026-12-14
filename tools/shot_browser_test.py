@@ -1,5 +1,6 @@
 import asyncio
 import json
+import queue
 import runpy
 import socket
 import sys
@@ -18,6 +19,7 @@ LISTENS = """import sys, time
 sys.stderr.write("DevTools listening on ws://127.0.0.1:9/x\\n")
 sys.stderr.flush()
 time.sleep(30)"""
+SILENT = "import time; time.sleep(30)"
 ECHO = "import sys; print(open(sys.argv[1]).read(), flush=True); sys.stdin.read()"
 STORED = ["--expect", "body=empty then written"]
 STORE = b"""<body><script>
@@ -65,6 +67,26 @@ def test_a_shot_in_a_browser_that_is_gone_fails_its_browser_step(
         argv = [*options(tmp_path, "1x1"), "--browser", f"ws://127.0.0.1:{port}/x"]
         code = asyncio.run(shot.shoot(argv))
     assert (code, capsys.readouterr().out) == (1, "FAIL browser\n")
+
+
+@pytest.mark.timeout(10)
+def test_a_browser_and_a_mock_that_print_nothing_are_ended_after_the_wait_for_a_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waited: list[float | None] = []
+
+    class Shortened(queue.Queue[bytes]):
+        def get(self, block: bool = True, timeout: float | None = None) -> bytes:
+            waited.append(timeout)
+            return super().get(block, 0.5)
+
+    shortened = SimpleNamespace(Queue=Shortened, Empty=queue.Empty)
+    monkeypatch.setattr(shot, "queue", shortened)
+    monkeypatch.setattr(shot_test, "MOCK", SILENT)
+    started(monkeypatch, SILENT, None)
+    with pytest.raises(TimeoutError, match=r"^the mock printed no ports in 60\.0 s$"):
+        asyncio.run(shot.shoot(options(tmp_path, "1x1")))
+    assert waited == [60.0, 60.0]
 
 
 @pytest.mark.timeout(10)
