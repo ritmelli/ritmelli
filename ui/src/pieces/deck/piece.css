@@ -71,8 +71,8 @@
 #deck:not(.desk *) .bar { height: 44px; }
 #deck:not(.desk *) .bar:disabled { opacity: .5; }
 /* On the phone, the bar of the time is the slide switch of v0.7.0: the sunken rail of its mold, the unlit and the amber
-   in bands of one cell, the amber up to the middle of the cream pin, at the share of the time that piece.js writes in
-   --f, and the pin as the thumb, as wide as --thumb-width, which the touch guard of piece.js reads. With no time to
+   in bands of one cell, the amber up to the middle of the cream pin, at the share of the time that seek.js writes in
+   --f, and the pin as the thumb, as wide as --thumb-width, which the touch guard of seek.js reads. With no time to
    seek, the pin hides. */
 @supports selector(::-webkit-slider-thumb) {
   #deck:not(.desk *) .bar { --thumb-width: 24px; appearance: none; background: none; }
