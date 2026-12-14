@@ -12,7 +12,10 @@ from typing import Any
 from aiohttp import web
 
 import ritmelli.features
+from ritmelli.audio import mock as audio_mock
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.voice_changer.latency import latency_ms
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import VoiceState
@@ -81,17 +84,25 @@ def _phone(_: web.Request, /) -> Role:
     return Role.PHONE
 
 
+def _meter(keeper: Keeper, /) -> Meter:
+    anchor = keeper.snapshot().state[PlaybackState].anchor
+    frame, seconds = (0, 0.0) if anchor is None else (anchor.frame, anchor.seconds)
+    return audio_mock.meter(frame, seconds)
+
+
 async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     token = secrets.token_urlsafe(32)
     hosts: set[str] = set()
     ports: dict[str, str] = {}
     runners: list[web.AppRunner] = []
+    sampled = partial(_meter, keeper)
     for role, role_of in (
         (Role.PC, partial(_pc_or_remote, token)),
         (Role.PHONE, _phone),
         (Role.PUBLIC, by_cookie(keeper)),
     ):
-        runner = web.AppRunner(app(keeper, built, role_of, hosts, online(keeper)))
+        made = app(keeper, built, role_of, hosts, online(keeper), sampled)
+        runner = web.AppRunner(made)
         await runner.setup()
         site = web.TCPSite(runner, HOST, 0)
         await site.start()

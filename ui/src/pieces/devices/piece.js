@@ -68,7 +68,7 @@ function choices(select, options, chosen, used) {
  * The button of the devices and their dialog of floating glass. The dot on the button is ruby while the voice is muted
  * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
  * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
- * the music of the open microphone, as in --mock.
+ * the music of the open microphone.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
