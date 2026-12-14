@@ -5,7 +5,8 @@
    prototype, and its tags theirs. In the compact window a tag keeps only SYNC, in the first middle; a wide window too
    narrow for the tags beside the cover and a line of text shows none, so none runs under Similar. Up next keeps to one
    line; the line of a crossing breaks where one line is too narrow, as the prototype's compact window breaks it, and a
-   word wider than its room ends in an ellipsis before the percent. */
+   word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
+   right, so the line breaks or not for the whole crossing. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
 #dock button { border: 0; background: none; }
 #dock .buttons { display: flex; flex: none; align-items: center; gap: 10px; }
@@ -45,7 +46,8 @@
 #dock .words { flex: 1; min-width: 0; }
 #dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
 #dock:not([data-crossing]) .next-up small { white-space: nowrap; }
-#dock .percent { font-size: 13.5px; font-weight: 500; color: rgb(246 249 255 / 90%); }
+#dock .percent { font-size: 13.5px; font-weight: 500; text-align: right; color: rgb(246 249 255 / 90%); }
+#dock .percent::after { content: "100%"; display: block; height: 0; visibility: hidden; }
 #dock:not([data-crossing]) :is(.percent, .crossed) { display: none; }
 #dock .tag { display: flex; align-items: center; gap: 12px; }
 #dock .label { padding: 0 4px; font-size: 12.5px; line-height: 1.22; letter-spacing: .02em; text-align: center; color: rgb(238 244 255 / 86%); }
