@@ -1,4 +1,5 @@
 import { notice, noticeDone } from "../../notice.js";
+import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
@@ -154,9 +155,8 @@ export function mount(root, { send, mirror, t }) {
     upHead.hidden = !chosen;
     off.hidden = on !== false;
     if (hiddenWithFocus) autoplay.focus();
-    const n = items.length.toLocaleString(document.documentElement.lang);
-    const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
-    if (count.textContent !== counted) count.textContent = counted;
+    const written = items.length ? counted(t, items.length, "queue.count_one", "queue.count_other") : "";
+    if (count.textContent !== written) count.textContent = written;
     empty.hidden = items.length > 0 || mirror.rev < 0;
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
