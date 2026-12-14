@@ -1,6 +1,7 @@
 import { notice, noticeDone } from "../../notice.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
+import { playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { State } from "../../contract.js" */
@@ -116,10 +117,7 @@ export function mount(root, { send, mirror, t }) {
     told(send("mute", { on }), t(on ? "bar.muted_notice" : "bar.back_notice"));
   });
   effect.addEventListener("click", () => told(send("voice_effect", { id: "none" })));
-  play.addEventListener("click", () => {
-    const playback = mirror.state.playback;
-    told(playback?.on_top.length && !busy(playback) ? send("pause", {}) : send("toggle", {}));
-  });
+  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
   pressUnderFinger(root, "button");
   mirror.subscribe(draw);
   draw();

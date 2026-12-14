@@ -1,16 +1,18 @@
 import { notice, noticeDone } from "../notice.js";
 import { popBack, pushBack } from "../pieces/back.js";
-import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
+import { icon } from "../pieces/icons.js";
 import { mount as miniHeader } from "../pieces/mini_header/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
 import { mount as nextLine } from "../pieces/next_line/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
+import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { encase } from "../pieces/queue/case.js";
 import { mount as queue } from "../pieces/queue/piece.js";
+import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 
@@ -18,9 +20,11 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["deck", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
 };
 const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
+/** @type {Record<string, Parameters<typeof icon>[0]>} */
+const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -58,9 +62,10 @@ export function mount(root, tools) {
   /** @type {Record<string, number>} */
   const scrolled = {};
   const row = Object.assign(document.createElement("div"), { id: "buttons" });
-  const mute = Object.assign(document.createElement("button"), { className: "mute", type: "button" });
+  const mute = Object.assign(rowButton(), { className: "mute" });
   const opens = Object.keys(PANES).filter((name) => name !== "player").map((name) => {
-    const open = Object.assign(document.createElement("button"), { type: "button", textContent: tools.t(`phone.${name}`) });
+    const open = rowButton();
+    draw(open, ICONS[name], tools.t(`phone.${name}`));
     open.dataset.pane = name;
     open.setAttribute("aria-pressed", "false");
     open.addEventListener("click", () => show(shown === name ? "player" : name));
@@ -72,12 +77,12 @@ export function mount(root, tools) {
   root.append(places.bar, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
   miniHeader(places.bar, tools);
-  deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);
   mix(places.mix, tools);
   nextLine(places.next_line, tools);
   offline(places.offline, tools);
+  player(places.player, tools);
   queue(places.queue, tools);
   encase(places.queue, tools);
   search(places.search, tools);
@@ -119,7 +124,8 @@ export function mount(root, tools) {
     const muted = String(Boolean(tools.mirror.state.voice?.muted));
     if (mute.getAttribute("aria-pressed") === muted) return;
     mute.setAttribute("aria-pressed", muted);
-    mute.textContent = tools.t(muted === "true" ? "phone.muted" : "phone.mute");
+    const on = muted === "true";
+    draw(mute, on ? "mic-off" : "mic-filled", tools.t(on ? "phone.muted" : "phone.mute"));
   }
   mute.addEventListener("click", async () => {
     const on = !tools.mirror.state.voice?.muted;
@@ -129,4 +135,26 @@ export function mount(root, tools) {
   });
   tools.mirror.subscribe(drawMute);
   drawMute();
+}
+
+/** A button of the button row: a circle of glass that holds its icon, and its name under it. */
+function rowButton() {
+  const circle = Object.assign(document.createElement("span"), { className: "circle" });
+  const button = Object.assign(document.createElement("button"), { type: "button" });
+  button.append(circle, document.createElement("span"));
+  refract(circle, "circle");
+  return button;
+}
+
+/**
+ * Draws the icon of a button of the button row in its circle, and its name under it.
+ * @param {HTMLButtonElement} button
+ * @param {Parameters<typeof icon>[0]} drawing
+ * @param {string} name
+ */
+function draw(button, drawing, name) {
+  const circle = /** @type {HTMLElement} */ (button.firstElementChild);
+  circle.querySelector("svg")?.remove();
+  circle.insertAdjacentHTML("beforeend", icon(drawing));
+  /** @type {HTMLElement} */ (button.lastElementChild).textContent = name;
 }

@@ -10,7 +10,7 @@ VIDEO = client.hit(
 )
 QUERY = "Lumen Vale - Paper Moons"
 UPLOAD = "Lumen Vale prod. Glass Tide \u2013 Paper Moons"
-MIX = "Lumen Vale ft. Nora Quill - Paper Moons"
+MIX = "Lumen Vale ft. Nora- Quill -Tide - Paper Moons"
 VIDEO_WORDS = (
     "Official Oficial Video Videoclipe Music Música Audio Lyrics Lyric Letra Clipe"
     " Clip HD 4K Visualizer MV x e y and"
@@ -83,6 +83,8 @@ def test_a_song_with_other_words_or_other_artists_is_another_song(
     others = [
         TRACK | {"title": "Paper Moons (Remix)"},
         TRACK | {"title": "Moons"},
+        TRACK | {"title": "Paper Moons Producer"},
+        TRACK | {"title": "Paper Moons MusicProd"},
         TRACK | {"artists": [{"name": "Nora Quill"}]},
         without("artists"),
     ]

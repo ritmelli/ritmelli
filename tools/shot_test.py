@@ -32,11 +32,11 @@ RESULTS = {
 }
 READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
-STEPS = ["--click", "#deck .bar", "--type", "#search input=a=b", "--wait", "1500"]
+STEPS = ["--click", "#deck .bar", "--type", "#search [name=q]=a=b", "--wait", "1500"]
 SAID = """PASS browser
 PASS ready
 PASS --click #deck .bar
-PASS --type #search input=a=b
+PASS --type #search [name=q]=a=b
 PASS --wait 1500
 PASS --expect #deck .title=Three
 PASS --expect body[data-role=pc]
@@ -161,7 +161,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
 ) -> None:
     pairs = [("#deck .title", "Three"), ("body[data-role=pc]", "")]
     seen = [shot.LATER.format(shot.called(shot.SEEN, *pair)) for pair in pairs]
-    typed = f'({shot.FOCUSED})(...["#search input"])'
+    typed = f'({shot.FOCUSED})(...["#search [name=q]"])'
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
     flat = {FITS: {"width": 1367, "height": 769, "past": "", "top": ""}}
