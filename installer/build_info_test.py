@@ -50,7 +50,7 @@ def test_a_contract_with_one_change_exits_naming_it(
     assert exited.value.code == named
 
 
-def test_the_exe_leaves_out_the_modules_pytest_ini_names_as_tests(
+def test_the_exe_leaves_out_the_tests_of_pytest_ini_and_0_900_builds_are_tests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "pytest.ini").write_text("[pytest]\npython_files = app_*.py\n", "utf-8")
@@ -58,6 +58,14 @@ def test_the_exe_leaves_out_the_modules_pytest_ini_names_as_tests(
     modules = build_info.source_modules()
     named = ("ritmelli.app_test", "ritmelli.audio.mock_test")
     assert [m for m in named if m in modules] == ["ritmelli.audio.mock_test"]
+
+    def git(*_: str) -> str:
+        return ""
+
+    monkeypatch.setattr(build_info, "git", git)
+    described = {"modules": modules, "modes": sorted(build_info.MODES), "updater": None}
+    built = build_info.build_info(described | {"version": "0.900.12"}, [])
+    assert built["channel"] == "test"
 
 
 def test_git_runs_in_the_root_with_a_time_limit(
