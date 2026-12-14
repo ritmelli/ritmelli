@@ -103,6 +103,5 @@
   .desk #queue li[data-qid] + .section { margin-top: 10px; padding-top: 10px; }
 }
 /* The question of Clear is a compact dialog of floating glass, with the keys of a glass dialog. */
-#queue dialog { width: min(360px, 100vw - 32px); }
 #queue form { display: flex; flex-wrap: wrap; justify-content: end; gap: 18px 10px; }
 #queue form p { flex-basis: 100%; font-size: 16px; font-weight: 500; color: #FFF; }
