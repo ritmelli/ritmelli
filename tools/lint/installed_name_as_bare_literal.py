@@ -10,9 +10,9 @@ from pathlib import Path
 PYTEST_INI = (ROOT := Path(__file__).resolve().parents[2]) / "pytest.ini"
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 SOURCES = ("src/ritmelli/machine/installed.py", "src/ritmelli/storage/legacy/folder.py")
-LEFT_OUT = (*SOURCES, "src/ritmelli/features/")
+LEFT_OUT = (SOURCES[0], "src/ritmelli/features/")
 ONE_WORD = re.compile(r"[A-Za-z]+")
-WHERE_THE_NAMES_ARE_USED = ("src/ritmelli/app.py", "src/ritmelli/machine")
+WHERE_A_WORD_COUNTS = ("src/ritmelli/app.py", "src/ritmelli/machine")
 
 
 def text(node: ast.expr | None, known: dict[str, str | None]) -> str | None:
@@ -48,7 +48,7 @@ NAMES = {
 def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
     if path.as_posix().startswith(LEFT_OUT) or any(map(path.match, TESTS)):
         return []
-    words = any(path.is_relative_to(used) for used in WHERE_THE_NAMES_ARE_USED)
+    words = any(path.is_relative_to(used) for used in WHERE_A_WORD_COUNTS)
     found: list[tuple[int, str | None]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(t := node.value, str):
@@ -56,4 +56,4 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
             found += [(node.lineno, t.split("/")[0])] if "/" in t else []
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             found.append((node.lineno, text(node.right, {})))
-    return [(at, NAMES[t]) for at, t in found if t in NAMES]
+    return sorted({(at, NAMES[t]) for at, t in found if t in NAMES})

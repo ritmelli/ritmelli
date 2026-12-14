@@ -87,7 +87,7 @@ def opened(
     match data:
         case disk.Unreadable(reason):
             notes.append(
-                f"{LIBRARY}/settings.json is blocked ({reason}):"
+                f"{LIBRARY}/{NAME} is blocked ({reason}):"
                 " none of its settings come in this run, and none is saved"
             )
             values, unknown, blocked = {}, {}, reason
@@ -122,7 +122,7 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
     _set(State(), now.fields, effect.name, effect.value)
     if now.blocked is not None:
         raise RuntimeError(
-            f"{LIBRARY}/settings.json is blocked in this run ({now.blocked}):"
+            f"{LIBRARY}/{NAME} is blocked in this run ({now.blocked}):"
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
