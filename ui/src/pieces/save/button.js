@@ -8,7 +8,7 @@
  * The deck and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry, the deck
  * for a track it plays from YouTube, and both for a video the page showed off it. The page keeps one memory of the
  * videos it showed off the shelf, filled by both.
- * A piece can give the button a face of its own in place of these icons, as the search on the desk does: Download, the
+ * A piece can give the button looks of its own in place of these icons, as the search on the desk does: Download, the
  * ring with its percent inside, and On the shelf, one over the other, its sheet showing the one of the look.
  */
 
@@ -125,15 +125,15 @@ export function pressSave(button, { send, mirror, t }) {
  * @param {HTMLButtonElement} button
  * @param {State} state
  * @param {Tools["t"]} t
- * @param {string} [face] the markup of every look, in place of its icon
+ * @param {string} [looks] the markup of every look, in place of its icon
  */
-export function paintSave(button, state, t, face = "") {
+export function paintSave(button, state, t, looks = "") {
   const { video, title = "", drawn = "" } = button.dataset;
   const { look, percent } = saveLook(state, video);
   if (drawn === `${look} ${percent} ${title}`) return;
   if (!drawn.startsWith(`${look} `)) {
     button.className = `save ${look}`;
-    if (!face || !drawn) button.innerHTML = face || ICONS[look];
+    if (!looks || !drawn) button.innerHTML = looks || ICONS[look];
   }
   button.dataset.drawn = `${look} ${percent} ${title}`;
   button.style.setProperty("--p", `${percent}%`);

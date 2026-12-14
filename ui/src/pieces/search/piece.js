@@ -102,9 +102,9 @@ export function mount(root, { send, mirror, t }) {
   const lit = Boolean(root.closest(".desk"));
   const worded = (/** @type {string} */ part, /** @type {"download" | "check"} */ drawing, /** @type {string} */ key) =>
     `<span class="${part}">${icon(drawing)}${made("span", "", t(key)).outerHTML}</span>`;
-  const slot = '<span class="slot"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
-  const face = lit
-    ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + slot
+  const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
+  const looks = lit
+    ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + gauge
     : "";
   const watcher = new IntersectionObserver(
     (seen) => {
@@ -299,7 +299,7 @@ export function mount(root, { send, mirror, t }) {
   function mark() {
     const deck = mirror.state.playback;
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
-      paintSave(save, mirror.state, t, face);
+      paintSave(save, mirror.state, t, looks);
       const { video = "", title = "" } = save.dataset;
       const { look, percent } = saveLook(mirror.state, video);
       const figure = save.querySelector(".percent");
@@ -328,7 +328,7 @@ export function mount(root, { send, mirror, t }) {
       const video = videoOn(mirror.state, ref);
       const same = (/** @type {(typeof items)[number]} */ each) =>
         each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
-      queue.textContent = t(items.some(same) ? "search.result.queued" : "search.result.add");
+      queue.toggleAttribute("data-queued", items.some(same));
     }
   }
 
@@ -359,7 +359,8 @@ export function mount(root, { send, mirror, t }) {
     if (lit) line.append(Object.assign(made("span", "play"), { innerHTML: icon("play") }));
     const about = link ? { url: link } : { youtube_id: video, title, channel, thumb, duration };
     const queue = made("button", "queue");
-    if (!lit) queue.innerHTML = QUEUE;
+    if (lit) queue.append(made("span", "add", t("search.result.add")), made("span", "queued", t("search.result.queued")));
+    else queue.innerHTML = QUEUE;
     queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
     queue.dataset.ref = ref;
     if (id) line.setAttribute("aria-label", t("search.result.play", { title: name }));
