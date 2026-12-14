@@ -2,12 +2,14 @@ import { notice } from "../../notice.js";
 import { dress } from "../../pixel/sheets/visor.js";
 import { deckSecond, untilCross } from "../deck/air.js";
 import { bpmText, tempoOf } from "../tempo.js";
+import { bandsOf } from "./colors.js";
 import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { Covered } from "../cover.js" */
+/** @import { Bands, Color } from "./colors.js" */
 /** @import { Wave } from "./waves.js" */
-/** @typedef {readonly [number, number, number]} Color */
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null, handed: boolean,
@@ -39,14 +41,6 @@ const NUDGE = 0.1;
 const NUDGE_S = 1;
 /** @type {Color} */
 const DARK = [10, 14, 24];
-/**
- * The low, mid and high bands, from dark to light: blue, at 215°, for the track going out or the only track, and the
- * same tones of violet, at 265°, for the track coming in, which turns blue once the overlap leaves the visor.
- * @type {readonly Color[]}
- */
-const BLUE = [[18, 78, 161], [47, 129, 244], [174, 207, 254]];
-/** @type {readonly Color[]} */
-const VIOLET = [[78, 18, 161], [129, 47, 244], [207, 174, 254]];
 const DIMMED = [0.34, 0.4, 0.32];
 const AXIS = "rgba(255, 255, 255, .22)";
 const OVERLAP = ["rgba(162, 86, 255, .14)", "rgba(162, 86, 255, .02)"];
@@ -249,6 +243,15 @@ export function mount(root, tools) {
   let painted = "";
   let markup = "";
   let drawing = 0;
+  /** @type {Covered | null} */
+  let aired = null;
+  /** @type {Covered | null} */
+  let upNext = null;
+  /** @type {Covered | null} */
+  let goneTrack = null;
+  let colored = "";
+  /** @type {Bands} */
+  let bands;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
   /** @param {number} seconds */
@@ -385,7 +388,8 @@ export function mount(root, tools) {
     const ends = plan ? untilCross(plan) + plan.fade_out : 0;
     const turned = handed ? part((edge - ends) / TURN_S) : 0;
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
-    const entering = BLUE.map((color, band) => blend(VIOLET[band], color, tint));
+    const leaving = handed ? bands.gone : bands.deck;
+    const entering = handed ? bands.deck.map((color, band) => blend(bands.back[band], color, tint)) : bands.next;
 
     /**
      * @param {number} u
@@ -393,11 +397,11 @@ export function mount(root, tools) {
      */
     const sides = (u) => {
       if (!plan) {
-        const whole = { shape: into, seconds: u, gain: 1, base: BLUE };
+        const whole = { shape: into, seconds: u, gain: 1, base: bands.deck };
         return [whole, whole];
       }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: BLUE };
+      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
       return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
     };
@@ -460,11 +464,11 @@ export function mount(root, tools) {
     if (plan?.beat) {
       const ahead = (/** @type {number} */ second) => outputAt(plan, second);
       const back = (/** @type {number} */ second) => behind(plan, second - plan.start);
-      beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), BLUE[2]);
+      beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), leaving[2]);
       beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
     } else if (!plan) {
-      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", BLUE[2]);
-      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", BLUE[2]);
+      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
+      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", bands.deck[2]);
     }
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
@@ -522,6 +526,22 @@ export function mount(root, tools) {
     gone ??= waveOf(goneRef);
   }
 
+  /**
+   * The bands of the tracks of the visor, measured again when one of them changes or the sample of a cover comes, which
+   * paints again. The palettes of the covers before go.
+   */
+  function recolor() {
+    const covers = JSON.stringify([aired, upNext, goneTrack].map((track) => [track?.ref, track?.thumb]));
+    if (covers === colored) return;
+    colored = covers;
+    palettes.clear();
+    bands = bandsOf({ deck: aired, next: upNext, gone: goneTrack }, () => {
+      [colored, painted] = ["", ""];
+      recolor();
+      wake();
+    });
+  }
+
   /** @param {number} seconds */
   function jump(seconds) {
     [jumped, nudge, otherSince] = [[seconds, performance.now()], 0, null];
@@ -554,10 +574,13 @@ export function mount(root, tools) {
     if (!coming) reread = false;
     if (coming && coming.speed_out !== 1 && !reread) bentBy = coming;
     const overlap = mirror.state.transition?.stage === "overlap";
-    if (overlap && !overlapping) gone = wave;
+    if (overlap && !overlapping) [gone, goneTrack] = [wave, aired];
     overlapping = overlap;
     [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
     goneRef = (overlap && !gone && mirror.state.queue?.history?.at(-1)?.ref) || "";
+    if (overlap) goneTrack ??= mirror.state.queue?.history?.at(-1) ?? null;
+    [aired, upNext] = [deck?.track ?? null, (coming && mirror.state.queue?.items[0]) || null];
+    recolor();
     ask(tools, queued, goneRef);
     pick();
     wake();
