@@ -15,7 +15,9 @@
   grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
 }
 .desk > .top > #pairing { margin-left: auto; }
-.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; }
+/* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
+   whole width while it scrolls. */
+.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 /* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
    end 22 px above the window, with the round corners of the approved prototype, which clip what the panel scrolls.
    The panel keeps what it holds 16 to 20 px inside its edges, and scrolls a control that takes the focus as far clear

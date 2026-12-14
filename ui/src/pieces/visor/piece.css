@@ -1,8 +1,6 @@
-#visor {
-  position: relative; height: 50px; margin-top: .5rem;
-  background: #0B0807; cursor: grab; touch-action: none;
-}
+#visor { position: relative; height: 50px; margin-top: .5rem; cursor: grab; touch-action: none; }
 #visor.dragging { cursor: grabbing; }
+#visor > canvas { position: absolute; width: 100%; height: 100%; border-radius: 6px; }
 #visor > span {
   position: absolute; z-index: 1; top: 0; left: 0; padding: 1px 4px 0 3px;
   font: 1rem/13px "Jersey 10", monospace; letter-spacing: .05em; color: var(--ivory); background: rgba(11, 8, 7, .82);
