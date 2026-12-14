@@ -1,8 +1,5 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run pyright", "time": "2026-12-05T16:00:59+00:00", "tool": "pyright"},
-    {"file": "", "rule": "uv run pytest", "time": "2026-12-05T16:01:46+00:00", "tool": "pytest"},
-    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-05T16:02:09+00:00", "tool": "python tools/proof/prove.py"}
   ],
   "fingerprint": "42c24ddfb3037a868786068703a6825d6783c2d7fb8d06cb70c7305e3779d240"
 }

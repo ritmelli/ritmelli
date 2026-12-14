@@ -1,9 +1,6 @@
 {
   "caught": [
-    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-06T08:03:20+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/audio/transition/beat_plan_test.py", "rule": "uv run pytest", "time": "2026-12-06T08:05:46+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-06T08:05:46+00:00", "tool": "pytest"},
-    {"file": "tools/python_files_test.py", "rule": "uv run pytest", "time": "2026-12-06T08:05:46+00:00", "tool": "pytest"}
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-06T08:03:20+00:00", "tool": "python tools/lint/run.py"}
   ],
   "fingerprint": "e07fbd0a2bc2a6c818b882b5c1bac8be7989b52bcebefda5f6b35acc163267a8"
 }
