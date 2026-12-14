@@ -28,7 +28,13 @@ const DRAWINGS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   gamepad: '<path d="M8 5.2c-3.1-1-4.6.6-5.4 3.7C1.8 12 1 16 1.9 18.4c.5 1.3 1.9 1.4 3 .3L8 15.5h8l3.1 3.2c1.1 1.1 2.5 1 3-.3.9-2.4.1-6.4-.7-9.5-.8-3.1-2.3-4.7-5.4-3.7Z"/><path d="M4.9 9.6h3.6M6.7 7.8v3.6"/><g fill="currentColor" stroke="none"><circle cx="9.6" cy="12.8" r="1.2"/><circle cx="14.4" cy="12.8" r="1.2"/><circle cx="17.3" cy="7.8" r=".83"/><circle cx="19.1" cy="9.6" r=".83"/><circle cx="17.3" cy="11.4" r=".83"/><circle cx="15.5" cy="9.6" r=".83"/></g>',
   headphones: '<path d="M4 14a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/>',
+  pause: '<rect x="4.5" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/><rect x="14.1" y="2.2" width="5.4" height="19.6" rx="2.4" fill="currentColor" stroke="none"/>',
+  previous: '<path d="M12.2 5.4L3.4 12L12.2 18.6ZM21 5.4L12.2 12L21 18.6Z" fill="currentColor" stroke-width="2.4"/>',
+  next: '<path d="M3 5.4L11.8 12L3 18.6ZM11.8 5.4L20.6 12L11.8 18.6Z" fill="currentColor" stroke-width="2.4"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
+  minimize: '<path d="M5 12h14"/>',
+  maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+  restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
 };
 
 /**

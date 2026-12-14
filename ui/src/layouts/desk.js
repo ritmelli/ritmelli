@@ -16,6 +16,7 @@ import { mount as shutdown } from "../pieces/shutdown/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
+import { mount as windowControls } from "../pieces/window/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -73,13 +74,14 @@ function lockSearch(place, panel, under) {
  * the shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the
  * queue, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one column, with
  * no glass, and the pieces of the side panel move to the place of the tabs, keeping their focus and an open dialog. The
- * height of the hero goes to --hero-height, which the lid of the deck leaves.
+ * height of the hero goes to --hero-height, which the lid of the deck leaves. The window controls come last, after the
+ * overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const places = Object.fromEntries(
-    [...TOP, ...HERO, "shelf", ...PANEL, ...OVER].map((id) => [id, Object.assign(document.createElement("section"), { id })]),
+    [...TOP, ...HERO, "shelf", ...PANEL, ...OVER, "window"].map((id) => [id, Object.assign(document.createElement("section"), { id })]),
   );
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -92,7 +94,7 @@ export function mount(root, tools) {
   const glass = area("panel-glass glass-anchored");
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
   const dock = area("dock-place");
-  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, dock), ...pick(OVER));
+  root.append(area("desk", area("top", ...pick(TOP)), column, glass, panel, dock), ...pick(OVER), places.window);
   refract(glass, "anchored");
   deck(places.deck, tools);
   devices(places.devices, tools);
@@ -112,6 +114,7 @@ export function mount(root, tools) {
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   visor(places.visor, tools);
+  windowControls(places.window, tools);
   const move = () => {
     const place = COMPACT.matches ? tabs : panel;
     for (const piece of pick(PANEL)) place.moveBefore(piece, null);
