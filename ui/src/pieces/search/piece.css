@@ -209,7 +209,7 @@
 .desk #search ul:empty + .more { display: none; }
 .desk #search .roll:not(:has(:not([hidden]) > li)) { padding-block: 0; }
 /* While YouTube is down, a line in amber says so in the place of the YouTube group. */
-.desk #search .status.youtube-down { padding: 12px 10px; color: rgb(255 227 163); font-size: 13px; }
+.desk #search .status.youtube-down { max-width: none; padding: 12px 10px; color: rgb(255 227 163); font-size: 13px; }
 .desk #search li { display: flex; gap: 10px; padding-right: 12px; border-radius: 18px; transition: background 140ms ease; }
 .desk #search .roll > ul > li:first-child { background: rgb(255 255 255 / 10.5%); }
 .desk #search .line {
@@ -274,6 +274,6 @@
 .desk #search .none svg { grid-row: span 2; width: 31px; height: 31px; color: rgb(241 246 255 / 79%); }
 .desk #search .none strong { color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .desk #search .none small { margin-top: 4px; color: rgb(245 248 255 / 80%); font-size: 14.5px; }
-/* As in the prototype, the group titles, the keys, the empty block and the line of YouTube down keep the normal line
-   height of their font. */
-.desk #search :is(.group, .get, .kept, .queue, .status.none, .status.youtube-down) { line-height: normal; }
+/* As in the prototype, the group titles, the keys, the empty block, the line of YouTube down and the Offline badge keep
+   the normal line height of their font. */
+.desk #search :is(.group, .get, .kept, .queue, .status.none, .status.youtube-down, .badge) { line-height: normal; }
