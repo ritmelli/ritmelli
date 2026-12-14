@@ -8,6 +8,8 @@
 #queue .count { font-size: .8125rem; font-weight: 700; color: var(--ivory-2); white-space: nowrap; }
 #queue .count:not(:empty)::before { content: "· "; }
 #queue ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 50vh; overflow-y: auto; }
+/* On the desk the queue scrolls as one box, so its list grows and cuts no focus ring of its rows. */
+.desk #queue ol { max-height: none; overflow-y: visible; }
 #queue li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; border-radius: 8px; }
 #queue li:has(> .save:not([hidden])) { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; }
 #queue li.dragged { position: relative; z-index: 2; background: var(--rosewood-2); }

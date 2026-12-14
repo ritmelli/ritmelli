@@ -2,8 +2,9 @@ import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "pane"]);
 const MODAL = "dialog:modal";
-const COVERS = `${MODAL}, :popover-open`;
-const TAKERS = "dialog:modal, :popover-open";
+/** The notice is a popover on the desk only to show over what is open, and covers nothing, so no key waits for it. */
+const COVERS = `${MODAL}, :popover-open:not(#notice)`;
+const TAKERS = "dialog:modal, :popover-open:not(#notice)";
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",

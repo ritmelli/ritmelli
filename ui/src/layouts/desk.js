@@ -140,13 +140,14 @@ export function mount(root, tools) {
   places.queue.popover = "auto";
   const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
   opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;
-  places.queue.addEventListener("toggle", () => {
-    opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
-  });
   const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
   noticeBox.popover = "manual";
-  new MutationObserver(() => noticeBox.hidden || [false, true].forEach((on) => noticeBox.togglePopover(on)))
-    .observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
+  const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
+  new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
+  places.queue.addEventListener("toggle", () => {
+    opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
+    raise();
+  });
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
