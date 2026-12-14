@@ -87,3 +87,9 @@ file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
 why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+
+[[mutant]]
+file = "tools/check.py"
+function = "main"
+change = "'utf-8' -> *()"
+why = "The caught file holds only ASCII, which writes the same in UTF-8 and in the code page of any PC: json.dumps escapes every other letter, and the fingerprint is hex. .github/workflows/check.yml, which main reads, is ASCII too. The entry also skips the same change on the decode of the output of a step, where it is not equivalent, since decode then takes 'replace' as the encoding: a PR that changes that line takes the entry out."

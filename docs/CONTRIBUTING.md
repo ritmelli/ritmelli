@@ -51,13 +51,15 @@ The Check also runs two steps of more than one line: the ring layout under g++, 
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
 `git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
-file, and the fingerprint (below) of the files as the run started. A tool with no rule names, such as pytest, gives the
-step as the rule; a broken contract gives no file. That folder never goes to GitHub.
-A green run adds a line there too, with the branch, the time and that fingerprint, when the files at its end are still
-the ones it started with. `elevator/caught/<branch>.json` leaves out each catch that a later green run of the same
-files followed: those files failed and then passed, so the failure came from outside them, such as a test past its time
-limit on a loaded machine. A catch stays when the only green runs of its files came before it, as after a merge of
-`main` that changed no file of the PR, or when the files changed before the next green run.
+file, and the fingerprint (below) of the files as the run started, left empty when they changed before the step ended.
+A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That folder
+never goes to GitHub.
+A green run adds a line there too, with the branch, the time and the fingerprint of the files as it started, when the
+files at its end are still the ones it started with. `elevator/caught/<branch>.json` leaves out each catch that a later
+green run of the same files followed: those files failed and then passed, so the failure came from outside them, such
+as a test past its time limit on a loaded machine. A catch stays when the only green runs of its files came before it,
+as after a merge of `main` that changed no file of the PR, or when the files changed while its step ran or before the
+next green run.
 A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, so a branch that goes on in
 another clone loses nothing; after a merge conflict in that file, keep the other clone's side, commit the merge, then
 run the Check again: while a merge is open, `tools/check.py` stops before any step.

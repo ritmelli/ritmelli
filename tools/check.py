@@ -183,17 +183,17 @@ def main(root: Path) -> int:
         if done.returncode:
             failed = True
             output = done.stdout.decode("utf-8", "replace")
-            noted(common, branch, digest, caught(root, step, output))
+            ran_on = digest if fingerprint(worktree(root)) == digest else ""
+            noted(common, branch, ran_on, caught(root, step, output))
     print(LEFT)
     if failed:
         return 1
-    if fingerprint(worktree(root)) == digest:
+    files = worktree(root)
+    if fingerprint(files) == digest:
         noted(common, branch, digest, [])
     path = root / kept(branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        written(path, common, branch, worktree(root)), "utf-8", newline="\n"
-    )
+    path.write_text(written(path, common, branch, files), "utf-8", newline="\n")
     return 0
 
 

@@ -12,7 +12,12 @@ TIMED_OUT = (
     b"test_the_longest_dj_entry_at_0_95_and_its_return_fit_the_splice"
     b" - Failed: Timeout (>2.0s) from pytest-timeout.\n"
 )
-FAILED = b"FAILED tools/h_test.py::test_h - assert\n"
+
+
+def failed(*names: str) -> bytes:
+    return b"".join(
+        f"FAILED tools/{n}_test.py::test_{n} - assert\n".encode() for n in names
+    )
 
 
 @pytest.mark.timeout(5)
@@ -43,26 +48,29 @@ def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     forked(tmp_path, "- run: uv run pytest\n")
-    runs = iter(
-        [
-            ("a\n", 1, TIMED_OUT),
-            ("a\n", 0, b""),
-            ("a\n", 1, FAILED),
-            ("saved while the step ran\n", 0, b""),
-            ("saved while the step ran\n", 0, b""),
-        ]
-    )
+    runs = [
+        ("a\n", "a\n", 1, TIMED_OUT),
+        ("a\n", "a\n", 0, b""),
+        ("a\n", "a\n", 1, failed("h")),
+        ("fixed\n", "broken\n", 1, failed("i")),
+        ("fixed\n", "fixed\n", 0, b""),
+        ("fixed\n", "fixed\n", 1, failed("j", "k")),
+        ("fixed\n", "saved while the step ran\n", 0, b""),
+    ]
+    steps = iter(runs)
 
     def echoed(root: Path, command: list[str]) -> CompletedProcess[bytes]:
-        text, code, output = next(runs)
-        planted(root, {"a.py": text})
+        _, during, code, output = next(steps)
+        planted(root, {"a.py": during})
         return CompletedProcess(command, code, output)
 
     monkeypatch.setattr(check, "echoed", echoed)
-    for _ in range(5):
+    for start, *_ in runs:
+        planted(tmp_path, {"a.py": start})
         check.main(tmp_path)
     held = json.loads((tmp_path / check.kept("feature/x")).read_text("utf-8"))
     rows = [{k: v for k, v in row.items() if k != "time"} for row in held["caught"]]
+    tests = [f"tools/{n}_test.py" for n in "hijk"]
     assert rows == [
-        {"file": "tools/h_test.py", "rule": "uv run pytest", "tool": "pytest"}
+        {"file": f, "rule": "uv run pytest", "tool": "pytest"} for f in tests
     ]

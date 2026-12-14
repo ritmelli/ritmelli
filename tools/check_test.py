@@ -172,7 +172,7 @@ def test_a_green_run_writes_each_catch_of_the_branch_once_and_verify_passes_on_i
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")
     assert (done.value.code, capfd.readouterr().out) == (0, f"{check.LEFT}\n")
-    written = (tmp_path / "elevator/caught/feature-x.json").read_text("utf-8")
+    written = (tmp_path / "elevator/caught/feature-x.json").read_bytes().decode()
     assert written == WRITTEN.replace("DIGEST", json.loads(written)["fingerprint"])
     committed(tmp_path, {})
     assert check.verify(tmp_path, "origin/main", "HEAD", "feature/x") == 0
