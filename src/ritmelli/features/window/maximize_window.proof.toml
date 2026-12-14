@@ -1,0 +1,27 @@
+[[step]]
+role = "pc"
+command = "maximize_window"
+args = {on = true}
+reply = {ok = true}
+state = {"window.maximized" = true}
+
+[[step]]
+role = "pc"
+command = "maximize_window"
+args = {on = true}
+reply = {ok = true}
+state = {"window.maximized" = true}
+
+[[step]]
+role = "pc"
+command = "maximize_window"
+args = {on = false}
+reply = {ok = true}
+state = {"window.maximized" = false}
+
+[[step]]
+role = "pc"
+command = "maximize_window"
+args = {on = false}
+reply = {ok = true}
+state = {"window.maximized" = false}

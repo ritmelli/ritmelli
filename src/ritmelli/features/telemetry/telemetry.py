@@ -1,5 +1,5 @@
 """Turn the usage data and the error reports on or off. The choice holds, and is saved
-with the version of the notice text shown now. Nothing sends them yet.
+with the version of the usage text shown now. Nothing sends them yet.
 See `server.py:2388-2396` of `v0.7.0` and `metricas.py:404-421` of `v0.7.0`."""
 
 from dataclasses import dataclass, replace

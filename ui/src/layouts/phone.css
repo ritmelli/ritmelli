@@ -13,86 +13,23 @@
 @media (max-width: 899.98px) { [data-role="phone"] #search form { max-width: none; } }
 #devices { display: flex; justify-content: flex-end; padding: 12px 16px 0; }
 #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: calc(var(--bar-height) + env(safe-area-inset-bottom)); }
-/* A finger that drags the bar up lifts the stage with it, as in v0.7.0, and the handle on top of the bar says so. The
-   bar rides on the top edge of the stage and fades out in the first third of the way while the header fades in; both
-   go on up or back down with the stage when the finger lets go, and the bar stays over the stage until it lands. */
-#bar { touch-action: none; }
-#bar::before {
-  content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px;
-  border-radius: 2px; background: color-mix(in srgb, var(--ink) 32%, transparent); pointer-events: none;
-}
-#stage[data-lifting] + #bar { z-index: 26; }
-#stage[data-lifting]:not([data-pulling]) + #bar { transition: transform .32s cubic-bezier(.2, .8, .2, 1), opacity .22s ease; }
-#stage[data-lifting]:not([data-pulling]) > header > * { transition: opacity .22s ease; }
-#stage[data-lifting] + #bar, #stage[data-lifting] > header > * { will-change: opacity; }
-/* The top corners of the stage are cut in the steps of the frame of the bar, and the stage stands 16 px above the
-   screen, so they show only while it slides. In the steps, the shadow the stage casts just above its edge; the wall
-   starts under them, and the shadow of the header stays out of their mask. */
 #stage {
   position: fixed; inset: -16px 0 0; z-index: 25; display: flex; flex-direction: column; gap: 22px;
   overflow: hidden auto; overscroll-behavior: none;
-  padding: 0 16px calc(30px + env(safe-area-inset-bottom));
-  --steps:
-    linear-gradient(#6C3208 0 0) 0 6px / 100% 100% no-repeat,
-    linear-gradient(#6C3208 0 0) 3px 3px / calc(100% - 6px) 3px no-repeat,
-    linear-gradient(#6C3208 0 0) 6px 0 / calc(100% - 12px) 3px no-repeat;
-  background:
-    var(--steps),
-    linear-gradient(90deg, rgba(0, 0, 0, .24), rgba(0, 0, 0, .29) 6px calc(100% - 6px), rgba(0, 0, 0, .24)) 0 0 / 100% 6px no-repeat;
-  box-shadow: 0 -10px 26px rgba(0, 0, 0, .55);
+  padding: 0 16px calc(30px + env(safe-area-inset-bottom)); background: var(--rosewood);
   transform: translateY(100%); visibility: hidden;
   transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s;
 }
-#stage::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 6px; z-index: -1; height: calc(max(100%, var(--content-height)) - 6px);
-  will-change: transform;
-  background: var(--house-wall);
-}
 #stage[data-open] { transform: none; visibility: visible; transition-delay: 0s; }
-/* One shadow, as in v0.7.0, where the bar was the top of the stage: the stage casts the shadow and the dark band in its
-   steps while its top is at or above the top of the bar, and the halo of the bar takes both over once it drops below. */
-@media (max-width: 899.98px) {
-  #stage:not([data-halo]) { background: var(--steps); box-shadow: none; }
-  #stage[data-halo] + #bar::after { visibility: hidden; }
-}
-#stage[data-pulling] { visibility: visible; transition: none; }
-#stage[data-top] { touch-action: pan-down; }
 #stage:focus { outline: none; }
 #stage > header {
   position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 44px 1fr 44px;
   margin: 0 -16px; padding: 24px 16px 8px; background: var(--grain, none), var(--rosewood-2);
   box-shadow: inset 0 -2.5px 0 var(--outline), inset 0 -3.5px 0 color-mix(in srgb, var(--ivory) 10%, transparent), 0 4px 0 rgba(20, 8, 2, .42);
-  mask: linear-gradient(#000 0 0) 0 6px / 100% 100% no-repeat, linear-gradient(#000 0 0) 3px 3px / calc(100% - 6px) 3px no-repeat,
-    linear-gradient(#000 0 0) 6px 0 / calc(100% - 12px) 3px no-repeat;
-  mask-clip: no-clip;
 }
-#stage #deck { background: none; }
 #stage .close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 #stage .close svg { width: 1.5rem; height: 1.5rem; }
 #stage .close:is(:active, .down) { border-radius: 7px; background: rgba(255, 240, 220, .16); }
-#stage > header .title { display: flex; align-items: center; justify-content: center; gap: 10px; }
-#stage > header .title::before, #stage > header .title::after {
-  content: ""; flex: 1; max-width: 28px; height: 2px; border-radius: 1px;
-  background: #160C08; box-shadow: 0 1px 0 color-mix(in srgb, var(--ivory) 8%, transparent);
-}
-#stage > header .plate {
-  display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px 0 9px; border-radius: 3px;
-  background: var(--brushed), #D6CFC2;
-  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='33' viewBox='0 0 28 33' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='6' y='0' width='16' height='3'/%3E%3Crect x='6' y='25' width='16' height='3'/%3E%3Crect x='3' y='3' width='6' height='3'/%3E%3Crect x='3' y='22' width='6' height='3'/%3E%3Crect x='19' y='3' width='6' height='3'/%3E%3Crect x='19' y='22' width='6' height='3'/%3E%3Crect x='0' y='6' width='6' height='3'/%3E%3Crect x='0' y='19' width='6' height='3'/%3E%3Crect x='22' y='6' width='6' height='3'/%3E%3Crect x='22' y='19' width='6' height='3'/%3E%3Crect x='0' y='9' width='3' height='10'/%3E%3Crect x='25' y='9' width='3' height='10'/%3E%3C/g%3E%3Cg fill='%23FFECD6' fill-opacity='0.55'%3E%3Crect x='9' y='3' width='10' height='2'/%3E%3Crect x='9' y='5' width='2' height='1'/%3E%3Crect x='17' y='5' width='2' height='1'/%3E%3Crect x='6' y='6' width='5' height='2'/%3E%3Crect x='17' y='6' width='5' height='1'/%3E%3Crect x='17' y='7' width='4' height='1'/%3E%3Crect x='6' y='8' width='2' height='1'/%3E%3Crect x='6' y='19' width='2' height='2'/%3E%3Crect x='3' y='9' width='5' height='2'/%3E%3Crect x='3' y='17' width='5' height='2'/%3E%3Crect x='3' y='11' width='2' height='6'/%3E%3Crect x='6' y='21' width='1' height='1'/%3E%3C/g%3E%3Cg fill='%23FFECD6' fill-opacity='0.28'%3E%3Crect x='21' y='7' width='1' height='1'/%3E%3Crect x='20' y='8' width='2' height='1'/%3E%3Crect x='20' y='19' width='2' height='1'/%3E%3Crect x='20' y='9' width='5' height='2'/%3E%3Crect x='20' y='17' width='5' height='2'/%3E%3Crect x='23' y='11' width='2' height='6'/%3E%3Crect x='8' y='20' width='3' height='1'/%3E%3Crect x='17' y='20' width='5' height='2'/%3E%3Crect x='7' y='21' width='4' height='1'/%3E%3Crect x='9' y='22' width='2' height='1'/%3E%3Crect x='17' y='22' width='2' height='1'/%3E%3Crect x='9' y='23' width='10' height='2'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.2'%3E%3Crect x='19' y='9' width='1' height='1'/%3E%3Crect x='19' y='18' width='1' height='1'/%3E%3Crect x='18' y='10' width='2' height='1'/%3E%3Crect x='18' y='17' width='2' height='1'/%3E%3Crect x='18' y='11' width='5' height='2'/%3E%3Crect x='18' y='15' width='5' height='2'/%3E%3Crect x='21' y='13' width='2' height='2'/%3E%3C/g%3E%3Cg fill='%23000000' fill-opacity='0.24'%3E%3Crect x='10' y='18' width='3' height='1'/%3E%3Crect x='15' y='18' width='4' height='1'/%3E%3Crect x='9' y='19' width='4' height='1'/%3E%3Crect x='15' y='19' width='5' height='1'/%3E%3Crect x='11' y='20' width='2' height='1'/%3E%3Crect x='15' y='20' width='2' height='1'/%3E%3Crect x='11' y='21' width='6' height='2'/%3E%3C/g%3E%3Cg fill='%23140802' fill-opacity='0.5'%3E%3Crect x='0' y='22' width='3' height='3'/%3E%3Crect x='25' y='22' width='3' height='3'/%3E%3Crect x='0' y='25' width='6' height='2'/%3E%3Crect x='22' y='25' width='6' height='2'/%3E%3Crect x='3' y='27' width='3' height='1'/%3E%3Crect x='22' y='27' width='3' height='1'/%3E%3Crect x='3' y='28' width='22' height='2'/%3E%3Crect x='6' y='30' width='16' height='3'/%3E%3C/g%3E%3C/svg%3E") 13 13 18 13 / 13px 13px 18px 13px / 3px 3px 8px 3px;
-}
-#stage > header .lamp {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #6E4219, #2E1808 75%);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .55), 0 0 0 1.5px var(--ink), 0 1px 0 rgba(255, 255, 255, .45);
-}
-#stage:has(> #deck[data-status="playing"]) > header .lamp {
-  background: radial-gradient(circle at 38% 35%, #FFF4D6, var(--amber-light) 38%, var(--amber) 75%, #A85810);
-  box-shadow: 0 0 0 1.5px var(--ink), 0 0 6px 1px color-mix(in srgb, var(--amber) 60%, transparent);
-}
-#stage > header .brand {
-  margin-right: -.18em; font-size: .6875rem; font-weight: 850; letter-spacing: .18em; line-height: 1;
-  color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
-}
 #stage > header .mute {
   grid-column: 3; display: grid; place-items: center; width: 44px; height: 44px;
   border: 0; border-radius: 50%; background: none;
@@ -107,12 +44,8 @@
 #stage #mix .mic-volume { display: none; }
 /* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. */
 #stage :is(#mix, #effects) { width: 100%; max-width: 358px; margin-inline: auto; }
-/* As in v0.7.0, the receiver stands over the effects, and the effects hold the RCA loop of ui/src/pixel/sheets/cables.js
-   over their own box: the receiver stands over the plugs where they go into it, and the wires run over the shadow of
-   the effects to their top edge. */
-#stage #mix { z-index: 2; }
 #stage #effects {
-  position: relative; z-index: 1; scroll-margin-top: 84px;
+  scroll-margin-top: 84px;
   padding: 18px; border-radius: 12px;
   background: radial-gradient(120% 50% at 12% 0%, rgba(255, 214, 160, .13), transparent 64%), linear-gradient(180deg, #3B322B, #2F2722 55%, #241D19);
   box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .1), inset 0 -3px 4px rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .45);
@@ -120,4 +53,4 @@
 body:has(#stage[data-open]) { overflow: hidden; }
 [data-role="phone"]:not(:has(#stage[data-open])) #notice { bottom: calc(var(--bar-height) + 14px + env(safe-area-inset-bottom)); }
 :root:has(#stage[data-open]) { overscroll-behavior-y: none; }
-@media (prefers-reduced-motion: reduce) { #stage { transition: none; } #stage[data-lifting]:not([data-pulling]) + #bar { transition: opacity .22s ease; } }
+@media (prefers-reduced-motion: reduce) { #stage { transition: none; } }
