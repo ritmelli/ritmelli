@@ -6,3 +6,9 @@
 }
 #mute > button svg { width: 19px; height: 19px; }
 #mute > button[aria-pressed="true"] { --tint: var(--ruby-fill); --edge: var(--ruby-edge); color: #FFF0F3; }
+/* Below 1000 px wide it sits at the right of the compact tabs, with its text and its drawing a little larger, as the
+   prototype draws it there. */
+@media (max-width: 999.98px) {
+  #mute > button { gap: 7px; font-size: 16.5px; }
+  #mute > button svg { width: 19.5px; height: 19.5px; stroke-width: 1.75; }
+}
