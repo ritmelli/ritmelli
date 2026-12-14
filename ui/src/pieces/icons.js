@@ -26,7 +26,6 @@ const DRAWINGS = {
   headphones: '<path d="M4 14a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/>',
   search: '<circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.5-3.5"/>',
   download: '<path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/>',
-  check: '<path d="M5 12.5 9.5 17 19 7"/>',
 };
 
 /**
