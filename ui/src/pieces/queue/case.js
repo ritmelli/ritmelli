@@ -35,7 +35,6 @@ export function encase(root, { t }) {
     box.classList.toggle("open", on);
     lid.setAttribute("aria-expanded", String(on));
     lid.title = t(on ? "queue.close_list" : "queue.open_list");
-    lid.setAttribute("aria-label", lid.title);
     list.inert = !on;
   };
   const place = () => {
@@ -50,7 +49,6 @@ export function encase(root, { t }) {
   root.setAttribute("data-cased", "");
   clear.textContent = t("queue.clear_short");
   clear.title = t("queue.clear");
-  clear.setAttribute("aria-label", clear.title);
   place();
   show(false);
   list.querySelectorAll("img").forEach(whole);
