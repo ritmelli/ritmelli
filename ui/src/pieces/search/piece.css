@@ -269,3 +269,5 @@
 .desk #search .none svg { grid-row: span 2; width: 31px; height: 31px; color: rgb(241 246 255 / 79%); }
 .desk #search .none strong { color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .desk #search .none small { margin-top: 4px; color: rgb(245 248 255 / 80%); font-size: 14.5px; }
+/* As in the prototype, the group titles, the keys and the empty block keep the normal line height of their font. */
+.desk #search :is(.group, .get, .kept, .queue, .status.none) { line-height: normal; }
