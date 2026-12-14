@@ -3,7 +3,7 @@ from collections.abc import Callable
 import pytest
 
 from ritmelli.audio import run
-from ritmelli.audio.core.meters import Laps, Meter
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.core.mixer_test import Parts
 from ritmelli.audio.effects import MuteVoice, Plan, SetVoiceMonitor, SetVoiceMonitorGain
 from ritmelli.audio.feeder import Feed
@@ -16,7 +16,6 @@ from ritmelli.kernel import Event
 class Wired:
     def __init__(self) -> None:
         self.parts = Parts()
-        self.laps = Laps(1)
 
     def send(self, command: AudioCommand) -> None:
         self.parts.inbox.append(command)

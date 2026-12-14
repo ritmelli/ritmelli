@@ -26,7 +26,7 @@ def read_old(path: Path, what: str, notes: list[str], /) -> dict[str, Json]:
         case _:
             why = "it is not a JSON object"
     notes.append(
-        f"library/{path.name} does not open ({why}): none of its {what}"
+        f"{LIBRARY}/{path.name} does not open ({why}): none of its {what}"
         " come in this run, and it is kept as it is"
     )
     return {}
@@ -47,7 +47,7 @@ def read_new[T](
         said = message("ritmelli.kernel", found.key, **found.params)
         data = disk.Unreadable(said.text)
     blocked = (
-        f"library/{path.name} does not open ({data.reason}): none of its {what}"
+        f"{LIBRARY}/{path.name} does not open ({data.reason}): none of its {what}"
         " come in this run, it is kept as it is, and none is saved"
     )
     notes.append(blocked)

@@ -163,19 +163,6 @@ def _endpoint(enumerator: Any, name: str) -> Any:
     return named[0].Activate(control._iid_, ALL_CONTEXTS, None).QueryInterface(control)
 
 
-def volume(name: str) -> float | None:
-    enter_com()
-    found = _endpoint(_enumerator(), name)
-    return None if found is None else found.GetMasterVolumeLevelScalar()
-
-
-def set_volume(name: str, level: float) -> None:
-    enter_com()
-    found = _endpoint(_enumerator(), name)
-    if found is not None:
-        found.SetMasterVolumeLevelScalar(level, None)
-
-
 def start_volume(
     active_mic: Callable[[], str | None], post: Emit
 ) -> Callable[[], None]:

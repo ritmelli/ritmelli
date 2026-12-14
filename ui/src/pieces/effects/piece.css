@@ -1,197 +1,61 @@
-#effects, #effects .half { display: grid; gap: 12px; align-content: start; }
-#effects .group { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 6px; }
-#effects h3 {
-  grid-column: 1 / -1; font-size: .6875rem; font-weight: 600; letter-spacing: .08em; line-height: 1.2;
-  text-transform: uppercase; color: var(--ivory-2);
-}
-/* On the desk below 1400 px wide, or on a screen less than 20/19 as wide as high, without the mini-pedal sheet the
-   headings sit on the ambient (ui/src/pieces/ambient/), in the cream that v0.7.0 gave the small texts on its wall.
-   With mini-pedals.js, each half of the board becomes the felt panel of v0.7.0, with cream tape on every group heading
-   and 80 x 168 px mini pedals. */
-#effects :is(.knob, .led, .foot, .type, .tag) { display: none; }
-@media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
-  .desk #effects:not([data-mini]) h3 { color: var(--cream); }
-  .desk #effects[data-mini] {
-    --mold-tape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='24' viewBox='0 0 22 24' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='3' y='0' width='16' height='2'/%3E%3Crect x='3' y='20' width='16' height='2'/%3E%3Crect x='1' y='2' width='4' height='2'/%3E%3Crect x='1' y='18' width='4' height='2'/%3E%3Crect x='17' y='2' width='4' height='2'/%3E%3Crect x='17' y='18' width='4' height='2'/%3E%3Crect x='2' y='4' width='2' height='2'/%3E%3Crect x='2' y='16' width='2' height='2'/%3E%3Crect x='18' y='4' width='2' height='2'/%3E%3Crect x='18' y='16' width='2' height='2'/%3E%3Crect x='0' y='6' width='4' height='2'/%3E%3Crect x='0' y='14' width='4' height='2'/%3E%3Crect x='18' y='6' width='4' height='2'/%3E%3Crect x='18' y='14' width='4' height='2'/%3E%3Crect x='0' y='8' width='2' height='6'/%3E%3Crect x='20' y='8' width='2' height='6'/%3E%3C/g%3E%3Cg fill='%23FFFAEE' fill-opacity='0.45'%3E%3Crect x='5' y='2' width='12' height='2'/%3E%3Crect x='4' y='4' width='3' height='1'/%3E%3Crect x='15' y='4' width='3' height='1'/%3E%3Crect x='5' y='5' width='2' height='1'/%3E%3Crect x='15' y='5' width='2' height='1'/%3E%3C/g%3E%3Cg fill='%230C0603' fill-opacity='0.45'%3E%3Crect x='1' y='4' width='1' height='2'/%3E%3Crect x='20' y='4' width='1' height='2'/%3E%3Crect x='0' y='16' width='2' height='2'/%3E%3Crect x='20' y='16' width='2' height='2'/%3E%3Crect x='1' y='20' width='2' height='2'/%3E%3Crect x='19' y='20' width='2' height='2'/%3E%3Crect x='3' y='22' width='16' height='2'/%3E%3C/g%3E%3Cg fill='%23FFFAEE' fill-opacity='0.3'%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='4' y='17' width='1' height='1'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3Crect x='4' y='14' width='2' height='3'/%3E%3Crect x='2' y='8' width='4' height='2'/%3E%3Crect x='2' y='12' width='4' height='2'/%3E%3Crect x='2' y='10' width='2' height='2'/%3E%3C/g%3E%3Cg fill='%232A1812' fill-opacity='0.1'%3E%3Crect x='17' y='5' width='1' height='1'/%3E%3Crect x='17' y='16' width='1' height='1'/%3E%3Crect x='16' y='6' width='2' height='2'/%3E%3Crect x='16' y='14' width='2' height='2'/%3E%3Crect x='16' y='8' width='4' height='2'/%3E%3Crect x='16' y='12' width='4' height='2'/%3E%3Crect x='18' y='10' width='2' height='2'/%3E%3C/g%3E%3Cg fill='%232A1812' fill-opacity='0.14'%3E%3Crect x='6' y='16' width='1' height='1'/%3E%3Crect x='15' y='16' width='2' height='1'/%3E%3Crect x='5' y='17' width='2' height='1'/%3E%3Crect x='15' y='17' width='3' height='1'/%3E%3Crect x='5' y='18' width='12' height='2'/%3E%3C/g%3E%3C/svg%3E") 10 10 12 10 / 10px 10px 12px 10px / 2px 2px 4px 2px stretch;
-    --mold-pedal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 57' width='48' height='57' shape-rendering='crispEdges'%3E%3Cg fill='%230C0603' fill-opacity='.68'%3E%3Crect x='3' y='46' width='3' height='5'/%3E%3Crect x='6' y='49' width='3' height='5'/%3E%3Crect x='9' y='52' width='30' height='5'/%3E%3Crect x='39' y='49' width='3' height='5'/%3E%3Crect x='42' y='46' width='3' height='5'/%3E%3C/g%3E%3Cg fill='%231A0B04'%3E%3Crect x='9' y='0' width='30' height='3'/%3E%3Crect x='3' y='3' width='6' height='3'/%3E%3Crect x='39' y='3' width='6' height='3'/%3E%3Crect x='0' y='6' width='6' height='3'/%3E%3Crect x='42' y='6' width='6' height='3'/%3E%3Crect x='0' y='9' width='3' height='34'/%3E%3Crect x='45' y='9' width='3' height='34'/%3E%3Crect x='0' y='43' width='6' height='3'/%3E%3Crect x='42' y='43' width='6' height='3'/%3E%3Crect x='3' y='46' width='6' height='3'/%3E%3Crect x='39' y='46' width='6' height='3'/%3E%3Crect x='9' y='49' width='30' height='3'/%3E%3C/g%3E%3Cg fill='%23FFECD6'%3E%3Crect x='9' y='3' width='30' height='1' fill-opacity='.5'/%3E%3Crect x='6' y='6' width='3' height='1' fill-opacity='.5'/%3E%3Crect x='39' y='6' width='3' height='1' fill-opacity='.5'/%3E%3Crect x='9' y='4' width='1' height='2' fill-opacity='.45'/%3E%3Crect x='3' y='9' width='1' height='24' fill-opacity='.45'/%3E%3Crect x='38' y='4' width='1' height='2' fill-opacity='.18'/%3E%3Crect x='41' y='7' width='1' height='2' fill-opacity='.18'/%3E%3Crect x='44' y='9' width='1' height='24' fill-opacity='.16'/%3E%3C/g%3E%3Cg fill='%231A0B04'%3E%3Crect x='43' y='9' width='1' height='23' fill-opacity='.14'/%3E%3Crect x='3' y='32' width='3' height='1' fill-opacity='.16'/%3E%3Crect x='6' y='35' width='3' height='1' fill-opacity='.16'/%3E%3Crect x='9' y='38' width='30' height='1' fill-opacity='.16'/%3E%3Crect x='39' y='35' width='3' height='1' fill-opacity='.16'/%3E%3Crect x='42' y='32' width='3' height='1' fill-opacity='.16'/%3E%3C/g%3E%3Cg fill='%23FFF0DE' fill-opacity='.58'%3E%3Crect x='3' y='33' width='3' height='1'/%3E%3Crect x='6' y='36' width='3' height='1'/%3E%3Crect x='9' y='39' width='30' height='1'/%3E%3Crect x='39' y='36' width='3' height='1'/%3E%3Crect x='42' y='33' width='3' height='1'/%3E%3C/g%3E%3Cg fill='%231A0B04' fill-opacity='.48'%3E%3Crect x='3' y='34' width='3' height='1'/%3E%3Crect x='6' y='37' width='3' height='1'/%3E%3Crect x='9' y='40' width='30' height='1'/%3E%3Crect x='39' y='37' width='3' height='1'/%3E%3Crect x='42' y='34' width='3' height='1'/%3E%3C/g%3E%3Crect x='3' y='35' width='3' height='5' fill='%23200F07' fill-opacity='.52'/%3E%3Crect x='3' y='35' width='1' height='5' fill='%23FFECD6' fill-opacity='.22'/%3E%3Crect x='3' y='40' width='3' height='1' fill='%23120803' fill-opacity='.62'/%3E%3Crect x='42' y='35' width='3' height='5' fill='%23180B04' fill-opacity='.62'/%3E%3Crect x='42' y='40' width='3' height='1' fill='%23120803' fill-opacity='.7'/%3E%3Crect x='6' y='38' width='3' height='3' fill='%2326140A' fill-opacity='.44'/%3E%3Crect x='6' y='41' width='3' height='2' fill='%23120803' fill-opacity='.15'/%3E%3Crect x='6' y='43' width='3' height='1' fill='%23120803' fill-opacity='.32'/%3E%3Crect x='39' y='38' width='3' height='3' fill='%231E0E06' fill-opacity='.52'/%3E%3Crect x='39' y='41' width='3' height='2' fill='%23120803' fill-opacity='.27'/%3E%3Crect x='39' y='43' width='3' height='1' fill='%23120803' fill-opacity='.42'/%3E%3Crect x='9' y='41' width='1' height='5' fill='%23FFECD6' fill-opacity='.1'/%3E%3Crect x='36' y='41' width='3' height='6' fill='%23120803' fill-opacity='.1'/%3E%3Crect x='3' y='41' width='3' height='2' fill='%23120803' fill-opacity='.42'/%3E%3Crect x='42' y='41' width='3' height='2' fill='%23120803' fill-opacity='.5'/%3E%3Crect x='6' y='44' width='3' height='2' fill='%23120803' fill-opacity='.42'/%3E%3Crect x='39' y='44' width='3' height='2' fill='%23120803' fill-opacity='.5'/%3E%3C/svg%3E") 18 18 27 18 / 18px 18px 27px 18px / 3px 3px 8px 3px stretch;
-    --mold-dark-tag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cg fill='%231A0B04'%3E%3Crect x='2' y='0' width='8' height='2'/%3E%3Crect x='2' y='10' width='8' height='2'/%3E%3Crect x='0' y='2' width='4' height='2'/%3E%3Crect x='0' y='8' width='4' height='2'/%3E%3Crect x='8' y='2' width='4' height='2'/%3E%3Crect x='8' y='8' width='4' height='2'/%3E%3Crect x='0' y='4' width='2' height='4'/%3E%3Crect x='10' y='4' width='2' height='4'/%3E%3C/g%3E%3Cg fill='%23FFECD6' fill-opacity='0.3'%3E%3Crect x='4' y='2' width='4' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='7' y='3' width='1' height='2'/%3E%3Crect x='2' y='4' width='3' height='1'/%3E%3Crect x='2' y='7' width='3' height='1'/%3E%3Crect x='2' y='5' width='1' height='2'/%3E%3C/g%3E%3C/svg%3E") 5 / 5px / 2px stretch;
-  }
-  .desk #effects[data-mini] .half {
-    gap: 16px; padding: 14px 8px 18px; border-radius: 12px;
-    background:
-      radial-gradient(120% 50% at 12% 0%, rgba(255, 214, 160, .13), rgba(255, 214, 160, 0) 64%),
-      linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .26) 100%),
-      image-set(url(felt-fuzz.webp) 3x), image-set(url(felt-stain.webp) 1x),
-      linear-gradient(180deg, #3B322B 0%, #2F2722 55%, #241D19 100%);
-    background-size: auto, auto, 180px 180px, 520px 520px, auto;
-    box-shadow:
-      inset 0 0 0 2px rgba(255, 236, 214, .1), inset 0 2px 2px rgba(255, 248, 235, .1),
-      inset 2px 0 2px rgba(255, 248, 235, .05), inset -2px 0 3px rgba(0, 0, 0, .35),
-      inset 0 -3px 4px rgba(0, 0, 0, .45), 0 0 0 2.5px var(--outline), 0 5px 0 2.5px rgba(20, 8, 2, .5);
-  }
-  .desk #effects[data-mini] .group { container-type: inline-size; grid-template-columns: repeat(auto-fill, 80px); justify-content: center; gap: 24px 12px; padding: 2px 0 17px; }
-  .desk #effects[data-mini] h3 {
-    justify-self: start; margin-bottom: -10px; padding: 2px 9px 2px 11px;
-    font: 400 18.667px/.85714 "Jersey 10", "Archivo", sans-serif;
-    letter-spacing: .05357em; color: var(--ink);
-    background: #E2D3B3; border-image: var(--mold-tape);
-  }
-  .desk #effects[data-mini] button[data-mini] {
-    position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "knob" "led" "name" "foot" "type";
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    justify-items: center;
-    height: 168px; margin-bottom: -8px; padding: 20px 6px 15px; border: 0; border-radius: 6px;
-    box-shadow:
-      inset 0 -3px 0 0 color-mix(in srgb, var(--color) 48%, #1E0E06),
-      inset 0 -8px 0 0 color-mix(in srgb, var(--color) 66%, #382012);
-    border-image: var(--mold-pedal);
-  }
-  .desk #effects[data-mini] button[data-mini]::before {
-    position: absolute; inset: 3.5px 3.5px 8.5px; width: auto; height: auto; border-radius: 0;
-    --dash: color-mix(in srgb, var(--ink) 48%, transparent);
-    background: linear-gradient(90deg, var(--dash) 0 3.5px, transparent 3.5px calc(100% - 3.5px), var(--dash) calc(100% - 3.5px) 100%) no-repeat 0 47px / 100% 1.5px;
-  }
-  .desk #effects[data-mini] button[data-mini][aria-pressed="true"]::before { box-shadow: none; }
-  .desk #effects[data-mini] button[data-mini][data-asked]:not(:focus-visible) {
-    outline: 2px dashed var(--amber-light); outline-offset: 2px;
-  }
-  .desk #effects[data-mini] button[data-mini][data-finish="hammered"] {
-    background-image: image-set(url(hammered.webp) 3x); background-size: 48px 48px;
-  }
-  .desk #effects[data-mini] .knob {
-    grid-area: knob; z-index: 1; display: block;
-    width: 34px; height: 38px; margin-bottom: -4px;
-  }
-  .desk #effects[data-mini] .knob > svg { margin: -6px -8px 2px -7px; }
-  .desk #effects[data-mini] .knob .scale { fill: var(--ink); opacity: .9; }
-  .desk #effects[data-mini] .led {
-    grid-area: led; position: relative; z-index: 1; display: block; width: 8px; height: 8px;
-  }
-  .desk #effects[data-mini] .led > svg { position: absolute; left: -7px; top: -7px; }
-  .desk #effects[data-mini] .led .led-on,
-  .desk #effects[data-mini] [aria-pressed="true"] .led .led-off { display: none; }
-  .desk #effects[data-mini] [aria-pressed="true"] .led .led-on { display: inline; }
-  .desk #effects[data-mini] .name {
-    grid-area: name; align-self: center; max-width: 100%;
-    margin: -1px 0 -3px; padding-left: .05357em;
-    font: 400 18.667px/.85714 "Jersey 10", "Archivo", sans-serif;
-    letter-spacing: .05357em; text-wrap: balance; overflow-wrap: normal;
-    text-shadow: .05357em 0 0 var(--ink), 0 .05357em 0 rgba(0, 0, 0, .2);
-  }
-  .desk #effects[data-mini] button[data-font="wide"] .name,
-  .desk #effects[data-mini] button[data-font="narrow"] .name { text-transform: uppercase; }
-  .desk #effects[data-mini] .name.small { font-size: 12.444px; line-height: 10px; }
-  .desk #effects[data-mini] .name.in-margin { margin-inline: -3px; max-width: calc(100% + 6px); }
-  .desk #effects[data-mini] .name::after {
-    content: ""; position: absolute; top: -6px; left: calc(50% - 7px); width: 14px; height: 6px;
-    pointer-events: none;
-    background: linear-gradient(90deg, #2E2724 0 3px, #5A4E45 3px 5px, #1E1916 5px 9px, #5A4E45 9px 11px, #2E2724 11px);
-    box-shadow: 0 0 0 1.5px var(--outline), inset 0 1.5px 0 rgba(255, 236, 214, .25);
-  }
-  .desk #effects[data-mini] .foot {
-    grid-area: foot; z-index: 1; display: block;
-    width: 36px; height: 36px;
-  }
-  .desk #effects[data-mini] .foot > svg { width: 100%; height: 100%; }
-  .desk #effects[data-mini] .foot .cap-down,
-  .desk #effects[data-mini] .down .foot .cap { display: none; }
-  .desk #effects[data-mini] .down .foot .cap-down { display: inline; }
-  .desk #effects[data-mini] .type {
-    grid-area: type; z-index: 1; display: block;
-    padding: 0 6px 1.5px; white-space: nowrap;
-    font: 400 8px/1 "Silkscreen", "Archivo", sans-serif;
-    color: var(--color); background: var(--ink); border-image: var(--mold-dark-tag);
-  }
-  .desk #effects[data-mini] .tag {
-    position: absolute; z-index: 3; top: 3px; left: 50%; transform: translateX(-50%); display: block;
-    padding: .5px 5px 2px; white-space: nowrap;
-    font: 400 8px/1.25 "Silkscreen", "Archivo", sans-serif;
-    color: var(--rosewood); background: #EFE4CF; border-image: var(--mold-tag);
-  }
-  .desk #effects[data-mini] button[data-mini] .delay {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  .desk #effects[data-mini] .pedal > button[data-mini] { flex: 0 0 80px; margin-bottom: 6px; }
-  @container (max-width: 171.98px) {
-    .desk #effects[data-mini] h3 { padding: 2px 5px 2px 6px; font-size: 12.444px; line-height: 10px; }
-  }
-}
+/* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel or the phone,
+   each group is a column of names, the lit one with its latency; with the room of the compact window, 20 px in from
+   its sides as the pane of the prototype, a group is three columns, its title on its left and Blown speaker by its
+   short name, and the latency ends the line of what the lit effect does. The desk shows Natural without its icon, as
+   the prototype does; the voice changer pedal keeps its own row under them. */
+#effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); }
+#effects .head { display: flex; justify-content: space-between; }
+#effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
+#effects h3 { margin: 9px 0 4px 3px; font-size: 14px; font-weight: 500; line-height: 17px; color: color-mix(in srgb, var(--text) 81%, transparent); }
+#effects .groups > h3:first-child { margin-top: 0; }
+#effects .group { display: grid; }
 #effects button {
-  --color: var(--rosewood-2); --ink: var(--ivory);
-  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px;
-  border: 1px solid var(--aluminium-dark); border-radius: 4px; background: var(--color); color: var(--ink);
-  font-size: .75rem; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere;
+  display: flex; align-items: center; gap: 11px; min-height: 30px; padding: 0 12px 0 10px;
+  border: 1px solid transparent; border-radius: 999px; background: none; font-size: 14.5px;
 }
-#effects button::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vinyl); }
-#effects [aria-pressed="true"] { border-color: var(--amber); }
-#effects [aria-pressed="true"]::before { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
-#effects [data-asked] { border-style: dashed; border-color: var(--amber-light); }
-#effects .pedal { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+#effects button > svg { width: 18px; height: 18px; }
+#effects .natural {
+  gap: 7px; min-height: 32px; padding: 0 10px 0 12px; font-size: 14px;
+  border-color: rgb(255 255 255 / 15%); background-color: rgb(255 255 255 / 5%);
+}
+.desk #effects .natural > svg { display: none; }
+#effects kbd {
+  display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; font-size: 11.5px;
+  background: rgb(255 255 255 / 12%);
+}
+@media (hover: hover) { #effects button:hover { background-color: rgb(255 255 255 / 8%); } }
+#effects [aria-pressed="true"] {
+  font-weight: 500; border-color: rgb(255 255 255 / 24%); box-shadow: inset 0 1px rgb(255 255 255 / 9%);
+  background-image: linear-gradient(165deg, rgb(255 255 255 / 20%), rgb(255 255 255 / 10%));
+}
+#effects [data-asked] { border-style: dashed; border-color: rgb(255 255 255 / 45%); }
+#effects :is(.short, .about small), #effects button:not([aria-pressed="true"]) > .ms { display: none; }
+#effects .ms { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; font-weight: 400; }
+#effects .ms > svg { width: 15px; height: 15px; }
+#effects .about { margin-inline: 3px; min-height: 35px; font-size: 13px; line-height: 1.32; color: color-mix(in srgb, var(--text) 84%, transparent); }
+#effects .about strong { font-weight: 500; color: var(--text); }
+#effects .about strong::after { content: " · "; font-weight: 400; }
+@container (min-width: 520px) {
+  #effects :is(.head, .groups, .about, .pedal) { margin-inline: 20px; }
+  #effects .groups { display: grid; grid-template-columns: 112px 1fr; row-gap: 3px; }
+  #effects .groups > h3 { display: flex; align-items: center; height: 33px; margin: 0; font-weight: 400; }
+  #effects .group { grid-template-columns: 1.12fr .93fr .95fr; row-gap: 3px; }
+  #effects .group > button { justify-self: start; min-height: 33px; gap: 8px; padding-inline: 11px; font-size: 15.5px; }
+  #effects .group > button > svg { width: 19px; height: 19px; }
+  #effects .group .ms, #effects .group :has(> .short) > .name, #effects .about strong { display: none; }
+  #effects .group .short { display: block; }
+  #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 0; font-size: 13.5px; }
+  #effects .about small { display: block; white-space: nowrap; font-size: 13px; }
+}
+#effects .pedal { display: flex; flex-wrap: wrap; gap: 6px; }
 #effects .pedal > * { flex: 1 1 100%; }
-#effects .pedal > [data-voice] { flex-basis: 3rem; }
+#effects .pedal > [data-voice] { flex-basis: 3rem; justify-content: center; }
 #effects .display {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; min-height: 2rem;
-  padding: 4px; border: 1px solid var(--aluminium-dark); border-radius: 4px; background: var(--vinyl);
-  color: var(--amber); font: 1.125rem/1 "VT323", monospace; text-align: center;
+  padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 6%); font-size: 13px; letter-spacing: .04em;
 }
 #effects .display[data-step="ready"]::after { content: "\2713"; }
 #effects .blocks { display: flex; gap: 2px; }
 #effects .blocks i { width: 6px; height: 10px; border: 1px solid; }
 #effects .blocks [data-on] { background: currentColor; }
-#effects [data-voice]::before { display: none; }
 #voice-step { top: 0; left: 0; }
-#effects .delay {
-  padding: 1px 5px 2px; font: 400 8px/1.25 "Silkscreen", "Archivo", sans-serif;
-  color: var(--rosewood); background: #EFE4CF; border-image: var(--mold-tag);
-}
-
-/* The stompboxes of ui/src/pixel/sheets/stompboxes.js on the desk. Each canvas covers its button, and the button turns
-   transparent under it, but for a name the sheet did not write: a button with no data-drawn shows its name over the
-   canvases, 95 px from its top, the row of the name of the pedal and within the band of the names of the others.
-   A button is at least as many rows of 2 px high as the --rows the sheet sets, plus the border,
-   and a row of the grid takes the height of its tallest button. A column is at least 92 px wide: inside its border,
-   44 cells of body, as the stompbox of 88 px of v0.7.0, and one cell of shadow. The heading of a group is hidden, as on
-   the desk of v0.7.0, and screen readers still read it.
-   The stompboxes show only from 1400 px wide on a screen at least 20/19 as wide as high, as v0.7.0 showed them only
-   on its desk with two decks. Elsewhere the canvas is hidden,
-   and each button keeps the color and the ink of its look, as on the phone. The button clips its canvas: a canvas still
-   at the size of a wider button, until it is painted again, would make the side panel scroll and keep it scrolled.
-   The voice changer pedal has the box of v0.7.0, 148 x 240 px, with a column of shadow and the border: 152 x 242 px,
-   between the stompboxes of the second row of its group, top to top and 18 px taller, as there. Its button holds the
-   canvas of its art. Once the art lays that canvas, the button fills the box, and its display and its two voices sit
-   over it where v0.7.0 drew them, transparent once drawn, but for the text of one with no data-drawn, which the sheet
-   did not write; until then they stay in the flow of the box under the button, as outside this media. */
-@media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
-  #effects .group:has(> button > canvas) {
-    position: relative; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  }
-  #effects .group:has(> button > canvas):has(> .pedal) { grid-template-columns: 92px 152px 92px; align-items: start; }
-  #effects .group:has(> button > canvas):has(> .pedal) > button { justify-self: center; width: 92px; }
-  #effects .group:has(> button > canvas) > .pedal { grid-column: auto; position: relative; min-height: 242px; }
-  #effects .group:has(> button > canvas) > .pedal:has(> button > canvas) > .display {
-    position: absolute; left: 15px; top: 117px; width: 120px; height: 32px; min-height: 0; pointer-events: none;
-  }
-  #effects .group:has(> button > canvas) > .pedal:has(> button > canvas) > [data-voice] {
-    position: absolute; left: 13px; top: 153px; width: 50px; height: 34px;
-  }
-  #effects .group:has(> button > canvas) > .pedal:has(> button > canvas) > [data-voice] ~ [data-voice] { left: 87px; }
-  #effects .pedal:has(> button > canvas[data-drawn]) > :is(.display, [data-voice]) {
-    border-color: transparent; background: none;
-  }
-  #effects .pedal:has(> button > canvas[data-drawn]) > :is(.display, [data-voice])[data-drawn] { color: transparent; }
-  #effects .group:has(> button > canvas) h3 {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  #effects button:has(> canvas) { position: relative; overflow: hidden; min-height: calc(var(--rows) * 2px + 2px); }
-  #effects button:has(> canvas[data-drawn]) { background: none; }
-  #effects button[data-drawn]:has(> canvas[data-drawn]) { color: transparent; }
-  #effects button:has(> canvas[data-drawn]):not([data-drawn]) { padding-top: 82px; }
-  #effects button:has(> canvas[data-drawn]):not([data-drawn]) > canvas { z-index: -1; }
-  #effects button:has(> canvas[data-drawn]):not([data-asked]) { border-color: transparent; }
-  #effects button:has(> canvas[data-drawn])::before,
-  #effects button:has(> canvas[data-drawn]) > :not(canvas, .name) { opacity: 0; }
-}
-@media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
-  #effects button > canvas { display: none; }
-}

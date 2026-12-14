@@ -89,7 +89,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = String(Boolean(voice?.muted));
     if (mute.getAttribute("aria-pressed") !== pressed) mute.innerHTML = icon(voice?.muted ? "mic-off" : "mic");
     mute.setAttribute("aria-pressed", pressed);
-    mute.title = t(voice?.muted ? "bar.muted_tap" : "bar.mute");
+    mute.title = voice?.muted ? t("bar.muted_tap") : "";
     const on = voice?.effect ?? "none";
     effectName.textContent = t(`effect.${on}.name`).replaceAll("\u00AD", "");
     effect.setAttribute("aria-label", t("bar.effect_on", { name: effectName.textContent }));

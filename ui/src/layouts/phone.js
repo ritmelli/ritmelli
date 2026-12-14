@@ -4,6 +4,7 @@ import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
 import { mount as miniHeader } from "../pieces/mini_header/piece.js";
 import { mount as mix } from "../pieces/mix/piece.js";
+import { mount as nextLine } from "../pieces/next_line/piece.js";
 import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
@@ -16,7 +17,9 @@ import { mount as shelf } from "../pieces/shelf/piece.js";
 /** @import { Tools } from "../main.js" */
 
 /** @type {Record<string, string[]>} */
-const PANES = { player: ["player", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"] };
+const PANES = {
+  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+};
 const PLACES = [...Object.values(PANES).flat(), "bar", "offline"];
 
 const sheet = Object.assign(document.createElement("link"), {
@@ -34,7 +37,8 @@ await new Promise((done) => {
  * header on top of a pane, Esc and the back button of Android bring the player back too. The panes share one entry of
  * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
  * pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens Effects before the
- * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage.
+ * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of
+ * the player opens Queue, which shows what it tells.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -71,6 +75,7 @@ export function mount(root, tools) {
   devices(places.devices, tools);
   effects(places.effects, tools);
   mix(places.mix, tools);
+  nextLine(places.next_line, tools);
   offline(places.offline, tools);
   player(places.player, tools);
   queue(places.queue, tools);
@@ -104,6 +109,7 @@ export function mount(root, tools) {
     (name === "player" ? left : panes[name]).focus({ preventScroll: true });
   }
   /** @type {HTMLElement} */ (places.bar.querySelector(".open")).addEventListener("click", () => show("player"));
+  places.next_line.addEventListener("click", () => show("queue"));
   places.mix.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
   }, true);
