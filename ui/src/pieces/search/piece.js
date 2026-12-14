@@ -161,10 +161,10 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * Whether open results hold an entry of history, so a back closes them before their pane: under 900 px, in the Shelf
-   * pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
+   * Whether open results hold an entry of history, so a back closes them before their pane: on a narrow screen, in the
+   * Shelf pane of the phone, where they lie over the shelf. In another pane a back closes the pane.
    */
-  function held() {
+  function holdsEntry() {
     return NARROW.matches && pane === "shelf";
   }
 
@@ -179,7 +179,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (held()) {
+    if (holdsEntry()) {
       scrollTo({ top: 0, behavior: REDUCED.matches ? "auto" : "smooth" });
       pushBack("search", close);
     }
@@ -487,7 +487,7 @@ export function mount(root, { send, mirror, t }) {
     pane = /** @type {CustomEvent<string>} */ (event).detail;
     showPrompt();
     draw();
-    if (looked && held()) pushBack("search", close);
+    if (looked && holdsEntry()) pushBack("search", close);
   });
   back.addEventListener("click", close);
   mirror.subscribe(() => (drawShelf() ? draw() : mark()));

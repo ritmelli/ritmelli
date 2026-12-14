@@ -37,17 +37,17 @@ await new Promise((done) => {
 });
 
 /**
- * Lays the phone out as the player and three panes over a button row that never moves: Mute voice, then Effects, Queue
- * and Shelf, each of which opens its pane in place of the player, and brings the player back when it is lit. The mini
- * header on top of a pane, Esc and the back button of Android bring the player back too. The panes share one entry of
- * history, so going from one pane to another and then back shows the player, and the next back leaves the page. Each
- * pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens Effects before the
- * receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The next line of
- * the player opens Queue, which shows what it tells. The magnifier at the top of the player opens the search in a pane
- * of its own, with no mini header and no button row; Cancel, Esc and back bring the player back and empty the search,
- * and so does a song played from the search, in this pane or on the Shelf. Paste a YouTube link takes a link of
- * YouTube from the clipboard where the browser lets the page read it; over the http of the home network, where it
- * does not, it tells the person to paste in the field.
+ * Lays the phone out as the player and the panes that open in its place: those of a button row that never moves, with
+ * Mute voice, then Effects, Queue and Shelf, each of which opens its pane and brings the player back when it is lit;
+ * and the search, which the magnifier at the top of the player opens in a pane of its own, with no mini header and no
+ * button row. The mini header on top of a pane, Esc and the back button of Android bring the player back too. The panes
+ * share one entry of history, so going from one pane to another and then back shows the player, and the next back
+ * leaves the page. Each pane comes back scrolled where it was left. The dial of the voice effect on the receiver opens
+ * Effects before the receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage.
+ * The next line of the player opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search
+ * bring the player back and empty the search, and so does a song played from the search, in this pane or on the Shelf.
+ * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
+ * http of the home network, where it does not, it tells the person to paste in the field.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -62,13 +62,13 @@ export function mount(root, tools) {
     pane.append(...inside.map((id) => places[id]));
     panes[name] = pane;
   }
-  const lupa = Object.assign(document.createElement("button"), {
+  const openSearch = Object.assign(document.createElement("button"), {
     type: "button", className: "open-search", innerHTML: icon("search"),
   });
-  lupa.setAttribute("aria-label", tools.t("phone.search"));
-  refract(lupa, "circle");
+  openSearch.setAttribute("aria-label", tools.t("phone.search"));
+  refract(openSearch, "circle");
   const head = document.createElement("header");
-  head.append(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }), lupa);
+  head.append(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }), openSearch);
   panes.player.prepend(head);
   const cancel = Object.assign(document.createElement("button"), {
     type: "button", className: "cancel", textContent: tools.t("phone.cancel"),
@@ -118,8 +118,9 @@ export function mount(root, tools) {
    * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
    * that change with it. The search sits in the pane of the magnifier while it is open, and on the Shelf otherwise. The
    * focus goes to a pane that opens, or to the field of the search in the pane of the magnifier, and back to the button
-   * that opened it when the player comes back. Leaving a pane also takes the entry of the search results, which stay as
-   * they are, so a back on another pane brings the player back and does not close results out of sight.
+   * of that pane in the row, or to the magnifier for its own pane, when the player comes back. Leaving a pane also takes
+   * the entry of the search results, which stay as they are, so a back on another pane brings the player back and does
+   * not close results out of sight.
    * @param {string} name
    */
   function show(name) {
@@ -137,11 +138,11 @@ export function mount(root, tools) {
     document.body.dataset.pane = name;
     document.dispatchEvent(new CustomEvent("ritmelli:pane", { detail: name }));
     for (const open of opens) open.setAttribute("aria-pressed", String(open.dataset.pane === name));
-    const left = from === "search" ? lupa : opens.find((open) => open.dataset.pane === from);
+    const left = from === "search" ? openSearch : opens.find((open) => open.dataset.pane === from);
     const focused = name === "player" ? left : name === "search" ? field : panes[name];
     /** @type {HTMLElement} */ (focused).focus({ preventScroll: true });
   }
-  lupa.addEventListener("click", () => show("search"));
+  openSearch.addEventListener("click", () => show("search"));
   cancel.addEventListener("click", () => show("player"));
   places.search.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("button.line")) show("player");

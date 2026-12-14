@@ -46,9 +46,9 @@ export function pushBack(key, close) {
 }
 
 /**
- * Takes back the entry of an overlay that closed by itself. The entries taken in one task leave history in one step,
- * and those taken while a step is on its way leave together once it lands: as two steps on their way at once, the
- * first would land while the stack is already empty, and the listener above would leave the page.
+ * Takes back the entry of an overlay that closed by itself. The entries taken before the step back runs leave history
+ * in that one step, and those taken while a step is on its way leave together once it lands: as two steps on their way
+ * at once, the first would land while the stack is already empty, and the listener above would leave the page.
  * @param {string} key
  */
 export function popBack(key) {
