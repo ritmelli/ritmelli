@@ -75,12 +75,15 @@ def test_a_record_back_before_its_killed_measure_answers_is_measured_again() -> 
     a = LoadDeck("a.webm", 0.0, False, None, "youtube:a")
     b = LoadDeck("b.webm", 0.0, False, None, "youtube:b")
     c = LoadDeck("c.webm", 0.0, False, None)
+    loud = LoadDeck("c.webm", 0.0, False, -12.0)
     for load in (a, b, c, a):
         run.load_deck(load, posted.append)
+    run.prepare_transition(PrepareTransition(loud), posted.append)
+    dict(sound.asked)["c.webm"](None)
     run.prepare_transition(PrepareTransition(b), posted.append)
-    for load, lufs in ((c, None), (a, None), (a, None), (b, None), (b, -20.0)):
+    for load, lufs in ((a, None), (a, None), (b, None), (b, -20.0)):
         dict(sound.asked)[load.stream](lufs)
-    for load in (c, a, LoadDeck("c.webm", 0.0, False, -12.0)):
+    for load in (c, a, loud):
         run.load_deck(load, posted.append)
     dict(sound.asked)["c.webm"](None)
     run.load_deck(a, posted.append)
