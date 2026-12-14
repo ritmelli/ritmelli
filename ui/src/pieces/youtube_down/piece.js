@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { counted } from "../counted.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 
@@ -38,8 +39,7 @@ export function mount(root, { send, mirror, t }) {
     root.hidden = !down || closed;
     if (held && root.hidden) /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"))?.focus();
     const records = mirror.state.library?.shelf.length ?? 0;
-    const key = !records ? "youtube_down.empty" : records === 1 ? "youtube_down.records_one" : "youtube_down.records";
-    const text = t(key, { n: records.toLocaleString(document.documentElement.lang) });
+    const text = records ? counted(t, records, "youtube_down.records_one", "youtube_down.records") : t("youtube_down.empty");
     if (line.textContent !== text) line.textContent = text;
   }
 

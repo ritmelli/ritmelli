@@ -52,7 +52,7 @@
 #hero .save svg { width: 22px; height: 22px; }
 #hero .error { margin: -4px 0 14px; font-size: 15px; color: var(--signal); }
 #hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#hero .hero-info:has(> .error:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
+#hero:is([data-room], :has(.hero-info > .error:not([hidden]))) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
 #hero .progress-row { display: flex; align-items: center; gap: 13px; font-size: 14px; color: rgb(238 244 255 / 86%); }
 #hero .progress-track { position: relative; flex: 1; height: 6px; }
 #hero .bar {
@@ -91,6 +91,17 @@
 #hero .continue strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 600; }
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
+/* While the layout lays something over its text, such as the alert of YouTube down, it marks the hero with data-room
+   and writes the height of what lies there in --hero-room. The text then takes the height of the cover and sits at its
+   foot, under that height and the gap the approved prototype keeps under its alert, and the big hero writes its title
+   and its subtitle smaller, as the prototype does, so the hero grows only by what still does not fit. */
+#hero:where([data-room]) .hero-info {
+  display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch;
+  padding-top: calc(var(--hero-room) + 7px);
+}
+#hero:where([data-room]) .hero-title { font-size: 42px; }
+#hero:where([data-room]) .hero-subtitle { font-size: 24px; }
+#hero:where([data-room]) .hero-artist-row { margin: 7px 0 13px; }
 
 @media (max-width: 999.98px), (max-height: 639.98px) {
   #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }

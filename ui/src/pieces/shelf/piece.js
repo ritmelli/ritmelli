@@ -2,6 +2,7 @@ import { notice, noticeDone } from "../../notice.js";
 import { paint } from "../../pixel/engine.js";
 import { woodenBox } from "../../pixel/sheets/quick.js";
 import { said } from "../../texts.js";
+import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openModal } from "../overlay.js";
@@ -132,15 +133,6 @@ export function mount(root, { send, mirror, t }) {
    */
   async function enqueue(each, next) {
     noticeQueued(await send("enqueue", { id: each.id, next }), each.title, next, { t });
-  }
-
-  /**
-   * @param {number} n
-   * @param {string} one
-   * @param {string} many
-   */
-  function counted(n, one, many) {
-    return t(n === 1 ? one : many, { n: n.toLocaleString(document.documentElement.lang) });
   }
 
   /**
@@ -323,8 +315,8 @@ export function mount(root, { send, mirror, t }) {
       syncDrag();
       cards.replaceChildren(...shelf.filter(stopped).slice(0, RESUME_CARDS).map(card));
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
-      soundCount.textContent = counted(sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
-      recordCount.textContent = counted(shelf.length, "shelf.record_count_one", "shelf.record_count");
+      soundCount.textContent = counted(t, sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
+      recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
       unread.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
     } else if (labels !== labelsDrawn) {

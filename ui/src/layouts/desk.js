@@ -75,9 +75,10 @@ function lockSearch(place, panel, under) {
  * visor, the place of the tabs and the shelf, with the place of the dock under it, and the side panel holds the mixer,
  * Mute voice, the effects and the queue, on a glass fixed to the window that stays while the panel scrolls. Below
  * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
- * keeping their focus and an open dialog. The height of the hero goes to --hero-height, and the room the alert takes
- * over it, with the gap under it, to --alert-room: the lid of the deck leaves both. The window controls come last,
- * after the overlays.
+ * keeping their focus and an open dialog. The height of the hero goes to --hero-height, which the lid of the deck
+ * leaves. While the hero shows a track, the alert lies over its text, where it is measured here, and the hero makes
+ * room for it; else the alert sits above the hero, and the room it takes there with the gap under it goes to
+ * --alert-room, which the lid leaves too. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -119,10 +120,19 @@ export function mount(root, tools) {
   visor(places.visor, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const down = places.youtube_down;
-  new ResizeObserver(() => {
-    root.style.setProperty("--alert-room", `${down.offsetHeight && heroPlace.offsetTop - down.offsetTop}px`);
-  }).observe(down);
+  const alert = places.youtube_down;
+  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
+  const placed = new ResizeObserver(() => {
+    const over = !alert.hidden && text.checkVisibility();
+    alert.toggleAttribute("data-over", over);
+    places.hero.toggleAttribute("data-room", over);
+    const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
+    for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
+    places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
+    root.style.setProperty("--alert-room", `${over || alert.hidden ? 0 : heroPlace.offsetTop - alert.offsetTop}px`);
+  });
+  placed.observe(alert);
+  placed.observe(places.hero);
   const move = () => {
     const place = COMPACT.matches ? tabs : panel;
     for (const piece of pick(PANEL)) place.moveBefore(piece, null);
