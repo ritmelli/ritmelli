@@ -1,7 +1,6 @@
 """Ask YouTube once whether it answers, and reply whether it is down. Any answer, even
 an error page, clears `library.youtube_down`; a connection that fails or does not
-answer in time sets it. A search that fails asks the same way, and a search that
-answers or a download that ends clears it too."""
+answer in time sets it."""
 
 from dataclasses import dataclass
 
