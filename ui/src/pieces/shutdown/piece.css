@@ -21,7 +21,8 @@
 @media (hover: hover) { #confirm .yes:hover { background: #A93A27; } }
 /* The app is off: the card of v0.7.0 over the whole page, as the offline piece shows it once the connection drops.
    It is a popover: fixed over the whole window in the top layer, out of the flow, so it never makes the page taller
-   than the screen. */
+   than the screen, and the scale of the two-deck desk (ui/src/layouts/desk.css) does not reach it, as v0.7.0 kept it
+   out of its stage. */
 #shutdown .closing {
   display: grid; place-items: center; width: auto; height: auto; padding: 16px; border: 0;
   background: rgba(20, 10, 6, .78);

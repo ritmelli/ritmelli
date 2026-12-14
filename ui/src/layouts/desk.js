@@ -65,8 +65,9 @@ function muteVoice(place, { send, mirror, t }) {
 
 /**
  * The desk in two columns under its top: the left one holds the deck with its visor, the place of the tabs and the
- * shelf, and the side panel holds the mixer, Mute voice, the effects and the queue. Below 1000 px the desk is one
- * column, and the pieces of the side panel move to the place of the tabs, keeping their focus and an open dialog.
+ * shelf, with the place of the dock under it, and the side panel holds the mixer, Mute voice, the effects and the queue.
+ * Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping their
+ * focus and an open dialog.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -83,7 +84,7 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
-  root.append(area("desk", area("top", ...pick(TOP)), column, panel), ...pick(OVER));
+  root.append(area("desk", area("top", ...pick(TOP)), column, panel, area("dock-place")), ...pick(OVER));
   deck(places.deck, tools);
   devices(places.devices, tools);
   effects(places.effects, tools);

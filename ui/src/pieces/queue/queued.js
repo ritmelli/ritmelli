@@ -15,7 +15,7 @@ let unlit = 0;
 
 /** @param {HTMLElement} queue */
 function opened(queue) {
-  /** @type {HTMLElement | null} */ (queue.querySelector(".lid:not([hidden])[aria-expanded=false]"))?.click();
+  /** @type {HTMLElement | null} */ (queue.querySelector(".lid[aria-expanded=false]"))?.click();
   queue.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
   queue.classList.add("lit");
   clearTimeout(unlit);

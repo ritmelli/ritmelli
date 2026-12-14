@@ -176,9 +176,9 @@
 #deck:not(.desk *) > .error { margin-top: calc(10px - .5rem); }
 #deck .toggle .pause, #deck[data-pausing] .toggle .play { display: none; }
 #deck[data-pausing] .toggle .pause { display: block; }
-/* On every screen an error shows in the box of v0.7.0, with the alert lamp before its text. On the two-deck desk the
-   box is the smaller one of that desk. With the sheet drawn, the text takes the ink of the plate under it, and the box
-   keeps clear of the corners the sheet draws. */
+/* On every screen an error shows in the box of v0.7.0, with the alert lamp before its text. From 1400 px wide on a
+   screen at least 20/19 as wide as high the box is the smaller one of the two-deck desk of v0.7.0. With the sheet drawn,
+   the text takes the ink of the plate under it, and the box keeps clear of the corners the sheet draws. */
 #deck .error {
   display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px; color: var(--ivory);
   background: color-mix(in srgb, var(--signal) 12%, transparent);
@@ -191,14 +191,15 @@
 }
 @media (min-width: 1400px) and (min-aspect-ratio: 20/19) { .desk #deck .error { padding: 6px 8px; font-size: .75rem; line-height: 1.3; } }
 /* With the pixel art drawn (ui/src/pixel/sheets/deck.js): room for its case around the piece and for its lid on top,
-   5 by 4, as wide as the column, or as the height that --rest leaves in the window, less --lid-side, and none when that
+   5 by 4, as wide as the column, or as the height that --rest leaves in the window, and none when that
    is under 181 px, one cell above the 72 cells of the smallest turntable the sheet draws (LID_LEAST of
-   ui/src/pixel/sheets/deck.js). While the error shows, the lid gives up its height. In a window at least 900 px wide
-   with no lid to give, the error stays on one line, cut at its end, in its box with no padding above and below, but
-   from 1400 px wide on a screen at least 20/19 as wide as high.
+   ui/src/pixel/sheets/deck.js). The two-deck desk lays the lid on the left of the parts (ui/src/layouts/desk.css).
+   While the error shows, the lid gives up its height. In a window at least 900 px wide with no lid to give, the error
+   stays on one line, cut at its end, in its box with no padding above and below, but on the two-deck desk, whose
+   height always leaves a lid.
    The parts stay over the canvas, see through, with their click and their focus. */
 #deck:has(> canvas[data-drawn]) {
-  --lid: min(100%, (100dvh - var(--rest, 0px) - var(--error-room, 0px)) * 1.25 - var(--lid-side, 0px));
+  --lid: min(100%, (100dvh - var(--rest, 0px) - var(--error-room, 0px)) * 1.25);
   position: relative; gap: 4px; padding: 26px 30px 28px 26px; background: none;
 }
 #deck:has(> canvas[data-drawn])::before {
@@ -225,9 +226,12 @@
   #deck:has(> canvas[data-drawn]) .error > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 #deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0, printed in the weights, the spacing, the mold and the
-   cream of v0.7.0 and in the font of the page, where the sheet lays it, under the canvas, which leaves its cells clear
-   so the arm passes over it; its spread in the color of the plate fills those cells. */
+/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. On the two-deck desk the sheet draws it under the keys,
+   as the DJ desk of v0.7.0 did, 10 cells under them and 22 high inside the 14 / 16 px vertical padding of
+   ui/src/layouts/desk.css, when the plate leaves it room. On the phone and on the one-deck desk it is printed, in the
+   weights, the spacing, the mold and the cream of v0.7.0 and in the font of the page, where the sheet lays it, under
+   the canvas, which leaves its cells clear so the arm passes over it; its spread in the color of the plate fills those
+   cells. */
 :is(#deck, #deck > .lid) > .nameplate {
   position: absolute; z-index: 0; display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3em;
   padding: .4em .6em .35em; border: 1px solid; border-image: var(--mold-tag); background: #E9E3D8;
@@ -235,15 +239,8 @@
 }
 #deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
 #deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
-/* The side of each deck, hidden on every layout: the tag of v0.7.0 above the
-   status, in the pixel mold of its tags, and where the sheet draws its plaque (data-plaque, on a deck with a lid), out
-   of the flow and see through, under it. */
-:is(#deck, #next_deck) .side {
-  display: none; order: -1; place-items: center; width: 34px; height: 34px; padding-top: 1px;
-  font: 37.333px/1 "Jersey 10", "Archivo", sans-serif; color: var(--ink); background: #EFE6D5;
-  border-image: var(--mold-tag); box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 35%, transparent);
-}
-:is(#deck, #next_deck)[data-plaque]:has(> canvas[data-drawn]) .side { position: absolute; color: transparent; background: none; border-image: none; box-shadow: none; }
+/* The side of each deck, A or B, which no layout shows. */
+:is(#deck, #next_deck) .side { display: none; }
 /* On the phone, the lid where the sheet draws the turntable, where the stage of v0.7.0 drew it: 22 px under the header
    of the stage, as wide as the stage within its sides up to 340 px, 5 by 4, in the middle, and 18 px above the wooden
    frame of the glass. */

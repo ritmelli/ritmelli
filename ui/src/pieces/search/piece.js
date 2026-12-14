@@ -27,14 +27,14 @@ const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const LINK = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
-export const NARROW = matchMedia("(max-width: 899.98px)");
+const NARROW = matchMedia("(max-width: 899.98px)");
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-export const TWO_DECK = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
+const TWO_DECK = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const SWALLOW_MS = 500;
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"];
 const MODAL = "dialog[open], #offline:not([hidden])";
 const ESCAPE_BLOCKED = `${MODAL}, :popover-open`;
-const OUTSIDE_SKIP = "#notice, :popover-open";
+const OUTSIDE_SKIP = "#notice, :popover-open, .desk > .side-panel";
 const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;

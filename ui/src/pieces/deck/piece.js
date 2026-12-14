@@ -43,7 +43,7 @@ document.head.append(sheet);
 
 /** @param {EventTarget | null} target */
 export function elsewhere(target) {
-  if (document.querySelector("dialog[open], :popover-open")) return true;
+  if (document.querySelector("dialog[open], :popover-open, .desk #search .found:not([hidden])")) return true;
   if (!(target instanceof Element)) return false;
   if (target.closest("textarea, select, [contenteditable='true']")) return true;
   const field = target.closest("input");
@@ -157,7 +157,7 @@ export function mount(root, { send, mirror, t }) {
     return Math.abs(x - box.left - thumb / 2 - share() * (box.width - thumb)) <= FINGER_PX;
   }
 
-  /** The side of the deck on the two-deck desk, as the visor reads it: B while the next deck is on the left, else A. */
+  /** The side of the deck, which no layout shows: B while the next deck is on the left, else A. */
   function readSide() {
     part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
   }

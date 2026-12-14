@@ -6,15 +6,16 @@
 #shelf > h2, #shelf > .plate > h2, #shelf section > h2 {
   font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-2);
 }
-/* Under 900 px the small texts of the shelf of the desk take the cream that v0.7.0 gave the small texts on its wall. */
+/* Under 900 px the shelf of the desk has no art, and its small texts sit on the wall of the house
+   (ui/src/layouts/desk.css), in the cream that v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
   .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
 }
 /* Where no drawn plate or box carries them, the titles take the pixel letter of v0.7.0 with its outline: out of the
-   desk; on the desk, Continue listening out of the two-deck desk, which hid it, and the title of the shelf under 900 px,
-   where the desk hides its plate. The count of the quick sounds and of the shelf sits on the line of their title, in
-   the letter at half the size, outlined with no shadow below; on the two-deck desk the quick sounds count stays for
-   screen readers only so the wooden box beside the mixer keeps its height. */
+   desk; on the desk, Continue listening below 1400 px wide or on a screen less than 20/19 as wide as high, and the
+   title of the shelf under 900 px. The count of the quick sounds and of the shelf sits on the line of their title, in
+   the letter at half the size, outlined with no shadow below; from 1400 px wide on a screen at least 20/19 as wide as
+   high the quick sounds count stays for screen readers only, so the wooden box keeps the height it had there. */
 #shelf {
   --title-letter: 400 37.333px / 36px "Jersey 10", "Archivo", sans-serif;
   --thin-outline: 2px 0 0 var(--outline), -2px 0 0 var(--outline), 0 2px 0 var(--outline), 0 -2px 0 var(--outline),
@@ -92,15 +93,6 @@
 @media (min-width: 900px) {
   #shelf .cards { flex-wrap: wrap; align-items: start; overflow: visible; }
   #shelf .card .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-}
-@container shelf-wall (max-height: 12.5rem) {
-  .desk #shelf .card {
-    grid-template-columns: 6rem minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 2px 10px; width: 15rem;
-  }
-  .desk #shelf .card .cover { grid-row: 1 / 3; }
-  .desk #shelf .played { grid-row: 3; margin-bottom: 0; }
-  .desk #shelf .card .title { font-size: .875rem; line-height: 1.25; }
-  .desk #shelf .card .from { line-height: 1.3; }
 }
 #shelf .played::before {
   content: ""; display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--played, 0));
@@ -340,8 +332,9 @@
   #shelf:not(.desk *) .records [data-on-deck] :is(.play, .more) { transform: none; }
 }
 
-/* Dragging a record from the shelf onto a deck on the two-deck desk, as in v0.7.0: the lifted cover follows the
-   pointer tilted with a hard shadow, its slot on the shelf dims, and dropping outside returns it to the shelf. */
+/* Dragging a record from the shelf onto the deck, from 1400 px wide on a screen at least 20/19 as wide as high, as
+   on the two-deck desk of v0.7.0: the lifted cover follows the pointer tilted with a hard shadow, its slot on the
+   shelf dims, and dropping outside returns it to the shelf. */
 @media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
   .desk #shelf .play { -webkit-touch-callout: none; }
   .desk #shelf li.lifted { opacity: .35; }
