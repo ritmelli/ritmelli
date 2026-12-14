@@ -1,5 +1,5 @@
 import { bolded } from "../bold.js";
-import { clock, comingIn, crossed, position, since } from "../deck/air.js";
+import { clock, comingIn, crossedNow } from "../deck/air.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -28,9 +28,8 @@ await new Promise((done) => {
  * @param {Tools["t"]} t
  */
 function lineOf(mirror, t) {
-  const { playback, queue, transition } = mirror.state;
-  const done = transition?.stage === "overlap" ? transition.done : null;
-  const share = done ? crossed(done, since(done, position(mirror))) : null;
+  const { playback, queue } = mirror.state;
+  const share = crossedNow(mirror);
   if (share !== null) {
     const right = `<b>${Math.round(share * 100)}%</b>`;
     return { lead: t("next_line.crossing"), title: playback?.track?.title ?? "", right };

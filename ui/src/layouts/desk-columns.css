@@ -1,18 +1,18 @@
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
    never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a fixed
-   allowance of the old desk for a top of one row and the parts of the deck, the visor at the height of the prototype,
-   the dock with the gap under it, the height of the hero over the deck, and the room that layouts/desk.js measures for
-   the warning of the shelf while it sits at the top of the column: while the lid shows and the top keeps one row, the
-   keys of the deck and the visor stay above the dock. Where the lid is gone, they can sit under the dock until
-   the column scrolls them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the
-   focus 8 px clear of its edges and of the dock: the room of the focus ring. */
+   allowance for a top of one row and the parts of the deck, the dock with the gap under it, the height of the hero over
+   the deck, with the visor in it during a live transition, and the room that layouts/desk.js measures for the warning
+   of the shelf while it sits at the top of the column: while the lid shows and the top keeps one row, the keys of the
+   deck stay above the dock. Where the lid is gone, they can sit under the dock until the column scrolls them clear.
+   The column keeps 8 px around what it holds, and scrolls a control that takes the focus 8 px clear of its edges and of
+   the dock: the room of the focus ring. */
 [data-role="pc"] {
-  --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
+  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {
-  --rest: calc(355px + var(--visor-height) + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px)
+  --rest: calc(347px + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px)
     + var(--unread-room, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--panel-width);
@@ -53,7 +53,6 @@
   padding: 8px 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
   scroll-padding-block: 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
 }
-.desk #visor { height: var(--visor-height); }
 /* While the hero shows a track, the warning of the shelf may lie over it, as the approved prototype lays its alert over
    its hero: past the padding of the column, level with the top of the cover, from the left of the text to the right of
    the column, which the hero gives in --hero-cover-top and --hero-text-left, and no taller than the room the hero keeps
@@ -97,7 +96,7 @@
    layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
    keeps its focus until the move. */
 @media (max-width: 999.98px) {
-  [data-role="pc"] { --visor-height: 86px; --desk-edge: 16px; }
+  [data-role="pc"] { --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }

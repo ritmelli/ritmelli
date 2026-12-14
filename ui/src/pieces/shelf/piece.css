@@ -26,6 +26,11 @@
 #shelf > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
 #shelf > h2 .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
 #shelf > h2 .count::before { content: "· "; }
+/* From 1000 px wide, the shelf drops its heading while the hero shows the live transition, as the approved prototype of
+   the glass desk does. */
+@media (min-width: 1000px) {
+  .desk:has(#hero[data-live]) #shelf > h2 { display: none; }
+}
 /* Where no drawn box carries it, out of the desk, the title of the quick sounds takes the pixel letter of v0.7.0 with
    its outline. The count of the quick sounds sits on the line of their title, in the letter at half the size, outlined
    with no shadow below; from 1400 px wide on a screen at least 20/19 as wide as high it stays for screen readers only,

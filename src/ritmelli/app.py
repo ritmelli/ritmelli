@@ -15,20 +15,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import ritmelli
-import ritmelli.ports.analysis.child
-import ritmelli.ports.voice_changer.child
-import ritmelli.sources.child
-import ritmelli.transports.mock
-import ritmelli.transports.run
-from ritmelli.machine import mic_setup, processes, protected_folder, tasks, update_hook
 from ritmelli.machine.installed import (
     MIC_MODE,
     UPDATE_ACTIONS,
     UPDATE_MODE,
     UPDATE_TASK,
 )
-from ritmelli.transports import contract
-from ritmelli.update import client, keys, manifest
 
 UNKNOWN = 2
 LOG_MAX = 1 << 20
@@ -44,6 +36,8 @@ def describe(args: Sequence[str]) -> int:
     modules are those of the package inside the exe, found by folder as the kernel
     will find its commands. A build that froze only what app.py imports lists fewer,
     and build_info.py refuses it."""
+    from ritmelli.update import keys, manifest
+
     if len(args) != 1:
         return UNKNOWN
     found = pkgutil.walk_packages(ritmelli.__path__, "ritmelli.")
@@ -71,6 +65,8 @@ def describe(args: Sequence[str]) -> int:
 def update(args: Sequence[str]) -> int:
     """Alone, the round of the update task. The setup runs tarefa, which creates the
     task, and the uninstaller runs remove, which ends and deletes it."""
+    from ritmelli.machine import tasks
+
     action = args[0] if args else None
     create, remove = UPDATE_ACTIONS
     if action == remove:
@@ -89,6 +85,9 @@ def _round() -> int:
     """The round runs as SYSTEM the setup it downloads into the app folder, so the
     folder must pass the protected folder rule before anything is written there.
     Failed, both SYSTEM tasks go, and only a full setup makes them again."""
+    from ritmelli.machine import processes, protected_folder, tasks, update_hook
+    from ritmelli.update import client
+
     if reason := protected_folder.unprotected_reason():
         errors = tasks.disarm(UPDATE_TASK)
         print(f"the app folder isn't protected: {reason}", *errors, sep="\n")
@@ -106,6 +105,8 @@ def _round() -> int:
 
 
 def _create_task() -> int:
+    from ritmelli.machine import protected_folder, tasks
+
     if reason := protected_folder.unprotected_reason():
         tasks.delete(UPDATE_TASK, end=True)
         print(f"no update task: the app folder isn't protected: {reason}")
@@ -116,22 +117,64 @@ def _create_task() -> int:
     return code
 
 
+def _contract(args: Sequence[str]) -> int:
+    from ritmelli.transports import contract
+
+    return contract.main(args)
+
+
+def _mock(args: Sequence[str]) -> int:
+    from ritmelli.transports import mock
+
+    return mock.main(args)
+
+
+def _run(args: Sequence[str]) -> int:
+    from ritmelli.transports import run
+
+    return run.main(args)
+
+
+def _source(args: Sequence[str]) -> int:
+    from ritmelli.sources import child
+
+    return child.main(args)
+
+
+def _voice_changer(args: Sequence[str]) -> int:
+    from ritmelli.ports.voice_changer import child
+
+    return child.main(args)
+
+
+def _analyze(args: Sequence[str]) -> int:
+    from ritmelli.ports.analysis import child
+
+    return child.main(args)
+
+
+def _mic_setup(args: Sequence[str]) -> int:
+    from ritmelli.machine import mic_setup
+
+    return mic_setup.main(args)
+
+
 MODES: dict[str, Callable[[Sequence[str]], int]] = {
     "--describe": describe,
-    "--contract": contract.main,
-    "--mock": ritmelli.transports.mock.main,
-    "--run": ritmelli.transports.run.main,
-    "--source": ritmelli.sources.child.main,
-    "--voice-changer": ritmelli.ports.voice_changer.child.main,
-    "--analyze": ritmelli.ports.analysis.child.main,
+    "--contract": _contract,
+    "--mock": _mock,
+    "--run": _run,
+    "--source": _source,
+    "--voice-changer": _voice_changer,
+    "--analyze": _analyze,
     UPDATE_MODE: update,
-    MIC_MODE: mic_setup.main,
+    MIC_MODE: _mic_setup,
 }
 
 
 def main(argv: Sequence[str]) -> int:
     if not argv:
-        return ritmelli.transports.run.main([])
+        return _run([])
     mode = MODES.get(argv[0])
     return UNKNOWN if mode is None else mode(argv[1:])
 
