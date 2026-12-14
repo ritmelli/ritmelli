@@ -37,10 +37,6 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 
     reading, restoring, telling = threading.Event(), threading.Event(), Telling()
 
-    def resized_by_the_holder(maximized: bool, /) -> WindowResized:
-        telling.notify()
-        return WindowResized(maximized)
-
     def held(window: Window, _hwnd: object) -> int:
         zoomed = int(window.zoomed)
         if zoomed and not reading.is_set():
@@ -62,8 +58,7 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 
     monkeypatch.setattr(Window, "is_zoomed", held)
     monkeypatch.setattr(run, "Lock", lambda: telling)
-    monkeypatch.setattr(run, "WindowResized", resized_by_the_holder)
-    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+    assert since_start(lived(monkeypatch, tmp_path, life, telling.notify)) == [
         ("title bar off", HWND),
         WindowShown(True, False),
         WindowResized(True),

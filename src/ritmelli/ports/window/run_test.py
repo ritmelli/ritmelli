@@ -155,7 +155,10 @@ def since_start(done: list[object]) -> list[object]:
 
 
 def lived(
-    monkeypatch: pytest.MonkeyPatch, folder: Path, life: Callable[[Window], None]
+    monkeypatch: pytest.MonkeyPatch,
+    folder: Path,
+    life: Callable[[Window], None],
+    posting: Callable[[], None] = lambda: None,
 ) -> list[object]:
     done: list[object] = []
     window = Window(done)
@@ -201,7 +204,7 @@ def lived(
     monkeypatch.setattr(run, "windows", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
     monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
-    run.show(URL, "Ritmelli", folder, done.append)
+    run.show(URL, "Ritmelli", folder, lambda event: posting() or done.append(event))
     return done
 
 
