@@ -20,7 +20,6 @@
   background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
 }
 #mute > button svg { width: 1.125rem; height: 1.125rem; }
-#mute > button[aria-pressed="false"] .slash { display: none; }
 #app #mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
 @media (hover: hover) {
   #app #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
@@ -332,7 +331,7 @@
     background: #E4D7BF; box-shadow: 0 0 0 2px var(--outline), 0 4px 0 2px rgba(0, 0, 0, .45); pointer-events: none;
   }
   .desk #queue .cover:not(:has(img)) { padding-bottom: 34px; font-size: 2.25rem; }
-  .desk #queue :is(.title, .about) { position: relative; z-index: 2; font-stretch: 85%; }
+  .desk #queue :is(.title, .about) { position: relative; z-index: 2; }
   .desk #queue .title { font-size: .75rem; font-weight: 700; line-height: 1.15; color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
   .desk #queue .about { font-size: .625rem; line-height: 1.2; min-height: 1.2em; color: #4E3826; }
   .desk #queue .similar .about { color: #4A2A08; }
@@ -399,7 +398,7 @@
   .desk #shelf .records li[data-id] .title { font-size: 0; }
   .desk #shelf .records :is(.song, .about) {
     position: absolute; left: 6px; right: 22px; display: block;
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-stretch: 85%;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   .desk #shelf .records .song {
     top: 4px; font-size: .75rem; line-height: 1.15; font-weight: 700; color: var(--ink);
@@ -426,12 +425,12 @@
   }
   .desk #shelf .records .download:has(.error) .tag { height: auto; }
   .desk #shelf .records .download :is(.title, .error) {
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-stretch: 85%;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   .desk #shelf .records .download .title { font-size: .75rem; line-height: 1.15; }
   .desk #shelf .records .download .error { font-size: .625rem; line-height: 1.2; color: #4E3826; }
   .desk #shelf .records .download .retry {
-    min-height: 20px; font-size: .75rem; font-stretch: 85%; font-weight: 700; line-height: 1.2;
+    min-height: 20px; font-size: .75rem; font-weight: 700; line-height: 1.2;
     text-decoration-color: color-mix(in srgb, var(--ink) 45%, transparent);
   }
   .desk #shelf .records .download .retry:focus-visible { outline-color: #8F4A0C; outline-offset: 1px; }

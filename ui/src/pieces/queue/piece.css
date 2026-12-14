@@ -27,7 +27,7 @@
 #queue .cover img { width: 100%; height: 100%; object-fit: cover; }
 #queue .title, #queue .about { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #queue .title { font-weight: 600; font-size: .875rem; line-height: 1.3; }
-#queue .about { font-size: .75rem; color: var(--ivory-2); font-variant-numeric: tabular-nums; }
+#queue .about { font-size: .75rem; color: var(--ivory-2); }
 #queue .similar .about { color: var(--amber); }
 #queue .save, #queue .remove, #queue .handle {
   width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;

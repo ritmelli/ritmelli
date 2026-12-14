@@ -18,11 +18,13 @@ class Edit(Command):
     """id is the record.
     title is its new name; a blank one keeps the name it has.
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
-    there anyway."""
+    there anyway.
+    icon is not read yet: the edit ignores it."""
 
     id: str
     title: str | None = None
     quick: bool | None = None
+    icon: str | None = None
 
     def apply(self, state: State, /) -> Outcome[Result]:
         if read_only(state):
