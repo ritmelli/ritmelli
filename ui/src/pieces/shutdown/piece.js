@@ -5,7 +5,7 @@ import { refract } from "../refraction.js";
 /** @import { Tools } from "../../main.js" */
 
 const POWER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg>`;
-const dialog = Object.assign(document.createElement("dialog"), { className: "glass-floating" });
+const dialog = Object.assign(document.createElement("dialog"), { className: "glass-floating compact" });
 dialog.setAttribute("aria-labelledby", "shutdown-title");
 
 /**
@@ -50,7 +50,7 @@ export function mount(root, { send, mirror, t }) {
     id: "shutdown-off-text",
     textContent: t("shutdown.off_text"),
   });
-  const closing = Object.assign(document.createElement("dialog"), { className: "glass-floating" });
+  const closing = Object.assign(document.createElement("dialog"), { className: "glass-floating compact" });
   closing.setAttribute("aria-labelledby", off.id);
   closing.setAttribute("aria-describedby", offText.id);
   closing.setAttribute("role", "alertdialog");

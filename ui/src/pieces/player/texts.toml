@@ -7,12 +7,12 @@ en = "Nothing playing"
 pt = "Nada tocando"
 
 ["player.hint_empty"]
-en = "Tap Shelf to find a song"
-pt = "Toque em Prateleira para buscar uma música"
+en = "Tap the magnifier to find a song"
+pt = "Toque na lupa para buscar uma música"
 
 ["player.hint"]
-en = "Tap Shelf to play a record or find a song"
-pt = "Toque em Prateleira para tocar um disco ou buscar uma música"
+en = "Tap Shelf or the magnifier"
+pt = "Toque em Prateleira ou na lupa"
 
 ["player.continue"]
 en = "Continue from {time} · {title}"

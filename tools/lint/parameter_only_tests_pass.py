@@ -7,6 +7,7 @@ FOLDERS = ("src", "installer", "tools")
 TESTS = re.findall("python_files = (.+)", PYTEST_INI.read_text("utf-8"))[0].split()
 SCRIPT_CALL = re.compile(r"(\w+)\.(\w+)\(|(\w+) import (\w+)")
 CALLER_NAME = re.compile(r"\b[A-Za-z_]\w*\b(?!\()")
+FIX = re.compile(r"(?<!\.)(?:None|True|False|[a-z\d_]+\.[A-Z\d_]+)\b(?![(.])")
 WHO = ("no call passes", "only the tests pass")
 SAY = "{} {} of {} anything but {}. Drop the parameter."
 Use = tuple[str | None, Path, ast.Call | None]
@@ -22,27 +23,26 @@ def index() -> dict[str, list[Use]]:
         mods = {a.asname or a.name: a.name for a in nodes if isinstance(a, ast.alias)}
         heads = {id(n.func): n for n in nodes if isinstance(n, ast.Call)}
         held = {n.value for n in nodes if isinstance(n, ast.Attribute | ast.Subscript)}
-        uses = [n for n in nodes if type(getattr(n, "ctx", 0)) is ast.Load]
-        for n in (n for n in uses if n not in held):
-            *rest, name = ast.unparse(n).rsplit(".", 1)
-            stem = mods.get(rest[0]) if rest else None if name in mods else where.stem
-            calls.setdefault(name, []).append((stem, where, heads.get(id(n))))
+        for n in {n for n in nodes if type(getattr(n, "ctx", None)) is ast.Load} - held:
+            *r, name = ast.unparse(n).rsplit(".", 1)
+            if not r or id(n) in heads or r[0] in mods or r[0] in ("self", "cls"):
+                s = mods.get(r[0]) if r else None if name in mods else where.stem
+                calls.setdefault(name, []).append((s, where, heads.get(id(n))))
     return calls
 
 
 CALLS = index()
 
 
-def values(where: Path, fn: ast.FunctionDef, param: str, default: ast.expr):
+def values(where: Path, fn: ast.FunctionDef, p: str, default: ast.expr):
     names = [p.arg for p in fn.args.posonlyargs + fn.args.args if p.arg != "self"]
     shown, sets = ast.unparse(default), {b: set[str | None]() for b in (False, True)}
-    calls = [c for c in CALLS.get(fn.name, []) if c[0] in (None, where.stem)]
-    for _, caller, call in calls:
+    for _, c, call in [u for u in CALLS.get(fn.name, ()) if u[0] in (None, where.stem)]:
         passed = dict(zip(names, call.args, strict=False)) if call else {None: default}
         passed |= {k.arg: k.value for k in call.keywords} if call else {}
-        reads = CALLER_NAME.search(text := ast.unparse(passed.get(param, default)))
-        text = None if None in passed or (reads and text != shown) else text
-        sets[any(map(caller.match, TESTS)) > any(map(where.match, TESTS))].add(text)
+        r = CALLER_NAME.search(FIX.sub("", text := ast.unparse(passed.get(p, default))))
+        text = None if None in passed or (r and text != shown) else text
+        sets[any(map(c.match, TESTS)) > any(map(where.match, TESTS))].add(text)
     return sets[False] or {shown}, bool(sets[True] - {shown})
 
 

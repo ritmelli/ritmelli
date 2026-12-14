@@ -9,7 +9,7 @@ const decimal = new Intl.NumberFormat(document.documentElement.lang, {
 const NO_BPM = decimal.format(10).replace(/\d/g, "-");
 
 /**
- * A tempo as the decks write it: to a tenth in the language of the page, or dashes in place of the digits for none.
+ * A tempo to a tenth in the language of the page, or dashes in place of the digits for none.
  * @param {number | null} bpm
  */
 export function bpmText(bpm) {
@@ -17,8 +17,7 @@ export function bpmText(bpm) {
 }
 
 /**
- * How far a deck plays from the speed of its track, as the decks write it: the sign and the percent to a tenth, or
- * nothing under 0.05 %.
+ * How far a deck plays from the speed of its track: the sign and the percent to a tenth, or nothing under 0.05 %.
  * @param {number} shift the speed minus 1
  */
 export function speedText(shift) {

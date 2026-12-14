@@ -2,11 +2,23 @@ const LOAD = performance.timeOrigin;
 /** @type {Array<{key: string, close: () => void}>} */
 const stack = [];
 let leaving = 0;
+let going = false;
 /** @type {() => boolean} */
 let held = () => false;
 
+function leave() {
+  going = true;
+  history.go(-leaving);
+  leaving = 0;
+}
+
 history.replaceState({ load: LOAD }, "");
 addEventListener("popstate", (event) => {
+  if (going) {
+    going = false;
+    if (leaving) leave();
+    return;
+  }
   const foreign = Boolean(event.state && event.state.load !== LOAD);
   const depth = foreign ? 0 : (event.state?.depth ?? 0);
   if (depth > stack.length) {
@@ -34,19 +46,16 @@ export function pushBack(key, close) {
 }
 
 /**
- * Takes back the entry of an overlay that closed by itself. The entries taken in one task leave history in one step:
- * as two steps, the first would land while the stack is already empty, and the listener above would leave the page.
+ * Takes back the entry of an overlay that closed by itself. The entries taken before the step back runs leave history
+ * in that one step, and those taken while a step is on its way leave together once it lands: as two steps on their way
+ * at once, the first would land while the stack is already empty, and the listener above would leave the page.
  * @param {string} key
  */
 export function popBack(key) {
   if (stack.at(-1)?.key !== key) return;
   stack.pop();
   leaving += 1;
-  if (leaving > 1) return;
-  queueMicrotask(() => {
-    history.go(-leaving);
-    leaving = 0;
-  });
+  if (leaving === 1 && !going) queueMicrotask(leave);
 }
 
 /**

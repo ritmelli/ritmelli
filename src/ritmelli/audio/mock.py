@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
@@ -228,3 +229,20 @@ def drop_transition(effect: DropTransition, _emit: Emit, /) -> None:
 @runs(AdoptDeck, rail="sound")
 def adopt_deck(_effect: AdoptDeck, _emit: Emit, /) -> None:
     pass
+
+
+def meter(frame: int, seconds: float) -> Meter:
+    return Meter(
+        frame=frame,
+        seconds=seconds,
+        aired=frame,
+        out_seconds=0.0,
+        track=0.0,
+        mic=0.0,
+        out=0.0,
+        ring=True,
+        readers=1,
+        headroom_min_ms=None,
+        dry_outs=0,
+        lap_max_ms=0.0,
+    )
