@@ -50,12 +50,15 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     match state[PlaybackState]:
         case PlaybackState(
             track=Track(ref, similar=similar, seed_title=seed_title),
-            status="loading",
+            status="loading" | "paused" as status,
             repeat=repeat,
             anchor=Anchor(seconds=at),
         ) if ref == event.of.ref:
             asked = DeckAsked(
-                replace(track, similar=similar, seed_title=seed_title), at, repeat
+                replace(track, similar=similar, seed_title=seed_title),
+                at,
+                repeat,
+                paused=status == "paused",
             )
             return Outcome(state, effects=(saved,), events=(asked, *changed))
         case _:

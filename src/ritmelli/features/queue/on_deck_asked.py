@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import PlaybackState
@@ -19,5 +21,7 @@ def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
     retired, read = retire(state)
     left = state if kept else follow(retired, event.track)
     state, resolve = load(left, event.track, event.start, event.repeat)
+    if event.paused:
+        state = state.put(replace(state[PlaybackState], status="paused"))
     changed = DeckChanged(moved=True)
     return Outcome(state, effects=(*read, resolve), events=(changed,))

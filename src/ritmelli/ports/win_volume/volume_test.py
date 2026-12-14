@@ -118,28 +118,19 @@ class Pc:
         return waits
 
 
-def test_the_volume_of_a_name_no_microphone_has_is_none(
+def test_a_name_no_microphone_has_is_read_as_no_microphone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pc = Pc(monkeypatch, {FIRST: 0.5, SECOND: 0.75})
-    assert (run.volume(SECOND), run.volume(NOWHERE)) == (0.75, None)
-    assert pc.mics[SECOND].activated == [(VOLUME, 23, None)]
-    assert (pc.log, pc.alive()) == (["enter", "create"] * 2, 0)
-    assert pc.order == SDK_ORDER
-
-
-def test_set_volume_writes_the_microphone_of_the_name_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    pc = Pc(monkeypatch, {FIRST: 0.5, SECOND: 0.75})
-    run.set_volume(SECOND, 0.25)
-    run.set_volume(NOWHERE, 0.625)
-    levels = {name: mic.level for name, mic in pc.mics.items()}
-    assert (levels, pc.log, pc.alive()) == (
-        {FIRST: 0.5, SECOND: 0.25},
-        ["enter", "create"] * 2,
-        0,
+    active, posted = [NOWHERE], list[Event]()
+    pc.laps(monkeypatch, lambda: None, lambda: active.append(SECOND))
+    run.start_volume(lambda: active[-1], posted.append)()
+    assert (posted, pc.mics[SECOND].activated) == (
+        [MicVolumeRead(0.75)],
+        [(VOLUME, 23, None)],
     )
+    assert (pc.log, pc.alive()) == (["enter", "create", "create"], 0)
+    assert pc.order == SDK_ORDER
 
 
 def test_each_lap_waits_0_3_s(monkeypatch: pytest.MonkeyPatch) -> None:
