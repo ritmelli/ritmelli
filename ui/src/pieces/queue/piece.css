@@ -2,9 +2,9 @@
    tracks, then Up next in larger rows, with Shuffle, lit while it is on, and Clear in its title, then the similar
    entries after it under a line and a title of their own. Where a pointer can hover, Save, Remove and the handle of an
    entry show while the pointer is over it or the focus is in it, in place of SYNC ready; on a touch screen they always
-   show, with no name under them, and Remove draws the × of the phone in place of its trash can. Save keeps the size of
-   the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged entry is
-   opaque, so the rows it passes do not show through it. */
+   show, with no name under them but Saved, and Remove draws the × of the phone in place of its trash can. Save keeps
+   the size of the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged
+   entry is opaque, so the rows it passes do not show through it. */
 #queue { display: grid; gap: 14px; align-content: start; min-width: 0; color: var(--text); }
 #queue header { display: flex; align-items: center; gap: 8px; padding-inline: 11px; }
 #queue h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
@@ -24,7 +24,7 @@
   background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%)); box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
 #queue .shuffle {
-  display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border: 0; border-radius: 50%;
   background: none; color: color-mix(in srgb, var(--text) 90%, transparent);
 }
 #queue .shuffle svg { width: 17px; height: 17px; }
@@ -76,7 +76,7 @@
   #queue :is(.remove, .handle, .save:not(.saved, .retry)):hover { color: #FFF; }
 }
 #queue li[data-qid].dragged { z-index: 2; background: linear-gradient(rgb(255 255 255 / 10%) 0 0) var(--glass-opaque); }
-@media (hover: none) { #queue :is(.name, .remove svg:first-of-type) { display: none; } }
+@media (hover: none) { #queue :is(.get > .name, .remove > .name, .remove svg:first-of-type) { display: none; } }
 #queue .play:is(:active, .down) .cover { filter: brightness(.6); }
 #queue .save:not([aria-disabled="true"]):is(:active, .down) { background: rgb(255 255 255 / 18%); }
 #queue :is(.off, .empty) { padding-inline: 11px; font-size: 12px; color: var(--text-muted); }

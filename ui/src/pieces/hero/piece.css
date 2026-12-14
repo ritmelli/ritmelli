@@ -25,7 +25,7 @@
   line-height: .92; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
 }
 #hero .hero-info {
-  display: flex; flex: 1; flex-direction: column; align-self: stretch; justify-content: center; min-width: 0;
+  display: flex; flex: 1; flex-direction: column; min-width: 0;
   padding-right: 8px;
 }
 /* The title clips its line, for the marquee and the ellipsis, and keeps room under it for the descenders of Segoe UI,
@@ -62,7 +62,7 @@
    keep a block of their own, .hero-text, where their margins fold together as before. */
 #hero .waves {
   --tall: 40px; --below: 10px;
-  display: flex; flex: none; align-items: flex-end; justify-content: space-between; gap: 2px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 2px;
   height: calc(var(--tall) + var(--below));
 }
 #hero .waves > span {

@@ -83,8 +83,8 @@ en = "Shuffle"
 pt = "Aleatório"
 
 ["queue.first"]
-en = "In the search, use <b>+ Queue</b> to choose what plays next."
-pt = "Na busca, use <b>+ Fila</b> para escolher o que toca a seguir."
+en = "In the search, use <b>{add}</b> to choose what plays next."
+pt = "Na busca, use <b>{add}</b> para escolher o que toca a seguir."
 
 ["queue.search"]
 en = "Search for music"

@@ -7,7 +7,8 @@
    the focus ring. The width of the side panel is a custom property, which the top reads in desk-top.css. */
 [data-role="pc"] {
   --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
-  --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px); --notice-room: calc(12px + 46px + 12px);
+  --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px); --notice-gap: 12px;
+  --notice-room: calc(var(--notice-height, 0px) + 2 * var(--notice-gap));
 }
 .desk {
   position: relative; display: grid; height: 100dvh;
@@ -46,19 +47,23 @@
   scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--room));
 }
 /* The queue opens from the dock as a popover of floating glass above the dock at the right of the column, in the place
-   and the width of the approved prototype; shut, it stays off the page, where its display would keep it. The notice
-   rises above the dock, and while the queue is open, 12 px above the queue, whose height layouts/desk.js measures, so
-   neither covers a control of the other. The queue leaves under the top --notice-room, for a notice of one line with
-   its key, the gap it keeps over the queue and as much under the top, so a notice over the open queue covers no key
-   of the top, whose height layouts/desk.js measures into --window-top. */
+   and the width of the approved prototype, and rises into place as the prototype's does; shut, it leaves at once, as
+   a dialog of glass does, and stays off the page, where its display would keep it. The notice rises above the dock,
+   and while the queue is open, --notice-gap above the queue, whose height layouts/desk.js measures, so neither covers
+   a control of the other. The queue leaves under the top --notice-room, for a notice of one line, whose height
+   layouts/desk.js reads into --notice-height, the gap it keeps over the queue and as much under the top, so a notice
+   over the open queue covers no key of the top, whose height layouts/desk.js measures into --window-top. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100dvh - var(--window-top) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px;
+  transition: opacity 180ms ease, translate 220ms var(--spring), scale 220ms var(--spring);
 }
+@starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
+@media (prefers-reduced-motion: reduce) { .desk #queue[popover] { transition-property: opacity; } }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
-:root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
+:root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
 #notice[popover] { top: auto; overflow: visible; }
 
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the tabs, where layouts/desk.js

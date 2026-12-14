@@ -165,11 +165,12 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * that stays while the panel scrolls. Below 1000 px the desk is one column, with no glass at its side, and the pieces
  * of the side panel move to the tabs, keeping their focus and an open dialog. The heights of the dock and of the open
  * queue go to --dock-height and --queue-height, the last also as the queue opens: the notice rises above the dock and
- * the open queue. The top holds the name Ritmelli, the search pill, and the capsule of the devices and the phone, a
- * glass fixed to the window whose two keys show their icon with the sheen and keep their name for a screen reader, with
- * Shut down beside it. The height of the top goes to --window-top on the root of the page, the height of the drag
- * region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for the fade under the top.
- * The window controls come last, after the overlays.
+ * the open queue. The height of a notice of one line, its key within its edges as the sheet of the notice sets them,
+ * goes to --notice-height, for the room the open queue leaves it under the top. The top holds the name Ritmelli, the
+ * search pill, and the capsule of the devices and the phone, a glass fixed to the window whose two keys show their icon
+ * with the sheen and keep their name for a screen reader, with Shut down beside it. The height of the top goes to
+ * --window-top on the root of the page, the height of the drag region of the window, and the column marks when it has
+ * scrolled more than FADE_AFTER px, for the fade under the top. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -220,6 +221,10 @@ export function mount(root, tools) {
   noticeBox.popover = "manual";
   const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
+  const edge = getComputedStyle(noticeBox);
+  const key = getComputedStyle(/** @type {HTMLElement} */ (noticeBox.querySelector("button")));
+  const sizes = [key.minHeight, edge.borderTopWidth, edge.borderBottomWidth].map(parseFloat);
+  document.body.style.setProperty("--notice-height", `${sizes.reduce((sum, size) => sum + size, 0)}px`);
   places.queue.addEventListener("toggle", () => {
     opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
     measure("queue", places.queue);

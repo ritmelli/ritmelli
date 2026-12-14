@@ -16,8 +16,8 @@ import { splitTitle } from "../title.js";
 
 const DRAWING_PX = 12;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
-<ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle" aria-pressed="false">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
-<p class="off"></p><p class="empty"></p><div class="first" hidden><p></p><button type="button">${icon("search")}<span></span></button></div>
+<ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
+<p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
 <dialog class="glass-floating" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
   ["h2", "queue.heading"],
@@ -63,9 +63,10 @@ function line(className, text) {
  * The row of an entry. Save holds its looks one over the other, for the sheet of the save button to show the one of its
  * look: the bookmark with its short name under it, as Remove has, also for a download to try again; the ring of the
  * download; the check of a video on the shelf with Saved under it, which takes no press, as a record leaves the shelf
- * from its menu. Remove holds the trash can of the desk and the × of the phone, for the sheet of the queue to show the
- * one of the pointer. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says that
- * it is one, as the title over it does not.
+ * from its menu, and whose label says it is on the shelf, in place of the label of the save key that removes it.
+ * Remove holds the trash can of the desk and the × of the phone, for the sheet of the queue to show the one of the
+ * pointer. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says that it is
+ * one, as the title over it does not.
  * @param {QueueEntry} entry
  * @param {boolean} upNext
  * @param {Tools["t"]} t
@@ -84,6 +85,7 @@ function row(entry, upNext, t) {
   const ring = '<span class="gauge"><span class="ring" aria-hidden="true"></span></span>';
   const kept = `<span class="kept">${icon("check")}${line("name", t("queue.saved")).outerHTML}</span>`;
   const looks = `${get}${ring}${kept}`;
+  const words = /** @type {Tools["t"]} */ ((key, params) => t(key === "save.button.saved" ? "queue.saved_label" : key, params));
   const play = button("play", t("queue.play", { title }), "");
   const remove = button("remove", t("queue.remove", { title }), icon("trash") + icon("x"));
   remove.append(line("name", t("queue.remove_short")));
@@ -96,8 +98,7 @@ function row(entry, upNext, t) {
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
     save.hidden = !showsSave(state, video, entry.similar);
-    if (!save.hidden) paintSave(save, state, t, looks);
-    if (look === "saved") save.ariaLabel = t("queue.saved_label", { title });
+    if (!save.hidden) paintSave(save, state, words, looks);
     save.ariaDisabled = look === "saved" ? "true" : null;
     const { stage, qid } = state.transition ?? {};
     ready.hidden = stage !== "armed" || qid !== entry.qid;
@@ -137,7 +138,7 @@ export function mount(root, { send, mirror, t }) {
   const autoplay = switchButton(t("queue.autoplay"));
   autoplayLabel.append(autoplay);
   shuffle.title = t("queue.shuffle");
-  found(".first p").append(...bolded(t("queue.first")));
+  found(".first p").append(...bolded(t("queue.first", { add: t("search.result.add") })));
   const count = found(".count");
   const asked = /** @type {HTMLDialogElement} */ (found("dialog"));
   refract(asked, "floating");
