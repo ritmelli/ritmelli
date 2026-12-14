@@ -25,7 +25,7 @@ def cases(test: ast.FunctionDef) -> int:
     count = 1
     for mark in test.decorator_list:
         match mark:
-            case ast.Call(args=[_, ast.List() | ast.Tuple() as given, *_]):
+            case ast.Call(args=[_, ast.List() | ast.Tuple() as given]):
                 count *= len(given.elts)
             case _:
                 pass
@@ -42,7 +42,7 @@ def sent(test: ast.FunctionDef, names: dict[str, ast.expr]) -> set[str]:
 
 
 def scenarios(tree: ast.Module, commands: set[str]) -> int:
-    names = bound(tree.body)
+    names = bound([n for n in tree.body if isinstance(n, ast.Assign)])
     tests = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
     named = [n for n in tests if n.name.startswith("test")]
     return sum(cases(n) for n in named if commands & sent(n, names))

@@ -54,6 +54,11 @@ def test_the_example_moves_its_entry_to_the_top_and_the_built_order_stays() -> N
     example = sent(Move)
     start = replace(QUEUE, items=(Q2, Q1, S3))
     assert run(start, example) == Outcome(State().put(QUEUE), events=CHANGED)
+
+
+@pytest.mark.parametrize("example", [Remove("q1"), Remove("q2")])
+def test_each_entry_leaves(example: Remove) -> None:
+    assert run(QUEUE, example).state != QUEUE
 """
 PARAMETER = """\
 @pytest.mark.parametrize(
@@ -72,10 +77,10 @@ def test_a_choice_that_opens_saves_those_named_and_says_one_left_out_is_missing(
 CALLED = """\
 @pytest.mark.parametrize(
     ("record", "events", "refused"),
-    [
+    (
         ("r2", (TempoAsked(), SimilarAsked()), (VIDEO,)),
         ("r1", (NextChanged(), TempoAsked()), ()),
-    ],
+    ),
 )
 def test_a_similar_entry_that_leaves_with_its_record_stays_out_and_asks_to_fill_its_place(
     record: str, events: tuple[Event, ...], refused: tuple[str, ...]
@@ -91,7 +96,7 @@ FORMS = {
     "playback/stop_test.py:36": (STOP, {"Play": 0, "Stop": 1}),
     "queue/enqueue_test.py:30": (PACKED, {"Enqueue": 1}),
     "queue/enqueue_download_test.py:27": (IN_MODULE, {"Enqueue": 1}),
-    "queue/move_test.py:17": (IN_TEST, {"Move": 1}),
+    "queue/move_test.py:17": (IN_TEST, {"Move": 1, "Remove": 2}),
     "devices/on_devices_opened_test.py:47": (PARAMETER, {"ChooseDevices": 3}),
     "library/delete_list_test.py:38": (CALLED, {"Delete": 2}),
     "session/on_waited_test.py:7": (NO_RUN, {"Duck": 0}),
@@ -201,7 +206,7 @@ def test_no_annotated_name_of_a_feature_test_holds_a_command() -> None:
     classes = [n for t in trees.values() for n in t.body if isinstance(n, ast.ClassDef)]
     commands = {n.name for n in classes if "Command" in map(ast.unparse, n.bases)}
     tests = [t for p, t in trees.items() if any(map(p.match, rule.TESTS))]
-    found = [n for t in tests for n in ast.walk(t) if isinstance(n, ast.AnnAssign)]
+    found = [n for t in tests for n in t.body if isinstance(n, ast.AnnAssign)]
     names = [(n, x.id) for n in found for x in ast.walk(n) if isinstance(x, ast.Name)]
     assert "Delete" in commands
     assert [ast.unparse(n) for n, name in names if name in commands] == []
