@@ -1,0 +1,12 @@
+{
+  "caught": [
+    {"file": "tools/shot_keys_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_keys_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_send_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_send_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-14T17:16:14+00:00", "tool": "pyright"},
+    {"file": "tools/shot_send_test.py", "rule": "uv run pytest", "time": "2026-12-14T17:18:32+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "273233dd9e22778f66b1ee9c6f00a9c1a7a7080673b8a1888cdf90678bfde5f7"
+}
