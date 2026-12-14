@@ -1,11 +1,9 @@
-/* The Effects pane ends on a line of the audio devices, as wide as the effects above it and under a thin rule: the
-   headset, its status dot, its name and a chevron at its end for the dialog it opens. The line is the button of the
-   devices piece itself, so the dialog gives the focus back to it when it closes. */
-#pane-effects > #devices {
-  max-width: 358px; margin: 14px auto 0; padding-top: 6px; border-top: 1px solid rgb(222 238 255 / 20%);
-}
+/* The Effects pane ends on a line of the audio devices, under a thin rule: the headset, its status dot, its name and a
+   chevron at its end for the dialog it opens. The line is the button of the devices piece itself, so the dialog gives
+   the focus back to it when it closes. */
+#pane-effects > #devices { margin-top: 14px; padding-top: 6px; border-top: 1px solid rgb(222 238 255 / 20%); }
 #pane-effects > #devices > .open {
-  display: flex; width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; font-size: 15px; font-weight: 500;
+  width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; font-size: 15px; font-weight: 500;
 }
 #pane-effects > #devices > .open::after {
   content: ""; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--text-soft);
