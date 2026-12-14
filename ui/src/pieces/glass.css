@@ -62,8 +62,9 @@
   .glass-pill:active::before { content: ""; position: absolute; inset: -2px -4px; border-radius: inherit; }
 }
 
-/* The light that follows the mouse over a control, where ui/src/pieces/sheen.js writes --mx and --my. It keeps to the
-   round corners of the control, so the control clips nothing and the focus ring of a child at its edge stays whole. */
+/* The light that follows the mouse over a control, at the --mx and --my the sheen listener of the pieces writes. It
+   keeps to the round corners of the control, so the control clips nothing and the focus ring of a child at its edge
+   stays whole. */
 .sheen { position: relative; }
 .sheen::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
