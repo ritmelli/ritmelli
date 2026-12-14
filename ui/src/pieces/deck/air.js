@@ -1,11 +1,13 @@
 /**
- * The deck on air, as the deck and the mix read it: the second it is at, a time as a clock, the time to the next
- * transition, and the plan of a transition read at a second of the track on air.
+ * The deck on air, as the deck, the hero and the mix read it: the second it is at, a time as a clock, the time to the
+ * next transition, the tempo it plays at, and the plan of a transition read at a second of the track on air.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
  * `fade_in`, then in a straight line to full at `full_at`.
  */
+
+import { speedText, tempoOf } from "../tempo.js";
 
 /** @import { EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -48,6 +50,18 @@ export function position(mirror) {
 export function comingIn(mirror) {
   const coming = mirror.state.transition?.coming;
   return coming ? { seconds: Math.max(0, coming.at - position(mirror)), beat: coming.beat } : null;
+}
+
+/**
+ * The tempo of the deck on air: that of the end of the track on air while a transition is coming, else that of the start
+ * of the track the last transition brought, else that of the track. With it, how far the track plays from its tempo,
+ * while a beat transition still brings it back.
+ * @param {Tools["mirror"]} mirror
+ */
+export function paceOf(mirror) {
+  const { coming, done } = mirror.state.transition ?? {};
+  const bpm = coming?.grid_out?.bpm ?? done?.grid_in?.bpm ?? tempoOf(mirror.state.playback?.track);
+  return { bpm, speed: speedText(done?.beat ? speedAt(done, since(done, position(mirror))) - 1 : 0) };
 }
 
 /** @param {number} seconds */
