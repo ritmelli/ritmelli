@@ -1,9 +1,4 @@
-#pairing-open {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px;
-  background: rgba(255,240,220,.04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
-}
-#pairing-open svg { width: 1.125rem; height: 1.125rem; }
+#pairing-open { align-items: center; justify-content: center; }
 
 /* The dialog of the approved prototype of the glass desk. Its title stays in view, and the rest scrolls in a box of its
    own where the window is too short for it, such as the smallest window of the pc; the box keeps room for the focus

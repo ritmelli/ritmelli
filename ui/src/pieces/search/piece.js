@@ -38,7 +38,8 @@ const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-line
 const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
 const PLACE = `<button class="pill" type="button">${icon("search")}<span class="wide"></span><span class="short"></span>
-<kbd>Ctrl+K</kbd></button><div class="overlay"><form role="search"><button class="back" type="button" hidden>
+<kbd>Ctrl+K</kbd><span class="badge" hidden>${icon("wifi-off")}<span></span></span></button><div class="overlay">
+<form role="search"><button class="back" type="button" hidden>
 <svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true"><path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/></svg></button>
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
 ${icon("search")}</button><button class="clear" type="button">
@@ -99,7 +100,9 @@ export function mount(root, { send, mirror, t }) {
   const [found, heading, status, error, list, tail] = [".found", "h2", ".status", ".error", "ul", ".more"].map(pick);
   const [roll, back, pill, overlay, form] = [".roll", ".back", ".pill", ".overlay", "form"].map(pick);
   const [youtube, shelf, shelfList] = [".roll > .group", ".shelf", ".shelf ul"].map(pick);
+  const [wide, kbd, badge] = [".pill .wide", ".pill kbd", ".pill .badge"].map(pick);
   const lit = Boolean(root.closest(".desk"));
+  const down = () => Boolean(mirror.state.library?.youtube_down);
   const worded = (/** @type {string} */ part, /** @type {"download" | "check"} */ drawing, /** @type {string} */ key) =>
     `<span class="${part}">${icon(drawing)}${made("span", "", t(key)).outerHTML}</span>`;
   const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
@@ -121,6 +124,7 @@ export function mount(root, { send, mirror, t }) {
   let pressed = false;
   let shelfDrawn = "[]";
   let pane = document.body.dataset.pane;
+  let youtubeDown = false;
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
@@ -255,17 +259,22 @@ export function mount(root, { send, mirror, t }) {
     back.hidden = !looked || pane !== "shelf";
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
+    const youtubeHidden = lit && youtubeDown && !link;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
-    youtube.hidden = !lit || !hits.length;
+    youtube.hidden = !lit || !hits.length || youtubeHidden;
+    if (youtubeHidden && list.contains(document.activeElement)) input.focus();
+    list.hidden = tail.hidden = youtubeHidden;
     drawShelf();
-    const none = !busy && !failed && !hits.length && !shelfList.childElementCount;
+    const none = !youtubeHidden && !busy && !failed && !hits.length && !shelfList.childElementCount;
     status.classList.toggle("none", lit && none);
-    if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
+    status.classList.toggle("youtube-down", youtubeHidden);
+    if (youtubeHidden) status.textContent = t("search.youtube_down.group");
+    else if (busy) status.replaceChildren(made("span", "lamp"), t("search.searching"));
     else if (lit && none) {
       status.innerHTML = icon("search");
       status.append(made("strong", "", t("search.no_match")), made("small", "", t("search.no_match_hint")));
     } else status.textContent = link ? t("search.link_hint") : none ? t("search.no_results") : "";
-    showError(failed);
+    showError(youtubeHidden && failed?.key === "search.failed" ? null : failed);
     const over = end && hits.length ? t("search.end") : "";
     if (more) tail.replaceChildren(made("span", "lamp"), t("search.loading_more"));
     else tail.textContent = stuck ? t("search.more_failed") : over;
@@ -393,14 +402,35 @@ export function mount(root, { send, mirror, t }) {
 
   const short = lit ? COMPACT : NARROW;
   const showPrompt = () => {
-    const key = pane === "search" ? "search.prompt_song" : short.matches ? "search.prompt_short" : "search.prompt";
+    const key = youtubeDown
+      ? "search.youtube_down.prompt"
+      : pane === "search"
+        ? "search.prompt_song"
+        : short.matches
+          ? "search.prompt_short"
+          : "search.prompt";
     input.placeholder = t(key);
   };
-  showPrompt();
+
+  /**
+   * While YouTube is down, names the search of the shelf in the field and in its name for screen readers, and in the
+   * wide text of the pill of the desk, which the compact window hides; the pill hides Ctrl+K and shows Offline at its
+   * end.
+   */
+  function showDown() {
+    youtubeDown = down();
+    const words = t(youtubeDown ? "search.youtube_down.prompt" : "search.prompt");
+    badge.hidden = !youtubeDown;
+    kbd.hidden = youtubeDown;
+    wide.textContent = words;
+    input.setAttribute("aria-label", words);
+    showPrompt();
+  }
+
   short.addEventListener("change", showPrompt);
-  input.setAttribute("aria-label", t("search.prompt"));
-  pick(".pill .wide").textContent = t("search.prompt");
   pick(".pill .short").textContent = t("search.pill_short");
+  pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
+  showDown();
   youtube.textContent = t("search.group.youtube");
   pick(".shelf .group").textContent = t("search.group.shelf");
   pill.setAttribute("aria-keyshortcuts", "Control+K");
@@ -490,5 +520,11 @@ export function mount(root, { send, mirror, t }) {
     if (looked && holdsEntry()) pushBack("search", close);
   });
   back.addEventListener("click", close);
-  mirror.subscribe(() => (drawShelf() ? draw() : mark()));
+  mirror.subscribe(() => {
+    const turned = down() !== youtubeDown;
+    if (turned) showDown();
+    if (turned && lit && !youtubeDown && looked?.failed) look(looked.text);
+    else if (turned || drawShelf()) draw();
+    else mark();
+  });
 }
