@@ -19,7 +19,7 @@
 #buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; height: var(--row-height); padding: 12px 16px 4px; }
 #buttons button {
   display: flex; flex-direction: column; align-items: center; gap: 6px; margin-inline: -4px; padding: 0; border: 0;
-  border-radius: 12px; background: none; color: #F8FBFF; font-size: 12px; line-height: 1.15;
+  background: none; color: #F8FBFF; font-size: 12px; line-height: 1.15;
 }
 #buttons button:focus-visible { outline: none; }
 #buttons button:focus-visible .circle { outline: 3px solid var(--amber); outline-offset: 3px; }
