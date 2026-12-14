@@ -41,7 +41,7 @@ const PLACE = `<button class="pill" type="button">${icon("search")}<span class="
 <svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true"><path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/></svg></button>
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
 ${icon("search")}</button><button class="clear" type="button">
-<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/></svg></button>
+<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <button class="esc" type="button">Esc</button></form><div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
 <div class="roll"><ul></ul><p class="more" aria-live="polite"></p></div></div></div>`;

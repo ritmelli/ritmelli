@@ -130,8 +130,9 @@
 }
 /* On the desk the search is a pill in the top, as the approved prototype of the glass desk draws it, and opens over
    the page where layouts/desk.js places it: its field in the place and the size of the pill, with the magnifier at its
-   start and the clear key and Esc at its end, its results under it, and the veil behind them. Elsewhere the field and
-   the results sit in the place of the search. */
+   start and the clear key, a white × on a dim disc, and Esc at its end, its results under it, and the veil behind
+   them. Elsewhere the field and the results sit in the place of the search, and the clear key is the disc of v0.7.0
+   with the × cut out. */
 #search :is(.pill, .esc) { display: none; }
 .desk #search .pill {
   display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 18px; border-radius: 999px;
@@ -160,14 +161,17 @@
   position: relative; flex: none; width: var(--search-field-width); height: 46px;
   margin-left: var(--search-field-inset); gap: 10px; padding: 0 13px 0 18px; border-radius: 999px;
 }
-.desk #search input { padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; }
+.desk #search input {
+  padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; transform: translateY(-1px);
+}
 .desk #search input::placeholder { color: rgb(242 246 255 / 80%); }
 .desk #search form > :is(.magnifier, .clear) {
   display: grid; align-self: center; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 50%;
 }
 .desk #search form > .magnifier { order: -1; color: inherit; }
-.desk #search form > .clear { color: rgb(240 245 255 / 76%); }
+.desk #search form > .clear { background: rgb(255 255 255 / 20%); color: white; }
 .desk #search .clear svg { width: 18px; height: 18px; }
+.desk #search .clear circle, #search:not(.desk *) .clear svg > path { display: none; }
 .desk #search .esc {
   display: block; height: 24px; padding: 0 8px 2px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 7px;
   background: rgb(255 255 255 / 7%); color: rgb(246 249 255 / 94%); font-size: 12px;
