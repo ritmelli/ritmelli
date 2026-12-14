@@ -28,6 +28,9 @@ class Record:
     video_thumb: str | None = None
     cover_looked_up: bool = False
     tempo: Tempo | None = None
+    short_title: str | None = None
+    played_at: str | None = None
+    icon: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +65,7 @@ class LibraryState:
     analyzed: tuple[str, ...] = ()
     analyzing: str | None = None
     loudness: tuple[VideoLoudness, ...] = ()
+    youtube_down: bool = shown(False, to={Role.PHONE})
 
 
 @dataclass(frozen=True)

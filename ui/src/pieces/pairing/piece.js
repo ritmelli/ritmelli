@@ -1,69 +1,41 @@
 import { said } from "../../texts.js";
-import { bolded } from "../bold.js";
+import { icon } from "../icons.js";
+import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
+import { screen } from "./screen.js";
+import { say, written } from "./written.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 /** @import { PairingPhone } from "../../contract.js" */
 /** @typedef {{url: string | null, code: string | null, burned: boolean, qr: readonly string[]}} Pairing */
 
-const DIGITS = 6;
 const QR_PX = 220;
 const QR_MIN_PX = 3;
 const QR_BORDER = 4;
-const SCREEN = `<form class="screen dialog" novalidate>
-<h2 data-text="pairing.connect_title"></h2>
-<p data-text="pairing.how_to"></p>
-<label><span data-text="pairing.code_label"></span>
-<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false"></label>
-<p class="message" role="status"></p>
-<button class="send" type="submit" data-text="pairing.connect"></button>
-</form>`;
-const PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg>`;
-const PANEL = `<button id="pairing-open" type="button">${PHONE}<span data-text="pairing.open"></span></button>
-<dialog aria-labelledby="pairing-title"><form method="dialog">
-<h2 id="pairing-title" data-text="pairing.title"></h2>
+const BLOCK = 3;
+const COPIED_MS = 1400;
+const PANEL = `<button id="pairing-open" type="button">${icon("phone")}<span data-text="pairing.open"></span></button>
+<dialog class="glass-floating" aria-labelledby="pairing-title"><form method="dialog">
+<div class="head"><h2 id="pairing-title" data-text="pairing.title"></h2><button class="close">${icon("x")}</button></div>
+<div class="scroll">
 <p class="no-network" data-text="pairing.no_network" hidden></p>
-<div class="pair" hidden><div class="qr"></div><div class="steps">
-<p class="step" data-text="pairing.scan"></p>
-<p class="step open"></p>
-<p class="step code"></p>
+<div class="pair" hidden>
+<div class="qr"></div>
+<p class="hint" data-text="pairing.hint"></p>
+<p class="code"><span></span><span></span></p>
 <p class="blocked error" data-text="pairing.burned"></p>
 <button class="new-code" type="button" data-text="pairing.new_code"></button>
-</div></div>
+<button class="address" type="button"><span></span>${icon("copy")}</button>
+</div>
 <p class="message" role="status"></p>
-<h3 data-text="pairing.phones"></h3>
-<p class="none" data-text="pairing.no_phones"></p>
-<ul></ul>
-<button data-text="pairing.close"></button>
+<section class="phones"><h3 data-text="pairing.phones"></h3><p class="none" data-text="pairing.no_phones"></p><ul></ul></section>
+</div>
 </form></dialog>`;
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-const given = new URLSearchParams(location.search).get("pair");
-if (given) history.replaceState(null, "", location.pathname + location.hash);
-
-/**
- * @param {HTMLElement} root
- * @param {string} markup
- * @param {Tools["t"]} t
- */
-function written(root, markup, t) {
-  root.innerHTML = markup;
-  for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
-    each.replaceChildren(...bolded(t(each.dataset.text ?? "")));
-  }
-  return (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
-}
-
-/**
- * @param {HTMLElement} line
- * @param {string} text
- */
-function say(line, text, error = false) {
-  line.textContent = text;
-  line.classList.toggle("error", error);
-}
 
 /** @param {readonly string[]} rows */
 function drawn(rows) {
@@ -72,43 +44,18 @@ function drawn(rows) {
   const path = rows.flatMap((row, y) =>
     [...row.matchAll(/1+/g)].map(({ 0: run, index }) => `M${index + QR_BORDER} ${y + QR_BORDER}h${run.length}v1h-${run.length}z`));
   return `<svg width="${side * px}" height="${side * px}" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img">`
-    + `<rect width="${side}" height="${side}" fill="#F4EFE6"/><path fill="#2A1812" d="${path.join("")}"/></svg>`;
+    + `<rect width="${side}" height="${side}" fill="white"/><path fill="#0B111E" d="${path.join("")}"/></svg>`;
 }
 
 /**
- * @param {HTMLElement} root
- * @param {Tools} tools
- */
-function screen(root, { send, t }) {
-  const pick = written(root, SCREEN, t);
-  const input = /** @type {HTMLInputElement} */ (pick("input"));
-  const message = pick(".message");
-  const button = /** @type {HTMLButtonElement} */ (pick(".send"));
-
-  /** @param {string} code */
-  async function pair(code) {
-    button.disabled = true;
-    say(message, t("pairing.connecting"));
-    const reply = await send("pair", { code, device: navigator.userAgent });
-    if (reply.ok) return location.reload();
-    button.disabled = false;
-    say(message, said(reply.error), true);
-  }
-
-  pick("form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const code = input.value.replace(/\D/g, "");
-    if (code.length !== DIGITS) return say(message, t("pairing.need_code"), true);
-    input.blur();
-    pair(code);
-  });
-  if (given) {
-    input.value = given;
-    pair(given);
-  }
-}
-
-/**
+ * The pairing of the pc, in a dialog of floating glass: the QR code, the code in two blocks of three digits, and the
+ * address of the app on the home network, which a click copies. Under them, the paired phones, each with Disconnect, and
+ * a green dot with Connected now on each phone whose page is open now. A blocked code hides the hint, the QR code, the
+ * code and the address, and shows the button for a new code; the focus on the address or on that button moves to the
+ * other as they swap, and to the close button when the pc leaves the home network and both hide. A pressed Disconnect
+ * keeps the focus while it waits. As the list of phones is drawn again, the focus on a Disconnect stays on the row of
+ * its phone, or moves to the row that took its place, or to the row above when it was the last one, or to the close
+ * button when no phone is left.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -118,19 +65,40 @@ function panel(root, { send, mirror, t }) {
   const box = pick(".pair");
   const qr = pick(".qr");
   const message = pick(".message");
+  const close = pick(".close");
+  const newCode = pick(".new-code");
+  const copy = pick(".address");
+  const address = pick(".address span");
+  const list = pick("ul");
   /** @type {Pairing | null} */
   let view = null;
   let viewRev = -1;
   let listed = "";
+  let url = "";
+  let copied = 0;
+  close.setAttribute("aria-label", t("pairing.close"));
+  copy.title = t("pairing.copy");
+  refract(dialog, "floating");
+
+  function showAddress() {
+    address.textContent = url && new URL(url).host;
+  }
 
   /** @param {Pairing} next */
   function paint(next) {
+    const held = document.activeElement;
     view = next;
+    url = next.url ?? "";
     pick(".no-network").hidden = next.url !== null;
     box.hidden = next.url === null;
     box.classList.toggle("burned", next.burned);
-    pick(".open").replaceChildren(...bolded(t("pairing.or_open", { url: next.url ?? "" })));
-    pick(".code").textContent = next.code;
+    const [shown, hidden] = next.burned ? [newCode, copy] : [copy, newCode];
+    if (held === hidden) shown.focus();
+    if (box.hidden && box.contains(held)) close.focus();
+    const [first, second] = pick(".code").children;
+    first.textContent = next.code?.slice(0, BLOCK) ?? "";
+    second.textContent = next.code?.slice(BLOCK) ?? "";
+    showAddress();
     qr.innerHTML = next.qr.length ? drawn(next.qr) : "";
     qr.querySelector("svg")?.setAttribute("aria-label", t("pairing.qr"));
   }
@@ -162,55 +130,76 @@ function panel(root, { send, mirror, t }) {
     return new Date(iso).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
 
-  /** @param {PairingPhone} phone */
-  function row(phone) {
+  /**
+   * @param {PairingPhone} phone
+   * @param {boolean} online
+   */
+  function row(phone, online) {
     const name = phone.name || t("pairing.device");
-    const since = when(phone.since);
     const button = Object.assign(document.createElement("button"), {
       type: "button", textContent: t("pairing.disconnect"),
     });
-    button.setAttribute("aria-label", t("pairing.disconnect_label", { name, when: since }));
+    button.setAttribute("aria-label", t("pairing.disconnect_label", { name, when: when(phone.since) }));
     button.addEventListener("click", async () => {
-      button.disabled = true;
+      if (button.ariaDisabled) return;
+      button.ariaDisabled = "true";
       const reply = await send("disconnect", { id: phone.id });
       if (reply.ok) return say(message, t("pairing.disconnected"));
-      button.disabled = false;
+      button.ariaDisabled = null;
       say(message, said(reply.error), true);
     });
+    const words = document.createElement("div");
+    words.append(Object.assign(document.createElement("b"), { textContent: name }));
+    if (online) words.append(Object.assign(document.createElement("span"), { className: "online", textContent: t("pairing.online") }));
+    const label = Object.assign(document.createElement("div"), { className: "phone", innerHTML: icon("phone") });
+    label.append(words);
     const item = document.createElement("li");
-    const seen = t("pairing.since", { when: since, seen: when(phone.seen) });
-    item.append(
-      Object.assign(document.createElement("b"), { textContent: name }),
-      Object.assign(document.createElement("small"), { textContent: seen }),
-      button,
-    );
+    item.dataset.id = phone.id;
+    item.append(label, button);
     return item;
   }
 
   function draw() {
     const pairing = mirror.state.pairing;
     const phones = pairing?.phones ?? [];
+    const online = pairing?.online ?? [];
     if (dialog.open && view && mirror.rev >= viewRev && (pairing?.home_url ?? null) !== view.url) showPairing();
     if (dialog.open && view?.code && mirror.rev >= viewRev && !pairing?.code) {
       paint({ ...view, code: null, qr: [], burned: Boolean(pairing?.burned) });
       if (!pairing?.burned) showPairing();
     }
-    const now = JSON.stringify(phones);
+    const now = JSON.stringify(phones.map(({ id }) => [id, online.includes(id)]));
     if (now === listed) return;
     listed = now;
     pick(".none").hidden = phones.length > 0;
-    pick("ul").replaceChildren(...phones.map(row));
+    const focused = document.activeElement;
+    const held = focused && list.contains(focused) ? focused.closest("li") : null;
+    const at = held ? [...list.children].indexOf(held) : -1;
+    list.replaceChildren(...phones.map((phone) => row(phone, online.includes(phone.id))));
+    const rows = /** @type {HTMLElement[]} */ ([...list.children]);
+    const same = rows.find((each) => each.dataset.id === held?.dataset.id);
+    if (held) ((same ?? rows[Math.min(at, rows.length - 1)])?.querySelector("button") ?? close).focus();
   }
 
   const open = pick("#pairing-open");
   open.title = t("pairing.title");
   open.addEventListener("click", () => {
     say(message, "");
-    dialog.showModal();
+    openModal(dialog, open);
     showPairing();
   });
-  pick(".new-code").addEventListener("click", async () => {
+  newCode.addEventListener("click", async () => {
     if (await ask(send("new_code", {}))) say(message, "");
+  });
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      return say(message, t("pairing.not_copied"), true);
+    }
+    address.textContent = t("pairing.copied");
+    clearTimeout(copied);
+    copied = setTimeout(showAddress, COPIED_MS);
   });
   mirror.subscribe(draw);
   draw();

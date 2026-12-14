@@ -1,8 +1,8 @@
 [slice]
-coming = {type = "Plan | None", default = "None"}
-done = {type = "Plan | None", default = "None"}
-stage = {type = "Literal['idle', 'waiting', 'due', 'finding', 'planning', 'armed', 'overlap']", default = "'idle'"}
-qid = {type = "str | None", default = "None"}
+coming = {type = "Plan | None", default = "None", shown = ["phone"]}
+done = {type = "Plan | None", default = "None", shown = ["phone"]}
+stage = {type = "Literal['idle', 'waiting', 'due', 'finding', 'planning', 'armed', 'overlap']", default = "'idle'", shown = ["phone"]}
+qid = {type = "str | None", default = "None", shown = ["phone"]}
 armed = {type = "Armed | None", default = "None"}
 
 [type.Armed]

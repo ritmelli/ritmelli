@@ -7,6 +7,7 @@ import pytest
 from aiohttp import web
 
 from ritmelli.features.pairing.state import HomeUrlChanged
+from ritmelli.kernel import Emit, Event
 from ritmelli.machine import single_instance
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
@@ -31,7 +32,7 @@ class Network:
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
-        self.posted: list[HomeUrlChanged] = []
+        self.posted: list[Event] = []
         self.hosts: list[set[str]] = []
         self.waited: list[float] = []
 
@@ -62,6 +63,7 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
     monkeypatch.setattr(run, "home_address", network.address)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
+    monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
@@ -76,10 +78,11 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
 
 
 def url(address: str | None) -> HomeUrlChanged:
-    return HomeUrlChanged(address and f"http://{address}:8799/t/ritmelli/")
+    page = address and f"http://{address}:8799/t/ritmelli/"
+    return HomeUrlChanged(page, address and "RITMELLI-PC")
 
 
-def test_the_site_follows_the_address_and_so_do_the_hosts_and_the_address_shown(
+def test_the_site_follows_the_address_and_so_do_the_hosts_and_the_address_and_name_shown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     network = went(monkeypatch, Network(["a", "a", "b", None], set(), set()))
@@ -179,7 +182,7 @@ def test_the_run_mode_watches_the_home_network_and_stops_before_the_site_closes(
     def claim(name: str, /) -> str:
         return name
 
-    def show(_url: str, _title: str, _data_folder: Path, /) -> None:
+    def show(_url: str, _title: str, _data_folder: Path, _post: Emit, /) -> None:
         slept.wait(1)
 
     monkeypatch.setattr(folder, "base", lambda: tmp_path)

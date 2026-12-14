@@ -1,7 +1,6 @@
 import { notice } from "../../notice.js";
-import { dressMini } from "../../pixel/sheets/mini-pedals.js";
-import { dress } from "../../pixel/sheets/stompboxes.js";
-import { elsewhere } from "../deck/piece.js";
+import { icon } from "../icons.js";
+import { covered } from "../overlay.js";
 
 /** @import { VoicePedal, VoiceVoiceEffectOption } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -9,6 +8,7 @@ import { elsewhere } from "../deck/piece.js";
 
 const NONE = "none";
 const PEDAL = "voice-changer";
+const SHORT_IN_GRID = "estourado";
 const BLOCKS = 6;
 const LABEL_KEYS = ["effects.voice_pedal.voice_low", "effects.voice_pedal.voice_high"];
 
@@ -27,13 +27,25 @@ function answered(reply) {
 }
 
 /**
+ * @param {string} tag
+ * @param {string} className
+ * @param {string} text
+ */
+function made(tag, className, text) {
+  return Object.assign(document.createElement(tag), { className, textContent: text });
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
   root.setAttribute("aria-label", t("effects.label"));
-  const halves = [0, 1].map(() => Object.assign(document.createElement("div"), { className: "half" }));
-  root.append(...halves);
+  const head = made("div", "head", "");
+  const groups = made("div", "groups", "");
+  const about = made("p", "about", "");
+  const changer = made("div", "pedal", "");
+  root.append(head, groups, about, changer);
   const display = Object.assign(document.createElement("p"), { className: "display" });
   display.setAttribute("aria-hidden", "true");
   const voiceStep = Object.assign(document.createElement("p"), { id: "voice-step", className: "sr" });
@@ -52,13 +64,22 @@ export function mount(root, { send, mirror, t }) {
   /**
    * @param {string} id
    * @param {string} name
+   * @param {string | null | undefined} drawing
    */
-  function stompbox(id, name) {
-    const button = Object.assign(document.createElement("button"), { type: "button", value: id, textContent: name });
+  function stompbox(id, name, drawing) {
+    const button = Object.assign(document.createElement("button"), { type: "button", value: id, innerHTML: icon(drawing) });
     button.setAttribute("aria-label", name.replaceAll("\u00AD", ""));
+    button.append(made("span", "name", name));
     button.addEventListener("click", () => pick(id));
     return button;
   }
+
+  const natural = Object.assign(stompbox(NONE, t("effects.none"), "natural"), { className: "natural" });
+  if (root.closest(".desk")) {
+    natural.setAttribute("aria-keyshortcuts", "0");
+    natural.append(made("kbd", "", "0"));
+  }
+  head.append(made("h2", "", t("effects.label")), natural);
 
   /**
    * @param {string} name
@@ -75,44 +96,40 @@ export function mount(root, { send, mirror, t }) {
 
   /** @param {VoiceVoiceEffectOption} each */
   function described(each) {
-    const button = stompbox(each.id, t(`effect.${each.id}.name`));
+    const name = t(`effect.${each.id}.name`);
+    const button = stompbox(each.id, name, each.look?.icon);
     const text = t(`effect.${each.id}.desc`) + (each.id === PEDAL ? ` ${t("effects.voice_pedal.how_to")}` : "");
     const said = Object.assign(document.createElement("span"), { id: `effect-${each.id}`, hidden: true });
     said.textContent = button.title = text;
-    button.setAttribute("aria-describedby", said.id);
+    if (each.id === SHORT_IN_GRID) button.append(made("span", "short", t(`effect.${each.id}.short`)));
     button.append(said);
-    if (each.look) {
-      button.style.setProperty("--color", each.look.color);
-      button.style.setProperty("--ink", each.look.ink);
-    }
     if (each.latency_ms > 0) {
-      const delay = Object.assign(document.createElement("span"), { id: `${said.id}-delay`, className: "delay" });
+      const delay = Object.assign(document.createElement("span"), { id: `${said.id}-delay`, hidden: true });
       delay.textContent = t("effects.delay", { ms: Math.round(each.latency_ms) });
       button.setAttribute("aria-describedby", `${said.id} ${delay.id}`);
-      button.append(delay);
-    }
-    if (each.id !== PEDAL) return button;
-    const voices = mirror.state.voice?.pedal?.voices ?? [];
-    const box = Object.assign(document.createElement("div"), { className: "pedal" });
-    box.append(button, display, ...LABEL_KEYS.map((key, index) => voiceButton(voices[index], key)));
-    return box;
+      const lit = made("span", "ms", t("effects.ms", { ms: Math.round(each.latency_ms) }));
+      lit.insertAdjacentHTML("beforeend", icon("check"));
+      button.append(lit, delay);
+    } else button.setAttribute("aria-describedby", said.id);
+    return button;
   }
 
   /** @param {readonly VoiceVoiceEffectOption[]} effects */
-  function lay(effects) {
+  function grouped(effects) {
     /** @type {Map<string, HTMLElement[]>} */
-    const groups = new Map();
-    for (const each of effects) groups.set(each.group, [...(groups.get(each.group) ?? []), described(each)]);
-    /** @type {HTMLElement[][]} */
-    const parts = [[stompbox(NONE, t("effects.none"))], []];
-    let before = 0;
-    for (const [group, buttons] of groups) {
-      const box = Object.assign(document.createElement("div"), { className: "group" });
-      box.append(Object.assign(document.createElement("h3"), { textContent: t(`effect.group.${group}`) }), ...buttons);
-      parts[before < effects.length / 2 ? 0 : 1].push(box);
-      before += buttons.length;
+    const byGroup = new Map();
+    for (const each of effects.filter((one) => one.id !== PEDAL)) {
+      byGroup.set(each.group, [...(byGroup.get(each.group) ?? []), described(each)]);
     }
-    halves.forEach((half, index) => half.replaceChildren(...parts[index]));
+    groups.replaceChildren(...[...byGroup].flatMap(([group, buttons]) => {
+      const box = made("div", "group", "");
+      box.append(...buttons);
+      return [made("h3", "", t(`effect.group.${group}`)), box];
+    }));
+    const pedal = effects.find((each) => each.id === PEDAL);
+    const voices = mirror.state.voice?.pedal?.voices ?? [];
+    changer.hidden = !pedal;
+    changer.replaceChildren(...(pedal ? [described(pedal), display, ...LABEL_KEYS.map((key, index) => voiceButton(voices[index], key))] : []));
   }
 
   /**
@@ -145,13 +162,21 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const voice = mirror.state.voice;
     const effects = voice?.effects ?? [];
+    const on = voice?.effect ?? NONE;
     const listed = JSON.stringify(effects.map((each) => [each.id, each.group]));
     if (listed !== drawn) {
       drawn = listed;
-      lay(effects);
+      grouped(effects);
     }
-    for (const button of root.querySelectorAll("button")) {
-      button.setAttribute("aria-pressed", String(button.value === (voice?.effect ?? NONE)));
+    if (about.dataset.on !== on) {
+      about.dataset.on = on;
+      const ms = Math.round(effects.find((each) => each.id === on)?.latency_ms ?? 0);
+      const name = on === NONE ? t("effects.none") : t(`effect.${on}.name`);
+      about.replaceChildren(made("strong", "", name), made("span", "", t(`effect.${on}.desc`)));
+      if (ms > 0) about.append(made("small", "", t("effects.ms", { ms })));
+    }
+    for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll("button[value]"))) {
+      button.setAttribute("aria-pressed", String(button.value === on));
       button.toggleAttribute("data-asked", button.value === voice?.asked);
     }
     if (voice?.pedal) drawPedal(voice.pedal, voice.pedal_voice || voice.pedal.voices[0]);
@@ -159,12 +184,10 @@ export function mount(root, { send, mirror, t }) {
 
   document.addEventListener("keydown", (event) => {
     const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.key !== "0" || event.repeat || held || elsewhere(event.target)) return;
+    if (event.key !== "0" || event.repeat || held || covered(event.target)) return;
     event.preventDefault();
     pick(NONE);
   });
   mirror.subscribe(draw);
   draw();
-  dressMini(root, () => mirror.state.voice?.effects ?? []);
-  dress(root, () => mirror.state.voice?.effects ?? []);
 }

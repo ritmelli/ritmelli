@@ -1,27 +1,31 @@
 import { notice } from "../../notice.js";
-import { CELL, dot, paint, rgb, scale } from "../../pixel/engine.js";
-import { dress } from "../../pixel/sheets/visor.js";
 import { deckSecond, untilCross } from "../deck/air.js";
-import { bpmText, tempoOf } from "../tempo.js";
+import { bandsOf } from "./colors.js";
+import { STEP_S, ask, askAgain, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
-/** @import { Brush } from "../../pixel/engine.js" */
-/** @typedef {readonly [number, number, number]} Color */
-/** @typedef {ReturnType<typeof shaped> & {ref: string}} Wave */
+/** @import { Covered } from "../cover.js" */
+/** @import { Bands, Color } from "./colors.js" */
+/** @import { Wave } from "./waves.js" */
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null, handed: boolean,
  *   secondOf: (u: number) => number}} View
  */
+/** @typedef {"both" | "top" | "bottom" | null} Halves */
 
-const STEP_S = 1 / 30;
-const WHOLE_S = 1;
-const AGAIN_MS = 2000;
-const RETRIES = 5;
 const NEAR_S = 10;
 const DRAG_PX = 3;
-const LOUD_SHARE = 0.05;
+const COLUMN_PX = 3;
+const BAR_PX = 2.6;
+const ROOM_PX = 6;
+const PIN_W_PX = 3;
+const PIN_H_PX = 3.5;
+const NEEDLE_PX = 2;
+const CAP_W_PX = 8;
+const CAP_H_PX = 2.5;
+const GLOW_PX = 10;
 const TURN_S = 1.2;
 const TURNS = 12;
 const LEVELS = 8;
@@ -34,21 +38,15 @@ const OTHER_WAIT_MS = 250;
 const NUDGE = 0.1;
 const NUDGE_S = 1;
 /** @type {Color} */
-const DARK = [11, 8, 7];
-const BACKGROUND = rgb(...DARK);
-const AXIS = rgb(46, 34, 25);
-const BOTH = rgb(16, 24, 26);
-const NEEDLE = rgb(255, 246, 228);
-/** @type {readonly Color[]} */
-const AMBER = [[168, 84, 22], [243, 167, 60], [255, 228, 170]];
-/** @type {readonly Color[]} */
-const CYAN = [[24, 104, 134], [58, 194, 222], [204, 246, 255]];
-/** @type {Color} */
-const BEAT = [255, 236, 204];
-/** @type {Color} */
-const BEAT_IN = [210, 250, 255];
-const AMPLITUDE = Float32Array.from({ length: 256 }, (_, byte) => (byte ? 10 ** (byte / 85 - 3) : 0));
-/** @type {Map<string, number[][]>} */
+const DARK = [10, 14, 24];
+const DIMMED = [0.34, 0.4, 0.32];
+const AXIS = "rgba(255, 255, 255, .22)";
+const OVERLAP = ["rgba(162, 86, 255, .14)", "rgba(162, 86, 255, .02)"];
+const NEEDLE = "#fff";
+const GLOW = "rgba(255, 255, 255, .92)";
+const LINE_ALPHA = [0.36, 0.22];
+const PIN_ALPHA = [1, 0.65];
+/** @type {Map<string, string[][]>} */
 const palettes = new Map();
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -66,18 +64,6 @@ function clock(seconds) {
   const whole = Math.max(0, Math.floor(seconds));
   const rest = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
   return whole < 3600 ? rest : `${Math.floor(whole / 3600)}:${rest.padStart(5, "0")}`;
-}
-
-/** @param {string} columns */
-function shaped(columns) {
-  const bytes = Uint8Array.from(atob(columns), (letter) => letter.charCodeAt(0));
-  const count = Math.floor(bytes.length / 3);
-  const loudest = new Uint32Array(256);
-  for (let i = 0; i < count; i++) loudest[Math.max(bytes[3 * i], bytes[3 * i + 1], bytes[3 * i + 2])]++;
-  let top = 255;
-  for (let sum = 0; top > 0 && sum < count * LOUD_SHARE; top--) sum += loudest[top];
-  const ceiling = Math.max(AMPLITUDE[top], 1e-3);
-  return { bytes, count, height: AMPLITUDE.map((amplitude) => Math.min(1, amplitude / ceiling) ** 0.8) };
 }
 
 /** @param {number} value */
@@ -103,9 +89,9 @@ function palette(base, gain) {
   const key = `${base} ${level}`;
   let colors = palettes.get(key);
   if (!colors) {
-    const share = 0.45 + (0.55 * level) / LEVELS;
-    const dim = [blend(base[0], DARK, 0.45), blend(base[1], DARK, 0.5), blend(base[1], DARK, 0.28)];
-    colors = [base, dim].map((tones) => tones.map((tone) => rgb(...blend(DARK, tone, share))));
+    const share = 0.56 + (0.44 * level) / LEVELS;
+    const dim = base.map((tone, band) => blend(tone, DARK, DIMMED[band]));
+    colors = [base, dim].map((tones) => tones.map((tone) => `rgb(${blend(DARK, tone, share).join(", ")})`));
     palettes.set(key, colors);
   }
   return colors;
@@ -208,11 +194,15 @@ function write(node, text) {
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
-export function mount(root, { send, mirror, t }) {
+export function mount(root, tools) {
+  const { send, mirror, t } = tools;
   root.innerHTML =
-    '<p class="caption"></p><span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
-    '<span class="badge" aria-hidden="true" hidden></span><p class="readouts"></p>';
-  const [caption, elapsed, left, badge, line] = /** @type {HTMLElement[]} */ ([...root.children]);
+    '<span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
+    '<span class="badge" aria-hidden="true" hidden></span>';
+  const [elapsed, left, badge] = /** @type {HTMLElement[]} */ ([...root.children]);
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   root.setAttribute("aria-label", t("visor.label"));
   const percent = new Intl.NumberFormat(document.documentElement.lang, {
     minimumFractionDigits: 1,
@@ -226,13 +216,8 @@ export function mount(root, { send, mirror, t }) {
   let gone = null;
   let onDeck = "";
   let queued = "";
+  let goneRef = "";
   let overlapping = false;
-  /** @type {Promise<unknown>} */
-  let asking = Promise.resolve();
-  let asked = false;
-  let retries = 0;
-  let stalled = false;
-  let again = 0;
   let mark = "";
   let base = 0;
   let since = 0;
@@ -254,8 +239,16 @@ export function mount(root, { send, mirror, t }) {
   let drag = null;
   let page = 0;
   let painted = "";
-  let markup = "";
   let drawing = 0;
+  /** @type {Covered | null} */
+  let deckTrack = null;
+  /** @type {Covered | null} */
+  let upNext = null;
+  /** @type {Covered | null} */
+  let goneTrack = null;
+  let colored = "";
+  /** @type {Bands} */
+  let bands;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
   /** @param {number} seconds */
@@ -324,73 +317,24 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * The line of readouts under the screen: the time of each deck, A on the left and B on the right, the transition, and
-   * the tempo of both decks, when one of them has one. And the caption on top of the screen: the kind of the transition
-   * while the outgoing track still sounds or a plan is on, else the state of the deck on air.
-   * @param {number} seconds
+   * The waveform on the canvas, in px of the page: one column of COLUMN_PX for each STEP_S, the track going out above
+   * the axis and the one coming in under it during the transition, and one track mirrored on both sides around it.
+   * @param {number} width
+   * @param {number} height
    */
-  function readouts(seconds) {
-    const { playback, queue, transition } = mirror.state;
-    const track = playback?.track;
-    const next = queue?.items[0];
-    const { coming, done } = transition ?? {};
-    const u = done ? behind(done, seconds - done.start) : 0;
-    const gone = done && track && u <= untilCross(done) + done.fade_out ? queue?.history?.at(-1) : undefined;
-    const air = {
-      name: "air",
-      time: track ? clock(seconds) : "-:--",
-      bpm: coming?.grid_out?.bpm ?? done?.grid_in?.bpm ?? tempoOf(track),
-    };
-    const cued =
-      gone && done
-        ? {
-            name: "next",
-            time: clock(outgoing(done, Math.max(0, u))),
-            bpm: done.grid_out?.bpm ?? tempoOf(gone),
-          }
-        : {
-            name: "next",
-            time: next ? "0:00" : "-:--",
-            bpm: coming?.grid_in?.bpm ?? tempoOf(next),
-          };
-    const [a, b] = root.parentElement?.querySelector("#next_deck[data-left]") ? [cued, air] : [air, cued];
-    const passage = coming
-      ? t("mix.transition_in", { time: clock(coming.at - seconds) })
-      : gone
-        ? t("visor.crossing")
-        : track && next && !playback?.repeat
-          ? t("visor.ends_in", { time: clock(length() - seconds) })
-          : track && playback?.repeat
-            ? t("visor.repeating")
-            : track
-              ? t("visor.no_next")
-              : "";
-    const html =
-      `<span class="${a.name}"><b>A</b>${a.time}</span><span class="${b.name}"><b>B</b>${b.time}</span>` +
-      (passage && `<span>${passage}</span>`) +
-      (a.bpm || b.bpm ? `<span>${t("visor.bpm", { a: bpmText(a.bpm), b: bpmText(b.bpm) })}</span>` : "");
-    if (html !== markup) line.innerHTML = markup = html;
-    const plan = gone ? done : coming;
-    const status = playback?.error && playback.status !== "playing" ? "error" : playback?.status;
-    write(caption, plan ? t(plan.beat ? "visor.beat" : "visor.by_volume") : t(`deck.status.${status}`));
-  }
-
-  /** @param {Brush} brush */
-  function draw(brush) {
-    const { cells, width, height } = brush;
+  function draw(width, height) {
     const { plan, now, out, into, handed } = view;
+    const columns = Math.floor(width / COLUMN_PX);
     const at = Math.floor(now / STEP_S);
-    const rows = height % 2 ? height : height - 1;
-    const axis = (rows - 1) / 2;
-    if (!reducedMotion.matches) page = at - Math.floor(width / 2);
-    else if (at < page + width * 0.05 || at > page + width * 0.9) page = at - Math.floor(width * 0.15);
+    const axis = Math.round(height / 2);
+    if (!reducedMotion.matches) page = at - Math.floor(columns / 2);
+    else if (at < page + columns * 0.05 || at > page + columns * 0.9) page = at - Math.floor(columns * 0.15);
     const edge = page * STEP_S;
     const ends = plan ? untilCross(plan) + plan.fade_out : 0;
     const turned = handed ? part((edge - ends) / TURN_S) : 0;
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
-    const entering = AMBER.map((color, band) => blend(CYAN[band], color, tint));
-    const all = Array.from({ length: rows }, (_, y) => y);
-    const [top, bottom] = [all.filter((y) => y < axis), all.filter((y) => y > axis)];
+    const leaving = handed ? bands.gone : bands.deck;
+    const entering = handed ? bands.deck.map((color, band) => blend(bands.back[band], color, tint)) : bands.next;
 
     /**
      * @param {number} u
@@ -398,16 +342,17 @@ export function mount(root, { send, mirror, t }) {
      */
     const sides = (u) => {
       if (!plan) {
-        const whole = { shape: into, seconds: u, gain: 1, base: AMBER };
+        const whole = { shape: into, seconds: u, gain: 1, base: bands.deck };
         return [whole, whole];
       }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: AMBER };
+      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
       return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
     };
 
     /**
+     * The three bands of a column from the axis: the low one as tall as the tallest, then the mid and the high over it.
      * @param {Side} side
      * @param {number} x
      * @param {boolean} played
@@ -415,57 +360,70 @@ export function mount(root, { send, mirror, t }) {
      */
     const half = ({ shape, seconds, gain, base }, x, played, direction) => {
       const i = Math.floor(seconds / STEP_S + 1e-6);
-      if (!shape || i < 0 || i >= shape.count) return 0;
+      if (!shape || i < 0 || i >= shape.count) return;
       const colors = palette(base, gain)[played ? 1 : 0];
-      const tall = (0.7 + 0.3 * gain) * axis;
+      const tall = (0.7 + 0.3 * gain) * (axis - ROOM_PX);
       const [low, mid, high] = [0, 1, 2].map((band) => Math.round(shape.height[shape.bytes[3 * i + band]] * tall));
-      for (let k = 1; k <= Math.max(low, mid, high); k++) {
-        cells[(axis + direction * k) * width + x] = k <= high ? colors[2] : k <= mid ? colors[1] : colors[0];
-      }
-      return high ? colors[2] : mid ? colors[1] : low ? colors[0] : 0;
+      [Math.max(low, mid, high), mid, high].forEach((size, band) => {
+        brush.fillStyle = colors[band];
+        brush.fillRect(x, direction < 0 ? axis - size : axis + 1, BAR_PX, size);
+      });
     };
 
     /**
      * @param {EffectsGrid | null} grid
      * @param {(second: number) => number} placed
-     * @param {(u: number) => number[] | null} rowsAt
+     * @param {(u: number) => Halves} halvesAt
      * @param {Color} color
      */
-    const beats = (grid, placed, rowsAt, color) => {
+    const beats = (grid, placed, halvesAt, color) => {
       if (!grid) return;
       for (let n = Math.ceil((grid.start - grid.phase) / grid.period); ; n++) {
         const second = grid.phase + n * grid.period;
         const u = placed(second);
-        const x = Math.round(u / STEP_S) - page;
-        if (second > grid.end || x >= width) return;
-        if (x < 0) continue;
-        for (const y of rowsAt(u) ?? []) dot(brush, x, y, rgb(...color, y === 0 || y === rows - 1 ? 255 : 77));
+        const column = Math.round(u / STEP_S) - page;
+        if (second > grid.end || column >= columns) return;
+        const halves = halvesAt(u);
+        if (column < 0 || !halves) continue;
+        const [x, played] = [column * COLUMN_PX + 1, u < now ? 1 : 0];
+        const [from, to] = { both: [0, height], top: [0, axis], bottom: [axis, height] }[halves];
+        brush.fillStyle = `rgba(${color.join(", ")}, ${LINE_ALPHA[played]})`;
+        brush.fillRect(x, from, 1, to - from);
+        brush.fillStyle = `rgba(${color.join(", ")}, ${PIN_ALPHA[played]})`;
+        if (halves !== "bottom") brush.fillRect(x - 1, 0, PIN_W_PX, PIN_H_PX);
+        if (halves !== "top") brush.fillRect(x - 1, height - PIN_H_PX, PIN_W_PX, PIN_H_PX);
       }
     };
 
-    cells.fill(BACKGROUND);
-    for (let x = 0; x < width; x++) {
-      const [up, down] = sides((page + x) * STEP_S);
-      const played = page + x < at;
-      if (up !== down) for (let y = axis + 1; y < rows; y++) cells[y * width + x] = BOTH;
-      const above = half(up, x, played, -1);
-      half(down, x, played, 1);
-      cells[axis * width + x] = (up === down && above) || AXIS;
+    const fill = brush.createLinearGradient(0, axis, 0, height);
+    OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
+    brush.fillStyle = fill;
+    brush.fillRect(-page * COLUMN_PX, axis, (Math.max(0, ends) / STEP_S) * COLUMN_PX, height - axis);
+    for (let column = 0; column < columns; column++) {
+      const [up, down] = sides((page + column) * STEP_S);
+      const played = page + column < at;
+      half(up, column * COLUMN_PX, played, -1);
+      half(down, column * COLUMN_PX, played, 1);
     }
     const slice = mirror.state.transition;
     if (plan?.beat) {
-      const inBeat = blend(BEAT_IN, BEAT, tint);
+      const ahead = (/** @type {number} */ second) => outputAt(plan, second);
       const back = (/** @type {number} */ second) => behind(plan, second - plan.start);
-      beats(plan.grid_out, (second) => outputAt(plan, second), (u) => (u < 0 ? all : u <= ends ? top : null), BEAT);
-      beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? bottom : all), inBeat);
+      beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), leaving[2]);
+      beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
     } else if (!plan) {
-      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => all, BEAT);
-      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => all, BEAT);
+      if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
+      if (slice?.coming?.beat) beats(slice.coming.grid_out, (second) => second, () => "both", bands.deck[2]);
     }
-    const needle = at - page;
-    for (let y = 0; y < rows; y++) dot(brush, needle, y, NEEDLE);
-    for (const y of [0, rows - 1]) for (const x of [needle - 1, needle + 1]) dot(brush, x, y, NEEDLE);
-    label(plan && ends >= edge && 0 <= edge + width * STEP_S ? plan : null);
+    brush.fillStyle = AXIS;
+    brush.fillRect(0, axis, width, 1);
+    const needle = (at - page) * COLUMN_PX + BAR_PX / 2;
+    brush.save();
+    Object.assign(brush, { shadowColor: GLOW, shadowBlur: GLOW_PX, fillStyle: NEEDLE });
+    brush.fillRect(needle - NEEDLE_PX / 2, 0, NEEDLE_PX, height);
+    for (const y of [0, height - CAP_H_PX]) brush.fillRect(needle - CAP_W_PX / 2, y, CAP_W_PX, CAP_H_PX);
+    brush.restore();
+    label(plan && ends >= edge && 0 <= edge + columns * STEP_S ? plan : null);
   }
 
   function render() {
@@ -473,25 +431,33 @@ export function mount(root, { send, mirror, t }) {
     const total = length();
     write(elapsed, clock(seconds));
     write(left, total ? `-${clock(Math.ceil(total - seconds))}` : clock(0));
-    readouts(seconds);
-    view = scene(seconds, Math.floor(root.clientWidth / CELL) * STEP_S);
-    const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${wave?.count} ${next?.count}`;
+    const { clientWidth: width, clientHeight: height } = root;
+    const ratio = devicePixelRatio;
+    view = scene(seconds, Math.floor(width / COLUMN_PX) * STEP_S);
+    const counts = `${wave?.count} ${next?.count} ${gone?.count}`;
+    const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${counts} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
-    paint(root, draw);
+    const [across, down] = [Math.round(width * ratio), Math.round(height * ratio)];
+    if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
+    brush.setTransform(ratio, 0, 0, ratio, 0, 0);
+    brush.clearRect(0, 0, width, height);
+    draw(width, height);
   }
 
+  /**
+   * A frame of the visor, none while the page is hidden. A visor that the search results hide skips its paint, and the
+   * frame after they close paints it.
+   */
   function tick() {
     drawing = 0;
+    if (document.hidden) return;
     if (mirror.meter !== read || otherSince !== null) {
       read = mirror.meter;
       followMeter();
     }
-    render();
-    if (running && stalled && wave && wave.count * STEP_S - position() < NEAR_S) {
-      stalled = false;
-      again = setTimeout(ask, AGAIN_MS, onDeck, wave.count);
-    }
+    if (root.checkVisibility({ visibilityProperty: true })) render();
+    if (running && wave && wave.count * STEP_S - position() < NEAR_S) askAgain(tools);
     if (running) drawing = requestAnimationFrame(tick);
   }
 
@@ -499,42 +465,23 @@ export function mount(root, { send, mirror, t }) {
     if (!drawing) drawing = requestAnimationFrame(tick);
   }
 
-  /** @param {string} ref */
-  function waveform(ref) {
-    const reply = asking.then(() => send("waveform", { ref }));
-    asking = reply;
-    return reply;
+  function pick() {
+    [wave, next] = [waveOf(onDeck), waveOf(queued)];
+    gone ??= waveOf(goneRef);
   }
 
   /**
-   * @param {string} ref
-   * @param {number} had
+   * The bands of the tracks of the visor, measured again when one of them changes or the sample of a cover comes, which
+   * paints again. The palettes of the covers before go.
    */
-  function ask(ref, had) {
-    waveform(ref).then((reply) => {
-      if (ref !== onDeck) return;
-      if (!reply.ok) {
-        if (retries < RETRIES && !ref.startsWith("shelf:")) {
-          retries++;
-          again = setTimeout(ask, AGAIN_MS, ref, had);
-        }
-        return;
-      }
-      retries = 0;
-      const got = { ref, ...shaped(/** @type {{columns: string}} */ (reply.data).columns) };
-      wave = got;
-      wake();
-      const short = got.count * STEP_S < (length() || Infinity) - WHOLE_S;
-      if (got.count > had && short) again = setTimeout(ask, AGAIN_MS, ref, got.count);
-      else stalled = short && !ref.startsWith("shelf:");
-    });
-  }
-
-  /** @param {string} ref */
-  function askNext(ref) {
-    waveform(ref).then((reply) => {
-      if (!reply.ok || ref !== queued) return;
-      next = { ref, ...shaped(/** @type {{columns: string}} */ (reply.data).columns) };
+  function recolor() {
+    const covers = JSON.stringify([deckTrack, upNext, goneTrack].map((track) => [track?.ref, track?.thumb]));
+    if (covers === colored) return;
+    colored = covers;
+    palettes.clear();
+    bands = bandsOf({ deck: deckTrack, next: upNext, gone: goneTrack }, () => {
+      [colored, painted] = ["", ""];
+      recolor();
       wake();
     });
   }
@@ -571,23 +518,15 @@ export function mount(root, { send, mirror, t }) {
     if (!coming) reread = false;
     if (coming && coming.speed_out !== 1 && !reread) bentBy = coming;
     const overlap = mirror.state.transition?.stage === "overlap";
-    if (overlap && !overlapping) gone = wave;
+    if (overlap && !overlapping) [gone, goneTrack] = [wave, deckTrack];
     overlapping = overlap;
-    if (ref !== onDeck) {
-      clearTimeout(again);
-      const kept = ref === next?.ref;
-      wave = kept ? next : null;
-      [onDeck, asked, retries, stalled] = [ref, kept, 0, kept && !ref.startsWith("shelf:")];
-    }
-    if (ref && !asked && !deck?.starting) {
-      asked = true;
-      ask(ref, 0);
-    }
-    const first = (mirror.state.transition?.coming && mirror.state.queue?.items[0]?.ref) || "";
-    if (first !== queued) {
-      [queued, next] = [first, null];
-      if (first) askNext(first);
-    }
+    [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
+    goneRef = (overlap && !gone && mirror.state.queue?.history?.at(-1)?.ref) || "";
+    if (overlap) goneTrack ??= mirror.state.queue?.history?.at(-1) ?? null;
+    [deckTrack, upNext] = [deck?.track ?? null, (coming && mirror.state.queue?.items[0]) || null];
+    recolor();
+    ask(tools, queued, goneRef);
+    pick();
     wake();
   }
 
@@ -612,7 +551,7 @@ export function mount(root, { send, mirror, t }) {
     const { to } = drag;
     drag = null;
     root.classList.remove("dragging");
-    const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / scale.factor / CELL);
+    const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / COLUMN_PX);
     if (event.type === "pointerup") jump(to ?? within(view.secondOf((page + column) * STEP_S)));
     else wake();
   }
@@ -628,15 +567,28 @@ export function mount(root, { send, mirror, t }) {
     if (drag?.id !== event.pointerId) return;
     const moved = event.clientX - drag.x;
     if (drag.to === null && Math.abs(moved) <= DRAG_PX) return;
-    drag.to = within(drag.from - (moved / scale.factor / CELL) * STEP_S);
+    drag.to = within(drag.from - (moved / COLUMN_PX) * STEP_S);
     render();
   });
   root.addEventListener("pointerup", drop);
   root.addEventListener("pointercancel", drop);
   mirror.subscribe(sync);
+  onWave(() => {
+    pick();
+    wake();
+  });
   mirror.hear(() => {
     heardAt = performance.now();
   });
+  const again = () => {
+    painted = "";
+    wake();
+  };
+  canvas.addEventListener("contextrestored", again);
+  document.addEventListener("visibilitychange", again);
+  new ResizeObserver(wake).observe(root);
+  const found = /** @type {HTMLElement} */ (document.querySelector("#search .found"));
+  new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
-  dress(root, mirror);
+  root.append(canvas);
 }

@@ -1,46 +1,22 @@
 ["mix.label"]
-en = "Volumes and meters"
-pt = "Volumes e medidores"
+en = "Mix"
+pt = "Mixagem"
 
 ["mix.plate"]
 en = "STEREO RECEIVER R-77"
 pt = "RECEIVER ESTÉREO R-77"
 
-["mix.meters"]
-en = "Live meters: voice, music, and what goes to the game"
-pt = "Medidores ao vivo: voz, disco e o que vai para o jogo"
-
-["mix.meter.mic"]
-en = "voice"
-pt = "voz"
-
-["mix.meter.mic_muted"]
-en = "voice muted"
-pt = "voz silenciada"
-
-["mix.meter.track"]
-en = "music"
-pt = "disco"
-
-["mix.meter.out"]
-en = "game"
-pt = "jogo"
-
 ["mix.volume"]
-en = "Music in game"
-pt = "Disco no jogo"
+en = "Game"
+pt = "Jogo"
 
 ["mix.monitor_volume"]
-en = "Music in headphones"
-pt = "Disco no fone"
+en = "Headphones"
+pt = "Fone"
 
 ["mix.mic_volume"]
 en = "Voice"
 pt = "Voz"
-
-["mix.mic_volume_where"]
-en = "Windows volume"
-pt = "volume do Windows"
 
 ["mix.gain_db"]
 en = "{db} dB"
@@ -89,7 +65,3 @@ pt = "A fila está vazia: nada mais toca depois do disco no ar."
 ["mix.effect_label"]
 en = "Voice effect: "
 pt = "Efeito de voz: "
-
-["mix.effect_title"]
-en = "Voice effects: {name}{delay} (press 0 to switch back to No effect)"
-pt = "Efeitos de voz: {name}{delay} (a tecla 0 volta para Sem efeito)"

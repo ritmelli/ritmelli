@@ -1,0 +1,11 @@
+[[mutant]]
+file = "src/ritmelli/ports/window/chromeless.py"
+function = "<module>"
+change = "1 -> 2"
+why = "SUBCLASS is only the id of the subclass. Windows takes any id, and SetWindowSubclass and RemoveWindowSubclass both read SUBCLASS, so they still name the same subclass. SUBCLASS is the only 1 at the module level of chromeless.py."
+
+[[mutant]]
+file = "src/ritmelli/ports/window/run.py"
+function = "<module>"
+change = "from collections.abc import Callable -> pass"
+why = "Only pyright reads it, in the type of undos in show, and Python does not evaluate the annotation of a local name at run time."

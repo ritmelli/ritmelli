@@ -1,7 +1,7 @@
 const PRESS_MS = 90;
 /**
- * The buttons of the search, the queue, the shelf, the mixer, the next deck, the stage and the dialogs that v0.7.0
- * pressed under a finger.
+ * The buttons of the search, the queue, the shelf, the mixer, the next deck and the dialogs that v0.7.0 pressed under
+ * a finger.
  */
 export const PRESSABLE = [
   "#search :is(button.line, .save, .queue, .back)",
@@ -9,8 +9,7 @@ export const PRESSABLE = [
   "#shelf :is(.play, .card, .more)",
   "#mix button",
   "#next_deck .buttons button",
-  "#stage .close",
-  ":is(dialog, .dialog) button",
+  "dialog button",
 ].join(", ");
 
 /**

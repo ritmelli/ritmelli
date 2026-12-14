@@ -1,49 +1,34 @@
 import { notice } from "../../notice.js";
-import * as pixel from "../../pixel/engine.js";
-import { dressMeters, mixer } from "../../pixel/sheets/mix.js";
-import { clock, crossed, position, since } from "../deck/air.js";
-import { dressPhoneMeters } from "./vu.js";
+import { clock, comingIn, crossed, position, since } from "../deck/air.js";
+import { icon } from "../icons.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
-const THUMB_PX = 16;
-const UPRIGHT_THUMB_PX = 24;
 const FINGER_PX = 24;
 const MINUS = "−";
 const NONE = "none";
 const PEDAL = "voice-changer";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
-const DEFAULT_VOICE = { mic_volume: 1, muted: false };
-const LEVELS = /** @type {const} */ (["mic", "track", "out"]);
-const FLOOR_DB = -50;
-const SWING_DEG = 50;
-const SCALE_CURVE = 1.6;
-const FALL_SHARE = 0.2;
-const STEP_MS = 66;
-const STILL_DEG = 0.3;
-const DRAWN_DEG = 0.5;
+const DEFAULT_VOICE = { mic_volume: 1 };
 const MARKUP = `
 <span class="brand" aria-hidden="true"><b>RITMELLI</b><span data-text="mix.plate"></span></span>
-<span class="meters" role="img">
-<span class="meter" data-level="mic"><span class="needle"></span><span class="name"></span></span>
-<span class="meter" data-level="track"><span class="needle"></span><span class="name" data-text="mix.meter.track"></span></span>
-<span class="meter" data-level="out"><span class="needle"></span><span class="name" data-text="mix.meter.out"></span></span>
-</span>
 <button class="effect" type="button">
 <span class="dial" aria-hidden="true"><svg class="marks" viewBox="0 0 40 40"></svg><span class="cap"><span class="pointer"></span></span></span>
 <span class="visor"><span class="sr" data-text="mix.effect_label"></span><span class="name"></span><span class="sr delay-sr"></span><span class="delay" aria-hidden="true"></span></span>
 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg>
 </button>
-<div class="volume"><label for="mix-volume" data-text="mix.volume"></label><output for="mix-volume"></output>
-<input id="mix-volume" type="range" min="0" max="100"></div>
-<div class="monitor-volume"><label for="mix-monitor-volume" data-text="mix.monitor_volume"></label>
-<output for="mix-monitor-volume"></output><input id="mix-monitor-volume" type="range" min="0" max="100"></div>
-<div class="mic-volume">
-<label for="mix-mic-volume" data-text="mix.mic_volume"><small data-text="mix.mic_volume_where"></small></label>
-<output for="mix-mic-volume"></output><input id="mix-mic-volume" type="range" min="0" max="100"></div>
+<div class="sliders">
+<div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-volume" type="range" min="0" max="100"></span></div>
+<div class="monitor-volume"><label for="mix-monitor-volume">${icon("headphones")}<span data-text="mix.monitor_volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-monitor-volume" type="range" min="0" max="100"></span></div>
+<div class="mic-volume"><label for="mix-mic-volume">${icon("mic")}<span data-text="mix.mic_volume"></span></label>
+<span class="slider"><span class="droplet"></span><input id="mix-mic-volume" type="range" min="0" max="100"></span></div>
+</div>
 <figure class="crossfader" role="img" hidden>
 <span class="side">A</span><span class="rail"><span class="knob"></span></span><span class="side">B</span></figure>
 <p class="automatic" hidden><span class="lamp"></span><span data-text="mix.automatic"></span><span class="countdown"></span></p>
@@ -62,17 +47,6 @@ await new Promise((done) => {
 /** @param {Reply} reply */
 function answered(reply) {
   if (!reply.ok) notice(reply.error);
-}
-
-/** @param {number} db */
-function angleOfDb(db) {
-  const share = Math.min(Math.max((db - FLOOR_DB) / -FLOOR_DB, 0), 1);
-  return SWING_DEG * (2 * share ** SCALE_CURVE - 1);
-}
-
-/** @param {number} rms */
-function angleOf(rms) {
-  return angleOfDb(20 * Math.log10(rms));
 }
 
 /**
@@ -105,21 +79,6 @@ export function mount(root, { send, mirror, t }) {
   for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
     each.prepend(t(/** @type {string} */ (each.dataset.text)));
   }
-  const meters = /** @type {HTMLElement} */ (root.querySelector(".meters"));
-  meters.setAttribute("aria-label", t("mix.meters"));
-  const voiceMeter = /** @type {HTMLElement} */ (root.querySelector(".meter[data-level=mic]"));
-  const voiceName = /** @type {HTMLElement} */ (voiceMeter.querySelector(".name"));
-  const needles = LEVELS.map((key) => ({
-    key,
-    layer: /** @type {HTMLElement} */ (root.querySelector(`.meter[data-level=${key}] .needle`)),
-    angle: -SWING_DEG,
-    drawn: NaN,
-  }));
-  let falling = 0;
-  let live = false;
-  const art = root.closest(".receiver") ? () => pixel.paint(root, mixer(root)) : () => {};
-  if (root.closest(".receiver")) dressMeters(root, LEVELS.map((key) => t(`mix.meter.${key}`)));
-  const phoneNeedles = root.closest(".desk") ? null : dressPhoneMeters(meters, angleOfDb);
   const effectButton = /** @type {HTMLElement} */ (root.querySelector(".effect"));
   const marks = /** @type {SVGElement} */ (effectButton.querySelector(".marks"));
   const pointer = /** @type {HTMLElement} */ (effectButton.querySelector(".pointer"));
@@ -174,15 +133,14 @@ export function mount(root, { send, mirror, t }) {
    */
   function fader(name, cubed, read, moved) {
     const range = /** @type {HTMLInputElement} */ (root.querySelector(`.${name} input`));
-    const shown = /** @type {HTMLOutputElement} */ (root.querySelector(`.${name} output`));
+    const slider = /** @type {HTMLElement} */ (range.parentElement);
     let held = false;
     let release = 0;
     let offThumb = false;
+    refract(/** @type {HTMLElement} */ (slider.firstElementChild), "droplet");
     /** @param {number} gain */
     const paint = (gain) => {
-      shown.textContent = `${range.value}%`;
-      range.style.setProperty("--p", `${range.value}%`);
-      range.style.setProperty("--f", String(Number(range.value) / 100));
+      slider.style.setProperty("--value", range.value);
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
@@ -192,12 +150,9 @@ export function mount(root, { send, mirror, t }) {
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
-      const upright = box.height > box.width;
-      const along = upright ? box.bottom - event.clientY : event.clientX - box.left;
-      const flatThumb = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width")) || THUMB_PX;
-      const size = (upright ? UPRIGHT_THUMB_PX : flatThumb) * pixel.scale.factor;
-      const thumb = size / 2 + (Number(range.value) / 100) * ((upright ? box.height : box.width) - size);
-      offThumb = event.pointerType === "touch" && Math.abs(along - thumb) > FINGER_PX;
+      const size = parseFloat(getComputedStyle(range).getPropertyValue("--thumb-width"));
+      const thumb = size / 2 + (Number(range.value) / 100) * (box.width - size);
+      offThumb = event.pointerType === "touch" && Math.abs(event.clientX - box.left - thumb) > FINGER_PX;
     });
     range.addEventListener("keydown", () => {
       offThumb = false;
@@ -219,7 +174,6 @@ export function mount(root, { send, mirror, t }) {
       const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
       paint(gain);
       moved(gain);
-      art();
     });
     faders.push(() => {
       if (!held) fromState();
@@ -228,7 +182,7 @@ export function mount(root, { send, mirror, t }) {
 
   function travel() {
     const { playback, queue, transition } = mirror.state;
-    const { coming, done } = transition ?? {};
+    const { done } = transition ?? {};
     const at = position(mirror);
     const share = done ? crossed(done, since(done, at)) : null;
     const x = share === null ? onAir : onAir ? share : 1 - share;
@@ -238,7 +192,8 @@ export function mount(root, { send, mirror, t }) {
     const armed = Boolean(playback?.track && queue?.items.length && !playback.repeat);
     plate.toggleAttribute("data-lit", share !== null || armed);
     plate.toggleAttribute("data-blinking", share !== null);
-    const time = clock(Math.max(0, (coming?.at ?? 0) - at));
+    const coming = comingIn(mirror);
+    const time = coming ? clock(coming.seconds) : "";
     const text = coming ? t("mix.transition_in", { time }) : "";
     if (countdown.textContent !== text) countdown.textContent = text;
     plate.title = share !== null ? t("mix.automatic_happening")
@@ -266,7 +221,6 @@ export function mount(root, { send, mirror, t }) {
     effectLabel.textContent = detail ? `${base}: ${detail}` : base;
     effectDelay.textContent = ms ? `${ms} MS` : "";
     effectDelaySr.textContent = delay;
-    effectButton.title = t("mix.effect_title", { name: base, delay });
     const total = effects.length + 1;
     if (total !== marksCount) {
       marksCount = total;
@@ -287,36 +241,14 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    const { voice } = now();
     for (const each of faders) each();
     drawEffect();
-    voiceMeter.toggleAttribute("data-muted", voice.muted);
-    voiceName.textContent = t(voice.muted ? "mix.meter.mic_muted" : "mix.meter.mic");
     if (mirror.rev >= 0) {
       const done = JSON.stringify(mirror.state.transition?.done ?? null);
       if (brought !== undefined && done !== "null" && done !== brought) onAir = 1 - onAir;
       brought = done;
     }
     if (!crossfader.hidden) travel();
-    art();
-  }
-
-  function heard() {
-    clearTimeout(falling);
-    let moving = false;
-    for (const needle of needles) {
-      const target = angleOf(live ? (mirror.meter?.[needle.key] ?? 0) : 0);
-      const fall = reducedMotion.matches ? 1 : FALL_SHARE;
-      needle.angle = target > needle.angle ? target : needle.angle + (target - needle.angle) * fall;
-      if (Math.abs(needle.angle - target) < STILL_DEG) needle.angle = target;
-      else moving = true;
-      const drawn = Math.round(needle.angle / DRAWN_DEG) * DRAWN_DEG;
-      if (drawn === needle.drawn) continue;
-      needle.drawn = drawn;
-      needle.layer.style.transform = `rotate(${drawn}deg)`;
-      phoneNeedles?.(needle.key, drawn);
-    }
-    if (moving) falling = setTimeout(heard, STEP_MS);
   }
 
   fader("volume", true, () => now().mix.volume, (level) => {
@@ -336,19 +268,9 @@ export function mount(root, { send, mirror, t }) {
   });
   effectButton.addEventListener("click", goEffects);
   crossfader.hidden = plate.hidden = !root.closest(".desk");
-  root.addEventListener("focusin", art);
-  root.addEventListener("focusout", art);
-  mirror.subscribe(() => {
-    draw();
-    if (mirror.online) return;
-    live = false;
-    heard();
-  });
+  mirror.subscribe(draw);
   mirror.hear(() => {
-    live = true;
-    heard();
     if (!crossfader.hidden) travel();
   });
   draw();
-  heard();
 }

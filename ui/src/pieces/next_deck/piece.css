@@ -1,12 +1,11 @@
 /* The parts of the deck piece, in the same sizes, so the turntable of ui/src/pixel/sheets/deck.js draws on them as it
-   draws on the deck: the case around, the lid on the left of the parts, where the two-deck desk lays it
-   (ui/src/layouts/desk.css), and the parts see through over the canvas. The look of the
+   draws on the deck: the case around, the lid, and the parts see through over the canvas. The look of the
    channel and of the tempo, and the lines of the glass, are the ones of the deck piece (ui/src/pieces/deck/piece.css),
    which the desk loads with this piece. */
 #next_deck { display: grid; }
 #next_deck .status { font-size: .875rem; }
 #next_deck .title { overflow: hidden; white-space: nowrap; font-size: 1.5rem; }
-#next_deck .time { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+#next_deck .time { display: flex; align-items: center; gap: .75rem; }
 #next_deck .bar { flex: 1; min-width: 0; margin: 0; }
 #next_deck .buttons { display: flex; justify-content: center; align-items: center; gap: .75rem; }
 #next_deck .buttons button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 4px; }

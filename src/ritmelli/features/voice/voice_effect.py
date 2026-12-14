@@ -4,6 +4,8 @@ does not fit that rate and goes empty, the app runs it through voz.dll for the g
 marks it, or refuses and the voice goes to the game with no effect. With no ring, the
 app runs it through voz.dll for the headphones and marks it at once, or refuses with no
 voz.dll. An unknown id refuses. Not saved: the app starts with no effect.
+An effect marked in place of another counts one more use in used, which is saved; none
+and the voice changer pedal count nothing.
 The voice changer pedal sends the empty preset and starts the voice changer, and with no
 speaker pitch the pedal asks to say something. Leaving the pedal stops it.
 See the effect of POST /api/settings in `server.py:2229-2235` of `v0.7.0` and

@@ -8,6 +8,7 @@ from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.preset import preset
 from ritmelli.features.voice.state import VoiceState
 from ritmelli.kernel import Outcome, State
+from ritmelli.storage.effects import SaveSettings
 
 BY_ID = {each.id: each for each in effects()}
 UNFIT_AT_16000 = effect(
@@ -65,7 +66,9 @@ def test_an_effect_that_does_not_fit_the_new_rate_goes_empty_and_the_app_runs_it
     resent = VoiceState(effect="eco", rate=16000, asked="locutor")
     assert again == Outcome(State().put(resent), effects=(sent,))
     taken = voice_preset_taken(again.state, VoicePresetTaken(sent, 0, "chain"))
-    assert taken == Outcome(State().put(VoiceState(effect="locutor", rate=16000)))
+    marked = VoiceState(effect="locutor", rate=16000, used="locutor:1")
+    saved = SaveSettings("voice.used", "locutor:1")
+    assert taken == Outcome(State().put(marked), effects=(saved,))
 
 
 def test_the_pedal_on_goes_again_with_the_empty_preset_at_the_new_rate() -> None:

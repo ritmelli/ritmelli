@@ -28,7 +28,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.kernel import Effect, Role
+from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
@@ -47,7 +47,7 @@ from ritmelli.sources.run import download_into
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
-from ritmelli.transports.phone import by_address
+from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.screen import PAGE
 
 UNKNOWN = 2
@@ -65,7 +65,7 @@ class Served(NamedTuple):
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
-    post: Callable[[HomeUrlChanged], None]
+    post: Callable[[Event], None]
 
 
 class Home(NamedTuple):
@@ -161,7 +161,7 @@ def served(port: int, /) -> Served:
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
     hosts: set[str] = set()
-    made = app(keeper, contract(registry), by_address(keeper), hosts)
+    made = app(keeper, contract(registry), by_address(keeper), hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
@@ -236,7 +236,7 @@ async def at_home(running: Served, /) -> None:
         now = home and f"http://{home.address}:{running.port}{PAGE}"
         if now != url:
             url = now
-            running.post(HomeUrlChanged(url))
+            running.post(HomeUrlChanged(url, socket.gethostname() if url else None))
         await sleep(HOME_EVERY)
 
 
@@ -270,7 +270,8 @@ def main(args: Sequence[str]) -> int:
     running = served(PORT)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
-        window.show(f"http://{HOST}:{running.port}{PAGE}", "Ritmelli", data_folder)
+        page = f"http://{HOST}:{running.port}{PAGE}"
+        window.show(page, "Ritmelli", data_folder, running.post)
     finally:
         watch.cancel()
         running.close()

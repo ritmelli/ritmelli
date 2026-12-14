@@ -5,10 +5,10 @@
   background: var(--vinyl); color: var(--ivory); font-size: .9375rem;
 }
 #search input::placeholder { color: var(--ivory-2); opacity: 1; }
-/* The magnifier sits inside the end of the empty field, and the clear key takes its place while the field holds text,
-   as in v0.7.0: Chrome shows its own clear mark only while the field has the focus, so after a tap elsewhere the first
-   tap there only gave the focus back. The left margin of each takes back the gap of the form, its width and 1 px, and
-   its position paints it over a field that has a layer of its own. Enter still searches. */
+/* Off the desk the magnifier sits inside the end of the empty field, and the clear key takes its place while the field
+   holds text, as in v0.7.0: Chrome shows its own clear mark only while the field has the focus, so after a tap
+   elsewhere the first tap there only gave the focus back. The left margin of each takes back the gap of the form, its
+   width and 1 px, and its position paints it over a field that has a layer of its own. Enter still searches. */
 #search input:placeholder-shown { padding-right: 46px; }
 #search input:not(:placeholder-shown) { padding-right: 50px; }
 #search input::-webkit-search-cancel-button { display: none; }
@@ -38,21 +38,10 @@
 #search .status, #search .more, #search .error .detail { color: var(--ivory-2); }
 #search .status, #search .error { max-width: 60ch; }
 #search .error strong { color: var(--signal); }
-#search .error .detail { display: block; margin-top: 8px; font-size: .8125rem; overflow-wrap: anywhere; }
+#search .error .detail { display: block; margin-top: 8px; font-size: .8125rem; overflow-wrap: anywhere; user-select: text; }
 #search .status:empty, #search .error:empty { display: none; }
 #search:not(.desk *) :is(.status, .more, .sub, .detail) { color: var(--cream); }
 #search:not(.desk *) .error strong { color: #FFD1C6; }
-/* The key back to the shelf, in the head of the results, shows on the one-deck desk alone, as in v0.7.0. */
-#search .to-shelf { display: none; }
-@media (min-width: 900px) and (not ((min-width: 1400px) and (min-aspect-ratio: 20/19))) {
-  .desk #search .found > header { display: flex; gap: 14px; }
-  .desk #search h2 { flex: 1 1 0; }
-  .desk #search .to-shelf {
-    display: block; padding: .5rem .875rem; border-radius: 7px;
-    background: rgba(255,240,220,.04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent);
-    font-size: .9375rem; font-weight: 500;
-  }
-}
 #search ul { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 #search li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; column-gap: 2px; }
 #search .line {
@@ -70,17 +59,17 @@
 #search .cover .ring { border: 1.8cqw solid; opacity: .9; }
 #search .cover .name {
   position: absolute; left: 9cqw; right: 9cqw; bottom: 9cqw; overflow: hidden; overflow-wrap: anywhere;
-  font-weight: 800; font-stretch: 68%; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
+  font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
 }
 #search .line > .time {
   grid-area: 1 / 1; place-self: end; position: relative; margin: 4px; padding: 1px 5px; border-radius: 3px;
-  background: color-mix(in srgb, var(--vinyl) 85%, transparent); font-size: .75rem; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--vinyl) 85%, transparent); font-size: .75rem;
 }
 #search .words { min-width: 0; }
 #search .title {
   display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
-  font-size: .9375rem; font-weight: 600; line-height: 1.25; font-stretch: 96%;
+  font-size: .9375rem; font-weight: 600; line-height: 1.25;
 }
 #search [data-on-deck] .title { color: var(--amber-light); }
 #search .sub {
@@ -101,7 +90,7 @@
 @keyframes search-blink { 50% { opacity: .25; } }
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--signal); }
-#search .sub .time { display: none; font-variant-numeric: tabular-nums; }
+#search .sub .time { display: none; }
 #search .save, #search .queue, #search .back {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
@@ -125,13 +114,6 @@
   display: flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 44px; padding-bottom: 4px; font-size: .875rem; text-align: center;
 }
-/* On the one-deck desk the results lie on the wall of the house (ui/src/layouts/desk.css), as on the wall of v0.7.0:
-   the small texts take the cream that v0.7.0 gave the small texts on its wall, and the error headline a lighter signal
-   red that reads 4.5:1 on the wall. */
-@media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
-  .desk #search :is(.status, .more, .sub, .detail) { color: var(--cream); }
-  .desk #search .error strong { color: #FFD1C6; }
-}
 @media (min-width: 900px) { #search .roll { max-height: 60vh; overflow-y: auto; } }
 /* Under 900 px the back arrow sits inside the start of the field while results are open, as in v0.7.0: its right margin
    takes back the gap of the form, its width and 1 px, and its position paints it over the field. */
@@ -145,4 +127,69 @@
   #search .title { line-height: 1.22; }
   #search .line > .time { display: none; }
   #search .sub .time { display: inline; }
+}
+/* On the desk the search is a pill in the top, as the approved prototype of the glass desk draws it, and opens over
+   the page where layouts/desk.js places it: its field in the place and the size of the pill, with the magnifier at its
+   start and the clear key, a white × on a dim disc, and Esc at its end, its results under it, and the veil behind
+   them. Elsewhere the field and the results sit in the place of the search, and the clear key is the disc of v0.7.0
+   with the × cut out. */
+#search :is(.pill, .esc) { display: none; }
+.desk #search .pill {
+  display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 22%); border-block-color: rgb(255 255 255 / 46%) rgb(255 255 255 / 28%);
+  background: linear-gradient(168deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 4%) 48%, rgb(255 255 255 / 9%));
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 46%), inset 0 -1px 2px rgb(255 255 255 / 20%),
+    inset 0 0 16px rgb(255 255 255 / 9%);
+  color: rgb(242 246 255 / 86%); font-size: 15px; white-space: nowrap;
+}
+.desk #search[data-open] .pill { visibility: hidden; }
+.desk #search :is(.pill, .magnifier) svg { width: 16px; height: 16px; }
+.desk #search .pill kbd {
+  margin-left: auto; padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 6%);
+  color: var(--text-muted); font-size: 11px;
+}
+.desk #search .pill .short { display: none; }
+@media (hover: hover) {
+  .desk #search .pill:hover { border-color: rgb(255 255 255 / 20%); background: rgb(255 255 255 / 10%); }
+}
+.desk #search .overlay {
+  position: fixed; z-index: 30; top: var(--search-top); left: var(--search-left); width: var(--search-width);
+  max-height: calc(100dvh - var(--search-top) - 24px); display: flex; flex-direction: column; gap: 10px;
+}
+.desk #search .overlay::before { content: ""; position: fixed; inset: 0; background: var(--veil-search); }
+.desk #search form {
+  position: relative; flex: none; width: var(--search-field-width); height: 46px;
+  margin-left: var(--search-field-inset); gap: 10px; padding: 0 13px 0 18px; border-radius: 999px;
+}
+.desk #search input {
+  padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; transform: translateY(-1px);
+}
+.desk #search input::placeholder { color: rgb(242 246 255 / 80%); }
+.desk #search form > :is(.magnifier, .clear) {
+  display: grid; align-self: center; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 50%;
+}
+.desk #search form > .magnifier { order: -1; color: inherit; }
+.desk #search form > .clear { background: rgb(255 255 255 / 20%); color: white; }
+.desk #search .clear svg { width: 18px; height: 18px; }
+.desk #search .clear circle, #search:not(.desk *) .clear svg > path { display: none; }
+.desk #search .esc {
+  display: block; height: 24px; padding: 0 8px 2px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 7px;
+  background: rgb(255 255 255 / 7%); color: rgb(246 249 255 / 94%); font-size: 12px;
+}
+.desk #search .found {
+  position: relative; display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 9px 10px 11px;
+  border-radius: 28px;
+}
+.desk #search .roll {
+  max-height: 390px; overflow-y: auto; margin-inline: -8px; padding: 8px; scroll-padding-block: 8px;
+}
+/* The compact window shows the short text in the pill, without Ctrl+K, and a smaller field that hides the clear key
+   while it is empty. */
+@media (max-width: 999.98px) {
+  .desk #search .pill :is(.wide, kbd) { display: none; }
+  .desk #search .pill .short { display: inline; }
+  .desk #search form { gap: 8px; padding: 0 10px 0 15px; }
+  .desk #search input { font-size: 14px; }
+  .desk #search input:placeholder-shown ~ .clear { display: none; }
+  .desk #search .found { padding: 11px 12px 13px; }
 }

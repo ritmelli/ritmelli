@@ -1,0 +1,59 @@
+/* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
+   left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
+   inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
+   desk for a top of one row, the parts of the deck and the visor: its keys stay in the window, and the visor too while
+   the top keeps one row. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the focus
+   8 px clear of their edges: the room of the focus ring. */
+.desk {
+  --rest: calc(405px + 100dvh * .0675);
+  position: relative; display: grid; height: 100dvh;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 376px;
+  grid-template-areas: "top top" "column side-panel" "dock side-panel";
+  column-gap: 22px; padding: 0 30px 0 40px;
+}
+.desk > .top {
+  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 70px; padding-block: 4px;
+}
+.desk > .top > #pairing { margin-left: auto; }
+/* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
+   whole width while it scrolls. */
+.desk > .column { grid-area: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.desk > .side-panel { grid-area: side-panel; overflow-y: auto; overscroll-behavior: contain; }
+.desk > .dock-place { grid-area: dock; }
+.desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
+.desk > :is(.column, .side-panel) { padding: 8px 8px 24px; scroll-padding-block: 8px; }
+.desk #next_deck { display: none; }
+.desk #queue ol { max-height: none; overflow-y: visible; }
+/* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
+   two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
+.desk #deck[data-drop-target] { position: relative; outline: 4px solid var(--amber); outline-offset: 2px; }
+.desk #deck[data-drop-target]::after {
+  content: attr(data-drop-target); position: absolute; z-index: 2; left: 50%; top: 8px; translate: -50%; pointer-events: none;
+  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
+  color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
+}
+
+/* The pill of the search is up to 440 px wide, and the room the top leaves goes in equal parts to each side of it and
+   before the keys; below 1000 px it sits at the start of the top. layouts/desk.js locks the open search to it. */
+.desk #search { display: contents; }
+.desk #search .pill { flex: 0 1 440px; margin-inline: auto; }
+
+#mute > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px; white-space: nowrap;
+  background: rgba(255, 240, 220, .04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
+}
+#mute > button svg { width: 1.125rem; height: 1.125rem; }
+#mute > button[aria-pressed="true"] { color: #8E1E14; background-color: #EFC3B7; }
+@media (hover: hover) {
+  #mute > button[aria-pressed="true"]:hover { background-color: #F3CFC5; }
+}
+
+/* The compact window, below 1000 px: one column, with the pieces of the side panel in the place of the tabs, where
+   layouts/desk.js moves them. The side panel gives up its box rather than hiding, so a piece it holds keeps its focus
+   until the move. */
+@media (max-width: 999.98px) {
+  .desk { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "top" "column" "dock"; padding-inline: 16px; }
+  .desk > .side-panel { display: contents; }
+  .desk #search .pill { flex: 1 1 200px; max-width: 248px; margin-inline: 0; }
+}

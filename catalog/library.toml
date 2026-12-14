@@ -1,3 +1,6 @@
+[command.check_youtube]
+roles = ["pc", "phone"]
+
 [command.delete]
 roles = ["pc", "phone"]
 args.id = {type = "str"}
@@ -7,6 +10,8 @@ roles = ["pc", "phone"]
 args.id = {type = "str"}
 args.title = {type = "str | None", default = "None"}
 args.quick = {type = "bool | None", default = "None"}
+args.icon = {type = "str | None", default = "None"}
+args.short_title = {type = "str | None", default = "None"}
 
 [command.save]
 roles = ["pc", "phone"]
@@ -31,6 +36,7 @@ listen_left = {type = "float", default = "0.0"}
 analyzed = {type = "tuple[str, ...]", default = "()"}
 analyzing = {type = "str | None", default = "None"}
 loudness = {type = "tuple[VideoLoudness, ...]", default = "()"}
+youtube_down = {type = "bool", default = "False", shown = ["phone"]}
 
 [type.Download]
 id = {type = "str"}
@@ -61,6 +67,9 @@ album_artist = {type = "str | None", default = "None"}
 video_thumb = {type = "str | None", default = "None"}
 cover_looked_up = {type = "bool", default = "False"}
 tempo = {type = "Tempo | None", default = "None"}
+short_title = {type = "str | None", default = "None"}
+played_at = {type = "str | None", default = "None"}
+icon = {type = "str | None", default = "None"}
 
 [type.Tempo]
 start = {type = "float | None"}

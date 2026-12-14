@@ -8,3 +8,5 @@ from ritmelli.kernel import slice_
 class WindowState:
     welcome_seen: bool = False
     closing: bool = False
+    chromeless: bool = False
+    maximized: bool = False

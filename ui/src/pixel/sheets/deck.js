@@ -1,19 +1,19 @@
 /**
  * The turntable of the desk in pixel art, over the deck piece or the next deck piece, as v0.7.0 drew it.
  *
- * The case of wood around the cream plate, with two screws and the round knob of the corner; on the two-deck desk, the
- * plaque with the letter of the side of the deck in place of the upper screw, the nameplate RITMELLI 33 / 45 RPM under
- * the keys, and a thinner case where the parts lie beside the lid, as the DJ desk of v0.7.0 drew them. On the phone and
- * on the one-deck desk, the nameplate is printed at the right of the plate, under the canvas, which leaves its cells
- * clear, in letters sized to the turntable as v0.7.0 sized them; on the phone it sits at the bottom right corner of the
- * plate, in place of the lower screw, and on the desk at the foot of the lid. On the lid: the platter with its strobe
- * marks, the record with its grooves and its label, or the bare mat with no record, with the word ritmelli faded on it
- * but on the two-deck desk, the spindle, the base of the pivot, the rest and the arm. Under the lid, or on its right
- * where the two-deck desk lays the parts beside it, as the DJ desk of v0.7.0 did: the label of the state with its lamp
- * on the screen of the title, the title, its channel and its tempo on the glass, the times, the bar and the keys. The
- * texts are in a 5x7 bitmap face, bold but for the channel and the tempo, and a letter the face lacks is read from VT323
- * on its grid. On the glass, an empty deck shows the short form of its title and of its hint, and the save of the deck
- * on air sits at the end of the channel line, as v0.7.0 did.
+ * The case of wood around the cream plate, with two screws and the round knob of the corner; where the side of the deck
+ * shows, the plaque with its letter in place of the upper screw and the nameplate RITMELLI 33 / 45 RPM under the keys,
+ * and where the parts lie beside the lid, a thinner case, as the DJ desk of v0.7.0 drew them; no layout shows the side
+ * or lays the parts beside the lid now. Elsewhere, on the phone and on the desk, the nameplate is printed at the right
+ * of the plate, under the canvas, which leaves its cells clear, in letters sized to the turntable as v0.7.0 sized them;
+ * on the phone it sits at the bottom right corner of the plate, in place of the lower screw, and on the desk at the
+ * foot of the lid. On the lid: the platter with its strobe marks, the record with its grooves and its label, or the
+ * bare mat with no record, with the word ritmelli faded on it but where the side shows, the spindle, the base of the
+ * pivot, the rest and the arm. Under the lid, or on its right where the parts lie beside it, as the DJ desk of v0.7.0
+ * did: the label of the state with its lamp on the screen of the title, the title, its channel and its tempo on the
+ * glass, the times, the bar and the keys. The texts are in a 5x7 bitmap face, bold but for the channel and the tempo,
+ * and a letter the face lacks is read from VT323 on its grid. On the glass, an empty deck shows the short form of its
+ * title and of its hint, and the save of the deck on air sits at the end of the channel line, as v0.7.0 did.
  * The label of the record is plain wine, or the cover of the track once its picture loads. The cover sits on a canvas
  * of its own under the canvas of the engine, which leaves the label clear: a cover that does not let its pixels be
  * read can still be drawn there, and the turn paints that canvas alone. It turns once in 1.8 s while the deck plays or
@@ -615,7 +615,7 @@ function turntableOf(lid, record) {
  * @param {number} b
  * @param {number} [c]
  */
-export const hash = (a, b, c = 0) => {
+const hash = (a, b, c = 0) => {
   const h = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
   return h - Math.floor(h);
 };
@@ -887,18 +887,18 @@ function zoomed(brush, zoom, draw) {
 
 /**
  * What does not move: the shadow of the case, the case and the plate, the screws and the knob of the corners when the
- * lid and the keys leave them room, on the two-deck desk the plaque of the side in place of the upper screw and the
- * nameplate under the keys, and the platter when the lid has room for it, with the word on its bare mat but on the
- * two-deck desk, as v0.7.0 drew them. Under the canvas of the cover, the cells of the plain label stay clear; under
- * the printed nameplate, every cell of its box but its four corners.
+ * lid and the keys leave them room, where the side of the deck shows, which no layout does now, the plaque of the side
+ * in place of the upper screw and the nameplate under the keys, and the platter when the lid has room for it, with the
+ * word on its bare mat but where the side shows, as v0.7.0 drew them. Under the canvas of the cover, the cells of the
+ * plain label stay clear; under the printed nameplate, every cell of its box but its four corners.
  * @param {number} W
  * @param {number} H
  * @param {Turntable | null} g
  * @param {number} zoom
  * @param {boolean} corners
  * @param {Box | null} hole the canvas of the cover, in cells of the turntable
- * @param {string} letter the letter of the side on the two-deck desk, A or B, else none
- * @param {Box | null} plate the column and foot of the nameplate on the two-deck desk, else none
+ * @param {string} letter the letter of the side where it shows, A or B, else none
+ * @param {Box | null} plate the column and foot of the nameplate under the keys where the side shows, else none
  * @param {Box | null} printed the cells of the printed nameplate, else none
  * @param {number} rim the cells of wood of the case
  */
@@ -1838,7 +1838,6 @@ export function dress(root, shown) {
     const corners = beside || (ends.length > 0 && ends[0].x0 > rim + 21 && ends[1].x1 < W - CASE_SHADOW - rim - 12);
     root.toggleAttribute("data-corners", !beside && corners);
     const letter = side.checkVisibility() ? side.textContent ?? "" : "";
-    root.toggleAttribute("data-plaque", Boolean(g && letter));
     const screen = { ...rel(parts.title, D), y1: rel(parts.tempo, D).y1 };
     const plateFoot = rel(buttons, D).y1 + NAMEPLATE_GAP + NAMEPLATE_HIGH;
     const plate = g && letter && !errorHeight && plateFoot + NAMEPLATE_SHADOW <= H - CASE_SHADOW - rim

@@ -138,7 +138,9 @@ class Controls(Protocol):
 
     def set_repeat(self, deck: int, on: bool) -> None: ...
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None: ...
+    def waveform(
+        self, stream: str, done: Done, kept: bool, lane: str | None
+    ) -> None: ...
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None: ...
 
@@ -164,6 +166,7 @@ class Attached:
         self.post = post
         self.measure_file = measure_file
         self.measuring: dict[str, Callable[[], None]] = {}
+        self.killed: set[str] = set()
         self.measured: dict[str, float] = {}
         self.waiting: tuple[PrepareTransition, Emit] | None = None
         self.deck = 0
@@ -373,13 +376,25 @@ def _file_measured(
             attached.sound.remember(tag, lufs)
         if on_air:
             _aim(attached, lufs)
+    if stream in attached.killed:
+        attached.killed.remove(stream)
+        _measure_again(attached, stream)
     _prepare(attached)
+
+
+def _measure_again(attached: Attached, stream: str) -> None:
+    fed, waiting = attached.fed, attached.waiting
+    if fed is not None and fed.stream == stream:
+        _measure(attached, stream, attached.lufs, fed.tag)
+    if waiting is not None and waiting[0].load.stream == stream:
+        _measure(attached, stream, waiting[0].load.lufs, waiting[0].load.tag)
 
 
 def _stop_measure_going_off_air(attached: Attached, coming: str | None) -> None:
     fed = attached.fed
     if fed is not None and fed.stream != coming and fed.stream in attached.measuring:
         attached.measuring[fed.stream]()
+        attached.killed.add(fed.stream)
 
 
 def _feed(attached: Attached, load: LoadDeck) -> Feed:
@@ -504,7 +519,7 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
         else:
             emit(WaveformDrawn(effect, b64encode(columns).decode()))
 
-    _sound().sound.waveform(effect.stream, done, effect.kept)
+    _sound().sound.waveform(effect.stream, done, effect.kept, effect.lane)
 
 
 @runs(MuteVoice, rail="sound")

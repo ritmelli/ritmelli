@@ -1,7 +1,9 @@
 import { notice, noticeDone } from "../../notice.js";
 import { scale } from "../../pixel/engine.js";
 import { cover } from "../cover.js";
+import { openModal } from "../overlay.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
+import { switchButton } from "../switch.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -13,13 +15,13 @@ const DRAWN_CROSS_PX = 10;
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>';
 const SKELETON = `<header><h2></h2><span class="count"></span><button type="button" class="clear"></button></header><ol></ol>
-<p class="empty"></p><button type="button" class="autoplay" role="switch"></button>
+<p class="empty"></p><label class="autoplay"><span aria-hidden="true"></span></label>
 <dialog aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button value="no"></button><button value="yes"></button></form></dialog>`;
 const WORDS = [
   ["h2", "queue.title"],
   [".clear", "queue.clear"],
   [".empty", "queue.no_entries"],
-  [".autoplay", "queue.autoplay"],
+  [".autoplay span", "queue.autoplay"],
   ["dialog p", "queue.clear_asked"],
   ["[value=no]", "queue.cancel"],
   ["[value=yes]", "queue.clear"],
@@ -95,7 +97,9 @@ export function mount(root, { send, mirror, t }) {
   root.innerHTML = SKELETON;
   const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   for (const [selector, key] of WORDS) found(selector).textContent = t(key);
-  const [list, clear, empty, autoplay] = [found("ol"), found(".clear"), found(".empty"), found(".autoplay")];
+  const [list, clear, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".empty"), found(".autoplay")];
+  const autoplay = switchButton(t("queue.autoplay"));
+  autoplayLabel.append(autoplay);
   const count = found(".count");
   const asked = /** @type {HTMLDialogElement} */ (found("dialog"));
   let last = "";
@@ -109,9 +113,11 @@ export function mount(root, { send, mirror, t }) {
   const draw = () => {
     const items = mirror.state.queue?.items ?? [];
     const on = mirror.state.autoplay?.on;
-    autoplay.hidden = on === undefined;
+    autoplayLabel.hidden = on === undefined;
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
+    const hiddenWithFocus = !items.length && document.activeElement === clear;
     clear.hidden = !items.length;
+    if (hiddenWithFocus) autoplay.focus();
     const n = items.length.toLocaleString(document.documentElement.lang);
     const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
     if (count.textContent !== counted) count.textContent = counted;
@@ -212,7 +218,7 @@ export function mount(root, { send, mirror, t }) {
   });
   clear.addEventListener("click", () => {
     asked.returnValue = "";
-    asked.showModal();
+    openModal(asked, () => (clear.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));

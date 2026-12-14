@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
+import { openModal } from "../overlay.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -93,13 +94,13 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     if (mirror.rev < 0) return;
     const due = !mirror.state.window?.welcome_seen && !mirror.state.library?.shelf.length;
-    if (!asked && due) dialog.showModal();
+    if (!asked && due) openModal(dialog, null);
     asked = true;
     if (dialog.open) lines.replaceChildren(...devices());
   }
 
   dialog.addEventListener("close", async () => {
-    if (dialog.returnValue === "search") /** @type {HTMLElement | null} */ (document.querySelector("#search input"))?.focus();
+    if (dialog.returnValue === "search") document.dispatchEvent(new Event("ritmelli:open-search"));
     const reply = await send("dismiss_welcome", {});
     if (!reply.ok) notice(reply.error);
   });
