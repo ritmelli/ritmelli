@@ -16,7 +16,9 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * again: while YouTube stays down the state does not change, so a second failure brings no new state. A check that a
  * newer one of the same lane overtakes, such as the one a failed search sends, replies kernel.superseded and says
  * nothing: the newer one sets the state. When it hides with the focus in it, the focus goes to the search pill above it.
- * While its close button sits under its text, in a capsule too narrow for one row, it is marked data-wrapped.
+ * While its close button sits under its text, in a capsule too narrow for one row, it is marked data-wrapped. The
+ * observer of the mark is made before the refraction, since observers of a size run in the order they were made: the
+ * refraction then draws its map with the corners the mark gives.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -30,10 +32,10 @@ export function mount(root, { send, mirror, t }) {
   title.textContent = t("youtube_down.title");
   retry.textContent = t("youtube_down.retry");
   close.setAttribute("aria-label", t("youtube_down.close"));
-  refract(root, "floating");
   new ResizeObserver(() => {
     root.toggleAttribute("data-wrapped", close.offsetTop >= line.offsetTop + line.offsetHeight);
   }).observe(root);
+  refract(root, "floating");
   let closed = false;
 
   function draw() {
