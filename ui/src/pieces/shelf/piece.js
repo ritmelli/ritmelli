@@ -436,12 +436,17 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * A button of the order that loses the focus as its place hides, as the window widens, takes it back once laid out,
    * with its new place kept in view for that frame. A focus that leaves by a click elsewhere, where the place hides only
    * as the focus left, stays where it went. Where the order stays hidden, as it does with the last record gone, the
-   * focus goes to the search.
+   * focus goes to the search. As the window loses the focus, the order stays in view until the window has it again, so
+   * the browser gives it back to the same button.
    */
   orders.addEventListener("focusout", (event) => {
     const left = event.target;
     if (event.relatedTarget || !(left instanceof HTMLElement)) return;
     orders.toggleAttribute("data-held", true);
+    if (!document.hasFocus()) {
+      addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
+      return;
+    }
     if (orders.checkVisibility()) {
       orders.removeAttribute("data-held");
       return;
