@@ -87,3 +87,9 @@ file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
 why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+
+[[mutant]]
+file = "tools/lint/command_scenarios_across_files.py"
+function = "check"
+change = "mine and path.parent.parent.as_posix() == 'src/ritmelli/features' -> path.parent.parent.as_posix() == 'src/ritmelli/features'"
+why = "A module of features/ that declares no command has no test that counts for one: the scan of its folder finds 0 scenarios and passes. The mine only spares that scan."

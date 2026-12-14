@@ -24,8 +24,10 @@ The Budget's Plan step fails each file outside its kind but `elevator/caught/`. 
 
 ## Its rules
 
-- At most 3 scenarios in `<command>_test.py`, and 6 in any other test file, such as `on_<event>_test.py` or one in
-  `ops/`. A `parametrize` counts its cases. The rule is `tools/lint/scenarios_past_the_file_limit.py`.
+- At most 3 scenarios per command, counted across all the test files of its folder, and 6 in each test file but
+  `<command>_test.py`, such as `on_<event>_test.py` or one in `ops/`. A test is a scenario of the command its last
+  `run` sends, and a `parametrize` counts its cases. The rules are `tools/lint/command_scenarios_across_files.py`,
+  whose `HELD` keeps the commands past 3 at their count, and `tools/lint/scenarios_past_the_file_limit.py`.
 - A scenario calls `run(start, <Command>(...))` from `ritmelli.testing`, with a slice or a `State` as the start, and
   compares the `Outcome` it returns. Each test has 2 s, the `timeout` of `pytest.ini`.
 - A refusal is `Outcome(state, rejected=Rejected("<key>", **params))`, and its reply is a 409. Its key is a table of
