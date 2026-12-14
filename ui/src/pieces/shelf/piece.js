@@ -4,7 +4,7 @@ import { woodenBox } from "../../pixel/sheets/quick.js";
 import { said } from "../../texts.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { covered, openModal } from "../overlay.js";
+import { covered, openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
@@ -24,6 +24,7 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
@@ -47,9 +48,12 @@ function quick(record) {
   return record.quick || short(record);
 }
 
-/** @param {LibraryRecord} record */
-function shelfCover(record) {
-  return cover({ ...record, ref: `shelf:${record.id}` }, false);
+/**
+ * @param {LibraryRecord} record
+ * @param {boolean} [small]
+ */
+function shelfCover(record, small = false) {
+  return cover({ ...record, ref: `shelf:${record.id}` }, small);
 }
 
 /**
@@ -63,39 +67,57 @@ function made(tag, name, text = "") {
 }
 
 /**
+ * @param {string} name
+ * @param {string} drawing
+ * @param {string} [text]
+ */
+function item(name, drawing, text = "") {
+  return `<button class="${name}" type="button">${icon(drawing)}<span>${text}</span></button>`;
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
+  const choices = SOUND_ICONS.map((name) => {
+    const named = t(`shelf.icon_${name || "default"}`);
+    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
+  });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
 <h2>${t("shelf.title")} <span class="count"></span></h2><ul class="records"></ul>
 <div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
 <h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
-<div class="menu" popover><button class="resume"></button><button class="next">${t("shelf.play_next")}</button>
-<button class="enqueue">${t("shelf.add_to_queue")}</button><button class="quick-sounds"></button>
-<button class="rename">${t("shelf.rename")}</button><button class="youtube">${t("shelf.open_youtube")}</button>
-<button class="delete">${t("shelf.delete")}</button></div>
-<dialog aria-labelledby="shelf-rename-title"><form method="dialog"><h2 id="shelf-rename-title">${t("shelf.rename_title")}</h2>
-<label>${t("shelf.rename_label")} <input></label>
-<p><button type="button">${t("shelf.cancel")}</button> <button value="save">${t("shelf.save_name")}</button></p>
+<div class="menu glass-floating" popover><div class="heading"></div><hr>${item("resume", "play")}
+${item("now", "play", t("shelf.play_now"))}${item("next", "plus", t("shelf.play_next"))}
+${item("enqueue", "queue", t("shelf.add_to_queue"))}<hr>${item("quick-sounds", "bolt")}${item("rename", "edit", t("shelf.rename"))}
+${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "trash", t("shelf.delete"))}</div>
+<dialog class="glass-floating compact" aria-labelledby="shelf-rename-title"><form method="dialog">
+<h2 id="shelf-rename-title">${t("shelf.rename_title")}</h2><label>${t("shelf.rename_label")} <input></label>
+<label>${t("shelf.short_title_label")} <input></label><fieldset><legend>${t("shelf.icon")}</legend>
+${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
-<dialog aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
-<p><button>${t("shelf.cancel")}</button> <button class="delete" value="delete">${t("shelf.delete")}</button></p>
+<dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
+<p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unreadFiles, quickSounds, sounds, records, empty, menu] =
-    ["files", "quick", "sounds", "records", "empty", "menu"].map(part);
+  const [unreadFiles, quickSounds, sounds, records, empty, menu, heading] =
+    ["files", "quick", "sounds", "records", "empty", "menu", "heading"].map(part);
   const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
   refract(unread, "floating");
   const [soundCount, recordCount] = root.querySelectorAll(".count");
-  const heading = /** @type {HTMLElement} */ (recordCount.parentElement);
-  const [toResume, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
+  const titleRow = /** @type {HTMLElement} */ (recordCount.parentElement);
+  const [toResume, toPlayNow, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
+  const [resumeText, quickText] = [toResume, toQuick].map((button) => /** @type {HTMLElement} */ (button.lastElementChild));
   const [renaming, deleting] = root.querySelectorAll("dialog");
   const [cancel] = renaming.querySelectorAll("button");
-  const [field] = renaming.querySelectorAll("input");
+  const [field, shortField, ...picks] = renaming.querySelectorAll("input");
+  const [, shortLabel] = renaming.querySelectorAll("label");
+  const [icons] = renaming.querySelectorAll("fieldset");
   const [question] = deleting.querySelectorAll("h2");
+  for (const glass of [menu, renaming, deleting]) refract(glass, "floating");
   /** @type {readonly LibraryRecord[]} */
   let shelf = [];
   /** @type {string[]} */
@@ -149,17 +171,26 @@ export function mount(root, { send, mirror, t }) {
     return /** @type {HTMLElement | null | undefined} */ (near?.querySelector(control));
   }
 
-  /** @param {LibraryRecord} each */
+  /**
+   * The menu of a record: its cover, its title and its artist on top, then what it can do. Rename also gives a quick
+   * sound its short title for the phone, which an empty field clears, and its icon.
+   * @param {LibraryRecord} each
+   */
   function opened(each) {
     const at = shelf.indexOf(each);
     const more = () => again(each.id, at, ".more");
+    const { song, artist } = splitTitle(each, t("shelf.untitled"));
+    const named = document.createElement("div");
+    named.append(made("strong", "", song), made("small", "", artist));
+    heading.replaceChildren(shelfCover(each, true), named);
     toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
-    toResume.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
+    resumeText.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
+    toPlayNow.onclick = () => ask("play", { id: each.id });
     toPlayNext.onclick = () => enqueue(each, true);
     toQueue.onclick = () => enqueue(each, false);
     toQuick.hidden = short(each);
-    toQuick.textContent = t(each.quick ? "shelf.remove_quick" : "shelf.add_quick");
+    quickText.textContent = t(each.quick ? "shelf.remove_quick" : "shelf.add_quick");
     toQuick.onclick = () => {
       ask("edit", { id: each.id, quick: !each.quick }, t(each.quick ? "shelf.quick_removed" : "shelf.quick_added"));
     };
@@ -167,11 +198,21 @@ export function mount(root, { send, mirror, t }) {
     toYoutube.onclick = () => window.open(`https://www.youtube.com/watch?v=${each.youtube_id}`, "_blank", "noopener");
     toRename.onclick = () => {
       field.value = each.title;
+      shortField.value = each.short_title ?? "";
+      shortField.placeholder = each.title;
+      shortLabel.hidden = icons.hidden = !quick(each);
+      for (const pick of picks) pick.checked = pick.value === (each.icon ?? "");
       renaming.onclose = () => {
+        if (renaming.returnValue !== "save") return;
+        /** @type {Commands["edit"]["args"]} */
+        const args = { id: each.id };
         const title = field.value.trim();
-        if (renaming.returnValue === "save" && title && title !== each.title) {
-          ask("edit", { id: each.id, title }, t("shelf.renamed"));
-        }
+        if (title && title !== each.title) args.title = title;
+        const picked = picks.find((pick) => pick.checked)?.value ?? "";
+        if (picked !== (each.icon ?? "")) args.icon = picked;
+        const shortTitle = shortField.value.trim();
+        if (shortTitle !== (each.short_title ?? "")) args.short_title = shortTitle;
+        if (Object.keys(args).length > 1) ask("edit", args, t(args.title ? "shelf.renamed" : "shelf.saved"));
       };
       renaming.returnValue = "";
       openModal(renaming, more);
@@ -223,13 +264,13 @@ export function mount(root, { send, mirror, t }) {
     more.setAttribute("aria-label", t("shelf.more", { title: each.title }));
     more.setAttribute("aria-expanded", "false");
     more.popoverTargetElement = menu;
-    more.addEventListener("click", () => {
-      if (opener !== more) {
-        opener?.setAttribute("aria-expanded", "false");
+    more.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (opener === more && menu.matches(":popover-open")) {
         menu.hidePopover();
+        return;
       }
-      opener = more;
-      opened(each);
+      showMenu(each.id);
     });
     li.append(play, more);
     return li;
@@ -342,7 +383,7 @@ export function mount(root, { send, mirror, t }) {
     }
     quickSounds.hidden = !sounds.childElementCount;
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
-    heading.hidden = !empty.hidden;
+    titleRow.hidden = !empty.hidden;
     const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", deck?.track?.ref === `shelf:${li.dataset.id}`);
@@ -356,6 +397,7 @@ export function mount(root, { send, mirror, t }) {
 
   cancel.addEventListener("click", () => renaming.close());
   menu.addEventListener("click", () => menu.hidePopover());
+  addEventListener("resize", () => menu.hidePopover());
   menu.addEventListener("toggle", () => {
     if (!opener) return;
     const open = menu.matches(":popover-open");
@@ -372,8 +414,12 @@ export function mount(root, { send, mirror, t }) {
     event.preventDefault();
     ask("play", { id: each.id });
   });
-  /** @param {string} id */
-  function openMenu(id) {
+  /**
+   * Opens the menu of a record, as its More button, at the point of a right click or a long press, or under that button.
+   * @param {string} id
+   * @param {{x: number, y: number}} [point]
+   */
+  function showMenu(id, point) {
     const current = shelf.find((each) => each.id === id);
     const more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`);
     if (!current || !(more instanceof HTMLButtonElement)) return;
@@ -381,7 +427,7 @@ export function mount(root, { send, mirror, t }) {
     menu.hidePopover();
     opener = more;
     opened(current);
-    menu.showPopover({ source: more });
+    openMenu(menu, more, point);
     more.setAttribute("aria-expanded", "true");
   }
 
@@ -390,7 +436,11 @@ export function mount(root, { send, mirror, t }) {
     enqueue: (each) => enqueue(each, false),
     t,
   });
-  /** A long press on a record, or a right click, opens its menu once let go, so the release lands on no open menu. */
+  /**
+   * A long press on a record, or a right click, opens its menu at the point of the press once let go, so the release
+   * lands on no open menu. The click a long press can still send after the release does nothing, on the record or on
+   * the menu that now lies under the finger.
+   */
   function openMenuOnHold() {
     /** @type {{id: number, recordId: string, x: number, y: number, ready: boolean, timer: number} | null} */
     let hold = null;
@@ -404,7 +454,7 @@ export function mount(root, { send, mirror, t }) {
       hold = null;
     }
 
-    records.addEventListener("click", (event) => {
+    root.addEventListener("click", (event) => {
       if (!suppressClick) return;
       suppressClick = false;
       clearTimeout(suppressTimer);
@@ -430,13 +480,13 @@ export function mount(root, { send, mirror, t }) {
 
     addEventListener("pointerup", (event) => {
       if (!hold || event.pointerId !== hold.id) return;
-      const { recordId, ready } = hold;
+      const { recordId, ready, x, y } = hold;
       cancelHold(hold);
       if (!ready) return;
       touchedAt = Date.now();
       suppressClick = true;
       suppressTimer = setTimeout(() => { suppressClick = false; }, CLICK_GUARD_MS);
-      setTimeout(() => openMenu(recordId), 0);
+      setTimeout(() => showMenu(recordId, { x, y }), 0);
     });
 
     addEventListener("pointercancel", (event) => {
@@ -448,8 +498,9 @@ export function mount(root, { send, mirror, t }) {
       if (!recordId) return;
       event.preventDefault();
       if (hold || Date.now() - touchedAt < CONTEXT_GUARD_MS) return;
-      if (!event.buttons) return openMenu(recordId);
-      addEventListener("pointerup", () => setTimeout(() => openMenu(recordId), 0), { once: true });
+      const open = () => showMenu(recordId, { x: event.clientX, y: event.clientY });
+      if (!event.buttons) return open();
+      addEventListener("pointerup", () => setTimeout(open, 0), { once: true });
     });
   }
   openMenuOnHold();
