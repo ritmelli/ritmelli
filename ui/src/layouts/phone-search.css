@@ -14,7 +14,7 @@
 /* The pane of the magnifier takes the whole screen, with no mini header and no button row, as the approved prototype
    draws it: the field of the search with Cancel on its right, Paste a YouTube link under them, the hint of the paste
    while it shows, then the results. The pane places the parts of the search in a grid of its own. */
-[data-pane="search"] :is(#bar, #buttons) { display: none; }
+[data-pane="search"] :is(#mini_header, #buttons) { display: none; }
 #pane-search {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; column-gap: 10px; padding: 10px 14px;
 }
