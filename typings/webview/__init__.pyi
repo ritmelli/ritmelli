@@ -51,5 +51,8 @@ def create_window(
     y: int | None,
     min_size: tuple[int, int],
     maximized: bool,
+    background_color: str,
+    text_select: bool,
+    zoomable: bool,
 ) -> Window: ...
 def start(*, gui: str, private_mode: bool, storage_path: str) -> None: ...
