@@ -7,12 +7,6 @@
 }
 #queue .count { font-size: .8125rem; font-weight: 700; color: var(--ivory-2); white-space: nowrap; }
 #queue .count:not(:empty)::before { content: "· "; }
-/* Under 900 px on the desk, the small texts of the queue (its count, Clear, the empty line and the line under the title
-   of an entry that is not a similar one) sit on the ambient (ui/src/pieces/ambient/), in the cream that v0.7.0 gave the
-   small texts on its wall. */
-@media (max-width: 899.98px) {
-  .desk #queue :is(.count, .clear, .empty, li:not(.similar) .about) { color: var(--cream); }
-}
 #queue ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 #queue li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; border-radius: 8px; }
 #queue li:has(> .save:not([hidden])) { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; }

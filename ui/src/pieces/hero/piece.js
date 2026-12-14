@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
-import { cover, whole } from "../cover.js";
+import { picture } from "../cover.js";
 import { clock, paceOf } from "../deck/air.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -11,7 +11,6 @@ import { bpmText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
-/** @import { Covered } from "../cover.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Wave } from "../visor/waves.js" */
 
@@ -53,22 +52,6 @@ function levelsOf(wave, span, count) {
   });
   const top = Math.max(...means) || 1;
   return means.map((mean) => (mean < 0 ? 0 : Math.max(LOWEST, mean / top)));
-}
-
-/**
- * Draws the cover of a track in `place`, again only when the track, its picture or its title changed. A big one takes
- * the biggest picture YouTube has.
- * @param {HTMLElement} place
- * @param {Covered} track
- * @param {boolean} small
- */
-function picture(place, track, small) {
-  const drawn = JSON.stringify([track.ref, track.thumb, track.title]);
-  if (place.dataset.drawn === drawn) return;
-  place.dataset.drawn = drawn;
-  place.replaceChildren(cover(track, small));
-  const img = place.querySelector("img");
-  if (img && !small) whole(img);
 }
 
 /**
