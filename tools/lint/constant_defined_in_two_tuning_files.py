@@ -15,12 +15,11 @@ MESSAGE = (
 def constants(tree: ast.Module) -> dict[str, int]:
     found: dict[str, int] = {}
     for node in tree.body:
-        if not isinstance(node, ast.Assign | ast.AnnAssign):
+        if not isinstance(node, ast.Assign):
             continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         call = node.value
         if isinstance(call, ast.Call) and ast.unparse(call.func) == "Constant":
-            for target in targets:
+            for target in node.targets:
                 found[ast.unparse(target)] = target.lineno
     return found
 
@@ -42,5 +41,5 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
     return [
         (line, MESSAGE.format(name, " and ".join(others)))
         for name, line in constants(tree).items()
-        if (others := [p for p in DEFINED.get(name, []) if p != path.as_posix()])
+        if (others := [p for p in DEFINED[name] if p != path.as_posix()])
     ]
