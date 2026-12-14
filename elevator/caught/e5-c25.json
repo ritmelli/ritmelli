@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/storage/shelf/run_property_test.py", "rule": "uv run pytest", "time": "2026-12-13T22:57:49+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "a9495ba56fd124b319f51ab6d83f3fb7b5eb27a8c7d24bab167340b39d8710ff"
+}
