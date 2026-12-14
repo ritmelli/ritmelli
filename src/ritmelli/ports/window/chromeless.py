@@ -64,7 +64,7 @@ def _maximized(
     """The border Windows puts past the screen at the DPI of the window, and the gap
     on each edge of the screen, in the order of a RECT, which the ABE_ edges count in:
     AUTOHIDE_GAP where a taskbar hides itself, 0 elsewhere."""
-    dpi = ctypes.WINFUNCTYPE(UINT, HWND)(("GetDpiForWindow", user32))
+    dpi_of = ctypes.WINFUNCTYPE(UINT, HWND)(("GetDpiForWindow", user32))
     metric = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int, UINT)(
         ("GetSystemMetricsForDpi", user32)
     )
@@ -82,8 +82,8 @@ def _maximized(
         for edge in range(EDGES)
     )
     gaps = [int(AUTOHIDE_GAP) if ask(ABM_GETAUTOHIDEBAREX, bar) else 0 for bar in bars]
-    scale = dpi(window)
-    return metric(SM_CYFRAME, scale) + metric(SM_CXPADDEDBORDER, scale), gaps
+    dpi = dpi_of(window)
+    return metric(SM_CYFRAME, dpi) + metric(SM_CXPADDEDBORDER, dpi), gaps
 
 
 def take_off_title_bar(handle: int, /) -> Callable[[], None]:
