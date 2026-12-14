@@ -81,8 +81,8 @@
 #mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); }
 #mix:not(.desk *) label { gap: 7px; font-size: 15px; }
 #mix:not(.desk *) label svg { width: 21px; height: 21px; }
-/* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: the vertical grain over its orange
-   wood, around its brushed cream plate with a screw at each corner and the brand printed over a rule at its top, in
+/* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: its orange wood, around its brushed
+   cream plate with a screw at each corner and the brand printed over a rule at its top, in
    the pixel frame of a box with its hard shadow, which lets every touch through. On the plate the texts are ink, and
    the focus ring is the burnt amber that reads on a light face. */
 #mix > .brand { display: none; }
