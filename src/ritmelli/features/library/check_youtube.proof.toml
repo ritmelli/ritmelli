@@ -1,0 +1,9 @@
+[seed.library]
+youtube_down = true
+
+[[step]]
+role = "pc"
+command = "check_youtube"
+args = {}
+reply = {ok = true, data = {down = false}}
+state = {"library.youtube_down" = false}

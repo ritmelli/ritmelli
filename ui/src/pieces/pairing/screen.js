@@ -19,6 +19,7 @@ import { say, written } from "./written.js";
 const DIGITS = 6;
 const SEND_MS = 280;
 const MARKUP = `<form class="screen" novalidate>
+<img class="app-icon" src="src/app-icon/256.png" alt="">
 <p class="wordmark">Ritmelli</p>
 <p class="glass-floating capsule"><span class="dot"></span><span class="network"></span></p>
 <h1 data-text="pairing.connect_title"></h1>

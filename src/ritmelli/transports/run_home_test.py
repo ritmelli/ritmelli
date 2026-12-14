@@ -7,6 +7,7 @@ import pytest
 from aiohttp import web
 
 from ritmelli.features.pairing.state import HomeUrlChanged
+from ritmelli.kernel import Emit, Event
 from ritmelli.machine import single_instance
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
@@ -31,7 +32,7 @@ class Network:
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
-        self.posted: list[HomeUrlChanged] = []
+        self.posted: list[Event] = []
         self.hosts: list[set[str]] = []
         self.waited: list[float] = []
 
@@ -181,7 +182,7 @@ def test_the_run_mode_watches_the_home_network_and_stops_before_the_site_closes(
     def claim(name: str, /) -> str:
         return name
 
-    def show(_url: str, _title: str, _data_folder: Path, /) -> None:
+    def show(_url: str, _title: str, _data_folder: Path, _post: Emit, /) -> None:
         slept.wait(1)
 
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
