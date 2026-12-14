@@ -6,7 +6,7 @@ const PRESS_MS = 90;
 export const PRESSABLE = [
   "#search :is(button.line, .save, .queue, .back)",
   "#queue :is(.play, .save)",
-  "#shelf :is(.play, .card, .more)",
+  "#shelf :is(.play, .more)",
   "#mix button",
   "#next_deck .buttons button",
   "dialog button",

@@ -71,10 +71,15 @@ function lockSearch(place, panel, under) {
 }
 
 /**
- * The desk in two columns under its top: the left one holds the hero, the deck with its visor, the place of the tabs and
- * the shelf, with the dock over its bottom, whose queue button opens the queue as a popover, and the side panel holds
- * the mixer, Mute voice and the effects, on a glass fixed to the window that stays while the panel scrolls. Below
- * 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
+ * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
+ * hero, the deck with its visor, the place of the tabs and the shelf, with the dock over its bottom, whose queue button
+ * opens the queue as a popover, and the side panel holds the mixer, Mute voice and the effects, on a glass fixed to the
+ * window that stays while the panel scrolls. The warning lies over the hero while the hero shows a track and the whole
+ * text of the warning fits the room the hero keeps above its text, and the hero then takes data-alert; else it sits at
+ * the top of the column, and its height with the gap under it goes to --unread-room, which the lid of the deck gives
+ * up while it has height left. Where it lies is measured again as the warning, the column or the hero change size, as
+ * its files change and as a font loads, since over the hero its box keeps the height of the room while its text grows.
+ * Below 1000 px the desk is one column, with no glass, and the pieces of the side panel move to the place of the tabs,
  * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
  * first two, and the notice rises above the dock and the open queue. The window controls come last, after the overlays.
@@ -126,6 +131,21 @@ export function mount(root, tools) {
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
+  const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
+  const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
+  column.prepend(unread);
+  const lay = () => {
+    unread.toggleAttribute("data-over-hero", true);
+    const over = getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
+    unread.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && !unread.hidden);
+    const height = over ? 0 : unread.offsetHeight;
+    document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
+  };
+  const placed = new ResizeObserver(lay);
+  for (const each of [unread, column, places.hero]) placed.observe(each);
+  new MutationObserver(lay).observe(files, { childList: true });
+  document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
