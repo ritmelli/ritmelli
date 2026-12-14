@@ -2,10 +2,11 @@
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
    desk for a top of one row, the parts of the deck and the visor, and the height of the hero over the deck, plus the
-   room that layouts/desk.js measures for the warning of the shelf above the deck while it shows: its keys stay in the
-   window while the hero is no taller than its cover, as it takes its small size in a low window, and the visor too
-   while the lid shows, the top keeps one row and the lid has height left to give up. The scroll boxes keep 8 px around
-   what they hold, and scroll a control that takes the focus 8 px clear of their edges: the room of the focus ring. */
+   room that layouts/desk.js measures for the warning of the shelf while it sits at the top of the column: its keys
+   stay in the window while the hero is no taller than its cover, as it takes its small size in a low window, and the
+   visor too while the lid shows, the top keeps one row and the lid has height left to give up. The scroll boxes keep
+   8 px around what they hold, and scroll a control that takes the focus 8 px clear of their edges: the room of the
+   focus ring. */
 .desk {
   --rest: calc(405px + 100dvh * .0675 + var(--hero-height, 0px) + var(--unread-room, 0px));
   position: relative; display: grid; height: 100dvh;
@@ -26,6 +27,30 @@
 .desk > .dock-place { grid-area: dock; }
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > :is(.column, .side-panel) { padding: 8px 8px 24px; scroll-padding-block: 8px; }
+/* While the hero shows a track, the warning of the shelf lies over it, level with the top of its cover and at the left
+   of its text, as the approved prototype lays its alert over its hero: past the 8 px of the column and the padding, the
+   cover and the gap of the hero, 2, 34, 268 and 36 px, or 6, 24, 152 and 23 px small, no wider than at the top of the
+   column nor than the hero. Over the small hero its letter and its padding are smaller, as the text of that hero is. It
+   then takes no room from the lid. The hero keeps its height: its text sits at the foot of the cover, under the height
+   of the warning that layouts/desk.js writes in --unread-height and 12 px, with the artist beside the tempo, and the
+   big hero writes its title and its subtitle smaller, as the prototype does. */
+.desk > .column { position: relative; }
+.desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread {
+  position: absolute; top: 10px; left: 346px; right: 8px; margin: 0;
+}
+.desk > .column:has(> #shelf-unread:not([hidden])) .hero-normal { align-items: flex-end; }
+.desk > .column:has(> #shelf-unread:not([hidden])) .hero-info { padding-top: calc(var(--unread-height) + 12px); }
+.desk > .column:has(> #shelf-unread:not([hidden])) .hero-artist-row { flex-direction: row; align-items: center; }
+@media (min-width: 1000px) and (min-height: 640px) {
+  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-title { font-size: 42px; }
+  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-subtitle { font-size: 24px; }
+  .desk > .column:has(> #shelf-unread:not([hidden])) .hero-artist-row { margin: 7px 0 13px; gap: 13px; }
+}
+@media (max-width: 999.98px), (max-height: 639.98px) {
+  .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread {
+    top: 14px; left: 207px; padding: 8px 12px; font-size: 12.5px; line-height: 15px;
+  }
+}
 .desk #next_deck { display: none; }
 .desk #queue ol { max-height: none; overflow-y: visible; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the

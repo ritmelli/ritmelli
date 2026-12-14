@@ -101,8 +101,9 @@ function lockSearch(place, panel, under) {
 /**
  * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
  * hero, the deck with its visor, the place of the tabs and the shelf, with the place of the dock under it, and the side
- * panel holds the mixer, Mute voice, the effects and the queue. While that warning shows, the lid of the deck gives up
- * the height of the warning and the gap under it, as it does for the error of the deck.
+ * panel holds the mixer, Mute voice, the effects and the queue. While that warning shows at the top of the column, the
+ * lid of the deck gives up the height of the warning and the gap under it, as it does for the error of the deck; while
+ * the hero shows a track, the warning lies over the hero, which makes room for it, and the lid gives up nothing.
  * Below 1000 px the desk is one column, and the pieces of the side panel move to the place of the tabs, keeping their
  * focus and an open dialog. The height of the hero goes to --hero-height, which the lid of the deck leaves.
  * @param {HTMLElement} root
@@ -140,10 +141,14 @@ export function mount(root, tools) {
   shelf(places.shelf, tools);
   const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
   column.prepend(unread);
-  new ResizeObserver(() => {
-    const room = unread.offsetHeight && unread.offsetHeight + parseFloat(getComputedStyle(column).rowGap);
-    desk.style.setProperty("--unread-room", `${room}px`);
-  }).observe(unread);
+  const room = new ResizeObserver(() => {
+    const height = unread.offsetHeight;
+    const above = height && getComputedStyle(unread).position !== "absolute";
+    desk.style.setProperty("--unread-height", `${height}px`);
+    desk.style.setProperty("--unread-room", `${above ? height + parseFloat(getComputedStyle(column).rowGap) : 0}px`);
+  });
+  room.observe(unread);
+  room.observe(places.hero);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
