@@ -11,7 +11,7 @@
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.subscribe(fn): fn runs after each change of any of these.
- * - mirror.meter: the last meter of the sound, or null before the first one and with no sound, as in --mock. It is not
+ * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
  *   in the state, the meter reads a track the state does not show yet. out_seconds is the second the outgoing track
