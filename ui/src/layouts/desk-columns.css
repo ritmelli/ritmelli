@@ -26,7 +26,6 @@
 .desk > :is(.column, .side-panel), .desk .tabs-place { display: grid; align-content: start; gap: 16px; }
 .desk > :is(.column, .side-panel) { padding: 8px 8px 24px; scroll-padding-block: 8px; }
 .desk #next_deck { display: none; }
-.desk #queue ol { max-height: none; overflow-y: visible; }
 /* A record dragged from the shelf over the deck: the amber outline and the label of what the drop does, as the
    two-deck desk of v0.7.0 showed them, with the label inside the top of the deck, where the column does not cut it. */
 .desk #deck[data-drop-target] { position: relative; outline: 4px solid var(--amber); outline-offset: 2px; }
