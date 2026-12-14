@@ -87,25 +87,23 @@ export function mount(root, tools) {
    * Leaving a pane also takes the entry of the search results, which stay as they are, so a back on another pane
    * brings the player back and does not close results out of sight.
    * @param {string} name
-   * @param {boolean} [popped] the back button already took the entry of the panes
    */
-  function show(name, popped = false) {
+  function show(name) {
     const from = shown;
-    if (name === from) return;
     scrolled[from] = panes[from].scrollTop;
     popBack("search");
-    if (name === "player" && !popped) popBack("pane");
-    if (from === "player") pushBack("pane", () => show("player", true));
+    if (name === "player") popBack("pane");
+    if (from === "player") pushBack("pane", () => show("player"));
     shown = name;
     for (const [each, pane] of Object.entries(panes)) pane.hidden = each !== name;
     panes[name].scrollTop = scrolled[name] ?? 0;
     document.body.dataset.pane = name;
     document.dispatchEvent(new CustomEvent("ritmelli:pane", { detail: name }));
     for (const open of opens) open.setAttribute("aria-pressed", String(open.dataset.pane === name));
-    const left = opens.find((open) => open.dataset.pane === from);
-    (name === "player" ? left : panes[name])?.focus({ preventScroll: true });
+    const left = /** @type {HTMLElement} */ (opens.find((open) => open.dataset.pane === from));
+    (name === "player" ? left : panes[name]).focus({ preventScroll: true });
   }
-  places.bar.querySelector(".open")?.addEventListener("click", () => show("player"));
+  /** @type {HTMLElement} */ (places.bar.querySelector(".open")).addEventListener("click", () => show("player"));
   places.mix.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
   }, true);

@@ -30,7 +30,7 @@ export function onEscape(step, open, close) {
 
 /**
  * Whether the keys of the page wait: something covers the page, or the key went to a text field. A pane of the phone
- * is the page itself, so it covers nothing: Esc takes it first, and the other keys act on it.
+ * is the page itself, so its step holds no key: only Esc takes it.
  * @param {EventTarget | null} [target]
  */
 export function covered(target = null) {
