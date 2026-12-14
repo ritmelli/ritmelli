@@ -1,35 +1,25 @@
 #shutdown > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 2.5rem; padding: .5rem .875rem; border-radius: 7px;
-  background: rgba(255,240,220,.04); border: 1px solid color-mix(in srgb, var(--ivory) 28%, transparent); font-weight: 500;
+  background: rgba(255,240,220,.04); border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); font-weight: 500;
 }
 #shutdown > button svg { width: 1.125rem; height: 1.125rem; }
-#shutdown h2 {
-  font-family: "Jersey 10", "Archivo", sans-serif; font-size: 37.333px; font-weight: 400; line-height: 36px;
+/* The dialog that asks and the card that says Ritmelli is off are the floating glass of ui/src/pieces/glass.css, with
+   the title and the text of the card of the app out of reach, which takes the place of this card once the app is gone,
+   and its width. The keys are the pill of Disconnect in the phone dialog of the approved prototype of the glass desk,
+   and Shut down takes the red of Delete in its record menu. */
+#shutdown dialog { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
+#shutdown h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
+#shutdown p { margin-top: 12px; font-size: 15px; color: var(--text-soft); }
+#shutdown .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+#shutdown .choices button {
+  min-height: 34px; padding: 0 14px 1px; border: 1px solid rgb(255 255 255 / 15%); border-image: none; border-radius: 999px;
+  background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 7%); transform: none;
+  color: var(--text); font-size: 13.5px; font-weight: 400;
 }
-#confirm {
-  width: min(520px, calc(100vw - 32px)); padding: 18px 20px 16px; border: 8px solid transparent; border-radius: 4px;
-  border-image: var(--mold-case); color-scheme: light; background: var(--case-background); color: var(--ink);
-  box-shadow: var(--case-shadow);
+#shutdown .choices .yes { color: #FFADBA; }
+@media (hover: hover) {
+  #shutdown .no:hover { background: rgb(255 255 255 / 20%); }
+  #shutdown .yes:hover { background: rgb(255 86 120 / 20%); }
 }
-#confirm::backdrop { background: rgba(20,10,6,.62); }
-#confirm form { display: grid; gap: 14px; }
-#confirm p { font-size: .9375rem; color: #3f2f24; }
-#confirm .choices { display: flex; gap: 14px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
-#confirm button { padding: .5rem 1rem; }
-#confirm .yes { color: #fff; background: #97301F; }
-@media (hover: hover) { #confirm .yes:hover { background: #A93A27; } }
-/* The app is off: the card of v0.7.0 over the whole page, shown while the app shuts down and still answers the page.
-   It is a popover: fixed over the whole window in the top layer, out of the flow, so it never makes the page taller
-   than the screen. */
-#shutdown .closing {
-  display: grid; place-items: center; width: auto; height: auto; padding: 16px; border: 0;
-  background: rgba(20, 10, 6, .78);
-}
-#shutdown .card {
-  width: min(560px, 100%); padding: 20px 22px; display: grid; gap: 12px;
-  color: var(--ink);
-  background: var(--case-background);
-  border: 8px solid transparent; border-radius: 4px; border-image: var(--mold-case); box-shadow: var(--case-shadow);
-}
-#shutdown .card p { font-size: .9375rem; color: #3f2f24; }
