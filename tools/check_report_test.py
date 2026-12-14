@@ -50,6 +50,7 @@ def test_a_catch_leaves_the_file_only_when_the_same_files_pass_after_it(
     forked(tmp_path, "- run: uv run pytest\n")
     runs = [
         ("a\n", "a\n", 1, TIMED_OUT),
+        ("debug print\n", "debug print\n", 0, b""),
         ("a\n", "a\n", 0, b""),
         ("a\n", "a\n", 1, failed("h")),
         ("fixed\n", "broken\n", 1, failed("i")),

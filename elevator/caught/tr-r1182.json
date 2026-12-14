@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/check_report_test.py", "rule": "uv run ruff format --check", "time": "2026-12-14T06:36:13+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "60444c8908481fb104f3e1c149c8e0a3a0f37d14a3f050944a71e5f1fe6d7ecf"
+  "fingerprint": "391ccbbaae7a1858b77501e62c62daf267a74a1bef3b78dcc94066cd0520d6f6"
 }

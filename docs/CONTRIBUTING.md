@@ -60,9 +60,9 @@ green run of the same files followed: those files failed and then passed, so the
 as a test past its time limit on a loaded machine. A catch stays when the only green runs of its files came before it,
 as after a merge of `main` that changed no file of the PR, or when the files changed while its step ran or before the
 next green run.
-A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, so a branch that goes on in
-another clone loses nothing; after a merge conflict in that file, keep the other clone's side, commit the merge, then
-run the Check again: while a merge is open, `tools/check.py` stops before any step.
+A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, but one that the record leaves out
+as above, so a branch that goes on in another clone loses nothing; after a merge conflict in that file, keep the other
+clone's side, commit the merge, then run the Check again: while a merge is open, `tools/check.py` stops before any step.
 
 When every step passes, it writes `elevator/caught/<branch>.json`, with each `/` of the branch as `-`. The file lists
 each catch it keeps once, with the first time it came. It also holds a fingerprint of the files the PR changes
@@ -313,8 +313,8 @@ A problem that a review finds climbs four steps, each with one actor:
 4. **Structure**, by the owner. The owner reads the lint rules from time to time, and a rule becomes structure, such as
    a contract in `.importlinter`. Then the rule goes.
 
-Step zero comes before them: what the Check caught while the PR was written stays in `elevator/caught/`. That problem
-never reached a review.
+Step zero comes before them: what the Check caught while the PR was written stays in `elevator/caught/`, except a
+failure that the same files passed on a later run. That problem never reached a review.
 
 `uv run python tools/elevator.py` prints the scoreboard. Its table Elevator has a row per rule of `tools/lint/` and per
 code of `tools/lint/ruff/`: what it caught while code was written and what escaped to review, after it was born. Its

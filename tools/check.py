@@ -150,14 +150,17 @@ def written(path: Path, common: Path, branch: str, files: dict[str, str]) -> str
     mine = [row for row in map(json.loads, lines) if row.pop("branch") == branch]
     passed: set[str] = set()
     recorded: list[dict[str, str]] = []
+    dropped: list[dict[str, str]] = []
     for row in reversed(mine):
         tree = row.pop("fingerprint", "")
         if "tool" not in row:
             passed.add(tree)
         elif tree not in passed:
             recorded.append(row)
+        else:
+            dropped.append(row)
     first: dict[tuple[str, str, str], dict[str, str]] = {}
-    for row in [*held, *reversed(recorded)]:
+    for row in [*(r for r in held if r not in dropped), *reversed(recorded)]:
         key = (row["tool"], row["rule"], row["file"])
         first[key] = min(first.get(key, row), row, key=itemgetter("time"))
     rows = ",".join(f"\n    {json.dumps(r, sort_keys=True)}" for r in first.values())
