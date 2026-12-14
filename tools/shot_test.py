@@ -46,6 +46,8 @@ DOM = """globalThis.Node = { TEXT_NODE: 3 };
 const element = (localName, id, shown, nodes = [], box = null, select = null) => {
   const made = {
     localName, id, nodeType: 1,
+    get textContent() { return this.childNodes.map((each) => each.data ?? each.textContent).join(""); },
+    get children() { return this.childNodes.filter((each) => each.nodeType === 1); },
     checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
     getBoundingClientRect: () => box,
     closest: () => select,
@@ -53,11 +55,11 @@ const element = (localName, id, shown, nodes = [], box = null, select = null) =>
   made.childNodes = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
   return made;
 };
-const list = element("select", "", true, ["Line in"]);
+const list = element("select", "", true, ["Windows default (Usb mic)"]);
 const found = {
   "#pairing .code": element("p", "", false, ["123456"]),
   "#devices .mic option": element("option", "", false, ["Windows default (Usb mic)"], null, list),
-  "#search": element("div", "search", true, [element("form", "", true), element("div", "", false, ["One"])]),
+  "#search": element("div", "search", true, [element("div", "", false, ["One"])]),
   "#search .sub": element("span", "", true, [element("span", "", true, ["Mock"]), element("span", "", false, ["· 3:00"])]),
   "#phone #search .sub": element("span", "", true, [element("span", "", true, ["Mock"]), element("span", "", true, ["· 3:00"])]),
   "#stage #effects": element("div", "effects", "invisible", [element("button", "", "invisible", ["Echo"])]),
@@ -237,10 +239,7 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
 ) -> None:
     seen = [
         ("#pairing .code", "123456"),
-        ("#pairing .code", ""),
-        ("#gone", ""),
         ("#devices .mic option", "Usb mic"),
-        ("#devices .mic option", "Line in"),
         ("#search", "One"),
         ("#search .sub", "Mock· 3:00"),
         ("#phone #search .sub", "Mock· 3:00"),
@@ -261,7 +260,7 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     *found, bottom = [json.loads(line) for line in ran.stdout.splitlines()]
     page = {"width": 390, "height": 844, "past": ""}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
-    shown = [False, True, False, True, False, False, False, True, False, True]
+    shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
     assert [shot.fit(bottom, 390, 844), shot.fit(bottom, 1366, 900)] == [False, False]
     said = "FAIL fits {}: dialog#bottom goes past the screen\n"

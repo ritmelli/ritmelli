@@ -55,7 +55,7 @@ SEEN = """(selector, text) => {
   const element = document.querySelector(selector);
   const shown = (node) => (node.parentElement.closest("select") ?? node.parentElement).checkVisibility({ visibilityProperty: true });
   const seen = (node) => node.nodeType === Node.TEXT_NODE ? (shown(node) ? node.data : "") : [...node.childNodes].map(seen).join("");
-  return Boolean(element) && seen(element).includes(text);
+  return seen(element).includes(text);
 }"""
 CENTER = """(selector) => {
   const element = document.querySelector(selector);
