@@ -620,8 +620,8 @@ export function mount(root, tools) {
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
   new ResizeObserver(wake).observe(root);
-  const found = document.querySelector("#search .found");
-  if (found) new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
+  const found = /** @type {HTMLElement} */ (document.querySelector("#search .found"));
+  new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
   dress(root, mirror);
   root.append(canvas);
