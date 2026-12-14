@@ -1,7 +1,9 @@
 @import url(phone-player.css);
+@import url(phone-search.css);
 @import url(phone-effects.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
-   the panes, the open pane that scrolls, and the button row under it in the same place on every pane. */
+   the panes, the open pane that scrolls, and the button row under it in the same place on every pane but the search,
+   which takes the whole column with no mini header and no row. */
 [data-role="phone"] { --row-height: 94px; }
 [data-role="phone"] #app {
   display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin-inline: auto;
@@ -16,7 +18,9 @@
 ::view-transition-group(hero-cover) { animation-duration: 220ms; animation-timing-function: var(--spring); }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
-#pane-player > .brand { margin: 4px 10px 10px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
+/* The top of the player: the name of the app, and the magnifier at its right end. */
+#pane-player > header { display: flex; align-items: center; justify-content: space-between; margin: 4px 6px 10px; }
+#pane-player > header > .brand { margin-left: 4px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
 /* Each button takes half the gap on each side, so its name has the whole width between two circles and stays on one
    line on a phone 320 px wide. A name then reaches the next button, so the focus ring goes around the circle, off the
    names. */
@@ -32,30 +36,40 @@
 #buttons button:is(:active, .down)::before { content: ""; position: absolute; inset: -3px; }
 #buttons [data-pane][aria-pressed="true"] { color: #FFF; font-weight: 600; }
 /* Each button draws its icon in a circle of glass, as the approved prototype draws them: frosted white when lit, and
-   ruby while the voice is muted, in a tint that takes the place of its shine. Where the circle refracts, the layer of
+   ruby while the voice is muted, in a tint that takes the place of its shine. The magnifier at the top of the player is
+   a circle of the same glass, with a size, a shine, a rim and a shadow of its own. Where a circle refracts, the layer of
    its refraction, as large as the circle, which has no border, paints them over what it bends, and the rim of the
    circle stands in for the light of that layer. */
 #buttons .circle {
   --shine: radial-gradient(62% 32% at 50% 98%, rgb(255 255 255 / 9%), transparent 72%),
     radial-gradient(62% 30% at 50% 2%, rgb(255 255 255 / 8%), transparent 68%),
     linear-gradient(rgb(255 255 255 / 3.5%), rgb(255 255 255 / .8%), rgb(255 255 255 / 2.5%));
-  --tint: transparent;
-  position: relative; isolation: isolate; display: grid; place-items: center; width: 58px; height: 58px;
-  border-radius: 50%; color: #FFF; box-shadow: .9px 0 1.4px rgb(0 0 0 / 22%);
-  backdrop-filter: var(--glass-pill);
-}
-#buttons .circle, #buttons .circle > .refraction { background: var(--shine) var(--tint); }
-#buttons .circle > .refraction { inset: 0; }
-#buttons .circle > .refraction::before { content: none; }
-#buttons .circle::before {
-  content: ""; position: absolute; inset: 0; z-index: 1; padding: 1.15px; border-radius: inherit;
-  background: conic-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 18%) 26deg, rgb(0 0 0 / 18%) 54deg,
+  --rim: conic-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 18%) 26deg, rgb(0 0 0 / 18%) 54deg,
     rgb(0 0 0 / 56%) 88deg 104deg, rgb(0 0 0 / 16%) 132deg, rgb(255 255 255 / 16%) 156deg,
     rgb(255 255 255 / 28%) 180deg, rgb(255 255 255 / 10%) 206deg, transparent 240deg 300deg,
     rgb(255 255 255 / 12%) 334deg, rgb(255 255 255 / 38%));
+  --rim-width: 1.15px; --size: 58px; --icon-size: 26px; --shadow: .9px 0 1.4px rgb(0 0 0 / 22%);
+  --opaque: linear-gradient(var(--tint) 0 0) var(--glass-opaque);
+}
+:is(#buttons .circle, .open-search) {
+  --tint: transparent;
+  position: relative; isolation: isolate; display: grid; place-items: center; width: var(--size); height: var(--size);
+  border-radius: 50%; color: #FFF; box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--glass-pill); backdrop-filter: var(--glass-pill);
+}
+:is(#buttons .circle, .open-search), :is(#buttons .circle, .open-search) > .refraction {
+  background: var(--shine) var(--tint);
+}
+:is(#buttons .circle, .open-search) > .refraction { inset: 0; }
+:is(#buttons .circle, .open-search) > .refraction::before { content: none; }
+:is(#buttons .circle, .open-search)::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; padding: var(--rim-width); border-radius: inherit;
+  background: var(--rim);
   mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0); mask-composite: exclude;
 }
-#buttons .circle svg { z-index: 1; width: 26px; height: 26px; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 26%)); }
+:is(#buttons .circle, .open-search) svg {
+  z-index: 1; width: var(--icon-size); height: var(--icon-size); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 26%));
+}
 #buttons button:is(:active, .down) .circle::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: radial-gradient(circle at 45% 40%, #FFFFFF59, #FFFFFF14 75%);
@@ -64,10 +78,14 @@
 #buttons [data-pane][aria-pressed="true"] .circle { --tint: rgb(242 246 255 / 92%); color: #0B1220; box-shadow: none; }
 #buttons .mute[aria-pressed="true"] .circle { --tint: var(--ruby-fill); color: #FFDCE2; }
 @media (prefers-reduced-transparency: no-preference) {
-  html[data-refraction] #buttons .circle { background: none; backdrop-filter: none; }
+  html[data-refraction] :is(#buttons .circle, .open-search) {
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce) {
-  #buttons .circle { background: var(--shine), linear-gradient(var(--tint) 0 0) var(--glass-opaque); backdrop-filter: none; }
+  :is(#buttons .circle, .open-search) {
+    background: var(--shine), var(--opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
 }
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
 /* While the search results are open, the shelf and its quick sounds are hidden, as in v0.7.0. */
