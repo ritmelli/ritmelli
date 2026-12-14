@@ -19,7 +19,7 @@ LOADING = PlaybackState(DROPPED, "loading", WAITING, starting=True)
 RETRYING = QueueState(retrying=TWO, retries=1)
 MOVED = (DeckChanged(moved=True),)
 OTHERS = (
-    PlaybackState(Track("youtube:ccccccccccc", "Three"), "loading"),
+    PlaybackState(Track("youtube:ccccccccccc", "Three"), "loading", starting=True),
     PlaybackState(DROPPED, "playing"),
 )
 
