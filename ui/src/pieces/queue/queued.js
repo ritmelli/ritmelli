@@ -1,7 +1,7 @@
 /**
  * The notice of an enqueue, for any piece that sends one: its refusal, or that the entry plays now, plays next or was
- * added. While the queue sits in its record case (on the phone and on the desk under 900 px), Open opens the case,
- * scrolls to it and lights its title for a moment, as v0.7.0 did; from 900 px on the desk it has no Open.
+ * added. On the phone, where the queue sits in its record case, Open opens the case, scrolls to it and lights its
+ * title for a moment, as v0.7.0 did; on the desk it has no Open.
  */
 
 import { notice, noticeDone } from "../../notice.js";
@@ -15,7 +15,7 @@ let unlit = 0;
 
 /** @param {HTMLElement} queue */
 function opened(queue) {
-  /** @type {HTMLElement | null} */ (queue.querySelector(".lid:not([hidden])[aria-expanded=false]"))?.click();
+  /** @type {HTMLElement | null} */ (queue.querySelector(".lid[aria-expanded=false]"))?.click();
   queue.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
   queue.classList.add("lit");
   clearTimeout(unlit);
