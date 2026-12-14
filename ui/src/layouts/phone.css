@@ -24,7 +24,7 @@
 /* While the search results are open, the shelf is hidden, as in v0.7.0. */
 [data-role="phone"]:has(#search .found:not([hidden])) #shelf { display: none; }
 #devices { display: flex; justify-content: flex-end; padding: 12px 16px 0; }
-#mix .mic-volume { display: none; }
+#mix .sliders > .mic-volume { display: none; }
 /* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. */
 :is(#mix, #effects) { max-width: 358px; margin-inline: auto; }
 #effects {
