@@ -10,10 +10,15 @@ import { resumable } from "../shelf/resume.js";
 import { bpmText, speedText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
+import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
 /** @import { LibraryRecord, PlaybackTrack } from "../../contract.js" */
 /** @import { Covered } from "../cover.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { Wave } from "../visor/waves.js" */
+
+const MOST_BARS = 84;
+const LOWEST = 0.08;
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
@@ -40,6 +45,29 @@ function named(track, shelf) {
 }
 
 /**
+ * The height of each of count bars over span seconds of the track, as a share of the tallest one and never under
+ * LOWEST: the mean level of the columns of the waveform in its part of the track, each column as tall as its loudest
+ * band, as the visor draws it. A part the waveform does not reach yet, as of a stream the deck still reads, has no bar,
+ * and nor does any part with no waveform yet.
+ * @param {Wave | null} wave
+ * @param {number} span
+ * @param {number} count
+ */
+function levelsOf(wave, span, count) {
+  if (!wave?.count) return Array.from({ length: count }, () => 0);
+  const per = span / STEP_S / count;
+  const means = Array.from({ length: count }, (_, at) => {
+    const from = Math.floor(at * per);
+    const to = Math.min(Math.max(Math.floor((at + 1) * per), from + 1), wave.count);
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += wave.height[loudestOf(wave.bytes, i)];
+    return to > from ? sum / (to - from) : -1;
+  });
+  const top = Math.max(...means) || 1;
+  return means.map((mean) => (mean < 0 ? 0 : Math.max(LOWEST, mean / top)));
+}
+
+/**
  * Draws the cover of a track in `place`, again only when the track, its picture or its title changed. A big one takes
  * the biggest picture YouTube has.
  * @param {HTMLElement} place
@@ -57,22 +85,26 @@ function picture(place, track, small) {
 
 /**
  * The hero of the desk: the track on the deck, with its cover, its song on two lines whose first one runs as a marquee
- * when it does not fit, its artist, its tempo, its time with the bar that seeks it, and its save; with no track, Nothing
- * playing and the record to continue. While the tracks cross, in the overlap of a transition until the track going out
- * is silent, the live transition takes its place, with data-live on the hero: the cover going out, dimmer as the
- * crossfader moves on, the cover coming in, growing, the badge of the transition with its tempo, and the visor, which
- * the hero mounts. The error of the deck shows under the title of the track, under the heading of the live transition
- * while the tracks cross, or under Nothing playing. Hidden while the shelf is empty and the deck has neither a track
- * nor an error, as on the first open, when the focus it held goes to the pill of the search, which it does not open.
- * It listens to no key.
+ * when it does not fit, its artist, its tempo, the bars of its waveform with the part played lit, its time with the bar
+ * that seeks it, and its save; with no track, Nothing playing and the record to continue. While the tracks cross, in
+ * the overlap of a transition until the track going out is silent, the live transition takes its place, with data-live
+ * on the hero: the cover going out, dimmer as the crossfader moves on, the cover coming in, growing, the badge of the
+ * transition with its tempo, and the visor, which the hero mounts. The error of the deck shows under the title of the
+ * track, under the heading of the live transition while the tracks cross, or under Nothing playing. Hidden while the
+ * shelf is empty and the deck has neither a track nor an error, as on the first open, when the focus it held goes to
+ * the pill of the search, which it does not open. It listens to no key.
+ * The waveform is the one the visor asks for, kept by visor/waves.js: the hero sends no request of its own. With none
+ * kept yet, the hero shows the bar alone, under the empty room of the bars, and while the page is hidden it leaves the
+ * bars as they are. It draws up to MOST_BARS bars, as many as fit in their row at their gap.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const { send, mirror, t } = tools;
-  root.innerHTML = `<div class="hero-normal"><span class="hero-cover"></span><div class="hero-info">
+  root.innerHTML = `<div class="hero-normal"><span class="hero-cover"></span><div class="hero-info"><div class="hero-text">
 <div class="hero-heading"><h2 class="hero-title"><span class="marquee"></span></h2><p class="hero-subtitle"></p></div>
-<div class="hero-artist-row"><span class="hero-artist"></span><span class="hero-tags"><span class="bpm-chip"></span></span></div>
+<div class="hero-artist-row"><span class="hero-artist"></span><span class="hero-tags"><span class="bpm-chip"></span></span></div></div>
+<div class="waves" aria-hidden="true">${"<span></span>".repeat(MOST_BARS)}</div>
 <div class="progress-row"><span class="elapsed">0:00</span>
 <span class="progress-track"><input class="bar" type="range" min="0" max="0" step="any" value="0"></span>
 <span class="length">0:00</span></div></div></div>
@@ -96,12 +128,41 @@ export function mount(root, tools) {
     ["hero-live", "outgoing", "incoming", "live-heading", "live-badge .kind", "live-badge .pace"].map(part);
   const bar = /** @type {HTMLInputElement} */ (part("bar"));
   const onward = /** @type {HTMLButtonElement} */ (part("continue"));
+  const waves = part("waves");
+  const bars = /** @type {HTMLElement[]} */ ([...waves.children]);
   const seeking = seekBar(bar, elapsed, { send, mirror, t }, () => 1);
   const write = marquee(heading, line);
   const save = saveButton("", "");
   const leaving = outgoingTrack(mirror);
   part("hero-tags").append(save);
   let written = "";
+  /** @type {Wave | null} */
+  let measured = null;
+  let measuredFor = "";
+  let lit = 0;
+  let fit = 0;
+
+  /**
+   * The bars of the waveform of the track on deck that fit, over the longer of the track and its waveform, lit up to
+   * the time of the bar; nothing while the page is hidden.
+   */
+  function drawWaves() {
+    if (document.hidden) return;
+    const wave = waveOf(mirror.state.playback?.track?.ref ?? "");
+    const span = Math.max(Number(bar.max), (wave?.count ?? 0) * STEP_S);
+    if (wave !== measured || `${span} ${fit}` !== measuredFor) {
+      [measured, measuredFor] = [wave, `${span} ${fit}`];
+      levelsOf(wave, span, fit).forEach((level, at) => bars[at].style.setProperty("--level", level.toFixed(3)));
+      bars.forEach((each, at) => {
+        each.hidden = at >= fit;
+      });
+    }
+    const played = span && Math.ceil((bar.valueAsNumber / span) * fit);
+    for (let at = Math.min(lit, played); at < Math.max(lit, played); at++) {
+      bars[at].classList.toggle("played", at < played);
+    }
+    lit = played;
+  }
 
   /**
    * @param {HTMLElement} side
@@ -138,6 +199,7 @@ export function mount(root, tools) {
     if (chip.textContent !== text) chip.textContent = text;
     chip.hidden = !text;
     seeking.tick();
+    drawWaves();
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
       const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
       const near = [track ? bar : onward, root, search].find((each) => each?.checkVisibility() && !each.matches(":disabled"));
@@ -201,6 +263,14 @@ export function mount(root, tools) {
     }),
   );
   visor(/** @type {HTMLElement} */ (root.querySelector("#visor")), tools);
+  bar.addEventListener("input", drawWaves);
+  onWave(drawWaves);
+  new ResizeObserver(([{ contentRect }]) => {
+    const gap = parseFloat(getComputedStyle(waves).columnGap);
+    const room = parseFloat(getComputedStyle(bars[0]).flexBasis) + gap;
+    fit = Math.min(MOST_BARS, Math.floor((contentRect.width + gap) / room));
+    drawWaves();
+  }).observe(waves);
   mirror.subscribe(draw);
   mirror.hear(() => tick());
   draw();
