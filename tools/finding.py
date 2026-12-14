@@ -44,6 +44,7 @@ REVIEW = ROOT / "REVIEW.md"
 ITEM = re.compile(rf"^- `({NAME})`:", re.MULTILINE)
 CHANGE_OF_FOLDER = re.compile(r"""cd +(?:"([^"]+)"|'([^']+)'|(\S+)) *(?:&&|;) *""")
 SEPARATORS = r"[\\/]+"
+END_OF_NAME = r"(?:(?<=[\\/])|(?![\w-]|\.\w))"
 DRIVE = re.compile("([a-z]):", re.IGNORECASE)
 
 Step = tuple[str, list[str]]
@@ -115,10 +116,11 @@ def machine_folders() -> dict[str, str]:
 def with_stand_ins(text: str, folders: dict[str, str]) -> str:
     """Each folder, the longest first, shows as its text, with either separator, a
     doubled one too, in any case, and with a drive such as C: written /c too, as Git
-    Bash prints it."""
+    Bash prints it. A folder with no separator at the end matches only where its last
+    name ends: in a/clone-old, the folder a/clone does not, and a shorter one shows."""
     for folder in sorted(folders, key=len, reverse=True):
         found = SEPARATORS.join(map(re.escape, re.split(SEPARATORS, folder)))
-        found = DRIVE.sub(r"(?:\1:|/\1)", found)
+        found = DRIVE.sub(r"(?:\1:|/\1)", found) + END_OF_NAME
         text = re.sub(found, folders[folder], text, flags=re.IGNORECASE)
     return text
 

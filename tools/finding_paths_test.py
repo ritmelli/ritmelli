@@ -43,10 +43,10 @@ FOLDERS = {
         ),
         (
             "git log -1 --format=%cd . && uv run ruff check --select E501",
-            "/home/some+one/a.py:3:89: E501\n",
+            "/home/some+one/a.py:3:89: E501\nC:/Users/someone/Desktop/clone-old/a.py:3\n",
             (
                 "$ git log -1 --format=%cd . && uv run ruff check --select E501\n"
-                "~/a.py:3:89: E501"
+                "~/a.py:3:89: E501\n~/Desktop/clone-old/a.py:3"
             ),
         ),
     ],
