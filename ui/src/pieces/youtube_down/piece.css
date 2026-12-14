@@ -1,6 +1,8 @@
 /* The alert of YouTube down, as the approved prototype of the glass desk draws it: a capsule of floating glass tinted
    amber, the wifi crossed out, the title over its line, Try again and the close button. Its line wraps where the
-   capsule is narrow, and its buttons go under its text where the capsule is too narrow for both. */
+   capsule is narrow, and its buttons go under its text where the capsule is too narrow for both. Then piece.js marks
+   it data-wrapped, and its corners round by the 26 px of a dialog of floating glass: the round ends of one row would
+   curve its edge across the rows, past its title and its buttons. */
 #youtube_down {
   --glass-floating-fill: linear-gradient(135deg, color-mix(in srgb, var(--warn) 10%, transparent),
     rgb(255 255 255 / 4%) 45%, rgb(10 8 18 / 15%));
@@ -8,6 +10,7 @@
   --refraction-floating-shadow: 0 9px 25px -10px rgb(0 0 0 / 47%);
   position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
 }
+#youtube_down[data-wrapped] { border-radius: 26px; }
 #youtube_down > svg { width: 25px; height: 25px; margin-inline: 3px 1px; color: var(--warn); }
 #youtube_down > p { flex: 1; }
 #youtube_down strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; letter-spacing: -.012em; color: white; }
