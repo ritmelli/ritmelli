@@ -17,7 +17,7 @@ from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.kernel.keeper_test import Count, PlayQueued, started
 from ritmelli.kernel.state import visible
 from ritmelli.transports.http_local import Newest, app
-from ritmelli.transports.http_local_test import Client, Planted, served
+from ritmelli.transports.http_local_test import Client, Planted, served, uncounted
 
 EVENTS = "/api/events"
 
@@ -47,6 +47,23 @@ async def volume(keeper: Keeper, level: float, /) -> None:
 def mix(level: float, /) -> dict[str, object]:
     shown = visible(State().put(MixState(volume=level)), Role.PHONE)["mix"]
     return json.loads(encode(shown))
+
+
+def leaving(keeper: Keeper, monkeypatch: pytest.MonkeyPatch, /) -> asyncio.Queue[None]:
+    left: asyncio.Queue[None] = asyncio.Queue()
+    subscribe = keeper.subscribe
+
+    def spied(callback: Callable[[Snapshot], None], /) -> Callable[[], None]:
+        cancel = subscribe(callback)
+
+        def leave() -> None:
+            cancel()
+            left.put_nowait(None)
+
+        return leave
+
+    monkeypatch.setattr(keeper, "subscribe", spied)
+    return left
 
 
 def test_a_phone_hears_its_caps_then_its_part_of_the_state_at_each_new_rev(
@@ -87,23 +104,11 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     given = planted(request)
-    subscribe = given[0].subscribe
 
     async def talk() -> None:
-        left = asyncio.Event()
-
-        def spied(callback: Callable[[Snapshot], None], /) -> Callable[[], None]:
-            cancel = subscribe(callback)
-
-            def leave() -> None:
-                cancel()
-                left.set()
-
-            return leave
-
-        monkeypatch.setattr(given[0], "subscribe", spied)
+        left = leaving(given[0], monkeypatch)
         hosts: set[str] = set()
-        runner = web.AppRunner(app(*given, phone, hosts))
+        runner = web.AppRunner(app(*given, phone, hosts, uncounted))
         await runner.setup()
         try:
             await web.TCPSite(runner, "127.0.0.1", 0).start()
@@ -112,7 +117,7 @@ def test_a_reader_that_leaves_cancels_its_subscription_under_a_plain_runner(
             async with ClientSession() as session:
                 async with session.get(f"http://{here}{EVENTS}") as response:
                     await heard(response)
-            await asyncio.wait_for(left.wait(), 1)
+            await asyncio.wait_for(left.get(), 1)
         finally:
             await runner.cleanup()
 

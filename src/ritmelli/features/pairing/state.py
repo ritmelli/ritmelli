@@ -31,6 +31,12 @@ class PhoneSeen(Event, feature="pairing"):
 
 
 @dataclass(frozen=True)
+class PhoneOnline(Event, feature="pairing"):
+    id: str
+    on: bool
+
+
+@dataclass(frozen=True)
 class HomeUrlChanged(Event, feature="pairing"):
     url: str | None
     name: str | None
