@@ -25,9 +25,11 @@
   line-height: .92; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
 }
 #hero .hero-info { flex: 1; min-width: 0; padding-right: 8px; }
+/* The title clips its line, for the marquee and the ellipsis, and keeps room under it for the descenders of Segoe UI,
+   which go deeper than the short line: the room inside, given back outside, makes the hero no taller. */
 #hero .hero-title {
-  overflow: hidden; margin-bottom: 4px; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 52px; font-weight: 500; letter-spacing: -.025em; line-height: 1.04;
+  overflow: hidden; margin-bottom: calc(4px - .15em); padding-bottom: .15em; white-space: nowrap;
+  text-overflow: ellipsis; font-size: 52px; font-weight: 500; letter-spacing: -.025em; line-height: 1.04;
 }
 #hero .marquee { display: inline-flex; gap: 3rem; }
 #hero .marquee:not(:has(> :nth-child(2))) { display: inline; }
@@ -94,7 +96,7 @@
   #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
   #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
   #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-  #hero .hero-title { margin: 0; font-size: 30px; line-height: 1.15; }
+  #hero .hero-title { margin: 0 0 -.15em; font-size: 30px; line-height: 1.15; }
   #hero .hero-subtitle { margin: 0; font-size: 20px; }
   #hero .hero-artist-row { gap: 6px; margin: 4px 0 10px; }
   #hero .hero-artist { font-size: 16px; }
