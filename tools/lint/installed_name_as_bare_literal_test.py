@@ -82,8 +82,9 @@ def test_a_test_a_feature_a_source_and_a_word_out_of_a_path_pass() -> None:
     said = dict(found)
     assert said[2] == "the text of MISSING in ritmelli.machine.installed. Use the name."
     assert said[5] == "the text of OLD in ritmelli.storage.legacy.folder. Use the name."
-    in_machine = hits("src/ritmelli/machine/planted_old.py", 'base() / "Vitrola"\n')
-    assert in_machine == [(1, said[5])]
+    old = 'base() / "Vitrola"\nOLD = "Vitrola"\n'
+    in_machine = hits("src/ritmelli/machine/planted_old.py", old)
+    assert in_machine == [(1, said[5]), (2, said[5])]
     typed = 'PLANTED: Final = "_planted_name"\n'
     assert rule.names(typed) == {"_planted_name": ["PLANTED"]}
 

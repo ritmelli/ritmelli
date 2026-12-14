@@ -56,4 +56,4 @@ def check(path: Path, tree: ast.Module, _source: str) -> list[tuple[int, str]]:
             found += [(node.lineno, t.split("/")[0])] if "/" in t else []
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             found.append((node.lineno, text(node.right, {})))
-    return sorted({(at, NAMES[t]) for at, t in found if t in NAMES})
+    return [(at, NAMES[t]) for at, t in dict.fromkeys(found) if t in NAMES]
