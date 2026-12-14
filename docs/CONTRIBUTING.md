@@ -50,9 +50,13 @@ The Check also runs two steps of more than one line: the ring layout under g++, 
 `.github/workflows/`. They run only in the CI.
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
-`git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule and the
-file. A tool with no rule names, such as pytest, gives the step as the rule; a broken contract gives no file. That
-folder never goes to GitHub.
+`git rev-parse --git-common-dir` prints. Each catch is one line: the branch, the time in UTC, the tool, the rule, the
+file, and the fingerprint (below) of the files as the run started. A tool with no rule names, such as pytest, gives the
+step as the rule; a broken contract gives no file. That folder never goes to GitHub.
+A green run adds a line there too, with the branch, the time and that fingerprint. `elevator/caught/<branch>.json`
+leaves out each catch whose fingerprint a green run of the branch also had: the same files failed and then passed with
+no change, so the machine failed, such as a test past its time limit on a loaded machine, and not the code. A catch of
+files that changed before the green run stays.
 A green run also keeps each catch that `elevator/caught/<branch>.json` already holds, so a branch that goes on in
 another clone loses nothing; after a merge conflict in that file, keep the other clone's side, commit the merge, then
 run the Check again: while a merge is open, `tools/check.py` stops before any step.

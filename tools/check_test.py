@@ -128,8 +128,7 @@ def red(root: Path) -> Callable[..., CompletedProcess[bytes]]:
 def test_a_red_run_notes_what_each_tool_caught_and_writes_no_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    git(tmp_path, "init", "-q", "-b", "feature/x")
-    planted(tmp_path, {".github/workflows/check.yml": STEPS})
+    forked(tmp_path, STEPS)
     ran = red(tmp_path)
     monkeypatch.setattr(check, "ran", ran)
     monkeypatch.setattr(check, "echoed", ran)
@@ -153,7 +152,7 @@ def test_a_note_takes_the_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         held.seek(1 << 40)
         check.msvcrt.locking(held.fileno(), check.msvcrt.LK_NBLCK, 1)
         with pytest.raises(PermissionError):
-            check.noted(tmp_path, "feature/x", NOTED)
+            check.noted(tmp_path, "feature/x", "", NOTED)
 
 
 @pytest.mark.timeout(20)

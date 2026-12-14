@@ -5,16 +5,22 @@ from subprocess import CompletedProcess
 
 import check
 import pytest
-from check_test import git, planted
+from check_test import forked, planted
+
+TIMED_OUT = (
+    b"FAILED src/ritmelli/audio/transition/fade_plan_test.py::"
+    b"test_the_longest_dj_entry_at_0_95_and_its_return_fit_the_splice"
+    b" - Failed: Timeout (>2.0s) from pytest-timeout.\n"
+)
+FAILED = b"FAILED tools/h_test.py::test_h - assert\n"
 
 
 @pytest.mark.timeout(5)
 def test_a_tool_that_stops_without_a_report_is_noted_as_its_step_and_the_run_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    git(tmp_path, "init", "-q", "-b", "feature/x")
     steps = "- run: uv run ruff check --ignore-noqa\n- run: uv run pyright\n"
-    planted(tmp_path, {".github/workflows/check.yml": steps})
+    forked(tmp_path, steps)
 
     def ran(
         _: Path, command: list[str], stderr: int = subprocess.STDOUT
@@ -30,3 +36,24 @@ def test_a_tool_that_stops_without_a_report_is_noted_as_its_step_and_the_run_goe
         ("ruff check", "uv run ruff check --ignore-noqa", ""),
         ("pyright", "uv run pyright", ""),
     ]
+
+
+@pytest.mark.timeout(20)
+def test_a_catch_leaves_the_file_only_when_the_same_files_pass_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    forked(tmp_path, "- run: uv run pytest\n")
+    runs = iter([(1, TIMED_OUT), (0, b""), (1, FAILED), (0, b"")])
+
+    def echoed(_: Path, command: list[str]) -> CompletedProcess[bytes]:
+        return CompletedProcess(command, *next(runs))
+
+    monkeypatch.setattr(check, "echoed", echoed)
+    held = tmp_path / check.kept("feature/x")
+    verdicts = [check.main(tmp_path), check.main(tmp_path)]
+    first = json.loads(held.read_text("utf-8"))["caught"]
+    for text in ("red\n", "green\n"):
+        planted(tmp_path, {"a.py": text})
+        verdicts.append(check.main(tmp_path))
+    files = [row["file"] for row in json.loads(held.read_text("utf-8"))["caught"]]
+    assert (verdicts, first, files) == ([1, 0, 1, 0], [], ["tools/h_test.py"])
