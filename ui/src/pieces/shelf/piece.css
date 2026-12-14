@@ -2,8 +2,9 @@
 .desk #shelf { padding: 0; }
 /* A file of the shelf that did not open, in the alert of the approved prototype of the glass desk: a glass under the
    search with a coral warning sign, at the head of the column of the desk or of the shelf on the phone, one line for
-   each file, 498 px wide at most on the wide desk and 522 px below 1000 px. Where the glass refracts, its layer takes
-   a coral tint, as the lens of that alert takes its amber one; elsewhere the glass keeps the plain fill of its tier. */
+   each file, at most as wide as the prototype lays that alert on the wide desk and in the compact window. Where the
+   glass refracts, its layer takes a coral tint, as the lens of that alert takes its amber one; elsewhere the glass
+   keeps the plain fill of its tier. */
 #shelf-unread {
   position: relative; display: flex; align-items: center; gap: 10px; max-width: 498px; margin-inline: auto;
   padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;
@@ -153,8 +154,8 @@
 @media (hover: hover) and (pointer: fine) { #shelf .retry:hover { background: #FFFFFF35; } }
 /* The first open, with no record and no download, as the approved prototype draws it: a tile of glass with a
    waveform, tilted over a record, then a title and where to look for music. On the desk the stage takes the height the
-   prototype gives it in its frame of the window, 555 px in a window 790 px high and 540 px in the compact one, and
-   centers them in it. */
+   prototype gives it in its frame of the window, the window less the rest of that frame, no taller than the stage of
+   the frame and no shorter than a least height, in the wide window and in the compact one, and centers them in it. */
 #shelf .empty { display: grid; justify-items: center; align-content: center; padding: 24px 16px; text-align: center; }
 .desk #shelf .empty { min-height: clamp(350px, calc(100dvh - 235px), 555px); }
 #shelf .first-record { position: relative; width: 144px; height: 104px; margin-bottom: 32px; }

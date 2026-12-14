@@ -1,11 +1,12 @@
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the place of the dock under it, and the side panel of 376 px; the column and the panel scroll
    inside, so the page never scrolls. The lid of the deck takes the height --rest leaves, a fixed allowance of the old
-   desk for a top of one row, the parts of the deck and the visor: its keys stay in the window, and the visor too while
-   the top keeps one row. The scroll boxes keep 8 px around what they hold, and scroll a control that takes the focus
-   8 px clear of their edges: the room of the focus ring. */
+   desk for a top of one row, the parts of the deck and the visor, plus the room that layouts/desk.js measures for the
+   warning of the shelf above the deck while it shows: its keys stay in the window, and the visor too while the top
+   keeps one row and the lid has height left to give up. The scroll boxes keep 8 px around what they hold, and scroll
+   a control that takes the focus 8 px clear of their edges: the room of the focus ring. */
 .desk {
-  --rest: calc(405px + 100dvh * .0675);
+  --rest: calc(405px + 100dvh * .0675 + var(--unread-room, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 376px;
   grid-template-areas: "top top" "column side-panel" "dock side-panel";
