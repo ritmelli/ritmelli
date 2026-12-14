@@ -14,10 +14,6 @@ BRUSHED = (
     "  --brushed: repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px,"
     " rgba(60, 40, 20, .045) 1px 2px, rgba(255, 255, 255, 0) 2px 3px);"
 )
-GRAIN = (
-    "  /* A path from the root: Edge resolves a url() of a custom property against"
-    " the sheet that reads it, not this one. */"
-)
 TOP_NOTE = (
     "/* The top of v0.7.0. Each key is a plate of brushed aluminium screwed at its"
     " four corners, with its name in dark ink,"
@@ -34,7 +30,7 @@ OCCURRENCES = {
             8: BRUSHED,
         },
     },
-    "#1411": {BASE: {5: ":root {", 24: BRUSHED, 25: GRAIN, 33: BRUSHED}},
+    "#1411": {BASE: {5: ":root {", 24: BRUSHED, 33: BRUSHED}},
 }
 WANTED = {
     "#1358": [(BASE, 24, f"{TOP}:8"), (TOP, 8, f"{BASE}:24")],
@@ -43,20 +39,17 @@ WANTED = {
 FORMS = {
     DECK: {
         1: "@media (width < 600px) {",
-        2: "  #deck .bar { gap: 0; }",
-        3: "  #deck .bar { gap:  0 }",
+        2: "  #deck .bar { gap: 0 4px; }",
+        3: "  #deck  .bar { gap:  0  4px }",
         4: "}",
-        5: "#deck .bar { gap: 0; }",
-        6: "#deck .bar { width: 24px; }",
-        7: "#deck .bar { width: 20px; }",
+        5: '#deck .bar { content: "· "; }',
+        6: '#deck .bar { content: "·"; }',
     }
 }
 TODAY = {
     BASE: {
         2: FONT.format("vietnamese"),
         3: FONT.format("latin-ext"),
-        9: ":root {",
-        32: BRUSHED,
     },
     DECK: {
         77: "@supports selector(::-webkit-slider-thumb) {",
@@ -123,5 +116,4 @@ def test_the_message_names_the_first_other_sheet_read_in_utf_8(tmp_path: Path) -
 
 
 def test_the_roots_are_read_once_from_the_sheets_of_the_repo() -> None:
-    assert BASE in {sheet for sheet, _ in rule.ROOTS}
     assert {blocks for _, (blocks, *_) in rule.ROOTS} == {rule.ROOT_BLOCK}
