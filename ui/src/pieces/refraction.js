@@ -12,11 +12,12 @@ const LUMA = ".2126 .7152 .0722 0 0 ".repeat(3) + "0 0 0 1 0";
 const KINDS = {
   floating: { blur: 23, light: "1 1 .86 .73 .61 .525 .47 .42 .38", k1: 1.07, k4: 0.049, scale: 20, bezel: 28 },
 };
-/** How far the dome of a droplet bends the page under it at most, in px, and the points it samples in each px. */
+/**
+ * The scale of the displacement map of a droplet, in px: a channel at 0.5 + d / DROPLET_SCALE moves the page under it
+ * by d px. And the points the dome samples in each px.
+ */
 const DROPLET_SCALE = 8;
 const SAMPLES = 4;
-/** The height of the rail of a slider in its sheet, which the dome of its droplet bends. */
-const RAIL_PX = 4;
 const filters = document.createElementNS(SVG, "svg");
 filters.setAttribute("aria-hidden", "true");
 filters.setAttribute("width", "0");
@@ -70,12 +71,13 @@ function displacementMap(w, h, r, bezel) {
 
 /**
  * The dome of a droplet, a convex glass that bends the page under it toward its middle, the less the nearer its rim,
- * and the rail of its slider seen through that dome. Both are drawn at four points a px, so their curves keep their
- * shape on a screen at a scale of 1.
+ * and the rail of its slider, railHeight tall, seen through that dome. Both are drawn at four points a px, so their
+ * curves keep their shape on a screen at a scale of 1.
  * @param {number} w
  * @param {number} h
+ * @param {number} railHeight
  */
-function dome(w, h) {
+function dome(w, h, railHeight) {
   const canvas = Object.assign(document.createElement("canvas"), { width: w * SAMPLES, height: h * SAMPLES });
   const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   const map = pen.createImageData(canvas.width, canvas.height);
@@ -90,7 +92,7 @@ function dome(w, h) {
       const dy = -py * 0.76 * lift ** 1.5;
       const at = (y * canvas.width + x) * 4;
       map.data.set([255 * (0.5 + dx / DROPLET_SCALE), 255 * (0.5 + dy / DROPLET_SCALE), 128, 255], at);
-      rail.data.set([255, 255, 255, 255 * unit(0.5 + (RAIL_PX / 2 - Math.abs(py + dy)) / 0.5)], at);
+      rail.data.set([255, 255, 255, 255 * (0.5 + (railHeight / 2 - Math.abs(py + dy)) / 0.5)], at);
     }
   }
   pen.putImageData(rail, 0, 0);
@@ -129,9 +131,9 @@ function filterOf(steps) {
 }
 
 /**
- * The droplet, the thumb of a slider of glass, gets the rail as seen through its dome in --volume-rail, on every
- * engine, since its sheet masks the fill of the thumb with it, and in Chromium the bend of its dome in --refraction,
- * which its sheet gives to its backdrop-filter.
+ * The droplet, the thumb of a slider of glass, gets the rail of its slider, as tall as --rail-height in its sheet, as
+ * seen through its dome in --volume-rail, on every engine, since its sheet masks the fill of the thumb with it, and in
+ * Chromium the bend of its dome in --refraction, which its sheet gives to its backdrop-filter.
  * @param {HTMLElement} surface
  */
 function droplet(surface) {
@@ -144,7 +146,7 @@ function droplet(surface) {
   new ResizeObserver(() => {
     const { offsetWidth: w, offsetHeight: h } = surface;
     if (!w) return;
-    const { mask, map } = dome(w, h);
+    const { mask, map } = dome(w, h, parseFloat(getComputedStyle(surface).getPropertyValue("--rail-height")));
     surface.style.setProperty("--volume-rail", `url(${mask})`);
     filter?.fit(w, h, map);
   }).observe(surface, { box: "border-box" });

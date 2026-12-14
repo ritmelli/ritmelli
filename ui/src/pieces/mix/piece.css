@@ -1,12 +1,12 @@
-#mix { --thumb-width: 34px; --hit-height: 28px; display: grid; gap: 6px; padding: 8px 16px; }
+#mix { --thumb-width: 34px; --hit-height: 28px; --rail-height: 4px; display: grid; gap: 6px; padding: 8px 16px; }
 #mix p { font-size: .8125rem; color: var(--ivory-2); }
 
 /* The volumes, as the approved prototype of the glass desk draws them: a row for each, its line icon and its name in
-   a column that fits the widest name, then its slider of glass. The rail of 4 px is white up to the thumb and faint
-   after it; the thumb is a droplet of glass, whose dome ui/src/pieces/refraction.js draws: in Chromium it bends the
-   page under the droplet, and on every engine it gives the rail as seen through it, which keeps the white fill of the
-   droplet inside the rail with a round tip. The range lies see-through over the slider, its thumb as wide as the
-   droplet, which the touch guard of piece.js reads in --thumb-width, and as tall as the row. */
+   a column that fits the widest name, then its slider of glass. The rail, as tall as --rail-height, is white up to
+   the thumb and faint after it; the thumb is a droplet of glass, whose dome ui/src/pieces/refraction.js draws: in
+   Chromium it bends the page under the droplet, and on every engine it gives the rail as seen through it, which keeps
+   the white fill of the droplet inside the rail with a round tip. The range lies see-through over the slider, its
+   thumb as wide as the droplet, which the touch guard of piece.js reads in --thumb-width, and as tall as the row. */
 #mix .sliders {
   display: grid; grid-template-columns: minmax(92px, max-content) minmax(0, 1fr);
   grid-auto-rows: minmax(var(--hit-height), auto); align-items: center; gap: 6px 12px;
@@ -17,9 +17,9 @@
 #mix label > span { text-box: trim-both cap alphabetic; }
 #mix .slider {
   --travel: calc((100% - var(--thumb-width)) * var(--value) / 100);
-  position: relative; display: flex; align-items: center; height: 22px;
+  position: relative; display: flex; align-items: center;
 }
-#mix .slider::before, #mix .slider::after { content: ""; position: absolute; height: 4px; pointer-events: none; }
+#mix .slider::before, #mix .slider::after { content: ""; position: absolute; height: var(--rail-height); }
 #mix .slider::before {
   left: 0; width: calc(var(--travel) + min(var(--value) * 1px, .6px)); border-radius: 5px 0 0 5px;
   background: rgb(251 254 255 / 83%);
@@ -69,6 +69,13 @@
 /* The glass desk shows no meters, no crossfader and no effect key in the mix: they hide there until the PRs that drop
    them from the piece. */
 .desk #mix :is(.meters, .crossfader, .effect) { display: none; }
+/* In the compact window of the desk, below 1000 px, the names are larger and the rows 3 px closer, as the prototype
+   draws its compact window. */
+@media (max-width: 999.98px) {
+  .desk #mix .sliders { grid-template-columns: minmax(112px, max-content) minmax(0, 1fr); row-gap: 3px; }
+  .desk #mix label { font-size: 16.5px; }
+  .desk #mix label svg { width: 23px; height: 23px; }
+}
 /* On the phone, a row is 44 px tall, the touch target of v0.7.0, with the smaller names of the prototype. */
 #mix:not(.desk *) { --hit-height: 44px; }
 #mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); }
