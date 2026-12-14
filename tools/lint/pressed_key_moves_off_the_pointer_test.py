@@ -67,6 +67,8 @@ CASES = {
     "#1657": (18, BUTTONS, [18], BUTTONS + BUTTONS_LAYER),
 }
 FORMS = """\
+/* A key sinks while :active,
+   or .down under a finger */ #search .to-shelf.down { transform: translateY(3px); }
 #stage > header .mute:active { transform: scale(.9); }
 #app #mute > button.down { translate: 0 3px; }
 #buttons button:is(:active, .down) { scale: .94; }
@@ -74,9 +76,8 @@ FORMS = """\
 #search .to-shelf:is(:active, .down)::after { content: ""; position: absolute; inset: -3px 0 0; }
 #buttons button:is(:active, .down) { transform: none !important; }
 #shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
-/* A key sinks while :active,
-   or .down under a finger */ #search .to-shelf.down { transform: translateY(3px); }
 """
+READ = ("ui/src/layouts/phone.css", "ui/src/pieces/queue/case.css")
 
 
 def flagged(first: int, css: str) -> list[int]:
@@ -90,6 +91,12 @@ def test_it_flags_each_occurrence_and_not_the_key_with_its_layer(pr: str) -> Non
     assert (flagged(first, css), flagged(1, layered)) == (lines, [])
 
 
-def test_each_press_and_move_is_flagged_but_none_a_descendant_or_a_comment() -> None:
-    assert Path("ui/src/layouts/phone.css").match(rule.FILES)
-    assert flagged(1, FORMS) == [1, 2, 3, 4]
+def test_each_press_and_move_is_flagged_but_none_a_descendant_or_a_comment(
+    tmp_path: Path,
+) -> None:
+    for path in (*READ, "ui/shots/x.css"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).touch()
+    read = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.glob(rule.FILES))
+    assert read == list(READ)
+    assert flagged(1, FORMS) == [3, 4, 5, 6]
