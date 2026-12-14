@@ -27,7 +27,6 @@ const MARKUP = `<p class="status"></p>
 <button class="next" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="16.6" y="5.5" width="2.4" height="13" rx="1" fill="currentColor"/><path d="M5 6.3v11.4a.9.9 0 0 0 1.4.73l8-5.7a.9.9 0 0 0 0-1.46l-8-5.7A.9.9 0 0 0 5 6.3z" fill="currentColor"/></svg></button>
 <button class="repeat" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9.8A3.3 3.3 0 0 1 7.3 6.5H19.5"/><path d="M17 4l2.5 2.5L17 9"/><path d="M20 12v2.2a3.3 3.3 0 0 1-3.3 3.3H4.5"/><path d="M7 20l-2.5-2.5L7 15"/></svg></button>
 </div>
-<span class="side" aria-hidden="true"></span>
 <p class="error" role="alert" hidden><span class="lamp" aria-hidden="true"></span><span></span></p>`;
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
@@ -94,18 +93,11 @@ export function mount(root, { send, mirror, t }) {
     tick();
   }
 
-  /** The side of the deck, which no layout shows: B while the next deck is on the left, else A. */
-  function readSide() {
-    part("side").textContent = root.parentElement?.querySelector("#next_deck[data-left]") ? "B" : "A";
-  }
-
   part("unit").textContent = t("deck.bpm");
   tempo.hidden = !root.closest(".desk");
   bar.setAttribute("aria-label", t("deck.position"));
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
   pageKeys({ send, mirror, t }, buttons.toggle);
-  new MutationObserver(readSide).observe(document, { subtree: true, attributeFilter: ["data-left"] });
-  readSide();
   mirror.subscribe(draw);
   mirror.hear(tick);
   draw();

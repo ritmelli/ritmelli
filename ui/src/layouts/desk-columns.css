@@ -4,19 +4,20 @@
    left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
    never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a fixed
    allowance for a top of one row and the parts of the deck, the dock with the gap under it, the height of the hero over
-   the deck, with the visor in it during a live transition, and the room that layouts/desk.js measures for the warning
-   of the shelf while it sits at the top of the column: while the lid shows and the top keeps one row, the keys of the
-   deck stay above the dock. Where the lid is gone, they can sit under the dock until the column scrolls them clear.
-   The column keeps --room around what it holds, and scrolls a control that takes the focus as far clear of its edges
-   and of the dock, and of the tabs that stick to its top: the room of the focus ring. The width of the side panel is a
-   custom property, which the top reads in desk-top.css. */
+   the deck, with the visor in it during a live transition, the room of the alert of YouTube down while it sits above
+   the hero, and the room that layouts/desk.js measures for the warning of the shelf while it sits at the top of the
+   column: while the lid shows and the top keeps one row, the keys of the deck stay above the dock. Where the lid is
+   gone, they can sit under the dock until the column scrolls them clear. The column keeps --room around what it holds,
+   and scrolls a control that takes the focus as far clear of its edges and of the dock, and of the tabs that stick to
+   its top: the room of the focus ring. The width of the side panel is a custom property, which the top reads in
+   desk-top.css. */
 [data-role="pc"] {
   --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {
   --rest: calc(347px + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px)
-    + var(--unread-room, 0px));
+    + var(--alert-room, 0px) + var(--unread-room, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--panel-width);
   grid-template-areas: "top top" "column side-panel";
@@ -45,7 +46,7 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-.desk :is(.side-panel, .tabs, .mix-place, .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
+.desk :is(.side-panel, .tabs, .mix-place, .top-right > .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
@@ -77,6 +78,13 @@
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
 #notice[popover] { top: auto; overflow: visible; }
+/* The alert of YouTube down sits in the left column, under the search and never over the side panel. While the hero
+   shows a track, it lies over the text of the hero, as the approved prototype lays it in a wide window, where
+   layouts/desk.js measures that text, and the hero makes room for it; the column holds it, so it scrolls with the
+   hero. With no track, it sits at the top of the column, in the middle, as wide as the prototype draws it there. */
+.desk > .column { position: relative; }
+.desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
+.desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }
 
 /* The compact window, below 1000 px: one column, with the pieces of the side panel in the tabs, where layouts/desk.js
    moves them, and no glass at its side. The side panel gives up its box rather than hiding, so a piece it holds keeps
@@ -87,4 +95,5 @@
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }
   .desk > .panel-glass { display: none; }
+  .desk #youtube_down:not([data-over]) { width: min(100%, 522px); }
 }
