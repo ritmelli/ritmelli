@@ -83,6 +83,12 @@ change = "'' -> *()"
 why = "An attribute on a name no import binds then reads as module None in place of '': check compares the module with the stem of a file, and no file has either stem."
 
 [[mutant]]
+file = "tools/lint/action_no_caller_runs.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "pytest.ini holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
 file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
