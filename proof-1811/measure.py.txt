@@ -1,0 +1,165 @@
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+REQUEST = (json.dumps({"id": 1, "op": "conformance"}) + "\n").encode()
+ANSWER = {"id": 1, "error": "unknown request: conformance", "keep": True}
+PYTHON = sys.executable
+WINDOWS = sys.platform == "win32"
+HEAVY = ("scipy", "numpy", "aiohttp")
+
+
+def loaded(root, name):
+    path = Path(root) / "tools" / "mutation" / "mutate.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def first_answer(src, flags, err_path):
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+    env["PYTHONPATH"] = str(src)
+    argv = [PYTHON, *flags, "-m", "ritmelli.app", "--source", "youtube"]
+    with open(err_path, "wb") as err:
+        began = time.perf_counter()
+        child = subprocess.Popen(
+            argv,
+            cwd=Path(PYTHON).parent,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=err,
+            creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0,
+        )
+        child.stdin.write(REQUEST)
+        child.stdin.flush()
+        line = child.stdout.readline()
+        took = time.perf_counter() - began
+        child.stdin.close()
+        child.stdout.read()
+        child.wait(timeout=60)
+    tail = Path(err_path).read_text("utf-8", errors="replace")[-1500:]
+    assert json.loads(line) == ANSWER, (line, tail)
+    return took
+
+
+def importtime(src, flags, err_path):
+    took = first_answer(src, ["-X", "importtime", *flags], err_path)
+    by_package = {}
+    count = 0
+    ours = 0
+    for text in Path(err_path).read_text("utf-8", errors="replace").splitlines():
+        if not text.startswith("import time:") or "self [us]" in text:
+            continue
+        own, _, name = text[len("import time:") :].split("|")
+        name = name.strip()
+        top = name.split(".")[0]
+        by_package[top] = by_package.get(top, 0) + int(own)
+        count += 1
+        ours += top == "ritmelli"
+    heavy = [name for name in HEAVY if name in by_package]
+    ritmelli = by_package.pop("ritmelli", 0) / 1e6
+    other = sum(by_package.values()) / 1e6
+    heaviest = sorted(by_package.items(), key=lambda item: -item[1])[:4]
+    shown = ", ".join(f"{name} {us / 1e6:.2f} s" for name, us in heaviest)
+    return (
+        f"first answer {took:.2f} s; {count} modules, {ours} of them ritmelli; "
+        f"scipy, numpy, aiohttp imported: {heavy or 'none'}; "
+        f"self time ritmelli {ritmelli:.3f} s, the other packages {other:.3f} s; heaviest: {shown}"
+    )
+
+
+def summary(label, times):
+    listed = " ".join(f"{t:.2f}" for t in times)
+    over = sum(1 for t in times if t > 2.0)
+    return (
+        f"{label}: {listed} s (median {statistics.median(times):.2f}, max {max(times):.2f}, "
+        f"{over} of {len(times)} past 2 s)"
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--starts", type=int, required=True)
+    parser.add_argument("--quiet", type=int, default=0)
+    parser.add_argument("--importtime", action="store_true")
+    parser.add_argument("trees", nargs="+")
+    args = parser.parse_args()
+    trees = {}
+    for spec in args.trees:
+        label, _, path = spec.partition("=")
+        root = Path(path).resolve()
+        trees[label] = (root, loaded(root, f"mutate_of_{label}").copied)
+    work = Path(tempfile.mkdtemp(prefix="measure-"))
+    err = work / "stderr.txt"
+    print("python:", PYTHON, sys.version.split()[0], flush=True)
+    for label, (root, _) in trees.items():
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+        warm = first_answer(root / "src", [], err)
+        print(f"{label} = {sha}; warm-up start out of the copy, to fill its __pycache__: {warm:.2f} s", flush=True)
+    times = {}
+    copying = {label: [] for label in trees}
+    run = 0
+
+    def in_a_copy(label, flags):
+        nonlocal run
+        run += 1
+        root, copy = trees[label]
+        into = work / f"{label}-{run}"
+        began = time.perf_counter()
+        copy(root, into)
+        copying[label].append(time.perf_counter() - began)
+        compiled = sum(1 for _ in (into / "src").rglob("*.pyc"))
+        try:
+            return compiled, first_answer(into / "src", flags, err)
+        finally:
+            shutil.rmtree(into, ignore_errors=True)
+
+    for flags, n, tag in (([], args.starts, ""), (["-B"], args.quiet, ", -B on the child")):
+        for _ in range(n):
+            for label in trees:
+                compiled, took = in_a_copy(label, flags)
+                key = f"in the copy of {label}{tag} (.pyc in its src after the copy: {compiled})"
+                times.setdefault(key, []).append(took)
+            if not flags:
+                for label, (root, _) in trees.items():
+                    times.setdefault(f"out of the copy, {label}", []).append(first_answer(root / "src", flags, err))
+            print(".", end="", flush=True)
+    print(flush=True)
+    for label, values in times.items():
+        print(summary(label, values), flush=True)
+    for label, values in copying.items():
+        print(f"mutate.copied of {label}: {min(values):.2f} to {max(values):.2f} s over {len(values)} copies", flush=True)
+    for label in trees:
+        values = times.get(f"in the copy of {label} (.pyc in its src after the copy: 0)")
+        if values:
+            median, top = statistics.median(values), max(values)
+            kept = median <= 1.0 and top < 1.5
+            print(
+                f"compileall rule on {label}: median {median:.2f} s <= 1 s and max {top:.2f} s < 1.5 s: {kept}",
+                flush=True,
+            )
+    if args.importtime:
+        for label, (root, copy) in trees.items():
+            into = work / f"{label}-importtime"
+            copy(root, into)
+            print(f"-X importtime in the copy of {label}:", importtime(into / "src", [], err), flush=True)
+            shutil.rmtree(into, ignore_errors=True)
+            into = work / f"{label}-importtime-B"
+            copy(root, into)
+            print(f"-X importtime in the copy of {label}, -B:", importtime(into / "src", ["-B"], err), flush=True)
+            shutil.rmtree(into, ignore_errors=True)
+            print(f"-X importtime out of the copy, {label}:", importtime(root / "src", [], err), flush=True)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+main()

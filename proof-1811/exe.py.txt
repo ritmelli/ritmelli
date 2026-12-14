@@ -1,0 +1,121 @@
+import ctypes
+import json
+import queue
+import subprocess
+import sys
+import threading
+import time
+from ctypes import wintypes
+from pathlib import Path
+
+STARTF_FORCEOFFFEEDBACK = 0x80
+UNKNOWN = {"id": 1, "error": "unknown request: conformance", "keep": True}
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+
+def text_of(hwnd):
+    size = user32.GetWindowTextLengthW(hwnd)
+    buffer = ctypes.create_unicode_buffer(size + 1)
+    user32.GetWindowTextW(hwnd, buffer, size + 1)
+    return buffer.value
+
+
+def windows_of(pid):
+    found = []
+
+    def child(hwnd, _):
+        if text_of(hwnd):
+            found.append("    control: " + text_of(hwnd))
+        return True
+
+    def top(hwnd, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid:
+            found.append(f"  window, visible {bool(user32.IsWindowVisible(hwnd))}: {text_of(hwnd)!r}")
+            user32.EnumChildWindows(hwnd, ENUM(child), 0)
+        return True
+
+    user32.EnumWindows(ENUM(top), 0)
+    return found
+
+
+def start(exe, first_request, wait):
+    began = time.perf_counter()
+    child = subprocess.Popen(
+        [str(exe), "--source", "youtube"],
+        cwd=exe.parent,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        startupinfo=subprocess.STARTUPINFO(dwFlags=STARTF_FORCEOFFFEEDBACK),
+    )
+    heard = queue.SimpleQueue()
+    said = []
+
+    def hear():
+        for raw in child.stdout:
+            heard.put(raw)
+        heard.put(None)
+
+    threading.Thread(target=hear, daemon=True).start()
+    threading.Thread(target=lambda: said.extend(child.stderr), daemon=True).start()
+
+    def get(timeout):
+        try:
+            return heard.get(timeout=timeout)
+        except queue.Empty:
+            return "NOTHING"
+
+    child.stdin.write(first_request)
+    child.stdin.flush()
+    first = get(wait)
+    took = time.perf_counter() - began
+    print(f"  first line after {took:.2f} s: {first!r}", flush=True)
+    ok = isinstance(first, bytes) and json.loads(first) == UNKNOWN
+    if first == "NOTHING":
+        print("\n".join(windows_of(child.pid)) or "  no window of the process", flush=True)
+    if ok:
+        child.stdin.write((json.dumps({"id": 2, "op": "resolve", "target": ""}) + "\n").encode())
+        child.stdin.flush()
+        second = get(30)
+        print(f"  resolve: {second!r}", flush=True)
+        refused = json.loads(second) if isinstance(second, bytes) else {}
+        ok = (refused.get("id"), refused.get("keep")) == (2, True)
+        ok = ok and refused.get("error") != "unknown request: resolve"
+        child.stdin.close()
+        end = get(30)
+        try:
+            code = child.wait(30)
+        except subprocess.TimeoutExpired:
+            code = "still running"
+        print(f"  input closed: {end!r}, exit {code}", flush=True)
+        ok = ok and end is None and code == 0
+    if child.poll() is None:
+        child.kill()
+    child.wait(30)
+    time.sleep(0.5)
+    tail = b"".join(said).decode(errors="replace")[-3000:]
+    print(f"  exit code {child.returncode}; stderr: {tail!r}", flush=True)
+    return ok
+
+
+def main():
+    exe = Path(sys.argv[1]).resolve()
+    starts = int(sys.argv[2])
+    request = (json.dumps({"id": 1, "op": "conformance"}) + "\n").encode()
+    failed = 0
+    for number in range(1, starts + 1):
+        print(f"start {number}: {exe.name} --source youtube, the request as open_child sends it", flush=True)
+        ok = start(exe, request, 60)
+        print("  PASS" if ok else "  FAIL", flush=True)
+        failed += not ok
+    print("not counted: the request with a UTF-8 BOM before it, as a .NET StreamWriter may write it", flush=True)
+    start(exe, b"\xef\xbb\xbf" + request, 15)
+    print("THE EXE ANSWERS AS A SOURCE CHILD" if not failed else f"{failed} OF {starts} STARTS FAILED", flush=True)
+    sys.exit(1 if failed else 0)
+
+
+main()
