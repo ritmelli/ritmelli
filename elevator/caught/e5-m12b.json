@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/audio/transition/both_plan_test.py", "rule": "uv run pytest", "time": "2026-12-14T09:37:18+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-14T09:37:18+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "c95de1f8706b4dc1460b0cbecca565dcf94b40206c0e4d94f0d4ab0ee283855b"
+  "fingerprint": "a759a58c539ef179e440f841adf005677d0f5b4444e540924de2373245d1033c"
 }
