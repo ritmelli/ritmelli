@@ -93,7 +93,6 @@ export function mount(root, tools) {
       if (img) whole(img);
     }
     const length = track?.duration ?? 0;
-    const focused = document.activeElement === bar;
     bar.max = String(length);
     bar.disabled = !length;
     buttons.draw();
