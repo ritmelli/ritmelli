@@ -9,157 +9,29 @@ permissions:
 env:
   HEAD_SHA: 9abaa3d69a788314cd6b0042ca84b5f1ab26a508
   MAIN_SHA: 55c8bed966d5757d98ad98a5bb7ab517f5767d7a
-  CASE_SHA: e56210d6d66238b9b0523777827b5b9415fac1b0
 
 jobs:
-  case:
-    name: Case ${{ matrix.tree }} ${{ matrix.attempt }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tree: [head, main, plant]
-        attempt: [1, 2, 3, 4, 5, 6, 7, 8]
-    runs-on: windows-2025
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The proof files
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/proof"
-          cp proof-1811/measure.py.txt "$RUNNER_TEMP/proof/measure.py"
-      - name: The tree, merged with the branch of 1705
-        shell: bash
-        run: |
-          git config user.name proof
-          git config user.email proof@example.invalid
-          case "${{ matrix.tree }}" in
-            head) git checkout -q --detach "$HEAD_SHA" ;;
-            main) git checkout -q --detach "$MAIN_SHA" ;;
-            plant)
-              git checkout -q --detach "$HEAD_SHA"
-              git checkout "$MAIN_SHA" -- src/ritmelli/app.py src/ritmelli/app_analyze_test.py
-              git rm -q src/ritmelli/app_modes_test.py
-              git commit -q -m "plant: the app.py of main, with the module of every mode imported at its top"
-              git show --stat --format=%s HEAD
-              sed -n '17,31p' src/ritmelli/app.py ;;
-          esac
-          git merge -q --no-ff -m case "$CASE_SHA"
-          git log --oneline --graph -4
-          git diff --stat HEAD^1 HEAD
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked --compile-bytecode
-      - name: Mutation
-        shell: bash
-        run: |
-          set +e
-          uv run python tools/mutation/mutate.py HEAD^1 > "$RUNNER_TEMP/mutation.txt" 2>&1
-          code=$?
-          cat "$RUNNER_TEMP/mutation.txt"
-          at33=$(grep -c "conformance_test.py:33" "$RUNNER_TEMP/mutation.txt")
-          echo "RESULT ${{ matrix.tree }} ${{ matrix.attempt }}: exit $code; lines naming conformance_test.py:33: $at33"
-          grep -E "^FAILED|^ERROR| passed| failed|: the tests the check runs" "$RUNNER_TEMP/mutation.txt"
-          exit $code
-      - name: The speed of this runner, after the Mutation
-        if: always()
-        shell: bash
-        run: .venv/Scripts/python.exe "$RUNNER_TEMP/proof/measure.py" --starts 3 "case=$GITHUB_WORKSPACE"
-
-  measure:
-    name: Measure
-    runs-on: windows-2025
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The trees
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/proof"
-          cp proof-1811/measure.py.txt "$RUNNER_TEMP/proof/measure.py"
-          git worktree add -q --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
-          git worktree add -q --detach "$RUNNER_TEMP/main" "$MAIN_SHA"
-          git -C "$RUNNER_TEMP/head" log --oneline -1
-          git -C "$RUNNER_TEMP/main" log --oneline -1
-          nproc
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked --compile-bytecode
-        working-directory: ${{ runner.temp }}/head
-      - name: Measure
-        run: >-
-          ${{ runner.temp }}/head/.venv/Scripts/python.exe ${{ runner.temp }}/proof/measure.py
-          --starts 10 --quiet 10 --importtime
-          main=${{ runner.temp }}/main head=${{ runner.temp }}/head
-
-  count:
-    name: Count ${{ matrix.pr }} ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, ubuntu-24.04]
-        pr: ["1650", "1707"]
-        include:
-          - pr: "1650"
-            sha: 63c563ef04656bb062554d88679bd7d4c9716a98
-          - pr: "1707"
-            sha: 7a7a267c375e0516f5f597a64db3eb241a161d88
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The trees
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/proof"
-          cp proof-1811/told.py.txt "$RUNNER_TEMP/proof/told.py"
-          git worktree add -q --detach "$RUNNER_TEMP/main" "$MAIN_SHA"
-          git worktree add -q --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
-          echo "git diff --stat main head -- tools/mutation/:"
-          git diff --stat "$MAIN_SHA" "$HEAD_SHA" -- tools/mutation/
-          git checkout -q --detach "${{ matrix.sha }}"
-          git log --oneline -1
-          git diff --stat HEAD^1 HEAD -- '*.py'
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked --compile-bytecode
-      - name: The two lists
-        shell: bash
-        run: |
-          set +e
-          if [ "$RUNNER_OS" = Windows ]; then python=.venv/Scripts/python.exe; else python=.venv/bin/python; fi
-          for tree in main head; do
-            echo "== the mutate.py of $tree"
-            "$python" "$RUNNER_TEMP/proof/told.py" "$RUNNER_TEMP/$tree/tools/mutation" "${{ matrix.sha }}^1" > "$RUNNER_TEMP/$tree.txt" 2> "$RUNNER_TEMP/$tree-err.txt"
-            echo "exit $?"
-            cat "$RUNNER_TEMP/$tree.txt"
-            echo "-- stderr, last lines"
-            tail -n 20 "$RUNNER_TEMP/$tree-err.txt"
-          done
-          echo "== killed and lived, main: $(grep -c '| killed' "$RUNNER_TEMP/main.txt") $(grep -c '| lived' "$RUNNER_TEMP/main.txt"); head: $(grep -c '| killed' "$RUNNER_TEMP/head.txt") $(grep -c '| lived' "$RUNNER_TEMP/head.txt")"
-          if diff "$RUNNER_TEMP/main.txt" "$RUNNER_TEMP/head.txt"; then echo "THE TWO LISTS ARE THE SAME"; else echo "THE TWO LISTS DIFFER"; exit 1; fi
-
   exe:
-    name: Exe
+    name: Exe ${{ matrix.tree }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [head, main]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: The proof file, then the tree
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/proof"
+          cp proof-1811/exe.py.txt "$RUNNER_TEMP/proof/exe.py"
+          if [ "${{ matrix.tree }}" = head ]; then sha="$HEAD_SHA"; else sha="$MAIN_SHA"; fi
+          git checkout -q --detach "$sha"
+          git log --oneline -1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         with:
           version: "0.12.15"
@@ -167,47 +39,15 @@ jobs:
       - name: Freeze, as the Build job does
         shell: powershell
         run: |
-          git log --oneline -1
           $null = New-Item -ItemType File ui\src\contract.d.ts
           installer\build.ps1 -Version 0.900.0 -Channel test
+      - name: The encoding of the standard input of a .NET process in this shell
+        shell: powershell
+        run: |
+          "Console.InputEncoding: $([Console]::InputEncoding.CodePage) $([Console]::InputEncoding.EncodingName), preamble of $([Console]::InputEncoding.GetPreamble().Length) bytes"
       - name: The exe answers as the child of a source, as the conformance test asks
         shell: powershell
         run: |
-          $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path dist\ritmelli\ritmelli.exe).Path
-          function Line($p, $what) {
-            $read = $p.StandardOutput.ReadLineAsync()
-            if (-not $read.Wait(10000)) { $p.Kill(); throw "no line in 10 s after $what" }
-            return $read.Result
-          }
-          for ($i = 1; $i -le 5; $i++) {
-            $start = [Diagnostics.ProcessStartInfo]::new($exe, '--source youtube')
-            $start.UseShellExecute = $false
-            $start.RedirectStandardInput = $true
-            $start.RedirectStandardOutput = $true
-            $start.RedirectStandardError = $true
-            $start.CreateNoWindow = $true
-            $clock = [Diagnostics.Stopwatch]::StartNew()
-            $p = [Diagnostics.Process]::Start($start)
-            $errors = $p.StandardError.ReadToEndAsync()
-            $p.StandardInput.Write("{`"id`": 1, `"op`": `"conformance`"}`n"); $p.StandardInput.Flush()
-            $first = Line $p 'conformance'
-            $took = $clock.Elapsed.TotalSeconds
-            "start ${i}: <exe> --source youtube, first line after $([math]::Round($took, 2)) s: $first"
-            $answer = $first | ConvertFrom-Json
-            if ($answer.id -ne 1 -or $answer.error -ne 'unknown request: conformance' -or $answer.keep -ne $true) { throw "the answer to conformance is $first" }
-            $p.StandardInput.Write("{`"id`": 2, `"op`": `"resolve`", `"target`": `"`"}`n"); $p.StandardInput.Flush()
-            $second = Line $p 'resolve'
-            "  resolve: $second"
-            $refused = $second | ConvertFrom-Json
-            if ($refused.id -ne 2 -or $refused.keep -ne $true -or $refused.error -eq 'unknown request: resolve') { throw "the answer to resolve is $second" }
-            $p.StandardInput.Close()
-            $last = Line $p 'the input closed'
-            if ($null -ne $last) { throw "a line after the input closed: $last" }
-            if (-not $p.WaitForExit(10000)) { $p.Kill(); throw 'still runs 10 s after its input closed' }
-            "  input closed: end of output, exit $($p.ExitCode)"
-            if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
-            $said = $errors.Result
-            if ($said) { "  stderr: $said" }
-          }
-          'THE EXE ANSWERS AS A SOURCE CHILD'
+          $python = "$env:LOCALAPPDATA\ritmelli-next-build\Scripts\python.exe"
+          & $python -I "$env:RUNNER_TEMP\proof\exe.py" (Resolve-Path dist\ritmelli\ritmelli.exe).Path 5
+          if ($LASTEXITCODE -ne 0) { throw "exe.py exited with $LASTEXITCODE" }
