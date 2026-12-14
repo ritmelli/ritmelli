@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { told } from "../../notice.js";
 import { clock } from "../deck/air.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
@@ -30,8 +30,8 @@ export function quick(record) {
 }
 
 /**
- * The seconds a quick sound plays over the music: its length, up to the 120 s that a record put in by hand plays at
- * most, which is also how long a record of no known length plays.
+ * The seconds a quick sound plays over the music: its length, up to QUICK_MOST_SECONDS, which a record put in by hand
+ * plays at most, and which is also how long a record of no known length plays.
  * @param {LibraryRecord} record
  */
 export function playsFor(record) {
@@ -39,13 +39,22 @@ export function playsFor(record) {
 }
 
 /**
- * The quick sounds, as the approved prototype of the glass desk draws them: the first nine records of the shelf that
- * are quick sounds, in the order of the shelf. Each is a pill of glass with the sheen that holds its number, its icon,
- * or the music note while it has none, its name and the time it plays, which piece.css shows where the prototype does,
- * and plays it over the music on a click. While it plays it lights, and a bar under it fills over that time from when
- * it came into the sounds on top of the playback, and ends when it leaves them. Its ⋯ asks for the menu of its record
- * with ritmelli:record-menu. Add sound, with no sound or while there are fewer than nine, opens the search. When a
- * sound leaves while one of its keys has the focus, the focus goes to the last control the piece still shows.
+ * What a quick sound shows under the mouse on the desk: its whole title, and the time it plays when its length is known.
+ * @param {LibraryRecord} record
+ */
+export function tip(record) {
+  return record.duration ? `${record.title} (${clock(playsFor(record))})` : record.title;
+}
+
+/**
+ * The quick sounds, as the approved prototype of the glass desk draws them: the first SOUNDS records of the shelf that
+ * are quick sounds, in the order they were added to the shelf. Each is a pill of glass with the sheen that holds its
+ * number, its icon, or the music note while it has none, its name and the time it plays, which piece.css shows where
+ * the prototype does, and plays it over the music on a click. While it plays it lights, and a bar under it fills over
+ * that time from when it came at the end of the sounds on top of the playback, past what they held before, and ends
+ * when it leaves them. Its ⋯ asks for the menu of its record with ritmelli:record-menu. Add sound, with no sound or
+ * while there are fewer than SOUNDS, opens the search. When a key that has the focus hides, the focus goes to the play
+ * of its sound, or else to the last control the piece still shows.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -53,7 +62,7 @@ export function mount(root, { send, mirror, t }) {
   const style = { rel: "stylesheet", href: new URL("piece.css", import.meta.url).href };
   document.head.append(Object.assign(document.createElement("link"), style));
   root.innerHTML = `<h2>${t("quick.title")}</h2><div class="list"><p class="hint">${icon("keyboard")}<span></span></p>
-<div class="sounds"><button type="button" class="add"><span class="plus">+</span><span class="name">${t("quick.add")}</span>
+<div class="sounds"><button type="button" class="add sheen"><span class="plus">+</span><span class="name">${t("quick.add")}</span>
 <span class="time">${t("quick.add_from")}</span></button></div></div>
 <div class="empty"><div class="fan">${FAN.map((name) => `<span>${icon(name)}</span>`).join("")}</div>
 <h3>${t("quick.first")}</h3><p>${t("quick.first_hint")}</p>
@@ -74,8 +83,8 @@ export function mount(root, { send, mirror, t }) {
   const bars = [];
   /** @type {Map<string, number>} */
   const started = new Map();
-  /** @type {Map<string, number>} */
-  let playing = new Map();
+  /** @type {string[]} */
+  let playing = [];
   let drawn = "";
 
   /**
@@ -83,6 +92,11 @@ export function mount(root, { send, mirror, t }) {
    * @param {string} name
    */
   const part = (slot, name) => /** @type {HTMLElement} */ (slot.querySelector(`.${name}`));
+  /** @param {Element} from */
+  const keep = (from) => {
+    const shown = [...root.querySelectorAll("button")].filter((each) => each.checkVisibility());
+    (shown.find((each) => each === from.closest(".sound")?.querySelector(".play")) ?? shown.at(-1))?.focus();
+  };
 
   function draw() {
     const shown = (mirror.state.library?.shelf ?? []).filter(quick).slice(0, SOUNDS);
@@ -98,6 +112,7 @@ export function mount(root, { send, mirror, t }) {
         part(slot, "drawing").innerHTML = icon(each.icon);
         part(slot, "name").textContent = each.title;
         part(slot, "time").textContent = each.duration ? clock(playsFor(each)) : "";
+        if (root.closest(".desk")) part(slot, "play").title = tip(each);
         part(slot, "play").setAttribute("aria-label", t("quick.play", { title: each.title }));
         part(slot, "more").setAttribute("aria-label", t("quick.more", { title: each.title }));
       });
@@ -105,18 +120,17 @@ export function mount(root, { send, mirror, t }) {
       list.hidden = !shown.length;
     }
     empty.hidden = mirror.rev < 0 || shown.length > 0;
-    if (focused instanceof HTMLElement && root.contains(focused) && !focused.checkVisibility()) {
-      [...root.querySelectorAll("button")].filter((each) => each.checkVisibility()).at(-1)?.focus();
-    }
+    if (focused instanceof HTMLElement && root.contains(focused) && !focused.checkVisibility()) keep(focused);
     const before = playing;
     const now = performance.now();
-    playing = new Map();
-    for (const { ref } of mirror.state.playback?.on_top ?? []) playing.set(ref, (playing.get(ref) ?? 0) + 1);
-    for (const [ref, n] of playing) if (n > (before.get(ref) ?? 0)) started.set(ref, now);
+    playing = (mirror.state.playback?.on_top ?? []).map(({ ref }) => ref);
+    let kept = 0;
+    for (const ref of before) if (ref === playing[kept]) kept += 1;
+    for (const ref of playing.slice(kept)) started.set(ref, now);
     slots.forEach((slot, at) => {
       const each = shown.at(at);
       const ref = each ? `shelf:${each.id}` : "";
-      const since = playing.has(ref) ? started.get(ref) : undefined;
+      const since = playing.includes(ref) ? started.get(ref) : undefined;
       const key = since === undefined ? "" : `${ref} ${since}`;
       slot.toggleAttribute("data-playing", Boolean(key));
       if ((bars[at]?.id ?? "") === key) return;
@@ -130,16 +144,16 @@ export function mount(root, { send, mirror, t }) {
     });
   }
 
-  root.addEventListener("click", async (event) => {
+  root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const id = button?.closest(".sound")?.getAttribute("data-id");
     if (button?.matches(".add, .first-add")) document.dispatchEvent(new Event("ritmelli:open-search"));
     else if (id && button?.matches(".more")) {
       button.dispatchEvent(new CustomEvent("ritmelli:record-menu", { bubbles: true, detail: { id } }));
-    } else if (id) {
-      const reply = await send("play", { id, on_top: true });
-      if (!reply.ok) notice(reply.error);
-    }
+    } else if (id) told(send("play", { id, on_top: true }));
+  });
+  root.addEventListener("focusout", (event) => {
+    if (!event.relatedTarget && event.target instanceof Element && !event.target.checkVisibility()) keep(event.target);
   });
   mirror.subscribe(draw);
   draw();

@@ -6,7 +6,7 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
-import { playsFor, quick, short } from "../quick/piece.js";
+import { playsFor, quick, short, tip } from "../quick/piece.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
@@ -251,7 +251,7 @@ export function mount(root, { send, mirror, t }) {
     button.setAttribute("aria-label", t("shelf.play_over", { title: each.title }));
     button.addEventListener("click", () => ask("play", { id: each.id, on_top: true }));
     const time = each.duration ? clock(playsFor(each)) : "";
-    if (root.closest(".desk")) button.title = time ? `${each.title} (${time})` : each.title;
+    if (root.closest(".desk")) button.title = tip(each);
     button.append(made("span", "lamp"), made("span", "title", each.title), made("span", "time", time));
     return button;
   }
@@ -364,7 +364,7 @@ export function mount(root, { send, mirror, t }) {
    * Opens the menu of a record at the control that asks for it: its ⋯ on the shelf, or a control of another piece, such
    * as the ⋯ of a quick sound, that sends ritmelli:record-menu with the id of the record.
    * @param {string} id
-   * @param {Element | null} [from]
+   * @param {EventTarget | null} [from]
    */
   function openMenu(id, from = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
@@ -377,7 +377,7 @@ export function mount(root, { send, mirror, t }) {
     from.setAttribute("aria-expanded", "true");
   }
   document.addEventListener("ritmelli:record-menu", (event) => {
-    if (event instanceof CustomEvent && event.target instanceof Element) openMenu(event.detail.id, event.target);
+    if (event instanceof CustomEvent) openMenu(event.detail.id, event.target);
   });
 
   const syncDrag = dragToDock(root, records, {

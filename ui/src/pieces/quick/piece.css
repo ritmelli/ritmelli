@@ -7,13 +7,14 @@
 #quick { color: var(--text); line-height: normal; }
 #quick:not(.desk *):not(:has(.sound:not([hidden]))) { display: none; }
 #quick h2 { margin-bottom: 9px; font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
-#quick .sounds { display: grid; grid-template-columns: 182fr 144fr; gap: 8px; }
+#quick .sounds { display: grid; grid-template-columns: minmax(0, 182fr) minmax(0, 144fr); gap: 8px; }
 #quick .sound { height: 36px; }
 #quick .sound[data-playing] { --tint: rgb(255 255 255 / 19%); }
 #quick :is(.play, .more, .add) { border: 0; background: none; }
+/* The play lies over the layer that the glass of its sound lays under a press, so the press and its click stay on it. */
 #quick .play {
-  display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 0 12px; border-radius: inherit;
-  font-size: 13.5px; white-space: nowrap;
+  position: relative; display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 0 12px;
+  border-radius: inherit; font-size: 13.5px; white-space: nowrap;
 }
 #quick button:focus-visible { outline: 2px solid var(--text); }
 #quick .play svg { display: block; width: 18px; height: 18px; }
@@ -37,7 +38,7 @@
 
 /* Below 1000 px wide the desk shows them in their tab as the prototype's grid of three columns, under the line of the
    keys: each sound a pad with its number in a key at its top left and its ⋯ at its top right, its icon, its name and
-   its time, and its bar in a faint track that shows while it plays; then, while there are fewer than nine, a dashed
+   its time, and its bar in a faint track that shows while it plays; then, while a place of the grid is free, a dashed
    place to add one. With no sound, a fan of three sounds over the first steps and Add sound. */
 @media (max-width: 999.98px) {
   .desk #quick :is(h2, .keys) { display: none; }
@@ -46,13 +47,13 @@
     color: rgb(255 255 255 / 79%);
   }
   .desk #quick .hint svg { width: 19px; height: 19px; stroke-width: 1.55; }
-  .desk #quick .sounds { grid-template-columns: repeat(3, 1fr); gap: 13px; }
+  .desk #quick .sounds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
   .desk #quick :is(.sound, .add) { height: 115px; border-radius: 20px; }
   .desk #quick :is(.play, .add) { flex-direction: column; justify-content: center; align-items: center; gap: 3px; padding: 8px 12px 14px; }
   .desk #quick .sounds:has(> .sound[hidden]) > .add { display: flex; }
   .desk #quick .play { text-shadow: 0 1px 3px rgb(0 0 0 / 20%); }
   .desk #quick kbd {
-    position: absolute; top: 11px; left: 12px; display: grid; place-items: center; width: 23px; height: 22px; margin: 0;
+    position: absolute; top: 11px; left: 12px; display: grid; place-items: center; width: 23px; height: 22px;
     padding-bottom: 2px; border-radius: 6px; background: rgb(255 255 255 / 5%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 21%);
     font-size: 13.5px; line-height: 1; color: rgb(255 255 255 / 92%); translate: none;
   }
