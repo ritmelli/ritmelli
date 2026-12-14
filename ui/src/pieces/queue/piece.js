@@ -108,7 +108,8 @@ function row(entry, upNext, t) {
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
  * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
- * similar entries moves to stay after the last entry a person chose, so the row shows where it will play.
+ * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
+ * so the row shows where it will play.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -134,6 +135,15 @@ export function mount(root, { send, mirror, t }) {
     touched = event.pointerType === "touch" ? event : null;
   }, true);
 
+  const showSimilarHead = () => {
+    const under = similarHead.nextElementSibling?.getAttribute("data-qid");
+    const entry = (mirror.state.queue?.items ?? []).find((each) => each.qid === under);
+    similarHead.hidden = !entry;
+    const seed = entry?.seed_title;
+    const titled = seed && splitTitle({ title: seed, channel: null, album_title: null, album_artist: null }).song;
+    const similar = titled ? t("queue.similar_to", { title: titled }) : t("queue.autoplay");
+    if (similarTitle.textContent !== similar) similarTitle.textContent = similar;
+  };
   const draw = () => {
     const items = mirror.state.queue?.items ?? [];
     const on = mirror.state.autoplay?.on;
@@ -142,16 +152,11 @@ export function mount(root, { send, mirror, t }) {
     const chosen = items.reduce((upTo, entry, at) => (entry.similar ? upTo : at + 1), 0);
     const hiddenWithFocus = !chosen && document.activeElement === clear;
     upHead.hidden = !chosen;
-    similarHead.hidden = chosen === items.length;
     off.hidden = on !== false;
     if (hiddenWithFocus) autoplay.focus();
     const n = items.length.toLocaleString(document.documentElement.lang);
     const counted = items.length ? t(items.length === 1 ? "queue.count_one" : "queue.count_other", { n }) : "";
     if (count.textContent !== counted) count.textContent = counted;
-    const seed = items[chosen]?.seed_title;
-    const titled = seed && splitTitle({ title: seed, channel: null, album_title: null, album_artist: null }).song;
-    const similar = titled ? t("queue.similar_to", { title: titled }) : t("queue.autoplay");
-    if (similarTitle.textContent !== similar) similarTitle.textContent = similar;
     empty.hidden = items.length > 0 || mirror.rev < 0;
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
@@ -166,6 +171,7 @@ export function mount(root, { send, mirror, t }) {
     for (const each of entries()) each.remove();
     upHead.after(...rows.slice(0, chosen).map(({ li }) => li));
     similarHead.after(...rows.slice(chosen).map(({ li }) => li));
+    showSimilarHead();
     if (!held) return;
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
@@ -228,8 +234,9 @@ export function mount(root, { send, mirror, t }) {
       const middle = (/** @type {HTMLElement} */ each) => each.offsetTop + each.offsetHeight / 2;
       if (before && top + delta < middle(before)) before.before(li);
       else if (after && top + li.offsetHeight + delta > middle(after)) after.after(li);
-      const last = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
-      if (last.nextElementSibling !== similarHead) last.after(similarHead);
+      const lastChosen = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
+      lastChosen.after(similarHead);
+      showSimilarHead();
       start += li.offsetTop - top;
       li.style.transform = `translateY(${moving.clientY - start}px)`;
     }, { signal: done.signal });
