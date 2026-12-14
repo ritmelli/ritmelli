@@ -1,9 +1,11 @@
 /**
  * The ambient behind every page: the cover of the track on the deck, warped, blurred and dimmed, and the graphite with
- * no track, or with a cover that does not load. A cover that did not load loads again when the deck starts loading a
- * track, the same one or another, or takes another track, so its host coming back brings it back. A light cover takes
- * the light ceiling. A cover that loads without CORS cannot be measured: it counts as dark on the pc, where the
- * vignette keeps the text readable, and as light on the phone, where a dark cover stays near full light.
+ * no track, or with a cover that does not load. A cover that did not load loads again at each new rev of the state: the
+ * stream sends the newest state only, so a new play of the track on the deck can reach the page as a state equal to the
+ * one before but for its rev. So its host coming back brings it back at the next play at the latest, and a cover that
+ * loaded never loads again. A light cover takes the light ceiling. A cover that loads without CORS cannot be measured:
+ * it counts as dark on the pc, where the vignette keeps the text readable, and as light on the phone, where a dark
+ * cover stays near full light.
  * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
  * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least; a
  * plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one going out is the cover of the track on
@@ -50,7 +52,8 @@ const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => (
 const tones = new Map();
 let frame = 0;
 let plan = "null";
-/** @type {{ref: string | null, status: string | null, thumb: string | null} | null} */
+let rev = -1;
+/** @type {{thumb: string | null} | null} */
 let seen = null;
 /** @type {{thumb: string | null} | null} */
 let left = null;
@@ -126,17 +129,15 @@ function paint() {
 function changed() {
   const { playback, transition } = mirror.state;
   const thumb = playback?.track?.thumb ?? null;
-  const ref = playback?.track?.ref ?? null;
-  const status = playback?.status ?? null;
-  const loads = ref !== (seen?.ref ?? null) || (status === "loading" && seen?.status !== "loading");
-  if (thumb !== null && loads && tones.get(thumb)?.failed) {
+  if (thumb !== null && mirror.rev !== rev && tones.get(thumb)?.failed) {
     tones.delete(thumb);
     for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
   }
+  rev = mirror.rev;
   const now = JSON.stringify(transition?.done ?? null);
   if (now !== plan) left = seen;
   plan = now;
-  seen = playback?.track ? { ref, status, thumb } : null;
+  seen = playback?.track ? { thumb } : null;
   schedule();
 }
 
