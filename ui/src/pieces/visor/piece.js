@@ -58,13 +58,6 @@ await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
 
-/** @param {number} seconds */
-function clock(seconds) {
-  const whole = Math.max(0, Math.floor(seconds));
-  const rest = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
-  return whole < 3600 ? rest : `${Math.floor(whole / 3600)}:${rest.padStart(5, "0")}`;
-}
-
 /** @param {number} value */
 const part = (value) => Math.min(Math.max(value, 0), 1);
 
@@ -182,23 +175,13 @@ function gains(plan, u) {
 }
 
 /**
- * @param {HTMLElement} node
- * @param {string} text
- */
-function write(node, text) {
-  if (node.textContent !== text) node.textContent = text;
-}
-
-/**
+ * The visor, as the approved prototype of the glass desk draws it in the hero: the waveforms alone, with the kind of
+ * the transition it shows in its title.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const { send, mirror, t } = tools;
-  root.innerHTML =
-    '<span class="elapsed" aria-hidden="true"></span><span class="left" aria-hidden="true"></span>' +
-    '<span class="badge" aria-hidden="true" hidden></span>';
-  const [elapsed, left, badge] = /** @type {HTMLElement[]} */ ([...root.children]);
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
@@ -298,20 +281,16 @@ export function mount(root, tools) {
 
   /** @param {EffectsPlan | null} plan */
   function label(plan) {
-    let [text, hint] = ["", ""];
+    let hint = "";
     if (plan?.beat) {
       const pct = (plan.speed - 1) * 100;
       const pitch = `${pct > 0 ? "+" : "-"}${percent.format(Math.abs(pct))}`;
       const pitched = Math.abs(pct) >= PITCHED_PCT;
       const [out, into] = [plan.grid_out, plan.grid_in].map((grid) => (grid ? Math.round(grid.bpm) : 0));
-      text = t("visor.sync") + (pitched ? ` ${pitch}%` : "");
       hint = t(`visor.beat${out && into ? "_bpm" : ""}${pitched ? "_pitch" : ""}`, { out, in: into, pitch });
     } else if (plan) {
-      [text, hint] = [t("visor.fade"), t(plan.reason ? `visor.reason.${plan.reason}` : "visor.volume")];
+      hint = t(plan.reason ? `visor.reason.${plan.reason}` : "visor.volume");
     }
-    write(badge, text);
-    badge.hidden = !text;
-    badge.classList.toggle("fade", !plan?.beat);
     if (root.title !== hint) root.title = hint;
   }
 
@@ -427,9 +406,6 @@ export function mount(root, tools) {
 
   function render() {
     const seconds = shown();
-    const total = length();
-    write(elapsed, clock(seconds));
-    write(left, total ? `-${clock(Math.ceil(total - seconds))}` : clock(0));
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
     view = scene(seconds, Math.floor(width / COLUMN_PX) * STEP_S);
@@ -444,8 +420,8 @@ export function mount(root, tools) {
   }
 
   /**
-   * A frame of the visor, none while the page is hidden. A visor that the search results hide skips its paint, and the
-   * frame after they close paints it.
+   * A frame of the visor, none while the page is hidden. A visor out of sight, as while the hero shows no live
+   * transition, asks for no frame, and the observer of its size wakes it when it shows again.
    */
   function tick() {
     drawing = 0;
@@ -454,7 +430,8 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    if (root.checkVisibility({ visibilityProperty: true })) render();
+    if (!root.checkVisibility({ visibilityProperty: true })) return;
+    render();
     if (running) drawing = requestAnimationFrame(tick);
   }
 
@@ -584,8 +561,6 @@ export function mount(root, tools) {
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
   new ResizeObserver(wake).observe(root);
-  const found = /** @type {HTMLElement} */ (document.querySelector("#search .found"));
-  new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
   root.append(canvas);
 }

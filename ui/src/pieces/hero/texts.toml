@@ -13,3 +13,19 @@ pt = "Continuar de {time}"
 ["hero.bpm"]
 en = "{bpm} BPM"
 pt = "{bpm} BPM"
+
+["hero.live"]
+en = "Live DJ transition"
+pt = "Passagem DJ ao vivo"
+
+["hero.crossing_now"]
+en = "Crossing now"
+pt = "Cruzando agora"
+
+["hero.sync"]
+en = "SYNC"
+pt = "SYNC"
+
+["hero.fade"]
+en = "FADE"
+pt = "FADE"
