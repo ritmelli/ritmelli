@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { told } from "../../notice.js";
 import { icon } from "../icons.js";
 import { askShutdown } from "../shutdown/piece.js";
 
@@ -39,13 +39,8 @@ export function mount(root, { send, mirror, t }) {
   close.className = "close";
   root.append(minimize, size, close);
 
-  /** @param {ReturnType<typeof send>} sent */
-  async function answered(sent) {
-    const reply = await sent;
-    if (!reply.ok) notice(reply.error);
-  }
-  minimize.addEventListener("click", () => answered(send("minimize_window", {})));
-  size.addEventListener("click", () => answered(send("maximize_window", { on: !mirror.state.window?.maximized })));
+  minimize.addEventListener("click", () => told(send("minimize_window", {})));
+  size.addEventListener("click", () => told(send("maximize_window", { on: !mirror.state.window?.maximized })));
   close.addEventListener("click", askShutdown);
 
   function draw() {

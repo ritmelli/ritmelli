@@ -1,9 +1,8 @@
-/* The window controls of the approved prototype of the glass desk: three keys of 34 by 26 px, 2 px apart, 6 px from
-   the top of the window and 8 px from its right, over the page and its top. While they show, the top of the desk keeps
-   clear the width they take from the right edge. Maximized, the window has no border to resize at its top, so each key
-   takes the clicks up to the top edge, and the close key up to the right edge too, as on the title bar of Windows,
-   while its drawing stays in place. The focus ring is drawn inside the key, where the edge of the window cannot cut
-   it. */
+/* The window controls of the approved prototype of the glass desk: three keys at the top right of the window, over the
+   page and its top. While they show, the top of the desk keeps clear the width they take from the right edge.
+   Maximized, the window has no border to resize at its top, so each key takes the clicks up to the top edge, and the
+   close key up to the right edge too, as on the title bar of Windows, while its drawing stays in place. The focus ring
+   is drawn inside the key, where the edge of the window cannot cut it. */
 :root:has(#window:not([hidden])) { --window-controls-width: 114px; }
 #window { position: fixed; top: 6px; right: 8px; z-index: 55; display: flex; gap: 2px; }
 #window button {
