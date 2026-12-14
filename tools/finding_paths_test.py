@@ -21,7 +21,7 @@ FOLDERS = {
     ("command", "output", "shown"),
     [
         (
-            r'cd "C:\Users\someone\Desktop\clone" && uv run pytest tools',
+            r"cd 'C:\Users\someone\Desktop\clone\' && uv run pytest tools",
             (
                 "rootdir: C:\\Users\\someone\\Desktop\\clone\n"
                 r"C:\Users\someone\Desktop\clone\tools\a_test.py:3: AssertionError"
@@ -29,7 +29,7 @@ FOLDERS = {
             "$ uv run pytest tools\nrootdir: .\ntools\\a_test.py:3: AssertionError",
         ),
         (
-            "cd /c/users/SOMEONE/desktop/clone; python C:/Users/someone/probe/run.py",
+            "cd /c/users/SOMEONE/desktop/clone/; python C:/Users/someone/probe/run.py",
             r"c:\users\SOMEONE\probe\out.txt",
             "$ python ~/probe/run.py\n~\\probe\\out.txt",
         ),

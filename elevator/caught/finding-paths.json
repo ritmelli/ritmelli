@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/finding_paths_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-14T05:42:46+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "7a5e666b95d3186c894f51347cf99c02c0e015f49611c6fa4468420261a298e8"
+  "fingerprint": "afb01068da6ae072658a27f7b27d26402769d170066507d56d4edf974e326e53"
 }

@@ -42,7 +42,7 @@ GH_TIMEOUT = 60.0
 ROOT = Path(__file__).parents[1]
 REVIEW = ROOT / "REVIEW.md"
 ITEM = re.compile(rf"^- `({NAME})`:", re.MULTILINE)
-CHANGE_OF_FOLDER = re.compile(r'^cd +(?:\.|"\.") *(?:&&|;) *')
+CHANGE_OF_FOLDER = re.compile(r"""cd +(?:"([^"]+)"|'([^']+)'|(\S+)) *(?:&&|;) *""")
 SEPARATORS = r"[\\/]+"
 DRIVE = re.compile("([a-z]):", re.IGNORECASE)
 
@@ -112,23 +112,31 @@ def machine_folders() -> dict[str, str]:
     return folders
 
 
-def cleaned(command: str, output: str) -> str:
-    """The command and its output as a note shows them. Each folder of
-    machine_folders, the longest first, shows as its text, with either separator, a
+def with_stand_ins(text: str, folders: dict[str, str]) -> str:
+    """Each folder, the longest first, shows as its text, with either separator, a
     doubled one too, in any case, and with a drive such as C: written /c too, as Git
-    Bash prints it. Then a change of folder into the root of the clone at the start of
-    the command goes, since the command runs again from there; a change into another
-    folder stays. The output is cut to LIMIT only after that, so the cut leaves no part
-    of a folder."""
-    texts = [command, output]
-    folders = machine_folders()
+    Bash prints it."""
     for folder in sorted(folders, key=len, reverse=True):
         found = SEPARATORS.join(map(re.escape, re.split(SEPARATORS, folder)))
         found = DRIVE.sub(r"(?:\1:|/\1)", found)
-        texts = [
-            re.sub(found, folders[folder], text, flags=re.IGNORECASE) for text in texts
-        ]
-    return f"$ {CHANGE_OF_FOLDER.sub('', texts[0])}\n{texts[1][:LIMIT].rstrip()}"
+        text = re.sub(found, folders[folder], text, flags=re.IGNORECASE)
+    return text
+
+
+def cleaned(command: str, output: str) -> str:
+    """The command and its output as a note shows them, with the folders of
+    machine_folders as their text. A cd at the start of the command into the root of
+    the clone, its folder bare or in quotes, with or without a separator at the end,
+    goes with its && or ;, since the command runs again from there; a cd into another
+    folder stays. The output is cut to LIMIT only after that, so the cut leaves no part
+    of a folder."""
+    folders = machine_folders()
+    if move := CHANGE_OF_FOLDER.match(command):
+        into = "".join(move.groups("")).rstrip("\\/")
+        if with_stand_ins(into, folders) == ".":
+            command = command[move.end() :]
+    shown = with_stand_ins(output, folders)[:LIMIT].rstrip()
+    return f"$ {with_stand_ins(command, folders)}\n{shown}"
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
