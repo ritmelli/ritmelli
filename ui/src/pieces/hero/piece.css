@@ -71,15 +71,15 @@
 
 /* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the crossfader
    in --crossed moves on, and the cover coming in on the right, growing with it, each over its song and its artist on
-   one line, in its half of the hero; then Live DJ transition with its badge, and the visor in a stage of 94 px. It
-   starts at the top of the hero, where the prototype lifts it 12 px: the column cuts what goes above its 8 px of room. */
+   one line, in its half of the hero; then Live DJ transition with its badge, and the visor in its stage. It starts at
+   the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero. */
 #hero .hero-live { padding: 0 2px 10px; }
 #hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
 #hero .live-covers > div {
   display: flex; flex-direction: column; align-items: center; max-width: calc(50% - 56px); text-align: center;
   transition: scale 280ms ease, opacity 280ms ease;
 }
-#hero .outgoing { opacity: max(.55, 1 - var(--crossed, 0) / 2.4); }
+#hero .outgoing { opacity: calc(1 - var(--crossed, 0) / 2.4); }
 #hero .incoming { scale: calc(.96 + var(--crossed, 0) * .05); }
 #hero .live-cover {
   width: 162px; height: 162px; margin-bottom: 8px; overflow: hidden; border-radius: 26px;
@@ -152,6 +152,7 @@
   #hero .live-artist { font-size: 12.5px; }
   #hero .live-heading h2 { font-size: 19px; }
   #hero .live-badge { padding: 3px 12px 5px; font-size: 14px; line-height: 18px; font-variant-numeric: tabular-nums; }
-  #hero .live-badge .now { display: none; }
   #hero .live-visor { height: 94px; }
 }
+/* The compact window of the desk, below 1000 px wide, leaves Crossing now out of the badge, as the prototype's does. */
+@media (max-width: 999.98px) { #hero .live-badge .now { display: none; } }

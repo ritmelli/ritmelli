@@ -61,9 +61,10 @@ function picture(place, track, small) {
  * playing and the record to continue. While the tracks cross, in the overlap of a transition until the track going out
  * is silent, the live transition takes its place, with data-live on the hero: the cover going out, dimmer as the
  * crossfader moves on, the cover coming in, growing, the badge of the transition with its tempo, and the visor, which
- * the hero mounts. The error of the deck shows under the title of the track or of Nothing playing. Hidden while the
- * shelf is empty and the deck has neither a track nor an error, as on the first open, when the focus it held goes to
- * the pill of the search, which it does not open. It listens to no key.
+ * the hero mounts. The error of the deck shows under the title of the track, under the heading of the live transition
+ * while the tracks cross, or under Nothing playing. Hidden while the shelf is empty and the deck has neither a track
+ * nor an error, as on the first open, when the focus it held goes to the pill of the search, which it does not open.
+ * It listens to no key.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
