@@ -7,7 +7,7 @@
    them clear. The column keeps 8 px around what it holds, and scrolls a control that takes the focus 8 px clear of its
    edges and of the dock: the room of the focus ring. */
 [data-role="pc"] {
-  --dock-gap: 20px; --visor-height: 94px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
+  --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
   --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
 }
 .desk {
@@ -51,7 +51,6 @@
   padding: 8px 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
   scroll-padding-block: 8px calc(var(--dock-height, 0px) + var(--dock-gap) + 8px);
 }
-.desk #visor { height: var(--visor-height); }
 /* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
    the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
    scrolls alone, with room for the focus ring of what it holds; shut, it stays off the page, where its display would
@@ -84,7 +83,7 @@
    layouts/desk.js moves them, and no glass. The side panel gives up its box rather than hiding, so a piece it holds
    keeps its focus until the move. */
 @media (max-width: 999.98px) {
-  [data-role="pc"] { --visor-height: 86px; --desk-edge: 16px; }
+  [data-role="pc"] { --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
   .desk > .side-panel { display: contents; }
