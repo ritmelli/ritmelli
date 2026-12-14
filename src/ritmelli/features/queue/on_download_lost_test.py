@@ -15,7 +15,7 @@ TWO = "youtube:bbbbbbbbbbb"
 LOST = DownloadLost(TWO, "gone")
 DROPPED = Track(TWO, "Two")
 WAITING = message("ritmelli.features.queue", "queue.stream_refused", detail="403")
-LOADING = PlaybackState(DROPPED, "loading", WAITING)
+LOADING = PlaybackState(DROPPED, "loading", WAITING, starting=True)
 RETRYING = QueueState(retrying=TWO, retries=1)
 MOVED = (DeckChanged(moved=True),)
 OTHERS = (
