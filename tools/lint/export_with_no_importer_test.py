@@ -39,6 +39,9 @@ OCCURRENCES = {
                     32: "export const TWO_DECK = matchMedia("
                     '"(min-width: 1400px) and (min-aspect-ratio: 20/19)");',
                     88: "export function mount(root, { send, mirror, t }) {",
+                    111: "  const staged = () =>"
+                    ' Boolean(root.closest(".desk")) && TWO_DECK.matches;',
+                    156: "    if (NARROW.matches) {",
                 }
             ),
             "ui/src/layouts/desk.js": importing(
@@ -48,7 +51,15 @@ OCCURRENCES = {
         hits(SEARCH, {30: "NARROW", 32: "TWO_DECK"}),
     ),
     "#1680": (
-        {AIR: lines({109: "export function speedAt(plan, out) {"})},
+        {
+            AIR: lines(
+                {
+                    64: "  return { bpm, speed: speedText(done?.beat ?"
+                    " speedAt(done, since(done, position(mirror))) - 1 : 0) };",
+                    109: "export function speedAt(plan, out) {",
+                }
+            )
+        },
         hits(AIR, {109: "speedAt"}),
     ),
     "#1517": (
@@ -110,8 +121,7 @@ EXPORTS = {
 IMPORTS = {
     "ui/src/pixel/sheets/deck.js": importing(
         "CELL, OUTLINE, dot, paint, rgb", "../engine.js"
-    )
-    + '  "Á": "A\\u0301",\n',
+    ),
     "ui/src/layouts/phone.js": importing("mount as bar", "../pieces/bar/piece.js"),
     "ui/src/main.js": importing("send", "./send.js") + importing("t", "./texts.js"),
     "ui/src/layouts/desk-pixel.js": (
