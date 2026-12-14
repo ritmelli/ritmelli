@@ -6,6 +6,10 @@ pt = "Buscar no YouTube ou colar link..."
 en = "Search or paste a link"
 pt = "Buscar ou colar link"
 
+["search.prompt_song"]
+en = "Search for a song or link"
+pt = "Buscar música ou link"
+
 ["search.pill_short"]
 en = "Search..."
 pt = "Buscar..."
