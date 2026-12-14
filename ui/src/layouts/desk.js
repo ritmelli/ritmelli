@@ -81,9 +81,9 @@ function lockSearch(place, panel, under) {
  * before opens at the scroll where the strip sticks, or as far as the column scrolls, with what it shows right under
  * the strip. While the column is scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which
  * the column keeps clear over a control it scrolls to. As the window narrows, the tab that shows the focus opens and
- * the column scrolls to the focus once the desk has taken its new size, so it and an open dialog stay shown; as it
- * widens, a tab that has the focus hands it to the first control shown of what it opened. From 1000 px only the shelf
- * shows, and the pieces go back to the side panel.
+ * the column scrolls to the focus, there or on the strip, once the desk has taken its new size, so it and an open
+ * dialog stay shown; as it widens, a tab that has the focus hands it to the first control shown of what it opened. From
+ * 1000 px only the shelf shows, and the pieces go back to the side panel.
  * @param {HTMLElement} column
  * @param {HTMLElement} place
  * @param {HTMLElement} panel
@@ -122,7 +122,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const holder = compact && TABS.find((name) => parts[name].contains(document.activeElement));
     open = holder || open;
     lay();
-    if (holder) setTimeout(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
+    if (compact && place.contains(document.activeElement)) setTimeout(() => document.activeElement?.scrollIntoView({ block: "nearest" }));
   };
   list.addEventListener("focusout", (event) => {
     if (event.relatedTarget || list.checkVisibility()) return;
