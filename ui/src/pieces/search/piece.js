@@ -398,7 +398,7 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * While YouTube is down, names the search of the shelf in the field and in its name for screen readers, and in the
-   * wide text of the pill of the desk, which shows from 1000 px wide; the pill hides Ctrl+K and shows Offline at its
+   * wide text of the pill of the desk, which the compact window hides; the pill hides Ctrl+K and shows Offline at its
    * end.
    */
   function showDown() {
