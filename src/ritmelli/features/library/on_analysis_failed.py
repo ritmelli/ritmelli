@@ -1,6 +1,6 @@
 from ritmelli.features.library.ops.analysis_ended import failed_analysis_ended
 from ritmelli.features.library.ops.played import played
-from ritmelli.features.library.tuning import RETRY
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.analysis.effects import AnalysisFailed
 from ritmelli.ports.clock.effects import Wait

@@ -74,7 +74,7 @@ why = "ui/src/base.css holds only ASCII, which reads the same in UTF-8 and in th
 file = "tools/lint/workflow_runs_path_outside_its_filter.py"
 function = "check"
 change = "'utf-8' -> *()"
-why = "installer/ritmelli.spec is ASCII but for one letter of the company name, which no pattern of the rule reads: in UTF-8 or in any code page that decodes the file, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
+why = "installer/ritmelli.spec and installer/ritmelli.iss are ASCII but for the company name, the Portuguese texts of the setup and the byte order mark of the .iss, which no pattern of the rule reads: in UTF-8 or in any code page that decodes both files, the rule finds the same paths. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
 file = "tools/lint/constant_with_no_reader.py"
@@ -87,6 +87,12 @@ file = "tools/shot.py"
 function = "opened"
 change = "found -> True"
 why = "found is empty only when the search read the output of the browser to its end, so a thread started then reads nothing and ends. The if stays so that no thread starts with nothing to do."
+
+[[mutant]]
+file = "tools/check.py"
+function = "main"
+change = "'utf-8' -> *()"
+why = "The caught file holds only ASCII, which writes the same in UTF-8 and in the code page of any PC: json.dumps escapes every other letter, and the fingerprint is hex. .github/workflows/check.yml, which main reads, is ASCII too. The key has no line, so the entry also skips the same change on the decode of the output of a step, where it is not equivalent: decode then takes 'replace' as the encoding and raises LookupError."
 
 [[mutant]]
 file = "tools/lint/command_scenarios_across_files.py"
