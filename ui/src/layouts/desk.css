@@ -131,10 +131,8 @@
   .desk #queue:has(> canvas) header { flex-wrap: wrap; }
 }
 
-/* At every width the one-deck desk stands on the wall of the house of v0.7.0 (house-wall.css), and so do the results
-   of the search; the two-deck desk lies on the wood of its table (below). The line of the body turns the wall on:
-   without it the desk lies on the dark page. */
-body { background: var(--house-wall); }
+/* At every width the one-deck desk stands on the ambient (ui/src/pieces/ambient/), and so do the results of the
+   search; the two-deck desk lies on the wood of its table (below). */
 
 /* A window under 700 px high, where the visor has no room for its cabinet: the padding and the row gap of the
    one-deck desk tighten, as the one-deck desk of v0.7.0 did under 700 px, and further than its 12 and 14 px, as its

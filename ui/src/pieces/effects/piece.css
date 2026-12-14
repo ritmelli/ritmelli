@@ -5,8 +5,9 @@
   text-transform: uppercase; color: var(--ivory-2);
 }
 /* On the desk below 1400 px wide, or on a screen less than 20/19 as wide as high, without the mini-pedal sheet the
-   headings take the cream that v0.7.0 gave the small texts on its wall. With mini-pedals.js, each half of the board
-   becomes the felt panel of v0.7.0, with cream tape on every group heading and 80 x 168 px mini pedals. */
+   headings sit on the ambient (ui/src/pieces/ambient/), in the cream that v0.7.0 gave the small texts on its wall.
+   With mini-pedals.js, each half of the board becomes the felt panel of v0.7.0, with cream tape on every group heading
+   and 80 x 168 px mini pedals. */
 #effects :is(.knob, .led, .foot, .type, .tag) { display: none; }
 @media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
   .desk #effects:not([data-mini]) h3 { color: var(--cream); }
