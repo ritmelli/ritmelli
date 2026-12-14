@@ -1,6 +1,6 @@
 @import url(top.css);
 @import url(house-wall.css);
-[data-role="phone"] { --bar-height: 74px; background: var(--house-wall); }
+[data-role="phone"] { --bar-height: 74px; }
 [data-role="phone"] #app { padding-bottom: calc(var(--bar-height) + 24px + env(safe-area-inset-bottom)); }
 /* While the search results are open, the shelf is hidden, as in v0.7.0. */
 [data-role="phone"]:has(#search .found:not([hidden])) #shelf { display: none; }

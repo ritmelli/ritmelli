@@ -10,7 +10,7 @@ export const PRESSABLE = [
   "#mix button",
   "#next_deck .buttons button",
   "#stage .close",
-  ":is(dialog, .dialog) button",
+  "dialog button",
 ].join(", ");
 
 /**
