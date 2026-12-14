@@ -1,0 +1,38 @@
+/* The player, as the approved prototype draws it on the phone: a big square cover, clean, the song over the artist with
+   the tempo at its right, and the three keys of the transport. The cover alone shrinks, square, to the height its box
+   keeps when the column it sits in has less room than all of it takes. Each part keeps its sides by its own margins,
+   so a layout may stack the parts in a column of its own. */
+#player { display: flex; flex-direction: column; color: var(--text); }
+#player > * { margin-inline: 16px; }
+#player .art { flex: 0 1 244px; margin-block: 2px 16px; container-type: size; }
+#player .cover {
+  position: relative; display: block; width: min(100cqw, 100cqh); aspect-ratio: 1; margin-inline: auto;
+  overflow: hidden; border-radius: 21px; container-type: inline-size;
+  box-shadow: 0 14px 28px -4px rgb(0 5 43 / 40%), 0 3px 8px rgb(0 12 32 / 25%), 0 0 0 .6px rgb(255 255 255 / 16%);
+}
+#player .cover img { width: 100%; height: 100%; object-fit: cover; }
+#player .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
+#player .cover .ring { border: 1.8cqw solid; opacity: .9; }
+#player .cover .name {
+  position: absolute; inset: auto 9cqw 9cqw; overflow: hidden; overflow-wrap: anywhere;
+  font-size: 15cqw; font-weight: 800; line-height: .92;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+}
+#player .title {
+  overflow-wrap: anywhere; font-size: 22.5px; font-weight: 600; letter-spacing: -.035em; line-height: 1.18;
+}
+#player .sub {
+  display: flex; gap: 7px; margin-block: 2px 12px; font-size: 14.5px; line-height: 20px; color: rgb(222 240 255 / 82%);
+}
+#player .bpm { flex: none; margin-left: auto; font-size: 13px; letter-spacing: .025em; color: rgb(226 243 255 / 75%); }
+#player .buttons { display: flex; justify-content: center; align-items: center; gap: 37px; margin-bottom: 8px; }
+#player .buttons button {
+  display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%;
+  background: none;
+}
+#player .buttons button svg { width: 32px; height: 32px; }
+#player .buttons .toggle { width: 56px; height: 56px; }
+#player .buttons .toggle svg { width: 44px; height: 44px; }
+#player:not([data-pausing]) .toggle svg + svg, #player[data-pausing] .toggle svg:first-child { display: none; }
+#player .buttons button:is(:active, .down):not(:disabled) { opacity: .6; }
+#player .buttons button:disabled { opacity: .35; }

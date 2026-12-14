@@ -1,0 +1,15 @@
+["window.minimize"]
+en = "Minimize"
+pt = "Minimizar"
+
+["window.maximize"]
+en = "Maximize"
+pt = "Maximizar"
+
+["window.restore"]
+en = "Restore"
+pt = "Restaurar"
+
+["window.close"]
+en = "Close"
+pt = "Fechar"

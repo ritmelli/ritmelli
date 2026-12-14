@@ -1,5 +1,6 @@
+import { told } from "../../notice.js";
 import { picture } from "../cover.js";
-import { told, transport } from "../deck/transport.js";
+import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
@@ -39,7 +40,7 @@ export function mount(root, { send, mirror, t }) {
   const [thumb, small, strong, autoplay, count] = [".thumb", "small", "strong", ".autoplay", ".queue span"].map(part);
   const buttons = transport(root, { send, mirror, t }, () => {
     const first = mirror.state.queue?.items[0];
-    if (first) return { title: t("deck.play"), run: () => send("play_queued", { qid: first.qid }).then(told) };
+    if (first) return { title: t("deck.play"), run: () => told(send("play_queued", { qid: first.qid })) };
     if (mirror.state.library?.shelf.length) return null;
     return { title: t("dock.search"), run: () => document.dispatchEvent(new Event("ritmelli:open-search")) };
   });
@@ -67,7 +68,7 @@ export function mount(root, { send, mirror, t }) {
 
   write(part(".autoplay span"), t("dock.similar"));
   autoplay.title = t("dock.similar_title");
-  autoplay.addEventListener("click", () => send("autoplay", { on: !mirror.state.autoplay?.on }).then(told));
+  autoplay.addEventListener("click", () => told(send("autoplay", { on: !mirror.state.autoplay?.on })));
   mirror.subscribe(draw);
   draw();
 }

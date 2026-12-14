@@ -1,3 +1,11 @@
+/* The player pane fits a phone held upright, as in the approved prototype. The parts of the player stack from its top
+   in the column of the pane, so the cover, the one part whose box takes no height from what it holds, gives up its
+   height first; with no cover left, the pane scrolls, and the song, the artist and the transport stay whole above the
+   receiver. In this column the receiver keeps the width of the column, which the auto margins of its cap would take
+   from it, and the room its brass feet hang under its box. */
+#pane-player { display: flex; flex-direction: column; }
+#pane-player > #player { display: contents; }
+#pane-player > #mix { width: 100%; margin-bottom: 12px; }
 /* The player pane. The next line is as wide as the receiver under it, with its text where the names of the sliders
    start. */
-#next_line { max-width: 358px; margin-inline: auto; padding-inline: 20px; }
+#next_line { width: 100%; max-width: 358px; margin-inline: auto; padding-inline: 20px; }

@@ -54,6 +54,11 @@ dialog.glass-floating {
 dialog.glass-floating::backdrop { background: var(--veil-dialog); }
 @media (prefers-reduced-motion: reduce) { dialog.glass-floating { transition-property: opacity; } }
 
+/* In the app window with no Windows title bar, a dialog, a popover and the notice take their own clicks over the drag
+   region, and so does the veil of a dialog, which inherits its app-region from its dialog. Under the card of the app
+   out of reach none of them does, so the window still moves while the app is gone. */
+:root:not(:has(#offline dialog:modal)) :is(dialog, :popover-open, #notice) { app-region: no-drag; }
+
 /* A glass of one line with round ends. Its text is trimmed to the caps, so any font sits in its middle. */
 .capsule { border-radius: 999px; padding: 10px 10px 10px 15px; }
 .capsule > span { text-box: trim-both cap alphabetic; }

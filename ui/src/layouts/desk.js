@@ -16,6 +16,7 @@ import { mount as shutdown } from "../pieces/shutdown/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
+import { mount as windowControls } from "../pieces/window/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
@@ -105,11 +106,12 @@ function lockSearch(place, panel, under) {
  * the mixer, Mute voice and the effects. Below 1000 px the desk is one column, and the pieces of the side panel move to
  * the place of the tabs, keeping their focus and an open dialog. The heights of the hero and of the dock go to
  * --hero-height and --dock-height, which the lid of the deck leaves; the notice reads the second, over the open queue.
+ * The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, ...HERO, "shelf", ...PANEL, ...BOTTOM, ...OVER];
+  const ids = [...TOP, ...HERO, "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -121,7 +123,7 @@ export function mount(root, tools) {
   const panel = area("side-panel", ...pick(PANEL));
   const column = area("column", area("hero-place", ...pick(HERO)), tabs, places.shelf);
   const bottom = area("dock-place", ...pick(BOTTOM));
-  root.append(area("desk", area("top", ...pick(TOP)), column, panel, bottom), ...pick(OVER));
+  root.append(area("desk", area("top", ...pick(TOP)), column, panel, bottom), ...pick(OVER), places.window);
   deck(places.deck, tools);
   devices(places.devices, tools);
   dock(places.dock, tools);
@@ -152,6 +154,7 @@ export function mount(root, tools) {
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   visor(places.visor, tools);
+  windowControls(places.window, tools);
   const move = () => {
     const place = COMPACT.matches ? tabs : panel;
     for (const piece of pick(PANEL)) place.moveBefore(piece, null);
