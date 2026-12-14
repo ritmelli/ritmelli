@@ -1,4 +1,5 @@
 import { bolded } from "../bold.js";
+import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -9,9 +10,6 @@ const browser = navigator;
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 sheet.href = new URL("piece.css", import.meta.url).href;
 document.head.append(sheet);
-for (const font of ['37.333px "Jersey 10"', ".9375rem Archivo"]) document.fonts.load(font);
-const grain = new Image();
-grain.src = new URL("../../grain.webp", import.meta.url).href;
 
 function phoneKey() {
   if (!browser.onLine) return "offline.phone.no_connection";
@@ -26,20 +24,26 @@ function keys(mirror) {
 }
 
 /**
+ * The card of the app out of reach: a modal dialog that only the app coming back closes, not Escape, so the page under
+ * it stays inert and Tab reaches no control under it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, { mirror, t }) {
-  root.innerHTML = `<div class="card" role="alertdialog" aria-modal="true" aria-labelledby="offline-title"
-    aria-describedby="offline-text"><h2 id="offline-title"></h2><p id="offline-text"></p><p class="retrying"></p></div>`;
+  root.innerHTML = `<dialog class="glass-floating" role="alertdialog" closedby="none" aria-labelledby="offline-title"
+    aria-describedby="offline-text"><h2 id="offline-title"></h2><p id="offline-text"></p><p class="retrying"></p></dialog>`;
+  const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
   const [title, text, retrying] = root.querySelectorAll("h2, p");
   retrying.textContent = t("offline.retrying");
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  refract(dialog, "floating");
 
   function draw() {
-    root.hidden = mirror.online;
     const [heading, body] = keys(mirror);
     title.textContent = t(heading);
     text.replaceChildren(...bolded(t(body, { folder: LOGS })));
+    if (mirror.online) dialog.close();
+    else if (!dialog.open) dialog.showModal();
   }
 
   mirror.subscribe(draw);
