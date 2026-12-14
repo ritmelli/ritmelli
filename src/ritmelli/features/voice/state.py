@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.kernel import Message, Role, shown, slice_
+from ritmelli.kernel import Event, Message, Role, shown, slice_
 
 
 @dataclass(frozen=True)
@@ -47,3 +47,7 @@ class VoiceState:
     rate: int = 48000
     asked: str | None = None
     used: str = ""
+
+
+@dataclass(frozen=True)
+class VoiceSoundStarted(Event, feature="voice"): ...
