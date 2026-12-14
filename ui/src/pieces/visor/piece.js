@@ -449,7 +449,7 @@ export function mount(root, tools) {
     const fill = brush.createLinearGradient(0, axis, 0, height);
     OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
     brush.fillStyle = fill;
-    brush.fillRect(-page * COLUMN_PX, axis, (ends / STEP_S) * COLUMN_PX, height - axis);
+    brush.fillRect(-page * COLUMN_PX, axis, (Math.max(0, ends) / STEP_S) * COLUMN_PX, height - axis);
     for (let column = 0; column < columns; column++) {
       const [up, down] = sides((page + column) * STEP_S);
       const played = page + column < at;
@@ -498,9 +498,8 @@ export function mount(root, tools) {
   }
 
   /**
-   * A frame of the visor, none while the page is hidden. While the deck plays, a visor that the search results hide
-   * skips its paint, and the first frame after it shows paints it; a paused deck paints its one frame anyway, since
-   * nothing wakes the visor when it shows again.
+   * A frame of the visor, none while the page is hidden. A visor that the search results hide skips its paint, and the
+   * frame after they close paints it.
    */
   function tick() {
     drawing = 0;
@@ -509,7 +508,7 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    if (!running || root.checkVisibility({ visibilityProperty: true })) render();
+    if (root.checkVisibility({ visibilityProperty: true })) render();
     if (running && wave && wave.count * STEP_S - position() < NEAR_S) askAgain(tools);
     if (running) drawing = requestAnimationFrame(tick);
   }
@@ -621,6 +620,8 @@ export function mount(root, tools) {
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
   new ResizeObserver(wake).observe(root);
+  const found = document.querySelector("#search .found");
+  if (found) new MutationObserver(wake).observe(found, { attributeFilter: ["hidden"] });
   sync();
   dress(root, mirror);
   root.append(canvas);
