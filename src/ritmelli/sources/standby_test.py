@@ -1,7 +1,6 @@
 from collections import OrderedDict
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -78,18 +77,15 @@ def test_a_pending_download_releases_its_folder_after_eviction(
 ) -> None:
     empty_cache(monkeypatch)
     calls = plant_once(monkeypatch)
+    monkeypatch.setattr(standby, "RECHECK", 0)
 
     def removed() -> None:
-        if poll.called:
-            raise children.SourceFailed("removed")
+        raise children.SourceFailed("removed")
 
     for letter in "abcda":
         target = letter * 11
         effect = replace(NEXT, ref=f"youtube:{target}")
-        pause = SimpleNamespace(done=False)
-        with patch.object(standby, "wait", side_effect=[pause]) as poll:
-            assert standby.audio(effect, target, removed) is None
-            poll.assert_called_once()
+        assert standby.audio(effect, target, removed) is None
     folder = Path(calls[1][1]["folder"])
     assert len(calls) == 4 and folder.is_dir()
     with patch.object(standby, "lock") as guard:
@@ -105,22 +101,6 @@ def test_a_pending_download_releases_its_folder_after_eviction(
         old.folder.cleanup()
 
     assert standby.audio(NEXT, REF[8:], evict) is None
-
-
-def test_wait_deadlines(monkeypatch: pytest.MonkeyPatch) -> None:
-    empty_cache(monkeypatch)
-    calls = plant_once(monkeypatch)
-    last = standby.RECHECK / 2
-    times = iter([0, standby.WAIT - last, 11.1, 0, standby.PREPARE])
-    monkeypatch.setattr(children, "clock", lambda: next(times))
-    second = replace(NEXT, ref="youtube:bbbbbbbbbbb")
-    pauses = [SimpleNamespace(done=False)] * 3
-    with patch.object(standby, "wait", side_effect=pauses) as poll:
-        for effect in (DECK, second):
-            assert standby.audio(effect, effect.ref[8:], lambda: None) is None
-    first, short, full = (c.kwargs["timeout"] for c in poll.call_args_list)
-    assert first == full < 1 and short == last
-    assert [call[2] for call in calls] == [standby.WAIT, standby.PREPARE]
 
 
 def test_replacements_keep_the_playing_track(monkeypatch: pytest.MonkeyPatch) -> None:

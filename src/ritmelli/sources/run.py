@@ -85,12 +85,8 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if (
-            effect.lane == "transition.next"
-            and effect.similar
-            and effect.attempt == 1
-            and name == "youtube"
-        ):
+        planning = effect.lane == "transition.next"
+        if planning and effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
             _wanted(effect, emit)

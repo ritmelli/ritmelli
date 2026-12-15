@@ -38,9 +38,9 @@ def test_rejected_files(monkeypatch: pytest.MonkeyPatch, damage: str) -> None:
     monkeypatch.setattr(children, "once", once)
     pop = standby.kept.pop
 
-    def discard(ref: str) -> standby.Pending:
+    def discard(ref: str, *args: Any) -> standby.Pending | None:
         assert standby.lock.locked()
-        return pop(ref)
+        return pop(ref, *args)
 
     monkeypatch.setattr(standby.kept, "pop", discard)
     assert standby.audio(DECK, REF[8:], lambda: None) is None

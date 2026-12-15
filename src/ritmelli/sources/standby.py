@@ -1,30 +1,26 @@
-"""Keep the upcoming autoplay track off the shelf. A transition and the deck
-can ask for the same audio while it is still being prepared."""
+"""Keep upcoming recommendations off the shelf."""
 
 import sys
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, wait
-from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from typing import Any
+from typing import Any, NamedTuple
 
 from ritmelli.kernel import Constant
 from ritmelli.sources import children
 from ritmelli.sources.effects import Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
-WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
 )
 
 
-@dataclass
-class Pending:
+class Pending(NamedTuple):
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
 
@@ -58,10 +54,8 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     with lock:
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
-        if effect.ref in kept:
-            kept.move_to_end(effect.ref)
-            return kept[effect.ref]
-        pending = evicted.pop(effect.ref, None) or _download(target, timeout)
+        saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
+        pending = saved or _download(target, timeout)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending
@@ -72,12 +66,11 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
 
 
 def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved | None:
-    timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     try:
-        download = _pending(effect, target, timeout)
-        deadline = children.clock() + timeout
-        left = timeout
+        download = _pending(effect, target, PREPARE)
+        deadline = children.clock() + PREPARE
+        left = PREPARE
         while not wait([download.answer], timeout=min(left, RECHECK)).done:
             wanted()
             left = deadline - children.clock()
