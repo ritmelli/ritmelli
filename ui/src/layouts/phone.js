@@ -10,7 +10,7 @@ import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
-import { mount as queue } from "../pieces/queue/piece.js";
+import { mount as queue, playsRow } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
@@ -167,8 +167,7 @@ export function mount(root, tools) {
     if (event.target instanceof Element && event.target.closest(".records .play")) show("player");
   });
   places.queue.addEventListener("click", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("li[data-qid]") && !target.closest("button:not(.play)")) show("player");
+    if (playsRow(event.target)) show("player");
   });
   paste.addEventListener("click", async () => {
     field.focus();

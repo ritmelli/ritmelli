@@ -4,6 +4,7 @@ import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
+import { turnKey } from "../play.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
 import "../sheen.js";
@@ -110,6 +111,16 @@ function row(entry, upNext, t) {
 }
 
 /**
+ * Whether a click on `target` plays the entry of its row: anywhere in the row but on its other buttons.
+ * @param {EventTarget | null} target
+ */
+export function playsRow(target) {
+  const at = target instanceof Element ? target : null;
+  const pressed = at?.closest("button");
+  return Boolean(at?.closest("li[data-qid]")) && (!pressed || pressed.classList.contains("play"));
+}
+
+/**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
  * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
@@ -178,8 +189,8 @@ export function mount(root, { send, mirror, t }) {
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
-    shuffle.setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
-    repeat?.setAttribute("aria-pressed", String(Boolean(mirror.state.playback?.repeat)));
+    drawShuffle();
+    drawRepeat?.();
     off.hidden = on !== false || fresh;
     first.hidden = !fresh;
     const lost = /** @type {HTMLElement} */ (document.activeElement);
@@ -233,7 +244,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (!pressed || pressed.classList.contains("play")) told(send("play_queued", { qid }));
+    if (playsRow(at)) told(send("play_queued", { qid }));
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
@@ -288,8 +299,8 @@ export function mount(root, { send, mirror, t }) {
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
   });
-  shuffle.addEventListener("click", () => told(send("shuffle", { on: !mirror.state.queue?.shuffle })));
-  repeat?.addEventListener("click", () => told(send("repeat", { on: !mirror.state.playback?.repeat })));
+  const drawShuffle = turnKey(shuffle, "shuffle", { send, mirror }, told);
+  const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
   search.addEventListener("click", () => document.dispatchEvent(new Event("ritmelli:open-search")));
   autoplay.addEventListener("click", () => {
     told(send("autoplay", { on: !mirror.state.autoplay?.on }));

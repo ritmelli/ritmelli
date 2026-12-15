@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { playKey } from "../play.js";
+import { playKey, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -32,6 +32,11 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   const button = (name) => /** @type {HTMLButtonElement | null} */ (root.querySelector(`.${name}`));
   const [toggler, previous, next] = /** @type {HTMLButtonElement[]} */ (["toggle", "previous", "next"].map(button));
   const [shuffle, repeat] = ["shuffle", "repeat"].map(button);
+  const sent = (/** @type {Promise<Reply>} */ reply) => reply.then(told);
+  const turned = [
+    shuffle && turnKey(shuffle, "shuffle", { send, mirror }, sent),
+    repeat && turnKey(repeat, "repeat", { send, mirror }, sent),
+  ];
   const begun = () => {
     const { playback, queue } = mirror.state;
     return playback?.track || queue?.history.length || playback?.on_top.length ? null : start();
@@ -56,8 +61,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     const empty = !deck?.track && !mirror.state.queue?.history.length;
     previous.disabled = empty;
     toggler.disabled = empty && !quick && !begin;
-    shuffle?.setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
-    repeat?.setAttribute("aria-pressed", String(Boolean(deck?.repeat)));
+    for (const paint of turned) paint?.();
     if (held instanceof HTMLButtonElement && held.disabled && root.contains(held)) (toggler.disabled ? repeat : toggler)?.focus();
   }
 
@@ -66,8 +70,6 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   }
   previous.addEventListener("click", () => send("previous", {}).then(told));
   next.addEventListener("click", () => send("skip", {}).then(told));
-  shuffle?.addEventListener("click", () => send("shuffle", { on: !mirror.state.queue?.shuffle }).then(told));
-  repeat?.addEventListener("click", () => send("repeat", { on: !mirror.state.playback?.repeat }).then(told));
   toggler.addEventListener("click", toggle);
   pressUnderFinger(/** @type {HTMLElement} */ (root.querySelector(".buttons")), "button");
   return { draw, toggle };
