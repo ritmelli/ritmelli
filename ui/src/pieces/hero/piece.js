@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, crossedNow, outgoingTrack, paceOf } from "../deck/air.js";
+import { beatTempo, clock, crossedNow, outgoingTrack, paceOf } from "../deck/air.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
@@ -218,7 +218,8 @@ export function mount(root, tools) {
     }
     const plan = transition?.done;
     const shift = plan?.beat ? speedText(plan.speed - 1) : "";
-    const tempo = plan?.beat && plan.grid_out ? ` · ${t("hero.bpm", { bpm: bpmText(plan.grid_out.bpm) })}` : "";
+    const bpm = plan ? beatTempo(plan) : null;
+    const tempo = bpm ? ` · ${t("hero.bpm", { bpm: bpmText(bpm) })}` : "";
     const how = t(plan?.beat ? "hero.sync" : "hero.fade");
     const paced = tempo && shift ? `${tempo} (${shift})` : tempo;
     if (kind.textContent !== how) kind.textContent = how;
