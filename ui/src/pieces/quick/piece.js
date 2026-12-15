@@ -4,6 +4,7 @@ import { icon } from "../icons.js";
 import { pageKeyActs } from "../overlay.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
+import { askRecordMenu } from "../shelf/menu.js";
 
 /** @import { LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -176,10 +177,8 @@ export function mount(root, { send, mirror, t }) {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const id = button?.closest(".sound")?.getAttribute("data-id");
     if (button?.matches(".add, .first-add")) document.dispatchEvent(new Event("ritmelli:open-search"));
-    else if (id && button?.matches(".more")) {
-      event.preventDefault();
-      button.dispatchEvent(new CustomEvent("ritmelli:record-menu", { bubbles: true, detail: { id } }));
-    } else if (id) told(send("play", { id, on_top: true }));
+    else if (id && button?.matches(".more")) askRecordMenu(event, button, id);
+    else if (id) told(send("play", { id, on_top: true }));
   });
   root.addEventListener("focusout", (event) => {
     if (!event.relatedTarget && event.target instanceof Element && !event.target.checkVisibility()) keep(event.target);

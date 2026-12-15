@@ -1,55 +1,3 @@
-["deck.no_record"]
-en = "No record on the platter"
-pt = "Nenhum disco no prato"
-
-["deck.screen.no_record"]
-en = "No record"
-pt = "Nada no prato"
-
-["deck.hint"]
-en = "Choose a cover on the shelf to play it."
-pt = "Escolha uma capa da prateleira para tocar."
-
-["deck.hint_empty"]
-en = "The shelf is empty. Use the search at the top of the screen."
-pt = "A prateleira está vazia. Use a busca no topo da tela."
-
-["deck.screen.hint"]
-en = "Choose a cover"
-pt = "Escolha uma capa"
-
-["deck.screen.hint_empty"]
-en = "Find a sound"
-pt = "Busque um som"
-
-["deck.no_channel"]
-en = "Unknown channel"
-pt = "Canal desconhecido"
-
-["deck.status.idle"]
-en = "Stopped"
-pt = "Parado"
-
-["deck.status.loading"]
-en = "Loading"
-pt = "Carregando"
-
-["deck.status.playing"]
-en = "Playing"
-pt = "Tocando"
-
-["deck.status.paused"]
-en = "Paused"
-pt = "Pausado"
-
-["deck.status.ended"]
-en = "Ended"
-pt = "Fim da faixa"
-
-["deck.status.error"]
-en = "Stopped due to an error"
-pt = "Interrompido por erro"
-
 ["deck.position"]
 en = "Track position"
 pt = "Posição na faixa"
@@ -86,14 +34,6 @@ pt = "Anterior"
 en = "Next"
 pt = "Próxima"
 
-["deck.shuffle"]
-en = "Shuffle"
-pt = "Aleatório"
-
 ["deck.repeat"]
 en = "Repeat"
 pt = "Repetir"
-
-["deck.bpm"]
-en = "BPM"
-pt = "BPM"

@@ -4,7 +4,7 @@ const PRESS_MS = 90;
  * take their press; the layouts press them on the whole page.
  */
 export const PRESSABLE = [
-  "#search :is(button.line, .save, .queue)",
+  "#search :is(button.line, .save, .queue, .options)",
   "#queue :is(.play, .save, .clear)",
   "#shelf :is(.play, .card, .more)",
   "dialog button",
