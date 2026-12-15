@@ -40,9 +40,6 @@
    its focus ring to show whole. */
 @media (min-width: 1000px) {
   .desk > .column[data-scrolled] { mask-image: linear-gradient(transparent -12px, black 20px); scroll-padding-top: 26px; }
-  /* The mask hides the page from the lens, whose light would turn an empty backdrop black. Override its inline
-     filter with the plain blur of the anchored glass while the mask is on. */
-  .desk > .column[data-scrolled] #hero .continue > .refraction { backdrop-filter: var(--glass-anchored) !important; }
 }
 
 @media (max-width: 999.98px) {
