@@ -2,11 +2,11 @@
  * The turntable of the desk in pixel art, over the deck piece, as v0.7.0 drew it.
  *
  * The case of wood around the cream plate, with two screws and the round knob of the corner, and where the parts lie
- * beside the lid, a thinner case, as the DJ desk of v0.7.0 drew it; no layout lays the parts beside the lid now. On
- * the phone and on the desk, the nameplate RITMELLI 33 / 45 RPM is printed at
+ * beside the lid, a thinner case, as the DJ desk of v0.7.0 drew it; no layout lays the parts beside the lid now. Where
+ * a lid has room, which no layout gives it now, the nameplate RITMELLI 33 / 45 RPM is printed at
  * the right of the plate, under the canvas, which leaves its cells clear, in letters sized to the turntable as v0.7.0
  * sized them; on the phone it sits at the bottom right corner of the plate, in place of the lower screw, and on the
- * desk at the foot of the lid. On the lid: the platter with its strobe marks, the record with its grooves and its
+ * desk at the foot of the lid; and on that lid: the platter with its strobe marks, the record with its grooves and its
  * label, or the bare mat with no record, with the word ritmelli faded on it, the spindle, the base of the pivot, the
  * rest and the arm. Under the lid, or on its right where the parts lie beside it, as the DJ desk of v0.7.0
  * did: the label of the state with its lamp on the screen of the title, the title, its channel and its tempo on the
@@ -23,9 +23,11 @@
  * piece has no piece.css, so nothing lifts them over it or makes them transparent. The sheet reads their place and
  * their text, the record, its cover and the state from what shown() gives, and where the arm sits from tonearm.js of
  * the deck piece.
- * dress(root, shown) draws it on the desk, and again when the piece changes. On the phone it lays a lid of its own
- * above the title, for the turntable alone, in its case, as the stage of v0.7.0 drew it, but nothing gives that lid a
- * height, so the sheet draws nothing there.
+ * dress(root, shown) paints the deck on the desk, and again when the piece changes. Nothing gives the lid room there:
+ * the label of the state sits at the top of the piece, so the sheet draws the case, the glass, the times, the bar and
+ * the keys, and no turntable and no nameplate. On the phone it lays a lid of its own above the title, for the
+ * turntable alone, in its case, as the stage of v0.7.0 drew it, but nothing gives that lid a height, so the sheet
+ * draws nothing there.
  * shown() gives the track and the status the turntable shows: the playback of the mirror on the deck piece.
  */
 
