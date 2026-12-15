@@ -8,6 +8,7 @@ def failed(state: State, error: Message, /) -> State:
     deck = replace(
         state[PlaybackState],
         track=None,
+        anchor=None,
         status="idle",
         error=error,
         starting=False,

@@ -63,6 +63,7 @@ def test_a_failed_recommendation_stays_quiet_on_pause(retrying: str | None) -> N
     assert failed.state[QueueState].items == queue.items
     assert failed.state[QueueState].retrying is None
     assert failed.state[PlaybackState].status == "idle"
+    assert failed.state[PlaybackState].anchor is None
     assert failed.rejected is not None and failed.rejected.key == "queue.play_failed"
     assert not failed.effects and failed.reply_on is None
 
