@@ -6,6 +6,7 @@ import secrets
 import shutil
 import socket
 import sys
+import tempfile
 import threading
 import webbrowser
 from asyncio import sleep
@@ -148,9 +149,20 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
     await runner.cleanup()
 
 
+def remote_token(data_folder: Path, /) -> str:
+    data_folder.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    with tempfile.TemporaryDirectory(dir=data_folder) as directory:
+        temporary = Path(directory) / "remote-token"
+        temporary.write_bytes(token.encode())
+        temporary.replace(data_folder / temporary.name)
+    return token
+
+
 def served(port: int, /) -> Served:
     registry = discover(ritmelli.features)
     data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
     loaded, notes = start.load(registry.slices, data_folder)
     for note in notes:
         print(note, file=sys.stderr)
@@ -161,7 +173,8 @@ def served(port: int, /) -> Served:
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
     hosts: set[str] = set()
-    made = app(keeper, contract(registry), by_address(keeper), hosts, online(keeper))
+    role_of = by_address(keeper, token)
+    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
