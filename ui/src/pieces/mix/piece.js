@@ -11,7 +11,7 @@ const FINGER_PX = 24;
 const MINUS = "−";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
 const DEFAULT_VOICE = { mic_volume: 1 };
-const MARKUP = `
+const MARKUP = `<h2 id="mix-title" data-text="mix.label"></h2>
 <div class="sliders">
 <div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span></label>
 <span class="slider"><span class="droplet"></span><input id="mix-volume" type="range" min="0" max="100"></span></div>
@@ -40,7 +40,7 @@ function answered(reply) {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  root.setAttribute("aria-label", t("mix.label"));
+  root.setAttribute("aria-labelledby", "mix-title");
   root.innerHTML = MARKUP;
   for (const each of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-text]"))) {
     each.prepend(t(/** @type {string} */ (each.dataset.text)));
