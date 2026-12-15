@@ -201,7 +201,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * between them. Its observer of a size is made before the one of the alert, and those run in the order they were made,
  * so the alert then measures the text of the hero without data-alert. The warning or the alert moving into or out of
  * the column, the trial of the warning out of the column and the hero changing height, which can shorten the column
- * under its scroll, move what the column shows, and the browser's scroll anchoring does not keep it. So each measure
+ * under its scroll, move what the column shows, and the browser's anchoring keeps it only at times. So each measure
  * ends by noting how far into the column the place of the tabs and the hero sit, which no scroll changes, and the next
  * one, with the column scrolled, finds from those and the scroll the place of the tabs while the shelf showed above the
  * dock, else the hero while its top showed, else the place of the tabs, and puts it back where it showed, the place of
