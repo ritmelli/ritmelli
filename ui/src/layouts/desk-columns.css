@@ -22,8 +22,9 @@
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
    whole width while it scrolls. */
 .desk > .column { scrollbar-width: none; }
-/* The browser does not move the scroll of the column to keep what it shows: the measure of layouts/desk.js does. */
-.desk > .column { overflow-anchor: none; }
+/* The browser anchors the scroll of the column on what lies under the hero, so the records keep their place as the
+   order row under the compact tabs shows or hides; on the hero, taller with a track, they would move. */
+.desk > .column > #hero { overflow-anchor: none; }
 /* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
    end above the bottom of the window, with the round corners of the approved prototype, which clip what the panel
    scrolls. The panel keeps what it holds inside its edges, and scrolls a control that takes the focus as far clear of
