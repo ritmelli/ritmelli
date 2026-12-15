@@ -1,11 +1,17 @@
 /* The player pane fits a phone held upright, as in the approved prototype. The parts of the player stack from its top
    in the column of the pane, so the cover, the one part whose box takes no height from what it holds, gives up its
-   height first; with no cover left, the pane scrolls, and the song, the artist and the transport stay whole above the
-   receiver. In this column the receiver keeps the width of the column, which the auto margins of its cap would take
-   from it, and the room its brass feet hang under its box. */
+   height first, down to the small square it keeps; past that the pane scrolls, and the song, the artist and the
+   transport stay whole above the receiver. In this column the receiver keeps the width of the column, which the auto
+   margins of its cap would take from it, and the room its brass feet hang under its box. */
 #pane-player { display: flex; flex-direction: column; }
 #pane-player > #player { display: contents; }
 #pane-player > #mix { width: 100%; margin-bottom: 12px; }
 /* The player pane. The next line is as wide as the receiver under it, with its text where the names of the sliders
-   start. */
+   start. It keeps its room while it has nothing to tell, so the transport and the receiver stay where they are when
+   it comes and goes. */
 #next_line { width: 100%; max-width: 358px; margin-inline: auto; padding-inline: 20px; }
+#pane-player > #next_line[hidden] { display: block !important; visibility: hidden; }
+/* The visor of the transition, under the two covers the player shows while two tracks cross, as tall as in the
+   approved prototype when there is room. It takes nearly all the room until it is that tall, so the covers grow only
+   after it and give up their height before it. */
+#player #visor { flex: 100 1 0; max-height: 84px; margin-top: 20px; }

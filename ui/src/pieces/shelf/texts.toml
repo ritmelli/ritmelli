@@ -10,6 +10,22 @@ pt = "{n} disco"
 en = "{n} records"
 pt = "{n} discos"
 
+["shelf.order"]
+en = "Sort records"
+pt = "Ordenar discos"
+
+["shelf.order_all"]
+en = "All"
+pt = "Todos"
+
+["shelf.order_most_played"]
+en = "Most played"
+pt = "Mais tocadas"
+
+["shelf.order_recent"]
+en = "Recent"
+pt = "Recentes"
+
 ["shelf.sound_count_one"]
 en = "{n} sound"
 pt = "{n} som"

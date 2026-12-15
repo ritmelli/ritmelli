@@ -1,7 +1,7 @@
 /**
  * The deck on air, as the deck, the hero and the mix read it: the second it is at, a time as a clock, the time to the
- * next transition, the tempo it plays at, the plan of a transition read at a second of the track on air, how far the
- * tracks crossed, and the track that went out.
+ * next transition and the tempo of a beat transition, the tempo it plays at, the plan of a transition read at a second
+ * of the track on air, how far the tracks crossed, and the track that went out.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -44,13 +44,22 @@ export function position(mirror) {
 }
 
 /**
- * The next transition planned, as the track on air nears it: the seconds from `position` to its `at`, never below 0, and
- * whether it is a beat transition. Null while no transition is planned.
+ * The next transition planned, as the track on air nears it: the seconds from `position` to its `at`, never below 0,
+ * whether it is a beat transition, and its tempo, as `beatTempo` gives it. Null while no transition is planned.
  * @param {Tools["mirror"]} mirror
  */
 export function comingIn(mirror) {
   const coming = mirror.state.transition?.coming;
-  return coming ? { seconds: Math.max(0, coming.at - position(mirror)), beat: coming.beat } : null;
+  return coming ? { seconds: Math.max(0, coming.at - position(mirror)), beat: coming.beat, bpm: beatTempo(coming) } : null;
+}
+
+/**
+ * The tempo of a beat transition: that of the grid of the track going out, at its own speed, on whose beats the next
+ * one falls. Null for a volume transition, which has no grid.
+ * @param {EffectsPlan} plan
+ */
+export function beatTempo(plan) {
+  return plan.grid_out?.bpm ?? null;
 }
 
 /**

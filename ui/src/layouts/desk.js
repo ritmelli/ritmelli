@@ -185,9 +185,10 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * scroll alone. Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move
  * to the tabs, keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
- * first two, and the notice rises above the dock and the open queue. While the hero shows a track, the alert lies over
- * its text, where it is measured here, and the hero makes room for it; else the alert sits above the hero, and the
- * room it takes there with the gap under it goes to --alert-room, which the lid leaves too. The top holds the name
+ * first two, and the notice rises above the dock and the open queue. While the text of the hero shows, the alert lies
+ * over it, where it is measured here, and the hero makes room for it; else, with no track on the deck or while the
+ * tracks cross and the hero shows the live transition, the alert sits above the hero, and the room it takes there with
+ * the gap under it goes to --alert-room, which the lid leaves too. The top holds the name
  * Ritmelli, the search pill, and the capsule of the devices and the phone, a glass fixed to the window whose two keys
  * show their icon with the sheen and keep their name for a screen reader, with Shut down beside it. The height of the
  * top goes to --window-top on the root of the page, the height of the drag region of the window, and the column marks

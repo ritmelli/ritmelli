@@ -26,9 +26,11 @@ const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
+const ORDERS = ["all", "most_played", "recent"];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
+const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
 
@@ -55,6 +57,18 @@ function quick(record) {
  */
 function shelfCover(record, small = false) {
   return cover({ ...record, ref: `shelf:${record.id}` }, small);
+}
+
+/**
+ * The records in Most played or in Recent. Most played puts the most played first, and a tie to the one that came in
+ * first. Recent puts first the record that last counted a listen, then the records with no time of a listen counted,
+ * from the newest to the oldest: the ones never played, and the ones played only before the app kept that time.
+ * @param {readonly LibraryRecord[]} given
+ * @param {string} order
+ */
+function inOrder(given, order) {
+  if (order === "most_played") return [...given].sort((a, b) => b.plays - a.plays || a.added.localeCompare(b.added));
+  return [...given].sort((a, b) => (b.played_at ?? "").localeCompare(a.played_at ?? "") || b.added.localeCompare(a.added));
 }
 
 /**
@@ -87,7 +101,10 @@ export function mount(root, { send, mirror, t }) {
   });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
-<h2>${t("shelf.title")} <span class="count"></span></h2><ul class="records"></ul>
+<div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
+<div class="order" role="group" aria-label="${t("shelf.order")}">${ORDERS.map((name) =>
+  `<button type="button" value="${name}" aria-pressed="${name === "all"}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
+<ul class="records"></ul>
 <div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
 <h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
 <div class="menu glass-floating" popover><div class="heading"></div><hr>${item("resume", "play")}
@@ -104,8 +121,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unreadFiles, quickSounds, sounds, records, empty, menu, heading] =
-    ["files", "quick", "sounds", "records", "empty", "menu", "heading"].map(part);
+  const [unreadFiles, quickSounds, sounds, records, empty, menu, heading, head, orders] =
+    ["files", "quick", "sounds", "records", "empty", "menu", "heading", "head", "order"].map(part);
   const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
   refract(unread, "floating");
   const [soundCount, recordCount] = root.querySelectorAll(".count");
@@ -121,8 +138,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   for (const glass of [menu, renaming, deleting]) refract(glass, "floating");
   /** @type {readonly LibraryRecord[]} */
   let shelf = [];
+  let order = "all";
   /** @type {string[]} */
-  const order = [];
+  const sequence = [];
   let drawn = "";
   let labelsDrawn = "";
   /** @type {HTMLLIElement[]} */
@@ -152,7 +170,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   }
 
   /**
-   * A control of a record after the shelf is drawn again: in that record, or in the one now in its place.
+   * A control of a record after the shelf is drawn again: in that record or, when it is gone or no id is given, in the
+   * one now in its place.
    * @param {string} id
    * @param {number} at
    * @param {string} control
@@ -312,13 +331,24 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
   }
 
-  /** @param {readonly LibraryRecord[]} given */
+  /** @param {string | undefined} id */
+  const onDeck = (id) => mirror.state.playback?.track?.ref === `shelf:${id}`;
+
+  /**
+   * The records in the shelf order picked. All is the order of the shelf with the record on the deck last, so the hero
+   * over the shelf does not show its cover again right above it: it changes when a record comes in or leaves or another
+   * track takes the deck, as in the approved prototype of the glass desk. Most played and Recent are made at the first
+   * draw that has records after a button of the order is pressed; a record that comes in later goes to the end, or back
+   * to its place when it left since that press, and a listen counted moves no record until the next press.
+   * @param {readonly LibraryRecord[]} given
+   */
   function ordered(given) {
-    const placed = new Set(order);
-    const most = placed.size ? given : [...given].sort((a, b) => b.plays - a.plays || a.added.localeCompare(b.added));
-    order.push(...most.map((each) => each.id).filter((id) => !placed.has(id)));
+    if (order === "all") return [...given.filter((each) => !onDeck(each.id)), ...given.filter((each) => onDeck(each.id))];
+    const placed = new Set(sequence);
+    const fresh = placed.size ? given : inOrder(given, order);
+    sequence.push(...fresh.map((each) => each.id).filter((id) => !placed.has(id)));
     const byId = new Map(given.map((each) => [each.id, each]));
-    return order.flatMap((id) => byId.get(id) ?? []);
+    return sequence.flatMap((id) => byId.get(id) ?? []);
   }
 
   function draw() {
@@ -351,14 +381,17 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
+      const id = kept?.getAttribute("data-id") ?? "";
+      const moved = order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
       records.replaceChildren(...shelf.map(record), ...downloadItems);
-      if (kept) again(kept.getAttribute("data-id") ?? "", at, part)?.focus({ preventScroll: true });
+      if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
       syncDrag();
       sounds.replaceChildren(...shelf.filter(quick).map(sound));
       soundCount.textContent = counted(t, sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
       unreadFiles.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
+      orders.hidden = !shelf.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
       shelf.forEach((each, at) => {
@@ -378,7 +411,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     titleRow.hidden = !empty.hidden;
     const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {
-      li.toggleAttribute("data-on-deck", deck?.track?.ref === `shelf:${li.dataset.id}`);
+      li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));
     }
     const onTop = new Set(deck?.on_top.map((each) => each.ref));
     for (const button of sounds.querySelectorAll("button")) {
@@ -388,6 +421,46 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   }
 
   cancel.addEventListener("click", () => renaming.close());
+  orders.addEventListener("click", (event) => {
+    const picked = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!picked) return;
+    order = picked.value;
+    sequence.length = 0;
+    for (const each of orders.querySelectorAll("button")) each.setAttribute("aria-pressed", String(each === picked));
+    draw();
+  });
+  const place = document.getElementById("shelf-order");
+  if (place) {
+    const lay = () => (compact.matches ? place : head).moveBefore(orders, null);
+    compact.addEventListener("change", lay);
+    lay();
+  }
+  /**
+   * A button of the order that loses the focus as its place hides, as the window widens, takes it back once laid out,
+   * with its new place kept in view for that frame. A focus that leaves by a click elsewhere, where the place hides only
+   * as the focus left, stays where it went. Where the order stays hidden, as it does with the last record gone, the
+   * focus goes to the search. As the window loses the focus, the order stays in view until the window has it again, so
+   * the browser gives it back to the same button.
+   */
+  orders.addEventListener("focusout", (event) => {
+    const left = event.target;
+    if (event.relatedTarget || !(left instanceof HTMLElement)) return;
+    orders.toggleAttribute("data-held", true);
+    if (!document.hasFocus()) {
+      addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
+      return;
+    }
+    if (orders.checkVisibility()) {
+      orders.removeAttribute("data-held");
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) left.focus();
+      orders.removeAttribute("data-held");
+      const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
+      if (document.activeElement === document.body) search?.focus({ preventScroll: true });
+    });
+  });
   menu.addEventListener("click", () => menu.hidePopover());
   addEventListener("resize", () => menu.hidePopover());
   menu.addEventListener("toggle", () => {

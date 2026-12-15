@@ -25,3 +25,7 @@ pt = "Fila ({n})"
 ["dock.back_to_top"]
 en = "Click to go back to the top"
 pt = "Clique para voltar ao topo"
+
+["dock.fade_in"]
+en = "in {time}"
+pt = "em {time}"
