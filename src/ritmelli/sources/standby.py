@@ -1,0 +1,97 @@
+"""Keep upcoming recommendations off the shelf."""
+
+import sys
+from collections import OrderedDict
+from collections.abc import Callable, Mapping
+from concurrent.futures import Future, wait
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
+from typing import Any, NamedTuple
+
+from ritmelli.kernel import Constant
+from ritmelli.sources import children
+from ritmelli.sources.effects import Resolve, Resolved
+
+KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
+PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
+RECHECK = Constant(
+    0.25, "s", why="Release a worker when the queue changes during a download."
+)
+
+
+class Pending(NamedTuple):
+    folder: TemporaryDirectory[str]
+    answer: Future[Mapping[str, Any] | children.SourceFailed]
+
+
+kept: OrderedDict[str, Pending] = OrderedDict()
+evicted: dict[str, Pending] = {}
+lock = Lock()
+
+
+def _release(ref: str, old: Pending) -> None:
+    with lock:
+        if evicted.get(ref) is old:
+            evicted.pop(ref).folder.cleanup()
+
+
+def _download(target: str, timeout: float) -> Pending:
+    folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
+    pending = Pending(folder, Future())
+    request = {"op": "download", "target": target, "folder": folder.name}
+    try:
+        children.once(
+            "youtube", request, timeout, lambda _: None, pending.answer.set_result
+        )
+    except OSError:
+        folder.cleanup()
+        raise
+    return pending
+
+
+def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
+    with lock:
+        if effect.on_air in kept:
+            kept.move_to_end(effect.on_air)
+        saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
+        pending = saved or _download(target, timeout)
+        kept[effect.ref] = pending
+        if len(kept) <= KEEP:
+            return pending
+        ref, old = kept.popitem(last=False)
+        evicted[ref] = old
+    old.answer.add_done_callback(lambda _: _release(ref, old))
+    return pending
+
+
+def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved | None:
+    pending = None
+    try:
+        download = _pending(effect, target, PREPARE)
+        deadline = children.clock() + PREPARE
+        left = PREPARE
+        while not wait([download.answer], timeout=min(left, RECHECK)).done:
+            wanted()
+            left = deadline - children.clock()
+            if left <= 0:
+                raise TimeoutError
+        pending = download
+        answer = pending.answer.result()
+        if isinstance(answer, children.SourceFailed):
+            raise answer
+        hit = children.hit(answer["hit"])
+        file = Path(pending.folder.name) / answer["file"]
+        if hit.ref != effect.ref or file.name != answer["file"]:
+            raise children.SourceFailed
+        if not file.is_file() or not file.stat().st_size:
+            raise FileNotFoundError
+    except (OSError, KeyError, TypeError, children.SourceFailed) as error:
+        with lock:
+            if pending and pending is kept.get(effect.ref):
+                kept.pop(effect.ref).folder.cleanup()
+        print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+        return None
+    return Resolved(
+        effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
+    )
