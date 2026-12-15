@@ -57,4 +57,4 @@ Butterworth highpass or a multiband cut there does not fit. A band ends there, a
 chain of more than 32 stages does not fit in the filter.
 
 A new effect is one file here, in a PR of `Kind: voice-effect`, with no test: `effects_test.py`, one folder up, loads
-each effect and writes its preset.
+each effect, finds its icon among the drawings of `ui/src/pieces/icons.js` and writes its preset.
