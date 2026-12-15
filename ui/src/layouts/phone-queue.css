@@ -1,0 +1,4 @@
+/* The Queue pane holds the queue alone, as far from the edges of the screen as the approved prototype of the phone
+   keeps its lists, and as tall as the room of the pane, so the empty queue says so in the middle of that room. */
+#pane-queue { display: flex; flex-direction: column; }
+#pane-queue > #queue { flex: 1 0 auto; margin-inline: 16px; }

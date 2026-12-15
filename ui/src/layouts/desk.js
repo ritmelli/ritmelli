@@ -178,7 +178,14 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * the top. While the text of the hero shows, the alert lies over it, where it is measured here, and the hero makes room
  * for it; else, with no track on the deck or while the tracks cross and the hero shows the live transition, the alert
  * sits above the hero. Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
- * the room the open queue leaves under it too. The top holds the name Ritmelli, the search pill, and the capsule of the
+ * the room the open queue leaves under it too. In a wide window, the height by which the hero, measured with nothing
+ * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
+ * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
+ * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
+ * hero is marked with data-short, which keeps the error under the live heading to one line, and measured again. The
+ * hero takes the mark off when the error takes a new text, and a text of more lines makes it grow. The compact window
+ * gives it neither, as the strip of its tabs, right under the hero, would then lie over the keys of the dock.
+ * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
@@ -308,6 +315,7 @@ export function mount(root, tools) {
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
+  const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
   const place = () => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
@@ -315,11 +323,16 @@ export function mount(root, tools) {
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
+    places.hero.style.setProperty("--live-short", "0px");
+    places.hero.removeAttribute("data-short");
+    const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
+    const short = () => (COMPACT.matches ? 0 : Math.max(0, places.hero.getBoundingClientRect().height - room));
+    places.hero.toggleAttribute("data-short", short() > side.offsetWidth);
+    places.hero.style.setProperty("--live-short", `${short()}px`);
     lay();
   };
   const placed = new ResizeObserver(place);
-  placed.observe(alert);
-  placed.observe(places.hero);
+  for (const each of [alert, places.hero, column]) placed.observe(each);
   new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && place())
     .observe(places.hero, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {

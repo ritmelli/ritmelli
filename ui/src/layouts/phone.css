@@ -1,6 +1,7 @@
 @import url(phone-player.css);
 @import url(phone-search.css);
 @import url(phone-effects.css);
+@import url(phone-queue.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
    the panes, the open pane that scrolls, and the button row under it in the same place on every pane but the search,
    which takes the whole column with no mini header and no row. */
@@ -89,6 +90,6 @@
 }
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
 #mix .sliders > .mic-volume { display: none; }
-/* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The
-   line of the audio devices under the effects, new on the phone, stops with them. */
-:is(#mix, #effects, #devices) { max-width: 358px; margin-inline: auto; }
+/* As in v0.7.0, the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The line of the
+   audio devices under them, new on the phone, stops with them. */
+:is(#effects, #devices) { max-width: 358px; margin-inline: auto; }

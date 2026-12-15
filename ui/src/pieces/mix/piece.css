@@ -73,59 +73,9 @@
   .desk #mix label { font-size: 16.5px; }
   .desk #mix label svg { width: 23px; height: 23px; }
 }
-/* On the phone, a row is 44 px tall, the touch target of v0.7.0, with the smaller names of the prototype. */
+/* On the phone, a row is 44 px tall, the touch target of v0.7.0, with the smaller names of the prototype, and the rows
+   touch, so the rails lie closer, near where the prototype draws them. */
 #mix:not(.desk *) { --hit-height: 44px; }
-#mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); }
+#mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); row-gap: 0; }
 #mix:not(.desk *) label { gap: 7px; font-size: 15px; }
 #mix:not(.desk *) label svg { width: 21px; height: 21px; }
-/* On the phone, the volumes sit in the wooden cabinet of the receiver of v0.7.0: its orange wood, around its brushed
-   cream plate with a screw at each corner and the brand printed over a rule at its top, in
-   the pixel frame of a box with its hard shadow, which lets every touch through. On the plate the texts are ink, and
-   the focus ring is the burnt amber that reads on a light face. */
-#mix > .brand { display: none; }
-#mix:not(.desk *) {
-  position: relative; isolation: isolate; padding: 27px 20px 17px; border-radius: 4px;
-  background: var(--vertical-grain, none), #9A4E25;
-}
-#mix:not(.desk *)::before {
-  --plate-screw: radial-gradient(circle at 3.5px 3.5px, #4A4138 0 1.2px, #B9B0A0 1.3px 2.8px, #594F44 2.9px 3.5px, transparent 3.6px);
-  content: ""; position: absolute; inset: 5px 12px 8px; z-index: -1;
-  background:
-    var(--plate-screw) left 4px top 4px / 7px 7px no-repeat, var(--plate-screw) right 4px top 4px / 7px 7px no-repeat,
-    var(--plate-screw) left 4px bottom 3px / 7px 7px no-repeat, var(--plate-screw) right 4px bottom 3px / 7px 7px no-repeat,
-    linear-gradient(180deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 15px, color-mix(in srgb, var(--ink) 50%, transparent) 15px 17px,
-      rgba(255, 255, 255, .6) 17px 19px, transparent 19px),
-    var(--brushed), #D6CFC2;
-  box-shadow: 0 0 0 2px var(--outline), inset 2px 0 0 rgba(255, 255, 255, .6),
-    inset -2px 0 0 color-mix(in srgb, var(--ink) 18%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--ink) 18%, transparent);
-}
-#mix:not(.desk *)::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  border-image: var(--mold-case);
-}
-#mix:not(.desk *) > .brand {
-  position: absolute; top: 6px; left: 28px; right: 28px; height: 14px; display: flex; align-items: center; gap: 8px;
-  font-size: .625rem; line-height: 1; white-space: nowrap; color: var(--ink-2);
-}
-#mix:not(.desk *) > .brand b { font-weight: 850; letter-spacing: .18em; color: var(--ink); }
-#mix:not(.desk *) > .brand span { font-weight: 600; letter-spacing: .12em; font-size: .92em; }
-#mix:not(.desk *) > .brand::after {
-  content: ""; flex: 1; height: 1px; margin-left: 4px;
-  background: color-mix(in srgb, var(--ink) 28%, transparent); box-shadow: 0 1px 0 rgba(255, 255, 255, .5);
-}
-#mix:not(.desk *) label { color: var(--ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .7); }
-#mix:not(.desk *) .slider:has(:focus-visible) .droplet { outline-color: #8F4A0C; }
-#mix:not(.desk *) > .feet { z-index: 1; }
-
-/* On the phone, the two brass feet of v0.7.0 under the receiver, each with its hard shadow under it alone, where
-   v0.7.0 put them under the box of its receiver. */
-#mix > .feet { display: none; }
-#mix:not(.desk *) > .feet {
-  display: block; position: absolute; left: 18px; right: 18px; bottom: -12px; height: 9px;
-  background:
-    linear-gradient(90deg, #17100D 0 6px, #CCA05A 6px 15px, #17100D 15px 22px, transparent 22px calc(100% - 22px),
-      #17100D calc(100% - 22px) calc(100% - 15px), #CCA05A calc(100% - 15px) calc(100% - 6px), #17100D calc(100% - 6px))
-      0 0 / 100% 7px no-repeat,
-    linear-gradient(90deg, rgba(0, 0, 0, .45) 0 22px, transparent 22px calc(100% - 22px), rgba(0, 0, 0, .45) calc(100% - 22px))
-      0 100% / 100% 2px no-repeat;
-}
