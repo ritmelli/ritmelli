@@ -5,7 +5,7 @@
    show, with no name under them but Saved, and Remove draws the × of the phone in place of its trash can. Save keeps
    the size of the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged
    entry is opaque, so the rows it passes do not show through it. */
-#queue { gap: 14px; min-width: 0; color: var(--text); }
+#queue { gap: 14px; color: var(--text); }
 #queue header { display: flex; align-items: center; gap: 8px; padding-inline: 11px; }
 #queue h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
 #queue .count { font-size: 15px; white-space: nowrap; color: color-mix(in srgb, var(--text) 80%, transparent); }

@@ -1,19 +1,13 @@
-import { notice } from "../../notice.js";
+import { told } from "../../notice.js";
 import { playKey, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { Tools } from "../../main.js" */
-/** @import { Reply } from "../../send.js" */
 /** @typedef {{title: string, run: () => void}} Start */
 
 const ACTIONS = {
   idle: "deck.play", loading: "deck.pause", playing: "deck.pause", paused: "deck.resume", ended: "deck.play_again",
 };
-
-/** @param {Reply} reply */
-function told(reply) {
-  if (!reply.ok) notice(reply.error);
-}
 
 /**
  * The transport buttons in `root`: previous, play or pause and next, and shuffle and repeat when `root` has them. Each
@@ -32,10 +26,9 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   const button = (name) => /** @type {HTMLButtonElement | null} */ (root.querySelector(`.${name}`));
   const [toggler, previous, next] = /** @type {HTMLButtonElement[]} */ (["toggle", "previous", "next"].map(button));
   const [shuffle, repeat] = ["shuffle", "repeat"].map(button);
-  const sent = (/** @type {Promise<Reply>} */ reply) => reply.then(told);
   const turned = [
-    shuffle && turnKey(shuffle, "shuffle", { send, mirror }, sent),
-    repeat && turnKey(repeat, "repeat", { send, mirror }, sent),
+    shuffle && turnKey(shuffle, "shuffle", { send, mirror }, told),
+    repeat && turnKey(repeat, "repeat", { send, mirror }, told),
   ];
   const begun = () => {
     const { playback, queue } = mirror.state;
@@ -46,7 +39,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     if (toggler.disabled) return;
     const begin = begun();
     if (begin) begin.run();
-    else send(playKey(mirror.state.playback), {}).then(told);
+    else told(send(playKey(mirror.state.playback), {}));
   }
 
   function draw() {
@@ -68,8 +61,8 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   for (const [name, each] of Object.entries({ previous, next, shuffle, repeat })) {
     if (each) each.title = t(`deck.${name}`);
   }
-  previous.addEventListener("click", () => send("previous", {}).then(told));
-  next.addEventListener("click", () => send("skip", {}).then(told));
+  previous.addEventListener("click", () => told(send("previous", {})));
+  next.addEventListener("click", () => told(send("skip", {})));
   toggler.addEventListener("click", toggle);
   pressUnderFinger(/** @type {HTMLElement} */ (root.querySelector(".buttons")), "button");
   return { draw, toggle };
