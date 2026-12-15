@@ -1,7 +1,8 @@
 import { notice } from "../../notice.js";
 import { deckSecond, untilCross } from "../deck/air.js";
+import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
-import { STEP_S, ask, onWave, waveOf } from "./waves.js";
+import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -18,6 +19,8 @@ import { STEP_S, ask, onWave, waveOf } from "./waves.js";
 const DRAG_PX = 3;
 const COLUMN_PX = 3;
 const BAR_PX = 2.6;
+const PHONE_COLUMN_PX = 1.5;
+const PHONE_BAR_PX = 1.3;
 const ROOM_PX = 6;
 const PIN_W_PX = 3;
 const PIN_H_PX = 3.5;
@@ -176,12 +179,17 @@ function gains(plan, u) {
 
 /**
  * The visor, as the approved prototype of the glass desk draws it in the hero: the waveforms alone, with the kind of
- * the transition it shows in its title.
+ * the transition it shows in its title. On the phone, as in the approved prototype, it draws narrower columns, of
+ * PHONE_COLUMN_PX, so a narrow screen still shows the beats around the needle; it asks for waveforms only while a
+ * transition is armed or its tracks overlap, and moves the track on air only when a drag passed DRAG_PX, never on a
+ * tap that stays put.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
   const { send, mirror, t } = tools;
+  const phone = mirror.role === "phone";
+  const [columnPx, barPx] = phone ? [PHONE_COLUMN_PX, PHONE_BAR_PX] : [COLUMN_PX, BAR_PX];
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
@@ -276,14 +284,14 @@ export function mount(root, tools) {
   }
 
   /**
-   * The waveform on the canvas, in px of the page: one column of COLUMN_PX for each STEP_S, the track going out above
+   * The waveform on the canvas, in px of the page: one column of columnPx for each STEP_S, the track going out above
    * the axis and the one coming in under it during the transition, and one track mirrored on both sides around it.
    * @param {number} width
    * @param {number} height
    */
   function draw(width, height) {
     const { plan, now, out, into } = view;
-    const columns = Math.floor(width / COLUMN_PX);
+    const columns = Math.floor(width / columnPx);
     const at = Math.floor(now / STEP_S);
     const axis = Math.round(height / 2);
     if (!reducedMotion.matches) page = at - Math.floor(columns / 2);
@@ -325,7 +333,7 @@ export function mount(root, tools) {
       const [low, mid, high] = [0, 1, 2].map((band) => Math.round(shape.height[shape.bytes[3 * i + band]] * tall));
       [Math.max(low, mid, high), mid, high].forEach((size, band) => {
         brush.fillStyle = colors[band];
-        brush.fillRect(x, direction < 0 ? axis - size : axis + 1, BAR_PX, size);
+        brush.fillRect(x, direction < 0 ? axis - size : axis + 1, barPx, size);
       });
     };
 
@@ -344,7 +352,7 @@ export function mount(root, tools) {
         if (second > grid.end || column >= columns) return;
         const halves = halvesAt(u);
         if (column < 0 || !halves) continue;
-        const [x, played] = [column * COLUMN_PX + 1, u < now ? 1 : 0];
+        const [x, played] = [column * columnPx + 1, u < now ? 1 : 0];
         const [from, to] = { both: [0, height], top: [0, axis], bottom: [axis, height] }[halves];
         brush.fillStyle = `rgba(${color.join(", ")}, ${LINE_ALPHA[played]})`;
         brush.fillRect(x, from, 1, to - from);
@@ -357,12 +365,12 @@ export function mount(root, tools) {
     const fill = brush.createLinearGradient(0, axis, 0, height);
     OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
     brush.fillStyle = fill;
-    brush.fillRect(-page * COLUMN_PX, axis, (Math.max(0, ends) / STEP_S) * COLUMN_PX, height - axis);
+    brush.fillRect(-page * columnPx, axis, (Math.max(0, ends) / STEP_S) * columnPx, height - axis);
     for (let column = 0; column < columns; column++) {
       const [up, down] = sides((page + column) * STEP_S);
       const played = page + column < at;
-      half(up, column * COLUMN_PX, played, -1);
-      half(down, column * COLUMN_PX, played, 1);
+      half(up, column * columnPx, played, -1);
+      half(down, column * columnPx, played, 1);
     }
     const slice = mirror.state.transition;
     if (plan?.beat) {
@@ -373,7 +381,7 @@ export function mount(root, tools) {
     } else if (slice?.done?.beat) beats(slice.done.grid_in, (second) => second, () => "both", bands.deck[2]);
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
-    const needle = (at - page) * COLUMN_PX + BAR_PX / 2;
+    const needle = (at - page) * columnPx + barPx / 2;
     brush.save();
     Object.assign(brush, { shadowColor: GLOW, shadowBlur: GLOW_PX, fillStyle: NEEDLE });
     brush.fillRect(needle - NEEDLE_PX / 2, 0, NEEDLE_PX, height);
@@ -386,7 +394,7 @@ export function mount(root, tools) {
     const seconds = shown();
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
-    view = scene(seconds, Math.floor(width / COLUMN_PX) * STEP_S);
+    view = scene(seconds, Math.floor(width / columnPx) * STEP_S);
     const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
@@ -408,7 +416,7 @@ export function mount(root, tools) {
       read = mirror.meter;
       followMeter();
     }
-    if (!root.checkVisibility({ visibilityProperty: true })) return;
+    if (!seen(root)) return;
     render();
     if (running) drawing = requestAnimationFrame(tick);
   }
@@ -468,11 +476,12 @@ export function mount(root, tools) {
     if (overlap && !overlapping) [gone, goneTrack] = [wave, deckTrack];
     overlapping = overlap;
     [onDeck, queued] = [ref, (coming && mirror.state.queue?.items[0]?.ref) || ""];
-    goneRef = (overlap && !gone && mirror.state.queue?.history?.at(-1)?.ref) || "";
     if (overlap) goneTrack ??= mirror.state.queue?.history?.at(-1) ?? null;
+    goneRef = (overlap && !gone && goneTrack?.ref) || "";
     deckTrack = deck?.track ?? null;
     recolor();
-    ask(tools, queued, goneRef);
+    if (phone && !overlap && mirror.state.transition?.stage !== "armed") hush();
+    else ask(tools, queued, goneRef);
     pick();
     wake();
   }
@@ -498,9 +507,9 @@ export function mount(root, tools) {
     const { to } = drag;
     drag = null;
     root.classList.remove("dragging");
-    const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / COLUMN_PX);
-    if (event.type === "pointerup") jump(to ?? within(view.secondOf((page + column) * STEP_S)));
-    else wake();
+    const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / columnPx);
+    if (event.type !== "pointerup" || (phone && to === null)) wake();
+    else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
   }
 
   root.addEventListener("pointerdown", (event) => {
@@ -514,7 +523,7 @@ export function mount(root, tools) {
     if (drag?.id !== event.pointerId) return;
     const moved = event.clientX - drag.x;
     if (drag.to === null && Math.abs(moved) <= DRAG_PX) return;
-    drag.to = within(drag.from - (moved / COLUMN_PX) * STEP_S);
+    drag.to = within(drag.from - (moved / columnPx) * STEP_S);
     render();
   });
   root.addEventListener("pointerup", drop);
