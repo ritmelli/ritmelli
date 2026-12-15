@@ -3,5 +3,5 @@
     {"file": "ui/src/layouts/desk-columns.css", "rule": "clean-merge-keeps-both-copies-of-a-line", "time": "2026-12-14T23:21:42+00:00", "tool": "python tools/lint/run.py"},
     {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-14T23:22:57+00:00", "tool": "python tools/ui.py"}
   ],
-  "fingerprint": "75f631ce113d97a1f2f7a0b75761ab15b5c9635f62440d7334501ab1a4e86085"
+  "fingerprint": "ed5a1823c09b84c88c5854532d8f47cc083638a024ff08c80f34e9176eb6f80d"
 }
