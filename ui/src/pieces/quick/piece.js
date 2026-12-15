@@ -1,6 +1,7 @@
 import { told } from "../../notice.js";
 import { clock } from "../deck/air.js";
 import { icon } from "../icons.js";
+import { covered } from "../overlay.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
 
@@ -42,7 +43,7 @@ function playsFor(record) {
  * The time a quick sound shows: the seconds it plays, as m:ss, when its length is known, else nothing.
  * @param {LibraryRecord} record
  */
-export function timeOf(record) {
+function timeOf(record) {
   return record.duration ? clock(playsFor(record)) : "";
 }
 
@@ -50,7 +51,7 @@ export function timeOf(record) {
  * What a quick sound shows under the mouse on the desk: its whole title, and its time when it shows one.
  * @param {LibraryRecord} record
  */
-export function tip(record) {
+function tip(record) {
   const time = timeOf(record);
   return time ? `${record.title} (${time})` : record.title;
 }
@@ -59,11 +60,13 @@ export function tip(record) {
  * The quick sounds, as the approved prototype of the glass desk draws them: the first SOUNDS records of the shelf that
  * are quick sounds, in the order they were added to the shelf. Each is a pill of glass with the sheen that holds its
  * number, its icon, or the music note while it has none, its name and the time it plays, which piece.css shows where
- * the prototype does, and plays it over the music on a click. While it plays it lights, and a bar under it fills over
- * that time from when it came at the end of the sounds on top of the playback, past what they held before, and ends
- * when it leaves them. Its ⋯ asks for the menu of its record with ritmelli:record-menu. Add sound, with no sound or
- * while there are fewer than SOUNDS, opens the search. When a key that has the focus hides, the focus goes to the play
- * of its sound, or else to the last control the piece still shows.
+ * the prototype does, and plays it over the music on a click, or on the digit key of its number anywhere on the page,
+ * once per press and with no Ctrl, Alt or Windows key held, unless something covers the page or the key went to a
+ * text field. While it plays it lights, and a bar under it fills over that time from when it came at the end of the
+ * sounds on top of the playback, past what they held before, and ends when it leaves them. Its ⋯ asks for the menu of
+ * its record with ritmelli:record-menu. Add sound, with no sound or while there are fewer than SOUNDS, opens the
+ * search. When a control that has the focus hides, the focus goes to the play of its sound, or else to the last
+ * control the piece still shows.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -81,7 +84,7 @@ export function mount(root, { send, mirror, t }) {
   );
   const slots = Array.from({ length: SOUNDS }, (_, at) => {
     const slot = Object.assign(document.createElement("div"), { className: "sound glass-pill sheen", hidden: true });
-    slot.innerHTML = `<button type="button" class="play"><kbd>${at + 1}</kbd><span class="drawing"></span><span class="name"></span>
+    slot.innerHTML = `<button type="button" class="play" aria-keyshortcuts="${at + 1}"><kbd>${at + 1}</kbd><span class="drawing"></span><span class="name"></span>
 <span class="time"></span></button><button type="button" class="more" aria-expanded="false">${icon("more")}</button>
 <span class="bar"><span></span></span>`;
     refract(slot, "pill");
@@ -164,6 +167,14 @@ export function mount(root, { send, mirror, t }) {
   });
   root.addEventListener("focusout", (event) => {
     if (!event.relatedTarget && event.target instanceof Element && !event.target.checkVisibility()) keep(event.target);
+  });
+  document.addEventListener("keydown", (event) => {
+    const slot = slots[Number(event.key) - 1];
+    const id = slot?.hidden ? undefined : slot?.dataset.id;
+    const held = event.ctrlKey || event.metaKey || event.altKey;
+    if (!id || event.repeat || held || covered(event.target)) return;
+    event.preventDefault();
+    told(send("play", { id, on_top: true }));
   });
   mirror.subscribe(draw);
   draw();
