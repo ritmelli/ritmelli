@@ -12,7 +12,6 @@ const MINUS = "−";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
 const DEFAULT_VOICE = { mic_volume: 1 };
 const MARKUP = `
-<span class="brand" aria-hidden="true"><b>RITMELLI</b><span data-text="mix.plate"></span></span>
 <div class="sliders">
 <div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span></label>
 <span class="slider"><span class="droplet"></span><input id="mix-volume" type="range" min="0" max="100"></span></div>
@@ -20,8 +19,7 @@ const MARKUP = `
 <span class="slider"><span class="droplet"></span><input id="mix-monitor-volume" type="range" min="0" max="100"></span></div>
 <div class="mic-volume"><label for="mix-mic-volume">${icon("mic")}<span data-text="mix.mic_volume"></span></label>
 <span class="slider"><span class="droplet"></span><input id="mix-mic-volume" type="range" min="0" max="100"></span></div>
-</div>
-<span class="feet" aria-hidden="true"></span>`;
+</div>`;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",

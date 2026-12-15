@@ -21,7 +21,7 @@ import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "quick", "shelf"],
+  player: ["player", "next_line", "mix", "quick"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
   search: [],
 };
 const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
