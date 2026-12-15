@@ -15,7 +15,7 @@ TWO = Record("r2", "Two", 10.0, None, None, None, "2000-01-01T00:00:00")
 THREE = Record("r3", "Three", 300.0, None, None, None, "2000-01-01T00:00:00")
 LIBRARY = LibraryState(shelf=(ONE, TWO, THREE))
 DECK = PlaybackState(
-    Track("shelf:r1", "One"), "playing", on_top=(QuickSound("shelf:r2", "Two"),)
+    Track("shelf:r1", "One"), "playing", on_top=(QuickSound("shelf:r2", "Two", 0),)
 )
 FIRST = Entry("q1", "shelf:r3", "Three")
 SECOND = Entry("q2", "shelf:r1", "One")

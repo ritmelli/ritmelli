@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { icon } from "../icons.js";
-import { covered, onEscape } from "../overlay.js";
+import { onEscape, pageKeyActs } from "../overlay.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
 
@@ -65,6 +65,8 @@ function mostUsed(listed, used, on) {
 }
 
 /**
+ * On the phone the voice changer comes right under the heading, where the approved prototype draws it, so Tab and a
+ * screen reader meet it there too.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -74,7 +76,7 @@ export function mount(root, { send, mirror, t }) {
   const groups = made("div", "groups", "");
   const about = made("p", "about", "");
   const changer = made("div", "changer", "");
-  root.append(head, groups, about, changer);
+  root.append(head, ...(mirror.role === "phone" ? [changer, groups, about] : [groups, about, changer]));
   const voiceStep = Object.assign(document.createElement("p"), { id: "voice-step", className: "sr" });
   voiceStep.setAttribute("aria-live", "polite");
   document.body.append(voiceStep);
@@ -391,8 +393,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   document.addEventListener("keydown", (event) => {
-    const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.key !== "0" || event.repeat || held || covered(event.target)) return;
+    if (event.key !== "0" || !pageKeyActs(event)) return;
     event.preventDefault();
     pick(NONE);
   });

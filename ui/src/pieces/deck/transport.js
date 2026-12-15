@@ -20,9 +20,9 @@ function told(reply) {
  * sends its command and shows a refusal in the notice, and each one in `.buttons` goes down under a finger. `draw`
  * writes from the state what play or pause does, which buttons are off and which are pressed, and when it turns off the
  * button that has the focus, as Next when the queue empties, it gives the focus to play or pause, or to repeat where
- * `root` has it while play is off too. `toggle` sends what play or pause sends, by `playKey`. With nothing on the deck
- * nor in the history and no quick sound, play takes the title and the run that `start` gives, and is off while it
- * gives nothing.
+ * `root` has it while play is off too. `toggle` sends what play or pause sends, by `playKey`, and nothing while play or
+ * pause is off, as a click on it does. With nothing on the deck nor in the history and no quick sound, play takes the
+ * title and the run that `start` gives, and is off while it gives nothing.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => Start | null} [start]
@@ -38,6 +38,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   };
 
   function toggle() {
+    if (toggler.disabled) return;
     const begin = begun();
     if (begin) begin.run();
     else send(playKey(mirror.state.playback), {}).then(told);

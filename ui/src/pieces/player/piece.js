@@ -2,14 +2,14 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, crossedNow, outgoingTrack } from "../deck/air.js";
+import { clock, crossedNow, outgoingTrack, paceText } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { seen } from "../seen.js";
 import { resumable } from "../shelf/resume.js";
-import { bpmText, speedText, tempoText } from "../tempo.js";
+import { tempoText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
 
 /** @import { PlaybackTrack } from "../../contract.js" */
@@ -65,7 +65,7 @@ export function mount(root, tools) {
     ".sub > span", ".error", ".loading", ".bpm", ".elapsed", ".left", ".continue span", ".status"].map(part);
   const onward = /** @type {HTMLButtonElement} */ (part(".continue"));
   const bar = /** @type {HTMLInputElement} */ (part(".bar"));
-  const seeking = seekBar(bar, elapsed, tools, () => 1);
+  const seeking = seekBar(bar, elapsed, tools);
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   const going = outgoingTrack(mirror);
@@ -129,8 +129,8 @@ export function mount(root, tools) {
     const done = crossedNow(mirror) !== null ? transition?.done : null;
     root.toggleAttribute("data-crossing", Boolean(done));
     if (done) {
-      const [matched, speed] = [done.grid_out?.bpm, speedText(done.speed - 1)];
-      const pace = matched ? ` · ${t("player.bpm", { bpm: bpmText(matched) })}${speed && ` (${speed})`}` : "";
+      const paceWords = paceText(done, t, "player.bpm");
+      const pace = paceWords && ` · ${paceWords}`;
       status.replaceChildren(...bolded(t(done.beat ? "player.crossing_sync" : "player.crossing_fade")), pace);
       show("a", out);
       show("b", track);

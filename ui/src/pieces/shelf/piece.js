@@ -1,13 +1,11 @@
 import { notice, noticeDone } from "../../notice.js";
-import { paint } from "../../pixel/engine.js";
-import { woodenBox } from "../../pixel/sheets/quick.js";
 import { said } from "../../texts.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { covered, openMenu, openModal } from "../overlay.js";
+import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
-import { quick, short, timeOf, tip } from "../quick/piece.js";
+import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
@@ -16,7 +14,6 @@ import { dragToDock } from "./drag.js";
 /** @import { Tools } from "../../main.js" */
 
 const RESUME_PAST_SECONDS = 5;
-const KEYS = 9;
 const HOP_PX = 6;
 const HOP_MS = 300;
 const HOLD_MS = 450;
@@ -89,7 +86,6 @@ export function mount(root, { send, mirror, t }) {
     return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
   });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
-<section class="quick"><h2>${t("shelf.quick")}</h2><p class="count"></p><div class="sounds"></div></section>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
 <div class="order" role="group" aria-label="${t("shelf.order")}">${ORDERS.map((name) =>
   `<button type="button" value="${name}" aria-pressed="${name === "all"}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
@@ -110,11 +106,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [unreadFiles, quickSounds, sounds, records, empty, menu, heading, head, orders] =
-    ["files", "quick", "sounds", "records", "empty", "menu", "heading", "head", "order"].map(part);
+  const [unreadFiles, recordCount, records, empty, menu, heading, head, orders] =
+    ["files", "count", "records", "empty", "menu", "heading", "head", "order"].map(part);
   const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
   refract(unread, "floating");
-  const [soundCount, recordCount] = root.querySelectorAll(".count");
   const titleRow = /** @type {HTMLElement} */ (recordCount.parentElement);
   const [toResume, toPlayNow, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
   const [resumeText, quickText] = [toResume, toQuick].map((button) => /** @type {HTMLElement} */ (button.lastElementChild));
@@ -229,11 +224,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     };
   }
 
-  /**
-   * @param {LibraryRecord} each
-   * @param {number} index
-   */
-  function record(each, index) {
+  /** @param {LibraryRecord} each */
+  function record(each) {
     const li = made("li", "record");
     li.dataset.id = each.id;
     const play = made("button", "play");
@@ -252,11 +244,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     dot.innerHTML = icon("play");
     play.append(shelfCover(each), dot);
     const tag = made("span", "tag");
-    if (index < KEYS) {
-      const key = made("kbd", "key", String(index + 1));
-      key.title = t("shelf.key_hint", { n: index + 1 });
-      tag.append(key);
-    }
     const { song, artist } = splitTitle(each, t("shelf.untitled"));
     tag.append(made("span", "title", song), made("span", "artist", artist));
     play.append(tag);
@@ -271,17 +258,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     });
     li.append(play, more);
     return li;
-  }
-
-  /** @param {LibraryRecord} each */
-  function sound(each) {
-    const button = Object.assign(made("button", "sound"), { value: each.id });
-    button.setAttribute("aria-label", t("shelf.play_over", { title: each.title }));
-    button.addEventListener("click", () => ask("play", { id: each.id, on_top: true }));
-    const time = timeOf(each);
-    if (root.closest(".desk")) button.title = tip(each);
-    button.append(made("span", "lamp"), made("span", "title", each.title), made("span", "time", time));
-    return button;
   }
 
   /**
@@ -340,7 +316,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   function draw() {
     shelf = ordered(mirror.state.library?.shelf ?? []);
     const files = mirror.state.library?.unread ?? [];
-    const fields = shelf.map((each) => [each.id, each.title, each.duration, each.quick, each.last_position, each.thumb]);
+    const fields = shelf.map((each) => [each.id, each.title, each.duration, each.last_position, each.thumb]);
     const shown = JSON.stringify([fields, files]);
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
@@ -372,8 +348,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       records.replaceChildren(...shelf.map(record), ...downloadItems);
       if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
       syncDrag();
-      sounds.replaceChildren(...shelf.filter(quick).map(sound));
-      soundCount.textContent = counted(t, sounds.childElementCount, "shelf.sound_count_one", "shelf.sound_count");
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
       unreadFiles.replaceChildren(...files.map(warning));
       unread.hidden = !files.length;
@@ -392,18 +366,11 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const record = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
       (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });
     }
-    quickSounds.hidden = !sounds.childElementCount;
     empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
     titleRow.hidden = !empty.hidden;
-    const deck = mirror.state.playback;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));
     }
-    const onTop = new Set(deck?.on_top.map((each) => each.ref));
-    for (const button of sounds.querySelectorAll("button")) {
-      button.toggleAttribute("data-playing", onTop.has(`shelf:${button.value}`));
-    }
-    if (root.closest(".desk")) paint(quickSounds, woodenBox(quickSounds));
   }
 
   cancel.addEventListener("click", () => renaming.close());
@@ -454,16 +421,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const open = menu.matches(":popover-open");
     opener.setAttribute("aria-expanded", String(open));
     if (!open) opener = null;
-  });
-  sounds.addEventListener("scroll", () => {
-    if (quickSounds.querySelector(":scope > canvas")) paint(quickSounds, woodenBox(quickSounds));
-  });
-  document.addEventListener("keydown", (event) => {
-    const each = /^[1-9]$/.test(event.key) ? shelf[Number(event.key) - 1] : undefined;
-    const held = event.ctrlKey || event.altKey || event.metaKey;
-    if (!each || held || covered(event.target)) return;
-    event.preventDefault();
-    ask("play", { id: each.id });
   });
   /**
    * Opens the menu of a record, at the point of a right click or a long press, or under the control that asks for it:

@@ -39,12 +39,12 @@ const QUEUE = `<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true">
 <path d="M4 6.5h12M4 11.5h12M4 16.5h7M17.5 13.5v7M14 17h7"/></svg>`;
 const PLACE = `<button class="pill" type="button">${icon("search")}<span class="wide"></span><span class="short"></span>
 <kbd>Ctrl+K</kbd><span class="badge" hidden>${icon("wifi-off")}<span></span></span></button><div class="overlay">
-<form role="search"><button class="back" type="button" hidden>
-<svg viewBox="0 0 24 24" ${STROKE} aria-hidden="true"><path d="M19.5 12h-15M11 5.5L4.5 12l6.5 6.5"/></svg></button>
+<form role="search">
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
 ${icon("search")}</button><button class="clear" type="button">
-<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-<button class="esc" type="button">Esc</button></form><div class="found" hidden><h2></h2>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<button class="esc" type="button">Esc</button></form><button class="cancel" type="button" hidden></button>
+<div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
 <div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
 <div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
@@ -98,7 +98,7 @@ export function mount(root, { send, mirror, t }) {
   const pick = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   const input = /** @type {HTMLInputElement} */ (pick("input"));
   const [found, heading, status, error, list, tail] = [".found", "h2", ".status", ".error", "ul", ".more"].map(pick);
-  const [roll, back, pill, overlay, form] = [".roll", ".back", ".pill", ".overlay", "form"].map(pick);
+  const [roll, pill, overlay, form, cancel] = [".roll", ".pill", ".overlay", "form", ".cancel"].map(pick);
   const [youtube, shelf, shelfList] = [".roll > .group", ".shelf", ".shelf ul"].map(pick);
   const [wide, kbd, badge] = [".pill .wide", ".pill kbd", ".pill .badge"].map(pick);
   const lit = Boolean(root.closest(".desk"));
@@ -254,9 +254,18 @@ export function mount(root, { send, mirror, t }) {
     }
   }
 
+  /**
+   * Cancel shows on the phone: in the pane of the magnifier, and on the Shelf while the field holds text, as the
+   * approved prototype shows it there, or while results are open, which stay when the field is emptied, by the × or by
+   * hand.
+   */
+  function showCancel() {
+    cancel.hidden = pane !== "search" && (pane !== "shelf" || (!looked && !input.value));
+  }
+
   function draw() {
     found.hidden = !looked;
-    back.hidden = !looked || pane !== "shelf";
+    showCancel();
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
@@ -406,9 +415,11 @@ export function mount(root, { send, mirror, t }) {
       ? "search.youtube_down.prompt"
       : pane === "search"
         ? "search.prompt_song"
-        : short.matches
-          ? "search.prompt_short"
-          : "search.prompt";
+        : pane === "shelf"
+          ? "search.prompt_shelf"
+          : short.matches
+            ? "search.prompt_short"
+            : "search.prompt";
     input.placeholder = t(key);
   };
 
@@ -434,7 +445,7 @@ export function mount(root, { send, mirror, t }) {
   youtube.textContent = t("search.group.youtube");
   pick(".shelf .group").textContent = t("search.group.shelf");
   pill.setAttribute("aria-keyshortcuts", "Control+K");
-  back.title = t("search.back_to_shelf");
+  cancel.textContent = t("search.cancel");
   const magnifier = pick(".magnifier");
   magnifier.setAttribute("aria-label", t("search.submit"));
   const esc = pick(".esc");
@@ -456,11 +467,13 @@ export function mount(root, { send, mirror, t }) {
   clear.addEventListener("click", () => {
     clearTimeout(timer);
     input.value = "";
+    showCancel();
     input.focus();
   });
   pressUnderFinger(root, ".magnifier, .clear");
   input.addEventListener("input", () => {
     clearTimeout(timer);
+    showCancel();
     const text = input.value.trim();
     if (PASTED.test(text)) look(text);
     else if (text.length >= FEWEST) {
@@ -509,8 +522,8 @@ export function mount(root, { send, mirror, t }) {
   });
   /**
    * The phone moves the search between the Shelf pane and the pane of the magnifier. Its field takes the text of the
-   * pane, and the arrow back to the shelf shows only on the Shelf. Leaving the pane of the magnifier empties the
-   * search, as its Cancel does, and coming back to the Shelf with results puts back their entry of history.
+   * pane, and Cancel shows as the pane asks. Leaving the pane of the magnifier empties the search, as its Cancel does,
+   * and coming back to the Shelf with results puts back their entry of history.
    */
   document.addEventListener("ritmelli:pane", (event) => {
     if (pane === "search") close();
@@ -519,7 +532,7 @@ export function mount(root, { send, mirror, t }) {
     draw();
     if (looked && holdsEntry()) pushBack("search", close);
   });
-  back.addEventListener("click", close);
+  cancel.addEventListener("click", close);
   mirror.subscribe(() => {
     const turned = down() !== youtubeDown;
     if (turned) showDown();

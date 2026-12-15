@@ -4,7 +4,8 @@
  * The video is the resolved video of the track, or its ref without "youtube:": an id, or a pasted link. A link the
  * download brought to the shelf is found by the record_id of its download.
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
- * on the ✓ sends delete, with Undo in the notice. A click while it downloads says that it is already downloading.
+ * on the ✓ sends delete, with Undo in the notice, but in the queue, whose ✓ takes no press. A click while it downloads
+ * says that it is already downloading.
  * The deck, the hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the deck and the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.

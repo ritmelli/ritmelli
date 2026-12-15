@@ -26,14 +26,6 @@ pt = "Mais tocadas"
 en = "Recent"
 pt = "Recentes"
 
-["shelf.sound_count_one"]
-en = "{n} sound"
-pt = "{n} som"
-
-["shelf.sound_count"]
-en = "{n} sounds"
-pt = "{n} sons"
-
 ["shelf.empty"]
 en = "Choose your first song"
 pt = "Escolha sua primeira música"
@@ -45,10 +37,6 @@ pt = "Use a barra acima para buscar no YouTube ou colar um link."
 ["shelf.play_from_start"]
 en = "Play from the start: {title}"
 pt = "Tocar do início: {title}"
-
-["shelf.key_hint"]
-en = "Press {n} to play this record"
-pt = "A tecla {n} toca este disco"
 
 ["shelf.more"]
 en = "More options: {title}"
@@ -89,14 +77,6 @@ pt = "Abrir no YouTube"
 ["shelf.delete"]
 en = "Delete"
 pt = "Excluir"
-
-["shelf.quick"]
-en = "Quick sounds"
-pt = "Sons rápidos"
-
-["shelf.play_over"]
-en = "Play over the music: {title}"
-pt = "Tocar por cima da música: {title}"
 
 ["shelf.rename_title"]
 en = "Rename record"
