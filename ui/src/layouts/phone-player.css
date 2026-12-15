@@ -2,7 +2,7 @@
    its small square, then the pane scrolls. */
 #pane-player {
   display: flex; flex-direction: column; container: player / size;
-  --gap: clamp(0px, (100cqh - 650px) / 8, 6px);
+  --player-gap: clamp(0px, (100cqh - 650px) / 10, 5px);
 }
 #pane-player > #player { display: contents; }
 /* The player pane. The next line, the names of the volumes and the heading of the quick sounds start where the texts
@@ -19,17 +19,12 @@
    approved prototype when there is room. It takes nearly all the room until it is that tall, so the covers grow only
    after it and give up their height before it. */
 #player #visor { flex: 100 1 0; max-height: 84px; margin-top: 20px; }
-/* On a short phone the gaps give way before the cover. The volume rows already touch at 44 px. A quick sound
-   needs 46 px for its button to keep 44 px inside the rim. As the pane grows, restore the gaps and the usual cover. */
+/* Up to nine gaps share each extra ten pixels of height. The volume rows already touch at 44 px.
+   A quick sound needs 46 px to keep 44 px inside the rim. */
 @container player (height < 700px) {
-  #pane-player.pane > header { margin-block: var(--gap); }
+  #pane-player.pane > header { margin-block: min(4px, var(--player-gap)); }
   #pane-player .open-search { --size: 44px; }
-  #player .art { flex-basis: max(244px, 260px - 3 * var(--gap)); margin-block: 0 calc(10px + var(--gap)); }
-  #player .sub { margin-bottom: calc(6px + var(--gap)); }
-  #player .time, #player .buttons { margin-bottom: var(--gap); }
-  #player .buttons .toggle { width: 48px; height: 48px; padding: 0; }
-  #player .continue, #next_line button { min-height: 44px; }
-  #pane-player > #mix { padding-block: var(--gap); }
-  #pane-player #quick h2 { margin-bottom: var(--gap); }
-  #pane-player #quick .sound { height: 46px; }
+  #pane-player > #mix { padding-block: var(--player-gap); }
+  #pane-player > #quick { --sound-height: 46px; --heading-gap: var(--player-gap); }
+  #pane-player > #next_line { --hit-height: 44px; }
 }

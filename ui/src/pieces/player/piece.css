@@ -126,3 +126,15 @@
 #player:not([data-pausing]) .toggle svg + svg, #player[data-pausing] .toggle svg:first-child { display: none; }
 #player .buttons button:is(:active, .down):not(:disabled) { opacity: .6; }
 #player .buttons button:disabled { opacity: .35; }
+
+@container player (height < 700px) {
+  #player .buttons { margin-bottom: var(--player-gap); }
+  #player .buttons .toggle { width: 48px; height: 48px; padding: 0; }
+  #player .continue { min-height: 44px; }
+}
+/* At the smallest cover, keep the room above the transport for two lines of each name during a crossing. */
+@container player (500px <= height < 700px) {
+  #player .art { margin-block: 0 calc(10px + var(--player-gap)); }
+  #player .sub { margin-bottom: calc(6px + var(--player-gap)); }
+  #player .time { margin-bottom: var(--player-gap); }
+}
