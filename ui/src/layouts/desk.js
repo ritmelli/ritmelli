@@ -189,11 +189,13 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the
  * hero or the alert change size and as a font loads, since over the hero its box keeps the height of the room while
- * its text grows, as the hero shows or hides any of its parts, with no wait for a frame, and once the alert is placed.
+ * its text grows, and once the alert is placed, also as the hero shows or hides any of its parts, with no wait for a
+ * frame: the alert and the warning then move in the measure of the change of the hero, so the column does not clamp
+ * its scroll between them.
  * Its observer of a size is made before the one of the alert, and those run in the order they were made, so the alert
- * then measures the text of the hero without data-alert. The warning moving into or out of the column and its trial
- * out of the column, which can shorten the column under its scroll, move what the column shows, and the column has no
- * scroll anchoring of the browser. So each measure ends by noting how far into the column the place of the tabs and
+ * then measures the text of the hero without data-alert. The warning or the alert moving into or out of the column, the
+ * trial of the warning out of the column and the hero changing height, which can shorten the column under its scroll,
+ * move what the column shows, and the column has no scroll anchoring of the browser. So each measure ends by noting how far into the column the place of the tabs and
  * the hero sit, which no scroll changes, and the next one, with the column scrolled, finds from those and the scroll
  * the place of the tabs while the shelf showed above the dock, else the hero while its top showed, else the place of
  * the tabs, and puts it back where it showed, the place of the tabs lower by as far as the records moved down in the
@@ -300,15 +302,13 @@ export function mount(root, tools) {
   };
   const resized = new ResizeObserver(lay);
   for (const each of [unread, places.hero, alert]) resized.observe(each);
-  new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && lay())
-    .observe(places.hero, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const placed = new ResizeObserver(() => {
+  const place = () => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
     places.hero.toggleAttribute("data-room", over);
@@ -316,9 +316,12 @@ export function mount(root, tools) {
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     lay();
-  });
+  };
+  const placed = new ResizeObserver(place);
   placed.observe(alert);
   placed.observe(places.hero);
+  new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && place())
+    .observe(places.hero, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
     /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");
