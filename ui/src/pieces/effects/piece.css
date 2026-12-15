@@ -7,7 +7,11 @@
    its title while the other pieces of the panel step aside. The voice changer follows them under its heading, its two
    voices side by side: under All at rest; at the foot of the panel past a thin line, with Listen to my voice and its
    bar, while the list is open; on the phone under the effects, with both; in Mix & voice, above the effects, where Tab
-   meets it first, as one row between two lines with the switch and no bar. */
+   meets it first, as one row between two lines with the switch and no bar. The line of the measure under the voices
+   keeps its room while it says nothing, and in Mix & voice the description of the lit effect keeps two lines, so the
+   voice changer turning on or off moves no voice and no effect from under the pointer. While the list is open, the
+   list scrolls in the room the heading, the description and the voice changer leave it, so the whole voice changer,
+   its line with it, stays inside the panel. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); reading-flow: grid-order; }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
@@ -64,9 +68,10 @@
 }
 #effects .voices [aria-pressed="true"] { font-weight: 400; box-shadow: none; background: rgb(255 255 255 / 16%); color: var(--text); }
 #effects .tune {
-  display: flex; align-items: center; gap: 8px; margin: 6px 0 0 3px; font-size: 13px;
+  display: flex; align-items: center; gap: 8px; min-height: 1lh; margin: 6px 0 0 3px; font-size: 13px;
   color: color-mix(in srgb, var(--text) 84%, transparent);
 }
+#effects .tune[data-idle] { visibility: hidden; }
 #effects .tune[data-step="listening"]::after {
   content: ""; width: 48px; height: 4px; border-radius: 2px;
   background: linear-gradient(to right, var(--text) var(--heard), rgb(255 255 255 / 20%) 0);
@@ -102,9 +107,12 @@
   .desk #effects[data-slide="open"] .changer h2 { margin-bottom: 8px; font-size: 18.5px; }
   .desk #effects[data-slide="open"] .voices button { min-height: 36px; font-size: 14.5px; }
 }
-.desk > .side-panel:has(> #effects[data-slide="open"]) { align-content: stretch; }
+.desk > .side-panel:has(> #effects[data-slide="open"]) { grid-template-rows: minmax(0, 1fr); }
 .desk > .side-panel:has(> #effects[data-slide="open"]) > section:not(#effects) { display: none; }
-.desk > .side-panel > #effects[data-slide="open"] { grid-template-rows: auto auto auto 1fr; }
+.desk > .side-panel > #effects[data-slide="open"] { grid-template-rows: auto minmax(0, max-content) auto 1fr; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups { overflow-y: auto; margin: -4px; padding: 4px; scroll-padding-block: 4px; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups::-webkit-scrollbar { width: 4px; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 @media (prefers-reduced-motion: no-preference) {
   .desk #effects[data-slide="open"] > :is(.head, .groups, .about, .changer) { animation: effects-in 220ms ease; }
   .desk #effects[data-slide="closed"] > :is(.rest, .changer) { animation: effects-back 280ms var(--spring); }
@@ -120,7 +128,7 @@
   #effects .group > button > svg { width: 19px; height: 19px; }
   #effects .group .ms, #effects .group :has(> .short) > .name, #effects .about strong { display: none; }
   #effects .group .short { display: block; }
-  #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 0; font-size: 13.5px; }
+  #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 2lh; font-size: 13.5px; }
   #effects .about small { display: block; white-space: nowrap; font-size: 13px; }
   #effects .changer {
     order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-block: 9px;
