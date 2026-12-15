@@ -26,7 +26,7 @@ import { luminance, sampled } from "./tone.js";
 
 /** From this mean luma a cover is light, and takes the light ceiling. */
 const LIGHT_FROM = 0.6;
-/** The least opacity of the cover coming in while the tracks cross. */
+/** The least opacity of the cover coming in while the tracks cross, on the pc; on the phone it starts from nothing. */
 const LEAST_CROSSED = 0.25;
 const FLUID = `<svg width="0" height="0"><filter id="ambient-fluid" x="-15%" y="-15%" width="130%" height="130%"
 color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.0042 0.0052" numOctaves="2"
