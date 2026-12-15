@@ -84,6 +84,15 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
     raise SourceFailed("no longer requested")
 
 
+def _retrying(effect: Resolve, emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    return (
+        effect.lane == "deck.load"
+        and isinstance(owner, Keeper)
+        and owner.snapshot().state[QueueState].retrying == effect.ref
+    )
+
+
 @runs(Resolve, rail="sources")
 def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
@@ -92,7 +101,12 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
+        if (
+            effect.similar
+            and effect.attempt == 1
+            and name == "youtube"
+            and not _retrying(effect, emit)
+        ):
             _wanted(effect, emit)
             prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
             if effect.lane == "transition.next":
