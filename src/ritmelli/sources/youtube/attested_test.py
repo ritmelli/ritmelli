@@ -22,7 +22,7 @@ FAST = {"url": "https://media.example/fast", "id": VIDEO}
 USUAL = {"url": "https://media.example/usual", "id": VIDEO}
 PROGRAM = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 PAGE = '<script>ytcfg.set({"VISITOR_DATA":"attested-1","HL":"en"})</script>'
-PLAYED = b'{"url":"https://www.youtube.com/api/stats/atr?ns=yt&docid=dQw4w9WgXcQ"}'
+PLAYED = b'{"url":"https://www.youtube.com/api/stats/atr?ns=yt"}'
 SHOWN = "<html><body>Mozilla/5.0 (Windows) HeadlessChrome/158 Edg/158</body></html>"
 PROBE = "data:text/html,<script>document.write(navigator.userAgent)</script>"
 PLACE = attested.place
