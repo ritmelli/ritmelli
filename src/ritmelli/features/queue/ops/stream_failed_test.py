@@ -1,8 +1,11 @@
 from dataclasses import replace
 
+import pytest
+
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.ops.advance_test import Q1
 from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -16,7 +19,7 @@ RUNNING = Download(VIDEO, "download", "Dropped", "running", 0.5, None, None, Tru
 
 
 def test_a_new_stream_that_plays_nothing_moves_the_queue_on() -> None:
-    queue = QueueState(items=(Entry("q1", "mock:one", "One"),), retrying=VIDEO)
+    queue = QueueState(items=(Q1,), retrying=VIDEO)
     one = Track("mock:one", "One")
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 0.0), starting=True)
     left = QueueState(history=(DROPPED,), played=(VIDEO,))
@@ -52,11 +55,14 @@ def test_an_unplayable_similar_track_advances_to_the_next_one() -> None:
     assert moved.rejected is not None and moved.rejected.key == "queue.play_failed"
 
 
-def test_a_failed_similar_track_cannot_start_the_next_track_on_pause() -> None:
-    queue = QueueState(items=(Entry("q1", "mock:one", "One"),))
+@pytest.mark.parametrize("retrying", (None, VIDEO))
+def test_a_failed_recommendation_stays_quiet_on_pause(retrying: str | None) -> None:
+    queue = QueueState(items=(Q1,), retrying=retrying)
     paused = replace(LOADING, track=replace(DROPPED, similar=True), status="paused")
     failed = stream_failed(State().put(queue).put(paused), "403", None)
-    assert failed.state[QueueState] == queue
+    assert failed.state[QueueState].items == queue.items
+    assert failed.state[QueueState].retrying is None
+    assert failed.state[PlaybackState].status == "idle"
     assert failed.rejected is not None and failed.rejected.key == "queue.play_failed"
     assert not failed.effects and failed.reply_on is None
 

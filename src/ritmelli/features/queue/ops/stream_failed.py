@@ -16,7 +16,8 @@ def stream_failed(
     state: State, reason: str, waiting: Message | None, /
 ) -> Outcome[Result]:
     retrying = state[QueueState].retrying is not None
-    went = went_on(state) if retrying else None
+    paused = state[PlaybackState].status == "paused"
+    went = went_on(state) if retrying and not paused else None
     if went is not None:
         return went
     downloads = state[LibraryState].downloads
