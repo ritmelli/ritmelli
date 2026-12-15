@@ -20,7 +20,7 @@
  * On the phone, a track with no picture, or whose picture fails, has the first letter of its title on the color of its
  * cover in place of the picture, as v0.7.0 did.
  * The real elements of the piece stay over the canvas, with the click, the focus, the state and the text: the
- * piece.css makes them transparent once the canvas has data-drawn, and leaves room for the lid. The sheet reads their
+ * deck piece has no piece.css, so nothing makes them transparent or leaves room for the lid. The sheet reads their
  * place and their text, the record, its cover and the state from what shown() gives, and where the arm sits from
  * tonearm.js of the deck piece.
  * dress(root, shown) draws it on the desk, and again when the piece changes. On

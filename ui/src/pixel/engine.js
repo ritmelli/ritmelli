@@ -5,8 +5,8 @@
  * paint(host, sheet) lays a canvas on the host, of as many whole cells as fit in it, runs the sheet on a clear brush
  * and shows the cells with no smoothing. Then the canvas has data-drawn.
  * The canvas takes no click and screen readers skip it: the real elements of the piece stay under it, with the click,
- * the focus, the state and the text. The piece.css makes them transparent once the canvas has data-drawn.
- * The canvas sits at the top left corner of the host, so the piece.css positions the host.
+ * the focus, the state and the text. No sheet makes them transparent once the canvas has data-drawn, and none
+ * positions the host, at whose top left corner the canvas is to sit, since the deck piece has no piece.css.
  * A sheet measures the parts of its piece with boxOf, in the px of the page as laid out, before the scale of the desk.
  * Paint again when what the sheet shows changes. The engine paints again by itself when the host changes size, and
  * when the browser gives the canvas back blank: on contextrestored, and when the page shows again with no color in
