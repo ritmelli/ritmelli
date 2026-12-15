@@ -170,7 +170,7 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   /* Below full opacity the panel cuts its refraction off from the page, so the layer draws black. Keep the rise
      on the panel and fade the layer and content together. The queue's Clear dialog has its own entrance. */
   html[data-refraction] { --glass-rise: var(--glass-motion); }
-  html[data-refraction] :is(dialog.glass-floating[open], #queue:popover-open) > :not(dialog) {
+  html[data-refraction] :is(dialog.glass-floating, #queue:popover-open) > :not(dialog) {
     transition: var(--glass-fade);
     @starting-style { opacity: 0; }
   }
