@@ -22,12 +22,13 @@ def test_a_record_in_the_quick_sounds_by_hand_plays_on_top_up_to_120_s() -> None
     )
 
 
-def test_the_ninth_quick_sound_takes_the_oldest_off_the_top() -> None:
-    eight = tuple(QuickSound(f"shelf:o{n}", f"O{n}", n) for n in range(1, 9))
-    deck = PlaybackState(on_top=eight, next_play=9)
+def test_a_quick_sound_past_the_most_takes_the_oldest_off_the_top() -> None:
+    most = int(MOST)
+    full = tuple(QuickSound(f"shelf:o{n}", f"O{n}", n) for n in range(1, most + 1))
+    deck = PlaybackState(on_top=full, next_play=most + 1)
     start = State().put(LibraryState(shelf=(R2,))).put(deck)
-    horn = QuickSound("shelf:r2", "Horn", 9)
-    on_top = PlaybackState(on_top=(*eight[1:], horn), next_play=10)
+    horn = QuickSound("shelf:r2", "Horn", most + 1)
+    on_top = PlaybackState(on_top=(*full[1:], horn), next_play=most + 2)
     sound = PlayQuickSound("memory:shelf:r2", 15.0, "shelf:r2")
     assert audio_found(start, found("r2")) == Outcome(
         start.put(on_top), effects=(sound,)
