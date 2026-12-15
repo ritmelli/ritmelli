@@ -256,7 +256,8 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * Cancel shows on the phone: in the pane of the magnifier, and on the Shelf while the field holds text, as the
-   * approved prototype shows it there, or while the results stay open after the × empties the field.
+   * approved prototype shows it there, or while results are open, which stay when the field is emptied, by the × or by
+   * hand.
    */
   function showCancel() {
     cancel.hidden = pane !== "search" && (pane !== "shelf" || (!looked && !input.value));
