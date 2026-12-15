@@ -46,16 +46,16 @@ class LiveInput:
             self._beat, self._last = beat, now
         if now - self._last >= LIVE_STALE_S:
             ring["read"] = written
-            return block
-        read = int(ring["read"])
-        count = min(frames, written - read)
-        start = read % FRAMES
-        first = min(count, FRAMES - start)
-        data = ring["data"]
-        block[:first] = data[start : start + first]
-        block[first:count] = data[: count - first]
-        ring["read"] = read + count
+        else:
+            read = int(ring["read"])
+            count = min(frames, written - read)
+            start = read % FRAMES
+            first = min(count, FRAMES - start)
+            data = ring["data"]
+            block[:first] = data[start : start + first]
+            block[first:count] = data[: count - first]
+            ring["read"] = read + count
         return block
 
 
-type OpenLive = Callable[[], tuple[LiveInput, Callable[[], None]] | None]
+OpenLive = Callable[[], tuple[LiveInput, Callable[[], None]] | None]
