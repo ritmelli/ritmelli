@@ -1,4 +1,4 @@
-#mix { --thumb-width: 34px; --hit-height: 28px; --rail-height: 4px; display: grid; gap: 6px; padding: 8px 16px; }
+#mix { --thumb-width: 34px; --hit-height: 28px; --rail-height: 4px; padding: 8px 16px; }
 
 /* The volumes, as the approved prototype of the glass desk draws them: a row for each, its line icon and its name in
    a column that fits the widest name, then its slider of glass. The rail, as tall as --rail-height, is white up to

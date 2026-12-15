@@ -1,7 +1,7 @@
 /**
- * The deck on air, as the deck, the hero and the dock read it: the second it is at, a time as a clock, the time to the
- * next transition and the tempo of a beat transition, the tempo it plays at, the plan of a transition read at a second
- * of the track on air, how far the tracks crossed, and the track that went out.
+ * The deck on air: the second it is at, a time as a clock, the time to the next transition and the tempo of a beat
+ * transition, the tempo it plays at, the plan of a transition read at a second of the track on air, how far the tracks
+ * crossed, and the track that went out.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
