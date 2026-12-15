@@ -3,7 +3,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import numpy as np
+from numpy.typing import NDArray
+
+from ritmelli.audio import live_input
 from ritmelli.audio.device import Nothing
+from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.ring import Chain, Layout, Ring
 from ritmelli.audio.run import attach, on_event
@@ -39,8 +44,26 @@ class SoundSetup(NamedTuple):
     journal: Path | None
 
 
+LIVE_INPUT = r"Local\RitmelliLiveInput"
 _opened: Opened | None = None
 _sound: Sound | None = None
+
+
+def _open_mapped[T](
+    name: str, size: int, build: Callable[[NDArray[np.uint8]], T]
+) -> tuple[T, Callable[[], None]] | None:
+    mapped = open_existing(name, size)
+    if mapped is None:
+        return None
+    try:
+        return build(mapped.memory), mapped.close
+    except ValueError:
+        mapped.close()
+        raise
+
+
+def open_live() -> tuple[LiveInput, Callable[[], None]] | None:
+    return _open_mapped(LIVE_INPUT, live_input.SIZE, LiveInput)
 
 
 def _active_mic() -> str | None:
@@ -81,14 +104,9 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     layout = Layout.parse(setup.layout.read_text("utf-8"))
 
     def open_ring() -> tuple[Ring, Callable[[], None]] | None:
-        mapped = open_existing(layout.map, layout.size)
-        if mapped is None:
-            return None
-        try:
-            return Ring(mapped.memory, layout, tick_ms), mapped.close
-        except ValueError:
-            mapped.close()
-            raise
+        return _open_mapped(
+            layout.map, layout.size, lambda memory: Ring(memory, layout, tick_ms)
+        )
 
     sound = _sound = Sound(
         open_ring,
@@ -100,6 +118,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         on_event,
         setup.m1_log,
         setup.journal,
+        open_live=open_live,
     )
     import sounddevice as sd
 

@@ -2,7 +2,8 @@
 Otherwise the last record of the history goes on the deck, and the one that leaves the
 deck goes to the top of the queue, not to the history. While a record loads, past 3 s
 from its start second or with an empty history it starts over at 0 s; otherwise it goes
-back. An empty deck plays the last record, or with none refuses. See
+back. An empty deck plays the last record, or with none refuses. With track=True,
+previous always goes back one track or refuses if the history is empty. See
 `server.py:1198-1218` of `v0.7.0` and `server.py:2152-2157` of `v0.7.0`.
 """
 
@@ -23,13 +24,15 @@ class Previous(Command):
 
     def apply(self, state: State, /) -> Outcome[WentBack]:
         history = state[QueueState].history
-        match state[PlaybackState]:
+        deck = state[PlaybackState]
+        if not history and (self.track or deck.track is None):
+            return Outcome(state, rejected=Rejected("queue.no_previous"))
+        match deck:
             case PlaybackState(track=Track(ref=ref), starting=False) if history:
-                return Outcome(state, reply_on=ReadPosition(ref))
-            case PlaybackState(track=None) if not history:
-                return Outcome(state, rejected=Rejected("queue.no_previous"))
-            case PlaybackState(starting=True, anchor=Anchor(seconds=start)) as deck if (
-                not history or start > RESTART
+                tag = f"track:{ref}" if self.track else ref
+                return Outcome(state, reply_on=ReadPosition(tag))
+            case PlaybackState(starting=True, anchor=Anchor(seconds=start)) if (
+                not self.track and (not history or start > RESTART)
             ):
                 seek = (SeekDeck(0.0),) if deck.load_sent else ()
                 return Outcome(

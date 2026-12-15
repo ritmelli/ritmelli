@@ -9,4 +9,5 @@ from ritmelli.kernel import State
 def stopped(state: State, /) -> tuple[State, tuple[StopDeck, SilenceQuickSounds]]:
     effects = (StopDeck(lane="deck.load"), SilenceQuickSounds(lane="quick.find"))
     uncounted = replace(state[AutoplayState], counted=None)
-    return state.put(PlaybackState()).put(uncounted), effects
+    emptied = PlaybackState(next_play=state[PlaybackState].next_play)
+    return state.put(emptied).put(uncounted), effects

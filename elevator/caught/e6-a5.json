@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/sound_device/start_test.py", "rule": "PLR0915", "time": "2026-12-15T03:31:06+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/sound_device/start_test.py", "rule": "uv run ruff format --check", "time": "2026-12-15T03:31:06+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "87308d226cc7c1abba6acba3f6a158a369a6999101ddb40c5d8346cd2ab2c11f"
+}

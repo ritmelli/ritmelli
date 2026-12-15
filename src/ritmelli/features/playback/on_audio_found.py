@@ -36,9 +36,11 @@ def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
     ref = f"shelf:{record.id}"
     seconds = QUICK_MOST if record.quick else QUICK
     deck = state[PlaybackState]
-    on_top = (*deck.on_top, QuickSound(ref, record.title))[-int(MOST) :]
+    play = deck.next_play
+    on_top = (*deck.on_top, QuickSound(ref, record.title, play))[-int(MOST) :]
+    deck = replace(deck, on_top=on_top, next_play=play + 1)
     sound = PlayQuickSound(event.stream, seconds, ref)
-    return Outcome(state.put(replace(deck, on_top=on_top)), effects=(sound,))
+    return Outcome(state.put(deck), effects=(sound,))
 
 
 def _swapped(state: State, event: AudioFound, /) -> Outcome[Result]:

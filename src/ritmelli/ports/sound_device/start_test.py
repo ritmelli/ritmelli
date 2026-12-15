@@ -9,7 +9,7 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from ritmelli.audio import run
+from ritmelli.audio import live_input, run
 from ritmelli.audio.effects import DeckStarted, DrawWaveform, LoadDeck, WaveformDrawn
 from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.messages import BLOCK, RATE
@@ -60,7 +60,13 @@ class Pc:
     ) -> None:
         self.above_normal = mock.Mock()
         self.sound_thread = mock.Mock(return_value=mock.Mock())
-        self.open_existing = mock.Mock(return_value=mapping)
+
+        def open_map(name: str, _size: int) -> Mapping | None:
+            return (
+                mapping if mapping is not None and name == mapping.layout.map else None
+            )
+
+        self.open_existing = mock.Mock(side_effect=open_map)
         self.decoder = mock.Mock(return_value=opener(Tape(music(0.5), None)))
         self.waveform_decoder = mock.Mock(return_value=drawer(Tape(music(0.5), None)))
         self.open_devices = mock.Mock(side_effect=[opened])
@@ -142,7 +148,15 @@ def test_a_load_plays_at_the_target_of_the_mic_and_stop_closes_it_after_the_soun
     ffmpeg = [mock.call(FFMPEG)]
     assert pc.decoder.call_args_list == pc.waveform_decoder.call_args_list == ffmpeg
     ring = mock.call(mapping.layout.map, mapping.layout.size)
-    assert pc.open_existing.call_args_list == [ring]
+    assert (
+        [c for c in pc.open_existing.call_args_list if c.args[0] == mapping.layout.map],
+        {
+            c.args
+            for c in pc.open_existing.call_args_list
+            if c.args[0] != mapping.layout.map
+        },
+        mapping.closed,
+    ) == ([ring], {(start.LIVE_INPUT, live_input.SIZE)}, 1)
     assert pc.above_normal.call_count == pc.sound_thread.return_value.call_count == 1
     stops = pc.start_volume.return_value.call_count, pc.analysis.close.call_count
     assert (active, post, stops) == (UMC, posted.append, (1, 1))
@@ -185,8 +199,10 @@ def test_a_ring_of_another_version_is_closed_and_its_failure_is_an_m1_line(
     request.addfinalizer(stop)
     assert until(log.exists)
     stop()
-    line, opens = json.loads(log.read_text("utf-8").splitlines()[0]), pc.open_existing
-    assert (line["event"], mapping.closed) == ("RingFailed", opens.call_count)
+    line = json.loads(log.read_text("utf-8").splitlines()[0])
+    ring = mock.call(mapping.layout.map, mapping.layout.size)
+    opens = pc.open_existing.call_args_list.count(ring)
+    assert opens and (line["event"], mapping.closed) == ("RingFailed", opens)
     assert line["reason"].startswith(f"the ring has magic {mapping.layout.magic:#x}")
 
 

@@ -28,6 +28,7 @@ class Anchor:
 class QuickSound:
     ref: str
     title: str
+    play: int
 
 
 @slice_
@@ -44,6 +45,7 @@ class PlaybackState:
     gain_db: float | None = shown(None, to={Role.PHONE})
     starting: bool = False
     load_sent: bool = False
+    next_play: int = 0
 
 
 @dataclass(frozen=True)

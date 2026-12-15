@@ -21,14 +21,14 @@ role = "phone"
 command = "play"
 args = {id = "r2"}
 reply = {ok = true, data = {on_top = true}}
-state = {"playback.on_top" = [{ref = "shelf:r2"}], "playback.track" = {ref = "shelf:r1"}}
+state = {"playback.on_top" = [{ref = "shelf:r2", play = 0}], "playback.track" = {ref = "shelf:r1"}}
 
 [[step]]
 role = "pc"
 command = "play"
 args = {id = "r3", on_top = true}
 reply = {ok = true, data = {on_top = true}}
-state = {"playback.on_top" = [{ref = "shelf:r2"}, {ref = "shelf:r3"}]}
+state = {"playback.on_top" = [{ref = "shelf:r2", play = 0}, {ref = "shelf:r3", play = 1}]}
 
 [[step]]
 role = "remote"

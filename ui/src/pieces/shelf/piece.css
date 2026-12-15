@@ -54,13 +54,10 @@
 /* Under 900 px the small texts of the shelf of the desk sit on the ambient (ui/src/pieces/ambient/), in the cream that
    v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
-  .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
+  .desk #shelf :is(.from, .empty) { color: var(--cream); }
 }
-/* Where no drawn box carries them, the titles of the quick sounds and of Continue listening take the pixel letter of
-   v0.7.0 with its outline: out of the desk, and on the desk Continue listening below 1400 px wide or on a screen less
-   than 20/19 as wide as high. The count of the quick sounds sits on the line of their title, in the letter at half
-   the size, outlined with no shadow below; from 1400 px wide on a screen at least 20/19 as wide as high it stays for
-   screen readers only, so the wooden box keeps the height it had there. */
+/* The title of Continue listening takes the pixel letter of v0.7.0 with its outline: out of the desk, and on the desk
+   below 1400 px wide or on a screen less than 20/19 as wide as high. */
 #shelf {
   --title-letter: 400 37.333px / 36px "Jersey 10", "Archivo", sans-serif;
   --thin-outline: 2px 0 0 var(--outline), -2px 0 0 var(--outline), 0 2px 0 var(--outline), 0 -2px 0 var(--outline),
@@ -75,27 +72,6 @@
     font: var(--title-letter); letter-spacing: 0; text-transform: none; color: #FBEFD9; text-shadow: var(--title-outline);
   }
 }
-#shelf .quick:not(:has(> canvas)) { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
-#shelf .quick > .sounds { grid-column: 1 / -1; }
-#shelf .quick:not(:has(> canvas)) > :is(h2, .count) { align-self: baseline; }
-#shelf .quick .count { font: 400 18.667px "Jersey 10", "Archivo", sans-serif; color: #F0DEC0; text-shadow: var(--thin-outline); }
-@media (min-width: 1400px) and (min-aspect-ratio: 20/19) {
-  .desk #shelf .quick > .count {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-}
-#shelf .quick { display: grid; gap: 8px; }
-#shelf .sounds { display: flex; flex-wrap: wrap; gap: 8px; }
-#shelf .sound {
-  display: grid; align-items: center; gap: 0 8px; padding: 6px 14px;
-  border: 1px solid var(--aluminium-dark); border-radius: 999px; background: var(--rosewood-2);
-}
-#shelf .sound .time {
-  grid-column: 2; font-size: .75rem; color: var(--cream);
-  text-shadow: 0 1.5px 0 var(--outline);
-}
-#shelf .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
-#shelf [data-playing] .lamp { background: var(--amber-light); box-shadow: 0 0 6px var(--amber); }
 /* The records in a grid that scrolls with what holds the shelf, as the approved prototype of the glass desk shows them:
    as many columns of at least 145 px as the width holds, three below 1000 px, the title and the artist under each
    cover, and the record on the deck ringed in white. Under a mouse, a card shows Play and More on its cover while the
@@ -160,10 +136,6 @@
   font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
 }
-#shelf .key {
-  position: absolute; top: 8px; left: 8px; padding: 0 5px; border-radius: 3px; font-size: .75rem;
-  color: var(--ivory); background: color-mix(in srgb, var(--vinyl) 72%, transparent);
-}
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
 #shelf .from { font-size: .8125rem; color: var(--ivory-2); }
 #shelf .continue { display: grid; gap: 8px; min-width: 0; }
@@ -185,7 +157,6 @@
   #shelf :is(.play, .card) .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
   #shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
   #shelf .more:is(:active, .down) { background: rgba(255, 240, 220, .12); }
-  #shelf:not(.desk *) .key { display: none; }
   #shelf:not(.desk *) .more::after { content: ""; position: absolute; inset: -7px; }
 }
 #shelf .download {
@@ -288,34 +259,6 @@
 #shelf fieldset label:has(:focus-visible) { outline: 2px solid var(--text); }
 #shelf fieldset svg { width: 20px; height: 20px; }
 #shelf form p:last-child { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
-
-/* The wooden box of ui/src/pixel/sheets/quick.js, once piece.js laid its canvas in the quick sounds on the desk: three
-   pads of 50 px to a row, each over the plate of its name, as in v0.7.0. The canvas sits under the HTML; the lamps it
-   draws are transparent, and so is the title once it has data-drawn. A title the sheet did not write shows where the
-   drawn one goes. Each name shows on its plate. The section is 4 px wider and taller than the box, for the shadow of
-   the box. */
-#shelf .quick:has(> canvas) { position: relative; isolation: isolate; justify-self: start; padding: 60px 26px 32px 22px; }
-#shelf .quick > canvas { z-index: -1; }
-#shelf .quick:has(> canvas) h2 { position: absolute; inset: 26px 4px auto 0; text-align: center; pointer-events: none; }
-#shelf .quick:has(> canvas) h2[data-drawn] { opacity: 0; }
-@media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
-  .desk #shelf .quick:has(> canvas) { padding-top: 84px; }
-  .desk #shelf .quick:has(> canvas) > .count {
-    position: absolute; inset: 54px 18px auto 14px; line-height: 1; text-align: center; pointer-events: none;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-}
-#shelf .quick:has(> canvas) .sounds { display: grid; grid-template-columns: repeat(3, 50px); gap: 8px 6px; }
-#shelf .quick:has(> canvas) .sound {
-  display: grid; grid-template: 50px 20px / minmax(0, 1fr); align-items: stretch; gap: 4px;
-  padding: 0; border: 0; border-radius: 0; background: none;
-}
-#shelf .quick:has(> canvas) .lamp { width: auto; height: auto; background: none; box-shadow: none; }
-#shelf .quick:has(> canvas) .time { display: none; }
-#shelf .quick:has(> canvas) .title {
-  padding: 0 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
-  font-size: 12px; line-height: 20px; letter-spacing: -.01em; color: var(--ink);
-}
 
 /* Dragging a record from the shelf onto the dock of the desk, at any width, as v0.7.0 dragged it onto a deck of its
    two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf dims, and
