@@ -77,6 +77,7 @@
    place to add one. With no sound, a fan of three sounds over the first steps and Add sound. */
 @media (max-width: 999.98px) {
   .desk #quick :is(h2, .keys) { display: none; }
+  .desk #quick :is(.empty, .hint, .add, .sound > *) { animation: var(--tab-fade, none); }
   .desk #quick .hint {
     display: flex; align-items: center; gap: 8px; margin: 5px 0 14px; padding: 0 4px; font-size: 14px;
     color: rgb(255 255 255 / 79%);
