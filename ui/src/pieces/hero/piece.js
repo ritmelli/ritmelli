@@ -63,7 +63,9 @@ function levelsOf(wave, span, count) {
  * the overlap of a transition until the track going out is silent, the live transition takes its place, with data-live
  * on the hero: the cover going out, dimmer as the crossfader moves on, the cover coming in, growing, the badge of the
  * transition with its tempo, and the visor, which the hero mounts. The error of the deck shows under the title of the
- * track, under the heading of the live transition while the tracks cross, or under Nothing playing. Hidden while the
+ * track, under the heading of the live transition while the tracks cross, or under Nothing playing. A new text of the
+ * error takes off data-short, the mark the layout set for the text before, so the error shows whole and the layout,
+ * which watches the height of the hero, marks it again only where the hero still lacks the room. Hidden while the
  * shelf is empty and the deck has neither a track nor an error, as on the first open, when the focus it held goes to
  * the pill of the search, which it does not open. It listens to no key.
  * The waveform is the one the visor asks for, kept by visor/waves.js: the hero sends no request of its own. With none
@@ -221,7 +223,10 @@ export function mount(root, tools) {
       titleText.textContent = lines(splitTitle(kept).song)[0];
       picture(pic, { ...kept, ref: `shelf:${kept.id}` }, true);
     }
-    if (error.textContent !== problem) Object.assign(error, { textContent: problem, title: problem });
+    if (error.textContent !== problem) {
+      Object.assign(error, { textContent: problem, title: problem });
+      root.removeAttribute("data-short");
+    }
     error.hidden = !problem;
     tick(held);
   }
