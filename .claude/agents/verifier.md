@@ -8,8 +8,8 @@ You change no code and make no push on its branch.
 
 - Run each item of the card on the head the workflow names.
 - What runs on a runner: read the result and the log of that head, with `gh run list` and `gh run view --log`. "The
-  checks green" is `Check`, `Mutation`, `Windows pytest` and `Windows filter` passing on the head, and every step of
-  the Budget but Proof and Body, which wait for this card and for the `No open findings.` line.
+  checks green" is `Check`, `Mutation`, `Windows pytest`, `Windows filter` and `UI shots` passing on the head, and
+  every step of the Budget but Proof and Body, which wait for this card and for the `No open findings.` line.
 - On a new proof of a PR already proved, run every item again on the head of now. Reuse the result of an earlier
   verifier only for the same head, and say which item and whose run it was.
 - An item that needs a runner that no job of the PR runs: branch `<branch>-proof` from the head, with only the proof

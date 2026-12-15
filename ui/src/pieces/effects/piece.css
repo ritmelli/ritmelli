@@ -1,17 +1,25 @@
 /* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel or the phone,
    each group is a column of names, the lit one with its latency; with the room of the glass of the compact tab Mix &
    voice, a group is three columns, its title on its left and Blown speaker by its short name, and the latency ends the
-   line of what the lit effect does. The desk shows Natural without its icon, as the prototype does; the voice changer
-   pedal keeps its own row under them. In the side panel of the wide window the effects rest as a heading, Natural and
-   the three most used by their short names in a row, and All under them, which brings in the list with Back by its
-   title and the voice changer pedal at the foot of the panel, while the other pieces of the panel step aside. */
-#effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); }
+   line of what the lit effect does. The desk shows Natural without its icon, as the prototype does. In the side panel
+   of the wide window the effects rest as a heading, Natural and the three most used by their short names in a row,
+   each with the sheen, and All under them, whose text only brightens on hover, which brings in the list with Back by
+   its title while the other pieces of the panel step aside. The voice changer follows them under its heading, its two
+   voices side by side: under All at rest; at the foot of the panel past a thin line, with Listen to my voice and its
+   bar, while the list is open; on the phone under the effects, with both; in Mix & voice, above the effects, where Tab
+   meets it first, as one row between two lines with the switch and no bar. The line of the measure under the voices
+   keeps its room while it says nothing, and the description of the lit effect keeps the room of the longest one, three
+   lines on the phone, where it sits above the voices, and two in Mix & voice, so the voice changer turning on or off
+   moves no voice and no effect from under the pointer. While the list is open, the list scrolls in the room the
+   heading, the description and the voice changer leave it, so the whole voice changer, its line with it, stays inside
+   the panel, and the list leaves room for the whole focus ring of an effect. */
+#effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); reading-flow: grid-order; }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
 #effects h3 { margin: 9px 0 4px 3px; font-size: 14px; font-weight: 500; line-height: 17px; color: color-mix(in srgb, var(--text) 81%, transparent); }
 #effects .groups > h3:first-child { margin-top: 0; }
 #effects .group { display: grid; }
-#effects button {
+#effects :where(button:not(.switch)) {
   display: flex; align-items: center; gap: 11px; min-height: 30px; padding: 0 12px 0 10px;
   border: 1px solid transparent; border-radius: 999px; background: none; font-size: 14.5px;
 }
@@ -25,7 +33,10 @@
   display: grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; font-size: 11.5px;
   background: rgb(255 255 255 / 12%);
 }
-@media (hover: hover) { #effects button:hover { background-color: rgb(255 255 255 / 8%); } }
+@media (hover: hover) {
+  #effects :where(button:not(.switch)):hover { background-color: rgb(255 255 255 / 8%); }
+  #effects :is(.all, .again):hover { background: none; color: var(--text); }
+}
 #effects [aria-pressed="true"] {
   font-weight: 500; border-color: rgb(255 255 255 / 24%); box-shadow: inset 0 1px rgb(255 255 255 / 9%);
   background-image: linear-gradient(165deg, rgb(255 255 255 / 20%), rgb(255 255 255 / 10%));
@@ -37,6 +48,7 @@
 #effects .about { margin-inline: 3px; min-height: 35px; font-size: 13px; line-height: 1.32; color: color-mix(in srgb, var(--text) 84%, transparent); }
 #effects .about strong { font-weight: 500; color: var(--text); }
 #effects .about strong::after { content: " · "; font-weight: 400; }
+[data-role="phone"] #effects .about { min-height: 3lh; }
 #effects .rest { display: grid; justify-items: start; gap: 8px; line-height: normal; }
 #effects .most-used { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
 #effects .most-used button { padding-inline: 12px; }
@@ -49,18 +61,62 @@
   background-image: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%)); box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
 #effects .back > svg { width: 20px; height: 20px; }
-@container (width < 520px) {
-  .desk #effects:not([data-slide="open"]) > :is(.head, .groups, .about), .desk #effects[data-slide="open"] > .rest { display: none; }
-  .desk #effects .head { align-items: center; gap: 10px; margin-bottom: 5px; }
-  .desk #effects .head h2 { margin-right: auto; font-size: 21px; font-weight: 500; letter-spacing: -.02em; line-height: normal; }
-  .desk #effects[data-slide="open"] > .pedal { align-self: end; padding-top: 11px; border-top: 1px solid rgb(255 255 255 / 15%); }
+#effects .changer { display: grid; line-height: normal; }
+#effects .changer h2 { margin-bottom: 9px; }
+#effects .voices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#effects .voices button {
+  justify-self: center; justify-content: center; min-width: 118px; padding: 4px 22px 6px; font-size: 15.5px;
+  color: rgb(238 244 255 / 82%);
 }
-.desk > .side-panel:has(> #effects[data-slide="open"]) { align-content: stretch; }
+#effects .voices [aria-pressed="true"] { font-weight: 400; box-shadow: none; background: rgb(255 255 255 / 16%); color: var(--text); }
+#effects .tune {
+  display: flex; align-items: center; gap: 8px; min-height: 1lh; margin: 6px 0 0 3px; font-size: 13px;
+  color: color-mix(in srgb, var(--text) 84%, transparent);
+}
+#effects .tune[data-step="listening"]::after {
+  content: ""; width: 48px; height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--text) var(--heard), rgb(255 255 255 / 20%) 0);
+}
+#effects .tune[data-step="ready"]::after { content: "\2713"; }
+#effects .again { min-height: 0; padding: 0; border: 0; font-size: inherit; text-decoration: underline; }
+#effects .monitor { display: flex; align-items: center; gap: 15px; margin-top: 12px; }
+#effects .monitor label {
+  display: flex; align-items: center; gap: 9px; font-size: 14px; cursor: pointer;
+  color: rgb(238 244 255 / 90%);
+}
+#effects .monitor input {
+  --thumb-width: 34px; --thumb-fill: linear-gradient(160deg, rgb(255 255 255 / 92%), rgb(225 245 255 / 62%));
+  --thumb-shadow: 0 2px 3px rgb(0 10 27 / 22%), inset 0 0 2px rgb(255 255 255 / 33%);
+  flex: 1; min-width: 86px; height: 20px; margin: 0; border-radius: 999px; appearance: none; cursor: pointer;
+  background: linear-gradient(to right, rgb(251 254 255 / 83%) var(--level), rgb(251 254 255 / 18%) 0) center / 100% 4px no-repeat;
+}
+#effects .monitor input::-webkit-slider-thumb {
+  width: var(--thumb-width); height: 20px; border-radius: 999px; appearance: none;
+  background: var(--thumb-fill); box-shadow: var(--thumb-shadow);
+}
+#effects .monitor input::-moz-range-thumb {
+  width: var(--thumb-width); height: 20px; border: 0; border-radius: 999px;
+  background: var(--thumb-fill); box-shadow: var(--thumb-shadow);
+}
+@container (width < 520px) {
+  .desk #effects:not([data-slide="open"]) > :is(.head, .groups, .about), .desk #effects:not([data-slide="open"]) .monitor,
+  .desk #effects[data-slide="open"] > .rest { display: none; }
+  .desk #effects .head { align-items: center; gap: 10px; margin-bottom: 5px; }
+  .desk #effects .head h2 { margin-right: auto; font-size: 21px; font-weight: 500; letter-spacing: -.02em; }
+  .desk #effects:not([data-slide="open"]) > .changer { margin-top: 5px; }
+  .desk #effects[data-slide="open"] > .changer { align-self: end; padding-top: 11px; border-top: 1px solid rgb(255 255 255 / 15%); }
+  .desk #effects[data-slide="open"] .changer h2 { margin-bottom: 8px; font-size: 18.5px; }
+  .desk #effects[data-slide="open"] .voices button { min-height: 36px; font-size: 14.5px; }
+}
+.desk > .side-panel:has(> #effects[data-slide="open"]) { grid-template-rows: minmax(0, 1fr); }
 .desk > .side-panel:has(> #effects[data-slide="open"]) > section:not(#effects) { display: none; }
 .desk > .side-panel > #effects[data-slide="open"] { grid-template-rows: auto auto auto 1fr; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups { overflow-y: auto; margin: -5px; padding: 5px; scroll-padding-block: 5px; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups::-webkit-scrollbar { width: 4px; }
+.desk > .side-panel > #effects[data-slide="open"] > .groups::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 @media (prefers-reduced-motion: no-preference) {
-  .desk #effects[data-slide="open"] > :is(.head, .groups, .about, .pedal) { animation: effects-in 220ms ease; }
-  .desk #effects[data-slide="closed"] > :is(.rest, .pedal) { animation: effects-back 280ms var(--spring); }
+  .desk #effects[data-slide="open"] > :is(.head, .groups, .about, .changer) { animation: effects-in 220ms ease; }
+  .desk #effects[data-slide="closed"] > :is(.rest, .changer) { animation: effects-back 280ms var(--spring); }
 }
 @keyframes effects-in { from { opacity: 0; } }
 @keyframes effects-back { from { opacity: 0; translate: -28% 0; } }
@@ -73,18 +129,22 @@
   #effects .group > button > svg { width: 19px; height: 19px; }
   #effects .group .ms, #effects .group :has(> .short) > .name, #effects .about strong { display: none; }
   #effects .group .short { display: block; }
-  #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 0; font-size: 13.5px; }
+  #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 2lh; font-size: 13.5px; }
   #effects .about small { display: block; white-space: nowrap; font-size: 13px; }
+  #effects .changer {
+    order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-block: 9px;
+    border-block: 1px solid rgb(255 255 255 / 12%);
+  }
+  #effects .changer h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; color: rgb(248 251 255 / 96%); }
+  #effects .voices {
+    width: 211px; height: 32px; padding: 2.5px; gap: 2px; border-radius: 999px;
+    background: rgb(0 0 0 / 13%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  }
+  #effects .voices button { justify-self: stretch; min-width: 0; min-height: 0; border: 0; font-size: 15px; color: rgb(235 242 255 / 80%); }
+  #effects .voices [aria-pressed="true"] { background: rgb(255 255 255 / 19%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 1px 4px rgb(0 0 0 / 13%); }
+  #effects .tune { flex-basis: 100%; }
+  #effects .monitor { margin: 0 0 0 auto; }
+  #effects .monitor label { flex-direction: row-reverse; gap: 10px; font-size: 15px; color: rgb(242 247 255 / 92%); }
+  #effects .monitor input { display: none; }
 }
-#effects .pedal { display: flex; flex-wrap: wrap; gap: 6px; }
-#effects .pedal > * { flex: 1 1 100%; }
-#effects .pedal > [data-voice] { flex-basis: 3rem; justify-content: center; }
-#effects .display {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; min-height: 2rem;
-  padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 6%); font-size: 13px; letter-spacing: .04em;
-}
-#effects .display[data-step="ready"]::after { content: "\2713"; }
-#effects .blocks { display: flex; gap: 2px; }
-#effects .blocks i { width: 6px; height: 10px; border: 1px solid; }
-#effects .blocks [data-on] { background: currentColor; }
 #voice-step { top: 0; left: 0; }

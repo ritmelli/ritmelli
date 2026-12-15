@@ -1,8 +1,10 @@
 import { notice } from "../../notice.js";
 import { icon } from "../icons.js";
 import { covered, onEscape } from "../overlay.js";
+import "../sheen.js";
+import { switchButton } from "../switch.js";
 
-/** @import { VoicePedal, VoiceVoiceEffectOption } from "../../contract.js" */
+/** @import { VoiceVoiceEffectOption } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
@@ -10,8 +12,10 @@ const NONE = "none";
 const PEDAL = "voice-changer";
 const SHORT_IN_GRID = "estourado";
 const BEFORE_ANY_USE = ["radio-policia", "robo", "eco"];
-const BLOCKS = 6;
 const LABEL_KEYS = ["effects.voice_pedal.voice_low", "effects.voice_pedal.voice_high"];
+const EVERY_MS = 110;
+const HOLD_MS = 900;
+const FINGER_PX = 24;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",
@@ -37,9 +41,19 @@ function made(tag, className, text) {
 }
 
 /**
+ * The three effects of the row with the lit effect of the list among them: when it is not, it takes the place of the
+ * third.
+ * @param {readonly string[]} three
+ * @param {readonly string[]} listed
+ * @param {string} on
+ */
+function withLit(three, listed, on) {
+  return three.includes(on) || !listed.includes(on) ? three : [...three.slice(0, -1), on];
+}
+
+/**
  * The effects the side panel shows next to Natural: the three most used, as the app counts them with the most used
- * first, completed by those the approved prototype shows before any use. The lit effect of the list, when it is not
- * among them, takes the place of the third.
+ * first, completed by those the approved prototype shows before any use, with the lit effect of the list among them.
  * @param {readonly string[]} listed
  * @param {string} used
  * @param {string} on
@@ -47,8 +61,7 @@ function made(tag, className, text) {
 function mostUsed(listed, used, on) {
   const counted = used.split(",").map((each) => each.split(":")[0]);
   const ids = [...new Set([...counted, ...BEFORE_ANY_USE])].filter((id) => listed.includes(id));
-  const three = ids.slice(0, BEFORE_ANY_USE.length);
-  return three.includes(on) || !listed.includes(on) ? three : [...three.slice(0, -1), on];
+  return withLit(ids.slice(0, BEFORE_ANY_USE.length), listed, on);
 }
 
 /**
@@ -60,10 +73,8 @@ export function mount(root, { send, mirror, t }) {
   const head = made("div", "head", "");
   const groups = made("div", "groups", "");
   const about = made("p", "about", "");
-  const changer = made("div", "pedal", "");
+  const changer = made("div", "changer", "");
   root.append(head, groups, about, changer);
-  const display = Object.assign(document.createElement("p"), { className: "display" });
-  display.setAttribute("aria-hidden", "true");
   const voiceStep = Object.assign(document.createElement("p"), { id: "voice-step", className: "sr" });
   voiceStep.setAttribute("aria-live", "polite");
   document.body.append(voiceStep);
@@ -99,18 +110,23 @@ export function mount(root, { send, mirror, t }) {
   const natural = Object.assign(stompbox(NONE, t("effects.none"), "natural"), { className: "natural" });
   head.append(made("h2", "", t("effects.label")), natural);
   const drawPanel = root.closest(".desk") ? sidePanel() : null;
+  const drawChanger = voiceChanger();
 
   /**
    * On the desk Natural shows its 0 key. In the side panel of the wide window the effects rest as Natural and the most
    * used, by their short names, over All, which brings in the whole list with Back by its title; Back and Esc take it
-   * away again. When the window changes view, the focus leaves a control the view hides for the one shown in its place.
-   * Returns what draws the most used and the count of All.
+   * away again. The row keeps its order while it shows, so a click lights the chip in its place: the count orders it
+   * again each time it comes into view, as the page opens, as the list closes and as the window turns wide, and
+   * meanwhile an effect lit elsewhere takes the place of the third. The list closing orders it at once, as the page may
+   * draw no frame while the list is open, and the observer of the row sees no change then. When the window changes
+   * view, the focus leaves a control the view hides for the one shown in its place. Returns what draws the most used
+   * and the count of All.
    */
   function sidePanel() {
     natural.setAttribute("aria-keyshortcuts", "0");
     natural.append(made("kbd", "", "0"));
     const chips = [NONE, ...BEFORE_ANY_USE].map(() => {
-      const chip = Object.assign(document.createElement("button"), { type: "button" });
+      const chip = Object.assign(document.createElement("button"), { type: "button", className: "sheen" });
       chip.addEventListener("click", () => pick(chip.value));
       return chip;
     });
@@ -137,10 +153,21 @@ export function mount(root, { send, mirror, t }) {
       [instead, ...same, all, natural].find((each) => each?.checkVisibility())?.focus();
     }
 
+    let shown = /** @type {readonly string[]} */ ([]);
+    let shownFor = "";
+    let chipsDrawn = "";
+    let inView = false;
+    const cameBack = () => {
+      inView = true;
+      shownFor = "";
+      draw();
+    };
+
     /** @param {"open" | "closed"} to */
     function slide(to) {
       root.dataset.slide = to;
       keepFocus(document.activeElement, to === "open" ? back : all);
+      if (to === "closed") cameBack();
     }
 
     all.addEventListener("click", () => slide("open"));
@@ -149,13 +176,20 @@ export function mount(root, { send, mirror, t }) {
     root.addEventListener("focusout", (event) => {
       if (!event.relatedTarget) keepFocus(event.target);
     });
-    let chipsDrawn = "";
+    new ResizeObserver(() => {
+      const now = row.checkVisibility();
+      if (now && !inView) cameBack();
+      inView = now;
+    }).observe(row);
     /**
      * @param {readonly string[]} listed
      * @param {string} on
      */
     return (listed, on) => {
-      const ids = [NONE, ...mostUsed(listed, mirror.state.voice?.used ?? "", on)];
+      const fresh = `${listed}` !== shownFor;
+      shownFor = `${listed}`;
+      shown = fresh ? mostUsed(listed, mirror.state.voice?.used ?? "", on) : withLit(shown, listed, on);
+      const ids = [NONE, ...shown];
       const count = listed.length;
       if (chipsDrawn === `${ids} ${count}`) return;
       chipsDrawn = `${ids} ${count}`;
@@ -169,23 +203,139 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * @param {string} name
-   * @param {string} key
+   * The voice changer under its heading: its two voices side by side, Listen to my voice with its switch and the bar of
+   * its volume, and a line for the step of the measure of the pitch or Measure my pitch again. A voice is lit only
+   * while the voice changer is the effect, and then it is the voice the changer runs with. With the changer off, a
+   * voice turns it on: the voice the app keeps at once, the other once the app keeps it. With it on, the other voice
+   * switches to it, and the lit one turns it off. Measure my pitch again shows while the changer runs and measures
+   * nothing, and when it hides with the focus, the focus goes to the voice next to it. The bar, as the faders of the
+   * mixer, sends at most every EVERY_MS, keeps the hand's value for HOLD_MS before it draws the state again, and on a
+   * touch moves only from its thumb. Returns what draws it, which hides it all with no pedal.
    */
-  function voiceButton(name, key) {
-    const spoken = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
-    const button = Object.assign(document.createElement("button"), { type: "button", textContent: spoken });
-    button.dataset.voice = name;
-    button.setAttribute("aria-label", t(key, { name: spoken }));
-    button.addEventListener("click", () => send("pedal_voice", { voice: name }).then(answered));
-    return button;
+  function voiceChanger() {
+    const voices = made("div", "voices", "");
+    const tune = made("p", "tune", "");
+    const said = made("span", "", "");
+    said.setAttribute("aria-hidden", "true");
+    const again = Object.assign(made("button", "again", t("effects.voice_pedal.again")), { type: "button" });
+    tune.append(said, again);
+    const monitor = switchButton(t("effects.voice_pedal.monitor"));
+    const listen = made("label", "", "");
+    const named = made("span", "", t("effects.voice_pedal.monitor"));
+    named.setAttribute("aria-hidden", "true");
+    listen.append(monitor, named);
+    const level = Object.assign(document.createElement("input"), { type: "range", min: "0", max: "100" });
+    level.setAttribute("aria-label", t("effects.voice_pedal.monitor_volume"));
+    const hearing = made("div", "monitor", "");
+    hearing.append(listen, level);
+    changer.append(made("h2", "", t("effect.voice-changer.name")), voices, hearing, tune);
+    const chosen = () => mirror.state.voice?.pedal_voice || mirror.state.voice?.pedal?.voices[0];
+    const fromState = () => {
+      level.value = String(Math.round(Math.cbrt(mirror.state.voice?.monitor_volume ?? 0) * 100));
+      level.style.setProperty("--level", `${level.value}%`);
+    };
+    let names = "";
+    let held = false;
+    let release = 0;
+    let offThumb = false;
+    let sentAt = 0;
+    let later = 0;
+
+    /** @param {string} voice */
+    function pickVoice(voice) {
+      if (voice === chosen()) {
+        pick(PEDAL);
+        return;
+      }
+      const off = mirror.state.voice?.effect !== PEDAL;
+      send("pedal_voice", { voice }).then((reply) => {
+        answered(reply);
+        if (reply.ok && off) send("voice_effect", { id: PEDAL }).then(answered);
+      });
+    }
+
+    again.addEventListener("click", () => {
+      const voice = chosen();
+      if (voice) send("pedal_voice", { voice }).then(answered);
+    });
+    monitor.addEventListener("click", () => send("voice_monitor", { on: !mirror.state.voice?.monitor }).then(answered));
+    level.addEventListener("pointerdown", (event) => {
+      const box = level.getBoundingClientRect();
+      const size = parseFloat(getComputedStyle(level).getPropertyValue("--thumb-width"));
+      const thumb = size / 2 + (Number(level.value) / 100) * (box.width - size);
+      offThumb = event.pointerType === "touch" && Math.abs(event.clientX - box.left - thumb) > FINGER_PX;
+    });
+    level.addEventListener("keydown", () => {
+      offThumb = false;
+    });
+    level.addEventListener("change", () => {
+      if (offThumb) fromState();
+    });
+    level.addEventListener("input", () => {
+      if (offThumb) {
+        fromState();
+        return;
+      }
+      held = true;
+      clearTimeout(release);
+      release = setTimeout(() => {
+        held = false;
+        fromState();
+      }, HOLD_MS);
+      level.style.setProperty("--level", `${level.value}%`);
+      clearTimeout(later);
+      const go = () => {
+        sentAt = Date.now();
+        send("voice_monitor_volume", { level: (Number(level.value) / 100) ** 3 }).then(answered);
+      };
+      if (Date.now() - sentAt > EVERY_MS) go();
+      else later = setTimeout(go, EVERY_MS);
+    });
+
+    return () => {
+      const voice = mirror.state.voice;
+      changer.hidden = !voice?.pedal;
+      if (!voice?.pedal) return;
+      const pedal = voice.pedal;
+      if (`${pedal.voices}` !== names) {
+        names = `${pedal.voices}`;
+        voices.replaceChildren(...pedal.voices.map((each, index) => {
+          const spoken = each.charAt(0).toUpperCase() + each.slice(1).toLowerCase();
+          const button = Object.assign(made("button", "", spoken), { type: "button" });
+          button.dataset.voice = each;
+          button.setAttribute("aria-label", t(LABEL_KEYS[index], { name: spoken }));
+          button.addEventListener("click", () => pickVoice(each));
+          return button;
+        }));
+      }
+      const on = voice.effect === PEDAL;
+      const step = pedal.step ? t(`effects.voice_pedal.${pedal.step}`) : "";
+      said.textContent = step;
+      tune.dataset.step = pedal.step ?? "";
+      tune.style.setProperty("--heard", `${Math.round((pedal.progress ?? 0) * 100)}%`);
+      const focused = again === document.activeElement;
+      again.hidden = !on || Boolean(pedal.step);
+      const kept = chosen();
+      for (const button of /** @type {HTMLElement[]} */ ([...voices.children])) {
+        button.setAttribute("aria-pressed", String(on && button.dataset.voice === kept));
+        if (focused && again.hidden && button.dataset.voice === kept) button.focus();
+      }
+      if (voiceStep.textContent !== step) voiceStep.textContent = step;
+      const error = JSON.stringify(pedal.error);
+      if (error !== warned) {
+        warned = error;
+        if (pedal.error) notice(pedal.error);
+      }
+      monitor.setAttribute("aria-checked", String(voice.monitor));
+      if (!held) fromState();
+    };
   }
 
   /** @param {VoiceVoiceEffectOption} each */
   function described(each) {
     const name = t(`effect.${each.id}.name`);
     const button = stompbox(each.id, name, each.look?.icon);
-    const text = t(`effect.${each.id}.desc`) + (each.id === PEDAL ? ` ${t("effects.voice_pedal.how_to")}` : "");
+    const text = t(`effect.${each.id}.desc`);
     const said = Object.assign(document.createElement("span"), { id: `effect-${each.id}`, hidden: true });
     said.textContent = button.title = text;
     if (each.id === SHORT_IN_GRID) button.append(made("span", "short", t(`effect.${each.id}.short`)));
@@ -201,11 +351,8 @@ export function mount(root, { send, mirror, t }) {
     return button;
   }
 
-  /**
-   * @param {readonly VoiceVoiceEffectOption[]} list
-   * @param {VoiceVoiceEffectOption | undefined} pedal
-   */
-  function grouped(list, pedal) {
+  /** @param {readonly VoiceVoiceEffectOption[]} list */
+  function grouped(list) {
     /** @type {Map<string, HTMLElement[]>} */
     const byGroup = new Map();
     for (const each of list) {
@@ -216,36 +363,6 @@ export function mount(root, { send, mirror, t }) {
       box.append(...buttons);
       return [made("h3", "", t(`effect.group.${group}`)), box];
     }));
-    const voices = mirror.state.voice?.pedal?.voices ?? [];
-    changer.hidden = !pedal;
-    changer.replaceChildren(...(pedal ? [described(pedal), display, ...LABEL_KEYS.map((key, index) => voiceButton(voices[index], key))] : []));
-  }
-
-  /**
-   * @param {VoicePedal} pedal
-   * @param {string} chosen
-   */
-  function drawPedal(pedal, chosen) {
-    const step = pedal.step ? t(`effects.voice_pedal.${pedal.step}`) : "";
-    display.dataset.step = pedal.step ?? "";
-    display.textContent = (step || chosen).toUpperCase();
-    if (pedal.step === "listening") {
-      const filled = Math.round((pedal.progress ?? 0) * BLOCKS);
-      const blocks = Object.assign(document.createElement("span"), { className: "blocks" });
-      for (let index = 0; index < BLOCKS; index++) {
-        blocks.appendChild(document.createElement("i")).toggleAttribute("data-on", index < filled);
-      }
-      display.append(blocks);
-    }
-    for (const button of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll("[data-voice]"))) {
-      button.setAttribute("aria-pressed", String(button.dataset.voice === chosen));
-    }
-    if (voiceStep.textContent !== step) voiceStep.textContent = step;
-    const error = JSON.stringify(pedal.error);
-    if (error !== warned) {
-      warned = error;
-      if (pedal.error) notice(pedal.error);
-    }
   }
 
   function draw() {
@@ -256,7 +373,7 @@ export function mount(root, { send, mirror, t }) {
     const listed = JSON.stringify(effects.map((each) => [each.id, each.group]));
     if (listed !== drawn) {
       drawn = listed;
-      grouped(list, effects.find((each) => each.id === PEDAL));
+      grouped(list);
     }
     if (about.dataset.on !== on) {
       about.dataset.on = on;
@@ -270,7 +387,7 @@ export function mount(root, { send, mirror, t }) {
       button.setAttribute("aria-pressed", String(button.value === on));
       button.toggleAttribute("data-asked", button.value === voice?.asked);
     }
-    if (voice?.pedal) drawPedal(voice.pedal, voice.pedal_voice || voice.pedal.voices[0]);
+    drawChanger();
   }
 
   document.addEventListener("keydown", (event) => {
