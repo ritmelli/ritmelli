@@ -22,7 +22,7 @@ FAST = {"url": "https://media.example/fast", "id": VIDEO}
 USUAL = {"url": "https://media.example/usual", "id": VIDEO}
 PROGRAM = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 PAGE = '<script>ytcfg.set({"VISITOR_DATA":"attested-1","HL":"en"})</script>'
-PLAYED = b'{"url":"https://www.youtube.com/api/stats/atr?ns=yt&docid=jNQXAC9IVRw"}'
+PLAYED = b'{"url":"https://www.youtube.com/api/stats/atr?ns=yt&docid=dQw4w9WgXcQ"}'
 SHOWN = "<html><body>Mozilla/5.0 (Windows) HeadlessChrome/158 Edg/158</body></html>"
 PROBE = "data:text/html,<script>document.write(navigator.userAgent)</script>"
 PLACE = attested.place
@@ -133,7 +133,7 @@ def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestat
             "--user-agent=Mozilla/5.0 (Windows) Chrome/158 Edg/158",
             f"--log-net-log={folder / 'net.json'}",
             "--virtual-time-budget=20000",
-            "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         ],
     ]
     assert folder.parent == attested.place.parent
