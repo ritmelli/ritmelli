@@ -54,7 +54,7 @@ def test_a_drop_before_the_file_is_ready_waits_within_the_original_deadline(
     run.resolve(BACKUP, events.append)
     assert events == [
         Resolved(DECK, STREAM),
-        ResolveFailed(BACKUP, "autoplay file unavailable"),
+        ResolveFailed(BACKUP, "403"),
     ]
     file = finish(calls[0])
     run.resolve(DECK, events.append)
@@ -68,7 +68,7 @@ def test_a_source_retry_still_asks_for_a_stream_with_the_time_left(
     files = plant_download(monkeypatch, b"audio")
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
-    again = replace(BACKUP, until=0.5)
+    again = replace(DECK, attempt=2, until=0.5)
     run.resolve(again, events.append)
     assert events == [Resolved(again, STREAM)]
     assert files == []

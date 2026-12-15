@@ -12,7 +12,7 @@ from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
 
-BACKUP = replace(DECK, attempt=2)
+BACKUP = replace(DECK, stream_error="403")
 
 
 def finish(call: tuple[Any, ...]) -> Path:
@@ -20,6 +20,14 @@ def finish(call: tuple[Any, ...]) -> Path:
     file.write_bytes(b"audio")
     call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
     return file
+
+
+def save_on_wait(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]) -> None:
+    def saved(futures: list[Future[Any]], timeout: float) -> Any:
+        finish(calls[0])
+        return wait(futures, timeout=timeout)
+
+    monkeypatch.setattr(standby, "wait", saved)
 
 
 def test_a_skip_streams_while_downloading_and_a_refusal_reuses_the_file(
@@ -49,11 +57,8 @@ def test_a_failed_resolve_waits_for_the_same_download(
     calls = plant_once(monkeypatch)
     events: list[Event] = []
 
-    def refuse(*_args: Any) -> None:
-        finish(calls[0])
-        raise children.SourceFailed("refused")
-
-    monkeypatch.setattr(children, "ask", refuse)
+    plant_ask(monkeypatch, children.SourceFailed("refused"))
+    save_on_wait(monkeypatch, calls)
     run.resolve(DECK, events.append)
     [found] = events
     assert isinstance(found, Resolved)
@@ -68,7 +73,7 @@ def test_a_lost_backup_never_requests_the_refused_stream_again(
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
     run.resolve(BACKUP, events.append)
-    assert events == [ResolveFailed(BACKUP, "autoplay file unavailable")]
+    assert events == [ResolveFailed(BACKUP, "403")]
     assert files == asked == []
 
 

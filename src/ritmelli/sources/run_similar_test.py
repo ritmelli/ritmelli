@@ -1,6 +1,4 @@
-from concurrent.futures import Future, wait
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -14,7 +12,7 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, finish
+from ritmelli.sources.skip_test import BACKUP, save_on_wait
 from ritmelli.sources.standby_test import DECK, NEXT, plant_download
 
 
@@ -62,12 +60,8 @@ def test_a_refusal_can_join_a_new_preparation_without_opening_another_stream(
     def removed() -> None:
         raise children.SourceFailed("transition superseded")
 
-    def pending(futures: list[Future[Any]], timeout: float) -> Any:
-        finish(calls[0])
-        return wait(futures, timeout=timeout)
-
     assert standby.audio(NEXT, "abcdefghijk", removed) is None
-    monkeypatch.setattr(standby, "wait", pending)
+    save_on_wait(monkeypatch, calls)
     run.resolve(BACKUP, events.append)
     [ready] = events
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
@@ -84,13 +78,27 @@ def test_an_early_end_waits_for_the_download_started_by_the_skip(
     events: list[Event] = []
     run.resolve(DECK, events.append)
 
-    def saved(futures: list[Future[Any]], timeout: float) -> Any:
-        finish(calls[0])
-        return wait(futures, timeout=timeout)
-
-    monkeypatch.setattr(standby, "wait", saved)
+    save_on_wait(monkeypatch, calls)
     run.resolve(DECK, events.append)
     started, resumed = events
     assert started == Resolved(DECK, STREAM)
     assert isinstance(resumed, Resolved) and Path(resumed.stream).is_file()
     assert len(asked) == len(calls) == 1
+
+
+def test_a_stop_during_download_launch_cancels_the_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant_download(monkeypatch, None)
+    calls = plant_once(monkeypatch)
+    streams: list[str] = []
+
+    def stopped() -> None:
+        raise children.SourceFailed("stopped")
+
+    def open_stream() -> Resolved:
+        streams.append(STREAM)
+        return Resolved(DECK, STREAM)
+
+    assert standby.audio(DECK, "abcdefghijk", stopped, open_stream) is None
+    assert len(calls) == 1 and streams == []

@@ -38,7 +38,7 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     with lock:
         if effect.on_air and effect.on_air in kept:
             kept.move_to_end(effect.on_air)
-        if effect.attempt != 1:
+        if effect.stream_error is not None:
             return kept[effect.ref]
         if effect.ref in kept:
             kept.move_to_end(effect.ref)
@@ -84,6 +84,7 @@ def audio(
     found = None
     try:
         pending = _pending(effect, target, timeout)
+        wanted()
         deadline = pending.deck_deadline or children.clock() + timeout
         found, refused = _start(pending, stream, deadline)
         if found is not None and not pending.answer.done():

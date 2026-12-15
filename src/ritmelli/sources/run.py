@@ -99,15 +99,15 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if effect.similar and effect.until is None and name == "youtube":
+        if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             stream = None
-            if effect.lane == "deck.load" and effect.attempt == 1:
+            if effect.lane == "deck.load" and effect.stream_error is None:
                 stream = partial(_stream, effect, name, target, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(effect, target, wanted, stream)
-            if prepared is None and effect.attempt != 1:
-                raise SourceFailed("autoplay file unavailable")
+            if prepared is None and effect.stream_error is not None:
+                raise SourceFailed(effect.stream_error)
             if prepared is None and effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
