@@ -34,7 +34,8 @@ def from_phone(path: str, key: str, /) -> web.Request:
 def test_the_loopback_is_the_pc_and_a_phone_is_known_only_by_its_cookie() -> None:
     paired = Phone("p1", "Android · Chrome", "", "", hashed("good-key"))
     state = State().put(PairingState(phones=(paired,)))
-    role_of = by_address(Keeper(Registry({}, (PairingState,), {}), {}, state))
+    keeper = Keeper(Registry({}, (PairingState,), {}), {}, state)
+    role_of = by_address(keeper, "token")
     asked: list[tuple[str, dict[str, str]]] = [
         ("127.0.0.1", {}),
         ("192.0.2.5", {}),

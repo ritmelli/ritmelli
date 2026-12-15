@@ -24,6 +24,7 @@ args.qid = {type = "str"}
 
 [command.previous]
 roles = ["pc", "phone", "remote"]
+args.track = {type = "bool", default = "False"}
 
 [command.remove]
 roles = ["pc", "phone", "remote"]

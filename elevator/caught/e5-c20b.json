@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "ui/src/pieces/cover.js", "rule": "export-with-no-importer", "time": "2026-12-14T21:51:35+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "fe75dcc4e6761bfbec84b3ede6713207d73e9ae15383834405d9363ae096a52f"
+}

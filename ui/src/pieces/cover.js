@@ -162,7 +162,7 @@ function shown(img, picture) {
  * has, loaded once a video, with CORS so its bands can be measured and cut.
  * @param {HTMLImageElement} img
  */
-export function whole(img) {
+function whole(img) {
   const id = YOUTUBE_PICTURE.exec(img.src)?.[1];
   if (!id) return;
   const known = pictures.get(id);

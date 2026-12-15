@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/previous_test.py", "rule": "reportArgumentType", "time": "2026-12-15T00:28:16+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/queue/previous_test.py", "rule": "test-compares-a-constant-with-its-copy", "time": "2026-12-15T00:31:46+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "ff8b2829aed6fc628189155e66850ad9a1da75e35077afdbdcfa12eb8536dc8f"
+}

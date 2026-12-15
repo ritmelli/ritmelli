@@ -11,18 +11,20 @@ import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
+import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
+import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @import { Tools } from "../main.js" */
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
+  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "quick", "shelf"],
   search: [],
 };
-const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline"];
+const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
@@ -54,7 +56,8 @@ await new Promise((done) => {
  * in this pane or on the Shelf. On the Shelf, a long press on a record opens its menu and leaves the Shelf open, and the
  * Cancel of the search empties it and takes the focus to the Shelf, which puts the keyboard of the phone away.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
- * http of the home network, where it does not, it tells the person to paste in the field.
+ * http of the home network, where it does not, it tells the person to paste in the field. The visor of the transition
+ * sits in the player, under the two covers it shows while two tracks cross.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -111,8 +114,11 @@ export function mount(root, tools) {
   offline(places.offline, tools);
   player(places.player, tools);
   queue(places.queue, tools);
+  quick(places.quick, tools);
   search(places.search, tools);
   shelf(places.shelf, tools);
+  /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);
+  visor(places.visor, tools);
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");
