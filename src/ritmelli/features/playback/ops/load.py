@@ -23,5 +23,5 @@ def load(
         starting=True,
         load_sent=False,
     )
-    found = find_stream(track.ref, "deck.load", similar=track.similar)
+    found = find_stream(track.ref, "deck.load", track.similar)
     return no_retries(state.put(deck)), found

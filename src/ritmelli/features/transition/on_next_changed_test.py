@@ -60,3 +60,8 @@ def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
     found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
     lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)
     assert found.effects == (lookup,)
+    assert next_changed(start, NextChanged()).effects == (
+        Resolve(head.ref, lane="transition.next", similar=True),
+    )
+    manual = NOW_FIRST.put(PlaybackState(now, "playing")).put(start[TransitionState])
+    assert next_changed(manual, NextChanged()).effects == (LOOKUP,)
