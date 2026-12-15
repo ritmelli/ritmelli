@@ -19,14 +19,13 @@
  * loads, and stands when the deck does neither and with reduced motion; it is not painted while the page is hidden.
  * On the phone, a track with no picture, or whose picture fails, has the first letter of its title on the color of its
  * cover in place of the picture, as v0.7.0 did.
- * The real elements of the piece stay over the canvas, with the click, the focus, the state and the text: the
- * deck piece has no piece.css, so nothing makes them transparent or leaves room for the lid. The sheet reads their
- * place and their text, the record, its cover and the state from what shown() gives, and where the arm sits from
- * tonearm.js of the deck piece.
- * dress(root, shown) draws it on the desk, and again when the piece changes. On
- * the phone it draws the turntable alone, in its case, on a lid of its own above the title, as the stage of v0.7.0
- * drew it, and only while the lid is in view and the page shows: a lid that changes size out of sight stays blank
- * until it comes into sight. There the record comes in and leaves, and the arm slides, as on the stage of v0.7.0.
+ * The real elements of the piece lie under the canvas, with the click, the focus, the state and the text: the deck
+ * piece has no piece.css, so nothing lifts them over it or makes them transparent. The sheet reads their place and
+ * their text, the record, its cover and the state from what shown() gives, and where the arm sits from tonearm.js of
+ * the deck piece.
+ * dress(root, shown) draws it on the desk, and again when the piece changes. On the phone it lays a lid of its own
+ * above the title, for the turntable alone, in its case, as the stage of v0.7.0 drew it, but nothing gives that lid a
+ * height, so the sheet draws nothing there.
  * shown() gives the track and the status the turntable shows: the playback of the mirror on the deck piece.
  */
 
