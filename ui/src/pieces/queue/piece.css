@@ -25,7 +25,7 @@
 }
 #queue .shuffle {
   display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border: 0; border-radius: 50%;
-  background: none; color: color-mix(in srgb, var(--text) 90%, transparent);
+  background: none;
 }
 #queue .shuffle svg { width: 17px; height: 17px; }
 #queue .shuffle[aria-pressed="true"] { color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%); }
@@ -89,7 +89,7 @@
   display: inline-flex; align-items: center; gap: 8px; height: 38px; margin-top: 16px; padding: 0 18px;
   border: 1px solid rgb(255 255 255 / 28%); border-top-color: rgb(255 255 255 / 40%); border-radius: 999px;
   background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 5%)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 26%);
-  color: #FFF; font-size: 14px; line-height: normal; transition: background 150ms ease, border-color 150ms ease;
+  color: #FFF; font-size: 14px; transition: background 150ms ease, border-color 150ms ease;
 }
 #queue .first svg { width: 16px; height: 16px; }
 /* On the desk the queue is no taller than the layout lets it, and its list scrolls under its header, as in the
