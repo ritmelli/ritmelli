@@ -49,7 +49,8 @@ await new Promise((done) => {
  * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
  * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
  * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
- * Cancel, a song played from the search and a record played from the grid of the Shelf. The next line of the player
+ * Cancel, a song played from the search, a record played from the grid of the Shelf and a track played from the Queue,
+ * whose other keys leave the Queue open. The next line of the player
  * opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring the player back and
  * empty the search, and so does a song played from the search, in this pane or on the Shelf. On the Shelf, a long press
  * on a record opens its menu and leaves the Shelf open, and the Cancel of the search empties it and takes the focus to
@@ -164,6 +165,10 @@ export function mount(root, tools) {
   });
   places.shelf.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".records .play")) show("player");
+  });
+  places.queue.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("li[data-qid]") && !target.closest("button:not(.play)")) show("player");
   });
   paste.addEventListener("click", async () => {
     field.focus();

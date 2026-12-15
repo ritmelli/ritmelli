@@ -21,8 +21,6 @@ const SKELETON = `<header><h2></h2><span class="count"></span><label class="auto
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
 <dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
-  ["h2", "queue.heading"],
-  ["h3", "queue.title"],
   [".clear", "queue.clear"],
   [".off", "queue.similar_off"],
   [".empty", "queue.no_entries"],
@@ -121,6 +119,9 @@ function row(entry, upNext, t) {
  * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
  * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
  * key that opens the search.
+ * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
+ * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
+ * chose says that a person chose them, with Clear.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -132,14 +133,20 @@ export function mount(root, { send, mirror, t }) {
   const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   for (const [selector, key] of WORDS) found(selector).textContent = t(key);
   const [list, clear, off, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".off"), found(".empty"), found(".autoplay")];
-  const [upHead, similarHead, similarTitle] = [found(".section"), found(".section + .section"), found(".section + .section h3")];
+  const [upHead, upTitle, similarHead, similarTitle] = [found(".section"), found("h3"), found(".section + .section"), found(".section + .section h3")];
   const [shuffle, first, search] = [found(".shuffle"), found(".first"), found(".first button")];
   const desk = Boolean(root.closest(".desk"));
+  const phone = mirror.role === "phone";
+  found("h2").textContent = t(phone ? "queue.title" : "queue.heading");
+  const repeat = phone ? Object.assign(document.createElement("button"), {
+    type: "button", className: "repeat", title: t("queue.repeat"), innerHTML: icon("repeat"),
+  }) : null;
   const autoplay = switchButton(t("queue.autoplay"));
   autoplayLabel.append(autoplay);
   shuffle.title = t("queue.shuffle");
   found(".first p").append(...bolded(t("queue.first", { add: t("search.result.add") })));
   const count = found(".count");
+  if (repeat) count.replaceWith(shuffle, repeat);
   const asked = /** @type {HTMLDialogElement} */ (found("dialog"));
   refract(asked, "floating");
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
@@ -168,8 +175,11 @@ export function mount(root, { send, mirror, t }) {
     const chosen = items.reduce((upTo, entry, at) => (entry.similar ? upTo : at + 1), 0);
     const fresh = desk && !items.length && mirror.rev >= 0 && !mirror.state.library?.shelf.length;
     upHead.hidden = !chosen;
+    const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
+    if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
     shuffle.setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
+    repeat?.setAttribute("aria-pressed", String(Boolean(mirror.state.playback?.repeat)));
     off.hidden = on !== false || fresh;
     first.hidden = !fresh;
     const lost = /** @type {HTMLElement} */ (document.activeElement);
@@ -279,6 +289,7 @@ export function mount(root, { send, mirror, t }) {
     if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
   });
   shuffle.addEventListener("click", () => told(send("shuffle", { on: !mirror.state.queue?.shuffle })));
+  repeat?.addEventListener("click", () => told(send("repeat", { on: !mirror.state.playback?.repeat })));
   search.addEventListener("click", () => document.dispatchEvent(new Event("ritmelli:open-search")));
   autoplay.addEventListener("click", () => {
     told(send("autoplay", { on: !mirror.state.autoplay?.on }));
