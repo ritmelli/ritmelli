@@ -173,11 +173,12 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
  * the top. While the text of the hero shows, the alert lies over it, where it is measured here, and the hero makes room
  * for it; else, with no track on the deck or while the tracks cross and the hero shows the live transition, the alert
- * sits above the hero. The top holds the name Ritmelli, the search pill, and the capsule of the devices and the phone,
- * a glass fixed to the window whose two keys show their icon with the sheen and keep their name for a screen reader,
- * with Shut down beside it. The height of the top goes to --window-top on the root of the page, the height of the drag
- * region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for the fade under the top.
- * The window controls come last, after the overlays.
+ * sits above the hero. Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
+ * the room the open queue leaves under it too. The top holds the name Ritmelli, the search pill, and the capsule of the
+ * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
+ * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
+ * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
+ * the fade under the top. The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -193,8 +194,7 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
-  const heroPlace = area("hero-place", places.hero);
-  const column = area("column", places.youtube_down, heroPlace, tabs);
+  const column = area("column", places.youtube_down, places.hero, tabs);
   const bottom = area("dock-place", ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
   const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
@@ -255,6 +255,7 @@ export function mount(root, tools) {
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
+    root.style.setProperty("--alert-bottom", `${alert.offsetTop + alert.offsetHeight}px`);
   });
   placed.observe(alert);
   placed.observe(places.hero);

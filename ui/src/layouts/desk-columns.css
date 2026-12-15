@@ -50,14 +50,16 @@
    and the width of the approved prototype, and rises into place as the prototype's does; shut, it leaves at once, as
    a dialog of glass does, and stays off the page, where its display would keep it. The notice rises above the dock,
    and while the queue is open, --notice-gap above the queue, whose height layouts/desk.js measures, so neither covers
-   a control of the other. The queue leaves under the top --notice-room, for a notice of one line, whose height
-   layouts/desk.js reads into --notice-height, the gap it keeps over the queue and as much under the top, so a notice
-   over the open queue covers no key of the top, whose height layouts/desk.js measures into --window-top. Until that
-   first measure, the queue keeps 70px for the top, as the drag region of pieces/window/piece.css does: the min-height
-   of the top in desk-top.css, a copy that no check compares with it. */
+   a control of the other. The queue leaves --notice-room under the top, whose height layouts/desk.js measures into
+   --window-top, and under the alert of YouTube down, whose bottom in the column it measures into --alert-bottom, where
+   the alert lies before the column scrolls: room for a notice of one line, whose height layouts/desk.js reads into
+   --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
+   no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
+   region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
+   with it; until the first measure of the alert, none for the alert. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--notice-room) - var(--queue-bottom));
+  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
