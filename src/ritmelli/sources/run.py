@@ -97,7 +97,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         prepared = None
         if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
-            prepared = standby.audio(effect, target)
+            prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
             if prepared is None and effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:

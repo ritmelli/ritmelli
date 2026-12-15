@@ -5,9 +5,10 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.kernel.command import discover
-from ritmelli.sources import run
+from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import ResolveFailed
 from ritmelli.sources.run_download_test import Recording
+from ritmelli.sources.run_find_test import plant_once
 from ritmelli.sources.run_test import plant_ask
 from ritmelli.sources.standby_test import NEXT, plant_download
 
@@ -24,3 +25,16 @@ def test_a_replaced_recommendation_starts_no_download_or_stream(
     run.resolve(NEXT, keeper.post)
     assert files == asked == []
     assert keeper.posted == [ResolveFailed(NEXT, "no longer requested")]
+
+
+def test_a_removed_track_releases_the_worker_before_its_child_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant_download(monkeypatch, None)
+    calls = plant_once(monkeypatch)
+
+    def removed() -> None:
+        raise children.SourceFailed("removed")
+
+    assert standby.audio(NEXT, "abcdefghijk", removed) is None
+    assert len(calls) == 1

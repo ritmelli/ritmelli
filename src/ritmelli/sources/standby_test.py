@@ -1,5 +1,5 @@
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +19,8 @@ DECK = Resolve(REF, similar=True, lane="deck.load")
 def plant_download(monkeypatch: pytest.MonkeyPatch, data: bytes | None) -> list[Path]:
     files: list[Path] = []
 
-    def once(
-        name: str,
-        request: Mapping[str, Any],
-        _timeout: float,
-        _progress: Callable[[float], None],
-        done: Callable[[Any], None],
-    ) -> None:
+    def once(name: str, request: dict[str, Any], *rest: Any) -> None:
+        done = rest[-1]
         assert name == "youtube" and request["op"] == "download"
         target = request["target"]
         file = Path(request["folder"]) / f"{target}.webm"
@@ -102,9 +97,7 @@ def test_replacing_the_next_track_keeps_the_one_on_air_available_for_seek(
     events: list[Event] = []
     run.resolve(NEXT, events.append)
     for letter in "bcd":
-        effect = Resolve(
-            f"youtube:{letter * 11}", similar=True, on_air=REF, lane="transition.next"
-        )
+        effect = replace(NEXT, ref=f"youtube:{letter * 11}", on_air=REF)
         run.resolve(effect, events.append)
     playing, removed, *recent = files
     assert playing.is_file() and all(file.is_file() for file in recent)

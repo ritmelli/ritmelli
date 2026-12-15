@@ -3,8 +3,8 @@ can ask for the same audio while it is still being prepared."""
 
 import sys
 from collections import OrderedDict
-from collections.abc import Mapping
-from concurrent.futures import Future
+from collections.abc import Callable, Mapping
+from concurrent.futures import Future, wait
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,6 +18,9 @@ from ritmelli.sources.effects import Resolve, Resolved
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
+RECHECK = Constant(
+    0.25, "s", why="Release a worker when the queue changes during a download."
+)
 
 
 @dataclass
@@ -30,7 +33,7 @@ kept: OrderedDict[str, Pending] = OrderedDict()
 lock = Lock()
 
 
-def _pending(effect: Resolve, target: str, wait: float) -> Pending:
+def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     with lock:
         if effect.on_air and effect.on_air in kept:
             kept.move_to_end(effect.on_air)
@@ -42,7 +45,7 @@ def _pending(effect: Resolve, target: str, wait: float) -> Pending:
         request = {"op": "download", "target": target, "folder": folder.name}
         try:
             children.once(
-                "youtube", request, wait, lambda _: None, pending.answer.set_result
+                "youtube", request, timeout, lambda _: None, pending.answer.set_result
             )
         except OSError:
             folder.cleanup()
@@ -54,12 +57,17 @@ def _pending(effect: Resolve, target: str, wait: float) -> Pending:
         return pending
 
 
-def audio(effect: Resolve, target: str) -> Resolved | None:
-    wait = PREPARE if effect.lane == "transition.next" else WAIT
+def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved | None:
+    timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     try:
-        pending = _pending(effect, target, wait)
-        answer = pending.answer.result(timeout=wait)
+        pending = _pending(effect, target, timeout)
+        deadline = children.clock() + timeout
+        while not wait([pending.answer], timeout=RECHECK).done:
+            wanted()
+            if children.clock() >= deadline:
+                raise TimeoutError
+        answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
             raise answer
         hit = children.hit(answer["hit"])
@@ -69,13 +77,7 @@ def audio(effect: Resolve, target: str) -> Resolved | None:
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
         return Resolved(
-            effect,
-            str(file),
-            hit.ref.partition(":")[2],
-            hit.duration,
-            hit.title,
-            hit.channel,
-            hit.thumb,
+            effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
         )
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
         with lock:
