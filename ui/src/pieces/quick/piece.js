@@ -1,7 +1,7 @@
 import { told } from "../../notice.js";
 import { clock } from "../deck/air.js";
 import { icon } from "../icons.js";
-import { covered } from "../overlay.js";
+import { pageKeyActs } from "../overlay.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
 
@@ -171,8 +171,7 @@ export function mount(root, { send, mirror, t }) {
   document.addEventListener("keydown", (event) => {
     const slot = slots[Number(event.key) - 1];
     const id = slot?.hidden ? undefined : slot?.dataset.id;
-    const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (!id || event.repeat || held || covered(event.target)) return;
+    if (!id || !pageKeyActs(event)) return;
     event.preventDefault();
     told(send("play", { id, on_top: true }));
   });
