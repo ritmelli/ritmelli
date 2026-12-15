@@ -129,8 +129,8 @@ export function mount(root, tools) {
     const done = crossedNow(mirror) !== null ? transition?.done : null;
     root.toggleAttribute("data-crossing", Boolean(done));
     if (done) {
-      const matched = paceText(done, t, "player.bpm");
-      const pace = matched && ` · ${matched}`;
+      const paceWords = paceText(done, t, "player.bpm");
+      const pace = paceWords && ` · ${paceWords}`;
       status.replaceChildren(...bolded(t(done.beat ? "player.crossing_sync" : "player.crossing_fade")), pace);
       show("a", out);
       show("b", track);

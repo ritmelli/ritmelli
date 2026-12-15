@@ -217,9 +217,9 @@ export function mount(root, tools) {
       face(incoming, track);
     }
     const plan = transition?.done;
-    const tempo = plan ? paceText(plan, t, "hero.bpm") : "";
+    const paceWords = plan ? paceText(plan, t, "hero.bpm") : "";
     const how = t(plan?.beat ? "hero.sync" : "hero.fade");
-    const paced = tempo && ` · ${tempo}`;
+    const paced = paceWords && ` · ${paceWords}`;
     if (kind.textContent !== how) kind.textContent = how;
     if (pace.textContent !== paced) pace.textContent = paced;
     paintTrackSave(save, mirror.state, t);
