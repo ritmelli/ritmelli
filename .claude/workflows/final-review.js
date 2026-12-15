@@ -25,7 +25,7 @@ You are the gate of the final review of PR #${PR}. You are mechanical: you judge
 
 First run \`git fetch origin main pull/${PR}/head\`. Then run the steps in order and stop at the first that fails, with its reason. Step 5 runs always, also after a step that failed.
 1. \`gh api repos/{owner}/{repo}/pulls/${PR}\` gives \`author_association\`, the head sha and the body; write the body to a file of your scratch folder. An \`author_association\` other than OWNER, MEMBER or COLLABORATOR fails with "outside author: the owner's triage".
-2. \`gh pr checks ${PR} --required --json name,bucket,event\`: \`Check\`, \`Budget\`, \`Windows pytest\`, \`Windows filter\` and \`Mutation\` are each there, in the bucket \`pass\` and the event \`pull_request\`. One missing, pending, skipped or failed fails the step, with its name.
+2. \`gh pr checks ${PR} --required --json name,bucket,event\`: \`Check\`, \`Budget\`, \`Windows pytest\`, \`Windows filter\`, \`Mutation\` and \`UI shots\` are each there, in the bucket \`pass\` and the event \`pull_request\`. One missing, pending, skipped or failed fails the step, with its name.
 3. \`gh pr view ${PR} --json mergeable\` gives \`MERGEABLE\`. \`CONFLICTING\` fails with "conflict with main: run pr-fix with reason main-moved".
 4. Write \`tools/pr_body.py\`, \`tools/check_citations.py\`, \`tools/own_change.py\`, \`tools/check.py\`, \`review.toml\` and \`.github/uncounted-paths.txt\` of main to your scratch folder with \`git show origin/main:./<path>\`, from the root of the clone: the \`./\` keeps Git Bash from rewriting a path that starts with a dot. Then check the body with them:
    - \`uv run python <scratch>/pr_body.py <scratch>/review.toml\`, with the body on its input, prints nothing and exits with 0;
