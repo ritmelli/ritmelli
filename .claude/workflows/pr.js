@@ -90,7 +90,7 @@ Return the commit, the files, the lines, the result of the Check, each cut with 
     { label: `write:${ID}`, phase: 'Write', agentType: 'pr-author', schema: WRITTEN, model: MODEL })
   if (!written) throw new Error(`${ID}: the author returned nothing`)
   if (!written.in_dir) throw new Error(`${ID}: ${AWAY}`)
-  if (written.lines > 400) throw new Error(`${ID}: the PR needs ${written.lines} lines, past the 400 of AGENTS.md, so no PR opened`)
+  if (written.lines > 400) throw new Error(`${ID} needs ${written.lines} lines. No PR opened. The calling session must split the approved work under AGENTS.md without asking the owner again. Files: ${written.files.join(', ')}`)
 }
 
 phase('Round 1')
