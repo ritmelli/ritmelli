@@ -5,10 +5,13 @@
 #pane-player { display: flex; flex-direction: column; }
 #pane-player > #player { display: contents; }
 /* The player pane. The next line, the names of the volumes and the heading of the quick sounds start where the texts
-   of the player start, as in the approved prototype, and the strip of the quick sounds runs to the sides of the pane,
-   so a pill scrolls out at the side of the screen. The next line keeps its room while it has nothing to tell, so the
-   transport and the volumes stay where they are when it comes and goes. */
-#pane-player > :is(#next_line, #quick) { margin-inline: 16px; }
+   of the player start, as in the approved prototype, the rails of the volumes end where the next line ends, and the
+   strip of the quick sounds runs to the sides of the pane, so a pill scrolls out at the side of the screen. The volumes
+   keep room above and below them, as the prototype keeps room between the next line, the sliders and the heading of
+   the quick sounds. The next line keeps its room while it has nothing to tell, so the transport and the volumes stay
+   where they are when it comes and goes. */
+#pane-player > :is(#next_line, #mix, #quick) { margin-inline: 16px; }
+#pane-player > #mix { padding-block: 8px; }
 #pane-player > #quick { --bleed: 24px; }
 #pane-player > #next_line[hidden] { display: block !important; visibility: hidden; }
 /* The visor of the transition, under the two covers the player shows while two tracks cross, as tall as in the
