@@ -70,18 +70,20 @@ def test_both_failures_give_one_reply(
 
 
 OTHER = replace(DECK, ref="planted:abcdefghijk")
+RETRY = replace(DECK, attempt=2, until=0.5)
 
 
-@pytest.mark.parametrize("requesting", (Resolve(REF), replace(DECK, attempt=2), OTHER))
+@pytest.mark.parametrize("requesting", (Resolve(REF), RETRY, OTHER))
 def test_stream_only(monkeypatch: pytest.MonkeyPatch, requesting: Resolve) -> None:
     plant_source(monkeypatch)
     files = plant_download(monkeypatch, b"audio")
-    plant_ask(monkeypatch, {"stream": STREAM})
+    asked = plant_ask(monkeypatch, {"stream": STREAM})
     track = Track(requesting.ref, "One", similar=True)
     deck = State().put(PlaybackState(track)) if requesting.similar else State()
     keeper = Recording(discover(ritmelli.features), {}, deck)
     run.resolve(requesting, keeper.post)
     assert files == [] and keeper.posted == [Resolved(requesting, STREAM)]
+    assert asked[0][-1] == (1 if requesting == RETRY else run.RESOLVE_TIMEOUT)
 
 
 def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,13 +93,14 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     keeper = Recording(discover(ritmelli.features), {}, FINDING)
     before = keeper.snapshot()
     after = before._replace(state=QUEUE)
-    with patch.object(keeper, "snapshot", side_effect=[before, after, after]):
-        run.resolve(NEXT, keeper.post)
+    snapshots = [before, before, after, after]
+    with patch.object(keeper, "snapshot", side_effect=snapshots):
+        with patch.object(standby, "wait", side_effect=[SimpleNamespace(done=False)]):
+            run.resolve(NEXT, keeper.post)
     assert keeper.posted == [ResolveFailed(NEXT, "no longer requested")] and not asked
     last = standby.RECHECK / 2
     end = standby.PREPARE
-    deadline = 40 + standby.WAIT
-    times = iter([0, 0, end - last, end, 32, 32, 32, 32, 40, 40, deadline, deadline])
+    times = iter([0, 0, 0, end - last, end, 32, 32, 32, 32, 32, 40, 40, 40])
     monkeypatch.setattr(children, "clock", lambda: next(times))
     pause = SimpleNamespace(done=False)
     with patch.object(standby, "wait", return_value=pause) as poll:
@@ -118,8 +121,9 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(asked) == 1 and len(calls) == 1
     events: list[Event] = []
     second = replace(DECK, ref="youtube:bbbbbbbbbbb")
-    with patch.object(standby, "wait", side_effect=[pause]):
+    with patch.object(standby, "wait") as waiting:
         run.resolve(second, events.append)
+    waiting.assert_not_called()
     assert events == [Resolved(second, STREAM)]
     assert calls[1][2] == standby.WAIT
     assert 3.5 < asked[1][2] == run.RESOLVE_TIMEOUT - standby.WAIT

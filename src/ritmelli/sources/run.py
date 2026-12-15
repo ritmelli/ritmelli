@@ -93,6 +93,12 @@ def _retrying(effect: Resolve, emit: Emit) -> bool:
     )
 
 
+def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
+    request = {"op": "resolve", "target": target}
+    left = max(1, math.ceil(end - children.clock()))
+    return Resolved(effect, **children.ask(name, request, left))
+
+
 @runs(Resolve, rail="sources")
 def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
@@ -103,18 +109,20 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         prepared = None
         if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
+            stream = None
+            if effect.lane == "deck.load" and effect.stream_error is None:
+                stream = partial(_stream, effect, name, target, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
-                effect, target, wanted, retrying=_retrying(effect, emit)
+                effect, target, wanted, stream, retrying=_retrying(effect, emit)
             )
+            if prepared is None and effect.stream_error is not None:
+                raise SourceFailed(effect.stream_error)
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
             _wanted(effect, emit)
-            request = {"op": "resolve", "target": target}
-            left = max(1, math.ceil(end - children.clock()))
-            found = children.ask(name, request, left)
-            prepared = Resolved(effect, **found)
+            prepared = _stream(effect, name, target, end)
     except Exception as error:
         tried = f"attempt {effect.attempt} of {int(RESOLVE_TRIES)}"
         print(f"stream: {tried} failed for {effect.ref}: {error}", file=sys.stderr)
