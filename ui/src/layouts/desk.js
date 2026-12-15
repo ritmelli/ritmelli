@@ -174,7 +174,11 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * the top. While the text of the hero shows, the alert lies over it, where it is measured here, and the hero makes room
  * for it; else, with no track on the deck or while the tracks cross and the hero shows the live transition, the alert
  * sits above the hero. Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
- * the room the open queue leaves under it too. The top holds the name Ritmelli, the search pill, and the capsule of the
+ * the room the open queue leaves under it too. In a wide window, the height by which the hero, measured with nothing
+ * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
+ * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. The compact
+ * window gives it none, as the strip of its tabs, right under the hero, would then lie over the keys of the dock.
+ * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
@@ -256,9 +260,12 @@ export function mount(root, tools) {
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     root.style.setProperty("--alert-bottom", `${alert.offsetTop + alert.offsetHeight}px`);
+    places.hero.style.setProperty("--live-short", "0px");
+    const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
+    const short = COMPACT.matches ? 0 : Math.max(0, places.hero.getBoundingClientRect().height - room);
+    places.hero.style.setProperty("--live-short", `${short}px`);
   });
-  placed.observe(alert);
-  placed.observe(places.hero);
+  for (const each of [alert, places.hero, column]) placed.observe(each);
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
     /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");

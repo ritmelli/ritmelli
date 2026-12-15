@@ -167,12 +167,12 @@ export function mount(root, { send, mirror, t }) {
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
     const chosen = items.reduce((upTo, entry, at) => (entry.similar ? upTo : at + 1), 0);
     const fresh = desk && !items.length && mirror.rev >= 0 && !mirror.state.library?.shelf.length;
+    const lost = /** @type {HTMLElement} */ (document.activeElement);
     upHead.hidden = !chosen;
     shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
     shuffle.setAttribute("aria-pressed", String(Boolean(mirror.state.queue?.shuffle)));
     off.hidden = on !== false || fresh;
     first.hidden = !fresh;
-    const lost = /** @type {HTMLElement} */ (document.activeElement);
     if ([clear, shuffle, search].includes(lost) && lost.closest("[hidden]")) (upHead.hidden ? autoplay : clear).focus();
     const written = items.length ? counted(t, items.length, "queue.count_one", "queue.count_other") : "";
     if (count.textContent !== written) count.textContent = written;

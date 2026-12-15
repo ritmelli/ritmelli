@@ -92,7 +92,10 @@
 /* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the crossfader
    in --crossed moves on, and the cover coming in on the right, growing with it, each over its song and its artist on
    one line, in its half of the hero; then Live DJ transition with its badge, and the visor in its stage. It starts at
-   the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero. */
+   the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero.
+   Where the layout has less room for it than its height, the layout writes the height it lacks in --live-short, and
+   both covers give up that much of their side: the cover coming in, with its song and its artist, is the taller of the
+   two and sets the height of their row, so the hero is that much shorter. */
 #hero .hero-live { padding: 0 2px 10px; }
 #hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
 #hero .live-covers > div {
@@ -102,10 +105,12 @@
 #hero .outgoing { opacity: calc(1 - var(--crossed, 0) / 2.4); }
 #hero .incoming { scale: calc(.96 + var(--crossed, 0) * .05); }
 #hero .live-cover {
-  width: 162px; height: 162px; margin-bottom: 8px; overflow: hidden; border-radius: 26px;
+  --size: 162px;
+  width: calc(var(--size) - var(--live-short, 0px)); height: calc(var(--size) - var(--live-short, 0px));
+  margin-bottom: 8px; overflow: hidden; border-radius: 26px;
   box-shadow: 0 22px 48px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
 }
-#hero .outgoing .live-cover { width: 150px; height: 150px; margin-top: 6px; border-radius: 24px; }
+#hero .outgoing .live-cover { --size: 150px; margin-top: 6px; border-radius: 24px; }
 #hero .live-covers :is(strong, .live-artist) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero .live-covers strong { font-size: 24px; font-weight: 500; line-height: 1.18; color: #fff; }
 #hero .outgoing strong { font-size: 20px; font-weight: 400; color: rgb(242 246 255 / 92%); }
@@ -178,8 +183,8 @@
   #hero .hero-live { padding: 4px 2px 14px; }
   #hero .live-covers { gap: 64px; margin-bottom: 12px; }
   #hero .live-covers > div { max-width: calc(50% - 32px); }
-  #hero .live-cover { width: 132px; height: 132px; border-radius: 22px; }
-  #hero .outgoing .live-cover { width: 120px; height: 120px; border-radius: 20px; }
+  #hero .live-cover { --size: 132px; border-radius: 22px; }
+  #hero .outgoing .live-cover { --size: 120px; border-radius: 20px; }
   #hero .live-covers strong { font-size: 17px; }
   #hero .outgoing strong { font-size: 15px; }
   #hero .live-artist { font-size: 12.5px; }
