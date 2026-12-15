@@ -47,10 +47,9 @@ await new Promise((done) => {
  * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
  * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
  * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
- * Cancel and a song played from the search. The dial of the voice effect on the receiver opens Effects at once too,
- * before the receiver scrolls to the effect in use, so it still takes the person there, as it did on the stage. The
- * next line of the player opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring
- * the player back and empty the search, and so does a song played from the search, in this pane or on the Shelf.
+ * Cancel and a song played from the search. The next line of the player opens Queue, which shows what it tells. Cancel,
+ * Esc and back in the pane of the search bring the player back and empty the search, and so does a song played from the
+ * search, in this pane or on the Shelf.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
  * http of the home network, where it does not, it tells the person to paste in the field.
  * @param {HTMLElement} root
@@ -181,9 +180,6 @@ export function mount(root, tools) {
   }
   /** @type {HTMLElement} */ (places.mini_header.querySelector(".open")).addEventListener("click", () => morph("player"));
   places.next_line.addEventListener("click", () => morph("queue"));
-  places.mix.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest(".effect")) show("effects");
-  }, true);
   onEscape("pane", () => shown !== "player", () => morph("player"));
 
   function drawMute() {
