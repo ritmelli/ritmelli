@@ -133,7 +133,8 @@ Return the number of the PR, its head, the pushes after opening, counted as \`.c
 if (!opened) throw new Error(`review round 1 of ${ID}: the author returned nothing`)
 
 const patterns = [...opened.patterns]
-if (opened.open.length) return { id: ID, pr: opened.pr, head: opened.head, pushes: opened.pushes, rounds: opened.rounds, proof: null, patterns, open: opened.open }
+const pending = state => ({ id: ID, pr: opened.pr, head: state.head, pushes: state.pushes, rounds: opened.rounds, proof: null, patterns, open: state.open })
+if (opened.open.length) return pending(opened)
 
 const CHILD = { pr: opened.pr, dir: args.dir, branch: args.branch, spec: args.spec, section: args.section, model: MODEL }
 let state = opened
@@ -141,6 +142,7 @@ let from = read
 for (let n = 2; n <= opened.rounds; n++) {
   const round = await workflow('pr-round', { ...CHILD, n, from })
   patterns.push(...round.patterns)
+  if (round.open.some(item => item.startsWith('Split required:'))) return pending(round)
   state = round
   from = round.read
 }

@@ -11,8 +11,9 @@ follow its kind, files, lines, cuts and proof card.
   what it changes.
 - Before each push, run `uv run python tools/check.py` and commit `elevator/caught/<branch>.json`.
 - Count the lines as the Size step of the Budget counts them, including after fixes. Over 400, leave the changes
-  uncommitted and return the count and affected files to the session that assigned this PR. That session splits
-  the approved change under AGENTS.md. No owner confirmation is needed for the split.
+  uncommitted and return the count and affected files to the session that assigned this PR. If the result has
+  an `open` list, put this report there with the prefix `Split required:`. The calling session splits the
+  approved change under AGENTS.md without asking the owner again.
 - At most 3 pushes after the PR opens, counted as `.claude/rules.md` says. At 3, make no push but a merge of the base
   that keeps the id of `tools/own_change.py`; when the workflow says the review round has no push, make none. A
   reproduced finding that needs code then stays open, with "push limit" or "no push in this round". It is never turned
