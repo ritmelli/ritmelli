@@ -16,7 +16,11 @@
 #search :is(.magnifier, .clear):is(:active, .down) { background: rgba(255, 240, 220, .08); }
 /* Off the desk, on the phone, the field is the bar of glass of the approved prototype, with its × only while it holds
    text, and an empty layer around the magnifier and the × for a finger. On the Shelf, Cancel sits on the right of the
-   bar while the field holds text or results are open, and the bar takes the whole row while Cancel hides. */
+   bar while the field holds text or results are open, and the bar takes the whole row while Cancel hides. Cancel takes
+   the height of a touch for a finger, past the bar above and below it, so the row keeps the height of the bar. On the
+   Shelf, an empty field beside Cancel writes its text smaller, so the Portuguese one fits whole on a phone 390 px wide:
+   Chrome cuts the text of a field with the focus at its edge, through a letter. A text still too long for the bar ends
+   in an ellipsis while the field has no focus. */
 #search:not(.desk *) .overlay {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
 }
@@ -35,12 +39,16 @@
   }
 }
 #search:not(.desk *) form:has(input:not(:placeholder-shown)) { gap: 7px; padding-right: 11px; }
-#search:not(.desk *) input { height: 100%; color: white; line-height: normal; caret-color: #56B5FF; }
+#search:not(.desk *) input {
+  height: 100%; color: white; line-height: normal; text-overflow: ellipsis; caret-color: #56B5FF;
+}
 #search:not(.desk *) :is(.magnifier, .clear)::after { content: ""; position: absolute; inset: -11px; }
 #search:not(.desk *) .clear { opacity: .8; }
 #search:not(.desk *) input:placeholder-shown ~ .clear { display: none; }
+[data-pane="shelf"] #search .overlay:has(> .cancel:not([hidden])) input::placeholder { font-size: 13px; }
 #search:not(.desk *) .cancel {
-  padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; line-height: normal;
+  min-height: 44px; margin-block: -2px; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px;
+  line-height: normal;
 }
 #search .found { margin-top: 16px; }
 #search h2 {
@@ -63,7 +71,7 @@
 #search:not(.desk *) :is(.status, .more, .sub, .detail) { color: var(--cream); }
 #search:not(.desk *) .error strong { color: #FFD1C6; }
 #search ul { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
-#search li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; column-gap: 2px; }
+#search li { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; align-items: center; column-gap: 2px; }
 #search .line {
   display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: 72px; grid-column: 1 / 2; gap: 14px;
   align-items: center; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; text-align: left;
@@ -111,7 +119,7 @@
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--signal); }
 #search .sub .time { display: none; }
-#search .save, #search .queue {
+#search :is(.save, .queue, .options) {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
 }
@@ -119,16 +127,20 @@
 #search li svg { width: 22px; height: 22px; }
 #search .title { text-shadow: 0 2px 0 var(--outline); }
 #search .sub { text-shadow: 0 1.5px 0 var(--outline); }
-#search :is(.save, .queue) > svg { filter: drop-shadow(0 1.5px 0 var(--outline)); }
+#search .queue > svg { filter: drop-shadow(0 1.5px 0 var(--outline)); }
+#search .gauge > * { grid-area: 1 / 1; }
+#search .save .ring {
+  -webkit-mask: radial-gradient(transparent 60%, #000 63%); mask: radial-gradient(transparent 60%, #000 63%);
+}
 @media (hover: hover) {
   #search .clear:hover { color: #fff; }
-  #search button.line:hover, #search .save:hover, #search .queue:hover {
+  #search button.line:hover, #search .queue:hover {
     background: rgba(255, 240, 220, .06);
   }
   #search .save:not(.saved, .retry):hover, #search .queue:hover { color: var(--ivory); }
 }
 #search button.line:is(:active, .down) { background: rgba(255, 240, 220, .1); }
-#search :is(.save, .queue):is(:active, .down) { background: rgba(255, 240, 220, .12); }
+#search .queue:is(:active, .down) { background: rgba(255, 240, 220, .12); }
 #search .more {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 44px; padding-bottom: 4px; font-size: .875rem; text-align: center;
@@ -141,6 +153,29 @@
   #search .line > .time { display: none; }
   #search .sub .time { display: inline; }
 }
+/* On the phone the records of the shelf come first, then YouTube, each group under its title, as the approved
+   prototype draws them, with a space under a line of the search over them. The piece draws a row for both panes of the
+   search, and the open pane picks what shows: on the Shelf the title of the records tells how many, and a record shows
+   its tempo in place of its length when it has one, Saved under them, its title on one line so the row keeps the height
+   of its cover, and ⋯ for its menu; in the pane of the magnifier, a ✓ in place of ⋯. The save key is the width of the
+   ring of a download, with the percent in it, and it and ⋯ dim under a finger, as the prototype presses them, with no
+   disc under a finger or a mouse: a disc on a key narrower than its touch would not be round. */
+#search:not(.desk *) .group { font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: normal; }
+#search:not(.desk *) .shelf:not([hidden]) + .group { margin-top: 24px; }
+#search:not(.desk *) :is(.status, .error) { padding-bottom: 8px; }
+#search:not(.desk *) :is(.save, .options) { width: 36px; }
+#search:not(.desk *) :is(.save, .options):is(:active, .down) { background: none; opacity: .6; }
+#search:not(.desk *) .save .ring { width: 36px; height: 36px; }
+#search:not(.desk *) .percent { font-size: 10px; font-weight: 600; }
+#search .tick { display: grid; place-items: center; }
+#search .on-shelf {
+  display: flex; align-items: center; gap: 3px; margin-top: 2px; color: rgb(235 242 255 / 82%); font-size: 12px;
+  line-height: normal;
+}
+#search .on-shelf svg { width: 14px; height: 14px; }
+[data-pane="shelf"] #search .shelf .title { -webkit-line-clamp: 1; }
+#search:not([data-pane="shelf"] *) :is(.count, .bpm, .on-shelf, .options),
+[data-pane="shelf"] #search :is(li:has(.bpm) .time, .tick) { display: none; }
 /* On the desk the search is a pill in the top, as the approved prototype of the glass desk draws it, and opens over
    the page where layouts/desk.js places it: its field in the place and the size of the pill, with the magnifier at its
    start and the clear key, a white × on a dim disc, and Esc at its end, its results under it, and the veil behind
@@ -247,7 +282,7 @@
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
 .desk #search .save { justify-items: end; background: none; }
-.desk #search :is(.gauge, .queue) > * { grid-area: 1 / 1; }
+.desk #search .queue > * { grid-area: 1 / 1; }
 .desk #search :is(.get, .kept) { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
 .desk #search :is(.get, .percent) { color: rgb(242 246 255 / 90%); }
 .desk #search .get { padding: 6px 8px; }
@@ -257,7 +292,7 @@
 }
 .desk #search .save svg { width: 16px; height: 16px; }
 .desk #search .gauge { width: 80px; }
-.desk #search .save .ring { width: 40px; height: 40px; mask: radial-gradient(transparent 60%, black 63%); }
+.desk #search .save .ring { width: 40px; height: 40px; }
 .desk #search .percent { font-size: 11.5px; font-weight: 500; }
 .desk #search .queue:not([data-queued]) > .queued, .desk #search .queue[data-queued] > .add { visibility: hidden; }
 @media (hover: hover) {

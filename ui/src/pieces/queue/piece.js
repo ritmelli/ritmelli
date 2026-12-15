@@ -5,6 +5,7 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
 import { turnKey } from "../play.js";
+import { pressUnderFinger } from "../press.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
 import "../sheen.js";
@@ -133,6 +134,8 @@ export function playsRow(target) {
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
  * chose says that a person chose them, with Clear.
+ * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
+ * shows no press that the click then refuses.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -229,11 +232,11 @@ export function mount(root, { send, mirror, t }) {
     else if (done) noticeDone(done);
     return reply.ok;
   };
-  const onDrawing = (/** @type {Element} */ pressed) => {
+  const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent | null} */ at) => {
     const drawn = [...pressed.querySelectorAll("svg")].find((each) => each.checkVisibility()) ?? pressed;
     const { left, top, width, height } = drawn.getBoundingClientRect();
     const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
-    return !touched || (near(touched.clientX - left - width / 2) && near(touched.clientY - top - height / 2));
+    return at?.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
     if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
@@ -245,9 +248,10 @@ export function mount(root, { send, mirror, t }) {
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
     if (playsRow(at)) told(send("play_queued", { qid }));
-    if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
+    if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
+  if (phone) pressUnderFinger(list, ".remove", true, onDrawing);
   list.addEventListener("keydown", (event) => {
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
     const li = event.target instanceof Element && event.target.matches(".handle") ? event.target.closest("li") : null;

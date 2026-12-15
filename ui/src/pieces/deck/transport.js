@@ -10,7 +10,7 @@ const ACTIONS = {
 };
 
 /**
- * The transport buttons in `root`: previous, play or pause and next, and shuffle and repeat when `root` has them. Each
+ * The transport buttons in `root`: previous, play or pause and next, and repeat when `root` has it. Each
  * sends its command and shows a refusal in the notice, and each one in `.buttons` goes down under a finger. `draw`
  * writes from the state what play or pause does, which buttons are off and which are pressed, and when it turns off the
  * button that has the focus, as Next when the queue empties, it gives the focus to play or pause, or to repeat where
@@ -25,11 +25,8 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   /** @param {string} name */
   const button = (name) => /** @type {HTMLButtonElement | null} */ (root.querySelector(`.${name}`));
   const [toggler, previous, next] = /** @type {HTMLButtonElement[]} */ (["toggle", "previous", "next"].map(button));
-  const [shuffle, repeat] = ["shuffle", "repeat"].map(button);
-  const turned = [
-    shuffle && turnKey(shuffle, "shuffle", { send, mirror }, told),
-    repeat && turnKey(repeat, "repeat", { send, mirror }, told),
-  ];
+  const repeat = button("repeat");
+  const turned = [repeat && turnKey(repeat, "repeat", { send, mirror }, told)];
   const begun = () => {
     const { playback, queue } = mirror.state;
     return playback?.track || queue?.history.length || playback?.on_top.length ? null : start();
@@ -58,7 +55,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     if (held instanceof HTMLButtonElement && held.disabled && root.contains(held)) (toggler.disabled ? repeat : toggler)?.focus();
   }
 
-  for (const [name, each] of Object.entries({ previous, next, shuffle, repeat })) {
+  for (const [name, each] of Object.entries({ previous, next, repeat })) {
     if (each) each.title = t(`deck.${name}`);
   }
   previous.addEventListener("click", () => told(send("previous", {})));

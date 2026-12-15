@@ -42,7 +42,9 @@
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
 .desk :is(.side-panel, .tabs, .mix-place, .top-right > .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
-.desk > .dock-place { grid-area: column; align-self: end; z-index: 1; margin-bottom: var(--dock-gap); }
+/* The dock lies over the column and over the strip of the compact tabs, as the approved prototype lays its dock over
+   its tabs, so a strip that a live transition brings down to the dock never covers its keys. */
+.desk > .dock-place { grid-area: column; align-self: end; z-index: 4; margin-bottom: var(--dock-gap); }
 .desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
 .desk > .column {
   --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
