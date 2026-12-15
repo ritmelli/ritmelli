@@ -12,7 +12,7 @@ import { splitTitle, splitTrack } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
-/** @import { LibraryRecord, PlaybackTrack } from "../../contract.js" */
+/** @import { PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Wave } from "../visor/waves.js" */
 
@@ -31,16 +31,6 @@ document.head.append(sheet);
 function lines(song) {
   const cut = song.indexOf(" (");
   return cut > 0 ? [song.slice(0, cut), song.slice(cut + 1)] : [song, ""];
-}
-
-/**
- * The song and the artist of a track, from its record when the shelf holds it.
- * @param {PlaybackTrack} track
- * @param {readonly LibraryRecord[] | undefined} shelf
- */
-function named(track, shelf) {
-  const record = shelf?.find((each) => `shelf:${each.id}` === track.ref);
-  return splitTitle(record ?? { ...track, album_title: null, album_artist: null });
 }
 
 /**
@@ -155,7 +145,7 @@ export function mount(root, tools) {
     side.hidden = !track;
     if (!track) return;
     const [place, song, by] = /** @type {HTMLElement[]} */ ([...side.children]);
-    const name = named(track, mirror.state.library?.shelf);
+    const name = splitTrack(track, mirror.state.library);
     picture(place, track, false);
     if (song.textContent !== name.song) Object.assign(song, { textContent: name.song, title: name.song });
     if (by.textContent !== name.artist) Object.assign(by, { textContent: name.artist, title: name.artist });
