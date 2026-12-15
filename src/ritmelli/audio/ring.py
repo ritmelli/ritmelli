@@ -1,5 +1,6 @@
 import json
 import math
+import sys
 import time
 from collections import deque
 from collections.abc import Callable
@@ -14,6 +15,7 @@ from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
 from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.effects import NO_FILTER
+from ritmelli.audio.live_input import LiveInput, OpenLive
 from ritmelli.audio.messages import (
     BLOCK,
     RATE,
@@ -297,9 +299,14 @@ class Lap:
         outbox: deque[AudioEvent],
         state: Callable[[], str],
         chain_of: Callable[[bytes], Chain | str],
+        open_live: OpenLive = lambda: None,
     ) -> None:
         self.port: tuple[Device, int] = (Nothing(), 0)
         self._open_ring = open_ring
+        self._open_live = open_live
+        self._live: tuple[LiveInput, Callable[[], None]] | None = None
+        self._live_retry_at = -math.inf
+        self._live_reported = False
         self._chain_of = chain_of
         self._chain: Chain | None = None
         self._kept: Preset | None = None
@@ -337,6 +344,7 @@ class Lap:
         self._laps.add(lap)
         device, target = self.port
         try:
+            self._connect_live(now)
             ring = self._ring(now)
             if ring is not None:
                 ring.target(target)
@@ -374,11 +382,24 @@ class Lap:
         return self._opened is not None
 
     def close(self) -> None:
+        live, self._live = self._live, None
+        if live is not None:
+            live[1]()
         if self._opened is not None:
             ring, close_ring = self._opened
             ring.heartbeat(False)
             ring.target(0)
             close_ring()
+
+    def _connect_live(self, now: float) -> None:
+        if self._live is None and now >= self._live_retry_at:
+            self._live_retry_at = now + RING_RETRY_S
+            try:
+                self._live = self._open_live()
+            except ValueError as error:
+                if not self._live_reported:
+                    print(error, file=sys.stderr)
+                    self._live_reported = True
 
     def _ring(self, now: float) -> Ring | None:
         if self._opened is None and now >= self._retry_at:
@@ -490,6 +511,8 @@ class Lap:
             self._due += BLOCK / RATE
 
     def _block(self, device: Device) -> NDArray[np.float32]:
+        if self._live is not None:
+            self._mixer.live(self._live[0].take(BLOCK))
         self._mixer.voice(self._voice_block(), self._voice_by_app)
         game, headphones = self._mixer.render()
         if headphones is not None:

@@ -29,6 +29,7 @@ from ritmelli.audio.feeder import (
     OpenDecoder,
     QuickSoundBank,
 )
+from ritmelli.audio.live_input import OpenLive
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
     BLOCK,
@@ -166,6 +167,7 @@ class Sound:
         on_event: Callable[[AudioEvent], None],
         m1_log: Path | None,
         journal: Path | None,
+        open_live: OpenLive = lambda: None,
     ) -> None:
         decks = self._decks = (Deck(int(STREAM_AHEAD)), Deck(int(STREAM_AHEAD)))
         self._claims, self._open_decoder = Claims(), open_decoder
@@ -189,7 +191,15 @@ class Sound:
         mixer = self._mixer = Metered(decks, levels, bank.slots, self._publish)
         outbox = self._outbox = mixer.outbox
         self._lap = Lap(
-            open_ring, mixer, levels, laps, headroom, outbox, mixer.state, chain_of
+            open_ring,
+            mixer,
+            levels,
+            laps,
+            headroom,
+            outbox,
+            mixer.state,
+            chain_of,
+            open_live,
         )
         self._meter: Meter | None = None
         self._enter_realtime, self._on_event = enter_realtime, on_event

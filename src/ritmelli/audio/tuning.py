@@ -6,6 +6,9 @@ HEADROOM_BLOCKS = Constant(
 RING_RETRY_S = Constant(
     1.0, "s", why="The ring exists only while a microphone with the filter is in use."
 )
+LIVE_STALE_S = Constant(
+    0.5, "s", why="Allow late beats but discard queued speech when the writer dies."
+)
 CATCH_UP_S = Constant(
     0.2, "s", why="Back from a reader or a late lap, the sound renders on from now."
 )

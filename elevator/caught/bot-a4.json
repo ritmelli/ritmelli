@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/audio/core/mixer.py", "rule": "PLR0915", "time": "2026-12-15T00:30:19+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/live_input_test.py", "rule": "RUF043", "time": "2026-12-15T00:30:19+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "874d84158f555575a1f4cd82d8e41bc150d1f68b88bd0f0f2a7ccfe1c71270f3"
+}
