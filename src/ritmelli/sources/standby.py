@@ -27,6 +27,7 @@ RECHECK = Constant(
 class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
+    served: bool = False
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
@@ -54,8 +55,13 @@ def _download(target: str, timeout: float) -> Pending:
     return pending
 
 
-def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
+def _pending(
+    effect: Resolve, target: str, timeout: float, retrying: bool
+) -> Pending | None:
     with lock:
+        if retrying:
+            previous = kept.get(effect.ref)
+            return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
@@ -69,11 +75,19 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     return pending
 
 
-def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved | None:
+def audio(
+    effect: Resolve,
+    target: str,
+    wanted: Callable[[], None],
+    *,
+    retrying: bool = False,
+) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     try:
-        download = _pending(effect, target, timeout)
+        download = _pending(effect, target, timeout, retrying)
+        if download is None:
+            return None
         deadline = children.clock() + timeout
         left = timeout
         while not wait([download.answer], timeout=min(left, RECHECK)).done:
@@ -97,6 +111,7 @@ def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved 
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
         return None
+    pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
     )

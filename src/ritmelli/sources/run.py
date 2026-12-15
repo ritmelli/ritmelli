@@ -101,14 +101,12 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if (
-            effect.similar
-            and effect.attempt == 1
-            and name == "youtube"
-            and not _retrying(effect, emit)
-        ):
+        if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
-            prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
+            wanted = partial(_wanted, effect, emit)
+            prepared = standby.audio(
+                effect, target, wanted, retrying=_retrying(effect, emit)
+            )
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:

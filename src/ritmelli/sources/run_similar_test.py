@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,7 +14,7 @@ from ritmelli.kernel.command import discover
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
-from ritmelli.sources.run_find_test import plant_once
+from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
 from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
 
@@ -50,6 +51,9 @@ def test_only_the_requested_track_starts_work(monkeypatch: pytest.MonkeyPatch) -
     keeper = Recording(discover(ritmelli.features), {}, retry)
     run.resolve(DECK, keeper.post)
     assert keeper.posted == [Resolved(DECK, STREAM)] and len(files) == 1
+    empty_cache(monkeypatch)
+    run.resolve(DECK, keeper.post)
+    assert len(files) == 1 and len(asked) == 2
 
 
 def test_both_failures_give_one_reply(
@@ -93,7 +97,7 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     last = standby.RECHECK / 2
     end = standby.PREPARE
     deadline = 40 + standby.WAIT
-    times = iter([0, 0, end - last, end, 32, 32, 40, 40, deadline, deadline])
+    times = iter([0, 0, end - last, end, 32, 32, 32, 32, 40, 40, deadline, deadline])
     monkeypatch.setattr(children, "clock", lambda: next(times))
     pause = SimpleNamespace(done=False)
     with patch.object(standby, "wait", return_value=pause) as poll:
@@ -103,6 +107,15 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls[0][2] == end < 30.1
     assert keeper.posted[-1] == Resolved(NEXT, STREAM)
     assert asked[0][2] == run.RESOLVE_TIMEOUT
+    file = Path(calls[0][1]["folder"]) / "late.webm"
+    file.write_bytes(b"audio")
+    calls[0][-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+    retry = LOADING.put(QueueState(retrying=REF, retries=1))
+    resuming = Recording(discover(ritmelli.features), {}, retry)
+    run.resolve(DECK, resuming.post)
+    [ready] = resuming.posted
+    assert isinstance(ready, Resolved) and ready.stream == str(file)
+    assert len(asked) == 1 and len(calls) == 1
     events: list[Event] = []
     second = replace(DECK, ref="youtube:bbbbbbbbbbb")
     with patch.object(standby, "wait", side_effect=[pause]):
