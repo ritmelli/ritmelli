@@ -14,6 +14,8 @@ class Resolve(Effect):
     ref: str
     attempt: int = 1
     until: float | None = None
+    similar: bool = False
+    on_air: str | None = None
 
 
 @dataclass(frozen=True)

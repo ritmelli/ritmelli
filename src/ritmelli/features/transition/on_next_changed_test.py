@@ -1,6 +1,7 @@
 import pytest
 
 from ritmelli.audio.effects import DropTransition
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
@@ -50,3 +51,12 @@ def test_a_change_during_the_overlap_waits_for_the_end_of_the_splice() -> None:
     overlap = TransitionState(done=PLAN, stage="overlap", armed=Armed(TWO, PLAN))
     state = NOW_FIRST.put(overlap)
     assert next_changed(state, NextChanged()) == Outcome(state)
+
+
+def test_a_similar_track_is_prepared_before_the_deck_needs_it() -> None:
+    head = Entry("q1", "youtube:abcdefghijk", "One", similar=True)
+    start = State().put(QueueState(items=(head,))).put(TransitionState(stage="due"))
+    now = Track("youtube:aaaaaaaaaaa", "Now", similar=True)
+    found = next_changed(start.put(PlaybackState(now, "playing")), NextChanged())
+    lookup = Resolve(head.ref, lane="transition.next", similar=True, on_air=now.ref)
+    assert found.effects == (lookup,)

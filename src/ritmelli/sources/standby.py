@@ -1,0 +1,85 @@
+"""Keep the upcoming autoplay track off the shelf. A transition and the deck
+can ask for the same audio while it is still being prepared."""
+
+import sys
+from collections import OrderedDict
+from collections.abc import Mapping
+from concurrent.futures import Future
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
+from typing import Any
+
+from ritmelli.kernel import Constant
+from ritmelli.sources import children
+from ritmelli.sources.effects import Resolve, Resolved
+
+KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
+WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
+PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
+
+
+@dataclass
+class Pending:
+    folder: TemporaryDirectory[str]
+    answer: Future[Mapping[str, Any] | children.SourceFailed]
+
+
+kept: OrderedDict[str, Pending] = OrderedDict()
+lock = Lock()
+
+
+def _pending(effect: Resolve, target: str, wait: float) -> Pending:
+    with lock:
+        if effect.on_air and effect.on_air in kept:
+            kept.move_to_end(effect.on_air)
+        if effect.ref in kept:
+            kept.move_to_end(effect.ref)
+            return kept[effect.ref]
+        folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
+        pending = Pending(folder, Future())
+        request = {"op": "download", "target": target, "folder": folder.name}
+        try:
+            children.once(
+                "youtube", request, wait, lambda _: None, pending.answer.set_result
+            )
+        except OSError:
+            folder.cleanup()
+            raise
+        kept[effect.ref] = pending
+        if len(kept) > KEEP:
+            _, old = kept.popitem(last=False)
+            old.folder.cleanup()
+        return pending
+
+
+def audio(effect: Resolve, target: str) -> Resolved | None:
+    wait = PREPARE if effect.lane == "transition.next" else WAIT
+    pending = None
+    try:
+        pending = _pending(effect, target, wait)
+        answer = pending.answer.result(timeout=wait)
+        if isinstance(answer, children.SourceFailed):
+            raise answer
+        hit = children.hit(answer["hit"])
+        file = Path(pending.folder.name) / answer["file"]
+        if hit.ref != effect.ref or file.name != answer["file"]:
+            raise children.SourceFailed("wrong autoplay track")
+        if not file.is_file() or not file.stat().st_size:
+            raise FileNotFoundError
+        return Resolved(
+            effect,
+            str(file),
+            hit.ref.partition(":")[2],
+            hit.duration,
+            hit.title,
+            hit.channel,
+            hit.thumb,
+        )
+    except (OSError, KeyError, TypeError, children.SourceFailed) as error:
+        with lock:
+            if pending and pending.answer.done() and pending is kept.get(effect.ref):
+                kept.pop(effect.ref).folder.cleanup()
+        print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+        return None

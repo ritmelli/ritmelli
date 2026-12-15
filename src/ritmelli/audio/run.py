@@ -226,6 +226,20 @@ def _says_nothing_new(attached: Attached, event: Measured) -> bool:
     return attached.whole_token in attached.loads
 
 
+def _measured(attached: Attached, load: LoadDeck | AdoptDeck, event: Measured) -> None:
+    if _says_nothing_new(attached, event):
+        return
+    started = attached.started_token == event.token
+    if event.whole:
+        attached.whole_token, attached.lufs = event.token, event.lufs
+        if started or isinstance(load, AdoptDeck):
+            attached.post(LoudnessMeasured(load, event.lufs))
+    goal = gain_db(event.lufs)
+    attached.goals[event.token] = goal
+    if started:
+        attached.post(GainAimed(load, goal))
+
+
 def _of_load(
     attached: Attached,
     load: LoadDeck | AdoptDeck,
@@ -237,22 +251,16 @@ def _of_load(
         case Started() if isinstance(load, LoadDeck):
             attached.started_token = event.token
             attached.post(DeckStarted(load, event.frame, event.seconds))
+            if attached.whole_token == event.token and attached.lufs is not None:
+                attached.post(LoudnessMeasured(load, attached.lufs))
             if (goal := attached.goals.get(event.token)) is not None:
                 attached.post(GainAimed(load, goal))
         case Failed() if isinstance(load, LoadDeck):
             attached.post(DeckFailed(load, event.reason))
         case Ended():
             attached.post(DeckEnded(load, event.frame, event.seconds))
-        case Measured() if _says_nothing_new(attached, event):
-            pass
         case Measured():
-            if event.whole:
-                attached.whole_token, attached.lufs = event.token, event.lufs
-                attached.post(LoudnessMeasured(load, event.lufs))
-            goal = gain_db(event.lufs)
-            attached.goals[event.token] = goal
-            if attached.started_token == event.token:
-                attached.post(GainAimed(load, goal))
+            _measured(attached, load, event)
         case _:
             pass
 

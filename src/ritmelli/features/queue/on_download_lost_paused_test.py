@@ -5,9 +5,10 @@ import pytest
 from ritmelli.audio.effects import StopDeck
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_download_lost import download_lost
-from ritmelli.features.queue.state import DownloadLost
+from ritmelli.features.queue.state import DownloadLost, Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State, message
+from ritmelli.sources.effects import Resolve
 
 TWO = Track("youtube:bbbbbbbbbbb", "Two")
 LOST = DownloadLost(TWO.ref, "gone")
@@ -31,3 +32,14 @@ def test_a_deck_whose_stream_opens_stays_when_the_file_is_lost(
 ) -> None:
     opening = State().put(deck)
     assert download_lost(opening, LOST) == Outcome(opening)
+
+
+def test_losing_a_similar_tracks_file_stops_the_old_deck_and_loads_the_next() -> None:
+    waiting = replace(WAITING, track=replace(TWO, similar=True), status="loading")
+    head = Entry("q1", "mock:one", "One")
+    start = State().put(waiting).put(QueueState(items=(head,)))
+    moved = download_lost(start, LOST)
+    assert moved.effects == (
+        StopDeck(lane="deck.load"),
+        Resolve(head.ref, lane="deck.load"),
+    )

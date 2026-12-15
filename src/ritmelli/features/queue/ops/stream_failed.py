@@ -25,8 +25,17 @@ def stream_failed(
         case PlaybackState(track=Track(ref, title)) as deck if ref in running:
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
+        case PlaybackState(track=Track(similar=True), status="loading") if not retrying:
+            if advanced := went_on(state):
+                queue = replace(
+                    advanced.state[QueueState], history=state[QueueState].history
+                )
+                refused = play_failed(state, "queue.play_failed", detail=reason)
+                return replace(
+                    advanced, state=advanced.state.put(queue), rejected=refused.rejected
+                )
         case _:
             if retrying:
                 state, _ = retire(state)
                 state = no_retries(state)
-            return play_failed(state, "queue.play_failed", detail=reason)
+    return play_failed(state, "queue.play_failed", detail=reason)
