@@ -1,6 +1,7 @@
 @import url(phone-player.css);
 @import url(phone-search.css);
 @import url(phone-effects.css);
+@import url(phone-queue.css);
 /* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
    the panes, the open pane that scrolls, and the button row under it in the same place on every pane but the search,
    which takes the whole column with no mini header and no row. */
