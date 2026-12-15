@@ -23,8 +23,7 @@ look = {icon = "spiral"}
 - `extra`: optional, a second chain, written as `stage` is. The noise of the `radio` stage, its hiss, crackles and beep,
   goes through it and joins the voice after the leveler. An effect with `extra` has a `radio` stage in `stage`.
 - `look`: optional, what the list of effects hands to the screen to show the effect. It holds one key, and no other:
-  `icon`, the name of its line drawing in the icon set of the screen, such as `spiral`. With no look, or a name with no
-  drawing in the set, the screen draws the music note.
+  `icon`, the name of its line drawing in the icon set of the screen, such as `spiral`.
 
 | `kind` | Numbers |
 |---|---|

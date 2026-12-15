@@ -71,7 +71,7 @@ def _stage(table: Any, name: str) -> Stage:
 
 def _look(table: Any, name: str) -> EffectLook:
     match table:
-        case {"icon": str(icon), **rest} if not rest:
+        case {"icon": str(icon), **rest} if icon and not rest:
             return EffectLook(icon)
         case _:
             raise ValueError(

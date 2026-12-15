@@ -56,6 +56,7 @@ def test_a_toml_out_of_shape_raises_with_the_name_of_the_effect() -> None:
         ECHO + "stage = 1",
         ECHO + "extra = 1",
         ECHO + LOOK.replace('"spiral"', "1"),
+        ECHO + LOOK.replace('"spiral"', '""'),
         ECHO + LOOK.replace("}", ', size = "big"}'),
     )
     for text in broken:
