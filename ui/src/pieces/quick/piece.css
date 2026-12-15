@@ -8,7 +8,7 @@
 #quick:not(.desk *):not(:has(.sound:not([hidden]))) { display: none; }
 #quick h2 { margin-bottom: 9px; font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
 #quick .sounds { display: grid; grid-template-columns: minmax(0, 182fr) minmax(0, 144fr); gap: 8px; }
-#quick .sound { height: 36px; container-type: inline-size; }
+#quick .sound { height: var(--sound-height, 36px); container-type: inline-size; }
 #quick .sound[data-playing] { --tint: rgb(255 255 255 / 19%); }
 #quick :is(.play, .more, .add) { border: 0; background: none; }
 #quick .play {
@@ -49,8 +49,8 @@
    Where the pill refracts, the fade goes on its parts, since a fade of the pill would hide the page from the layer of
    its refraction. */
 #quick:not(.desk *) h2 {
-  margin-bottom: 6px; font-size: 15.5px; font-weight: 600; letter-spacing: normal; line-height: 19px;
-  color: rgb(243 248 255 / 94%);
+  margin-bottom: var(--heading-gap, 6px); font-size: 15.5px; font-weight: 600; letter-spacing: normal;
+  line-height: 19px; color: rgb(243 248 255 / 94%);
 }
 #quick:not(.desk *) .sounds {
   display: flex; gap: 9px; overflow-x: auto; margin-inline: calc(-1 * var(--bleed)); padding: 5px var(--bleed);
@@ -77,6 +77,7 @@
    place to add one. With no sound, a fan of three sounds over the first steps and Add sound. */
 @media (max-width: 999.98px) {
   .desk #quick :is(h2, .keys) { display: none; }
+  .desk #quick :is(.empty, .hint, .add, .sound > *) { animation: var(--tab-fade, none); }
   .desk #quick .hint {
     display: flex; align-items: center; gap: 8px; margin: 5px 0 14px; padding: 0 4px; font-size: 14px;
     color: rgb(255 255 255 / 79%);

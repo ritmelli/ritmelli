@@ -11,9 +11,12 @@ from threading import Timer
 from typing import Any
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Constant, Emit, Event, runs
 from ritmelli.kernel.keeper import Keeper
-from ritmelli.sources import children
+from ritmelli.sources import children, standby
 from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 from ritmelli.sources.effects import (
     AlbumTrack,
@@ -64,6 +67,38 @@ CHANNEL_TIMEOUT = Constant(
 )
 
 
+def _wanted(effect: Resolve, emit: Emit) -> None:
+    owner = getattr(emit, "__self__", None)
+    if not effect.similar or not isinstance(owner, Keeper):
+        return
+    state = owner.snapshot().state
+    if effect.lane == "transition.next":
+        items = state[QueueState].items
+        finding = state[TransitionState].stage == "finding"
+        if finding and items and items[0].ref == effect.ref:
+            return
+    else:
+        track = state[PlaybackState].track
+        if track is not None and track.ref == effect.ref:
+            return
+    raise SourceFailed("no longer requested")
+
+
+def _retrying(effect: Resolve, emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    return (
+        effect.lane == "deck.load"
+        and isinstance(owner, Keeper)
+        and owner.snapshot().state[QueueState].retrying == effect.ref
+    )
+
+
+def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
+    request = {"op": "resolve", "target": target}
+    left = max(1, math.ceil(end - children.clock()))
+    return Resolved(effect, **children.ask(name, request, left))
+
+
 @runs(Resolve, rail="sources")
 def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
@@ -71,9 +106,23 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         end = children.clock() + RESOLVE_TIMEOUT
     try:
         name, target = children.split(effect.ref)
-        request = {"op": "resolve", "target": target}
-        left = max(1, math.ceil(end - children.clock()))
-        found = children.ask(name, request, left)
+        prepared = None
+        if effect.similar and effect.attempt == 1 and name == "youtube":
+            _wanted(effect, emit)
+            stream = None
+            if effect.lane == "deck.load" and effect.stream_error is None:
+                stream = partial(_stream, effect, name, target, end - standby.WAIT)
+            wanted = partial(_wanted, effect, emit)
+            prepared = standby.audio(
+                effect, target, wanted, stream, retrying=_retrying(effect, emit)
+            )
+            if prepared is None and effect.stream_error is not None:
+                raise SourceFailed(effect.stream_error)
+            if effect.lane == "transition.next":
+                end = children.clock() + RESOLVE_TIMEOUT
+        if prepared is None:
+            _wanted(effect, emit)
+            prepared = _stream(effect, name, target, end)
     except Exception as error:
         tried = f"attempt {effect.attempt} of {int(RESOLVE_TRIES)}"
         print(f"stream: {tried} failed for {effect.ref}: {error}", file=sys.stderr)
@@ -84,7 +133,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         again = replace(effect, attempt=effect.attempt + 1, until=end)
         Timer(RESOLVE_PAUSE, emit, (ResolveFailed(effect, str(error), again),)).start()
     else:
-        emit(Resolved(effect, **found))
+        emit(prepared)
 
 
 @runs(FindChannel, rail="sources")

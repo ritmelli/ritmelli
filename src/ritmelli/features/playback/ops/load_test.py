@@ -1,3 +1,7 @@
+from dataclasses import replace
+
+from ritmelli.features.library.state import Download, LibraryState
+from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.kernel import Message, State
@@ -15,6 +19,23 @@ def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -
         one, "loading", repeat=True, anchor=cut, starting=True
     )
     assert effect == Resolve("mock:one", lane="deck.load")
+
+
+def test_a_recommendation_prepares_audio_before_loading() -> None:
+    track = Track("youtube:abcdefghijk", "One", similar=True)
+    deck = PlaybackState(track, "loading", anchor=Anchor(0, 0.0), starting=True)
+    assert load(State(), track, 0.0, False)[0] == State().put(deck)
+    job = Download(track.ref, "download", "One", "running", 0.5, None, None, True, 0.0)
+    other = replace(job, id="youtube:bbbbbbbbbbb")
+    busy = State().put(LibraryState(downloads=(job, other)))
+    fresh, effect = load(busy, track, 0.0, False)
+    assert fresh[LibraryState].downloads == (replace(job, play=False), other)
+    manual, _ = load(busy, replace(track, similar=False), 0.0, False)
+    assert manual[LibraryState] == busy[LibraryState]
+    assert effect == Resolve(track.ref, lane="deck.load", similar=True)
+    assert find_stream(track.ref, "transition.next", True, "mock:a") == Resolve(
+        track.ref, lane="transition.next", similar=True, on_air="mock:a"
+    )
 
 
 def test_a_record_of_the_shelf_is_found_by_storage_and_never_resolved() -> None:

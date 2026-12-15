@@ -34,7 +34,15 @@
   .desk [role="tab"] { transition: color 180ms ease; }
   .desk .tabs-place[data-from] > :not(.tabs) { animation: tab-in 200ms var(--spring); }
   .desk .tabs-place[data-from] > .mix-place { animation-name: tab-slide; }
+  /* Keep the page behind the quick sounds visible to their refraction as the tab slides in. */
+  @media (prefers-reduced-transparency: no-preference) {
+    html[data-refraction] .tabs-place[data-from] > :has(> #quick) {
+      animation-name: tab-slide;
+      --tab-fade: tab-fade 200ms var(--spring);
+    }
+  }
   .desk .tabs-place[data-from="left"] { --tab-from: -14px; }
 }
 @keyframes tab-in { from { opacity: 0; translate: var(--tab-from, 14px); } }
 @keyframes tab-slide { from { translate: var(--tab-from, 14px); } }
+@keyframes tab-fade { from { opacity: 0; } }

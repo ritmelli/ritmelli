@@ -1,4 +1,5 @@
 from ritmelli.audio.effects import StopDeck
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.stream_failed import stream_failed
@@ -9,6 +10,11 @@ from ritmelli.kernel import Outcome, Result, State, on
 @on(DownloadLost)
 def download_lost(state: State, event: DownloadLost, /) -> Outcome[Result]:
     match state[PlaybackState]:
+        case PlaybackState(track=Track(similar=True)) if any(
+            job.id == event.ref and not job.play
+            for job in state[LibraryState].downloads
+        ):
+            return Outcome(state)
         case PlaybackState(track=Track(ref), starting=True, load_sent=False) if (
             ref == event.ref
         ):
