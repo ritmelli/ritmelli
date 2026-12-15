@@ -303,8 +303,8 @@ export function mount(root, { send, mirror, t }) {
   /**
    * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
    * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
-   * group over the YouTube rows, whose title on the Shelf tells how many. Tells whether they changed; a focus on a row
-   * that leaves goes to the field.
+   * group over the line of the YouTube search and its rows, so they keep their place as that line comes and goes; on
+   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
@@ -476,7 +476,7 @@ export function mount(root, { send, mirror, t }) {
   showDown();
   youtube.textContent = t(lit ? "search.group.youtube" : "search.on_youtube");
   pick(".shelf .group").replaceChildren(t(lit ? "search.group.shelf" : "search.on_shelf"), count);
-  if (!lit) roll.prepend(shelf);
+  if (!lit) roll.prepend(shelf, status, error);
   pill.setAttribute("aria-keyshortcuts", "Control+K");
   cancel.textContent = t("search.cancel");
   const magnifier = pick(".magnifier");
