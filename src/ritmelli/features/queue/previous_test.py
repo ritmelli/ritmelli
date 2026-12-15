@@ -27,12 +27,14 @@ def test_an_empty_deck_plays_the_last_record_or_refuses_without_history() -> Non
         .put(QueueState(history=(ONE,)))
         .put(PlaybackState(anchor=Anchor(0, 60.0)))
     )
-    assert run(stopped, Previous()) == Outcome(
+    previous = Outcome(
         State().put(QueueState()).put(LOADING),
         effects=(RESOLVE,),
         events=MOVED,
         result=WentBack("previous"),
     )
+    assert run(stopped, Previous()) == previous
+    assert run(stopped, Previous(track=True)) == previous
 
 
 def test_a_record_on_the_deck_reads_its_second_or_with_no_history_starts_over() -> None:
@@ -40,7 +42,13 @@ def test_a_record_on_the_deck_reads_its_second_or_with_no_history_starts_over() 
     assert run(playing, Previous()) == Outcome(
         playing, reply_on=ReadPosition("mock:two")
     )
+    assert run(playing, Previous(track=True)) == Outcome(
+        playing, reply_on=ReadPosition("track:mock:two")
+    )
     ended = State().put(PlaybackState(TWO, "ended"))
+    assert run(ended, Previous(track=True)) == Outcome(
+        ended, rejected=Rejected("queue.no_previous")
+    )
     assert run(ended, Previous()) == Outcome(
         State().put(PlaybackState(TWO, "playing")),
         effects=(SeekDeck(0.0),),
@@ -53,13 +61,19 @@ def test_while_it_loads_it_goes_back_up_to_3_s_and_otherwise_starts_over() -> No
     two = PlaybackState(TWO, "loading", anchor=Anchor(0, 3.0), starting=True)
     back = Entry("q0", "mock:two", "Two", tempo=TWO.tempo)
     queue = QueueState(items=(back,), next_qid=1)
-    assert run(State().put(history).put(two), Previous()) == Outcome(
+    previous = Outcome(
         State().put(queue).put(LOADING),
         effects=(RESOLVE,),
         events=MOVED,
         result=WentBack("previous"),
     )
+    assert run(State().put(history).put(two), Previous()) == previous
     held = replace(two, status="paused", anchor=Anchor(0, 30.0))
+    assert run(State().put(history).put(held), Previous(track=True)) == previous
+    loading = State().put(two)
+    assert run(loading, Previous(track=True)) == Outcome(
+        loading, rejected=Rejected("queue.no_previous")
+    )
     for load_sent in (False, True):
         effects = (SeekDeck(0.0),) if load_sent else ()
         for start in (State().put(history).put(held), State().put(two)):
