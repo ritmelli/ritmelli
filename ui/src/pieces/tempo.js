@@ -2,18 +2,22 @@
 /** @import { Tools } from "../main.js" */
 
 const SAME_SPEED = 0.0005;
-const decimal = new Intl.NumberFormat(document.documentElement.lang, {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const NO_BPM = decimal.format(10).replace(/\d/g, "-");
+
+/**
+ * A number to a tenth in the language the page has at the call: the texts set that language once they load, and this
+ * module can load before them.
+ * @param {number} value
+ */
+function decimal(value) {
+  return value.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
 
 /**
  * A tempo to a tenth in the language of the page, or dashes in place of the digits for none.
  * @param {number | null} bpm
  */
 export function bpmText(bpm) {
-  return bpm ? decimal.format(bpm) : NO_BPM;
+  return bpm ? decimal(bpm) : decimal(10).replace(/\d/g, "-");
 }
 
 /**
@@ -21,7 +25,7 @@ export function bpmText(bpm) {
  * @param {number} shift the speed minus 1
  */
 export function speedText(shift) {
-  return Math.abs(shift) < SAME_SPEED ? "" : `${shift > 0 ? "+" : "-"}${decimal.format(Math.abs(shift * 100))}%`;
+  return Math.abs(shift) < SAME_SPEED ? "" : `${shift > 0 ? "+" : "-"}${decimal(Math.abs(shift * 100))}%`;
 }
 
 /**
