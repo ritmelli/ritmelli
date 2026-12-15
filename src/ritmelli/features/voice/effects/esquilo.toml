@@ -4,4 +4,4 @@ compensation_db = 0.7
 name = {pt = "Esquilo", en = "Chipmunk"}
 desc = {pt = "A sua voz bem mais aguda (oito semitons acima).", en = "Your voice, much higher (eight semitones up)."}
 stage = [{kind = "pitch", semitones = 8, window = 1024, crossfade = 512}]
-look = {color = "#B85328", ink = "#F5EAD6", label = "OCTAVE", font = "wide", finish = "plain", icon = "squirrel", enamel = "#DC6824"}
+look = {icon = "squirrel"}

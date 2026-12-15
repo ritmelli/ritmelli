@@ -4,4 +4,4 @@ compensation_db = 2.7
 name = {pt = "Eco", en = "Echo"}
 desc = {pt = "Repete o final das suas frases.", en = "Repeats the end of your sentences."}
 stage = [{kind = "delay", seconds = 0.28, feedback = 0.45, mix = 0.4}]
-look = {color = "#3B563B", ink = "#EAE0C8", label = "DELAY", font = "wide", finish = "hammered", icon = "spiral", enamel = "#1E642E"}
+look = {icon = "spiral"}

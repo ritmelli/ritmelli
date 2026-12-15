@@ -1,4 +1,3 @@
-import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -72,19 +71,8 @@ def _stage(table: Any, name: str) -> Stage:
 
 def _look(table: Any, name: str) -> EffectLook:
     match table:
-        case {
-            "color": str(color),
-            "ink": str(ink),
-            "label": str(label),
-            "font": "normal" | "narrow" | "wide" | "italic" as font,
-            "finish": "plain" | "hammered" as finish,
-            "icon": str(icon),
-            "enamel": str(enamel),
-            **rest,
-        } if not rest and all(
-            re.fullmatch("#[0-9A-F]{6}", each) for each in (color, ink, enamel)
-        ):
-            return EffectLook(color, ink, label, font, finish, icon, enamel)
+        case {"icon": str(icon), **rest} if not rest:
+            return EffectLook(icon)
         case _:
             raise ValueError(
                 f"{name}: a look out of the shape that effects/README.md gives: {table}"

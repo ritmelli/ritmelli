@@ -8,4 +8,4 @@ stage = [
     {kind = "phaser", rate_hz = 1.2, depth = 0.8, hz = 1300, feedback = 0.0, mix = 0.6},
     {kind = "chorus", rate_hz = 2, depth = 0.3, delay_ms = 7.0, feedback = 0.0, mix = 0.4},
 ]
-look = {color = "#7D8C3C", ink = "#1D220E", label = "MOD", font = "italic", finish = "plain", icon = "alien", enamel = "#607C32"}
+look = {icon = "alien"}

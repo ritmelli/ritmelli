@@ -13,7 +13,7 @@ from ritmelli.ports.voice_changer.effects import StartVoiceChanger, StopVoiceCha
 
 PEDAL = "voice-changer"
 LANE = "voice.changer"
-LOOK = EffectLook("#4B2245", "#EBCB7A", "VOX", "wide", "plain", PEDAL, "#582250")
+LOOK = EffectLook(PEDAL)
 
 
 def with_pedal(latency_ms: Callable[[], float], /) -> tuple[VoiceEffectOption, ...]:

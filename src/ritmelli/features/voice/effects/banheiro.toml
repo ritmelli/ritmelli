@@ -6,4 +6,4 @@ desc = {pt = "Sala pequena de azulejos.", en = "Small tiled room."}
 stage = [
     {kind = "fdn", size_ms = 25, low_seconds = 0.98, mid_seconds = 1.0, high_seconds = 1.0, low_hz = 250, high_hz = 4000, diffusion_ms = 25, steps = 4, pre_delay_ms = 0.0, modulation_ms = 0.25, early = 1.0, wet = 0.0887, dry = 1.6},
 ]
-look = {color = "#769688", ink = "#1B2823", label = "REVERB", font = "normal", finish = "plain", icon = "toilet", enamel = "#3A7C6A"}
+look = {icon = "toilet"}

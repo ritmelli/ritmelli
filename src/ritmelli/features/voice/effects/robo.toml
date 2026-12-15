@@ -8,4 +8,4 @@ stage = [
     {kind = "chorus", rate_hz = 0.6, depth = 0.15, delay_ms = 7.0, feedback = 0.0, mix = 0.3},
     {kind = "gain", db = 3},
 ]
-look = {color = "#9E9585", ink = "#231C16", label = "RING MOD", font = "wide", finish = "hammered", icon = "robot", enamel = "#9C8672"}
+look = {icon = "robot"}
