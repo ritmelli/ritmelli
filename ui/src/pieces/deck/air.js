@@ -1,14 +1,14 @@
 /**
  * The deck on air, as the deck, the hero and the mix read it: the second it is at, a time as a clock, the time to the
- * next transition and the tempo of a beat transition, the tempo it plays at, the plan of a transition read at a second
- * of the track on air, how far the tracks crossed, and the track that went out.
+ * next transition, the tempo of a beat transition and its pace as text, the tempo it plays at, the plan of a transition
+ * read at a second of the track on air, how far the tracks crossed, and the track that went out.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
  * `fade_in`, then in a straight line to full at `full_at`.
  */
 
-import { speedText, tempoOf } from "../tempo.js";
+import { bpmText, speedText, tempoOf } from "../tempo.js";
 
 /** @import { EffectsPlan, PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -60,6 +60,20 @@ export function comingIn(mirror) {
  */
 export function beatTempo(plan) {
   return plan.grid_out?.bpm ?? null;
+}
+
+/**
+ * The pace of a beat transition as the player and the hero write it: the tempo of `beatTempo` in the text of `key` of
+ * the piece, then in parentheses the speed the next track starts at, unless it starts at its own. Empty for a volume
+ * transition.
+ * @param {EffectsPlan} plan
+ * @param {Tools["t"]} t
+ * @param {string} key a text of the piece that writes the tempo at `{bpm}`
+ */
+export function paceText(plan, t, key) {
+  const bpm = beatTempo(plan), speed = speedText(plan.speed - 1);
+  const tempo = bpm ? t(key, { bpm: bpmText(bpm) }) : "";
+  return tempo && speed ? `${tempo} (${speed})` : tempo;
 }
 
 /**

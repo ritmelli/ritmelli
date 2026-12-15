@@ -1,13 +1,13 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { beatTempo, clock, crossedNow, outgoingTrack, paceOf } from "../deck/air.js";
+import { clock, crossedNow, outgoingTrack, paceOf, paceText } from "../deck/air.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import { resumable } from "../shelf/resume.js";
-import { bpmText, speedText } from "../tempo.js";
+import { bpmText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
@@ -217,11 +217,9 @@ export function mount(root, tools) {
       face(incoming, track);
     }
     const plan = transition?.done;
-    const shift = plan?.beat ? speedText(plan.speed - 1) : "";
-    const bpm = plan ? beatTempo(plan) : null;
-    const tempo = bpm ? ` · ${t("hero.bpm", { bpm: bpmText(bpm) })}` : "";
+    const tempo = plan ? paceText(plan, t, "hero.bpm") : "";
     const how = t(plan?.beat ? "hero.sync" : "hero.fade");
-    const paced = tempo && shift ? `${tempo} (${shift})` : tempo;
+    const paced = tempo && ` · ${tempo}`;
     if (kind.textContent !== how) kind.textContent = how;
     if (pace.textContent !== paced) pace.textContent = paced;
     paintTrackSave(save, mirror.state, t);
