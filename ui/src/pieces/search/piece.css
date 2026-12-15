@@ -1,27 +1,47 @@
 #search { padding: 12px 16px; }
-#search form { display: flex; align-items: center; gap: 4px; max-width: 600px; }
+#search form { display: flex; align-items: center; gap: 9px; }
 #search input {
-  flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--aluminium-dark); border-radius: 8px;
-  background: var(--vinyl); color: var(--ivory); font-size: .9375rem;
+  flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; font-size: 15px; outline: none;
 }
-#search input::placeholder { color: var(--ivory-2); opacity: 1; }
-/* Off the desk the magnifier sits inside the end of the empty field, and the clear key takes its place while the field
-   holds text, as in v0.7.0: Chrome shows its own clear mark only while the field has the focus, so after a tap
-   elsewhere the first tap there only gave the focus back. The left margin of each takes back the gap of the form, its
-   width and 1 px, and its position paints it over a field that has a layer of its own. Enter still searches. */
-#search input:placeholder-shown { padding-right: 46px; }
-#search input:not(:placeholder-shown) { padding-right: 50px; }
+#search input::placeholder { color: rgb(242 246 255 / 80%); opacity: 1; }
 #search input::-webkit-search-cancel-button { display: none; }
+/* The magnifier at the start of the field, and the clear key at its end: Chrome shows its own clear mark only while
+   the field has the focus, so the page draws its own, as v0.7.0 did. Enter still searches. */
 #search :is(.magnifier, .clear) {
-  position: relative; align-self: stretch; margin-block: 1px; margin-right: 1px; border: 0;
-  place-items: center; border-radius: 0 8px 8px 0; background: none;
+  position: relative; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0;
+  border-radius: 50%; background: none;
 }
-#search .magnifier { display: grid; width: 44px; margin-left: -49px; color: var(--ivory-2); }
-#search .clear { display: none; width: 48px; margin-left: -53px; }
+#search .magnifier { order: -1; }
+#search :is(.magnifier, .clear) svg { width: 18px; height: 18px; }
 #search :is(.magnifier, .clear):is(:active, .down) { background: rgba(255, 240, 220, .08); }
-#search input:not(:placeholder-shown) + .magnifier { display: none; }
-#search input:not(:placeholder-shown) ~ .clear { display: grid; }
-#search .magnifier svg { width: 1.125rem; height: 1.125rem; }
+/* Off the desk, on the phone, the field is the bar of glass of the approved prototype, with its × only while it holds
+   text, and an empty layer around the magnifier and the × for a finger. On the Shelf, Cancel sits on the right of the
+   bar while the field holds text or results are open, and the bar takes the whole row while Cancel hides. */
+#search:not(.desk *) .overlay {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+}
+#search:not(.desk *) .overlay:has(> .cancel[hidden]) { column-gap: 0; }
+#search:not(.desk *) .found { grid-column: 1 / -1; }
+#search:not(.desk *) form {
+  --fill: linear-gradient(155deg, #E5F4FF22, #DBEEFF0D);
+  height: 40px; padding: 0 14px; border-radius: 999px; background: var(--fill); color: var(--text);
+  box-shadow: inset 0 1px 1px #FFFFFF47, inset 0 -1px 1px #FFFFFF24, inset 0 0 8px #F3FAFF0C;
+  -webkit-backdrop-filter: blur(18px) saturate(1.65) brightness(.84);
+  backdrop-filter: blur(18px) saturate(1.65) brightness(.84);
+}
+@media (prefers-reduced-transparency: reduce) {
+  #search:not(.desk *) form {
+    background: var(--fill), var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+#search:not(.desk *) form:has(input:not(:placeholder-shown)) { gap: 7px; padding-right: 11px; }
+#search:not(.desk *) input { height: 100%; color: white; line-height: normal; caret-color: #56B5FF; }
+#search:not(.desk *) :is(.magnifier, .clear)::after { content: ""; position: absolute; inset: -11px; }
+#search:not(.desk *) .clear { opacity: .8; }
+#search:not(.desk *) input:placeholder-shown ~ .clear { display: none; }
+#search:not(.desk *) .cancel {
+  padding: 0; border: 0; background: none; color: var(--text); font-size: 15px; line-height: normal;
+}
 #search .found { margin-top: 16px; }
 #search h2 {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -91,36 +111,29 @@
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--signal); }
 #search .sub .time { display: none; }
-#search .save, #search .queue, #search .back {
+#search .save, #search .queue {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
 }
-#search .queue, #search .back { color: var(--ivory-2); }
-#search li svg, #search .back svg, #search .clear svg { width: 22px; height: 22px; }
+#search .queue { color: var(--ivory-2); }
+#search li svg { width: 22px; height: 22px; }
 #search .title { text-shadow: 0 2px 0 var(--outline); }
 #search .sub { text-shadow: 0 1.5px 0 var(--outline); }
 #search :is(.save, .queue) > svg { filter: drop-shadow(0 1.5px 0 var(--outline)); }
 @media (hover: hover) {
   #search .clear:hover { color: #fff; }
-  #search button.line:hover, #search .save:hover, #search .queue:hover, #search .back:hover {
+  #search button.line:hover, #search .save:hover, #search .queue:hover {
     background: rgba(255, 240, 220, .06);
   }
-  #search .save:not(.saved, .retry):hover, #search .queue:hover, #search .back:hover { color: var(--ivory); }
+  #search .save:not(.saved, .retry):hover, #search .queue:hover { color: var(--ivory); }
 }
 #search button.line:is(:active, .down) { background: rgba(255, 240, 220, .1); }
 #search :is(.save, .queue):is(:active, .down) { background: rgba(255, 240, 220, .12); }
-#search .back:is(:active, .down) { background: rgba(255, 240, 220, .08); }
 #search .more {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 44px; padding-bottom: 4px; font-size: .875rem; text-align: center;
 }
 @media (min-width: 900px) { #search .roll { max-height: 60vh; overflow-y: auto; } }
-/* Under 900 px the back arrow sits inside the start of the field while results are open, as in v0.7.0: its right margin
-   takes back the gap of the form, its width and 1 px, and its position paints it over the field. */
-@media (max-width: 899.98px) {
-  #search .back { position: relative; margin-inline: 1px -49px; border-radius: 8px 0 0 8px; color: var(--ivory); }
-  #search .back:not([hidden]) + input { padding-left: 46px; }
-}
 @media (max-width: 720px) {
   #search .line { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; gap: 12px; }
   #search .cover { border-radius: 4px; box-shadow: 2px 2px 6px rgba(0, 0, 0, .4); }
@@ -131,8 +144,7 @@
 /* On the desk the search is a pill in the top, as the approved prototype of the glass desk draws it, and opens over
    the page where layouts/desk.js places it: its field in the place and the size of the pill, with the magnifier at its
    start and the clear key, a white × on a dim disc, and Esc at its end, its results under it, and the veil behind
-   them. Elsewhere the field and the results sit in the place of the search, and the clear key is the disc of v0.7.0
-   with the × cut out. */
+   them. Elsewhere the field and the results sit in the place of the search. */
 #search :is(.pill, .esc) { display: none; }
 .desk #search .pill {
   display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 18px; border-radius: 999px;
@@ -164,17 +176,8 @@
   position: relative; flex: none; width: var(--search-field-width); height: 46px;
   margin-left: var(--search-field-inset); gap: 10px; padding: 0 13px 0 18px; border-radius: 999px;
 }
-.desk #search input {
-  padding: 0; border: 0; background: none; color: inherit; font-size: 15px; outline: none; transform: translateY(-1px);
-}
-.desk #search input::placeholder { color: rgb(242 246 255 / 80%); }
-.desk #search form > :is(.magnifier, .clear) {
-  display: grid; align-self: center; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 50%;
-}
-.desk #search form > .magnifier { order: -1; color: inherit; }
+.desk #search input { transform: translateY(-1px); }
 .desk #search form > .clear { background: rgb(255 255 255 / 20%); color: white; }
-.desk #search .clear svg { width: 18px; height: 18px; }
-.desk #search .clear circle, #search:not(.desk *) .clear svg > path { display: none; }
 .desk #search .esc {
   display: block; height: 24px; padding: 0 8px 2px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 7px;
   background: rgb(255 255 255 / 7%); color: rgb(246 249 255 / 94%); font-size: 12px;

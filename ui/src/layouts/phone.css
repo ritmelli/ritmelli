@@ -88,8 +88,6 @@
   }
 }
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
-/* While the search results are open, the shelf and its quick sounds are hidden, as in v0.7.0. */
-[data-role="phone"]:has(#search .found:not([hidden])) :is(#shelf, #quick) { display: none; }
 #mix .sliders > .mic-volume { display: none; }
 /* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The
    line of the audio devices under the effects, new on the phone, stops with them. */
