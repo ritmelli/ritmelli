@@ -151,7 +151,7 @@ checks the body with the tools of `main`, not those of the PR.
 | The final review | nothing: no approval is required, and an account that writes can enqueue |
 | The plan and the council | nothing |
 | The Budget of the PR itself | it runs the version of the PR, so a core PR that changes `.github/workflows/budget.yml` changes its own check; the gate marks each file of the group "Checks" of `REVIEW.md` |
-| The Budget and the Mutation in the merge queue | both run only on `pull_request`; in the queue the jobs are skipped |
+| The checks in the merge queue | the Check, the Windows pytest, the Windows filter and the UI shots run on the merged code, with no step skipped for the paths a PR changes; the Budget and the Mutation run only on `pull_request`, and in the queue their jobs are skipped. The queue waits only for the required checks of the rule of `main` |
 | The 3 pushes | `tools/own_change.py` gives each head an id, which a push that only merges the base keeps, also when it resolves a conflict, and a change of the merge outside its conflicts does not; the Pushes step counts the distinct ids, and the Proof step takes a verdict on an earlier head with the id of the head. A new PR starts the count again; nothing checks that its plan is smaller |
 
 ## Measure the cycle
