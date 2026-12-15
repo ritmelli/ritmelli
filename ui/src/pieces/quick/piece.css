@@ -41,8 +41,8 @@
 #quick .keys { font-size: 14px; line-height: 1.46; color: rgb(232 240 255 / 75%); text-wrap: pretty; }
 
 /* On the phone, as the approved prototype of the phone draws them: a smaller heading over a strip of pills that
-   scrolls sideways, --bleed past each side of the piece, which the layout sets, with 5 px above and below and as much
-   kept at the side a pill scrolls to when it takes the focus from the keyboard, so the focus ring of a pill is not
+   scrolls sideways, --bleed past each side of the piece, which the layout sets, with room for the focus ring above and
+   below and as much kept at each edge a pill scrolls to when it takes the focus from the keyboard, so its ring is not
    cut. Each pill is as wide as its icon and its name, up to half the strip, where its name ends in an ellipsis, with
    no number and no bar: the one that plays only lights. Near the right end of the strip a pill fades out, by how far
    it reaches past that end, which piece.js writes in --overhang; the pill that shows its focus ring does not fade.
@@ -58,7 +58,7 @@
 }
 #quick:not(.desk *) .sound {
   --fade: linear-gradient(to left, transparent calc(var(--overhang) + 6px), #000 calc(var(--overhang) + 44px));
-  flex: none; max-width: 50%; container-type: normal; mask-image: var(--fade); scroll-margin-inline: 5px;
+  flex: none; max-width: 50%; container-type: normal; mask-image: var(--fade); scroll-margin: 5px;
 }
 #quick:not(.desk *) .sound:has(:focus-visible) { --fade: none; }
 #quick:not(.desk *) .sound[data-playing] { --tint: rgb(255 255 255 / 24%); }
