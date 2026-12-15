@@ -1,8 +1,12 @@
 /* The dock, as the approved prototype of the glass desk draws it: a pill of one height in every state, lower in the
    compact window. The text of a button of the right is trimmed to its caps, so any font sits in its middle. The two
    middles share one cell and cross-fade, or swap at once with reduced motion: the one that comes in shows at once, so
-   it can take the focus of the other, which hides once it has faded. The track on the deck keeps the normal line
-   height of the prototype. */
+   it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
+   prototype, and its tags theirs. In the compact window a tag keeps only SYNC, in the first middle; a wide window too
+   narrow for the tags beside the cover and a line of text shows none, so none runs under Similar. Up next keeps to one
+   line; the line of a crossing breaks where one line is too narrow, as the prototype's compact window breaks it, and a
+   word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
+   right, so the line breaks or not for the whole crossing. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
 #dock button { border: 0; background: none; }
 #dock .buttons { display: flex; flex: none; align-items: center; gap: 10px; }
@@ -17,10 +21,10 @@
 #dock:not([data-pausing]) .toggle svg + svg, #dock[data-pausing] .toggle svg:first-child { display: none; }
 #dock .buttons button:disabled { opacity: .42; }
 #dock .divider { flex: none; width: 1px; height: 38px; background: rgb(255 255 255 / 22%); }
-#dock .middle { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
+#dock .middle { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 #dock .middle > button {
   display: flex; grid-area: 1 / 1; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 12px;
-  text-align: left; transition: background 160ms;
+  line-height: normal; text-align: left; transition: background 160ms;
 }
 #dock:not([data-hero-gone]) .on-deck, #dock[data-hero-gone] .next-up { visibility: hidden; opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
@@ -34,11 +38,24 @@
 #dock small { display: block; font-size: 12.5px; color: rgb(240 245 255 / 84%); }
 #dock strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 500; color: #FFF; }
 #dock small:empty + strong { font-size: 15px; font-weight: 400; color: rgb(240 245 255 / 88%); }
-#dock .on-deck { line-height: normal; }
 #dock .on-deck strong { font-size: 15.5px; }
 #dock .on-deck small { margin-top: 1px; }
-#dock .time { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
-#dock .time::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
+#dock :is(.time, .crossed) { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
+#dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
+#dock .line { display: flex; align-items: center; gap: 10px; }
+#dock .words { flex: 1; min-width: 0; }
+#dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
+#dock:not([data-crossing]) .next-up small { white-space: nowrap; }
+#dock .percent { font-size: 13.5px; font-weight: 500; text-align: right; color: rgb(246 249 255 / 90%); }
+#dock .percent::after { content: "100%"; display: block; height: 0; visibility: hidden; }
+#dock:not([data-crossing]) :is(.percent, .crossed) { display: none; }
+#dock .tag { display: flex; align-items: center; gap: 12px; }
+#dock .label { padding: 0 4px; font-size: 12.5px; line-height: 1.22; letter-spacing: .02em; text-align: center; color: rgb(238 244 255 / 86%); }
+#dock .label > span { display: block; }
+#dock .tag:has(.value:empty) { display: none; }
+@media (min-width: 1000px) {
+  @container (width < 310px) { #dock .tag { display: none; } }
+}
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
   display: inline-flex; align-items: center; gap: 6px; height: 31px; padding: 0 13px; border-radius: 999px;
@@ -73,4 +90,6 @@
   #dock .divider { height: 32px; }
   #dock .thumb { width: 44px; height: 44px; }
   #dock strong { font-size: 15px; }
+  #dock .label { padding: 0 3px; font-size: 13.5px; letter-spacing: .03em; }
+  #dock :is(.fade, .on-deck .sync, .value) { display: none; }
 }
