@@ -272,7 +272,7 @@ export function mount(root, { send, mirror, t }) {
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
-    heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
+    heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
     youtube.hidden = !hits.length || youtubeHidden;
     if (youtubeHidden && list.contains(document.activeElement)) input.focus();
     list.hidden = tail.hidden = youtubeHidden;
