@@ -36,7 +36,9 @@ CHANNELS = (
 )
 NAMES = "before_show shown maximized restored closing closed"
 DISPLAY_WIDTH = 1920
+WORK = (0, 0, 1440, 852)
 DPI = 144
+SYSTEM_DPI = 96
 
 
 def opened_at(
@@ -152,7 +154,51 @@ class Window:
 
 
 def since_start(done: list[object]) -> list[object]:
-    return [each for each in done[2:] if each != "user32"]
+    start = next(i for i, each in enumerate(done) if isinstance(each, dict))
+    return [each for each in done[start + 1 :] if each != "user32"]
+
+
+class User32:
+    def __init__(
+        self,
+        name: str,
+        done: list[object],
+        window: Window,
+        work: tuple[int, int, int, int],
+        dpi: int,
+    ) -> None:
+        self.done, self.window, self.work, self.dpi = done, window, work, dpi
+        done.append(name)
+
+    def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
+        self.done.append(hwnd.value)
+
+    def MonitorFromPoint(self, point: wintypes.POINT, flags: int) -> int:
+        self.done.append((point.x, point.y, flags))
+        return int(point.x < DISPLAY_WIDTH)
+
+    def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
+        return int(hwnd.value == HWND and self.window.minimized)
+
+    def IsZoomed(self, hwnd: ctypes.c_void_p) -> int:
+        return self.window.is_zoomed(hwnd)
+
+    def GetWindowPlacement(self, hwnd: ctypes.c_void_p, placement: Any) -> int:
+        return self.window.placement(hwnd, placement)
+
+    def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
+        return DPI
+
+    def GetDpiForSystem(self) -> int:
+        return self.dpi
+
+    def SystemParametersInfoW(
+        self, action: int, param: int, out: Any, flags: int
+    ) -> int:
+        if (action, param, flags) == (0x30, 0, 0):
+            area = ctypes.cast(out, ctypes.POINTER(wintypes.RECT)).contents
+            area.left, area.top, area.right, area.bottom = self.work
+        return 1
 
 
 def lived(
@@ -160,6 +206,9 @@ def lived(
     folder: Path,
     life: Callable[[Window], None],
     posting: Callable[[], None] = lambda: None,
+    *,
+    work: tuple[int, int, int, int] = WORK,
+    dpi: int = SYSTEM_DPI,
 ) -> list[object]:
     done: list[object] = []
     window = Window(done)
@@ -176,32 +225,15 @@ def lived(
     def no_browser(url: str) -> bool:
         raise AssertionError(f"the browser opened {url}")
 
-    class User32:
-        def __init__(self, name: str) -> None:
-            done.append(name)
-
-        def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
-            done.append(hwnd.value)
-
-        def MonitorFromPoint(self, point: wintypes.POINT, flags: int) -> int:
-            done.append((point.x, point.y, flags))
-            return int(point.x < DISPLAY_WIDTH)
-
-        def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
-            return int(hwnd.value == HWND and window.minimized)
-
-        IsZoomed = staticmethod(window.is_zoomed)
-        GetWindowPlacement = staticmethod(window.placement)
-
-        def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
-            return DPI
+    def dll(name: str) -> User32:
+        return User32(name, done, window, work, dpi)
 
     canary = rf"HKCU\{CLIENTS}\{CHANNELS[3]}"
     monkeypatch.setitem(sys.modules, "winreg", Registry({canary: "120.0.2210.91"}))
     monkeypatch.setattr(webview, "create_window", create_window)
     monkeypatch.setattr(webview, "start", start)
     monkeypatch.setattr(webbrowser, "open", no_browser)
-    monkeypatch.setattr(ctypes, "WinDLL", User32, raising=False)
+    monkeypatch.setattr(ctypes, "WinDLL", dll, raising=False)
     monkeypatch.setattr(run, "windows", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
     monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
@@ -239,7 +271,7 @@ def test_with_no_webview2_the_browser_opens_and_show_waits_for_close_window(
     assert registry.opened == [rf"{p}\{c}" for p in places for c in CHANNELS]
 
 
-def test_with_nothing_saved_a_maximized_window_of_1280_by_820_lives_until_close_window(
+def test_with_nothing_saved_a_window_of_1320_by_790_visible_opens_centered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     events: list[Event] = []
@@ -249,13 +281,15 @@ def test_with_nothing_saved_a_maximized_window_of_1280_by_820_lives_until_close_
         run.close_window(CloseWindow(), events.append)
 
     assert lived(monkeypatch, tmp_path, life) == [
-        ("Ritmelli", URL, opened_at(1280, 820, None, None, maximized=True)),
+        "user32",
+        ("Ritmelli", URL, opened_at(1334, 797, 53, 31, maximized=False)),
         {
             "gui": "edgechromium",
             "private_mode": False,
             "storage_path": str(tmp_path / "janela"),
         },
         "destroy",
+        "user32",
     ]
 
 
@@ -272,7 +306,7 @@ def test_only_a_shown_window_comes_to_the_front_by_its_handle(
         window.events.closed.set()
         run.raise_window(asked[2], events.append)
 
-    assert lived(monkeypatch, tmp_path, life)[2:] == ["restore", "show", "user32", HWND]
+    assert lived(monkeypatch, tmp_path, life)[3:] == ["restore", "show", "user32", HWND]
     assert events == [
         WindowMissing(asked[0], "no window"),
         WindowRaised(asked[1]),

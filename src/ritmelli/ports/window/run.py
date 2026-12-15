@@ -30,11 +30,14 @@ WEBVIEW2 = (
     "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",
 )
 WEBVIEW2_DATA = "janela"
-SIZE = (1280, 820)
+BORDER = 7
+VISIBLE = (1320, 790)
+SIZE = (VISIBLE[0] + 2 * BORDER, VISIBLE[1] + BORDER)
 SMALLEST = (720, 540)
 BACKGROUND = "#0a0f1a"
 TITLE_BAR_MIDDLE = 20
 MONITOR_DEFAULTTONULL = 0
+SPI_GETWORKAREA = 0x30
 USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
 
@@ -91,6 +94,33 @@ def _placed(folder: Path, /) -> dict[str, int | bool]:
             return place
 
 
+def _first_place() -> dict[str, int | bool]:
+    """The first-open window, in logical pixels: VISIBLE centered in the primary work
+    area when it fits, with Windows' invisible BORDER on the sides and bottom so
+    DWMWA_EXTENDED_FRAME_BOUNDS is VISIBLE; otherwise maximized, restoring to what fits.
+    """
+    user32 = ctypes.WinDLL("user32")
+    work = wintypes.RECT()
+    user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
+    scale = user32.GetDpiForSystem() / USER_DEFAULT_SCREEN_DPI
+    left = round(work.left / scale)
+    top = round(work.top / scale)
+    area_width = round((work.right - work.left) / scale)
+    area_height = round((work.bottom - work.top) / scale)
+    fits = area_width >= VISIBLE[0] and area_height >= VISIBLE[1]
+    width = max(SMALLEST[0], min(VISIBLE[0], area_width) + 2 * BORDER)
+    height = max(SMALLEST[1], min(VISIBLE[1], area_height) + BORDER)
+    place: dict[str, int | bool] = {
+        "width": width,
+        "height": height,
+        "maximized": not fits,
+    }
+    if fits:
+        place["x"] = left + (area_width - VISIBLE[0]) // 2 - BORDER
+        place["y"] = top + (area_height - VISIBLE[1]) // 2
+    return place
+
+
 def _normal_place(window: webview.Window, /) -> dict[str, int | bool]:
     user32 = ctypes.WinDLL("user32")
     handle = ctypes.c_void_p(window.native.Handle.ToInt64())
@@ -133,7 +163,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         webbrowser.open(url)
         close_asked.wait()
         return
-    place = {"maximized": True} | _placed(folder)
+    place = _placed(folder) or _first_place()
     window = webview.create_window(
         title,
         url,
@@ -142,7 +172,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         x=place.get("x"),
         y=place.get("y"),
         min_size=SMALLEST,
-        maximized=bool(place["maximized"]),
+        maximized=bool(place.get("maximized")),
         background_color=BACKGROUND,
         text_select=True,
         zoomable=True,
@@ -183,7 +213,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     window.events.maximized += tell
     window.events.restored += tell
     window.events.closing += lambda: saved(
-        folder, place if place["maximized"] else _normal_place(window)
+        folder, place if place.get("maximized") else _normal_place(window)
     )
     window.events.closed += windows.clear
     webview.start(

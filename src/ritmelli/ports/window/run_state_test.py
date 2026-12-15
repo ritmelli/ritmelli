@@ -25,7 +25,7 @@ def test_only_a_shown_window_goes_down_to_the_taskbar(
         window.events.shown.set()
         run.minimize_window(MinimizeWindow(), events.append)
 
-    assert lived(monkeypatch, tmp_path, life)[2:] == ["minimize"]
+    assert since_start(lived(monkeypatch, tmp_path, life)) == ["minimize"]
 
 
 def test_on_maximizes_the_window_and_off_restores_it_from_either_state(
@@ -38,7 +38,7 @@ def test_on_maximizes_the_window_and_off_restores_it_from_either_state(
         for on in (True, True, False, False, True):
             run.maximize_window(MaximizeWindow(on), events.append)
 
-    assert lived(monkeypatch, tmp_path, life)[2:] == [
+    assert since_start(lived(monkeypatch, tmp_path, life)) == [
         "maximize",
         "maximize",
         "restore",
@@ -50,6 +50,8 @@ def test_on_maximizes_the_window_and_off_restores_it_from_either_state(
 def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    (tmp_path / "janela.json").write_bytes(b'{"maximizada": true}')
+
     def life(window: Window) -> None:
         window.events.before_show.set()
         assert window.native.WindowState is True
@@ -79,7 +81,7 @@ def test_a_webview2_that_takes_no_drag_region_gets_the_title_bar_back(
     assert since_start(lived(monkeypatch, tmp_path, life)) == [
         ("title bar off", HWND),
         "title bar back",
-        WindowShown(False, True),
+        WindowShown(False, False),
     ]
 
 
