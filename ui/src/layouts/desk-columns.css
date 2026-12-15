@@ -29,7 +29,7 @@
 /* The column draws no scroll bar, as the left column of the approved prototype hides it, so what it holds keeps its
    whole width while it scrolls. */
 .desk > .column { scrollbar-width: none; }
-/* Only a scroll and the measure of layouts/desk.js move the scroll of the column, which keeps what the column shows. */
+/* The browser does not move the scroll of the column to keep what it shows: the measure of layouts/desk.js does. */
 .desk > .column { overflow-anchor: none; }
 /* The side panel lies on a glass fixed to the window, which takes its area under it and stays while it scrolls. Both
    end above the bottom of the window, with the round corners of the approved prototype, which clip what the panel

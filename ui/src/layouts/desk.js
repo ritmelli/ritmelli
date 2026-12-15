@@ -178,17 +178,18 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * above its text, and the hero then takes data-alert; else it sits at the top of the column, and its height with the
  * gap under it goes to --unread-room, which the lid of the deck gives up while it has height left. Where it lies is
  * measured again as the warning, the hero, the deck or the alert change size and as a font loads, since over the hero
- * its box keeps the height of the room while its text grows, and as the hero shows or hides its track, with no wait
- * for a frame; the measure takes the height of the hero first. Its observer is made before the one of the alert, and
- * observers of a size run in the order they were made, so the alert then measures the text of the hero without
- * data-alert. The warning moving into or out of the column, the room it takes from the lid and its trial out of the
- * column, which can shorten the column under its scroll, move what the column shows, and the column has no scroll
- * anchoring of the browser. So each measure ends by noting how far into the column the place of the tabs, the hero and
- * the deck sit, which no scroll changes, and the next one, with the column scrolled, finds from those and the scroll
- * the place of the tabs while the shelf showed above the dock, else the first of the hero and the deck whose top
- * showed, else the place of the tabs, and puts it back where it showed. The scroll is the one the layout notes as the
- * state changes, before the pieces draw it, for the measure that change runs, since the change can shorten the column
- * and clamp its scroll first; else the scroll of now.
+ * its box keeps the height of the room while its text grows, as the hero shows or hides any of its parts, with no wait
+ * for a frame, and once the alert is placed; the measure takes the height of the hero first. Its observer of a size is
+ * made before the one of the alert, and those run in the order they were made, so the alert then measures the text of
+ * the hero without data-alert. The warning moving into or out of the column, the room it takes from the lid and its
+ * trial out of the column, which can shorten the column under its scroll, move what the column shows, and the column
+ * has no scroll anchoring of the browser. So each measure ends by noting how far into the column the place of the
+ * tabs, the hero and the deck sit, which no scroll changes, and the next one, with the column scrolled, finds from
+ * those and the scroll the place of the tabs while the shelf showed above the dock, else the first of the hero and the
+ * deck whose top showed, else the place of the tabs, and puts it back where it showed, the place of the tabs lower by
+ * as far as the records moved down in the shelf. The scroll and where the records sat in the shelf are noted as the
+ * state changes, before the pieces draw it, for the measure that change runs, since it can shorten the column and
+ * clamp its scroll first, and show or hide the title row of the shelf; else the scroll and the records of now.
  * Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move to the tabs,
  * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
@@ -229,9 +230,12 @@ export function mount(root, tools) {
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
   /** @type {number | undefined} */
   let noted;
+  /** @type {number | undefined} */
+  let inside;
   tools.mirror.subscribe(() => {
     noted = column.scrollTop;
-    setTimeout(() => (noted = undefined));
+    inside = below(records, column) - below(places.shelf, column);
+    setTimeout(() => (noted = inside = undefined));
   });
   tabsIn(column, tabs, panel, places, tools);
   deck(places.deck, tools);
@@ -241,7 +245,7 @@ export function mount(root, tools) {
   hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
-  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock, queue: places.queue })) {
+  for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
     new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
@@ -268,7 +272,7 @@ export function mount(root, tools) {
   const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
   const alert = places.youtube_down;
   const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
-  const normal = /** @type {HTMLElement} */ (text.parentElement);
+  const records = /** @type {HTMLElement} */ (places.shelf.querySelector(".records"));
   column.prepend(unread);
   const held = [places.hero, places.deck];
   /** @type {Map<HTMLElement, number>} */
@@ -276,10 +280,11 @@ export function mount(root, tools) {
   const lay = () => {
     measure("hero", places.hero);
     const scrolled = noted ?? column.scrollTop;
-    noted = undefined;
+    const sunk = inside === undefined ? 0 : below(records, column) - below(places.shelf, column) - inside;
+    noted = inside = undefined;
     const from = (/** @type {HTMLElement} */ place) => (depths.get(place) ?? 0) - scrolled;
     const shelfShows = from(tabs) < below(bottom, column);
-    const seen = scrolled && depths.size ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
+    const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
     const was = seen ? from(seen) : 0;
     const taken = !alert.hidden && text.checkVisibility();
     unread.toggleAttribute("data-over-hero", !taken);
@@ -288,13 +293,13 @@ export function mount(root, tools) {
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     const height = over ? 0 : unread.offsetHeight;
     document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
-    if (seen) column.scrollTop += below(seen, column) - was;
+    if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
     depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
   };
   const resized = new ResizeObserver(lay);
   for (const each of [unread, places.hero, places.deck, alert]) resized.observe(each);
-  new MutationObserver((records) => records.some(({ oldValue }) => (oldValue === null) === normal.hidden) && lay())
-    .observe(normal, { attributeFilter: ["hidden"], attributeOldValue: true });
+  new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && lay())
+    .observe(places.hero, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
@@ -309,6 +314,7 @@ export function mount(root, tools) {
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     root.style.setProperty("--alert-room", `${over || alert.hidden ? 0 : heroPlace.offsetTop - alert.offsetTop}px`);
+    lay();
   });
   placed.observe(alert);
   placed.observe(places.hero);
