@@ -10,7 +10,7 @@ compensation_db = 2.7
 name = {pt = "Eco", en = "Echo"}
 desc = {pt = "Repete o final das suas frases.", en = "Repeats the end of your sentences."}
 stage = [{kind = "delay", seconds = 0.28, feedback = 0.45, mix = 0.4}]
-look = {color = "#3B563B", ink = "#EAE0C8", label = "DELAY", font = "wide", finish = "hammered", icon = "spiral", enamel = "#1E642E"}
+look = {icon = "spiral"}
 ```
 
 - `order`: the place of the effect in the list, an integer. No two effects share one.
@@ -22,14 +22,8 @@ look = {color = "#3B563B", ink = "#EAE0C8", label = "DELAY", font = "wide", fini
 - `stage`: the chain, one table per stage in the order the voice goes through them, with its `kind` and its numbers.
 - `extra`: optional, a second chain, written as `stage` is. The noise of the `radio` stage, its hiss, crackles and beep,
   goes through it and joins the voice after the leveler. An effect with `extra` has a `radio` stage in `stage`.
-- `look`: optional, the face of its stompbox, which the list of effects hands to the screen. It holds these seven keys,
-  and no other:
-  - `color` and `ink`: the paint and the letters of the mini stompbox on the phone, as `#RRGGBB` in capitals;
-  - `label`: the word printed on it, such as `DELAY`;
-  - `font`: `normal`, `narrow`, `wide` or `italic`;
-  - `finish`: `plain` or `hammered`;
-  - `icon`: the name of its drawing;
-  - `enamel`: the enamel of its stompbox on the desk, as `#RRGGBB` in capitals.
+- `look`: optional, what the list of effects hands to the screen to show the effect. It holds one key, and no other:
+  `icon`, the name of its line drawing in the icon set of the screen, such as `spiral`.
 
 | `kind` | Numbers |
 |---|---|
@@ -63,4 +57,4 @@ Butterworth highpass or a multiband cut there does not fit. A band ends there, a
 chain of more than 32 stages does not fit in the filter.
 
 A new effect is one file here, in a PR of `Kind: voice-effect`, with no test: `effects_test.py`, one folder up, loads
-each effect and writes its preset.
+each effect, finds its icon among the drawings of `ui/src/pieces/icons.js` and writes its preset.

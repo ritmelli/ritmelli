@@ -6,4 +6,4 @@ desc = {pt = "Ambiente amplo, em que a voz se dissipa lentamente.", en = "Vast h
 stage = [
     {kind = "fdn", size_ms = 70, low_seconds = 7.75, mid_seconds = 8.17, high_seconds = 4.43, low_hz = 250, high_hz = 4000, diffusion_ms = 90, steps = 5, pre_delay_ms = 20, modulation_ms = 0.25, early = 1.0, wet = 0.1855, dry = 1.4},
 ]
-look = {color = "#4B2835", ink = "#E4C07A", label = "REVERB", font = "italic", finish = "plain", icon = "cathedral", enamel = "#7C222E"}
+look = {icon = "cathedral"}

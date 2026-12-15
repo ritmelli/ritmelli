@@ -6,13 +6,7 @@ from ritmelli.kernel import Event, Message, Role, shown, slice_
 
 @dataclass(frozen=True)
 class EffectLook:
-    color: str
-    ink: str
-    label: str
-    font: Literal["normal", "narrow", "wide", "italic"]
-    finish: Literal["plain", "hammered"]
     icon: str
-    enamel: str
 
 
 @dataclass(frozen=True)

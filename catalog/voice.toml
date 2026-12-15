@@ -37,13 +37,7 @@ asked = {type = "str | None", default = "None"}
 used = {type = "str", default = "''"}
 
 [type.EffectLook]
-color = {type = "str"}
-ink = {type = "str"}
-label = {type = "str"}
-font = {type = "Literal['normal', 'narrow', 'wide', 'italic']"}
-finish = {type = "Literal['plain', 'hammered']"}
 icon = {type = "str"}
-enamel = {type = "str"}
 
 [type.Pedal]
 voices = {type = "tuple[str, ...]"}
