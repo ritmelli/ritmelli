@@ -1,6 +1,6 @@
 /* The ambient behind every page: the graphite, and over it two layers of cover and the vignette. A cover repeats down
    the page on the phone, across it on the pc from 1000 px wide and both ways under 1000 px, warped by the filter of
-   piece.js and dimmed by --cover-brightness, less when it is light. The pc takes a lighter graphite and its own
+   piece.js and dimmed by --cover-brightness, more when it is light. The pc takes a lighter graphite and its own
    vignette. While the tracks cross, the over layer lights the cover coming in over the one going out, and on the wide
    pc both take one brightness; under 1000 px each keeps its own. On the phone both take one brightness too, and the
    cover coming in, tinted violet and faded out to the left, follows the crossfader at once, as in the approved
@@ -20,9 +20,9 @@
 [data-role="phone"] #ambient .cover {
   inset: -48px; transform: scale(1.12);
   background-position: 38% 18%; background-size: 118% 54%;
-  filter: url(#ambient-fluid) saturate(152%) contrast(1.04) brightness(var(--cover-brightness, .96));
+  --cover-brightness: calc(.43 + (.96 - .43) * var(--cover-darkness, 1));
+  filter: url(#ambient-fluid) saturate(152%) contrast(1.04) brightness(var(--cover-brightness));
 }
-[data-role="phone"] #ambient .cover[data-light] { --cover-brightness: .43; }
 [data-role="phone"] #ambient[data-crossing] .cover { --cover-brightness: .42; }
 [data-role="phone"] #ambient[data-crossing] .over {
   background-color: #8F53EE; background-blend-mode: soft-light;
