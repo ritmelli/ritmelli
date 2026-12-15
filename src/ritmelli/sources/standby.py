@@ -31,7 +31,28 @@ class Pending:
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
+evicted: dict[str, Pending] = {}
 lock = Lock()
+
+
+def _release(ref: str, old: Pending) -> None:
+    with lock:
+        if evicted.get(ref) is old:
+            evicted.pop(ref).folder.cleanup()
+
+
+def _download(target: str, timeout: float) -> Pending:
+    folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
+    pending = Pending(folder, Future())
+    request = {"op": "download", "target": target, "folder": folder.name}
+    try:
+        children.once(
+            "youtube", request, timeout, lambda _: None, pending.answer.set_result
+        )
+    except OSError:
+        folder.cleanup()
+        raise
+    return pending
 
 
 def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
@@ -40,24 +61,15 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
             kept.move_to_end(effect.on_air)
         if effect.stream_error is not None:
             return kept[effect.ref]
-        if effect.ref in kept:
-            kept.move_to_end(effect.ref)
-            return kept[effect.ref]
-        folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
-        pending = Pending(folder, Future())
-        request = {"op": "download", "target": target, "folder": folder.name}
-        try:
-            children.once(
-                "youtube", request, timeout, lambda _: None, pending.answer.set_result
-            )
-        except OSError:
-            folder.cleanup()
-            raise
+        saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
+        pending = saved or _download(target, timeout)
         kept[effect.ref] = pending
-        if len(kept) > KEEP:
-            _, old = kept.popitem(last=False)
-            old.answer.add_done_callback(lambda _: old.folder.cleanup())
-        return pending
+        if len(kept) <= KEEP:
+            return pending
+        ref, old = kept.popitem(last=False)
+        evicted[ref] = old
+    old.answer.add_done_callback(lambda _: _release(ref, old))
+    return pending
 
 
 def _start(
@@ -89,9 +101,11 @@ def audio(
         found, refused = _start(download, stream, deadline)
         if found is not None and not download.answer.done():
             return found
-        while not wait([download.answer], timeout=RECHECK).done:
+        left = deadline - children.clock()
+        while not wait([download.answer], timeout=min(left, RECHECK)).done:
             wanted()
-            if children.clock() >= deadline:
+            left = deadline - children.clock()
+            if left <= 0:
                 raise TimeoutError
         pending = download
         answer = pending.answer.result()

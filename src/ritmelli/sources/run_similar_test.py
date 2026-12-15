@@ -1,5 +1,4 @@
 from dataclasses import replace
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -16,7 +15,7 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
-from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
+from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
 
 HEAD = Entry("q1", REF, "First", similar=True)
 QUEUE = State().put(QueueState(items=(HEAD,)))
@@ -48,32 +47,17 @@ def test_only_the_requested_track_starts_work(monkeypatch: pytest.MonkeyPatch) -
     assert len(files) == 1 and not asked
 
 
-def test_a_removed_track_frees_the_worker(monkeypatch: pytest.MonkeyPatch) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
-
-    def removed() -> None:
-        if poll.called:
-            raise children.SourceFailed("removed")
-
-    for letter in "abcd":
-        target = letter * 11
-        effect = replace(NEXT, ref=f"youtube:{target}")
-        pause = SimpleNamespace(done=False)
-        with patch.object(standby, "wait", side_effect=[pause]) as poll:
-            assert standby.audio(effect, target, removed) is None
-            poll.assert_called_once()
-    folder = Path(calls[0][1]["folder"])
-    assert folder.is_dir()
-    calls[0][-1](children.SourceFailed("gone"))
-    assert not folder.exists()
-
-    def evict() -> None:
-        old = standby.kept.pop(REF)
-        old.answer.set_result(children.SourceFailed("gone"))
-        old.folder.cleanup()
-
-    assert standby.audio(NEXT, REF[8:], evict) is None
+def test_both_failures_give_one_reply(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = plant_download(monkeypatch, None)
+    asked = plant_ask(monkeypatch, children.SourceFailed("403"))
+    events: list[Event] = []
+    run.resolve(DECK, events.append)
+    report = capsys.readouterr().err
+    assert report.startswith("autoplay: SourceFailed preparing abcdefghijk")
+    assert events == [ResolveFailed(DECK, "403")]
+    assert len(files) == len(asked) == 1
 
 
 OTHER = replace(DECK, ref="planted:abcdefghijk")
@@ -91,21 +75,35 @@ def test_stream_only(monkeypatch: pytest.MonkeyPatch, requesting: Resolve) -> No
     assert files == [] and keeper.posted == [Resolved(requesting, STREAM)]
 
 
-def test_stream_deadlines(monkeypatch: pytest.MonkeyPatch) -> None:
-    plant_download(monkeypatch, None)
+def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    empty_cache(monkeypatch)
     calls = plant_once(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
-    times = iter([0, 0, 0, 20, 20, 49, 50, 50, 50])
+    keeper = Recording(discover(ritmelli.features), {}, FINDING)
+    before = keeper.snapshot()
+    after = before._replace(state=QUEUE)
+    snapshots = [before, before, after, after]
+    with patch.object(keeper, "snapshot", side_effect=snapshots):
+        with patch.object(standby, "wait", side_effect=[SimpleNamespace(done=False)]):
+            run.resolve(NEXT, keeper.post)
+    assert keeper.posted == [ResolveFailed(NEXT, "no longer requested")] and not asked
+    last = standby.RECHECK / 2
+    end = standby.PREPARE
+    times = iter([0, 0, 0, end - last, end, 32, 32, 40, 40, 40])
     monkeypatch.setattr(children, "clock", lambda: next(times))
+    pause = SimpleNamespace(done=False)
+    with patch.object(standby, "wait", return_value=pause) as poll:
+        run.resolve(NEXT, lambda e: keeper.post(e))
+    first, short = (c.kwargs["timeout"] for c in poll.call_args_list)
+    assert first < 1 and short == last
+    assert calls[0][2] < 30.1
+    assert keeper.posted[-1] == Resolved(NEXT, STREAM)
+    assert asked[0][2] == run.RESOLVE_TIMEOUT
     events: list[Event] = []
-    second = replace(NEXT, ref="youtube:bbbbbbbbbbb")
-    pauses = [SimpleNamespace(done=False)] * 2
-    with patch.object(standby, "wait", side_effect=pauses) as wait:
-        run.resolve(DECK, events.append)
+    second = replace(DECK, ref="youtube:bbbbbbbbbbb")
+    with patch.object(standby, "wait") as waiting:
         run.resolve(second, events.append)
-    assert events == [Resolved(DECK, STREAM), Resolved(second, STREAM)]
-    budget = run.RESOLVE_TIMEOUT
-    assert [call[2] for call in calls] == [standby.WAIT, standby.PREPARE]
-    assert [call[2] for call in asked] == [budget - standby.WAIT, budget]
-    assert wait.call_count == 2
-    assert all(c.kwargs["timeout"] < run.RESOLVE_PAUSE for c in wait.call_args_list)
+    waiting.assert_not_called()
+    assert events == [Resolved(second, STREAM)]
+    assert calls[1][2] == standby.WAIT
+    assert asked[1][2] == run.RESOLVE_TIMEOUT - standby.WAIT

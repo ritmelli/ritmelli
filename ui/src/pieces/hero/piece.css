@@ -157,19 +157,25 @@
 #hero .idle-text .error { margin: 6px 0 0; }
 #hero .continue {
   display: inline-flex; align-items: center; gap: 13px; min-width: 228px; max-width: 43%; padding: 8px 14px 8px 9px;
-  border: 1px solid rgb(255 255 255 / 26%); border-top-color: rgb(255 255 255 / 38%); border-radius: 24px;
-  background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%), 0 6px 16px rgb(3 7 16 / 19%); text-align: left; font-size: 14px;
+  border-radius: 24px; text-align: left; font-size: 14px;
   transition: background 150ms ease, border-color 150ms ease;
+}
+@media (min-width: 1000px) {
+  /* The mask hides the page from the lens, whose light would turn an empty backdrop black. Override its inline
+     filter with the plain blur of the anchored glass while the mask is on. */
+  .desk > .column[data-scrolled] #hero .continue > .refraction { backdrop-filter: var(--glass-anchored) !important; }
 }
 @media (hover: hover) {
   #hero .continue:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 36%); }
+}
+@media (hover: hover) and (prefers-reduced-transparency: reduce) {
+  #hero .continue:hover { background: linear-gradient(rgb(255 255 255 / 20%) 0 0) var(--glass-opaque); }
 }
 #hero .pic {
   flex: none; width: 48px; height: 48px; overflow: hidden; border-radius: 15px; box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
   font-size: 1.5rem;
 }
-#hero .continue > :nth-child(2) { flex: 1; min-width: 0; }
+#hero .continue-text { flex: 1; min-width: 0; }
 #hero .continue small { font-size: 13px; color: rgb(229 234 243 / 79%); }
 #hero .continue strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 600; }
 #hero .go { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #FAFAFF; color: #1C222E; }

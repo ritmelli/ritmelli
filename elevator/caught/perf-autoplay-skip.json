@@ -8,5 +8,5 @@
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/features/queue/on_download_lost.py", "rule": "uv run ruff format --check", "time": "2026-12-15T17:40:04+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "0ac7d0657be6059b3e213db75f98e00e2f13c347a75ebf9204a99c7bfd9321dd"
+  "fingerprint": "df5a325bc3d8255c81e523ce0e433e5d195f6e1ba0ac42f4ceb160530554850e"
 }
