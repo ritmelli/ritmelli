@@ -1,4 +1,3 @@
-import { mount as deck } from "../pieces/deck/piece.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as dock } from "../pieces/dock/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
@@ -23,7 +22,6 @@ import { mount as youtubeDown } from "../pieces/youtube_down/piece.js";
 
 const CAPSULE = ["devices", "pairing"];
 const TOP = ["search", ...CAPSULE, "shutdown"];
-const HERO = ["hero", "deck"];
 const PANEL = ["mix", "mute", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
@@ -162,27 +160,26 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
 }
 
 /**
- * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero, the deck and the
- * place of the tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a
- * popover, and the side panel holds the mixer, Mute voice and the effects, on a glass fixed to the window that stays
- * while the panel scrolls. Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side
- * panel move to the tabs, keeping their focus and an open dialog. The heights of the hero, of the dock and of the open
- * queue go to
- * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
- * first two, and the notice rises above the dock and the open queue. While the text of the hero shows, the alert lies
- * over it, where it is measured here, and the hero makes room for it; else, with no track on the deck or while the
- * tracks cross and the hero shows the live transition, the alert sits above the hero, and the room it takes there with
- * the gap under it goes to --alert-room, which the lid leaves too. The top holds the name
- * Ritmelli, the search pill, and the capsule of the devices and the phone, a glass fixed to the window whose two keys
- * show their icon with the sheen and keep their name for a screen reader, with Shut down beside it. The height of the
- * top goes to --window-top on the root of the page, the height of the drag region of the window, and the column marks
- * when it has scrolled more than FADE_AFTER px, for the fade under the top. The window controls come last, after the
- * overlays.
+ * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero and the place of the
+ * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover of
+ * floating glass, which the search shuts as it opens, and the side panel holds the mixer, Mute voice and the effects,
+ * on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one column, with no
+ * glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open dialog. The
+ * heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the queue opens:
+ * the notice rises above the dock and the open queue. The height of a notice of one line, its key within its edges as
+ * the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under the top.
+ * While the text of the hero shows, the alert lies over it, where it is measured here, and the hero makes room for it;
+ * else, with no track on the deck or while the tracks cross and the hero shows the live transition, the alert sits
+ * above the hero. The top holds the name Ritmelli, the search pill, and the capsule of the devices and the phone, a
+ * glass fixed to the window whose two keys show their icon with the sheen and keep their name for a screen reader,
+ * with Shut down beside it. The height of the top goes to --window-top on the root of the page, the height of the drag
+ * region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for the fade under the top.
+ * The window controls come last, after the overlays.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, "youtube_down", ...HERO, "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
+  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -193,7 +190,7 @@ export function mount(root, tools) {
   const tabs = area("tabs-place");
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
-  const heroPlace = area("hero-place", ...pick(HERO));
+  const heroPlace = area("hero-place", places.hero);
   const column = area("column", places.youtube_down, heroPlace, tabs);
   const bottom = area("dock-place", ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
@@ -205,14 +202,13 @@ export function mount(root, tools) {
   new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
   tabsIn(column, tabs, panel, places, tools);
-  deck(places.deck, tools);
   devices(places.devices, tools);
   dock(places.dock, tools);
   effects(places.effects, tools);
   hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
-  for (const [name, place] of Object.entries({ hero: places.hero, dock: places.dock, queue: places.queue })) {
+  for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
     new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
@@ -221,12 +217,19 @@ export function mount(root, tools) {
   pairing(places.pairing, tools);
   queue(places.queue, tools);
   places.queue.popover = "auto";
+  places.queue.className = "glass-floating";
+  refract(places.queue, "floating");
+  document.addEventListener("ritmelli:open-search", () => places.queue.hidePopover());
   const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
   opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;
   const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
   noticeBox.popover = "manual";
   const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
+  const edge = getComputedStyle(noticeBox);
+  const key = getComputedStyle(/** @type {HTMLElement} */ (noticeBox.querySelector("button")));
+  const sizes = [key.minHeight, edge.borderTopWidth, edge.borderBottomWidth].map(parseFloat);
+  document.body.style.setProperty("--notice-height", `${sizes.reduce((sum, size) => sum + size, 0)}px`);
   places.queue.addEventListener("toggle", () => {
     opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
     measure("queue", places.queue);
@@ -248,7 +251,6 @@ export function mount(root, tools) {
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
-    root.style.setProperty("--alert-room", `${over || alert.hidden ? 0 : heroPlace.offsetTop - alert.offsetTop}px`);
   });
   placed.observe(alert);
   placed.observe(places.hero);

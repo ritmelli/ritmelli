@@ -2,20 +2,15 @@
 @import url(desk-top.css);
 /* The desk in the height of the window, as the approved prototype of the glass desk lays it out: the top, then the
    left column with the dock over its bottom, and the side panel; the column and the panel scroll inside, so the page
-   never scrolls, and the column passes under the dock. The lid of the deck takes the height --rest leaves, a fixed
-   allowance for a top of one row and the parts of the deck, the dock with the gap under it, the height of the hero
-   over the deck, with the visor in it during a live transition, and the room of the alert of YouTube down while it
-   sits above the hero: while the lid shows and the top keeps one row, the keys of the deck stay above the dock. Where
-   the lid is gone, they can sit under the dock until the column scrolls them clear. The column keeps 8 px around what
-   it holds, and scrolls a control that takes the focus 8 px clear of its edges and of the dock, and of the tabs that stick
-   to its top: the room of the focus ring. The width of the side panel is a custom property, which the top reads in
-   desk-top.css. */
+   never scrolls, and the column passes under the dock. The column keeps 8 px around what it holds, and scrolls a
+   control that takes the focus clear of its edges, of the dock and of the tabs that stick to its top, by the room of
+   the focus ring. The width of the side panel is a custom property, which the top reads in desk-top.css. */
 [data-role="pc"] {
   --dock-gap: 20px; --panel-width: 376px; --panel-gap: 22px; --desk-edge: 30px;
-  --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px);
+  --queue-bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 14px); --notice-gap: 12px;
+  --notice-room: calc(var(--notice-height) + 2 * var(--notice-gap));
 }
 .desk {
-  --rest: calc(347px + var(--dock-height, 0px) + var(--dock-gap) + 100dvh * .0675 + var(--hero-height, 0px) + var(--alert-room, 0px));
   position: relative; display: grid; height: 100dvh;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) var(--panel-width);
   grid-template-areas: "top top" "column side-panel";
@@ -51,19 +46,24 @@
   --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
   scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--room));
 }
-/* The queue opens from the dock as a popover above the dock at the right of the column, in the place and the width of
-   the approved prototype, on the opaque glass in place of the frame of a browser, until the glass of the queue. It
-   scrolls alone, with room for the focus ring of what it holds; shut, it stays off the page, where its display would
-   keep it. The notice rises above the dock, and while the queue is open, 12 px above the queue, whose height
-   layouts/desk.js measures, so neither covers a control of the other. */
+/* The queue opens from the dock as a popover of floating glass above the dock at the right of the column, in the place
+   and the width of the approved prototype, and rises into place as the prototype's does; shut, it leaves at once, as
+   a dialog of glass does, and stays off the page, where its display would keep it. The notice rises above the dock,
+   and while the queue is open, --notice-gap above the queue, whose height layouts/desk.js measures, so neither covers
+   a control of the other. The queue leaves under the top --notice-room, for a notice of one line, whose height
+   layouts/desk.js reads into --notice-height, the gap it keeps over the queue and as much under the top, so a notice
+   over the open queue covers no key of the top, whose height layouts/desk.js measures into --window-top. Until that
+   first measure, the queue keeps 70px for the top, as the drag region of pieces/window/piece.css does: the min-height
+   of the top in desk-top.css, a copy that no check compares with it. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100% - 200px); padding: 18px 11px 11px;
-  scroll-padding-block: 8px; border: 0; border-radius: 28px; background: var(--glass-opaque); color: inherit;
+  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--notice-room) - var(--queue-bottom));
+  overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
+@starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
-:root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + 12px); }
+:root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
 #notice[popover] { top: auto; overflow: visible; }
 /* The alert of YouTube down sits in the left column, under the search and never over the side panel. While the text
    of the hero shows, the alert lies over it, as the approved prototype lays it in a wide window, where layouts/desk.js

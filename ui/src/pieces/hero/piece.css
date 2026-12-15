@@ -3,11 +3,10 @@
    Nothing playing with the record to continue at its right. The error of the deck is a coral line under the title, or
    under the heading of the live transition. Beside the title of a track it keeps to one line, and the artist moves
    beside its tempo, as the prototype makes room for an alert:
-   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, and in a
-   window under 640 px high, close to the 612 px where the big hero ends the keys of the deck while it is no taller than
-   its cover, all of it is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over
-   its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide
-   as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
+   while the tempo or the save shows, the hero is then no taller than without the error. Below 1000 px wide, all of it
+   is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
+   paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
+   which the touch guard of seek.js reads, and which it does not draw. */
 #hero { color: var(--text); }
 #hero .hero-normal { display: flex; align-items: center; gap: 36px; padding: 2px 8px 24px 34px; }
 #hero .hero-cover {
@@ -58,14 +57,13 @@
 #hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero:is([data-room], :has(.hero-text > .error:not([hidden]))) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
 /* The bars of the waveform over the time, --tall high over a margin of --below and apart by their gap at least, as
-   the approved prototype draws them; piece.js draws as many as fit. They take only the room the cover leaves beside
-   the song, its error, its artist and the time, so the hero is no taller with them, and the room stays, empty, while
-   the waveform is on its way. The song, its error and its artist keep a block of their own, .hero-text, where their
-   margins fold together as before. */
+   the approved prototype draws them; piece.js draws as many as fit. Their room keeps its height whatever stands above
+   it, as in the prototype, and stays, empty, while the waveform is on its way. The song, its error and its artist
+   keep a block of their own, .hero-text, where their margins fold together as before. */
 #hero .waves {
   --tall: 40px; --below: 10px;
-  display: flex; flex: 1 1 0; align-items: flex-end; justify-content: space-between; gap: 2px; min-height: 0;
-  max-height: calc(var(--tall) + var(--below));
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 2px;
+  height: calc(var(--tall) + var(--below));
 }
 #hero .waves > span {
   flex: 0 0 2px; height: calc((100% - var(--below)) * var(--level)); margin-bottom: var(--below); border-radius: 99px;
@@ -149,17 +147,16 @@
 #hero .go svg { width: 18px; height: 18px; margin-left: 2px; }
 /* While the layout lays something over its text, such as the alert of YouTube down, it marks the hero with data-room
    and writes the height of what lies there in --hero-room. The text then sits at the foot of the cover, under that
-   height and the gap the approved prototype keeps under its alert, and the waveform takes the room that is left; the
-   artist moves beside its tempo, as with the error of the deck, and the big hero writes its title and its subtitle
-   smaller and its waveform lower, as the prototype does. The hero grows only by what still does not fit beside the
-   cover. */
+   height and the gap the approved prototype keeps under its alert; the artist moves beside its tempo, as with the
+   error of the deck, and the big hero writes its title and its subtitle smaller and its waveform lower, as the
+   prototype does. The waveform keeps its height, so the hero grows by what does not fit beside the cover. */
 #hero:where([data-room]) .hero-info { justify-content: flex-end; padding-top: calc(var(--hero-room) + 7px); }
 #hero:where([data-room]) .hero-title { font-size: 42px; }
 #hero:where([data-room]) .hero-subtitle { font-size: 24px; }
 #hero:where([data-room]) .hero-artist-row { margin: 7px 0 13px; }
 #hero:where([data-room]) .waves { --tall: 36px; --below: 6px; }
 
-@media (max-width: 999.98px), (max-height: 639.98px) {
+@media (max-width: 999.98px) {
   #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
   #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
   #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
