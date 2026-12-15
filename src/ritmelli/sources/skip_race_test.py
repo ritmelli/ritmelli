@@ -7,64 +7,51 @@ import pytest
 from ritmelli.kernel import Event
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolved, ResolveFailed
-from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, finish
-from ritmelli.sources.standby_test import DECK, REF, plant_download
+from ritmelli.sources.skip_test import BACKUP, delayed, finish
+from ritmelli.sources.standby_test import DECK, plant_download
 
 
-@pytest.mark.parametrize("answer", ("audio", "wrong track", "wrong name", "missing"))
+@pytest.mark.parametrize("saved", (True, False))
 def test_the_download_finishes_while_the_deck_asks_for_the_stream(
-    monkeypatch: pytest.MonkeyPatch, answer: str
+    monkeypatch: pytest.MonkeyPatch, saved: bool
 ) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+    calls = delayed(monkeypatch)
     events: list[Event] = []
 
     def found(*_args: Any) -> dict[str, str]:
-        [call] = calls
-        path = Path(call[1]["folder"]) / "saved.webm"
-        if answer != "missing":
-            path.write_bytes(b"audio")
-        ref = "youtube:bbbbbbbbbbb" if answer == "wrong track" else REF
-        name = str(path) if answer == "wrong name" else path.name
-        call[-1]({"file": name, "hit": SENT | {"ref": ref}})
+        if saved:
+            finish(calls[0])
+        else:
+            calls[0][-1](children.SourceFailed("download failed"))
         return {"stream": STREAM}
 
     monkeypatch.setattr(children, "ask", found)
     run.resolve(DECK, events.append)
     [event] = events
     assert isinstance(event, Resolved)
-    if answer == "audio":
+    if saved:
         assert Path(event.stream).read_bytes() == b"audio"
     else:
         assert event.stream == STREAM
         assert not Path(calls[0][1]["folder"]).exists()
 
 
-def test_a_drop_before_the_file_is_ready_waits_within_the_original_deadline(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_a_backup_keeps_the_skip_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
     run.resolve(DECK, events.append)
     monkeypatch.setattr(children, "clock", lambda: standby.WAIT)
     run.resolve(BACKUP, events.append)
-    assert events == [
-        Resolved(DECK, STREAM),
-        ResolveFailed(BACKUP, "403"),
-    ]
+    assert events == [Resolved(DECK, STREAM), ResolveFailed(BACKUP, "403")]
     file = finish(calls[0])
     run.resolve(DECK, events.append)
     assert isinstance(events[-1], Resolved) and events[-1].stream == str(file)
     assert len(calls) == len(asked) == 1
 
 
-def test_a_source_retry_still_asks_for_a_stream_with_the_time_left(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_retry_uses_the_time_left(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []

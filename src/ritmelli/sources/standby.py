@@ -83,16 +83,17 @@ def audio(
     refused = None
     found = None
     try:
-        pending = _pending(effect, target, timeout)
+        download = _pending(effect, target, timeout)
         wanted()
-        deadline = pending.deck_deadline or children.clock() + timeout
-        found, refused = _start(pending, stream, deadline)
-        if found is not None and not pending.answer.done():
+        deadline = download.deck_deadline or children.clock() + timeout
+        found, refused = _start(download, stream, deadline)
+        if found is not None and not download.answer.done():
             return found
-        while not wait([pending.answer], timeout=RECHECK).done:
+        while not wait([download.answer], timeout=RECHECK).done:
             wanted()
             if children.clock() >= deadline:
                 raise TimeoutError
+        pending = download
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
             raise answer

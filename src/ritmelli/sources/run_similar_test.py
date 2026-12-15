@@ -12,7 +12,7 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, save_on_wait
+from ritmelli.sources.skip_test import BACKUP, delayed, save_on_wait
 from ritmelli.sources.standby_test import DECK, NEXT, plant_download
 
 
@@ -49,18 +49,16 @@ def test_a_removed_track_releases_the_worker_before_its_child_answers(
     assert not folder.exists()
 
 
-def test_a_refusal_can_join_a_new_preparation_without_opening_another_stream(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def stopped() -> None:
+    raise children.SourceFailed("stopped")
+
+
+def test_a_refusal_joins_a_new_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
 
-    def removed() -> None:
-        raise children.SourceFailed("transition superseded")
-
-    assert standby.audio(NEXT, "abcdefghijk", removed) is None
+    assert standby.audio(NEXT, "abcdefghijk", stopped) is None
     save_on_wait(monkeypatch, calls)
     run.resolve(BACKUP, events.append)
     [ready] = events
@@ -69,11 +67,8 @@ def test_a_refusal_can_join_a_new_preparation_without_opening_another_stream(
     assert len(calls) == 1
 
 
-def test_an_early_end_waits_for_the_download_started_by_the_skip(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_an_early_end_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
     run.resolve(DECK, events.append)
@@ -86,19 +81,14 @@ def test_an_early_end_waits_for_the_download_started_by_the_skip(
     assert len(asked) == len(calls) == 1
 
 
-def test_a_stop_during_download_launch_cancels_the_stream(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
-    streams: list[str] = []
+def test_a_stop_prevents_the_stream_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
+    assert standby.audio(DECK, "abcdefghijk", stopped, pytest.fail) is None
+    assert len(calls) == 1
 
-    def stopped() -> None:
-        raise children.SourceFailed("stopped")
 
-    def open_stream() -> Resolved:
-        streams.append(STREAM)
-        return Resolved(DECK, STREAM)
-
-    assert standby.audio(DECK, "abcdefghijk", stopped, open_stream) is None
-    assert len(calls) == 1 and streams == []
+def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    files = plant_download(monkeypatch, b"audio")
+    assert standby.audio(DECK, "abcdefghijk", lambda: None) is not None
+    assert standby.audio(NEXT, "abcdefghijk", stopped) is None
+    assert files[0].is_file()

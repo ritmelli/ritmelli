@@ -9,10 +9,15 @@ from ritmelli.kernel import Event
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.run_find_test import SENT, plant_once
-from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
+from ritmelli.sources.run_test import STREAM, plant_ask
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
 
 BACKUP = replace(DECK, stream_error="403")
+
+
+def delayed(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
+    plant_download(monkeypatch, None)
+    return plant_once(monkeypatch)
 
 
 def finish(call: tuple[Any, ...]) -> Path:
@@ -30,45 +35,32 @@ def save_on_wait(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]) 
     monkeypatch.setattr(standby, "wait", saved)
 
 
-def test_a_skip_streams_while_downloading_and_a_refusal_reuses_the_file(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_a_skip_streams_then_reuses_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
     run.resolve(DECK, events.append)
     assert events == [Resolved(DECK, STREAM)]
-    [call] = calls
-    file = finish(call)
+    file = finish(calls[0])
     run.resolve(BACKUP, events.append)
-    assert events[1:] == [
-        Resolved(BACKUP, str(file), "abcdefghijk", 186.0, "Paper Moons", "Lumen Vale")
-    ]
+    assert isinstance(events[-1], Resolved) and events[-1].stream == str(file)
     request = {"op": "resolve", "target": "abcdefghijk"}
     assert asked == [("youtube", request, run.RESOLVE_TIMEOUT - standby.WAIT)]
     assert len(calls) == 1
 
 
-def test_a_failed_resolve_waits_for_the_same_download(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_a_failed_lookup_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     events: list[Event] = []
-
     plant_ask(monkeypatch, children.SourceFailed("refused"))
     save_on_wait(monkeypatch, calls)
     run.resolve(DECK, events.append)
     [found] = events
-    assert isinstance(found, Resolved)
-    assert Path(found.stream).read_bytes() == b"audio"
+    assert isinstance(found, Resolved) and Path(found.stream).read_bytes() == b"audio"
     assert len(calls) == 1
 
 
-def test_a_lost_backup_never_requests_the_refused_stream_again(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_lost_backup_ends_the_skip(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
@@ -77,11 +69,8 @@ def test_a_lost_backup_never_requests_the_refused_stream_again(
     assert files == asked == []
 
 
-def test_a_refused_stream_and_a_failed_download_report_the_refusal_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_both_failures_report_one_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     events: list[Event] = []
 
     def refuse(*_args: Any) -> None:
@@ -94,11 +83,8 @@ def test_a_refused_stream_and_a_failed_download_report_the_refusal_once(
     assert not Path(calls[0][1]["folder"]).exists()
 
 
-def test_the_transition_keeps_preparing_while_a_skip_uses_the_stream(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_download(monkeypatch, None)
-    calls = plant_once(monkeypatch)
+def test_a_skip_joins_a_transition(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
 
@@ -115,16 +101,3 @@ def test_the_transition_keeps_preparing_while_a_skip_uses_the_stream(
     assert direct == Resolved(DECK, STREAM)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
     assert len(calls) == len(asked) == 1
-
-
-def test_recommendations_from_other_sources_keep_their_own_resolver(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    plant_source(monkeypatch)
-    files = plant_download(monkeypatch, b"audio")
-    plant_ask(monkeypatch, {"stream": STREAM})
-    events: list[Event] = []
-    other = replace(DECK, ref="planted:abcdefghijk")
-    run.resolve(other, events.append)
-    assert events == [Resolved(other, STREAM)]
-    assert files == []

@@ -3,12 +3,15 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.audio.effects import DeckEnded, DeckFailed, LoadDeck
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_failed import deck_failed
+from ritmelli.features.queue.on_deck_failed_test import RUNNING
+from ritmelli.features.queue.on_download_lost import download_lost
 from ritmelli.features.queue.on_resolved import resolved
-from ritmelli.features.queue.state import QueueState
-from ritmelli.kernel import Outcome, State
+from ritmelli.features.queue.state import DownloadLost, QueueState
+from ritmelli.kernel import Outcome, State, message
 from ritmelli.sources.effects import Resolve, Resolved
 
 TRACK = Track("youtube:9DO79KC_qoE", "Two", 213.0, similar=True)
@@ -23,10 +26,37 @@ def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
     )
     waiting = STATE.put(replace(STATE[PlaybackState], load_sent=False))
     assert deck_failed(STATE, DENIED) == Outcome(waiting, reply_on=retry)
+    save = replace(RUNNING, id=TRACK.ref, play=False, status="error")
+    lost = DownloadLost(TRACK.ref, "save")
+    saving = waiting.put(LibraryState(downloads=(save,)))
+    assert download_lost(saving, lost) == Outcome(saving)
+    prior = message(__name__, "queue.play_failed", title="One", detail="403")
+    other = saving.put(replace(saving[PlaybackState], error=prior))
+    assert download_lost(other, lost) == Outcome(other)
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
     assert file == replace(STREAM, stream="saved.webm")
     assert deck_failed(STATE, DeckFailed(file, "broken")).rejected is not None
+
+
+def test_a_separate_save_does_not_hide_the_loss_of_a_play_download() -> None:
+    save = replace(RUNNING, play=False, status="error")
+    jobs = (save, replace(RUNNING, id=TRACK.ref, status="error"))
+    loading = PlaybackState(TRACK, "loading", starting=True)
+    state = State().put(loading).put(LibraryState(downloads=jobs))
+    lost = download_lost(state, DownloadLost(TRACK.ref, "failed"))
+    assert lost.effects
+
+
+def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
+    job = replace(RUNNING, id=TRACK.ref, play=False)
+    saving = STATE.put(LibraryState(downloads=(job,)))
+    failed = DeckFailed(replace(STREAM, stream="saved.webm"), "broken")
+    waiting = deck_failed(saving, failed).state
+    lost = DownloadLost(TRACK.ref, "save")
+    ended = waiting.put(LibraryState(downloads=(replace(job, status="error"),)))
+    after = download_lost(ended, lost).state
+    assert after[PlaybackState].track is None
 
 
 @pytest.mark.parametrize(

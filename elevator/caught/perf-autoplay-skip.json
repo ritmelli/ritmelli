@@ -5,7 +5,8 @@
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUndefinedVariable", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"}
+    {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-15T17:20:37+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/queue/on_download_lost.py", "rule": "uv run ruff format --check", "time": "2026-12-15T17:40:04+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "8c80c6d00001b09538cb79ec07a3c022926690cbadc55604185e217e8ec78c37"
+  "fingerprint": "7e52340e497426f143a337c1fd86f5952d02bf958df008f4fdaf3f14822c6f11"
 }
