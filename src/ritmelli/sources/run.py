@@ -84,6 +84,13 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
     raise SourceFailed("no longer requested")
 
 
+def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
+    request = {"op": "resolve", "target": target}
+    left = max(1, math.ceil(end - children.clock()))
+    found = children.ask(name, request, left)
+    return Resolved(effect, **found)
+
+
 @runs(Resolve, rail="sources")
 def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
@@ -92,17 +99,20 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
+        if effect.similar and effect.until is None and name == "youtube":
             _wanted(effect, emit)
-            prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
+            stream = None
+            if effect.lane == "deck.load" and effect.attempt == 1:
+                stream = partial(_stream, effect, name, target, end - standby.WAIT)
+            wanted = partial(_wanted, effect, emit)
+            prepared = standby.audio(effect, target, wanted, stream)
+            if prepared is None and effect.attempt != 1:
+                raise SourceFailed("autoplay file unavailable")
             if prepared is None and effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
             _wanted(effect, emit)
-            request = {"op": "resolve", "target": target}
-            left = max(1, math.ceil(end - children.clock()))
-            found = children.ask(name, request, left)
-            prepared = Resolved(effect, **found)
+            prepared = _stream(effect, name, target, end)
     except Exception as error:
         tried = f"attempt {effect.attempt} of {int(RESOLVE_TRIES)}"
         print(f"stream: {tried} failed for {effect.ref}: {error}", file=sys.stderr)

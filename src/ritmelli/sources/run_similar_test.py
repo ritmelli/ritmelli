@@ -1,18 +1,21 @@
+from concurrent.futures import Future, wait
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 import ritmelli.features
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
-from ritmelli.kernel import State
+from ritmelli.kernel import Event, State
 from ritmelli.kernel.command import discover
 from ritmelli.sources import children, run, standby
-from ritmelli.sources.effects import Resolve, ResolveFailed
+from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_once
-from ritmelli.sources.run_test import plant_ask
-from ritmelli.sources.standby_test import NEXT, plant_download
+from ritmelli.sources.run_test import STREAM, plant_ask
+from ritmelli.sources.skip_test import BACKUP, finish
+from ritmelli.sources.standby_test import DECK, NEXT, plant_download
 
 
 def test_a_replaced_recommendation_starts_no_download_or_stream(
@@ -46,3 +49,48 @@ def test_a_removed_track_releases_the_worker_before_its_child_answers(
     assert folder.is_dir()
     calls[0][-1](children.SourceFailed("gone"))
     assert not folder.exists()
+
+
+def test_a_refusal_can_join_a_new_preparation_without_opening_another_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant_download(monkeypatch, None)
+    calls = plant_once(monkeypatch)
+    asked = plant_ask(monkeypatch, {"stream": STREAM})
+    events: list[Event] = []
+
+    def removed() -> None:
+        raise children.SourceFailed("transition superseded")
+
+    def pending(futures: list[Future[Any]], timeout: float) -> Any:
+        finish(calls[0])
+        return wait(futures, timeout=timeout)
+
+    assert standby.audio(NEXT, "abcdefghijk", removed) is None
+    monkeypatch.setattr(standby, "wait", pending)
+    run.resolve(BACKUP, events.append)
+    [ready] = events
+    assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
+    assert asked == []
+    assert len(calls) == 1
+
+
+def test_an_early_end_waits_for_the_download_started_by_the_skip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant_download(monkeypatch, None)
+    calls = plant_once(monkeypatch)
+    asked = plant_ask(monkeypatch, {"stream": STREAM})
+    events: list[Event] = []
+    run.resolve(DECK, events.append)
+
+    def saved(futures: list[Future[Any]], timeout: float) -> Any:
+        finish(calls[0])
+        return wait(futures, timeout=timeout)
+
+    monkeypatch.setattr(standby, "wait", saved)
+    run.resolve(DECK, events.append)
+    started, resumed = events
+    assert started == Resolved(DECK, STREAM)
+    assert isinstance(resumed, Resolved) and Path(resumed.stream).is_file()
+    assert len(asked) == len(calls) == 1

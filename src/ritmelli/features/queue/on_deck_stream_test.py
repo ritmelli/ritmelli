@@ -1,0 +1,45 @@
+from dataclasses import replace
+
+import pytest
+
+from ritmelli.audio.effects import DeckEnded, DeckFailed, LoadDeck
+from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.on_deck_ended import deck_ended
+from ritmelli.features.queue.on_deck_failed import deck_failed
+from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.state import QueueState
+from ritmelli.kernel import Outcome, State
+from ritmelli.sources.effects import Resolve, Resolved
+
+TRACK = Track("youtube:9DO79KC_qoE", "Two", 213.0, similar=True)
+STREAM = LoadDeck("https://stream.invalid/audio", 0.0, False, None, lane="deck.load")
+DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
+STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
+
+
+def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
+    retry = Resolve(TRACK.ref, attempt=2, similar=True, lane="deck.load")
+    assert deck_failed(STATE, DENIED) == Outcome(STATE, reply_on=retry)
+    file = resolved(STATE, Resolved(retry, "saved.webm")).reply_on
+    assert isinstance(file, LoadDeck)
+    assert file == replace(STREAM, stream="saved.webm")
+    assert deck_failed(STATE, DeckFailed(file, "broken")).rejected is not None
+
+
+@pytest.mark.parametrize(
+    "track", (replace(TRACK, similar=False), replace(TRACK, ref="mock:one"))
+)
+def test_an_unrelated_stream_gets_no_temporary_download(track: Track) -> None:
+    deck = STATE.put(PlaybackState(track, "loading"))
+    assert deck_failed(deck, DENIED).rejected is not None
+
+
+def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:
+    playing = STATE.put(PlaybackState(TRACK, "playing"))
+    again = deck_ended(playing, DeckEnded(STREAM, 10, 63.0))
+    [asked] = again.effects
+    assert isinstance(asked, Resolve)
+    assert asked == Resolve(TRACK.ref, similar=True, lane="deck.load")
+    saved = resolved(again.state, Resolved(asked, "saved.webm"))
+    assert saved.reply_on == replace(STREAM, stream="saved.webm", start=63.0)
+    assert saved.state[QueueState].retrying == TRACK.ref

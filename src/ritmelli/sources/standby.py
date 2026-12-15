@@ -27,6 +27,7 @@ RECHECK = Constant(
 class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
+    deck_deadline: float | None = None
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
@@ -37,6 +38,8 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     with lock:
         if effect.on_air and effect.on_air in kept:
             kept.move_to_end(effect.on_air)
+        if effect.attempt != 1:
+            return kept[effect.ref]
         if effect.ref in kept:
             kept.move_to_end(effect.ref)
             return kept[effect.ref]
@@ -57,12 +60,34 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
         return pending
 
 
-def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved | None:
+def _start(
+    pending: Pending, stream: Callable[[], Resolved] | None, deadline: float
+) -> tuple[Resolved | None, Exception | None]:
+    if stream is None or pending.answer.done() or pending.deck_deadline is not None:
+        return None, None
+    pending.deck_deadline = deadline
+    try:
+        return stream(), None
+    except Exception as error:
+        return None, error
+
+
+def audio(
+    effect: Resolve,
+    target: str,
+    wanted: Callable[[], None],
+    stream: Callable[[], Resolved] | None = None,
+) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
+    refused = None
+    found = None
     try:
         pending = _pending(effect, target, timeout)
-        deadline = children.clock() + timeout
+        deadline = pending.deck_deadline or children.clock() + timeout
+        found, refused = _start(pending, stream, deadline)
+        if found is not None and not pending.answer.done():
+            return found
         while not wait([pending.answer], timeout=RECHECK).done:
             wanted()
             if children.clock() >= deadline:
@@ -84,4 +109,6 @@ def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved 
             if pending and pending.answer.done() and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
-        return None
+        if refused is not None:
+            raise refused from error
+        return found
