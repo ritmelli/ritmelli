@@ -7,6 +7,7 @@ import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { covered, openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
+import { quick, short, timeOf, tip } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
@@ -14,8 +15,6 @@ import { dragToDock } from "./drag.js";
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
-const QUICK_SECONDS = 15;
-const QUICK_MOST_SECONDS = 120;
 const RESUME_PAST_SECONDS = 5;
 const RESUME_BEFORE_END_SECONDS = 10;
 const RESUME_CARDS = 12;
@@ -41,16 +40,6 @@ function clock(seconds) {
   const whole = Math.floor(seconds);
   const minutes = `${Math.floor(whole / 60) % 60}:${String(whole % 60).padStart(2, "0")}`;
   return whole < 3600 ? minutes : `${Math.floor(whole / 3600)}:${minutes.padStart(5, "0")}`;
-}
-
-/** @param {LibraryRecord} record */
-function short(record) {
-  return (record.duration || Infinity) <= QUICK_SECONDS;
-}
-
-/** @param {LibraryRecord} record */
-function quick(record) {
-  return record.quick || short(record);
 }
 
 /**
@@ -193,10 +182,11 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * The menu of a record: its cover, its title and its artist on top, then what it can do. Rename also gives a quick
    * sound its short title for the phone, which an empty field clears, and its icon.
    * @param {LibraryRecord} each
+   * @param {HTMLButtonElement} from
    */
-  function opened(each) {
+  function opened(each, from) {
     const at = shelf.indexOf(each);
-    const more = () => again(each.id, at, ".more");
+    const more = () => (records.contains(from) ? again(each.id, at, ".more") : from);
     const { song, artist } = splitTitle(each, t("shelf.untitled"));
     const named = document.createElement("div");
     named.append(made("strong", "", song), made("small", "", artist));
@@ -284,10 +274,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     more.popoverTargetElement = menu;
     more.addEventListener("click", (event) => {
       event.preventDefault();
-      if (opener === more && menu.matches(":popover-open")) {
-        menu.hidePopover();
-        return;
-      }
       showMenu(each.id);
     });
     li.append(play, more);
@@ -311,8 +297,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const button = Object.assign(made("button", "sound"), { value: each.id });
     button.setAttribute("aria-label", t("shelf.play_over", { title: each.title }));
     button.addEventListener("click", () => ask("play", { id: each.id, on_top: true }));
-    const time = each.duration ? clock(Math.min(each.duration, QUICK_MOST_SECONDS)) : "";
-    if (root.closest(".desk")) button.title = time ? `${each.title} (${time})` : each.title;
+    const time = timeOf(each);
+    if (root.closest(".desk")) button.title = tip(each);
     button.append(made("span", "lamp"), made("span", "title", each.title), made("span", "time", time));
     return button;
   }
@@ -477,21 +463,29 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     ask("play", { id: each.id });
   });
   /**
-   * Opens the menu of a record, as its More button, at the point of a right click or a long press, or under that button.
+   * Opens the menu of a record, at the point of a right click or a long press, or under the control that asks for it:
+   * its More button, or a control of another piece, such as the ⋯ of a quick sound, that sends ritmelli:record-menu
+   * with the id of the record and keeps its click from toggling the menu. The control then targets the menu, so a press
+   * on it leaves the menu open, and its next click closes it.
    * @param {string} id
    * @param {{x: number, y: number}} [point]
+   * @param {EventTarget | null} [more]
    */
-  function showMenu(id, point) {
+  function showMenu(id, point, more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    const more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`);
     if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!point && opener === more && menu.matches(":popover-open")) return menu.hidePopover();
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
     opener = more;
-    opened(current);
+    more.popoverTargetElement = menu;
+    opened(current, more);
     openMenu(menu, more, point);
     more.setAttribute("aria-expanded", "true");
   }
+  document.addEventListener("ritmelli:record-menu", (event) => {
+    if (event instanceof CustomEvent) showMenu(event.detail.id, undefined, event.target);
+  });
 
   const syncDrag = dragToDock(root, records, {
     record: (id) => shelf.find((each) => each.id === id),
