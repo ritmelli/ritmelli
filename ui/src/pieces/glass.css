@@ -19,13 +19,15 @@
   --warn: rgb(255 211 129);
   --veil-search: rgb(4 7 15 / 18%);
   --spring: cubic-bezier(.22, 1, .36, 1);
-  --glass-rise: opacity 180ms ease, translate 220ms var(--spring), scale 220ms var(--spring);
+  --glass-fade: opacity 180ms ease;
+  --glass-motion: translate 220ms var(--spring), scale 220ms var(--spring);
+  --glass-rise: var(--glass-fade), var(--glass-motion);
   --glass-raised: blur(12px) saturate(1.6) brightness(.8);
   --glass-raised-edge: rgb(255 255 255 / 34%);
   --glass-raised-edge-top: rgb(255 255 255 / 54%);
 }
 /* A glass that rises into place, a dialog of glass or the queue of the desk, only fades in with less motion. */
-@media (prefers-reduced-motion: reduce) { :root { --glass-rise: opacity 180ms ease; } }
+@media (prefers-reduced-motion: reduce) { :root { --glass-motion: none; --glass-rise: var(--glass-fade); } }
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
    and the panel draws none of it; elsewhere the panel blurs the page behind it. Safari before 18 blurs only through
@@ -165,6 +167,13 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
 /* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
    the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the glass. */
 @media (prefers-reduced-transparency: no-preference) {
+  /* Below full opacity the panel cuts its refraction off from the page, so the layer draws black. Keep the rise
+     on the panel and fade the layer and content together. The queue's Clear dialog has its own entrance. */
+  html[data-refraction] { --glass-rise: var(--glass-motion); }
+  html[data-refraction] :is(dialog.glass-floating[open], #queue:popover-open) > :not(dialog) {
+    transition: var(--glass-fade);
+    @starting-style { opacity: 0; }
+  }
   html[data-refraction] :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) {
     border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
     isolation: isolate;
