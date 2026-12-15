@@ -176,8 +176,11 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * sits above the hero. Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. In a wide window, the height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
- * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. The compact
- * window gives it none, as the strip of its tabs, right under the hero, would then lie over the keys of the dock.
+ * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
+ * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
+ * hero is marked with data-short, which keeps the error under the live heading to one line, and measured again. The
+ * compact window gives it neither, as the strip of its tabs, right under the hero, would then lie over the keys of the
+ * dock.
  * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
@@ -252,6 +255,7 @@ export function mount(root, tools) {
   youtubeDown(places.youtube_down, tools);
   const alert = places.youtube_down;
   const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
+  const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
   const placed = new ResizeObserver(() => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
@@ -261,9 +265,11 @@ export function mount(root, tools) {
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     root.style.setProperty("--alert-bottom", `${alert.offsetTop + alert.offsetHeight}px`);
     places.hero.style.setProperty("--live-short", "0px");
+    places.hero.removeAttribute("data-short");
     const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
-    const short = COMPACT.matches ? 0 : Math.max(0, places.hero.getBoundingClientRect().height - room);
-    places.hero.style.setProperty("--live-short", `${short}px`);
+    const short = () => (COMPACT.matches ? 0 : Math.max(0, places.hero.getBoundingClientRect().height - room));
+    places.hero.toggleAttribute("data-short", short() > side.offsetWidth);
+    places.hero.style.setProperty("--live-short", `${short()}px`);
   });
   for (const each of [alert, places.hero, column]) placed.observe(each);
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
