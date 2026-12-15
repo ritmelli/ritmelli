@@ -2,10 +2,6 @@
 en = "Mix"
 pt = "Mixagem"
 
-["mix.plate"]
-en = "STEREO RECEIVER R-77"
-pt = "RECEIVER ESTÉREO R-77"
-
 ["mix.volume"]
 en = "Game"
 pt = "Jogo"

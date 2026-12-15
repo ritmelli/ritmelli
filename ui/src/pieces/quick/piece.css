@@ -1,5 +1,5 @@
 /* The quick sounds as the approved prototype of the glass desk draws them, with its line height, normal but where it
-   sets one. From 1000 px wide, and on the phone, a list of pills in two columns under their heading: each pill shows
+   sets one. From 1000 px wide, a list of pills in two columns under their heading: each pill shows
    its icon, its name, a little above the middle as the prototype sets it, and its number at its right end, lights
    while it plays and has a thin bar along its bottom that fills over that time. The time and the ⋯ of a sound, the
    line of the keys and the place to add a sound show only in the compact window. With no sound the desk shows Add
@@ -39,6 +39,37 @@
 @media (hover: hover) { #quick .first-add:hover { border-color: rgb(255 255 255 / 38%); background: rgb(255 255 255 / 20%); } }
 #quick .first-add svg { width: 16px; height: 16px; }
 #quick .keys { font-size: 14px; line-height: 1.46; color: rgb(232 240 255 / 75%); text-wrap: pretty; }
+
+/* On the phone, as the approved prototype of the phone draws them: a smaller heading over a strip of pills that
+   scrolls sideways, --bleed past each side of the piece, which the layout sets, with room for the focus ring above and
+   below and as much kept at each edge a pill scrolls to when it takes the focus from the keyboard, so its ring is not
+   cut. Each pill is as wide as its icon and its name, up to half the strip, where its name ends in an ellipsis, with
+   no number and no bar: the one that plays only lights. Near the right end of the strip a pill fades out, by how far
+   it reaches past that end, which piece.js writes in --overhang; the pill that shows its focus ring does not fade.
+   Where the pill refracts, the fade goes on its parts, since a fade of the pill would hide the page from the layer of
+   its refraction. */
+#quick:not(.desk *) h2 {
+  margin-bottom: 6px; font-size: 15.5px; font-weight: 600; letter-spacing: normal; line-height: 19px;
+  color: rgb(243 248 255 / 94%);
+}
+#quick:not(.desk *) .sounds {
+  display: flex; gap: 9px; overflow-x: auto; margin-inline: calc(-1 * var(--bleed)); padding: 5px var(--bleed);
+  scrollbar-width: none;
+}
+#quick:not(.desk *) .sound {
+  --fade: linear-gradient(to left, transparent calc(var(--overhang) + 6px), #000 calc(var(--overhang) + 44px));
+  flex: none; max-width: 50%; container-type: normal; mask-image: var(--fade); scroll-margin: 5px;
+}
+#quick:not(.desk *) .sound:has(:focus-visible) { --fade: none; }
+#quick:not(.desk *) .sound[data-playing] { --tint: rgb(255 255 255 / 24%); }
+#quick:not(.desk *) .play { gap: 6.5px; padding: 0 15.5px; font-size: 14px; }
+#quick:not(.desk *) .name { translate: 0 -.5px; }
+#quick:not(.desk *) .play svg { width: 17px; height: 17px; opacity: .92; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 24%)); }
+#quick:not(.desk *) :is(kbd, .bar) { display: none; }
+@media (prefers-reduced-transparency: no-preference) {
+  html[data-refraction] #quick:not(.desk *) .sound { mask-image: none; }
+  html[data-refraction] #quick:not(.desk *) .sound > * { mask-image: var(--fade); }
+}
 
 /* Below 1000 px wide the desk shows them in their tab as the prototype's grid of three columns, under the line of the
    keys: each sound a pad with its number in a key at its top left and its ⋯ at its top right, its icon, its name and

@@ -6,6 +6,18 @@ pt = "Fila"
 en = "Up next"
 pt = "A seguir"
 
+["queue.chosen_one"]
+en = "Chosen by you"
+pt = "Escolhida por você"
+
+["queue.chosen_other"]
+en = "Chosen by you"
+pt = "Escolhidas por você"
+
+["queue.repeat"]
+en = "Repeat"
+pt = "Repetir"
+
 ["queue.count_one"]
 en = "{n} track"
 pt = "{n} música"
