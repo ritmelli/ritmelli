@@ -46,7 +46,7 @@ const PLACE = `<button class="pill" type="button">${icon("search")}<span class="
 ${icon("search")}</button><button class="clear" type="button">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <button class="esc" type="button">Esc</button></form><button class="cancel" type="button" hidden></button>
-<div class="found" hidden><h2></h2>
+<div class="found" hidden><h2 class="sr"></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
 <div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
 <div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
@@ -484,7 +484,6 @@ export function mount(root, { send, mirror, t }) {
   const esc = pick(".esc");
   esc.title = t("search.close");
   if (lit) {
-    heading.classList.add("sr");
     magnifier.tabIndex = -1;
     for (const glass of [form, found]) {
       glass.classList.add("glass-floating");

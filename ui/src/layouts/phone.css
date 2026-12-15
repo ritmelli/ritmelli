@@ -31,7 +31,7 @@
   background: none; color: #F8FBFF; font-size: 12px; line-height: 1.15;
 }
 #buttons button:focus-visible { outline: none; }
-#buttons button:focus-visible .circle { outline: 3px solid var(--amber); outline-offset: 3px; }
+#buttons button:focus-visible .circle { outline: 2px solid var(--text); outline-offset: 3px; }
 /* A pressed button shrinks, and an empty layer 3 px past it keeps a press near its side on it. */
 #buttons button:is(:active, .down) { transform: scale(.94); }
 #buttons button:is(:active, .down)::before { content: ""; position: absolute; inset: -3px; }

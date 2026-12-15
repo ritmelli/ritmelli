@@ -38,7 +38,7 @@
 #player .bpm { flex: none; margin-left: auto; font-size: 13px; letter-spacing: .025em; color: rgb(226 243 255 / 75%); }
 #player .loading { position: absolute; }
 #player .sub:has(> .loading:not([hidden])) > :first-child { visibility: hidden; }
-#player .error { color: var(--signal); }
+#player .error { color: var(--ruby); }
 /* The time is a thin bar, and under it the time played at the left and the time left at the right, in the line height
    the prototype leaves to the browser. The bar paints the share of the time that seek.js writes in --f up to the middle
    of its thumb, which it does not draw: as wide as --thumb-width, which the touch guard of seek.js reads, the width of
@@ -62,8 +62,8 @@
 }
 #player .bar:disabled { opacity: .5; cursor: default; }
 #player .bar:focus-visible { outline: none; }
-#player .bar:focus-visible::-webkit-slider-runnable-track { outline: 3px solid var(--amber); outline-offset: 3px; }
-#player .bar:focus-visible::-moz-range-track { outline: 3px solid var(--amber); outline-offset: 3px; }
+#player .bar:focus-visible::-webkit-slider-runnable-track { outline: 2px solid var(--text); outline-offset: 3px; }
+#player .bar:focus-visible::-moz-range-track { outline: 2px solid var(--text); outline-offset: 3px; }
 #player .bar::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--track); }
 #player .bar::-webkit-slider-thumb {
   appearance: none; width: var(--thumb-width); height: 44px; margin-top: calc((6px - 44px) / 2); background: none;
