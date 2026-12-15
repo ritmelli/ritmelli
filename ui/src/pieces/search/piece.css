@@ -137,17 +137,19 @@
   #search .sub .time { display: inline; }
 }
 /* On the phone the records of the shelf come first, then YouTube, each group under its title, as the approved
-   prototype draws them, with a space under a line of the search over them. The piece draws a row for both panes of the
+   prototype draws them. The line of the YouTube search, while it runs or when it fails, sits between the two groups,
+   at their distance, so the records keep their place as it comes and goes. The piece draws a row for both panes of the
    search, and the open pane picks what shows: on the Shelf the title of the records tells how many, and a record shows
    its tempo in place of its length when it has one, Saved under them, its title on one line so the row keeps the height
    of its cover, and ⋯ for its menu; in the pane of the magnifier, a ✓ in place of ⋯. The save key is the width of the
    ring of a download, with the percent in it, and it and ⋯ dim under a finger, as the prototype presses them, with no
    disc under a finger or a mouse: a disc on a key narrower than its touch would not be round. */
 #search:not(.desk *) .group { font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: normal; }
-#search:not(.desk *) .shelf:not([hidden]) + .group { margin-top: 24px; }
+#search:not(.desk *) .shelf:not([hidden]) ~ .group { margin-top: 24px; }
+#search:not(.desk *) .shelf:not([hidden]) ~ :is(.status, .error) { margin-top: 16px; }
 #search:not(.desk *) :is(.status, .error) { padding-bottom: 8px; }
 #search:not(.desk *) :is(.save, .options) { width: 36px; }
-#search:not(.desk *) :is(.save, .options):is(:active, .down) { background: none; opacity: .6; }
+#search:not(.desk *) :is(.save, .options):is(:active, .down) { opacity: .6; }
 #search:not(.desk *) .save .ring { width: 36px; height: 36px; }
 #search:not(.desk *) .percent { font-size: 10px; font-weight: 600; }
 #search .tick { display: grid; place-items: center; }
