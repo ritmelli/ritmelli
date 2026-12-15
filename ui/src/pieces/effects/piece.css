@@ -1,18 +1,18 @@
-/* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel or the phone,
-   each group is a column of names, the lit one with its latency; with the room of the glass of the compact tab Mix &
-   voice, a group is three columns, its title on its left and Blown speaker by its short name, and the latency ends the
-   line of what the lit effect does. The desk shows Natural without its icon, as the prototype does. In the side panel
-   of the wide window the effects rest as a heading, Natural and the three most used by their short names in a row,
-   each with the sheen, and All under them, whose text only brightens on hover, which brings in the list with Back by
-   its title while the other pieces of the panel step aside. The voice changer follows them under its heading, its two
-   voices side by side: under All at rest; at the foot of the panel past a thin line, with Listen to my voice and its
-   bar, while the list is open; on the phone under the effects, with both; in Mix & voice, above the effects, where Tab
-   meets it first, as one row between two lines with the switch and no bar. The line of the measure under the voices
-   keeps its room while it says nothing, and the description of the lit effect keeps the room of the longest one, three
-   lines on the phone, where it sits above the voices, and two in Mix & voice, so the voice changer turning on or off
-   moves no voice and no effect from under the pointer. While the list is open, the list scrolls in the room the
-   heading, the description and the voice changer leave it, so the whole voice changer, its line with it, stays inside
-   the panel, and the list leaves room for the whole focus ring of an effect. */
+/* The voice effects as the approved prototype of the glass desk lists them. As narrow as the side panel, each group is
+   a column of names, the lit one with its latency; with the room of the glass of the compact tab Mix & voice, a group
+   is three columns, its title on its left and Blown speaker by its short name, and the latency ends the line of what
+   the lit effect does. The desk shows Natural without its icon, as the prototype does. In the side panel of the wide
+   window the effects rest as a heading, Natural and the three most used by their short names in a row, each with the
+   sheen, and All under them, whose text only brightens on hover, which brings in the list with Back by its title while
+   the other pieces of the panel step aside. The voice changer follows them under its heading, its two voices side by
+   side: under All at rest; at the foot of the panel past a thin line, with Listen to my voice and its bar, while the
+   list is open; in Mix & voice, above the effects, where Tab meets it first, as one row between two lines with the
+   switch and no bar. The phone, at the end of this sheet, lays them out as its own pane. The line of the measure under
+   the voices keeps its room while it says nothing, and the description of the lit effect keeps the room of the longest
+   one, two lines in Mix & voice and three on the phone, under the effects there, so the voice changer turning on or
+   off moves no voice and no effect from under the pointer, nor does the phone scrolled to its end. While the list is
+   open, the list scrolls in the room the heading, the description and the voice changer leave it, so the whole voice
+   changer, its line with it, stays inside the panel, and the list leaves room for the whole focus ring of an effect. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); reading-flow: grid-order; }
 #effects .head { display: flex; justify-content: space-between; }
 #effects h2 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
@@ -48,7 +48,6 @@
 #effects .about { margin-inline: 3px; min-height: 35px; font-size: 13px; line-height: 1.32; color: color-mix(in srgb, var(--text) 84%, transparent); }
 #effects .about strong { font-weight: 500; color: var(--text); }
 #effects .about strong::after { content: " · "; font-weight: 400; }
-[data-role="phone"] #effects .about { min-height: 3lh; }
 #effects .rest { display: grid; justify-items: start; gap: 8px; line-height: normal; }
 #effects .most-used { justify-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
 #effects .most-used button { padding-inline: 12px; }
@@ -147,4 +146,46 @@
   #effects .monitor label { flex-direction: row-reverse; gap: 10px; font-size: 15px; color: rgb(242 247 255 / 92%); }
   #effects .monitor input { display: none; }
 }
+/* The phone, as the approved prototype draws its Effects pane, in its line height: the heading and Natural; the voice
+   changer under its heading, its voices as one segment beside Listen to my voice and its switch, with no bar, and its
+   line under them; the groups as grids of three, each effect its icon over its name, Blown speaker by its short name;
+   and at the foot, past a thin line, what the lit effect does and its latency. The lit effect, Natural and the lit
+   voice take the frosted pill of the prototype. Each room is in em of a line height the rule sets, which a phone
+   browser older than lh reads. */
+[data-role="phone"] #effects { --leading: 1.35; line-height: normal; }
+[data-role="phone"] #effects .head { align-items: center; }
+[data-role="phone"] #effects .head h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; }
+[data-role="phone"] #effects :is(h3, .changer h2) { font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: normal; color: var(--text); }
+[data-role="phone"] #effects h3 { margin: 14px 0 5px; }
+[data-role="phone"] #effects .natural {
+  gap: 5px; height: 34px; padding: 0 14px; border-color: transparent; font-size: 13.5px; background: #d4ecff15;
+  box-shadow: inset 0 1px 1px #ffffff42, inset 0 -1px 1px #ffffff22;
+}
+[data-role="phone"] #effects .natural > svg { width: 16px; height: 16px; }
+[data-role="phone"] #effects :is(button[value], .voices button):is([aria-pressed="true"], :active) {
+  font-weight: 600; border-color: transparent; background: linear-gradient(160deg, #ffffff35, #d2eaff1f);
+  box-shadow: inset 0 1px 1px #fff6, inset 0 -1px 1px #fff3, 0 2px 6px #0002;
+}
+[data-role="phone"] #effects .changer { grid-template-columns: 47% 1fr; align-items: center; column-gap: 12px; margin-top: 7px; }
+[data-role="phone"] #effects .changer > :is(h2, .tune) { grid-column: 1 / -1; }
+[data-role="phone"] #effects .voices { gap: 0; padding: 3px; border-radius: 99px; background: #000c222e; }
+[data-role="phone"] #effects .voices button { justify-self: stretch; min-width: 0; height: 31px; padding: 0; font-size: 13.5px; color: inherit; }
+[data-role="phone"] #effects .monitor { justify-content: end; margin: 0; }
+[data-role="phone"] #effects .monitor label { flex-direction: row-reverse; font-size: 13.5px; text-align: end; color: inherit; }
+[data-role="phone"] #effects :is(.monitor input, .ms, .about strong) { display: none; }
+[data-role="phone"] #effects .tune { margin: 4px 0 0; line-height: var(--leading); min-height: calc(1em * var(--leading)); }
+[data-role="phone"] #effects .group { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-inline: -7px; }
+[data-role="phone"] #effects .group > button {
+  flex-direction: column; justify-content: center; gap: 5px; height: 68px; padding: 0 4px; border-radius: 21px;
+  font-size: 13.5px; letter-spacing: -.015em; text-align: center;
+}
+[data-role="phone"] #effects .group > button > svg { width: 27px; height: 27px; stroke-width: 1.55; }
+[data-role="phone"] #effects .group .short { display: block; }
+[data-role="phone"] #effects .group :has(> .short) > .name { display: none; }
+[data-role="phone"] #effects .about {
+  box-sizing: content-box; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
+  min-height: calc(3em * var(--leading)); margin: 9px 0 0; padding: 13px 0 6px; border-top: 1px solid #deeeff32;
+  font-size: 13.5px; line-height: var(--leading); color: #e2f1ffdc;
+}
+[data-role="phone"] #effects .about small { display: block; white-space: nowrap; font-size: inherit; color: #d1e8ffbb; }
 #voice-step { top: 0; left: 0; }
