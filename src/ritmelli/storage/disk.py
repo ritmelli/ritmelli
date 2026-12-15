@@ -52,14 +52,17 @@ def versioned(
 
 
 def write(path: Path, data: Json, /) -> None:
+    write_bytes(path, json.dumps(data, indent=1).encode())
+
+
+def write_bytes(path: Path, data: bytes, /) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=1)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
         with os.fdopen(handle, "wb") as file:
-            file.write(text.encode())
+            file.write(data)
             file.flush()
             os.fsync(file.fileno())
         for _ in range(int(TRIES) - 1):

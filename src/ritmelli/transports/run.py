@@ -6,7 +6,6 @@ import secrets
 import shutil
 import socket
 import sys
-import tempfile
 import threading
 import webbrowser
 from asyncio import sleep
@@ -45,7 +44,7 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
-from ritmelli.storage import start
+from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
@@ -150,12 +149,8 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
 
 
 def remote_token(data_folder: Path, /) -> str:
-    data_folder.mkdir(parents=True, exist_ok=True)
     token = secrets.token_urlsafe(32)
-    with tempfile.TemporaryDirectory(dir=data_folder) as directory:
-        temporary = Path(directory) / "remote-token"
-        temporary.write_bytes(token.encode())
-        temporary.replace(data_folder / temporary.name)
+    disk.write_bytes(data_folder / "remote-token", token.encode())
     return token
 
 

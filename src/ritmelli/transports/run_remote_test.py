@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import secrets
 from contextlib import closing
@@ -64,7 +65,7 @@ def test_each_start_gives_the_local_remote_a_fresh_token_only_in_the_data_folder
         previous = token
 
 
-def test_a_failed_swap_keeps_the_old_token_and_discards_the_temporary_file(
+def test_the_token_rotates_even_if_a_reader_briefly_holds_the_old_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = tmp_path / folder.NEW
@@ -72,15 +73,19 @@ def test_a_failed_swap_keeps_the_old_token_and_discards_the_temporary_file(
     path = data / "remote-token"
     path.write_bytes(b"old")
 
-    def refused(source: Path, target: Path) -> None:
-        assert source.is_relative_to(data) and target == path
-        raise PermissionError
+    replace = os.replace
+    seen: list[bytes] = []
 
-    monkeypatch.setattr(Path, "replace", refused)
-    with pytest.raises(PermissionError):
-        run.remote_token(data)
-    assert path.read_bytes() == b"old"
-    assert list(data.iterdir()) == [path]
+    def busy_once(source: str, target: Path) -> None:
+        seen.append(target.read_bytes())
+        if len(seen) == 1:
+            raise PermissionError
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", busy_once)
+    token = run.remote_token(data)
+    assert seen == [b"old", b"old"]
+    assert path.read_text("ascii") == token
 
 
 def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:
