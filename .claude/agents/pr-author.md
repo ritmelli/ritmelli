@@ -30,9 +30,9 @@ follow its kind, files, lines, cuts and proof card.
   it in this PR. Its `Round <n>` line names the issue.
 - Fix a finding that is only on the body with `gh pr edit`, with no commit and no push, also after 3 pushes.
 - The Proof and Body steps of the Budget stay red until the verifier and the last review round. The other required
-  checks (`Check`, `Mutation`, `Windows pytest`, `Windows filter`) and every other step of the Budget must pass. A red
-  Size, Pushes, Plan, Title, Citations or Caught is a defect of the PR: fix the PR, never `budget.yml` or a tool the
-  Budget runs, unless the spec asks for it.
+  checks (`Check`, `Mutation`, `Windows pytest`, `Windows filter`, `UI shots`) and every other step of the Budget must
+  pass. A red Size, Pushes, Plan, Title, Citations or Caught is a defect of the PR: fix the PR, never `budget.yml` or a
+  tool the Budget runs, unless the spec asks for it.
 - The title follows "Its title" of `docs/CONTRIBUTING.md`, or `docs/command.md` for a command PR.
 - The body follows "Its body" of `docs/CONTRIBUTING.md` and `.github/pull_request_template.md`, with the request line
   the workflow gives right after `Kind: core`. `## Proof` holds the items of the card, and its last line is "Pending:
