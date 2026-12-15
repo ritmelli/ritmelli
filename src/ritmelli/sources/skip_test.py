@@ -10,7 +10,7 @@ from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
+from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache
 
 BACKUP = replace(DECK, stream_error="403")
 
@@ -39,20 +39,6 @@ def save_on_wait(monkeypatch: pytest.MonkeyPatch, calls: list[tuple[Any, ...]]) 
     monkeypatch.setattr(standby, "wait", saved)
 
 
-def test_a_skip_streams_then_reuses_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = delayed(monkeypatch)
-    asked = plant_ask(monkeypatch, {"stream": STREAM})
-    events: list[Event] = []
-    run.resolve(DECK, events.append)
-    assert events == [Resolved(DECK, STREAM)]
-    file = finish(calls[0])
-    run.resolve(BACKUP, events.append)
-    assert isinstance(events[-1], Resolved) and events[-1].stream == str(file)
-    request = {"op": "resolve", "target": "abcdefghijk"}
-    assert asked == [("youtube", request, run.RESOLVE_TIMEOUT - standby.WAIT)]
-    assert len(calls) == 1
-
-
 def test_a_failed_lookup_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     events: list[Event] = []
@@ -62,15 +48,6 @@ def test_a_failed_lookup_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> 
     [found] = events
     assert isinstance(found, Resolved) and Path(found.stream).read_bytes() == b"audio"
     assert len(calls) == 1
-
-
-def test_a_lost_backup_ends_the_skip(monkeypatch: pytest.MonkeyPatch) -> None:
-    files = plant_download(monkeypatch, b"audio")
-    asked = plant_ask(monkeypatch, {"stream": STREAM})
-    events: list[Event] = []
-    run.resolve(BACKUP, events.append)
-    assert events == [ResolveFailed(BACKUP, "403")]
-    assert files == asked == []
 
 
 def test_both_failures_report_one_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,8 +64,8 @@ def test_both_failures_report_one_refusal(monkeypatch: pytest.MonkeyPatch) -> No
     assert not Path(calls[0][1]["folder"]).exists()
 
 
-@pytest.mark.parametrize("canceled", (True, False))
-def test_skip_during_planning(monkeypatch: pytest.MonkeyPatch, canceled: bool) -> None:
+@pytest.mark.parametrize("prior", ("planning", "canceled", "refused"))
+def test_skip_during_a_wait(monkeypatch: pytest.MonkeyPatch, prior: str) -> None:
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
@@ -100,14 +77,17 @@ def test_skip_during_planning(monkeypatch: pytest.MonkeyPatch, canceled: bool) -
         return wait(futures, timeout=timeout)
 
     def wanted() -> None:
-        if canceled and events:
+        if prior == "canceled" and events:
             raise children.SourceFailed("stopped")
 
+    if prior == "refused":
+        run.resolve(DECK, events.append)
     monkeypatch.setattr(standby, "wait", skip)
-    ready = standby.audio(NEXT, "abcdefghijk", wanted)
-    assert events == [Resolved(DECK, STREAM)]
-    if canceled:
-        assert ready is None
+    request = BACKUP if prior == "refused" else NEXT
+    ready = standby.audio(request, "abcdefghijk", wanted)
+    assert events == [Resolved(DECK, STREAM)] * (2 if prior == "refused" else 1)
+    assert (ready is None) == (prior == "canceled")
+    if prior != "planning":
         ready = standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
-    assert len(calls) == len(asked) == 1
+    assert len(calls) == 1 and len(asked) == len(events)

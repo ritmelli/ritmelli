@@ -69,6 +69,8 @@ def _pending(
             return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
         pending = saved or _download(target, timeout)
+        if saved and effect.lane == "deck.load":
+            pending = Pending(saved.folder, saved.answer)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending

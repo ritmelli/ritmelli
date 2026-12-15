@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.errored import errored
+from ritmelli.features.playback.ops.load import using_save
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.no_retries import no_retries
@@ -24,12 +25,7 @@ def stream_failed(
     running = {each.id for each in downloads if each.status == "running"}
     match state[PlaybackState]:
         case PlaybackState(Track(ref, title) as track) as deck if ref in running:
-            if track.similar:
-                jobs = tuple(
-                    replace(job, play=True) if job.id == ref else job
-                    for job in downloads
-                )
-                state = state.put(replace(state[LibraryState], downloads=jobs))
+            state = using_save(state, track, True)
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
         case PlaybackState(track=Track(similar=True), status="loading") if not retrying:

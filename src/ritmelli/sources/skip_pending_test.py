@@ -55,3 +55,4 @@ def test_a_canceled_plan_keeps_the_file(monkeypatch: pytest.MonkeyPatch) -> None
     assert standby.audio(DECK, "abcdefghijk", lambda: None) is not None
     assert standby.audio(NEXT, "abcdefghijk", stopped) is None
     assert files[0].is_file()
+    assert standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True) is None
