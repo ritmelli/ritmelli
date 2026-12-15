@@ -36,9 +36,9 @@
   .desk .tabs-place[data-from] > .mix-place { animation-name: tab-slide; }
   /* Keep the page behind the quick sounds visible to their refraction as the tab slides in. */
   @media (prefers-reduced-transparency: no-preference) {
-    html[data-refraction] .tabs-place[data-from] > :has(> #quick) { animation-name: tab-slide; }
-    html[data-refraction] .tabs-place[data-from] #quick :is(.empty, .hint, .add, .sound > *) {
-      animation: tab-fade 200ms var(--spring);
+    html[data-refraction] .tabs-place[data-from] > :has(> #quick) {
+      animation-name: tab-slide;
+      --tab-fade: tab-fade 200ms var(--spring);
     }
   }
   .desk .tabs-place[data-from="left"] { --tab-from: -14px; }
