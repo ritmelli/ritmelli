@@ -169,7 +169,7 @@ export function mount(root, { send, mirror, t }) {
     if (!event.relatedTarget && event.target instanceof Element && !event.target.checkVisibility()) keep(event.target);
   });
   document.addEventListener("keydown", (event) => {
-    const slot = /^[1-9]$/.test(event.key) ? slots[Number(event.key) - 1] : undefined;
+    const slot = slots[Number(event.key) - 1];
     const id = slot?.hidden ? undefined : slot?.dataset.id;
     const held = event.ctrlKey || event.metaKey || event.altKey;
     if (!id || event.repeat || held || covered(event.target)) return;
