@@ -57,14 +57,12 @@ def test_a_refusal_joins_a_new_download(monkeypatch: pytest.MonkeyPatch) -> None
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
-
     assert standby.audio(NEXT, "abcdefghijk", stopped) is None
     save_on_wait(monkeypatch, calls)
     run.resolve(BACKUP, events.append)
     [ready] = events
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
-    assert asked == []
-    assert len(calls) == 1
+    assert asked == [] and len(calls) == 1
 
 
 def test_an_early_end_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -72,7 +70,6 @@ def test_an_early_end_waits_for_the_file(monkeypatch: pytest.MonkeyPatch) -> Non
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
     run.resolve(DECK, events.append)
-
     save_on_wait(monkeypatch, calls)
     run.resolve(DECK, events.append)
     started, resumed = events

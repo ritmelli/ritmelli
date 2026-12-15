@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.audio.effects import DeckFailed
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.stream_failed import stream_failed
-from ritmelli.kernel import Outcome, Result, State, message, on
+from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Resolve
 
 
@@ -11,12 +11,10 @@ from ritmelli.sources.effects import Resolve
 def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
     deck = state[PlaybackState]
     track = deck.track
-    waiting = None
     if track is not None and track.similar and track.ref.startswith("youtube:"):
         if event.of.stream.startswith("http"):
             backup = Resolve(
                 track.ref, similar=True, stream_error=event.reason, lane="deck.load"
             )
             return Outcome(state.put(replace(deck, load_sent=False)), reply_on=backup)
-        waiting = message(__name__, "queue.stream_refused", detail=event.reason)
-    return stream_failed(state, event.reason, waiting)
+    return stream_failed(state, event.reason, None)

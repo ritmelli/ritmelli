@@ -9,7 +9,7 @@ from ritmelli.kernel import Event
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.run_find_test import SENT, plant_once
-from ritmelli.sources.run_test import STREAM, plant_ask
+from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
 
 BACKUP = replace(DECK, stream_error="403")
@@ -20,10 +20,14 @@ def delayed(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
     return plant_once(monkeypatch)
 
 
-def finish(call: tuple[Any, ...]) -> Path:
+def finish(call: tuple[Any, ...], answer: str = "audio") -> Path:
     file = Path(call[1]["folder"]) / "saved.webm"
     file.write_bytes(b"audio")
-    call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+    ref = "youtube:bbbbbbbbbbb" if answer == "wrong track" else REF
+    name = str(file) if answer == "wrong name" else file.name
+    call[-1]({"file": name, "hit": SENT | {"ref": ref}})
+    if answer == "evicted":
+        standby.kept.pop(REF).folder.cleanup()
     return file
 
 
@@ -101,3 +105,14 @@ def test_a_skip_joins_a_transition(monkeypatch: pytest.MonkeyPatch) -> None:
     assert direct == Resolved(DECK, STREAM)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
     assert len(calls) == len(asked) == 1
+
+
+def test_other_sources_keep_their_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
+    plant_source(monkeypatch)
+    files = plant_download(monkeypatch, b"audio")
+    plant_ask(monkeypatch, {"stream": STREAM})
+    events: list[Event] = []
+    other = replace(DECK, ref="planted:abcdefghijk")
+    run.resolve(other, events.append)
+    assert events == [Resolved(other, STREAM)]
+    assert files == []

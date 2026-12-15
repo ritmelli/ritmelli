@@ -12,25 +12,22 @@ from ritmelli.sources.skip_test import BACKUP, delayed, finish
 from ritmelli.sources.standby_test import DECK, plant_download
 
 
-@pytest.mark.parametrize("saved", (True, False))
+@pytest.mark.parametrize("answer", ("audio", "wrong track", "wrong name", "evicted"))
 def test_the_download_finishes_while_the_deck_asks_for_the_stream(
-    monkeypatch: pytest.MonkeyPatch, saved: bool
+    monkeypatch: pytest.MonkeyPatch, answer: str
 ) -> None:
     calls = delayed(monkeypatch)
     events: list[Event] = []
 
     def found(*_args: Any) -> dict[str, str]:
-        if saved:
-            finish(calls[0])
-        else:
-            calls[0][-1](children.SourceFailed("download failed"))
+        finish(calls[0], answer)
         return {"stream": STREAM}
 
     monkeypatch.setattr(children, "ask", found)
     run.resolve(DECK, events.append)
     [event] = events
     assert isinstance(event, Resolved)
-    if saved:
+    if answer == "audio":
         assert Path(event.stream).read_bytes() == b"audio"
     else:
         assert event.stream == STREAM

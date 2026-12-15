@@ -30,9 +30,8 @@ def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
     lost = DownloadLost(TRACK.ref, "save")
     saving = waiting.put(LibraryState(downloads=(save,)))
     assert download_lost(saving, lost) == Outcome(saving)
-    prior = message(__name__, "queue.play_failed", title="One", detail="403")
-    other = saving.put(replace(saving[PlaybackState], error=prior))
-    assert download_lost(other, lost) == Outcome(other)
+    manual = replace(waiting[PlaybackState], track=replace(TRACK, similar=False))
+    assert download_lost(saving.put(manual), lost).effects
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
     assert file == replace(STREAM, stream="saved.webm")
@@ -50,12 +49,17 @@ def test_a_separate_save_does_not_hide_the_loss_of_a_play_download() -> None:
 
 def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     job = replace(RUNNING, id=TRACK.ref, play=False)
-    saving = STATE.put(LibraryState(downloads=(job,)))
+    other = replace(RUNNING, play=False)
+    saving = STATE.put(LibraryState(downloads=(job, other)))
     failed = DeckFailed(replace(STREAM, stream="saved.webm"), "broken")
     waiting = deck_failed(saving, failed).state
-    lost = DownloadLost(TRACK.ref, "save")
-    ended = waiting.put(LibraryState(downloads=(replace(job, status="error"),)))
-    after = download_lost(ended, lost).state
+    assert waiting[PlaybackState].error is None
+    needed, separate = waiting[LibraryState].downloads
+    assert separate == other
+    ended = waiting.put(LibraryState(downloads=(replace(needed, status="error"),)))
+    warning = message("ritmelli.features.devices", "devices.silent", name="C920")
+    warned = ended.put(replace(ended[PlaybackState], error=warning))
+    after = download_lost(warned, DownloadLost(TRACK.ref, "save")).state
     assert after[PlaybackState].track is None
 
 
@@ -65,6 +69,8 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
 def test_an_unrelated_stream_gets_no_temporary_download(track: Track) -> None:
     deck = STATE.put(PlaybackState(track, "loading"))
     assert deck_failed(deck, DENIED).rejected is not None
+    library = LibraryState(downloads=(replace(RUNNING, id=TRACK.ref, play=False),))
+    assert deck_failed(deck.put(library), DENIED).state[LibraryState] == library
 
 
 def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:

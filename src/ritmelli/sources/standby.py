@@ -108,7 +108,7 @@ def audio(
         )
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
         with lock:
-            if pending and pending.answer.done() and pending is kept.get(effect.ref):
+            if pending and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
         if refused is not None:
