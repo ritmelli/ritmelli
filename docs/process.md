@@ -130,8 +130,8 @@ An account that cannot write to the repository records no finding: the round lin
 | The gate of `final-review` | the model of the session, at medium effort | Anthropic |
 | The final reviewer | GPT‑6.3 Astra (`gpt-6.3-astra`) at xhigh effort | OpenAI through Codex in T3 Code |
 
-Only the council needs more than one provider, and it needs the three: without one, it does not run, and no member is
-swapped.
+The council needs all three providers. The final review uses Claude for the gate and Codex for the decision.
+If a required provider is missing, stop and report it without substituting a reviewer.
 
 ## What the checks force, and what they do not
 

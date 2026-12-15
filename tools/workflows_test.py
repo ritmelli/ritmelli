@@ -103,4 +103,7 @@ Promise.all([review(false), review(true)]).then(out => console.log(JSON.stringif
         "model": "gpt-6.3-astra",
         "options": {"reasoningEffort": "xhigh"},
     }
+    reviewer = WORKFLOWS.parent / "agents" / "final-reviewer.md"
+    assert reviewer.is_file()
+    assert reviewer.relative_to(WORKFLOWS.parents[1]).as_posix() in review["task"]
     assert "head abc1234" in review["task"] and "enqueue: false" in review["task"]

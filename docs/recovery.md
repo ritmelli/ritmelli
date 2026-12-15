@@ -45,12 +45,12 @@ On Windows, a worktree of the clone in a deep folder, such as the scratch folder
 passes 260 characters, and git writes them only with `core.longpaths` on. Elsewhere the setting does nothing.
 
 Then open Claude Code in the clone once, interactively, and accept its trust dialog: until then, it ignores the
-permissions of `.claude/settings.json`. A stage runs whole in one session, every PR of it included: that Claude Code
-session, or one T3 Code thread on the clone.
+permissions of `.claude/settings.json`. Keep one session in charge of the stage. For the council and the final
+reviews, use the T3 Code project on the clone with the plan folder among its extra folders.
 
 ## Resume a stage
 
-Open Claude Code in the clone with `--add-dir <the folder of the plan>`, and ask it to resume stage `<n>` from the plan
+Open the T3 Code project on the clone, add the plan folder and ask it to resume stage `<n>` from the plan
 at `<path>`. The `stage` skill, in `.claude/skills/stage/SKILL.md`, reads GitHub and runs the workflow each PR needs.
 
 ## What does not come back

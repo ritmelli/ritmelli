@@ -16,8 +16,8 @@ worktree by its absolute path, here and as `dir`.
 
 - A clone of the repository, on `main`, up to date: Claude Code finds the workflows by name from the clone it runs in.
 - The plan on your machine, in a folder of yours outside the clone, as `docs/process.md` says.
-- One session for the whole stage: Claude Code opened in the clone with `--add-dir <the folder of the plan>`, or a
-  T3 Code project on the clone, where the council and final review run, with the folder of the plan among its extra folders.
+- One session coordinates the stage. Whether it starts in Claude Code or T3 Code, run the council and final reviews
+  from the T3 Code project on the clone with the plan folder among its extra folders.
 
 ## 2. A stage
 
