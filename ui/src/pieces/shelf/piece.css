@@ -156,7 +156,7 @@
   display: flex; align-items: baseline; justify-content: space-between; font-size: 26px; font-weight: 600;
   line-height: normal; letter-spacing: -.035em;
 }
-#shelf:not(.desk *) > .head .count { margin: 0; font-size: 14px; font-weight: 400; letter-spacing: 0; color: #E2F3FFBF; }
+#shelf:not(.desk *) > .head .count { font-size: 14px; font-weight: 400; letter-spacing: 0; color: #E2F3FFBF; }
 #shelf:not(.desk *) > .head .count::before { content: none; }
 #shelf:not(.desk *) .order {
   display: grid; grid-template-columns: 1fr 1.35fr 1.1fr; gap: 0; padding: 3px; border-radius: 999px;

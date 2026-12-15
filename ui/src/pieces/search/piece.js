@@ -42,7 +42,7 @@ const PLACE = `<button class="pill" type="button">${icon("search")}<span class="
 <form role="search">
 <input type="search" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="magnifier" type="submit">
 ${icon("search")}</button><button class="clear" type="button">
-<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="clear-hole"><rect width="24" height="24" fill="#fff"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></mask><circle cx="12" cy="12" r="11" fill="currentColor" mask="url(#clear-hole)"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <button class="esc" type="button">Esc</button></form><button class="cancel" type="button" hidden></button>
 <div class="found" hidden><h2></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
@@ -255,8 +255,8 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * Cancel shows on the phone: in the pane of the magnifier, and on the Shelf while the field holds text or the results
-   * are open, as the approved prototype shows it there.
+   * Cancel shows on the phone: in the pane of the magnifier, and on the Shelf while the field holds text, as the
+   * approved prototype shows it there, or while the results stay open after the × empties the field.
    */
   function showCancel() {
     cancel.hidden = pane !== "search" && (pane !== "shelf" || (!looked && !input.value));

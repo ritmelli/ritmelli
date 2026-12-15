@@ -1,5 +1,5 @@
 #search { padding: 12px 16px; }
-#search form { display: flex; align-items: center; gap: 9px; max-width: 600px; }
+#search form { display: flex; align-items: center; gap: 9px; }
 #search input {
   flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; font-size: 15px; outline: none;
 }
@@ -9,17 +9,18 @@
    the field has the focus, so the page draws its own, as v0.7.0 did. Enter still searches. */
 #search :is(.magnifier, .clear) {
   position: relative; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0;
-  border-radius: 50%; background: none; color: inherit;
+  border-radius: 50%; background: none;
 }
 #search .magnifier { order: -1; }
 #search :is(.magnifier, .clear) svg { width: 18px; height: 18px; }
 #search :is(.magnifier, .clear):is(:active, .down) { background: rgba(255, 240, 220, .08); }
 /* Off the desk, on the phone, the field is the bar of glass of the approved prototype, with its × only while it holds
    text, and an empty layer around the magnifier and the × for a finger. On the Shelf, Cancel sits on the right of the
-   bar while the field holds text or results are open. */
+   bar while the field holds text or results are open, and the bar takes the whole row while Cancel hides. */
 #search:not(.desk *) .overlay {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
 }
+#search:not(.desk *) .overlay:has(> .cancel[hidden]) { column-gap: 0; }
 #search:not(.desk *) .found { grid-column: 1 / -1; }
 #search:not(.desk *) form {
   --fill: linear-gradient(155deg, #E5F4FF22, #DBEEFF0D);
@@ -175,9 +176,8 @@
   position: relative; flex: none; width: var(--search-field-width); height: 46px;
   margin-left: var(--search-field-inset); gap: 10px; padding: 0 13px 0 18px; border-radius: 999px;
 }
-.desk #search input { color: inherit; transform: translateY(-1px); }
+.desk #search input { transform: translateY(-1px); }
 .desk #search form > .clear { background: rgb(255 255 255 / 20%); color: white; }
-#search .clear circle { display: none; }
 .desk #search .esc {
   display: block; height: 24px; padding: 0 8px 2px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 7px;
   background: rgb(255 255 255 / 7%); color: rgb(246 249 255 / 94%); font-size: 12px;
