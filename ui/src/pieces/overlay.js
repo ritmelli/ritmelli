@@ -48,6 +48,16 @@ export function covered(target = null, own = null) {
 }
 
 /**
+ * Whether a key of the page that acts once per press acts on this keydown: a new press, with no Ctrl, Alt or Windows
+ * key held, while nothing covers the page and the key did not go to a text field.
+ * @param {KeyboardEvent} event
+ */
+export function pageKeyActs(event) {
+  const held = event.ctrlKey || event.metaKey || event.altKey;
+  return !event.repeat && !held && !covered(event.target);
+}
+
+/**
  * Whether the browser keeps what a key does: a dialog or a popover other than the notice is open, whose controls take
  * the key, or the key went to a text field.
  * @param {EventTarget | null} target
