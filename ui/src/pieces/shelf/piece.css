@@ -54,7 +54,7 @@
 /* Under 900 px the small texts of the shelf of the desk sit on the ambient (ui/src/pieces/ambient/), in the cream that
    v0.7.0 gave the small texts on its wall. */
 @media (max-width: 899.98px) {
-  .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
+  .desk #shelf :is(.from, .empty) { color: var(--cream); }
 }
 /* The title of Continue listening takes the pixel letter of v0.7.0 with its outline: out of the desk, and on the desk
    below 1400 px wide or on a screen less than 20/19 as wide as high. */

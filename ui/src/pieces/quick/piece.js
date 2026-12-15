@@ -61,11 +61,12 @@ function tip(record) {
  * are quick sounds, in the order they were added to the shelf. Each is a pill of glass with the sheen that holds its
  * number, its icon, or the music note while it has none, its name and the time it plays, which piece.css shows where
  * the prototype does, and plays it over the music on a click, or on the digit key of its number anywhere on the page,
- * once per press, unless something covers the page or the key went to a text field. While it plays it lights, and a
- * bar under it fills over that time from when it came at the end of the sounds on top of the playback, past what they
- * held before, and ends when it leaves them. Its ⋯ asks for the menu of its record with ritmelli:record-menu. Add
- * sound, with no sound or while there are fewer than SOUNDS, opens the search. When a control that has the focus
- * hides, the focus goes to the play of its sound, or else to the last control the piece still shows.
+ * once per press and with no Ctrl, Alt or Windows key held, unless something covers the page or the key went to a
+ * text field. While it plays it lights, and a bar under it fills over that time from when it came at the end of the
+ * sounds on top of the playback, past what they held before, and ends when it leaves them. Its ⋯ asks for the menu of
+ * its record with ritmelli:record-menu. Add sound, with no sound or while there are fewer than SOUNDS, opens the
+ * search. When a control that has the focus hides, the focus goes to the play of its sound, or else to the last
+ * control the piece still shows.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
