@@ -1,0 +1,21 @@
+[seed.playback]
+track = {ref = "mock:two", title = "Two"}
+anchor = {frame = 0, seconds = 5.0}
+starting = true
+
+[seed.queue]
+history = [{ref = "mock:one", title = "One"}]
+
+[[step]]
+role = "remote"
+command = "previous"
+args = {track = true}
+reply = {ok = true, data = {did = "previous"}}
+state = {"playback.track" = {title = "One"}, "playback.status" = "playing", "queue.history" = []}
+
+[[step]]
+role = "remote"
+command = "previous"
+args = {track = true}
+reply = {ok = false, status = 409, error = {key = "queue.no_previous"}}
+state = {"playback.track" = {title = "One"}}
