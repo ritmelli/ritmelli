@@ -27,6 +27,7 @@ RECHECK = Constant(
 class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
+    served: bool = False
     deck_deadline: float | None = None
 
 
@@ -55,8 +56,13 @@ def _download(target: str, timeout: float) -> Pending:
     return pending
 
 
-def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
+def _pending(
+    effect: Resolve, target: str, timeout: float, retrying: bool
+) -> Pending | None:
     with lock:
+        if retrying:
+            previous = kept.get(effect.ref)
+            return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
         if effect.stream_error is not None:
@@ -70,6 +76,14 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
         evicted[ref] = old
     old.answer.add_done_callback(lambda _: _release(ref, old))
     return pending
+
+
+def _fallback(
+    found: Resolved | None, refused: Exception | None, error: Exception
+) -> Resolved | None:
+    if refused is not None:
+        raise refused from error
+    return found
 
 
 def _start(
@@ -89,13 +103,17 @@ def audio(
     target: str,
     wanted: Callable[[], None],
     stream: Callable[[], Resolved] | None = None,
+    *,
+    retrying: bool = False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     refused = None
     found = None
     try:
-        download = _pending(effect, target, timeout)
+        download = _pending(effect, target, timeout, retrying)
+        if download is None:
+            return None
         wanted()
         deadline = download.deck_deadline or children.clock() + timeout
         found, refused = _start(download, stream, deadline)
@@ -122,9 +140,8 @@ def audio(
             if pending and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
-        if refused is not None:
-            raise refused from error
-        return found
+        return _fallback(found, refused, error)
+    pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
     )

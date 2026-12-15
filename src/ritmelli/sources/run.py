@@ -84,6 +84,15 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
     raise SourceFailed("no longer requested")
 
 
+def _retrying(effect: Resolve, emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    return (
+        effect.lane == "deck.load"
+        and isinstance(owner, Keeper)
+        and owner.snapshot().state[QueueState].retrying == effect.ref
+    )
+
+
 def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
     request = {"op": "resolve", "target": target}
     left = max(1, math.ceil(end - children.clock()))
@@ -105,7 +114,9 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
             if effect.lane == "deck.load" and effect.stream_error is None:
                 stream = partial(_stream, effect, name, target, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
-            prepared = standby.audio(effect, target, wanted, stream)
+            prepared = standby.audio(
+                effect, target, wanted, stream, retrying=_retrying(effect, emit)
+            )
             if prepared is None and effect.stream_error is not None:
                 raise SourceFailed(effect.stream_error)
             if effect.lane == "transition.next":
