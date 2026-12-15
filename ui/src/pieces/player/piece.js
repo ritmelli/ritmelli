@@ -27,8 +27,8 @@ document.head.append(sheet);
  * and next. The song and the artist are those of its record when the track is one of the shelf, which knows the title of
  * its album. The cover takes the biggest picture YouTube has, drawn again only when the track, its picture or its title
  * changed. The time played shows at the left under the bar and the time left at the right, both at the second the bar
- * shows, which a drag moves before the deck does. Space and Esc of the page play, pause and stop the track, as on the
- * deck. While the track loads, Loading shows where its artist shows, in the room the artist keeps, so nothing under it
+ * shows, which a drag moves before the deck does. Space and Esc of the page play, pause and stop the track. While the
+ * track loads, Loading shows where its artist shows, in the room the artist keeps, so nothing under it
  * moves when the load ends. With nothing on the deck: an empty cover, Nothing playing, a hint that sends to the
  * magnifier at the top of the player, or to the Shelf pane or the magnifier once the shelf holds a record, and Continue
  * on the record that the hero of the desk offers, which plays it from where it was left. An error of the deck takes the
