@@ -65,7 +65,7 @@ export function mount(root, tools) {
     ".sub > span", ".error", ".loading", ".bpm", ".elapsed", ".left", ".continue span", ".status"].map(part);
   const onward = /** @type {HTMLButtonElement} */ (part(".continue"));
   const bar = /** @type {HTMLInputElement} */ (part(".bar"));
-  const seeking = seekBar(bar, elapsed, tools, () => 1);
+  const seeking = seekBar(bar, elapsed, tools);
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   const going = outgoingTrack(mirror);

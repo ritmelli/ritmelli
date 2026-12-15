@@ -92,8 +92,3 @@
 /* As in v0.7.0, the receiver and the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The
    line of the audio devices under the effects, new on the phone, stops with them. */
 :is(#mix, #effects, #devices) { max-width: 358px; margin-inline: auto; }
-#effects {
-  padding: 18px; border-radius: 12px;
-  background: radial-gradient(120% 50% at 12% 0%, rgba(255, 214, 160, .13), transparent 64%), linear-gradient(180deg, #3B322B, #2F2722 55%, #241D19);
-  box-shadow: inset 0 0 0 2px rgba(255, 236, 214, .1), inset 0 -3px 4px rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .45);
-}
