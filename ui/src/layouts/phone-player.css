@@ -2,7 +2,7 @@
    its small square, then the pane scrolls. */
 #pane-player {
   display: flex; flex-direction: column; container: player / size;
-  --player-gap: clamp(0px, (100cqh - 650px) / 10, 5px);
+  --player-gap: max(0px, (100cqh - 650px) / 10);
 }
 #pane-player > #player { display: contents; }
 /* The player pane. The next line, the names of the volumes and the heading of the quick sounds start where the texts
