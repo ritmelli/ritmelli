@@ -176,6 +176,7 @@ export function mount(root, tools) {
     else tick();
   });
   const watch = new ResizeObserver(fit);
+  watch.observe(/** @type {HTMLElement} */ (root.parentElement));
   for (const each of root.children) if (each !== over) watch.observe(each);
   document.addEventListener("ritmelli:pane", fit);
   draw();

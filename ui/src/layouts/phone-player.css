@@ -1,8 +1,9 @@
-/* The player pane fits a phone held upright, as in the approved prototype. The parts of the player stack from its top
-   in the column of the pane, so the cover, the one part whose box takes no height from what it holds, gives up its
-   height first, down to the small square it keeps; past that the pane scrolls, and the song, the artist and the
-   transport stay whole above the volumes. */
-#pane-player { display: flex; flex-direction: column; }
+/* The parts of the player stack in the column of the pane. Once the gaps are tight, the cover shrinks down to
+   its small square, then the pane scrolls. */
+#pane-player {
+  display: flex; flex-direction: column; container: player / size;
+  --player-gap: max(0px, (100cqh - 650px) / 10);
+}
 #pane-player > #player { display: contents; }
 /* The player pane. The next line, the names of the volumes and the heading of the quick sounds start where the texts
    of the player start, as in the approved prototype, the rails of the volumes end where the next line ends, and the
@@ -18,3 +19,12 @@
    approved prototype when there is room. It takes nearly all the room until it is that tall, so the covers grow only
    after it and give up their height before it. */
 #player #visor { flex: 100 1 0; max-height: 84px; margin-top: 20px; }
+/* Up to nine gaps share each extra ten pixels of height. The volume rows already touch at 44 px.
+   A quick sound needs 46 px to keep 44 px inside the rim. */
+@container player (height < 700px) {
+  #pane-player.pane > header { margin-block: min(4px, var(--player-gap)); }
+  #pane-player .open-search { --size: 44px; }
+  #pane-player > #mix { padding-block: var(--player-gap); }
+  #pane-player > #quick { --sound-height: 46px; --heading-gap: var(--player-gap); }
+  #pane-player > #next_line { --hit-height: 44px; }
+}
