@@ -15,7 +15,5 @@ def find_next(state: State, /) -> Outcome[Result]:
     finding = replace(transition, stage="finding", qid=head.qid)
     track = state[PlaybackState].track
     on_air = track.ref if track and head.similar else None
-    found = find_stream(
-        head.ref, "transition.next", similar=head.similar, on_air=on_air
-    )
+    found = find_stream(head.ref, "transition.next", head.similar, on_air)
     return Outcome(state.put(finding), effects=(found,))

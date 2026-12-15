@@ -74,6 +74,10 @@ function lockSearch(place, panel, under) {
   }).observe(place, { attributeFilter: ["data-open"] });
 }
 
+/** How far below the top of the column the top of a place sits, as the column shows it now. */
+const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ column) =>
+  place.getBoundingClientRect().top - column.getBoundingClientRect().top;
+
 /**
  * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
  * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
@@ -139,7 +143,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
     if (!name || name === open) return;
     scrolled[open] = column.scrollTop;
-    const sticks = place.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+    const sticks = below(place, column) + column.scrollTop;
     place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
     open = name;
     lay();
@@ -186,6 +190,28 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
+ * The warning of a file of the shelf that did not open sits first in the column. One thing lies over the hero at a
+ * time, and the alert of YouTube down keeps that place, as the prototype lays it there. The warning lies over the hero
+ * while the hero shows a track, the alert does not lie there and the whole text of the warning fits the room the hero
+ * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
+ * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
+ * or the alert change size and as a font loads, since over the hero its box keeps the height of the room while its text
+ * grows, and once the alert is placed, also as the hero shows or hides any of its parts and as the alert shows or
+ * hides, with no wait for a frame: the alert and the warning then move in the measure of that change, so the column
+ * does not clamp its scroll between them. Its observer of a size is made before the one of the alert, and those run in
+ * the order they were made, so the alert then measures the text of the hero without data-alert. The warning or the
+ * alert moving into or out of the column, the trial of the warning out of the column and the hero changing height move
+ * what the column shows. The browser's anchoring keeps it at the first layout after the change, as on main, but not on
+ * the hero, which it leaves out, nor where a shorter column clamped its scroll. With the column scrolled, a measure
+ * finds the place of the tabs while the shelf showed above the dock, else the hero while its top showed, else the place
+ * of the tabs, and puts it back where it showed, the place of the tabs lower by as far as the records moved down in the
+ * shelf. The measure of a change of the state finds where they showed before the change: each measure ends by noting
+ * how far into the column the place of the tabs and the hero sit, which no scroll changes, and the scroll and where the
+ * records sat in the shelf are noted as the state changes, before the pieces draw it, since the change can shorten the
+ * column and clamp its scroll first, and show or hide the title row of the shelf. Any other measure starts from where
+ * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
+ * the anchoring. Then the measure writes --alert-bottom, which takes the bottom of the warning where it lies lower than
+ * the alert, so the open queue leaves the same room under it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -211,6 +237,15 @@ export function mount(root, tools) {
   refract(capsule, "anchored");
   new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
+  /** @type {number | undefined} */
+  let noted;
+  /** @type {number | undefined} */
+  let inside;
+  tools.mirror.subscribe(() => {
+    noted = column.scrollTop;
+    inside = below(records, column) - below(places.shelf, column);
+    setTimeout(() => (noted = inside = undefined));
+  });
   tabsIn(column, tabs, panel, places, tools);
   devices(places.devices, tools);
   dock(places.dock, tools);
@@ -248,30 +283,61 @@ export function mount(root, tools) {
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
+  const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
+  const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
+  const alert = places.youtube_down;
+  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
+  const records = /** @type {HTMLElement} */ (places.shelf.querySelector(".records"));
+  column.prepend(unread);
+  const held = [places.hero];
+  /** @type {Map<HTMLElement, number>} */
+  let depths = new Map();
+  const lay = () => {
+    const scrolled = noted ?? column.scrollTop;
+    const sunk = inside === undefined ? 0 : below(records, column) - below(places.shelf, column) - inside;
+    /** @type {(place: HTMLElement) => number} */
+    const from = noted === undefined ? (place) => below(place, column) : (place) => (depths.get(place) ?? 0) - scrolled;
+    noted = inside = undefined;
+    const shelfShows = from(tabs) < below(bottom, column);
+    const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
+    const was = seen ? from(seen) : 0;
+    const taken = !alert.hidden && text.checkVisibility();
+    unread.toggleAttribute("data-over-hero", !taken);
+    const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
+    unread.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && !unread.hidden);
+    if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
+    depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
+    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread].map((place) => place.offsetTop + place.offsetHeight))}px`);
+  };
+  const resized = new ResizeObserver(lay);
+  for (const each of [unread, places.hero, alert]) resized.observe(each);
+  document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const alert = places.youtube_down;
-  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
   const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
-  const placed = new ResizeObserver(() => {
+  const layAlert = () => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
     places.hero.toggleAttribute("data-room", over);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
-    root.style.setProperty("--alert-bottom", `${alert.offsetTop + alert.offsetHeight}px`);
     places.hero.style.setProperty("--live-short", "0px");
     places.hero.removeAttribute("data-short");
     const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
     places.hero.toggleAttribute("data-short", short() > side.offsetWidth);
     places.hero.style.setProperty("--live-short", `${short()}px`);
-  });
+    lay();
+  };
+  const placed = new ResizeObserver(layAlert);
   for (const each of [alert, places.hero, column]) placed.observe(each);
+  const shown = new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert());
+  for (const each of [places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
     /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");

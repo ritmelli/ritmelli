@@ -74,8 +74,8 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
     state = owner.snapshot().state
     if effect.lane == "transition.next":
         items = state[QueueState].items
-        head = items[0].ref if items else None
-        if state[TransitionState].stage == "finding" and head == effect.ref:
+        finding = state[TransitionState].stage == "finding"
+        if finding and items and items[0].ref == effect.ref:
             return
     else:
         track = state[PlaybackState].track
@@ -108,7 +108,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
             prepared = standby.audio(effect, target, wanted, stream)
             if prepared is None and effect.stream_error is not None:
                 raise SourceFailed(effect.stream_error)
-            if prepared is None and effect.lane == "transition.next":
+            if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
             _wanted(effect, emit)
