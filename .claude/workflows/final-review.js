@@ -1,9 +1,9 @@
 export const meta = {
   name: 'final-review',
-  description: 'The final review of a PR: a mechanical gate, then MERGE or HOLD by the final reviewer, and its notes as findings',
+  description: 'Check a PR and prepare the final review request for T3 Code',
   phases: [
     { title: 'Gate', detail: 'the author, the required checks, the conflicts, the body with the tools of main, the merge with main' },
-    { title: 'Decide', detail: 'MERGE or HOLD, the merge queue when enqueue is true, each note as a finding' },
+    { title: 'Request', detail: 'The calling session sends the review to Codex through delegate_task' },
   ],
 }
 
@@ -43,14 +43,23 @@ if (!gate || !gate.ok) {
   return { pr: PR, gate }
 }
 
-phase('Decide')
-const decision = await agent(`PR #${PR}, head ${gate.head}. Its spec: ${SPEC}. enqueue: ${ENQUEUE}.
+phase('Request')
+const review = {
+  role: 'review',
+  target: {
+    providerInstanceId: 'codex',
+    model: 'gpt-6.3-astra',
+    options: { reasoningEffort: 'xhigh' },
+  },
+  task: `Read and follow .claude/agents/final-reviewer.md in the project checkout.
+PR #${PR}, head ${gate.head}. Its spec: ${SPEC}. enqueue: ${ENQUEUE}.
 
 The gate passed. The files of the diff that change a check (changes_a_check): ${gate.changes_a_check.join(', ') || 'none'}.
 The merge with main ran: ${gate.combined.join('; ')}.
 
 The body the gate read:
 ${gate.body}`,
-  { label: `decide:${PR}`, phase: 'Decide', agentType: 'final-reviewer', model: args.model || 'fable', effort: args.effort || 'xhigh' })
+}
 
-return { pr: PR, gate, decision }
+log('Send review to delegate_task in T3 Code. The PR still needs a decision.')
+return { pr: PR, gate, review }

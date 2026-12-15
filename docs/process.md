@@ -81,7 +81,9 @@ on it: the `sol-loop` of other repositories is not part of this one.
 7. **The merge queue**, with every check green.
 
 The workflow `pr` runs steps 1 to 5, through `pr-round` for each round after the first and `pr-proof` for the proof.
-`final-review` runs steps 6 and 7; it enqueues only with `enqueue` true. After a HOLD, or when `main` moves past a
+`final-review` runs the gate of step 6. On success it returns `review`, the request the session sends through
+T3 Code as described in "Final review" in AGENTS.md. The reviewer enqueues only with `enqueue` true.
+After a HOLD, or when `main` moves past a
 proved PR, `pr-fix` sends one fix push, runs one review round with no push and the proof again. When that push only
 merges `main`, also when it resolves a conflict, `pr-fix` stops after it: the push keeps the proof and needs no review
 round. A change of the merge outside its conflicts makes it a fix push. The required checks still apply, the merge
@@ -126,7 +128,7 @@ An account that cannot write to the repository records no finding: the round lin
 | The pass after the council | Opus, at xhigh effort | Anthropic |
 | Author, reviewers and verifier (`pr`, `pr-round`, `pr-proof`, `pr-fix`) | Opus, or the model the `model` argument names | Anthropic |
 | The gate of `final-review` | the model of the session, at medium effort | Anthropic |
-| The final reviewer | Fable, at xhigh effort (the `model` and `effort` arguments) | Anthropic |
+| The final reviewer | GPT‑6.3 Astra (`gpt-6.3-astra`) at xhigh effort | OpenAI through Codex in T3 Code |
 
 Only the council needs more than one provider, and it needs the three: without one, it does not run, and no member is
 swapped.

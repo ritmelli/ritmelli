@@ -17,7 +17,7 @@ worktree by its absolute path, here and as `dir`.
 - A clone of the repository, on `main`, up to date: Claude Code finds the workflows by name from the clone it runs in.
 - The plan on your machine, in a folder of yours outside the clone, as `docs/process.md` says.
 - One session for the whole stage: Claude Code opened in the clone with `--add-dir <the folder of the plan>`, or a
-  T3 Code project on the clone, where the council runs (step 3), with the folder of the plan among its extra folders.
+  T3 Code project on the clone, where the council and final review run, with the folder of the plan among its extra folders.
 
 ## 2. A stage
 
@@ -69,6 +69,7 @@ Never send a message to an agent of a running workflow: it starts a copy that wr
 
 `Verdict: PASS` on the head, or on an earlier head that the Proof step of the `Budget` takes, and every check green:
 run `final-review` with `enqueue: true`, unless the owner said otherwise for that PR.
+Follow "Final review" in AGENTS.md to get the decision. The gate alone never authorizes a merge.
 
 ## 6. A PR that stopped
 
