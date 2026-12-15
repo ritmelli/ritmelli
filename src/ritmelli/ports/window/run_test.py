@@ -168,6 +168,7 @@ class User32:
         dpi: int,
     ) -> None:
         self.done, self.window, self.work, self.dpi = done, window, work, dpi
+        self.dpi_aware = False
         done.append(name)
 
     def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
@@ -189,8 +190,12 @@ class User32:
     def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
         return DPI
 
+    def SetProcessDPIAware(self) -> int:
+        self.dpi_aware = True
+        return 1
+
     def GetDpiForSystem(self) -> int:
-        return self.dpi
+        return self.dpi if self.dpi_aware else SYSTEM_DPI
 
     def SystemParametersInfoW(
         self, action: int, param: int, out: Any, flags: int

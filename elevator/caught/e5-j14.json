@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/ports/window/run_size_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-15T14:11:08+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/ports/window/run_size_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-15T14:11:08+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-15T14:35:16+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "e965db94ca66b345b57453601e32c5a1e1e0e6fefbb2ad67cc50704399330230"
+  "fingerprint": "d9698187bed47e22b81ca4602200d5c28791b5de1bdb55a3585d4ca5bde301ce"
 }

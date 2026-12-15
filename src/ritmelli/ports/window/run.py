@@ -100,6 +100,7 @@ def _first_place() -> dict[str, int | bool]:
     DWMWA_EXTENDED_FRAME_BOUNDS is VISIBLE; otherwise maximized, restoring to what fits.
     """
     user32 = ctypes.WinDLL("user32")
+    user32.SetProcessDPIAware()
     work = wintypes.RECT()
     user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
     scale = user32.GetDpiForSystem() / USER_DEFAULT_SCREEN_DPI
