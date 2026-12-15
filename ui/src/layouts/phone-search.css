@@ -29,12 +29,11 @@
 #pane-search > .paste svg { width: 20px; height: 20px; }
 #pane-search > .hint { margin: 0 6px 6px; color: var(--text-soft); font-size: 14px; }
 #pane-search > .hint:empty { display: none; }
-/* On the Shelf the search sits at the top, and the quick sounds and the shelf each sit under what comes before them at
-   the distance the approved prototype leaves under its field. */
+/* On the Shelf the search sits at the top, and the shelf sits under it at the distance the approved prototype leaves
+   under its field. */
 #pane-shelf > #search { padding-bottom: 0; }
-#pane-shelf > #quick { margin-top: 14px; }
 #pane-shelf > #shelf { padding-top: 14px; }
-/* While the search results are open on the Shelf, they take the place of the quick sounds and the records, as in v0.7.0
-   and the approved prototype. What opens over the page stays: the menu of a record and its dialogs, which hiding the
-   whole shelf would hide while they are open. */
-[data-role="phone"]:has(#search .found:not([hidden])) :is(#quick, #shelf > :not([popover], dialog)) { display: none; }
+/* While the search results are open on the Shelf, they take the place of the records, as in v0.7.0 and the approved
+   prototype. What opens over the page stays: the menu of a record and its dialogs, which hiding the whole shelf would
+   hide while they are open. */
+[data-role="phone"]:has(#search .found:not([hidden])) #shelf > :not([popover], dialog) { display: none; }

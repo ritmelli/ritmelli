@@ -1,8 +1,11 @@
 import { notice, noticeDone } from "../../notice.js";
+import { bolded } from "../bold.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
+import { turnKey } from "../play.js";
+import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
@@ -15,15 +18,14 @@ import { splitTitle } from "../title.js";
 
 const DRAWING_PX = 12;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
-<ol><li class="section" role="none"><h3></h3><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
-<p class="off"></p><p class="empty"></p>
-<dialog aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button value="no"></button><button value="yes"></button></form></dialog>`;
+<ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
+<p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
+<dialog class="glass-floating compact" aria-labelledby="queue-clear-asked"><form method="dialog"><p id="queue-clear-asked"></p><button class="glass-key" value="no"></button><button class="glass-key" value="yes"></button></form></dialog>`;
 const WORDS = [
-  ["h2", "queue.heading"],
-  ["h3", "queue.title"],
   [".clear", "queue.clear"],
   [".off", "queue.similar_off"],
   [".empty", "queue.no_entries"],
+  [".first span", "queue.search"],
   [".autoplay span", "queue.autoplay"],
   ["dialog p", "queue.clear_asked"],
   ["[value=no]", "queue.cancel"],
@@ -60,9 +62,11 @@ function line(className, text) {
 /**
  * The row of an entry. Save holds its looks one over the other, for the sheet of the save button to show the one of its
  * look: the bookmark with its short name under it, as Remove has, also for a download to try again; the ring of the
- * download; the check of a video on the shelf. Remove holds the trash can of the desk and the × of the phone, for the
- * sheet of the queue to show the one of the pointer. SYNC ready shows while the transition is armed on the entry. In Up
- * next, a similar entry says that it is one, as the title over it does not.
+ * download; the check of a video on the shelf with Saved under it, which takes no press, as a record leaves the shelf
+ * from its menu, and whose label says it is on the shelf, in place of the label of the save key that removes it.
+ * Remove holds the trash can of the desk and the × of the phone, for the sheet of the queue to show the one of the
+ * pointer. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says that it is
+ * one, as the title over it does not.
  * @param {QueueEntry} entry
  * @param {boolean} upNext
  * @param {Tools["t"]} t
@@ -79,7 +83,8 @@ function row(entry, upNext, t) {
   const save = saveButton("", title);
   const get = `<span class="get">${icon("bookmark")}${line("name", t("queue.save_short")).outerHTML}</span>`;
   const ring = '<span class="gauge"><span class="ring" aria-hidden="true"></span></span>';
-  const looks = `${get}${ring}<span class="kept">${icon("check")}</span>`;
+  const kept = `<span class="kept">${icon("check")}${line("name", t("queue.saved")).outerHTML}</span>`;
+  const looks = `${get}${ring}${kept}`;
   const play = button("play", t("queue.play", { title }), "");
   const remove = button("remove", t("queue.remove", { title }), icon("trash") + icon("x"));
   remove.append(line("name", t("queue.remove_short")));
@@ -92,7 +97,8 @@ function row(entry, upNext, t) {
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
     save.hidden = !showsSave(state, video, entry.similar);
-    if (!save.hidden) paintSave(save, state, t, looks);
+    if (!save.hidden) paintSave(save, state, look === "saved" ? () => t("queue.saved_label", { title }) : t, looks);
+    save.ariaDisabled = look === "saved" ? "true" : null;
     const { stage, qid } = state.transition ?? {};
     ready.hidden = stage !== "armed" || qid !== entry.qid;
     const bpm = tempoOf(entry);
@@ -105,12 +111,28 @@ function row(entry, upNext, t) {
 }
 
 /**
+ * Whether a click on `target` plays the entry of its row: anywhere in the row but on its other buttons.
+ * @param {EventTarget | null} target
+ */
+export function playsRow(target) {
+  const at = target instanceof Element ? target : null;
+  const pressed = at?.closest("button");
+  return Boolean(at?.closest("li[data-qid]")) && (!pressed || pressed.classList.contains("play"));
+}
+
+/**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
  * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
- * so the row shows where it will play.
+ * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
+ * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
+ * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
+ * key that opens the search.
+ * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
+ * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
+ * chose says that a person chose them, with Clear.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -122,11 +144,22 @@ export function mount(root, { send, mirror, t }) {
   const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   for (const [selector, key] of WORDS) found(selector).textContent = t(key);
   const [list, clear, off, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".off"), found(".empty"), found(".autoplay")];
-  const [upHead, similarHead, similarTitle] = [found(".section"), found(".section + .section"), found(".section + .section h3")];
+  const [upHead, upTitle, similarHead, similarTitle] = [found(".section"), found("h3"), found(".section + .section"), found(".section + .section h3")];
+  const [shuffle, first, search] = [found(".shuffle"), found(".first"), found(".first button")];
+  const desk = Boolean(root.closest(".desk"));
+  const phone = mirror.role === "phone";
+  found("h2").textContent = t(phone ? "queue.title" : "queue.heading");
+  const repeat = phone ? Object.assign(document.createElement("button"), {
+    type: "button", className: "repeat", title: t("queue.repeat"), innerHTML: icon("repeat"),
+  }) : null;
   const autoplay = switchButton(t("queue.autoplay"));
   autoplayLabel.append(autoplay);
+  shuffle.title = t("queue.shuffle");
+  found(".first p").append(...bolded(t("queue.first", { add: t("search.result.add") })));
   const count = found(".count");
+  if (repeat) count.replaceWith(shuffle, repeat);
   const asked = /** @type {HTMLDialogElement} */ (found("dialog"));
+  refract(asked, "floating");
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
@@ -151,13 +184,20 @@ export function mount(root, { send, mirror, t }) {
     autoplayLabel.hidden = on === undefined;
     autoplay.setAttribute("aria-checked", String(Boolean(on)));
     const chosen = items.reduce((upTo, entry, at) => (entry.similar ? upTo : at + 1), 0);
-    const hiddenWithFocus = !chosen && document.activeElement === clear;
+    const fresh = desk && !items.length && mirror.rev >= 0 && !mirror.state.library?.shelf.length;
+    const lost = /** @type {HTMLElement} */ (document.activeElement);
     upHead.hidden = !chosen;
-    off.hidden = on !== false;
-    if (hiddenWithFocus) autoplay.focus();
+    const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
+    if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
+    shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
+    drawShuffle();
+    drawRepeat?.();
+    off.hidden = on !== false || fresh;
+    first.hidden = !fresh;
+    if ([clear, shuffle, search].includes(lost) && lost.closest("[hidden]")) (upHead.hidden ? autoplay : clear).focus();
     const written = items.length ? counted(t, items.length, "queue.count_one", "queue.count_other") : "";
     if (count.textContent !== written) count.textContent = written;
-    empty.hidden = items.length > 0 || mirror.rev < 0;
+    empty.hidden = items.length > 0 || mirror.rev < 0 || fresh;
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
     if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
@@ -204,9 +244,9 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (!pressed || pressed.classList.contains("play")) told(send("play_queued", { qid }));
+    if (playsRow(at)) told(send("play_queued", { qid }));
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed))) told(send("remove", { qid }));
-    if (pressed?.classList.contains("save")) pressSave(pressed, { send, mirror, t });
+    if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
   list.addEventListener("keydown", (event) => {
     const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
@@ -257,8 +297,11 @@ export function mount(root, { send, mirror, t }) {
     openModal(asked, () => (upHead.hidden ? autoplay : clear));
   });
   asked.addEventListener("close", () => {
-    if (asked.returnValue === "yes") told(send("clear", {}), t("queue.cleared"));
+    if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
   });
+  const drawShuffle = turnKey(shuffle, "shuffle", { send, mirror }, told);
+  const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
+  search.addEventListener("click", () => document.dispatchEvent(new Event("ritmelli:open-search")));
   autoplay.addEventListener("click", () => {
     told(send("autoplay", { on: !mirror.state.autoplay?.on }));
   });

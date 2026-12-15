@@ -20,12 +20,15 @@ const weighed = (gains, lift) => `<feComponentTransfer in="bent" result="opaque"
 <feColorMatrix in="opaque" type="matrix" values="${LUMA}" result="luma"/>
 <feComponentTransfer in="luma" result="gain">${CHANNELS.map((c) => `<feFunc${c} type="table" tableValues="${gains}"/>`).join("")}</feComponentTransfer>
 <feComposite in="opaque" in2="gain" operator="arithmetic" k1="1.07" k4="${lift}"/>`;
-const LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.12" intercept="0.045"/>`).join("");
-/** The light of a circle: each channel of what it bends a little brighter. */
-const LIFTED = `<feComponentTransfer in="bent">${LIFTS}</feComponentTransfer>`;
-const PILL_LIFTS = CHANNELS.map((c) => `<feFunc${c} type="linear" slope="1.15" intercept="0.06"/>`).join("");
-/** The light of a pill: each channel of what it bends a little brighter. */
-const PILL_LIFTED = `<feComponentTransfer in="bent">${PILL_LIFTS}</feComponentTransfer>`;
+/**
+ * The light of a circle or a pill: each channel of what it bends a little brighter, along a line of `slope` and
+ * `intercept`.
+ * @param {number} slope
+ * @param {number} intercept
+ */
+const lifted = (slope, intercept) => `<feComponentTransfer in="bent">${CHANNELS.map(
+  (c) => `<feFunc${c} type="linear" slope="${slope}" intercept="${intercept}"/>`,
+).join("")}</feComponentTransfer>`;
 /** The circles of glass of the approved prototype: its round buttons, 58 px across, and its magnifier, 38 px across. */
 const CIRCLES = [
   { width: 58, blur: 1.6, scale: 24, bezel: 20 },
@@ -33,16 +36,18 @@ const CIRCLES = [
 ];
 /**
  * The optics of each kind of glass: the light of what it bends, and at a width the blur, the bend and the width of the
- * bezel. A pill takes the bezel and the bend of the pills of the approved prototype, and a circle those of the circle
- * of the approved prototype nearest its width.
+ * bezel. A pill of the phone takes the bezel and the bend of the pills of the approved prototype of the phone, and a
+ * pill of the desk the same bezel with the bend the approved prototype gives its pills of the desk, 1.4 times the
+ * bezel. A circle takes those of the circle of the approved prototype nearest its width.
  */
 const KINDS = {
   floating: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 23, scale: 20, bezel: 28 }) },
   anchored: { light: weighed(PANEL_GAINS, 0.049), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
   raised: { light: weighed("1 1 1 .92 .79 .68 .593 .532 .48", 0.068), at: () => ({ blur: 13, scale: 20, bezel: 28 }) },
-  pill: { light: PILL_LIFTED, at: () => ({ blur: 1.6, scale: 15.4, bezel: 11 }) },
+  pill: { light: lifted(1.15, 0.06), at: () => ({ blur: 1.6, scale: 15.4, bezel: 11 }) },
+  "phone-pill": { light: lifted(1.15, 0.06), at: () => ({ blur: 1.6, scale: 11, bezel: 11 }) },
   circle: {
-    light: LIFTED,
+    light: lifted(1.12, 0.045),
     at: (/** @type {number} */ w) =>
       CIRCLES.reduce((near, each) => (Math.abs(each.width - w) < Math.abs(near.width - w) ? each : near)),
   },

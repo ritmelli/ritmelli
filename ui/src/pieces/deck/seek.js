@@ -20,9 +20,8 @@ const KEY_ROOM_S = 0.5;
  * @param {HTMLInputElement} bar
  * @param {HTMLElement} elapsed
  * @param {Tools} tools
- * @param {() => number} thumbScale the scale the page draws the bar at, read at each touch
  */
-export function seekBar(bar, elapsed, { send, mirror, t }, thumbScale) {
+export function seekBar(bar, elapsed, { send, mirror, t }) {
   const held = () => {
     const deck = mirror.state.playback;
     return JSON.stringify([deck?.track?.ref, deck?.status, deck?.starting, deck?.anchor]);
@@ -54,7 +53,7 @@ export function seekBar(bar, elapsed, { send, mirror, t }, thumbScale) {
   /** @param {number} x */
   function near(x) {
     const box = bar.getBoundingClientRect();
-    const thumb = (parseFloat(getComputedStyle(bar).getPropertyValue("--thumb-width")) || THUMB_PX) * thumbScale();
+    const thumb = parseFloat(getComputedStyle(bar).getPropertyValue("--thumb-width")) || THUMB_PX;
     return Math.abs(x - box.left - thumb / 2 - share() * (box.width - thumb)) <= FINGER_PX;
   }
 

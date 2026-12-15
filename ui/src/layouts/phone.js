@@ -10,7 +10,7 @@ import { mount as offline } from "../pieces/offline/piece.js";
 import { onEscape } from "../pieces/overlay.js";
 import { mount as player } from "../pieces/player/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
-import { mount as queue } from "../pieces/queue/piece.js";
+import { mount as queue, playsRow } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
@@ -21,7 +21,7 @@ import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @type {Record<string, string[]>} */
 const PANES = {
-  player: ["player", "next_line", "mix"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "quick", "shelf"],
+  player: ["player", "next_line", "mix", "quick"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
   search: [],
 };
 const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
@@ -49,7 +49,8 @@ await new Promise((done) => {
  * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
  * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
  * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
- * Cancel, a song played from the search and a record played from the grid of the Shelf. The next line of the player
+ * Cancel, a song played from the search, a record played from the grid of the Shelf and a track played from the Queue,
+ * whose other keys leave the Queue open. The next line of the player
  * opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring the player back and
  * empty the search, and so does a song played from the search, in this pane or on the Shelf. On the Shelf, a long press
  * on a record opens its menu and leaves the Shelf open, and the Cancel of the search empties it and takes the focus to
@@ -164,6 +165,9 @@ export function mount(root, tools) {
   });
   places.shelf.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest(".records .play")) show("player");
+  });
+  places.queue.addEventListener("click", (event) => {
+    if (playsRow(event.target)) show("player");
   });
   paste.addEventListener("click", async () => {
     field.focus();

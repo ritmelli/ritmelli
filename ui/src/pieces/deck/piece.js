@@ -1,5 +1,3 @@
-import { scale } from "../../pixel/engine.js";
-import { dress } from "../../pixel/sheets/deck.js";
 import { said } from "../../texts.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import { bpmText } from "../tempo.js";
@@ -39,13 +37,12 @@ document.head.append(sheet);
  */
 export function mount(root, { send, mirror, t }) {
   root.innerHTML = MARKUP;
-  dress(root, () => mirror.state.playback);
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
   const [heading, line, elapsed, error] = ["title", "marquee", "elapsed", "error"].map(part);
   const errorText = /** @type {HTMLElement} */ (error.lastElementChild);
   const bar = /** @type {HTMLInputElement} */ (part("bar"));
-  const seeking = seekBar(bar, elapsed, { send, mirror, t }, () => scale.factor);
+  const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const buttons = transport(root, { send, mirror, t });
   const write = marquee(heading, line);
   const [tempo, speedPart] = ["tempo", "speed"].map(part);

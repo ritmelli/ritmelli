@@ -1,6 +1,7 @@
 import { told } from "../../notice.js";
 import { picture } from "../cover.js";
 import { beatTempo, clock, comingIn, crossedNow, position } from "../deck/air.js";
+import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { scrollBehavior } from "../motion.js";
@@ -36,15 +37,16 @@ document.head.append(sheet);
  * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover, or Ready to
  * play with nothing on the deck, whose click opens the queue; at the right Similar, which turns autoplay on and off,
  * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
- * queue, or with an empty shelf opens the search. While a track is on the deck and the column has scrolled `#hero` out
- * of sight, the middle shows that track, with its artist and a thin bar of its time, and its click scrolls back to the
- * hero. The two middles cross-fade, or swap at once with reduced motion, and the one that leaves hands its focus to
- * the other. A hidden hero is never out of sight; the dock reads the hero again each time its box changes size, as
- * when it shows out of sight. While the tracks cross, wherever the hero is, the first middle shows the track coming in,
- * with how far the crossfader went, in a percent and a thin bar, and with the hero out of sight its click scrolls back
- * to the hero in place of opening the queue. After each middle, between dividers, SYNC and the tempo of a beat
- * transition, the one coming, or the one crossing; after the first middle, FADE and the time to the transition coming.
- * The compact window keeps only SYNC, after the first middle, and a wide window with no room for them, none.
+ * queue, or with an empty shelf opens the search. Space does on the whole page what play does, and Esc stops the deck.
+ * While a track is on the deck and the column has scrolled `#hero` out of sight, the middle shows that track, with its
+ * artist and a thin bar of its time, and its click scrolls back to the hero. The two middles cross-fade, or swap at
+ * once with reduced motion, and the one that leaves hands its focus to the other. A hidden hero is never out of sight;
+ * the dock reads the hero again each time its box changes size, as when it shows out of sight. While the tracks cross,
+ * wherever the hero is, the first middle shows the track coming in, with how far the crossfader went, in a percent and
+ * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue. After
+ * each middle, between dividers, SYNC and the tempo of a beat transition, the one coming, or the one crossing; after
+ * the first middle, FADE and the time to the transition coming. The compact window keeps only SYNC, after the first
+ * middle, and a wide window with no room for them, none.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -67,6 +69,7 @@ export function mount(root, { send, mirror, t }) {
     if (mirror.state.library?.shelf.length) return null;
     return { title: t("dock.search"), run: () => document.dispatchEvent(new Event("ritmelli:open-search")) };
   });
+  pageKeys({ send, mirror, t }, buttons.toggle);
 
   /**
    * @param {HTMLElement} line
