@@ -64,13 +64,14 @@
    a dialog of glass does, and stays off the page, where its display would keep it. The notice rises above the dock,
    and while the queue is open, --notice-gap above the queue, whose height layouts/desk.js measures, so neither covers
    a control of the other. The queue leaves --notice-room under the top, whose height layouts/desk.js measures into
-   --window-top, and under the alert of YouTube down and the warning of the shelf, the lower of whose bottoms in the
-   column it measures into --alert-bottom, where they lie before the column scrolls: room for a notice of one line,
-   whose height layouts/desk.js reads into --notice-height, with the gap it keeps over the queue and as much above it,
-   so a notice over the open queue covers no key of the top nor of the alert, and no text of the warning. Until the
-   first measure of the top, the queue keeps 70px for it, as the drag region of pieces/window/piece.css does: the
-   min-height of the top in desk-top.css, a copy that no check compares with it; until the first measure of the alert
-   and the warning, none for them. */
+   --window-top, and under the alert of YouTube down, whose bottom in the column it measures into --alert-bottom, where
+   the alert lies before the column scrolls: room for a notice of one line, whose height layouts/desk.js reads into
+   --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
+   no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
+   region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
+   with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
+   takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
+   the warning too. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
