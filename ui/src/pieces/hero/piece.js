@@ -5,7 +5,9 @@ import { clock, crossedNow, outgoingTrack, paceOf, paceText } from "../deck/air.
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
+import { refract } from "../refraction.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
+import "../sheen.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
@@ -90,7 +92,8 @@ export function mount(root, tools) {
 <div class="live-visor"><section id="visor"></section></div></div>
 <div class="hero-idle"><div class="idle-text"><h2 class="idle-title">${t("hero.nothing_playing")}</h2>
 <p class="idle-sub">${t("hero.choose")}</p></div>
-<button class="continue" type="button"><span class="pic"></span><span><small></small><strong></strong></span>
+<button class="continue glass-anchored sheen" type="button"><span class="pic"></span>
+<span class="continue-text"><small></small><strong></strong></span>
 <span class="go">${icon("play")}</span></button></div>
 <p class="error" role="alert" hidden></p>`;
   /** @param {string} name */
@@ -234,6 +237,7 @@ export function mount(root, tools) {
   root.tabIndex = -1;
   bar.setAttribute("aria-label", t("deck.position"));
   save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
+  refract(onward, "anchored");
   onward.addEventListener("click", () =>
     send("play", { id: onward.value, resume: true }).then((reply) => {
       if (!reply.ok) notice(reply.error);
