@@ -63,12 +63,20 @@ en = "Voice changer"
 pt = "Troca de voz"
 
 ["effect.voice-changer.desc"]
-en = "Swaps your voice for another one, live. When the display asks, say something so the pedal can measure your pitch."
-pt = "Troca a sua voz por outra, ao vivo. Quando o visor pedir, fale algo para o pedal medir o seu tom."
+en = "Swaps your voice for another one, live. When it asks, say something so it can measure your pitch."
+pt = "Troca a sua voz por outra, ao vivo. Quando ela pedir, fale algo para ela medir o seu tom."
 
-["effects.voice_pedal.how_to"]
-en = "Click a voice name under the display to pick it. Clicking the chosen voice tunes the pitch again."
-pt = "Clique no nome de uma voz, embaixo do visor, para escolher. Na voz escolhida, o clique ajusta o tom de novo."
+["effects.voice_pedal.again"]
+en = "Measure my pitch again"
+pt = "Medir meu tom de novo"
+
+["effects.voice_pedal.monitor"]
+en = "Listen to my voice"
+pt = "Ouvir minha voz"
+
+["effects.voice_pedal.monitor_volume"]
+en = "Volume of the voice monitor"
+pt = "Volume do retorno de voz"
 
 ["effects.voice_pedal.voice_low"]
 en = "The {name} voice, the lower one"
