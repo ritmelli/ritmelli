@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/standby.py", "rule": "action-no-caller-runs", "time": "2026-12-15T18:56:36+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "81059649857e6fe5321760a92c89e85ea0c1d26911bf59f380777b65cc55db2e"
+}
