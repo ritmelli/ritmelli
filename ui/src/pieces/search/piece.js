@@ -10,6 +10,7 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import "../sheen.js";
 import { askRecordMenu } from "../shelf/menu.js";
 import { tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
@@ -485,6 +486,8 @@ export function mount(root, { send, mirror, t }) {
   esc.title = t("search.close");
   if (lit) {
     magnifier.tabIndex = -1;
+    pill.classList.add("glass-anchored", "sheen");
+    refract(pill, "anchored");
     for (const glass of [form, found]) {
       glass.classList.add("glass-floating");
       refract(glass, "floating");
