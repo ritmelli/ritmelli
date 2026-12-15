@@ -35,7 +35,7 @@ lock = Lock()
 
 def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
     with lock:
-        if effect.on_air and effect.on_air in kept:
+        if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
         if effect.ref in kept:
             kept.move_to_end(effect.ref)
@@ -61,27 +61,28 @@ def audio(effect: Resolve, target: str, wanted: Callable[[], None]) -> Resolved 
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
     try:
-        pending = _pending(effect, target, timeout)
+        download = _pending(effect, target, timeout)
         deadline = children.clock() + timeout
-        while not wait([pending.answer], timeout=RECHECK).done:
+        while not wait([download.answer], timeout=RECHECK).done:
             wanted()
             if children.clock() >= deadline:
                 raise TimeoutError
+        pending = download
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
         if hit.ref != effect.ref or file.name != answer["file"]:
-            raise children.SourceFailed("wrong autoplay track")
+            raise children.SourceFailed
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
-        return Resolved(
-            effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
-        )
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
         with lock:
-            if pending and pending.answer.done() and pending is kept.get(effect.ref):
+            if pending and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
         return None
+    return Resolved(
+        effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
+    )
