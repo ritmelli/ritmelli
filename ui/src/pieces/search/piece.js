@@ -10,9 +10,10 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
-/** @import { Message } from "../../contract.js" */
+/** @import { LibraryRecord, Message } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 /**
@@ -108,7 +109,8 @@ export function mount(root, { send, mirror, t }) {
   const gauge = '<span class="gauge"><span class="ring" aria-hidden="true"></span><span class="percent"></span></span>';
   const looks = lit
     ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + gauge
-    : "";
+    : `<span class="get">${icon("download")}</span>${gauge}<span class="kept">${icon("check")}</span>`;
+  const count = made("span", "count");
   const watcher = new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
@@ -270,7 +272,7 @@ export function mount(root, { send, mirror, t }) {
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
     heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
-    youtube.hidden = !lit || !hits.length || youtubeHidden;
+    youtube.hidden = !hits.length || youtubeHidden;
     if (youtubeHidden && list.contains(document.activeElement)) input.focus();
     list.hidden = tail.hidden = youtubeHidden;
     drawShelf();
@@ -298,26 +300,28 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * The first records of the shelf whose title, channel or album holds the text, in a group under the YouTube rows on
-   * the desk, each by its song and its artist, as the shelf names it. Tells whether they changed; a focus on a row that
-   * leaves goes to the field.
+   * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
+   * shelf names it: on the desk the first five, in a group under the YouTube rows; on the phone all of them, in a group
+   * over the YouTube rows whose title tells how many. Tells whether they changed; a focus on a row that leaves goes to
+   * the field.
    */
   function drawShelf() {
-    const asked = lit && looked && !looked.link ? folded(looked.text) : "";
+    const asked = looked && !looked.link ? folded(looked.text) : "";
     const named = (/** @type {string | null} */ name) => Boolean(name && folded(name).includes(asked));
     const records = (mirror.state.library?.shelf ?? [])
       .filter((each) => asked && [each.title, each.channel, each.album_title, each.album_artist].some(named))
-      .slice(0, SHELF_HITS);
-    const shown = JSON.stringify(records.map((each) =>
-      [each.id, each.title, each.channel, each.album_title, each.album_artist, each.thumb, each.duration]));
+      .slice(0, lit ? SHELF_HITS : undefined);
+    const shown = JSON.stringify(records.map((each) => [each.id, each.title, each.channel, each.album_title,
+      each.album_artist, each.thumb, each.duration, lit ? null : each.tempo]));
     if (shown === shelfDrawn) return false;
     shelfDrawn = shown;
     const held = shelfList.contains(document.activeElement);
     shelf.hidden = !records.length;
+    count.textContent = ` · ${records.length}`;
     shelfList.replaceChildren(...records.map((each) => {
       const { song, artist } = splitTitle(each, t("shelf.untitled"));
       const { id, title, duration, thumb } = each;
-      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title);
+      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title, each);
     }));
     if (held) input.focus();
     return true;
@@ -364,8 +368,9 @@ export function mount(root, { send, mirror, t }) {
    * @param {string | null} link
    * @param {string} [name] the title in full, for the tooltip and the names a screen reader reads, when the row shows
    *   a shorter one
+   * @param {LibraryRecord} [record] the record of the shelf the row shows
    */
-  function row(hit, link, name = hit.title) {
+  function row(hit, link, name = hit.title, record) {
     const { ref, title, channel, thumb, duration } = hit;
     const video = videoOf(ref);
     const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
@@ -405,8 +410,38 @@ export function mount(root, { send, mirror, t }) {
       save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
       li.append(save);
     }
+    if (record && !lit) li.append(...shelved(record, name, words, sub));
     li.append(queue);
     return li;
+  }
+
+  /**
+   * On the phone, what a record of the shelf adds to its row, as the approved prototype draws it, for the sheet to show
+   * those of the open pane: on the Shelf, its tempo after its channel, Saved under them, and ⋯, which opens its menu;
+   * in the pane of the magnifier, which holds no menu, a ✓.
+   * @param {LibraryRecord} record
+   * @param {string} name
+   * @param {HTMLElement} words
+   * @param {HTMLElement} sub
+   */
+  function shelved(record, name, words, sub) {
+    const tempo = tempoText(record, t);
+    if (tempo) sub.append(made("span", "bpm", `· ${tempo}`));
+    const saved = made("span", "on-shelf", t("search.saved"));
+    saved.insertAdjacentHTML("afterbegin", icon("check"));
+    words.append(saved);
+    const options = made("button", "options");
+    options.innerHTML = icon("more");
+    options.setAttribute("aria-label", t("search.options", { title: name }));
+    options.addEventListener("click", (event) => {
+      event.preventDefault();
+      options.dispatchEvent(new CustomEvent("ritmelli:record-menu", { bubbles: true, detail: { id: record.id } }));
+    });
+    const tick = made("span", "tick");
+    tick.innerHTML = icon("check");
+    tick.setAttribute("role", "img");
+    tick.setAttribute("aria-label", t("search.saved"));
+    return [options, tick];
   }
 
   const short = lit ? COMPACT : NARROW;
@@ -442,8 +477,9 @@ export function mount(root, { send, mirror, t }) {
   pick(".pill .short").textContent = t("search.pill_short");
   pick(".pill .badge > span").textContent = t("search.youtube_down.badge");
   showDown();
-  youtube.textContent = t("search.group.youtube");
-  pick(".shelf .group").textContent = t("search.group.shelf");
+  youtube.textContent = t(lit ? "search.group.youtube" : "search.on_youtube");
+  pick(".shelf .group").replaceChildren(t(lit ? "search.group.shelf" : "search.on_shelf"), count);
+  if (!lit) roll.prepend(shelf);
   pill.setAttribute("aria-keyshortcuts", "Control+K");
   cancel.textContent = t("search.cancel");
   const magnifier = pick(".magnifier");

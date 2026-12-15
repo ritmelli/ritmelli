@@ -54,6 +54,22 @@ pt = "YouTube"
 en = "Shelf"
 pt = "Prateleira"
 
+["search.on_shelf"]
+en = "On your shelf"
+pt = "Na sua prateleira"
+
+["search.on_youtube"]
+en = "On YouTube"
+pt = "No YouTube"
+
+["search.saved"]
+en = "Saved"
+pt = "Salva"
+
+["search.options"]
+en = "Options for {title}"
+pt = "Opções de {title}"
+
 ["search.pasted_link"]
 en = "Pasted link"
 pt = "Link colado"

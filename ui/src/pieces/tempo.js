@@ -1,4 +1,4 @@
-/** @import { PlaybackTrack, QueueEntry } from "../contract.js" */
+/** @import { LibraryRecord, PlaybackTrack, QueueEntry } from "../contract.js" */
 /** @import { Tools } from "../main.js" */
 
 const SAME_SPEED = 0.0005;
@@ -29,9 +29,9 @@ export function speedText(shift) {
 }
 
 /**
- * The tempo of an entry of the queue or of the track on the deck, as the app sends it with each: the start, else the
- * end, to a tenth.
- * @param {QueueEntry | PlaybackTrack | null | undefined} track
+ * The tempo of an entry of the queue, of the track on the deck or of a record of the shelf, as the app sends it with
+ * each: the start, else the end, to a tenth.
+ * @param {QueueEntry | PlaybackTrack | LibraryRecord | null | undefined} track
  */
 export function tempoOf(track) {
   const bpm = track?.tempo?.start ?? track?.tempo?.end;
@@ -39,9 +39,9 @@ export function tempoOf(track) {
 }
 
 /**
- * The tempo of the track on the deck as the player writes it beside the artist: the text of `player.bpm` with the tempo
- * of `bpmText`, or nothing when none is known.
- * @param {PlaybackTrack | null | undefined} track
+ * The tempo of the track on the deck, or of a record of the shelf, as the player writes it beside the artist: the text
+ * of `player.bpm` with the tempo of `bpmText`, or nothing when none is known.
+ * @param {PlaybackTrack | LibraryRecord | null | undefined} track
  * @param {Tools["t"]} t
  */
 export function tempoText(track, t) {
