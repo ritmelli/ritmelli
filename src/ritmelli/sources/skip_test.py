@@ -87,21 +87,27 @@ def test_both_failures_report_one_refusal(monkeypatch: pytest.MonkeyPatch) -> No
     assert not Path(calls[0][1]["folder"]).exists()
 
 
-def test_a_skip_joins_a_transition(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("canceled", (True, False))
+def test_skip_during_planning(monkeypatch: pytest.MonkeyPatch, canceled: bool) -> None:
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
 
     def skip(futures: list[Future[Any]], timeout: float) -> Any:
-        if not events:
-            run.resolve(DECK, events.append)
-            return wait(futures, timeout=0)
+        monkeypatch.setattr(standby, "wait", wait)
+        run.resolve(DECK, events.append)
         finish(calls[0])
         return wait(futures, timeout=timeout)
 
+    def wanted() -> None:
+        if canceled and events:
+            raise children.SourceFailed("stopped")
+
     monkeypatch.setattr(standby, "wait", skip)
-    run.resolve(NEXT, events.append)
-    direct, ready = events
-    assert direct == Resolved(DECK, STREAM)
+    ready = standby.audio(NEXT, "abcdefghijk", wanted)
+    assert events == [Resolved(DECK, STREAM)]
+    if canceled:
+        assert ready is None
+        ready = standby.audio(DECK, "abcdefghijk", lambda: None, retrying=True)
     assert isinstance(ready, Resolved) and Path(ready.stream).read_bytes() == b"audio"
     assert len(calls) == len(asked) == 1

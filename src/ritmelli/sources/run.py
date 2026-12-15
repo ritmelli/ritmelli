@@ -96,8 +96,7 @@ def _retrying(effect: Resolve, emit: Emit) -> bool:
 def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
     request = {"op": "resolve", "target": target}
     left = max(1, math.ceil(end - children.clock()))
-    found = children.ask(name, request, left)
-    return Resolved(effect, **found)
+    return Resolved(effect, **children.ask(name, request, left))
 
 
 @runs(Resolve, rail="sources")

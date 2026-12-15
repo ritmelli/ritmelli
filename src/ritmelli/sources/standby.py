@@ -78,20 +78,18 @@ def _pending(
     return pending
 
 
-def _fallback(
-    found: Resolved | None, refused: Exception | None, error: Exception
-) -> Resolved | None:
+def _fallback(found: Resolved | None, refused: Exception | None) -> Resolved | None:
     if refused is not None:
-        raise refused from error
+        raise refused
     return found
 
 
 def _start(
-    pending: Pending, stream: Callable[[], Resolved] | None, deadline: float
+    pending: Pending, stream: Callable[[], Resolved] | None
 ) -> tuple[Resolved | None, Exception | None]:
-    if stream is None or pending.answer.done() or pending.deck_deadline is not None:
+    if stream is None or pending.answer.done():
         return None, None
-    pending.deck_deadline = deadline
+    pending.deck_deadline = children.clock() + WAIT
     try:
         return stream(), None
     except Exception as error:
@@ -115,16 +113,17 @@ def audio(
         if download is None:
             return None
         wanted()
-        deadline = download.deck_deadline or children.clock() + timeout
-        found, refused = _start(download, stream, deadline)
+        found, refused = _start(download, None if retrying else stream)
         if found is not None and not download.answer.done():
             return found
+        deadline = download.deck_deadline or children.clock() + timeout
         left = deadline - children.clock()
         while not wait([download.answer], timeout=min(left, RECHECK)).done:
             wanted()
             left = deadline - children.clock()
             if left <= 0:
                 raise TimeoutError
+        wanted()
         pending = download
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
@@ -140,7 +139,7 @@ def audio(
             if pending and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
-        return _fallback(found, refused, error)
+        return _fallback(found, refused)
     pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
