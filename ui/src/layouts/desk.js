@@ -201,7 +201,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * between them. Its observer of a size is made before the one of the alert, and those run in the order they were made,
  * so the alert then measures the text of the hero without data-alert. The warning or the alert moving into or out of
  * the column, the trial of the warning out of the column and the hero changing height, which can shorten the column
- * under its scroll, move what the column shows, and the column has no scroll anchoring of the browser. So each measure
+ * under its scroll, move what the column shows, and the browser's scroll anchoring does not keep it. So each measure
  * ends by noting how far into the column the place of the tabs and the hero sit, which no scroll changes, and the next
  * one, with the column scrolled, finds from those and the scroll the place of the tabs while the shelf showed above the
  * dock, else the hero while its top showed, else the place of the tabs, and puts it back where it showed, the place of
@@ -316,7 +316,7 @@ export function mount(root, tools) {
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
   const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
-  const place = () => {
+  const layAlert = () => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);
     places.hero.toggleAttribute("data-room", over);
@@ -331,9 +331,9 @@ export function mount(root, tools) {
     places.hero.style.setProperty("--live-short", `${short()}px`);
     lay();
   };
-  const placed = new ResizeObserver(place);
+  const placed = new ResizeObserver(layAlert);
   for (const each of [alert, places.hero, column]) placed.observe(each);
-  new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && place())
+  new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert())
     .observe(places.hero, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
   for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
     key.classList.add("sheen");
