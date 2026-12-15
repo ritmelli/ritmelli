@@ -1,4 +1,5 @@
 import asyncio
+import secrets
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from ritmelli.features.pairing.ops.hashed import hashed
 from ritmelli.features.pairing.state import PairingState, Phone, PhoneOnline, PhoneSeen
 from ritmelli.kernel import Constant, Role
 from ritmelli.kernel.keeper import Keeper
-from ritmelli.transports.http_local import COOKIE, PHONE, Online, RoleOf
+from ritmelli.transports.http_local import COOKIE, PHONE, REMOTE, Online, RoleOf
 
 SEEN_EVERY = Constant(300, "s", why="Each mark is a new rev that goes to every screen.")
 GONE_AFTER = Constant(
@@ -43,11 +44,16 @@ def by_cookie(keeper: Keeper, /) -> RoleOf:
     return role_of
 
 
-def by_address(keeper: Keeper, /) -> RoleOf:
+def by_address(keeper: Keeper, token: str, /) -> RoleOf:
     phone_or_public = by_cookie(keeper)
 
     def role_of(request: web.Request, /) -> Role:
-        return Role.PC if request.remote == "127.0.0.1" else phone_or_public(request)
+        if request.remote != "127.0.0.1":
+            return phone_or_public(request)
+        given = request.headers.get(REMOTE, "")
+        if given.isascii() and secrets.compare_digest(given, token):
+            return Role.REMOTE
+        return Role.PC
 
     return role_of
 
