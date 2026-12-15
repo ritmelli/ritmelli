@@ -65,6 +65,8 @@ function mostUsed(listed, used, on) {
 }
 
 /**
+ * On the phone the voice changer comes right under the heading, where the approved prototype draws it, so Tab and a
+ * screen reader meet it there too.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -74,7 +76,7 @@ export function mount(root, { send, mirror, t }) {
   const groups = made("div", "groups", "");
   const about = made("p", "about", "");
   const changer = made("div", "changer", "");
-  root.append(head, groups, about, changer);
+  root.append(head, ...(mirror.role === "phone" ? [changer, groups, about] : [groups, about, changer]));
   const voiceStep = Object.assign(document.createElement("p"), { id: "voice-step", className: "sr" });
   voiceStep.setAttribute("aria-live", "polite");
   document.body.append(voiceStep);
