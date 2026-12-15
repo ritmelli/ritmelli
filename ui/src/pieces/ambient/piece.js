@@ -5,7 +5,8 @@
  * one before but for its rev. So its host coming back brings it back at the next play at the latest, and a cover that
  * loaded never loads again. A light cover takes the light ceiling. A cover that loads without CORS cannot be measured:
  * it counts as dark on the pc, where the vignette keeps the text readable, and as light on the phone, where a dark
- * cover stays near full light.
+ * cover stays near full light. On the phone even a midtone cover can wash out the text, so the brightness falls
+ * quickly at first and eases into the light ceiling.
  * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
  * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least on
  * the pc and from nothing on the phone; a plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one
@@ -13,7 +14,7 @@
  * state, as two states can come in one frame; with none seen, as when the page opens during the overlap, it is the
  * cover of the last track of the history.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
- * section says the state in data-state, cover or graphite, and data-crossing, and each cover layer in data-light. It
+ * section says the state in data-state, cover or graphite, and data-crossing. The ambient
  * draws at most once a frame, and never while the page is hidden.
  */
 
@@ -24,7 +25,8 @@ import { luminance, sampled } from "./tone.js";
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
 /** @typedef {{failed: boolean, luma: number | null}} Tone */
 
-/** From this mean luma a cover is light, and takes the light ceiling. */
+/** The phone dims the cover between these mean lumas. The pc takes the light ceiling only from LIGHT_FROM. */
+const DARK_UNTIL = 0.25;
 const LIGHT_FROM = 0.6;
 /** The least opacity of the cover coming in while the tracks cross, on the pc; on the phone it starts from nothing. */
 const LEAST_CROSSED = 0.25;
@@ -81,13 +83,6 @@ function toned(src) {
   return tone;
 }
 
-/** @param {string | null} src */
-function light(src) {
-  if (src === null) return false;
-  const { luma } = toned(src);
-  return luma === null ? mirror.role === "phone" : luma >= LIGHT_FROM;
-}
-
 /**
  * @param {Layer} layer
  * @param {string | null} src
@@ -95,7 +90,11 @@ function light(src) {
 function show(layer, src) {
   if (layer.src !== src) layer.element.style.backgroundImage = src === null ? "" : `url(${JSON.stringify(src)})`;
   layer.src = src;
-  layer.element.toggleAttribute("data-light", light(src));
+  const luma = src === null ? 0 : toned(src).luma;
+  if (mirror.role === "phone") {
+    const dark = (LIGHT_FROM - (luma ?? LIGHT_FROM)) / (LIGHT_FROM - DARK_UNTIL);
+    layer.element.style.setProperty("--cover-darkness", String(Math.min(1, Math.max(0, dark)) ** 3));
+  } else layer.element.toggleAttribute("data-light", luma !== null && luma >= LIGHT_FROM);
 }
 
 function paint() {
