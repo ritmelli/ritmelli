@@ -6,8 +6,8 @@
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
  * on the ✓ sends delete, with Undo in the notice, but in the queue, whose ✓ takes no press. A click while it downloads
  * says that it is already downloading.
- * The deck, the hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
- * the deck and the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
+ * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
+ * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
  * A piece can give the button looks of its own in place of these icons, as the search on the desk and the queue do: a
  * .get to save, a .gauge that holds the ring of the download, and a .kept for a video on the shelf, one over the other,
@@ -103,7 +103,7 @@ export function showsSave(state, video, alwaysShown) {
 }
 
 /**
- * The button of the track on the deck, for the deck and the hero: its video, once found for the ref of the track, is
+ * The button of the track on the deck, for the hero: its video, once found for the ref of the track, is
  * kept for that ref, for when the state stops naming it, and it shows and paints as the top of this file says.
  * @param {HTMLButtonElement} button
  * @param {State} state
