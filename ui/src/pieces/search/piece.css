@@ -134,7 +134,7 @@
 }
 @media (hover: hover) {
   #search .clear:hover { color: #fff; }
-  #search button.line:hover, #search .save:hover, #search .queue:hover {
+  #search button.line:hover, #search .queue:hover {
     background: rgba(255, 240, 220, .06);
   }
   #search .save:not(.saved, .retry):hover, #search .queue:hover { color: var(--ivory); }
@@ -158,8 +158,8 @@
    search, and the open pane picks what shows: on the Shelf the title of the records tells how many, and a record shows
    its tempo in place of its length when it has one, Saved under them, its title on one line so the row keeps the height
    of its cover, and ⋯ for its menu; in the pane of the magnifier, a ✓ in place of ⋯. The save key is the width of the
-   ring of a download, with the percent in it, and it and ⋯ dim under a finger, as the prototype presses them: a pressed
-   disc on a key narrower than its touch would not be round. */
+   ring of a download, with the percent in it, and it and ⋯ dim under a finger, as the prototype presses them, with no
+   disc under a finger or a mouse: a disc on a key narrower than its touch would not be round. */
 #search:not(.desk *) .group { font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: normal; }
 #search:not(.desk *) .shelf:not([hidden]) + .group { margin-top: 24px; }
 #search:not(.desk *) :is(.status, .error) { padding-bottom: 8px; }
