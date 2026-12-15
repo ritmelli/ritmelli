@@ -19,6 +19,8 @@ from ritmelli.kernel import Command, Outcome, Rejected, Role, State, command
 @command(roles={Role.PC, Role.PHONE, Role.REMOTE}, example={})
 @dataclass(frozen=True)
 class Previous(Command):
+    track: bool = False
+
     def apply(self, state: State, /) -> Outcome[WentBack]:
         history = state[QueueState].history
         match state[PlaybackState]:

@@ -1,0 +1,35 @@
+["quick.title"]
+en = "Quick sounds"
+pt = "Sons rápidos"
+
+["quick.hint"]
+en = "Click or use keys 1–{n} to play"
+pt = "Clique ou use as teclas 1–{n} para tocar"
+
+["quick.play"]
+en = "Play over the music: {title}"
+pt = "Tocar por cima da música: {title}"
+
+["quick.more"]
+en = "More options: {title}"
+pt = "Mais opções: {title}"
+
+["quick.add"]
+en = "Add sound"
+pt = "Adicionar som"
+
+["quick.add_from"]
+en = "From the shelf or YouTube"
+pt = "Da prateleira ou YouTube"
+
+["quick.keys"]
+en = "Use keys 1 to 9 to play."
+pt = "Use as teclas de 1 a 9 para tocar."
+
+["quick.first"]
+en = "Pick your first sound"
+pt = "Escolha seu primeiro som"
+
+["quick.first_hint"]
+en = "Use keys 1 to 9 to play your sounds during the game."
+pt = "Use as teclas de 1 a 9 para tocar seus sons durante o jogo."

@@ -18,11 +18,8 @@ RESOLVE = Resolve("mock:one", lane="deck.load")
 MOVED = (DeckChanged(moved=True),)
 
 
-def test_the_example_with_nothing_played_refuses_and_an_empty_deck_plays_the_last() -> (
-    None
-):
-    example = Previous(**(Previous.EXAMPLE or {}))
-    assert run(State(), example) == Outcome(
+def test_an_empty_deck_plays_the_last_record_or_refuses_without_history() -> None:
+    assert run(State(), Previous()) == Outcome(
         State(), rejected=Rejected("queue.no_previous")
     )
     stopped = (

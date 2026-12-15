@@ -9,6 +9,7 @@ import { mount as offline } from "../pieces/offline/piece.js";
 import { mount as pairing } from "../pieces/pairing/piece.js";
 import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue } from "../pieces/queue/piece.js";
+import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
 import "../pieces/sheen.js";
@@ -24,7 +25,7 @@ import { mount as youtubeDown } from "../pieces/youtube_down/piece.js";
 const CAPSULE = ["devices", "pairing"];
 const TOP = ["search", ...CAPSULE, "shutdown"];
 const HERO = ["hero", "deck"];
-const PANEL = ["mix", "mute", "effects"];
+const PANEL = ["mix", "mute", "quick", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
@@ -83,9 +84,9 @@ const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ colu
  * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
  * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
  * glass, Mute voice at their right and under them the place of the shelf order, #shelf-order, over what the open tab
- * shows. Mix & voice shows the other pieces of the side panel, on a glass of its own; Quick sounds shows nothing until
- * the piece of the quick sounds comes. The pill of the open tab slides to the tab clicked, and the column comes back to
- * where it was scrolled while that tab was last open, so the shelf shows again the records it showed; a tab not open
+ * shows. Quick sounds shows the quick sounds, and Mix & voice the other pieces of the side panel, on a glass of its
+ * own. The pill of the open tab slides to the tab clicked, and the column comes back to where it was scrolled while
+ * that tab was last open, so the shelf shows again the records it showed; a tab not open
  * before opens at the scroll where the strip sticks, or as far as the column scrolls, with what it shows right under
  * the strip. While the column is scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which
  * the column keeps clear over a control it scrolls to. As the window narrows, the tab that shows the focus opens and
@@ -126,7 +127,9 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
   };
   const move = () => {
     const compact = COMPACT.matches;
-    for (const id of PANEL) (compact ? (id === "mute" ? row : parts.mix) : panel).moveBefore(places[id], null);
+    /** @type {Record<string, HTMLElement>} */
+    const tabbed = { mute: row, quick: parts.quick };
+    for (const id of PANEL) (compact ? tabbed[id] ?? parts.mix : panel).moveBefore(places[id], null);
     const holder = compact && TABS.find((name) => parts[name].contains(document.activeElement));
     open = holder || open;
     lay();
@@ -134,7 +137,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
   };
   list.addEventListener("focusout", (event) => {
     if (event.relatedTarget || list.checkVisibility()) return;
-    const shown = open === "mix" ? PANEL.map((id) => places[id]) : [places.shelf];
+    const shown = open === "mix" ? PANEL.map((id) => places[id]) : [places[open]];
     const controls = shown.flatMap((each) => /** @type {HTMLElement[]} */ ([...each.querySelectorAll("button, input")]));
     controls.find((each) => each.checkVisibility())?.focus();
   });
@@ -168,8 +171,8 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
 /**
  * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
  * alert of YouTube down, the hero, the deck and the place of the tabs, which holds the shelf, with the dock over its
- * bottom, whose queue button opens the queue as a popover, and the side panel holds the mixer, Mute voice and the
- * effects, on a glass fixed to the window that stays while the panel scrolls. One thing lies over the hero at a time,
+ * bottom, whose queue button opens the queue as a popover, and the side panel holds the mixer, Mute voice, the quick
+ * sounds and the effects, on a glass fixed to the window that stays while the panel scrolls. One thing lies over the hero at a time,
  * and the alert of YouTube down keeps that place, as the prototype lays it there. The warning lies over the hero while
  * the hero shows a track, the alert does not lie there and the whole text of the warning fits the room the hero keeps
  * above its text, and the hero then takes data-alert; else it sits at the top of the column, and its height with the
@@ -236,6 +239,7 @@ export function mount(root, tools) {
   offline(places.offline, tools);
   pairing(places.pairing, tools);
   queue(places.queue, tools);
+  quick(places.quick, tools);
   places.queue.popover = "auto";
   const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
   opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;

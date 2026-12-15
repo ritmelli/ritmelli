@@ -1,0 +1,113 @@
+/* The quick sounds as the approved prototype of the glass desk draws them, with its line height, normal but where it
+   sets one. From 1000 px wide, and on the phone, a list of pills in two columns under their heading: each pill shows
+   its icon, its name, a little above the middle as the prototype sets it, and its number at its right end, lights
+   while it plays and has a thin bar along its bottom that fills over that time. The time and the ⋯ of a sound, the
+   line of the keys and the place to add a sound show only in the compact window. With no sound the desk shows Add
+   sound and the keys to use, and the phone shows nothing. */
+#quick { color: var(--text); line-height: normal; }
+#quick:not(.desk *):not(:has(.sound:not([hidden]))) { display: none; }
+#quick h2 { margin-bottom: 9px; font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
+#quick .sounds { display: grid; grid-template-columns: minmax(0, 182fr) minmax(0, 144fr); gap: 8px; }
+#quick .sound { height: 36px; container-type: inline-size; }
+#quick .sound[data-playing] { --tint: rgb(255 255 255 / 19%); }
+#quick :is(.play, .more, .add) { border: 0; background: none; }
+#quick .play {
+  display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 0 12px; border-radius: inherit;
+  font-size: 13.5px; white-space: nowrap;
+}
+/* A pressed sound gives a little (glass.css), so its pressed play or ⋯ lays an empty layer of its own past that rim. */
+@media (prefers-reduced-motion: no-preference) {
+  #quick .more:active::before { content: ""; position: absolute; inset: -2cqw; }
+  #quick .play:active::before { content: ""; position: absolute; inset: -2%; border-radius: inherit; }
+}
+#quick button:focus-visible { outline: 2px solid var(--text); }
+#quick .play svg { display: block; width: 18px; height: 18px; }
+#quick .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; translate: 0 -1px; }
+#quick kbd { order: 1; margin-left: auto; font-size: 12px; color: rgb(237 243 255 / 68%); translate: 0 -1px; }
+#quick :where(.time, .more, .hint, .add, .fan, h3, .empty > p:not(.keys)) { display: none; }
+#quick .bar { position: absolute; inset: auto 14px 4px; height: 2px; border-radius: 99px; pointer-events: none; }
+#quick .bar > span {
+  display: block; height: 100%; border-radius: inherit; background: rgb(255 255 255 / 88%); scale: 0 1;
+  transform-origin: left;
+}
+#quick .first-add {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 9px; padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 28%); border-top-color: rgb(255 255 255 / 40%); border-radius: 999px;
+  background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 5%)); box-shadow: inset 0 1px 1px rgb(255 255 255 / 26%);
+  font-size: 14px; transition: background 150ms, border-color 150ms;
+}
+@media (hover: hover) { #quick .first-add:hover { border-color: rgb(255 255 255 / 38%); background: rgb(255 255 255 / 20%); } }
+#quick .first-add svg { width: 16px; height: 16px; }
+#quick .keys { font-size: 14px; line-height: 1.46; color: rgb(232 240 255 / 75%); text-wrap: pretty; }
+
+/* Below 1000 px wide the desk shows them in their tab as the prototype's grid of three columns, under the line of the
+   keys: each sound a pad with its number in a key at its top left and its ⋯ at its top right, its icon, its name and
+   its time, and its bar in a faint track that shows while it plays; then, while a place of the grid is free, a dashed
+   place to add one. With no sound, a fan of three sounds over the first steps and Add sound. */
+@media (max-width: 999.98px) {
+  .desk #quick :is(h2, .keys) { display: none; }
+  .desk #quick .hint {
+    display: flex; align-items: center; gap: 8px; margin: 5px 0 14px; padding: 0 4px; font-size: 14px;
+    color: rgb(255 255 255 / 79%);
+  }
+  .desk #quick .hint svg { width: 19px; height: 19px; stroke-width: 1.55; }
+  .desk #quick .sounds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+  .desk #quick :is(.sound, .add) { height: 115px; border-radius: 20px; }
+  .desk #quick :is(.play, .add) { flex-direction: column; justify-content: center; align-items: center; gap: 3px; padding: 8px 12px 14px; }
+  .desk #quick .sounds:has(> .sound[hidden]) > .add { display: flex; }
+  .desk #quick .play { text-shadow: 0 1px 3px rgb(0 0 0 / 20%); }
+  .desk #quick kbd {
+    position: absolute; top: 11px; left: 12px; display: grid; place-items: center; width: 23px; height: 22px;
+    padding-bottom: 2px; border-radius: 6px; background: rgb(255 255 255 / 5%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 21%);
+    font-size: 13.5px; line-height: 1; color: rgb(255 255 255 / 92%); translate: none;
+  }
+  .desk #quick .more {
+    position: absolute; top: 11px; right: 11px; display: inline-flex; padding: 0; color: rgb(242 247 255 / 88%); opacity: .88;
+    transition: opacity 150ms;
+  }
+  .desk #quick .sound:is(:hover, [data-playing]) .more { opacity: 1; }
+  .desk #quick .more svg { width: 22px; height: 22px; }
+  .desk #quick .play svg { width: 43px; height: 43px; margin-bottom: 1px; stroke-width: 1.52; color: rgb(250 252 255 / 96%); }
+  .desk #quick .name { max-width: 100%; font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; translate: none; }
+  .desk #quick .time { display: block; font-size: 13px; line-height: 1.1; color: rgb(255 255 255 / 79%); }
+  .desk #quick .bar {
+    inset: auto 14px 8px; height: 3px; overflow: hidden; background: rgb(255 255 255 / 22%); opacity: 0; transition: opacity 150ms;
+  }
+  .desk #quick .sound[data-playing] .bar { opacity: 1; }
+  .desk #quick .bar > span { background: rgb(255 255 255 / 95%); }
+  .desk #quick .add {
+    gap: 4px; border: 1px dashed rgb(255 255 255 / 35%); background: rgb(255 255 255 / 3%);
+    box-shadow: inset 0 0 14px rgb(255 255 255 / 3%); color: rgb(242 247 255 / 86%);
+  }
+  .desk #quick .add .name { font-weight: 400; }
+  .desk #quick .plus { margin-bottom: 2px; font-size: 36px; font-weight: 200; line-height: .9; color: rgb(245 249 255 / 90%); }
+  .desk #quick .empty {
+    display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px 16px;
+    min-height: clamp(350px, calc(100vh - 372px), 540px); text-align: center;
+  }
+  .desk #quick :is(h3, .empty > p:not(.keys)) { display: block; }
+  .desk #quick h3 { margin-bottom: 8px; font-size: 29px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; color: white; }
+  .desk #quick .empty > p { font-size: 16px; line-height: 1.48; color: rgb(232 240 255 / 78%); text-wrap: balance; }
+  .desk #quick .first-add { gap: 10px; height: 44px; margin: 24px 0 0; padding: 0 24px; font-size: 15px; }
+  .desk #quick .first-add svg { width: 20px; height: 20px; }
+  .desk #quick .fan { display: flex; align-items: center; margin-bottom: 34px; }
+  .desk #quick .fan > span {
+    display: grid; place-items: center; width: 78px; height: 78px; border: 1px solid rgb(255 255 255 / 24%); border-radius: 20px;
+    background: linear-gradient(145deg, rgb(213 230 255 / 21%), rgb(117 136 172 / 13%)); color: rgb(238 244 255 / 81%);
+    box-shadow: inset 0 1px 2px rgb(255 255 255 / 33%), 0 9px 18px rgb(4 9 16 / 25%); translate: 0 10px; rotate: -15deg;
+  }
+  .desk #quick .fan > :last-child { rotate: 15deg; }
+  .desk #quick .fan > :nth-child(2) {
+    z-index: 1; width: 94px; height: 94px; margin: 0 -21px; border-radius: 24px; color: white; translate: none; rotate: none;
+    background: linear-gradient(145deg, rgb(221 236 255 / 35%), rgb(152 184 233 / 22%) 60%, rgb(130 154 202 / 33%));
+    -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  }
+  .desk #quick .fan svg { width: 38px; height: 38px; }
+  .desk #quick .fan > :nth-child(2) svg { width: 49px; height: 49px; }
+}
+@media (max-width: 999.98px) and (prefers-reduced-transparency: reduce) {
+  .desk #quick .fan > :nth-child(2) { background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 999.98px) and (hover: hover) {
+  .desk #quick .add:hover { border-color: rgb(255 255 255 / 44%); background: rgb(255 255 255 / 7%); }
+}

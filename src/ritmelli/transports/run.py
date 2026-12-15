@@ -44,7 +44,7 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
-from ritmelli.storage import start
+from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
@@ -148,9 +148,16 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
     await runner.cleanup()
 
 
+def remote_token(data_folder: Path, /) -> str:
+    token = secrets.token_urlsafe(32)
+    disk.write_bytes(data_folder / "remote-token", token.encode())
+    return token
+
+
 def served(port: int, /) -> Served:
     registry = discover(ritmelli.features)
     data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
     loaded, notes = start.load(registry.slices, data_folder)
     for note in notes:
         print(note, file=sys.stderr)
@@ -161,7 +168,8 @@ def served(port: int, /) -> Served:
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
     hosts: set[str] = set()
-    made = app(keeper, contract(registry), by_address(keeper), hosts, online(keeper))
+    role_of = by_address(keeper, token)
+    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
