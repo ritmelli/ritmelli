@@ -12,12 +12,13 @@ def test_stopped_empties_the_deck_and_its_count_and_silences_quick_sounds() -> N
         error=Message("queue.play_failed", {"title": "Two"}, "Could not play Two."),
         repeat=True,
         anchor=Anchor(7, 30.0),
-        on_top=(QuickSound("shelf:r1", "Horn"),),
+        on_top=(QuickSound("shelf:r1", "Horn", 0),),
         gain_db=-3.0,
         starting=True,
+        next_play=1,
     )
     counted = AutoplayState(settled=True, counted="mock:one")
     assert stopped(State().put(full).put(counted)) == (
-        State().put(PlaybackState()).put(AutoplayState(settled=True)),
+        State().put(PlaybackState(next_play=1)).put(AutoplayState(settled=True)),
         (StopDeck(lane="deck.load"), SilenceQuickSounds(lane="quick.find")),
     )

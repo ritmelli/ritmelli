@@ -6,7 +6,7 @@ from ritmelli.testing import run
 
 
 def test_pause_stops_the_playing_deck_and_the_quick_sounds_with_no_result() -> None:
-    one, two = Track("mock:one", "One"), QuickSound("shelf:r2", "Two")
+    one, two = Track("mock:one", "One"), QuickSound("shelf:r2", "Two", 0)
     playing = PlaybackState(one, "playing", on_top=(two,))
     assert run(playing, Pause()) == Outcome(
         State().put(PlaybackState(one, "paused")),
