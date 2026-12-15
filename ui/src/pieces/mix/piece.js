@@ -16,8 +16,7 @@ const PEDAL = "voice-changer";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
 const DEFAULT_VOICE = { mic_volume: 1 };
 const MARKUP = `
-<span class="brand" aria-hidden="true"><b>RITMELLI</b><span data-text="mix.plate"></span></span>
-<button class="effect" type="button">
+<button class="effect" type="button" hidden>
 <span class="dial" aria-hidden="true"><svg class="marks" viewBox="0 0 40 40"></svg><span class="cap"><span class="pointer"></span></span></span>
 <span class="visor"><span class="sr" data-text="mix.effect_label"></span><span class="name"></span><span class="sr delay-sr"></span><span class="delay" aria-hidden="true"></span></span>
 <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg>
@@ -32,8 +31,7 @@ const MARKUP = `
 </div>
 <figure class="crossfader" role="img" hidden>
 <span class="side">A</span><span class="rail"><span class="knob"></span></span><span class="side">B</span></figure>
-<p class="automatic" hidden><span class="lamp"></span><span data-text="mix.automatic"></span><span class="countdown"></span></p>
-<span class="feet" aria-hidden="true"></span>`;
+<p class="automatic" hidden><span class="lamp"></span><span data-text="mix.automatic"></span><span class="countdown"></span></p>`;
 
 const sheet = Object.assign(document.createElement("link"), {
   rel: "stylesheet",

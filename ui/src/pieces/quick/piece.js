@@ -64,10 +64,15 @@ export function tip(record) {
  * when it leaves them. Its ⋯ asks for the menu of its record with ritmelli:record-menu. Add sound, with no sound or
  * while there are fewer than SOUNDS, opens the search. When a key that has the focus hides, the focus goes to the play
  * of its sound, or else to the last control the piece still shows.
+ * On the phone each pill is the pill of glass of the approved prototype of the phone, and shows the short title of its
+ * record, or its title while it has none. The pills lie in a strip that scrolls sideways, and each pill holds in
+ * --overhang how far its right end reaches past the right end of the strip, for piece.css to fade it, measured again
+ * when the strip scrolls and when the strip or a pill changes size, as when the pane of the player shows again.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
+  const phone = mirror.role === "phone";
   const style = { rel: "stylesheet", href: new URL("piece.css", import.meta.url).href };
   document.head.append(Object.assign(document.createElement("link"), style));
   root.innerHTML = `<h2>${t("quick.title")}</h2><div class="list"><p class="hint">${icon("keyboard")}<span></span></p>
@@ -84,10 +89,19 @@ export function mount(root, { send, mirror, t }) {
     slot.innerHTML = `<button type="button" class="play"><kbd>${at + 1}</kbd><span class="drawing"></span><span class="name"></span>
 <span class="time"></span></button><button type="button" class="more" aria-expanded="false">${icon("more")}</button>
 <span class="bar"><span></span></span>`;
-    refract(slot, "pill");
+    refract(slot, phone ? "phone-pill" : "pill");
     return slot;
   });
   sounds.prepend(...slots);
+  if (phone) {
+    const fade = () => {
+      const edge = sounds.getBoundingClientRect().right;
+      for (const slot of slots) slot.style.setProperty("--overhang", `${slot.getBoundingClientRect().right - edge}px`);
+    };
+    sounds.addEventListener("scroll", fade);
+    const sized = new ResizeObserver(fade);
+    for (const each of [sounds, ...slots]) sized.observe(each);
+  }
   /** @type {(Animation | undefined)[]} */
   const bars = [];
   /** @type {Map<string, number>} */
@@ -110,7 +124,7 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const shown = (mirror.state.library?.shelf ?? []).filter(quick).slice(0, SOUNDS);
     const focused = document.activeElement;
-    const fields = JSON.stringify(shown.map((each) => [each.id, each.title, each.icon, each.duration]));
+    const fields = JSON.stringify(shown.map((each) => [each.id, each.title, each.short_title, each.icon, each.duration]));
     if (fields !== drawn) {
       drawn = fields;
       slots.forEach((slot, at) => {
@@ -119,7 +133,7 @@ export function mount(root, { send, mirror, t }) {
         if (!each) return;
         slot.dataset.id = each.id;
         part(slot, "drawing").innerHTML = icon(each.icon);
-        part(slot, "name").textContent = each.title;
+        part(slot, "name").textContent = (phone && each.short_title) || each.title;
         part(slot, "time").textContent = timeOf(each);
         if (root.closest(".desk")) part(slot, "play").title = tip(each);
         part(slot, "play").setAttribute("aria-label", t("quick.play", { title: each.title }));
