@@ -53,7 +53,7 @@ def _pending(effect: Resolve, target: str, timeout: float) -> Pending:
         kept[effect.ref] = pending
         if len(kept) > KEEP:
             _, old = kept.popitem(last=False)
-            old.folder.cleanup()
+            old.answer.add_done_callback(lambda _: old.folder.cleanup())
         return pending
 
 

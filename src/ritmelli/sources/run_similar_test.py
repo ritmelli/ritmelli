@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 import ritmelli.features
@@ -6,7 +8,7 @@ from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.kernel.command import discover
 from ritmelli.sources import children, run, standby
-from ritmelli.sources.effects import ResolveFailed
+from ritmelli.sources.effects import Resolve, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_once
 from ritmelli.sources.run_test import plant_ask
@@ -36,5 +38,11 @@ def test_a_removed_track_releases_the_worker_before_its_child_answers(
     def removed() -> None:
         raise children.SourceFailed("removed")
 
-    assert standby.audio(NEXT, "abcdefghijk", removed) is None
-    assert len(calls) == 1
+    for letter in "abcd":
+        target = letter * 11
+        effect = Resolve(f"youtube:{target}", similar=True, lane="transition.next")
+        assert standby.audio(effect, target, removed) is None
+    folder = Path(calls[0][1]["folder"])
+    assert folder.is_dir()
+    calls[0][-1](children.SourceFailed("gone"))
+    assert not folder.exists()

@@ -36,9 +36,7 @@ def plant_download(monkeypatch: pytest.MonkeyPatch, data: bytes | None) -> list[
     return files
 
 
-def test_the_deck_reuses_the_audio_prepared_for_a_transition(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_deck_reuses_prepared_audio(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
     asked = plant_ask(monkeypatch)
     events: list[Event] = []
@@ -67,9 +65,7 @@ def test_a_failed_or_empty_download_falls_back_to_the_stream_and_can_be_retried(
     assert not any(file.parent.exists() for file in files)
 
 
-def test_a_manual_play_uses_the_stream_without_preparing_a_file(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_manual_play_keeps_streaming(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, b"audio")
     plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
@@ -79,9 +75,7 @@ def test_a_manual_play_uses_the_stream_without_preparing_a_file(
     assert files == []
 
 
-def test_a_refused_stream_after_a_failed_download_reports_one_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_both_failures_give_one_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     files = plant_download(monkeypatch, None)
     asked = plant_ask(monkeypatch, children.SourceFailed("403"))
     events: list[Event] = []

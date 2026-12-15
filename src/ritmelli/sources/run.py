@@ -74,11 +74,8 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
     state = owner.snapshot().state
     if effect.lane == "transition.next":
         items = state[QueueState].items
-        if (
-            state[TransitionState].stage == "finding"
-            and items
-            and items[0].ref == effect.ref
-        ):
+        head = items[0].ref if items else None
+        if state[TransitionState].stage == "finding" and head == effect.ref:
             return
     else:
         track = state[PlaybackState].track
