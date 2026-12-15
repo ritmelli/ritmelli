@@ -67,7 +67,9 @@ export function tip(record) {
  * On the phone each pill is the pill of glass of the approved prototype of the phone, and shows the short title of its
  * record, or its title while it has none. The pills lie in a strip that scrolls sideways, and each pill holds in
  * --overhang how far its right end reaches past the right end of the strip, for piece.css to fade it, measured again
- * when the strip scrolls and when the strip or a pill changes size, as when the pane of the player shows again.
+ * when the strip scrolls and when the strip or a pill changes size, as when the pane of the player shows again. A pill
+ * whose play takes the focus from the keyboard scrolls whole into the strip, as the browser leaves a pill it shows in
+ * part where it is; a tap does not scroll the strip under the finger.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -101,6 +103,11 @@ export function mount(root, { send, mirror, t }) {
     sounds.addEventListener("scroll", fade);
     const sized = new ResizeObserver(fade);
     for (const each of [sounds, ...slots]) sized.observe(each);
+    sounds.addEventListener("focusin", ({ target }) => {
+      if (target instanceof Element && target.matches(":focus-visible")) {
+        target.closest(".sound")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    });
   }
   /** @type {(Animation | undefined)[]} */
   const bars = [];

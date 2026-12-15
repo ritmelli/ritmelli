@@ -74,7 +74,7 @@
   .desk #mix label svg { width: 23px; height: 23px; }
 }
 /* On the phone, a row is 44 px tall, the touch target of v0.7.0, with the smaller names of the prototype, and the rows
-   touch, so the rails lie 44 px apart, near the 36 px of the prototype. */
+   touch, so the rails lie closer, near where the prototype draws them. */
 #mix:not(.desk *) { --hit-height: 44px; }
 #mix:not(.desk *) .sliders { grid-template-columns: minmax(68px, max-content) minmax(0, 1fr); row-gap: 0; }
 #mix:not(.desk *) label { gap: 7px; font-size: 15px; }
