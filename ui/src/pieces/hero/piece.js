@@ -103,7 +103,7 @@ export function mount(root, tools) {
   const onward = /** @type {HTMLButtonElement} */ (part("continue"));
   const waves = part("waves");
   const bars = /** @type {HTMLElement[]} */ ([...waves.children]);
-  const seeking = seekBar(bar, elapsed, { send, mirror, t }, () => 1);
+  const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const write = marquee(heading, line);
   const save = saveButton("", "");
   const leaving = outgoingTrack(mirror);
