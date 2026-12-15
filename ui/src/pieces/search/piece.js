@@ -10,6 +10,7 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { askRecordMenu } from "../shelf/menu.js";
 import { tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -301,9 +302,9 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
-   * shelf names it: on the desk the first five, in a group under the YouTube rows; on the phone all of them, in a group
-   * over the YouTube rows whose title tells how many. Tells whether they changed; a focus on a row that leaves goes to
-   * the field.
+   * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
+   * group over the YouTube rows, whose title on the Shelf tells how many. Tells whether they changed; a focus on a row
+   * that leaves goes to the field.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
@@ -333,8 +334,7 @@ export function mount(root, { send, mirror, t }) {
       paintSave(save, mirror.state, t, looks);
       const { video = "", title = "" } = save.dataset;
       const { look, percent } = saveLook(mirror.state, video);
-      const figure = save.querySelector(".percent");
-      if (figure) figure.textContent = `${percent}%`;
+      /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
@@ -433,10 +433,7 @@ export function mount(root, { send, mirror, t }) {
     const options = made("button", "options");
     options.innerHTML = icon("more");
     options.setAttribute("aria-label", t("search.options", { title: name }));
-    options.addEventListener("click", (event) => {
-      event.preventDefault();
-      options.dispatchEvent(new CustomEvent("ritmelli:record-menu", { bubbles: true, detail: { id: record.id } }));
-    });
+    options.addEventListener("click", (event) => askRecordMenu(event, options, record.id));
     const tick = made("span", "tick");
     tick.innerHTML = icon("check");
     tick.setAttribute("role", "img");

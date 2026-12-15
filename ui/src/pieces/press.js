@@ -1,7 +1,7 @@
 const PRESS_MS = 90;
 /** Some of the buttons that v0.7.0 pressed under a finger; the layouts press them on the whole page. */
 export const PRESSABLE = [
-  "#search :is(button.line, .save, .queue)",
+  "#search :is(button.line, .save, .queue, .options)",
   "#queue :is(.play, .save)",
   "#shelf :is(.play, .card, .more)",
   "dialog button",
