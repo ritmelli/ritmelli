@@ -315,7 +315,6 @@ export function mount(root, { send, mirror, t }) {
       tune.style.setProperty("--heard", `${Math.round((pedal.progress ?? 0) * 100)}%`);
       const focused = again === document.activeElement;
       again.hidden = !on || Boolean(pedal.step);
-      tune.toggleAttribute("data-idle", !step && again.hidden);
       const kept = chosen();
       for (const button of /** @type {HTMLElement[]} */ ([...voices.children])) {
         button.setAttribute("aria-pressed", String(on && button.dataset.voice === kept));
