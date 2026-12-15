@@ -10,4 +10,4 @@ stage = [
     {kind = "peak", hz = 1700, gain_db = 8, q = 1.4},
     {kind = "gain", db = -8},
 ]
-look = {color = "#C9922C", ink = "#261710", label = "LO-FI", font = "wide", finish = "plain", icon = "megaphone", enamel = "#D48818"}
+look = {icon = "megaphone"}

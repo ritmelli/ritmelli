@@ -20,4 +20,4 @@ extra = [
     {kind = "peak", hz = 1800, gain_db = 6, q = 1.2},
     {kind = "gain", db = -4},
 ]
-look = {color = "#2B4957", ink = "#EEE3CF", label = "LO-FI", font = "narrow", finish = "hammered", icon = "radio-set", enamel = "#24587A"}
+look = {icon = "radio-set"}

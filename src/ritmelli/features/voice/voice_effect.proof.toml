@@ -4,7 +4,7 @@ command = "voice_effect"
 args = {id = "radio-policia"}
 reply = {ok = true}
 state = {"voice.effect" = "radio-policia", "voice.effects" = [
-    {id = "radio-policia", name = "Police radio", group = "radio", look = {color = "#2B4957", ink = "#EEE3CF", label = "LO-FI", font = "narrow", finish = "hammered", icon = "radio-set", enamel = "#24587A"}, latency_ms = 1.0},
+    {id = "radio-policia", name = "Police radio", group = "radio", look = {icon = "radio-set"}, latency_ms = 1.0},
     {id = "megafone"},
     {id = "locutor"},
     {id = "eco"},

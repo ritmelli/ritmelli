@@ -1,7 +1,6 @@
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import started, switched, with_pedal
 from ritmelli.features.voice.state import (
-    EffectLook,
     Pedal,
     VoiceEffectOption,
     VoiceState,
@@ -13,15 +12,12 @@ TWO = Pedal(("deep", "high"))
 FAILED = Message("voice.failed", {}, "Failed.")
 
 
-def test_the_alien_stays_and_the_pedal_comes_last_with_its_look_and_its_delay() -> None:
+def test_the_alien_stays_and_the_pedal_comes_last_with_no_look_and_its_delay() -> None:
     listed = options()
     pedal = with_pedal(lambda: 380.0)
-    look = EffectLook(
-        "#4B2245", "#EBCB7A", "VOX", "wide", "plain", "voice-changer", "#582250"
-    )
     assert pedal == (
         *listed,
-        VoiceEffectOption("voice-changer", "Voice changer", "personagem", look, 380.0),
+        VoiceEffectOption("voice-changer", "Voice changer", "personagem", None, 380.0),
     )
 
 

@@ -26,7 +26,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
   const button = (name) => /** @type {HTMLButtonElement | null} */ (root.querySelector(`.${name}`));
   const [toggler, previous, next] = /** @type {HTMLButtonElement[]} */ (["toggle", "previous", "next"].map(button));
   const repeat = button("repeat");
-  const turned = [repeat && turnKey(repeat, "repeat", { send, mirror }, told)];
+  const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
   const begun = () => {
     const { playback, queue } = mirror.state;
     return playback?.track || queue?.history.length || playback?.on_top.length ? null : start();
@@ -51,7 +51,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     const empty = !deck?.track && !mirror.state.queue?.history.length;
     previous.disabled = empty;
     toggler.disabled = empty && !quick && !begin;
-    for (const paint of turned) paint?.();
+    drawRepeat?.();
     if (held instanceof HTMLButtonElement && held.disabled && root.contains(held)) (toggler.disabled ? repeat : toggler)?.focus();
   }
 

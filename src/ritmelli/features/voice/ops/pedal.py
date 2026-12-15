@@ -3,7 +3,6 @@ from dataclasses import replace
 
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.state import (
-    EffectLook,
     Pedal,
     VoiceEffectOption,
     VoiceState,
@@ -13,11 +12,10 @@ from ritmelli.ports.voice_changer.effects import StartVoiceChanger, StopVoiceCha
 
 PEDAL = "voice-changer"
 LANE = "voice.changer"
-LOOK = EffectLook("#4B2245", "#EBCB7A", "VOX", "wide", "plain", PEDAL, "#582250")
 
 
 def with_pedal(latency_ms: Callable[[], float], /) -> tuple[VoiceEffectOption, ...]:
-    pedal = VoiceEffectOption(PEDAL, "Voice changer", "personagem", LOOK, latency_ms())
+    pedal = VoiceEffectOption(PEDAL, "Voice changer", "personagem", None, latency_ms())
     return (*options(), pedal)
 
 

@@ -6,9 +6,7 @@ def test_the_list_holds_each_effect_in_order_with_its_name_in_en_group_look_and_
     None
 ):
     listed = options()
-    alien = EffectLook(
-        "#7D8C3C", "#1D220E", "MOD", "italic", "plain", "alien", "#607C32"
-    )
+    alien = EffectLook("alien")
     assert (len(listed), listed[0].name, listed[-2], listed[-1].name) == (
         12,
         "Police radio",

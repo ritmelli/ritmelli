@@ -8,4 +8,4 @@ stage = [
     {kind = "lowpass", hz = 5000},
     {kind = "gain", db = -12},
 ]
-look = {color = "#983228", ink = "#F3E6D0", label = "FUZZ", font = "narrow", finish = "hammered", icon = "blown-speaker", enamel = "#B22A1E"}
+look = {icon = "blown-speaker"}

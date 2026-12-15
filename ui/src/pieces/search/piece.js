@@ -46,7 +46,7 @@ const PLACE = `<button class="pill" type="button">${icon("search")}<span class="
 ${icon("search")}</button><button class="clear" type="button">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <button class="esc" type="button">Esc</button></form><button class="cancel" type="button" hidden></button>
-<div class="found" hidden><h2></h2>
+<div class="found" hidden><h2 class="sr"></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
 <div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
 <div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
@@ -272,7 +272,7 @@ export function mount(root, { send, mirror, t }) {
     if (!looked) return;
     const { text, link, hits, busy, failed, more, stuck, end } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
-    heading.title = heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
+    heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
     youtube.hidden = !hits.length || youtubeHidden;
     if (youtubeHidden && list.contains(document.activeElement)) input.focus();
     list.hidden = tail.hidden = youtubeHidden;
@@ -303,8 +303,8 @@ export function mount(root, { send, mirror, t }) {
   /**
    * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
    * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
-   * group over the YouTube rows, whose title on the Shelf tells how many. Tells whether they changed; a focus on a row
-   * that leaves goes to the field.
+   * group over the line of the YouTube search and its rows, so they keep their place as that line comes and goes; on
+   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
@@ -476,7 +476,7 @@ export function mount(root, { send, mirror, t }) {
   showDown();
   youtube.textContent = t(lit ? "search.group.youtube" : "search.on_youtube");
   pick(".shelf .group").replaceChildren(t(lit ? "search.group.shelf" : "search.on_shelf"), count);
-  if (!lit) roll.prepend(shelf);
+  if (!lit) roll.prepend(shelf, status, error);
   pill.setAttribute("aria-keyshortcuts", "Control+K");
   cancel.textContent = t("search.cancel");
   const magnifier = pick(".magnifier");
@@ -484,7 +484,6 @@ export function mount(root, { send, mirror, t }) {
   const esc = pick(".esc");
   esc.title = t("search.close");
   if (lit) {
-    heading.classList.add("sr");
     magnifier.tabIndex = -1;
     for (const glass of [form, found]) {
       glass.classList.add("glass-floating");
