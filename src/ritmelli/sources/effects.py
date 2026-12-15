@@ -16,6 +16,7 @@ class Resolve(Effect):
     until: float | None = None
     similar: bool = False
     on_air: str | None = None
+    stream_error: str | None = None
 
 
 @dataclass(frozen=True)

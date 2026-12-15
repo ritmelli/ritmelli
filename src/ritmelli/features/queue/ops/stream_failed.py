@@ -23,7 +23,13 @@ def stream_failed(
     downloads = state[LibraryState].downloads
     running = {each.id for each in downloads if each.status == "running"}
     match state[PlaybackState]:
-        case PlaybackState(track=Track(ref, title)) as deck if ref in running:
+        case PlaybackState(Track(ref, title) as track) as deck if ref in running:
+            if track.similar:
+                jobs = tuple(
+                    replace(job, play=True) if job.id == ref else job
+                    for job in downloads
+                )
+                state = state.put(replace(state[LibraryState], downloads=jobs))
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
         case PlaybackState(track=Track(similar=True), status="loading") if not retrying:

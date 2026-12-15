@@ -28,6 +28,7 @@ class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     served: bool = False
+    deck_deadline: float | None = None
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
@@ -64,6 +65,8 @@ def _pending(
             return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
+        if effect.stream_error is not None:
+            return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
         pending = saved or _download(target, timeout)
         kept[effect.ref] = pending
@@ -75,21 +78,48 @@ def _pending(
     return pending
 
 
+def _fallback(
+    found: Resolved | None, refused: Exception | None, error: Exception
+) -> Resolved | None:
+    if refused is not None:
+        raise refused from error
+    return found
+
+
+def _start(
+    pending: Pending, stream: Callable[[], Resolved] | None, deadline: float
+) -> tuple[Resolved | None, Exception | None]:
+    if stream is None or pending.answer.done() or pending.deck_deadline is not None:
+        return None, None
+    pending.deck_deadline = deadline
+    try:
+        return stream(), None
+    except Exception as error:
+        return None, error
+
+
 def audio(
     effect: Resolve,
     target: str,
     wanted: Callable[[], None],
+    stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
+    refused = None
+    found = None
     try:
         download = _pending(effect, target, timeout, retrying)
         if download is None:
             return None
-        deadline = children.clock() + timeout
-        left = timeout
+        wanted()
+        deadline = download.deck_deadline or children.clock() + timeout
+        found, refused = _start(download, stream, deadline)
+        if found is not None and not download.answer.done():
+            return found
+        left = deadline - children.clock()
         while not wait([download.answer], timeout=min(left, RECHECK)).done:
             wanted()
             left = deadline - children.clock()
@@ -110,7 +140,7 @@ def audio(
             if pending and pending is kept.get(effect.ref):
                 kept.pop(effect.ref).folder.cleanup()
         print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
-        return None
+        return _fallback(found, refused, error)
     pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
