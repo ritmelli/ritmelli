@@ -9,9 +9,17 @@
    its track of 6 px, and paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide
    as --thumb-width, which the touch guard of seek.js reads, and which it does not draw. */
 #hero { color: var(--text); }
-#hero .hero-normal { display: flex; align-items: center; gap: 36px; padding: 2px 8px 24px 34px; }
+/* The top of the cover, the left of the text and the room the text keeps above it while an alert lies over the hero,
+   which the desk layout reads to lay the alert there and to keep it inside that room. */
+:root {
+  --hero-cover: 268px; --hero-cover-top: 2px; --hero-cover-left: 34px; --hero-gap: 36px; --hero-alert-room: 66px;
+  --hero-text-left: calc(var(--hero-cover-left) + var(--hero-cover) + var(--hero-gap));
+}
+#hero .hero-normal {
+  display: flex; align-items: center; gap: var(--hero-gap); padding: var(--hero-cover-top) 8px 24px var(--hero-cover-left);
+}
 #hero .hero-cover {
-  flex: none; width: 268px; height: 268px; overflow: hidden; border-radius: 38px;
+  flex: none; width: var(--hero-cover); height: var(--hero-cover); overflow: hidden; border-radius: 38px;
   box-shadow: 0 24px 56px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
 }
 #hero .cover {
@@ -56,7 +64,18 @@
 #hero .save svg { width: 22px; height: 22px; }
 #hero .error { margin: -4px 0 14px; font-size: 15px; color: var(--signal); }
 #hero .hero-info .error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#hero:is([data-room], :has(.hero-text > .error:not([hidden]))) .hero-artist-row { flex-direction: row; align-items: center; gap: 13px; }
+#hero:is([data-alert], [data-room], :has(.hero-text > .error:not([hidden]))) .hero-artist-row {
+  flex-direction: row; align-items: center; gap: 13px;
+}
+/* While an alert lies over the hero, the layout marks it with data-alert, as the prototype makes room for its alert:
+   the text keeps a fixed room below the top of the cover and sits at the bottom of the cover, with the artist beside
+   its tempo as for the error, and the big hero writes the song smaller, so the hero keeps its height. */
+#hero[data-alert] .hero-info { justify-content: flex-end; padding-top: var(--hero-alert-room); }
+@media (min-width: 1000px) and (min-height: 640px) {
+  #hero[data-alert] .hero-title { font-size: 38px; }
+  #hero[data-alert] .hero-subtitle { font-size: 22px; }
+  #hero[data-alert] .hero-artist-row { margin: 4px 0 8px; }
+}
 /* The bars of the waveform over the time, --tall high over a margin of --below and apart by their gap at least, as
    the approved prototype draws them; piece.js draws as many as fit. They take only the room the cover leaves beside
    the song, its error, its artist and the time, so the hero is no taller with them, and the room stays, empty, while
@@ -160,8 +179,9 @@
 #hero:where([data-room]) .waves { --tall: 36px; --below: 6px; }
 
 @media (max-width: 999.98px), (max-height: 639.98px) {
-  #hero .hero-normal { gap: 23px; padding: 6px 26px 15px 24px; }
-  #hero .hero-cover { width: 152px; height: 152px; border-radius: 23px; }
+  :root { --hero-cover: 152px; --hero-cover-top: 6px; --hero-cover-left: 24px; --hero-gap: 23px; --hero-alert-room: 58px; }
+  #hero .hero-normal { padding-right: 26px; padding-bottom: 15px; }
+  #hero .hero-cover { border-radius: 23px; }
   #hero .hero-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
   #hero .hero-title { margin: 0 0 -.15em; font-size: 30px; line-height: 1.15; }
   #hero .hero-subtitle { margin: 0; font-size: 20px; }

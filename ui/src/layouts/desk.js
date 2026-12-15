@@ -76,6 +76,10 @@ function lockSearch(place, panel, under) {
   }).observe(place, { attributeFilter: ["data-open"] });
 }
 
+/** How far below the top of the column the top of a place sits, as the column shows it now. */
+const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ column) =>
+  place.getBoundingClientRect().top - column.getBoundingClientRect().top;
+
 /**
  * The tabs of the compact window, below 1000 px, in the place of the tabs, as the approved prototype of the glass desk
  * draws them: a strip that sticks to the top of the column, with Shelf and its count, Quick sounds and Mix & voice on a
@@ -141,7 +145,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
     if (!name || name === open) return;
     scrolled[open] = column.scrollTop;
-    const sticks = place.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+    const sticks = below(place, column) + column.scrollTop;
     place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
     open = name;
     lay();
@@ -165,12 +169,28 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
 }
 
 /**
- * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero, the deck and the
- * place of the tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a
- * popover, and the side panel holds the mixer, Mute voice, the quick sounds and the effects, on a glass fixed to the
- * window that stays while the panel scrolls. Below 1000 px the desk is one column, with no glass at its side, and the
- * pieces of the side panel move to the tabs, keeping their focus and an open dialog. The heights of the hero, of the
- * dock and of the open queue go to
+ * The desk in two columns under its top: the left one holds the warning of a file of the shelf that did not open, the
+ * alert of YouTube down, the hero, the deck and the place of the tabs, which holds the shelf, with the dock over its
+ * bottom, whose queue button opens the queue as a popover, and the side panel holds the mixer, Mute voice, the quick
+ * sounds and the effects, on a glass fixed to the window that stays while the panel scrolls. One thing lies over the hero at a time,
+ * and the alert of YouTube down keeps that place, as the prototype lays it there. The warning lies over the hero while
+ * the hero shows a track, the alert does not lie there and the whole text of the warning fits the room the hero keeps
+ * above its text, and the hero then takes data-alert; else it sits at the top of the column, and its height with the
+ * gap under it goes to --unread-room, which the lid of the deck gives up while it has height left. Where it lies is
+ * measured again as the warning, the hero, the deck or the alert change size and as a font loads, since over the hero
+ * its box keeps the height of the room while its text grows, and as the hero shows or hides its track, with no wait
+ * for a frame; the measure takes the height of the hero first. Its observer is made before the one of the alert, and
+ * observers of a size run in the order they were made, so the alert then measures the text of the hero without
+ * data-alert. The warning moving into or out of the column, the room it takes from the lid and its trial out of the
+ * column, which can shorten the column under its scroll, move what the column shows, and the column has no scroll
+ * anchoring of the browser. So each measure ends by noting how far into the column the place of the tabs, the hero and
+ * the deck sit, which no scroll changes, and the next one, with the column scrolled, finds from those and the scroll
+ * the place of the tabs while the shelf showed above the dock, else the first of the hero and the deck whose top
+ * showed, else the place of the tabs, and puts it back where it showed. The scroll is the one the layout notes as the
+ * state changes, before the pieces draw it, for the measure that change runs, since the change can shorten the column
+ * and clamp its scroll first; else the scroll of now.
+ * Below 1000 px the desk is one column, with no glass at its side, and the pieces of the side panel move to the tabs,
+ * keeping their focus and an open dialog. The heights of the hero, of the dock and of the open queue go to
  * --hero-height, --dock-height and --queue-height, the last also as the queue opens: the lid of the deck leaves the
  * first two, and the notice rises above the dock and the open queue. While the text of the hero shows, the alert lies
  * over it, where it is measured here, and the hero makes room for it; else, with no track on the deck or while the
@@ -207,6 +227,12 @@ export function mount(root, tools) {
   refract(capsule, "anchored");
   new ResizeObserver(() => document.documentElement.style.setProperty("--window-top", `${top.offsetHeight}px`)).observe(top);
   column.addEventListener("scroll", () => column.toggleAttribute("data-scrolled", column.scrollTop > FADE_AFTER));
+  /** @type {number | undefined} */
+  let noted;
+  tools.mirror.subscribe(() => {
+    noted = column.scrollTop;
+    setTimeout(() => (noted = undefined));
+  });
   tabsIn(column, tabs, panel, places, tools);
   deck(places.deck, tools);
   devices(places.devices, tools);
@@ -238,13 +264,43 @@ export function mount(root, tools) {
   search(places.search, tools);
   lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
   shelf(places.shelf, tools);
+  const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
+  const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
+  const alert = places.youtube_down;
+  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
+  const normal = /** @type {HTMLElement} */ (text.parentElement);
+  column.prepend(unread);
+  const held = [places.hero, places.deck];
+  /** @type {Map<HTMLElement, number>} */
+  let depths = new Map();
+  const lay = () => {
+    measure("hero", places.hero);
+    const scrolled = noted ?? column.scrollTop;
+    noted = undefined;
+    const from = (/** @type {HTMLElement} */ place) => (depths.get(place) ?? 0) - scrolled;
+    const shelfShows = from(tabs) < below(bottom, column);
+    const seen = scrolled && depths.size ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
+    const was = seen ? from(seen) : 0;
+    const taken = !alert.hidden && text.checkVisibility();
+    unread.toggleAttribute("data-over-hero", !taken);
+    const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
+    unread.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && !unread.hidden);
+    const height = over ? 0 : unread.offsetHeight;
+    document.body.style.setProperty("--unread-room", `${height && height + parseFloat(getComputedStyle(column).rowGap)}px`);
+    if (seen) column.scrollTop += below(seen, column) - was;
+    depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
+  };
+  const resized = new ResizeObserver(lay);
+  for (const each of [unread, places.hero, places.deck, alert]) resized.observe(each);
+  new MutationObserver((records) => records.some(({ oldValue }) => (oldValue === null) === normal.hidden) && lay())
+    .observe(normal, { attributeFilter: ["hidden"], attributeOldValue: true });
+  document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const alert = places.youtube_down;
-  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
   const placed = new ResizeObserver(() => {
     const over = !alert.hidden && text.checkVisibility();
     alert.toggleAttribute("data-over", over);

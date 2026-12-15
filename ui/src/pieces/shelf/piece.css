@@ -1,12 +1,28 @@
 #shelf { display: grid; gap: 12px; padding: 16px; }
 .desk #shelf { padding: 0; }
-#shelf .unread {
-  display: grid; gap: 6px; padding: 10px 14px; font-size: .9375rem;
-  border-left: 3px solid var(--signal); border-radius: 6px; background: var(--rosewood-2);
+/* A file of the shelf that did not open, in the alert of the approved prototype of the glass desk: a glass under the
+   search with a coral warning sign, at the head of the column of the desk or of the shelf on the phone, a paragraph
+   for each file, at most as wide as the prototype lays that alert on the wide desk and in the compact window. Where the
+   glass refracts, its layer takes a coral tint, as the lens of that alert takes its amber one; elsewhere the glass
+   keeps the plain fill of its tier. */
+#shelf-unread {
+  position: relative; display: flex; align-items: center; gap: 10px; max-width: 498px; margin-inline: auto;
+  padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;
 }
-#shelf section > h2 {
-  font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ivory-2);
+#shelf-unread > .refraction {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--signal) 10%, transparent), rgb(255 255 255 / 4%) 45%,
+    rgb(10 8 18 / 15%));
+  box-shadow: 0 9px 25px -10px rgb(0 0 0 / 44%);
 }
+#shelf-unread > svg { flex: none; width: 25px; height: 25px; color: var(--signal); }
+#shelf-unread .files { display: grid; gap: 6px; }
+@media (max-width: 999.98px) { #shelf-unread { max-width: 522px; } }
+/* Over the hero, where the desk layout tries it and keeps it while its text shows whole there, the warning is no taller
+   than the room the layout gives it, with a thinner padding so that two lines fit the room of the big hero: its files
+   take the height left inside that padding and clip what passes it, which the layout measures to lay the warning in
+   the column instead. */
+#shelf-unread[data-over-hero] { padding-block: 9px; }
+#shelf-unread[data-over-hero] .files { align-self: stretch; align-content: center; overflow: hidden; }
 /* The title row of the shelf: its heading, and at its right the shelf order, as the approved prototype of the glass desk
    draws them: All, Most played and Recent, the one in use on a light pill. Where the row is too narrow for both, the
    order goes under the heading. */
@@ -51,16 +67,10 @@
 @media (min-width: 1000px) {
   .desk:has(#hero[data-live]) #shelf > .head:not(:has(:focus-visible, .order[data-held])) { display: none; }
 }
-/* Under 900 px the small texts of the shelf of the desk sit on the ambient (ui/src/pieces/ambient/), in the cream that
-   v0.7.0 gave the small texts on its wall. */
-@media (max-width: 899.98px) {
-  .desk #shelf :is(section > h2, .from, .empty) { color: var(--cream); }
-}
-/* Where no drawn box carries them, the titles of the quick sounds and of Continue listening take the pixel letter of
-   v0.7.0 with its outline: out of the desk, and on the desk Continue listening below 1400 px wide or on a screen less
-   than 20/19 as wide as high. The count of the quick sounds sits on the line of their title, in the letter at half
-   the size, outlined with no shadow below; from 1400 px wide on a screen at least 20/19 as wide as high it stays for
-   screen readers only, so the wooden box keeps the height it had there. */
+/* Where no drawn box carries it, out of the desk, the title of the quick sounds takes the pixel letter of v0.7.0 with
+   its outline. The count of the quick sounds sits on the line of their title, in the letter at half the size, outlined
+   with no shadow below; from 1400 px wide on a screen at least 20/19 as wide as high it stays for screen readers only,
+   so the wooden box keeps the height it had there. */
 #shelf {
   --title-letter: 400 37.333px / 36px "Jersey 10", "Archivo", sans-serif;
   --thin-outline: 2px 0 0 var(--outline), -2px 0 0 var(--outline), 0 2px 0 var(--outline), 0 -2px 0 var(--outline),
@@ -68,12 +78,7 @@
   --title-outline: var(--thin-outline), 0 4px 0 var(--outline), 2px 4px 0 var(--outline), -2px 4px 0 var(--outline);
 }
 #shelf:not(.desk *) section > h2 {
-  font: var(--title-letter); letter-spacing: 0; text-transform: none; color: #FBEFD9; text-shadow: var(--title-outline);
-}
-@media not ((min-width: 1400px) and (min-aspect-ratio: 20/19)) {
-  .desk #shelf .continue > h2 {
-    font: var(--title-letter); letter-spacing: 0; text-transform: none; color: #FBEFD9; text-shadow: var(--title-outline);
-  }
+  font: var(--title-letter); color: #FBEFD9; text-shadow: var(--title-outline);
 }
 #shelf .quick:not(:has(> canvas)) { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
 #shelf .quick > .sounds { grid-column: 1 / -1; }
@@ -108,9 +113,9 @@
 @media (max-width: 999.98px) {
   #shelf .records { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .desk #shelf .records { gap: 14px 54px; padding-inline: 49px; }
-  .desk #shelf .records .cover { border-radius: 20px; }
-  .desk #shelf .play :is(.title, .artist) { margin-right: -14px; }
-  .desk #shelf .play .title { letter-spacing: -.01em; }
+  .desk #shelf .records :is(.cover, .sleeve) { border-radius: 20px; }
+  .desk #shelf :is(.play, .download) :is(.title, .artist) { margin-right: -14px; }
+  .desk #shelf :is(.play, .download) .title { letter-spacing: -.01em; }
   .desk #shelf .artist { font-size: 13px; color: rgb(255 255 255 / 80%); }
 }
 #shelf li { position: relative; }
@@ -119,13 +124,13 @@
   display: grid; width: 100%; padding: 0;
   border: 0; border-radius: 12px; text-align: left; background: none; -webkit-touch-callout: none;
 }
-#shelf .records .cover { margin-bottom: 7px; border-radius: 12px; background: #141A28; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
+#shelf .records :is(.cover, .sleeve) { margin-bottom: 7px; border-radius: 12px; background: #141A28; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
 #shelf [data-on-deck] .cover { box-shadow: 0 0 0 2px rgb(255 255 255 / 78%), 0 12px 28px rgb(0 0 0 / 50%); }
 #shelf .records .cover::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(6 10 18 / 65%), transparent 55%);
 }
 #shelf .play :is(.title, .artist) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#shelf .play .title { font-size: 14px; font-weight: 500; color: var(--text); }
+#shelf :is(.play, .download) .title { font-size: 14px; font-weight: 500; color: var(--text); }
 #shelf .artist { font-size: 12.5px; color: var(--text-soft); }
 #shelf .records :is(.dot, .more) {
   position: absolute; top: calc(100cqw - 38px); display: grid; place-items: center; width: 30px; height: 30px;
@@ -151,7 +156,6 @@
   position: relative; display: block; aspect-ratio: 1; overflow: hidden;
   background: var(--vinyl); container-type: inline-size;
 }
-#shelf .cover { border-radius: 3px; }
 :is(#shelf, .flying-record) .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(#shelf, .flying-record) .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
 :is(#shelf, .flying-record) .cover .ring { border: 1.8cqw solid; opacity: .9; }
@@ -165,57 +169,70 @@
   color: var(--ivory); background: color-mix(in srgb, var(--vinyl) 72%, transparent);
 }
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
-#shelf .from { font-size: .8125rem; color: var(--ivory-2); }
-#shelf .continue { display: grid; gap: 8px; min-width: 0; }
-#shelf .cards { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
-#shelf .card { flex: none; display: grid; gap: 2px; width: 11rem; padding: 0; border: 0; text-align: left; background: none; }
-#shelf .card .cover { aspect-ratio: 16 / 9; margin-bottom: 0; }
-#shelf .played { height: 4px; margin-bottom: 4px; background: var(--vinyl); }
-@media (min-width: 900px) {
-  #shelf .cards { flex-wrap: wrap; align-items: start; overflow: visible; }
-  #shelf .card .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-}
-#shelf .played::before {
-  content: ""; display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--played, 0));
-  background: var(--amber);
-}
 #shelf .tag { display: contents; }
-#shelf :is(.play, .card):is(:active, .down) .cover { filter: brightness(.88); }
+#shelf .play:is(:active, .down) .cover { filter: brightness(.88); }
 @media (max-width: 899.98px) {
-  #shelf :is(.play, .card) .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
-  #shelf :is(.play, .card):is(:active, .down) .cover { filter: none; transform: scale(.98); }
+  #shelf .play .cover { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  #shelf .play:is(:active, .down) .cover { filter: none; transform: scale(.98); }
   #shelf .more:is(:active, .down) { background: rgba(255, 240, 220, .12); }
   #shelf:not(.desk *) .key { display: none; }
   #shelf:not(.desk *) .more::after { content: ""; position: absolute; inset: -7px; }
 }
-#shelf .download {
-  display: grid; align-content: start; gap: 2px; padding: 8px 8px 10px; border-radius: 6px; background: var(--rosewood-2);
+/* A download in the grid, on a cover yet to come: the ring of the approved prototype with its percent, or the sign of
+   its error in coral, with the error and Try again under its title. Try again is the glass pill of the alert of the
+   prototype, on two lines where a column of the phone is too narrow for one. */
+#shelf .download { display: grid; align-content: start; }
+#shelf .sleeve { display: grid; place-items: center; aspect-ratio: 1; }
+#shelf .percent {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px;
+  font-size: 11.5px; font-weight: 500; color: var(--text);
 }
-#shelf .sleeve {
-  position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; border-radius: 3px;
-  background: var(--grain, none), linear-gradient(160deg, #4D3123, #3A2419);
+#shelf .percent::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--progress), #FFFFFF33 0);
+  -webkit-mask: radial-gradient(transparent 60%, black 63%); mask: radial-gradient(transparent 60%, black 63%);
 }
-#shelf .hole {
-  display: grid; place-items: center; width: 52%; aspect-ratio: 1; border-radius: 50%;
-  background: conic-gradient(var(--amber) var(--progress), rgba(0, 0, 0, .35) 0), var(--vinyl);
-}
-#shelf .hole::after {
-  content: ""; width: 74%; aspect-ratio: 1; border-radius: 50%;
-  background: repeating-radial-gradient(circle, #1D1715 0 1px, #120D0C 1px 2.6px);
-}
-#shelf .download:has(.error) .hole { background: var(--vinyl); }
-#shelf .download:has(.error) .sleeve::before {
-  content: ""; position: absolute; left: 10px; top: 10px; width: 10px; height: 10px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #FFD1C6, var(--signal) 55%, #9B2F20); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--signal) 50%, transparent);
-}
-#shelf .download .error { font-size: .8125rem; line-height: 1.3; overflow-wrap: anywhere; }
+#shelf .sleeve > svg { width: 30px; height: 30px; color: var(--signal); }
+#shelf .download .error { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--signal); overflow-wrap: anywhere; }
 #shelf .retry {
-  justify-self: start; min-height: 2rem; padding: 0; border: 0; background: none; font-size: .8125rem;
-  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ivory) 40%, transparent); text-underline-offset: 3px;
+  justify-self: start; min-height: 36px; margin-top: 8px; padding: 0 14px 2px; border: 1px solid #FFFFFF31;
+  border-radius: 999px; font-size: 13.5px; font-weight: 500; line-height: 1.15; color: var(--text);
+  background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
 }
-#shelf .empty { color: var(--ivory-2); }
-#shelf:where(:not(.desk *)) section > h2, #shelf:not(.desk *) :is(.from, .empty) { color: var(--cream); }
-#shelf:not(.desk *) .empty strong { display: block; margin-bottom: 4px; color: var(--ivory); font-size: 1.125rem; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { #shelf .retry:hover { background: #FFFFFF35; } }
+/* The first open, with no record, no download and no file of the shelf unread, as the approved prototype draws it: a
+   tile of glass with a waveform, tilted over a record, then a title and where to look for music. While a file is
+   unread, whose records may be missing, the shelf shows its title and the warning in its place. On the desk the stage
+   takes the height the prototype gives it in its frame of the window, the window less the rest of that frame, no
+   taller than the stage of the frame and no shorter than a least height, in the wide window and in the compact one,
+   and centers them in it. */
+#shelf .empty { display: grid; justify-items: center; align-content: center; padding: 24px 16px; text-align: center; }
+.desk #shelf .empty { min-height: clamp(350px, calc(100dvh - 235px), 555px); }
+#shelf .first-record { position: relative; width: 144px; height: 104px; margin-bottom: 32px; }
+#shelf .first-record::before {
+  content: ""; position: absolute; right: 0; top: 2px; width: 98px; height: 98px; border: 1px solid #FFFFFF33;
+  border-radius: 50%; box-shadow: inset 0 0 0 3px #0D111A, 0 9px 20px #01050F4A;
+  background: radial-gradient(circle, #121726 3%, #99AECB 4%, #53698C 28%, #10131A 29%, transparent 30%),
+    repeating-radial-gradient(circle, #FFFFFF09 0 1px, transparent 1px 2.7px),
+    repeating-conic-gradient(from 27deg, #0C101A, #454D60 36deg, #141821 59deg, #090B12 112deg, #252B38 152deg, #0C101A 180deg);
+}
+#shelf .first-record > span {
+  display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid #FFFFFF3D;
+  border-top-color: #FFFFFF5C; border-radius: 23px; color: #F5F9FF; transform: rotate(-8deg);
+  -webkit-backdrop-filter: blur(11px) saturate(1.35); backdrop-filter: blur(11px) saturate(1.35);
+  background: linear-gradient(145deg, #E4F0FF50, #9FB9E72B 60%, #839CCC40);
+  box-shadow: inset 0 1px 2px #FFFFFF65, inset 0 -1px 1px #E3EFFF26, 0 10px 22px #04091045;
+}
+#shelf .first-record svg { width: 56px; height: 56px; }
+#shelf .empty h2 { margin-bottom: 8px; font-size: 31px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; color: white; }
+#shelf .empty p { font-size: 16px; line-height: 1.48; color: #E8F0FFC7; text-wrap: balance; }
+@media (max-width: 999.98px) {
+  .desk #shelf .empty { min-height: clamp(350px, calc(100dvh - 276px), 540px); }
+  #shelf .empty h2 { font-size: 29px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #shelf .first-record > span { background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 /* The menu of a record, the floating glass of the record menu of the approved prototype of the glass desk, a shade
    darker where it refracts than a dialog, with the cover, the title and the artist of the record on top. overlay.js
    places it at the point it opens from. On the phone it is a size smaller, with fainter icons and nothing on top, as

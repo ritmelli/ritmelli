@@ -35,12 +35,12 @@ en = "{n} sounds"
 pt = "{n} sons"
 
 ["shelf.empty"]
-en = "The shelf is empty."
-pt = "A prateleira está vazia."
+en = "Choose your first song"
+pt = "Escolha sua primeira música"
 
 ["shelf.empty_hint"]
-en = "Search YouTube for a sound or paste a link in the search field at the top of the screen. Each sound you save appears here as a record."
-pt = "Busque um som no YouTube ou cole um link no campo de busca, no topo da tela. Cada som salvo aparece aqui como um disco."
+en = "Use the bar above to search YouTube or paste a link."
+pt = "Use a barra acima para buscar no YouTube ou colar um link."
 
 ["shelf.play_from_start"]
 en = "Play from the start: {title}"
@@ -57,14 +57,6 @@ pt = "Mais opções: {title}"
 ["shelf.resume_from"]
 en = "Resume from {time}"
 pt = "Continuar de {time}"
-
-["shelf.resume_from_item"]
-en = "Resume from {time}: {title}"
-pt = "Continuar de {time}: {title}"
-
-["shelf.continue_listening"]
-en = "Continue listening"
-pt = "Continuar ouvindo"
 
 ["shelf.play_now"]
 en = "Play now"
@@ -141,6 +133,10 @@ pt = "O arquivo {file} da pasta de dados do Ritmelli não abriu. Os discos que s
 ["shelf.retry"]
 en = "Try again"
 pt = "Tentar novamente"
+
+["shelf.downloading"]
+en = "Downloading {title}"
+pt = "Baixando {title}"
 
 ["shelf.renamed"]
 en = "Name changed."

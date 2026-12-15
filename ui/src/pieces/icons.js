@@ -42,6 +42,8 @@ const DRAWINGS = {
   link: '<path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5"/><path d="M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1.5-1.5"/>',
   repeat: '<path d="M16.5 3.5l3.5 3.5-3.5 3.5M3.5 11.5v-.5a4.5 4.5 0 0 1 4.5-4.5h12M7.5 20.5L4 17l3.5-3.5M20.5 12.5v.5a4.5 4.5 0 0 1-4.5 4.5H4" stroke-width="2.1"/>',
   queue: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+  warning: '<path d="M10.3 4.3 2.6 17.7A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.8L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
+  waveform: '<path d="M3 10.5v3M6 8v8M9 5.5v13M12 3v18M15 6v12M18 8.5v7M21 10.5v3"/>',
   minimize: '<path d="M5 12h14"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
   restore: '<rect x="5" y="8" width="11" height="11" rx="1.5"/><path d="M8 5h9.5A1.5 1.5 0 0 1 19 6.5V16"/>',
