@@ -157,7 +157,7 @@ def test_a_seek_measures_as_its_load_did_until_the_load_is_measured_whole() -> N
     ]
     assert fed == [(0.0, True), (60.0, True), (80.0, False), (0.0, True), (100.0, True)]
     assert posted == [
-        LoudnessMeasured(NEW, -14.0),
         DeckStarted(NEW, 0, 0.0),
+        LoudnessMeasured(NEW, -14.0),
         GainAimed(NEW, 3.0),
     ]

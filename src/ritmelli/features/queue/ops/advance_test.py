@@ -47,7 +47,8 @@ def test_the_deck_gets_what_the_entry_knows_and_the_entry_leaves_the_order() -> 
     left = QueueState(items=(q2,), shuffle=True, built_order=("q2",))
     one = Track("mock:one", *known, tempo, video, True, "Seed")
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 0.0), starting=True)
-    assert advance(State().put(shuffled)) == (State().put(left).put(deck), (), RESOLVE)
+    found = Resolve("mock:one", lane="deck.load", similar=True)
+    assert advance(State().put(shuffled)) == (State().put(left).put(deck), (), found)
 
 
 def test_a_chosen_video_or_live_takes_the_similar_out_a_similar_or_mock_not() -> None:

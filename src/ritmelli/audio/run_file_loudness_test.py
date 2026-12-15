@@ -94,4 +94,10 @@ def test_the_plan_waits_for_both_measures_unless_dropped(lufs: float | None) -> 
     sound.asked[2][1](lufs)
     planned = (Feed(3, "d.wav", 0.0, False, False), (-16.0, lufs))
     assert (len(sound.asked), waited, len(sound.dones)) == (3, 0, 1)
-    assert (posted[1:], sound.calls[-1]) == ([LoudnessMeasured(C, -16.0)], planned)
+    assert (posted, sound.calls[-1]) == ([], planned)
+    run.on_event(Started(2, 480, 0.0))
+    assert posted == [
+        DeckStarted(C, 480, 0.0),
+        LoudnessMeasured(C, -16.0),
+        GainAimed(C, 5.0),
+    ]
