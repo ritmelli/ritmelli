@@ -1,7 +1,7 @@
 /**
- * The deck on air, as the pieces read it: the second it is at, a time as a clock, the time to the next transition, the
- * tempo of a beat transition and its pace as text, the tempo it plays at, the plan of a transition read at a second of
- * the track on air, how far the tracks crossed, and the track that went out.
+ * The deck on air: the second it is at, a time as a clock, the time to the next transition, the tempo of a beat
+ * transition and its pace as text, the tempo it plays at, the plan of a transition read at a second of the track on
+ * air, how far the tracks crossed, and the track that went out.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -114,7 +114,7 @@ function played(plan, out) {
  * @param {EffectsPlan} plan
  * @param {number} seconds
  */
-export function since(plan, seconds) {
+function since(plan, seconds) {
   const own = seconds - plan.start;
   if (own <= 0) return own;
   let [low, high] = [0, own / SLOWEST + 1];
@@ -151,7 +151,7 @@ export function untilCross(plan) {
  * @param {EffectsPlan} plan
  * @param {number} out
  */
-export function crossed(plan, out) {
+function crossed(plan, out) {
   const crossing = out - untilCross(plan);
   if (crossing > plan.fade_out) return null;
   /**

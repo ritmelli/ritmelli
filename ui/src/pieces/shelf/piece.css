@@ -228,6 +228,10 @@
   background: linear-gradient(172deg, rgb(255 255 255 / 3%), rgb(8 8 17 / 20%) 70%, rgb(8 8 17 / 13%));
   box-shadow: 0 15px 35px -9px rgb(0 0 0 / 53%);
 }
+/* While a layout hides the shelf, as the compact desk does under another tab, its menu and its dialogs still open in
+   the top layer, for the ⋯ of a quick sound; the rest of the shelf takes no room. */
+#shelf[hidden] { display: grid !important; position: absolute; }
+#shelf[hidden] > :not(.menu, dialog) { display: none; }
 #shelf .heading { display: flex; align-items: center; gap: 11px; padding: 7px 9px 8px; }
 #shelf .heading .cover {
   display: grid; place-items: center; flex: none; width: 40px; border-radius: 9px;
