@@ -84,7 +84,7 @@ if (!PR) {
 ${HERE}
 Otherwise write the PR on the branch ${args.branch}. When it does not exist yet, create it from origin/${BASE} with \`git switch -c\`.
 Run \`uv run python tools/check.py\`, and of the proof card only the items that change nothing outside ${args.dir}: no PR, no session, no push. They are not the proof. Make one commit, with \`elevator/caught/<branch>.json\` in it, and no push.
-Count the lines from origin/${BASE}. When the count stops you, make no commit and return the lines the PR needs.
+Count the lines from origin/${BASE}.
 Run \`uv run python tools/check_citations.py HEAD\` with the draft body on its standard input, and fix each citation it prints.
 Return the commit, the files, the lines, the result of the Check, each cut with why, the local proof, each departure from the spec with why, what is pending, and the draft title and body of the PR, with no Round line yet.`,
     { label: `write:${ID}`, phase: 'Write', agentType: 'pr-author', schema: WRITTEN, model: MODEL })
