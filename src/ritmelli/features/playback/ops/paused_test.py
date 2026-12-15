@@ -8,7 +8,7 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
 ONE = Track("mock:one", "One")
-ON_TOP = (QuickSound("shelf:r2", "Two"),)
+ON_TOP = (QuickSound("shelf:r2", "Two", 0),)
 
 
 def test_a_loading_deck_pauses_with_no_pause_and_loads_from_its_start() -> None:

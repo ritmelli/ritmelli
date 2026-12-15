@@ -4,7 +4,7 @@ shelf = [{id = "r1", title = "One", duration = 200.0, youtube_id = "aaaaaaaaaaa"
 [seed.playback]
 track = {ref = "shelf:r1", title = "One"}
 status = "playing"
-on_top = [{ref = "shelf:r2", title = "Two"}]
+on_top = [{ref = "shelf:r2", title = "Two", play = 0}]
 
 [[step]]
 role = "remote"

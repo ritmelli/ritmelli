@@ -6,7 +6,7 @@ track = {ref = "shelf:r1", title = "One"}
 status = "playing"
 repeat = true
 error = {key = "queue.play_failed", params = {title = "Two"}, text = "Couldn't play Two."}
-on_top = [{ref = "shelf:r1", title = "Horn"}]
+on_top = [{ref = "shelf:r1", title = "Horn", play = 0}]
 
 [[step]]
 role = "phone"

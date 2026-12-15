@@ -51,6 +51,7 @@ on_top = {type = "tuple[QuickSound, ...]", default = "()", shown = ["phone"]}
 gain_db = {type = "float | None", default = "None", shown = ["phone"]}
 starting = {type = "bool", default = "False"}
 load_sent = {type = "bool", default = "False"}
+next_play = {type = "int", default = "0"}
 
 [type.Anchor]
 frame = {type = "int"}
@@ -59,6 +60,7 @@ seconds = {type = "float"}
 [type.QuickSound]
 ref = {type = "str"}
 title = {type = "str"}
+play = {type = "int"}
 
 [type.Track]
 ref = {type = "str"}
