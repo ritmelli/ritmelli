@@ -49,9 +49,11 @@ await new Promise((done) => {
  * or Esc, changes the pane in the hero morph: the cover of the player and the one of the mini header pass into each
  * other while the rest of the page crosses over, unless the person asked for reduced motion. The back button changes it
  * at once, as a browser may already move the page on its own back, as Safari does on a swipe, and so do the magnifier,
- * Cancel and a song played from the search. The next line of the player opens Queue, which shows what it tells. Cancel,
- * Esc and back in the pane of the search bring the player back and empty the search, and so does a song played from the
- * search, in this pane or on the Shelf.
+ * Cancel, a song played from the search and a record played from the grid of the Shelf. The next line of the player
+ * opens Queue, which shows what it tells. Cancel, Esc and back in the pane of the search bring the player back and
+ * empty the search, and so does a song played from the search, in this pane or on the Shelf. On the Shelf, a long press
+ * on a record opens its menu and leaves the Shelf open, and the Cancel of the search empties it and takes the focus to
+ * the Shelf, which puts the keyboard of the phone away.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
  * http of the home network, where it does not, it tells the person to paste in the field. The visor of the transition
  * sits in the player, under the two covers it shows while two tracks cross.
@@ -77,9 +79,6 @@ export function mount(root, tools) {
   const head = document.createElement("header");
   head.append(Object.assign(document.createElement("p"), { className: "brand", textContent: "Ritmelli" }), openSearch);
   panes.player.prepend(head);
-  const cancel = Object.assign(document.createElement("button"), {
-    type: "button", className: "cancel", textContent: tools.t("phone.cancel"),
-  });
   const paste = Object.assign(document.createElement("button"), {
     type: "button", className: "paste", innerHTML: icon("link"),
   });
@@ -87,7 +86,7 @@ export function mount(root, tools) {
   const hint = Object.assign(document.createElement("p"), { className: "hint" });
   hint.setAttribute("role", "status");
   panes.search.setAttribute("aria-label", tools.t("phone.search"));
-  panes.search.append(cancel, paste, hint);
+  panes.search.append(paste, hint);
   let shown = "player";
   /** @type {Record<string, number>} */
   const scrolled = {};
@@ -157,9 +156,14 @@ export function mount(root, tools) {
     /** @type {HTMLElement} */ (focused).focus({ preventScroll: true });
   }
   openSearch.addEventListener("click", () => show("search"));
-  cancel.addEventListener("click", () => show("player"));
   places.search.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button.line")) show("player");
+    const target = event.target instanceof Element ? event.target : null;
+    const cancel = Boolean(target?.closest(".cancel"));
+    if (target?.closest("button.line") || (cancel && shown === "search")) show("player");
+    else if (cancel) panes.shelf.focus({ preventScroll: true });
+  });
+  places.shelf.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest(".records .play")) show("player");
   });
   paste.addEventListener("click", async () => {
     field.focus();

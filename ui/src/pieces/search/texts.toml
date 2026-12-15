@@ -10,6 +10,10 @@ pt = "Buscar ou colar link"
 en = "Search for a song or link"
 pt = "Buscar música ou link"
 
+["search.prompt_shelf"]
+en = "Search the shelf or YouTube"
+pt = "Buscar na prateleira ou YouTube"
+
 ["search.pill_short"]
 en = "Search..."
 pt = "Buscar..."
@@ -74,9 +78,9 @@ pt = "Confira a grafia ou busque pelo nome do artista."
 en = "Save the audio from this link to the shelf, or play it now."
 pt = "Salve o áudio deste link na prateleira ou toque-o para ouvir agora."
 
-["search.back_to_shelf"]
-en = "Back to the shelf"
-pt = "Voltar para a prateleira"
+["search.cancel"]
+en = "Cancel"
+pt = "Cancelar"
 
 ["search.loading_more"]
 en = "Loading more results."
