@@ -177,8 +177,7 @@
 #deck .toggle .pause, #deck[data-pausing] .toggle .play { display: none; }
 #deck[data-pausing] .toggle .pause { display: block; }
 /* On every screen an error shows in the box of v0.7.0, with the alert lamp before its text. From 1400 px wide on a
-   screen at least 20/19 as wide as high the box is the smaller one of the two-deck desk of v0.7.0. With the sheet drawn,
-   the text takes the ink of the plate under it, and the box keeps clear of the corners the sheet draws. */
+   screen at least 20/19 as wide as high the box is the smaller one of the two-deck desk of v0.7.0. */
 #deck .error {
   display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px; color: var(--ivory);
   background: color-mix(in srgb, var(--signal) 12%, transparent);
@@ -190,60 +189,3 @@
   box-shadow: 0 0 10px 2px color-mix(in srgb, var(--signal) 50%, transparent);
 }
 @media (min-width: 1400px) and (min-aspect-ratio: 20/19) { .desk #deck .error { padding: 6px 8px; font-size: .75rem; line-height: 1.3; } }
-/* With the pixel art drawn (ui/src/pixel/sheets/deck.js): room for its case around the piece and for its lid on top,
-   5 by 4, as wide as the column, or as the height that --rest leaves in the window, and none when that
-   is under 181 px, one cell above the 72 cells of the smallest turntable the sheet draws (LID_LEAST of
-   ui/src/pixel/sheets/deck.js). While the error shows, the lid gives up its height.
-   The parts stay over the canvas, see through, with their click and their focus. */
-#deck:has(> canvas[data-drawn]) {
-  --lid: min(100%, (100dvh - var(--rest, 0px) - var(--error-room, 0px)) * 1.25);
-  position: relative; gap: 4px; padding: 26px 30px 28px 26px; background: none;
-}
-#deck:has(> canvas[data-drawn])::before {
-  content: ""; justify-self: center; aspect-ratio: 5 / 4; margin-bottom: 8px;
-  width: min(var(--lid), max(0px, (var(--lid) - 181px) * 1000));
-}
-#deck:has(> canvas[data-drawn]) > :not(canvas) { position: relative; z-index: 1; }
-#deck:has(> canvas[data-drawn]) :is(.status, .title, .channel, .tempo, .tempo *, .elapsed, .length, .buttons button, .save) { color: transparent; background: none; text-shadow: none; }
-#deck:has(> canvas[data-drawn]) .status::before { visibility: hidden; }
-/* The glass of the title: its three lines, the title, the channel and the tempo, take 88 px with their
-   gaps, the 44 cells of the glass of v0.7.0. */
-#deck:has(> canvas[data-drawn]) .title { line-height: 40px; }
-#deck:has(> canvas[data-drawn]) :is(.channel, .tempo) { line-height: 20px; }
-#deck:has(> canvas[data-drawn]) .channel > span { overflow: hidden; white-space: nowrap; }
-#deck:has(> canvas[data-drawn]) .bar { height: 26px; appearance: none; background: none; }
-#deck:has(> canvas[data-drawn]) .bar::-webkit-slider-thumb { appearance: none; width: 16px; height: 26px; }
-#deck:has(> canvas[data-drawn]) .bar::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: none; }
-#deck:has(> canvas[data-drawn]) .error { color: var(--ink); }
-/* The save over its ring on the glass, whose middle is 11 px above the middle of the channel line. */
-#deck:has(> canvas[data-drawn]) .save { translate: 0 -11px; }
-#deck:has(> canvas[data-drawn]) .save > * { visibility: hidden; }
-#deck[data-corners]:has(> canvas[data-drawn]) .error { margin-inline: 32px; }
-/* The nameplate RITMELLI 33 / 45 RPM of the turntable of v0.7.0. On the phone and on the desk it is printed, in the
-   weights, the spacing, the mold and the cream of v0.7.0 and in the font of the page, where the sheet lays it, under
-   the canvas, which leaves its cells clear so the arm passes over it; its spread in the color of the plate fills those
-   cells. */
-:is(#deck, #deck > .lid) > .nameplate {
-  position: absolute; z-index: 0; display: inline-flex; flex-direction: column; align-items: flex-end; gap: .3em;
-  padding: .4em .6em .35em; border: 1px solid; border-image: var(--mold-tag); background: #E9E3D8;
-  box-shadow: 0 0 0 4px #E3DCCD; color: var(--ink); line-height: 1;
-}
-#deck .nameplate b { font-weight: 800; letter-spacing: .16em; }
-#deck .nameplate span { font-weight: 600; letter-spacing: .09em; color: var(--ink-2); font-size: .86em; }
-/* On the phone, the lid where the sheet draws the turntable, where the stage of v0.7.0 drew it: 22 px under the header
-   of the stage, as wide as the stage within its sides up to 340 px, 5 by 4, in the middle, and 18 px above the wooden
-   frame of the glass. */
-#deck:not(.desk *):has(> .lid) { position: relative; padding-top: calc(min(100%, 340px) * .8 + 18px); }
-#deck:not(.desk *) > .lid { position: absolute; inset-inline: 0; width: min(100%, 340px); aspect-ratio: 5 / 4; margin-inline: auto; }
-/* Under the turntable, the two brass feet of v0.7.0, each with its hard shadow under it alone. As there, they hang from
-   1 px under the top of the outline at the bottom of the case, 25 px in from its sides: the case the sheet draws ends
-   4 px inside the right and the bottom of the lid, past its shadow, and its outline is 2 px tall. */
-#deck:not(.desk *) > .lid::after {
-  content: ""; position: absolute; left: 25px; right: 29px; bottom: -4px; height: 9px;
-  background:
-    linear-gradient(90deg, #160F0C 0 8px, #C89B54 8px 18px, #160F0C 18px 26px, transparent 26px calc(100% - 26px),
-      #160F0C calc(100% - 26px) calc(100% - 18px), #C89B54 calc(100% - 18px) calc(100% - 8px), #160F0C calc(100% - 8px))
-      0 0 / 100% 7px no-repeat,
-    linear-gradient(90deg, rgba(0, 0, 0, .45) 0 26px, transparent 26px calc(100% - 26px), rgba(0, 0, 0, .45) calc(100% - 26px))
-      0 100% / 100% 2px no-repeat;
-}
