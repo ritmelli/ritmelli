@@ -108,7 +108,8 @@
 /* On the phone, the queue of the approved prototype of the phone: Up next in a larger name, with Shuffle and Repeat
    after it, the title of each part taller, with Clear in plain text at its end, and every entry in a row of one height
    that reaches past the right edge of the list, with no fill, a thin line between two rows, a smaller cover and
-   SYNC ready in a pill. Remove and Clear dim while pressed, as Play and Save keep the press of the desk. The empty
+   SYNC ready in a pill. Clear dims while pressed, and Remove only while it is down, which a touch puts only where it
+   removes, as :active comes on a touch anywhere on the key; Play and Save keep the press of the desk. The empty
    queue says so in the middle of the room under the name. On a phone too narrow for Up next, Shuffle, Repeat and
    Similar on one line, Similar goes under them. */
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
@@ -138,6 +139,6 @@
 }
 [data-role="phone"] #queue .sync svg { display: none; }
 [data-role="phone"] #queue :is(.save, .remove, .handle) { min-width: 40px; padding: 0; }
-[data-role="phone"] #queue :is(.remove, .clear):is(:active, .down) { opacity: .6; }
+[data-role="phone"] #queue :is(.remove.down, .clear:is(:active, .down)) { opacity: .6; }
 [data-role="phone"] #queue .off { padding-inline: 0; }
 [data-role="phone"] #queue .empty { margin: auto; font-size: 16px; color: var(--text-soft); }
