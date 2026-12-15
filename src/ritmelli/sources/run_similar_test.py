@@ -53,12 +53,16 @@ def test_a_removed_track_frees_the_worker(monkeypatch: pytest.MonkeyPatch) -> No
     calls = plant_once(monkeypatch)
 
     def removed() -> None:
-        raise children.SourceFailed("removed")
+        if poll.called:
+            raise children.SourceFailed("removed")
 
     for letter in "abcd":
         target = letter * 11
         effect = replace(NEXT, ref=f"youtube:{target}")
-        assert standby.audio(effect, target, removed) is None
+        pause = SimpleNamespace(done=False)
+        with patch.object(standby, "wait", side_effect=[pause]) as poll:
+            assert standby.audio(effect, target, removed) is None
+            poll.assert_called_once()
     folder = Path(calls[0][1]["folder"])
     assert folder.is_dir()
     calls[0][-1](children.SourceFailed("gone"))
