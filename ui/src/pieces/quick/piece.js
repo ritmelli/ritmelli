@@ -1,7 +1,7 @@
 import { told } from "../../notice.js";
 import { clock } from "../deck/air.js";
 import { icon } from "../icons.js";
-import { covered } from "../overlay.js";
+import { pageKeyActs } from "../overlay.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
 
@@ -62,8 +62,8 @@ function tip(record) {
  * number, its icon, or the music note while it has none, its name and the time it plays, which piece.css shows where
  * the prototype does, and plays it over the music on a click, or on the digit key of its number anywhere on the page,
  * once per press and with no Ctrl, Alt or Windows key held, unless something covers the page or the key went to a
- * text field. While it plays it lights, and a bar under it fills over that time from when it came at the end of the
- * sounds on top of the playback, past what they held before, and ends when it leaves them. Its ⋯ asks for the menu of
+ * text field. While it plays it lights, and a bar under it fills over that time from when the page first sees the
+ * number of its newest play on top of the playback, and ends when it leaves them. Its ⋯ asks for the menu of
  * its record with ritmelli:record-menu. Add sound, with no sound or while there are fewer than SOUNDS, opens the
  * search. When a control that has the focus hides, the focus goes to the play of its sound, or else to the last
  * control the piece still shows.
@@ -94,9 +94,7 @@ export function mount(root, { send, mirror, t }) {
   /** @type {(Animation | undefined)[]} */
   const bars = [];
   /** @type {Map<string, number>} */
-  const started = new Map();
-  /** @type {string[]} */
-  let playing = [];
+  let started = new Map();
   let drawn = "";
 
   /**
@@ -133,17 +131,14 @@ export function mount(root, { send, mirror, t }) {
     }
     empty.hidden = mirror.rev < 0 || shown.length > 0;
     if (focused instanceof HTMLElement && root.contains(focused) && !focused.checkVisibility()) keep(focused);
-    const before = playing;
     const now = performance.now();
-    playing = (mirror.state.playback?.on_top ?? []).map(({ ref }) => ref);
-    let kept = 0;
-    for (const ref of before) if (ref === playing[kept]) kept += 1;
-    for (const ref of playing.slice(kept)) started.set(ref, now);
+    const top = (mirror.state.playback?.on_top ?? []).map(({ ref, play }) => ({ ref, key: `${ref} ${play}` }));
+    started = new Map(top.map(({ key }) => [key, started.get(key) ?? now]));
     slots.forEach((slot, at) => {
       const each = shown.at(at);
       const ref = each ? `shelf:${each.id}` : "";
-      const since = playing.includes(ref) ? started.get(ref) : undefined;
-      const key = since === undefined ? "" : `${ref} ${since}`;
+      const key = top.filter((entry) => entry.ref === ref).at(-1)?.key ?? "";
+      const since = started.get(key);
       slot.toggleAttribute("data-playing", Boolean(key));
       if ((bars[at]?.id ?? "") === key) return;
       bars[at]?.cancel();
@@ -171,8 +166,7 @@ export function mount(root, { send, mirror, t }) {
   document.addEventListener("keydown", (event) => {
     const slot = slots[Number(event.key) - 1];
     const id = slot?.hidden ? undefined : slot?.dataset.id;
-    const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (!id || event.repeat || held || covered(event.target)) return;
+    if (!id || !pageKeyActs(event)) return;
     event.preventDefault();
     told(send("play", { id, on_top: true }));
   });

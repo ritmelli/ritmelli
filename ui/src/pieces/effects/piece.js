@@ -1,6 +1,6 @@
 import { notice } from "../../notice.js";
 import { icon } from "../icons.js";
-import { covered, onEscape } from "../overlay.js";
+import { onEscape, pageKeyActs } from "../overlay.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
 
@@ -391,8 +391,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   document.addEventListener("keydown", (event) => {
-    const held = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.key !== "0" || event.repeat || held || covered(event.target)) return;
+    if (event.key !== "0" || !pageKeyActs(event)) return;
     event.preventDefault();
     pick(NONE);
   });
