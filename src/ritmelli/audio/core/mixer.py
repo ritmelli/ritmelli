@@ -90,6 +90,8 @@ class OnTop:
 
 
 class Mixer:
+    _live: NDArray[np.float32] | None = None
+
     def __init__(
         self,
         decks: Sequence[Deck],
@@ -161,6 +163,9 @@ class Mixer:
         self._heard = block
         self._game_voice = block if to_game else None
 
+    def live(self, block: NDArray[np.float32]) -> None:
+        self._live = block
+
     def render(self) -> Out:
         while self._inbox:
             self._apply(self._inbox.popleft())
@@ -190,6 +195,9 @@ class Mixer:
         self._beep()
         if self._game_voice is not None and not self.mute:
             np.add(self._game, self._game_voice[:, None], out=self._game)
+        if self._live is not None:
+            self._game += self._live[:, None]
+            self._live = None
         np.clip(self._game, -1.0, 1.0, out=self._game)
         self._levels.hear("out", self._game)
         heard = self._heard
