@@ -97,7 +97,9 @@
    --live-short, and both covers give up that much of their side: the cover coming in, with its song and its artist,
    is the taller of the two and sets the height of their row, so the hero is that much shorter. Where it lacks more
    than the side of the cover going out, with the error of the deck whole, the layout marks the hero with data-short,
-   and the error under the heading keeps to one line, as under the title, with its whole text in its tooltip. */
+   and the error under the heading keeps to one line, as under the title, with its whole text in its tooltip, until it
+   takes a new text: the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures
+   it again. */
 #hero .hero-live { padding: 0 2px 10px; }
 #hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
 #hero .live-covers > div {

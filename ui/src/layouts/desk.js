@@ -179,8 +179,8 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
  * height, with the error of the deck whole, passes the side of the cover going out, all the covers can give up, the
  * hero is marked with data-short, which keeps the error under the live heading to one line, and measured again. The
- * compact window gives it neither, as the strip of its tabs, right under the hero, would then lie over the keys of the
- * dock.
+ * hero takes the mark off when the error takes a new text, and a text of more lines makes it grow. The compact window
+ * gives it neither, as the strip of its tabs, right under the hero, would then lie over the keys of the dock.
  * The top holds the name Ritmelli, the search pill, and the capsule of the
  * devices and the phone, a glass fixed to the window whose two keys show their icon with the sheen and keep their name
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
