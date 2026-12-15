@@ -11,6 +11,7 @@ from threading import Timer
 from typing import Any
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Constant, Emit, Event, runs
@@ -68,13 +69,28 @@ CHANNEL_TIMEOUT = Constant(
 
 def _wanted(effect: Resolve, emit: Emit) -> None:
     owner = getattr(emit, "__self__", None)
-    if not isinstance(owner, Keeper):
+    if not effect.similar or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
-    items = state[QueueState].items
-    finding = state[TransitionState].stage == "finding"
-    if not finding or not items or items[0].ref != effect.ref:
-        raise SourceFailed("no longer requested")
+    if effect.lane == "transition.next":
+        items = state[QueueState].items
+        finding = state[TransitionState].stage == "finding"
+        if finding and items and items[0].ref == effect.ref:
+            return
+    else:
+        track = state[PlaybackState].track
+        if track is not None and track.ref == effect.ref:
+            return
+    raise SourceFailed("no longer requested")
+
+
+def _retrying(effect: Resolve, emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    return (
+        effect.lane == "deck.load"
+        and isinstance(owner, Keeper)
+        and owner.snapshot().state[QueueState].retrying == effect.ref
+    )
 
 
 @runs(Resolve, rail="sources")
@@ -85,13 +101,16 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        planning = effect.lane == "transition.next"
-        if planning and effect.similar and effect.attempt == 1 and name == "youtube":
+        if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
-            prepared = standby.audio(effect, target, partial(_wanted, effect, emit))
-            _wanted(effect, emit)
-            end = children.clock() + RESOLVE_TIMEOUT
+            wanted = partial(_wanted, effect, emit)
+            prepared = standby.audio(
+                effect, target, wanted, retrying=_retrying(effect, emit)
+            )
+            if effect.lane == "transition.next":
+                end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
+            _wanted(effect, emit)
             request = {"op": "resolve", "target": target}
             left = max(1, math.ceil(end - children.clock()))
             found = children.ask(name, request, left)
