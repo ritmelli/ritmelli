@@ -5,7 +5,9 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, 
 from ritmelli.kernel import Message, State
 
 
-def test_stopped_empties_the_deck_and_its_count_and_silences_quick_sounds() -> None:
+def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silences_quick_sounds() -> (
+    None
+):
     full = PlaybackState(
         track=Track("mock:one", "One"),
         status="playing",

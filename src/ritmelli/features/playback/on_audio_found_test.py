@@ -1,6 +1,6 @@
 from ritmelli.audio.effects import DrawWaveform, PlayQuickSound
 from ritmelli.features.library.state import LibraryState, Record
-from ritmelli.features.playback.on_audio_found import audio_found
+from ritmelli.features.playback.on_audio_found import MOST, audio_found
 from ritmelli.features.playback.state import PlaybackState, QuickSound
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import AudioFound, FindAudio
@@ -34,16 +34,17 @@ def test_the_ninth_quick_sound_takes_the_oldest_off_the_top() -> None:
     )
 
 
-def test_each_play_of_one_sound_is_a_new_entry_on_top_also_the_ninth() -> None:
+def test_each_play_of_one_sound_is_a_new_entry_on_top_also_past_the_most() -> None:
     state = State().put(LibraryState(shelf=(R2,)))
     tops: list[tuple[QuickSound, ...]] = []
-    for _ in range(9):
+    plays = range(int(MOST) + 1)
+    for _ in plays:
         state = audio_found(state, found("r2")).state
         tops.append(state[PlaybackState].on_top)
-    horn = tuple(QuickSound("shelf:r2", "Horn", play) for play in range(9))
+    horn = tuple(QuickSound("shelf:r2", "Horn", play) for play in plays)
     assert tops[1] == horn[:2]
-    assert tops[7] == horn[:8]
-    assert tops[8] == horn[1:]
+    assert tops[-2] == horn[:-1]
+    assert tops[-1] == horn[1:]
 
 
 def test_a_file_found_for_the_waveform_is_drawn_in_the_lane_it_was_found_in() -> None:
