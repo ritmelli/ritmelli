@@ -89,6 +89,7 @@ def test_a_ref_of_a_source_asks_its_child_for_the_stream_for_15_s(
     named = {"title": "Paper Moons", "channel": "Lumen Vale", "thumb": THUMB}
     asked = plant_ask(monkeypatch, found | named)
     effect, events = resolved("planted:abcdefghijk")
+    assert not effect.similar and effect.on_air is None
     given = ("Paper Moons", "Lumen Vale", THUMB)
     assert events == [Resolved(effect, STREAM, "1234567890", 213.0, *given)]
     assert asked == [("planted", {"op": "resolve", "target": "abcdefghijk"}, 15.0)]

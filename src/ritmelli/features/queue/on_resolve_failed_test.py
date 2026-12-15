@@ -81,7 +81,7 @@ def test_a_failed_stream_empties_the_deck_and_a_retried_track_goes_to_history(
     text = 'Couldn\'t play "Dropped" (HTTP Error 403).'
     said = Message("queue.play_failed", why, text)
     assert resolve_failed(State().put(queue).put(LOADING), FAILED) == Outcome(
-        State().put(left).put(PlaybackState(error=said, anchor=Anchor(0, 200.0))),
+        State().put(left).put(PlaybackState(error=said)),
         events=MOVED,
         rejected=Rejected("queue.play_failed", **why),
     )
