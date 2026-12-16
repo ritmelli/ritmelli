@@ -23,7 +23,7 @@ from ritmelli.audio.sound_test import Realtime, drawer, reading
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import hard
 from ritmelli.audio.transition.tuning import LEVELS_MAX
-from ritmelli.audio.tuning import NEXT_AHEAD
+from ritmelli.audio.tuning import NEXT_AHEAD, NEXT_MIN
 
 
 class Told(list[object]):
@@ -83,6 +83,7 @@ class Polls(threading.Condition):
     def __init__(self, monkeypatch: pytest.MonkeyPatch, told: Told) -> None:
         super().__init__()
         self.count, self.idle, self.told, polls = 0, 0, told, self
+        self.planner: threading.Condition | None = None
 
         class Counted(threading.Condition):
             @override
@@ -90,7 +91,9 @@ class Polls(threading.Condition):
                 with polls:
                     polls.count += timeout is not None
                     name = threading.current_thread().name
-                    polls.idle += timeout is None and name == "ritmelli-planner"
+                    if timeout is None and name == "ritmelli-planner":
+                        polls.planner = self
+                        polls.idle += 1
                     polls.notify_all()
                 return super().wait(timeout)
 
@@ -99,6 +102,14 @@ class Polls(threading.Condition):
     def rested(self, times: int) -> bool:
         with self:
             return self.wait_for(lambda: self.idle >= times, 1)
+
+    def recheck(self) -> bool:
+        planner = self.planner
+        assert planner is not None
+        with planner:
+            again = self.idle + 1
+            planner.notify()
+        return self.rested(again)
 
     def quiet(self) -> bool:
         plans = len(self.told.of(Planned) + self.told.of(Plan))
@@ -218,7 +229,7 @@ def test_the_handover_comes_at_its_block_and_the_meter_runs_on_into_b(
     assert told.of(messages.Released) == [messages.Released("a.webm")]
 
 
-FLAT = music(*[0.25] * 7500)
+FLAT = music(*[0.25] * int(NEXT_AHEAD))
 
 
 @pytest.mark.parametrize("auto_off", [True, False])
@@ -234,14 +245,13 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
         _,
     ):
         sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told)
-        assert a.allow(2001) and b.allow(999)
-        if auto_off:
-            assert b.allow(1000) and polls.quiet() and b.allow(7500)
-        else:
+        enough = int(NEXT_AHEAD if auto_off else NEXT_MIN)
+        assert a.allow(2001) and b.allow(enough - 1)
+        if not auto_off:
             sound.send(messages.Continue(6, 0))
             advance(1)
             assert told.wait(messages.Started)
-            assert polls.quiet() and b.allow(1000)
+        assert polls.quiet() and b.allow(enough)
         [planned] = told.plans()
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()

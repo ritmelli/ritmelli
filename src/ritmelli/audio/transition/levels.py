@@ -29,9 +29,10 @@ def block_at(kept: Kept, seconds: float) -> int:
 
 def levels(kept: Kept) -> BlockLevels:
     first = max(0, len(kept.blocks) - int(LEVELS_MAX))
+    per_second = RATE // BLOCK
     measured: list[tuple[float, int, float]] = []
     for frames, blocks in groupby(kept.blocks[first:], key=len):
-        for batch in batched(blocks, RATE // BLOCK):
+        for batch in batched(blocks, per_second):
             audio = np.array(batch)
             np.square(audio, out=audio)
             rms = np.sqrt(audio.mean(axis=(1, 2)))
