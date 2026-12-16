@@ -7,7 +7,6 @@ export const PRESSABLE = [
   "#search :is(button.line, .save, .queue, .options)",
   "#queue :is(.play, .save, .clear)",
   "#shelf :is(.play, .more)",
-  "dialog button",
 ].join(", ");
 
 /**
