@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/window/run_size_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-15T14:11:08+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-15T14:35:16+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "5e242f898ec7ee30de4e80da560919482fdc551e716f09805b93b4ff013f90b1"
+  "fingerprint": "d83771f24c2cf3a4f617f414a64fa5b1a90f1ef3d096cc2f8aa9a0539bb2f3d6"
 }
