@@ -175,9 +175,9 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
  * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. While the text of the hero shows, the alert lies over it, where it is measured here, and the hero makes room
- * for it; else, with no track on the deck or while the tracks cross and the hero shows the live transition, the alert
- * sits above the hero. Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
+ * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
+ * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
+ * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
@@ -191,8 +191,8 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
  * The warning of a file of the shelf that did not open sits first in the column. One thing lies over the hero at a
- * time, and the alert of YouTube down keeps that place, as the prototype lays it there. The warning lies over the hero
- * while the hero shows a track, the alert does not lie there and the whole text of the warning fits the room the hero
+ * time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
+ * and the whole text of the warning fits the room the hero
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
  * or the alert change size and as a font loads, since over the hero its box keeps the height of the room while its text
@@ -287,6 +287,7 @@ export function mount(root, tools) {
   const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
   const alert = places.youtube_down;
   const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
+  const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
   const records = /** @type {HTMLElement} */ (places.shelf.querySelector(".records"));
   column.prepend(unread);
   const held = [places.hero];
@@ -301,7 +302,7 @@ export function mount(root, tools) {
     const shelfShows = from(tabs) < below(bottom, column);
     const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
     const was = seen ? from(seen) : 0;
-    const taken = !alert.hidden && text.checkVisibility();
+    const taken = alertWithHeroText();
     unread.toggleAttribute("data-over-hero", !taken);
     const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
     unread.toggleAttribute("data-over-hero", over);
@@ -320,9 +321,9 @@ export function mount(root, tools) {
   youtubeDown(places.youtube_down, tools);
   const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
   const layAlert = () => {
-    const over = !alert.hidden && text.checkVisibility();
-    alert.toggleAttribute("data-over", over);
-    places.hero.toggleAttribute("data-room", over);
+    const withText = alertWithHeroText();
+    alert.toggleAttribute("data-over", withText && !COMPACT.matches);
+    places.hero.toggleAttribute("data-room", withText);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
