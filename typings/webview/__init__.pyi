@@ -39,6 +39,7 @@ class Browser:
 
 class Form:
     Handle: IntPtr
+    Bounds: Rectangle
     RestoreBounds: Rectangle
     WindowState: object
     browser: Browser

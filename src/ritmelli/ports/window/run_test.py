@@ -100,7 +100,7 @@ class Placement(ctypes.Structure):
 
 
 class Window:
-    def __init__(self, done: list[object]) -> None:
+    def __init__(self, done: list[object], scale: float = 1.0) -> None:
         self.events = SimpleNamespace(
             **{name: Fired(self, True) for name in NAMES.split()}
         )
@@ -111,12 +111,28 @@ class Window:
         )
         self.native = SimpleNamespace(
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
+            Bounds=SimpleNamespace(X=-8, Y=-8, Width=1920, Height=1032),
             browser=SimpleNamespace(webview=webview2),
         )
-        self.done = done
-        self.width, self.height, self.x, self.y = 1920, 1032, -8, -8
+        self.done, self.scale = done, scale
         self.minimized = False
         self.zoomed, self.placement_flags = False, 0
+
+    @property
+    def width(self) -> int:
+        return int(self.native.Bounds.Width / self.scale)
+
+    @property
+    def height(self) -> int:
+        return int(self.native.Bounds.Height / self.scale)
+
+    @property
+    def x(self) -> int:
+        return int(self.native.Bounds.X / self.scale)
+
+    @property
+    def y(self) -> int:
+        return int(self.native.Bounds.Y / self.scale)
 
     def webview2_started(self) -> None:
         self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
@@ -188,7 +204,7 @@ class User32:
         return self.window.placement(hwnd, placement)
 
     def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
-        return DPI
+        return self.dpi if hwnd.value == HWND else 0
 
     def SetProcessDPIAware(self) -> int:
         self.dpi_aware = True
@@ -216,11 +232,17 @@ def lived(
     dpi: int = SYSTEM_DPI,
 ) -> list[object]:
     done: list[object] = []
-    window = Window(done)
+    window = Window(done, dpi / SYSTEM_DPI)
 
-    def create_window(title: str, url: str, **options: object) -> Window:
+    def create_window(title: str, url: str, **options: Any) -> Window:
         done.append((title, url, options))
         window.zoomed = window.native.WindowState = bool(options["maximized"])
+        window.native.Bounds = SimpleNamespace(
+            X=int((options["x"] or 0) * window.scale),
+            Y=int((options["y"] or 0) * window.scale),
+            Width=int(options["width"] * window.scale),
+            Height=int(options["height"] * window.scale),
+        )
         return window
 
     def start(**options: object) -> None:
@@ -276,7 +298,7 @@ def test_with_no_webview2_the_browser_opens_and_show_waits_for_close_window(
     assert registry.opened == [rf"{p}\{c}" for p in places for c in CHANNELS]
 
 
-def test_with_nothing_saved_a_window_of_1320_by_790_visible_opens_centered(
+def test_with_nothing_saved_the_window_opens_centered_and_lives_until_close_window(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     events: list[Event] = []
@@ -335,7 +357,7 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
         window.zoomed = False
         window.events.restored.set()
         window.events.restored.set()
-        window.width, window.height, window.x, window.y = 900, 600, 10, 20
+        window.native.Bounds = SimpleNamespace(X=10, Y=20, Width=900, Height=600)
         run.close_window(CloseWindow(), events.append)
 
     assert lived(monkeypatch, tmp_path, life)[:3] == [
@@ -395,11 +417,11 @@ def test_a_window_closed_minimized_saves_the_place_it_had_before_it(
         window.minimized = True
         run.close_window(CloseWindow(), events.append)
 
-    lived(monkeypatch, tmp_path, life)
+    lived(monkeypatch, tmp_path, life, dpi=DPI)
     assert json.loads(file.read_bytes()) == {
-        "largura": 900,
-        "altura": 640,
-        "x": 200,
-        "y": 100,
+        "largura": 901,
+        "altura": 641,
+        "x": 201,
+        "y": 101,
         "maximizada": False,
     }

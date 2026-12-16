@@ -94,6 +94,11 @@ def _placed(folder: Path, /) -> dict[str, int | bool]:
             return place
 
 
+def _logical(physical: float, scale: float, /) -> int:
+    base = int(physical // scale)
+    return min((base, base + 1), key=lambda value: abs(int(value * scale) - physical))
+
+
 def _first_place() -> dict[str, int | bool]:
     """The first-open window, in logical pixels: VISIBLE centered in the primary work
     area when it fits, with Windows' invisible BORDER on the sides and bottom so
@@ -104,34 +109,33 @@ def _first_place() -> dict[str, int | bool]:
     work = wintypes.RECT()
     user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
     scale = user32.GetDpiForSystem() / USER_DEFAULT_SCREEN_DPI
-    left = round(work.left / scale)
-    top = round(work.top / scale)
     area_width = round((work.right - work.left) / scale)
     area_height = round((work.bottom - work.top) / scale)
     fits = area_width >= VISIBLE[0] and area_height >= VISIBLE[1]
-    width = max(SMALLEST[0], min(VISIBLE[0], area_width) + 2 * BORDER)
-    height = max(SMALLEST[1], min(VISIBLE[1], area_height) + BORDER)
+    width = min(SIZE[0], max(SMALLEST[0], area_width + 2 * BORDER))
+    height = min(SIZE[1], max(SMALLEST[1], area_height + BORDER))
     place: dict[str, int | bool] = {
         "width": width,
         "height": height,
         "maximized": not fits,
     }
     if fits:
-        place["x"] = left + (area_width - VISIBLE[0]) // 2 - BORDER
-        place["y"] = top + (area_height - VISIBLE[1]) // 2
+        place["x"] = _logical((work.left + work.right - int(width * scale)) / 2, scale)
+        place["y"] = _logical(
+            (work.top + work.bottom - int(VISIBLE[1] * scale)) / 2, scale
+        )
     return place
 
 
 def _normal_place(window: webview.Window, /) -> dict[str, int | bool]:
     user32 = ctypes.WinDLL("user32")
     handle = ctypes.c_void_p(window.native.Handle.ToInt64())
-    if user32.IsIconic(handle):
-        before = window.native.RestoreBounds
-        scale = user32.GetDpiForWindow(handle) / USER_DEFAULT_SCREEN_DPI
-        physical = (before.Width, before.Height, before.X, before.Y)
-        width, height, x, y = (int(value / scale) for value in physical)
-    else:
-        width, height, x, y = window.width, window.height, window.x, window.y
+    box = (
+        window.native.RestoreBounds if user32.IsIconic(handle) else window.native.Bounds
+    )
+    scale = user32.GetDpiForWindow(handle) / USER_DEFAULT_SCREEN_DPI
+    physical = (box.Width, box.Height, box.X, box.Y)
+    width, height, x, y = (_logical(value, scale) for value in physical)
     return {"width": width, "height": height, "x": x, "y": y, "maximized": False}
 
 
