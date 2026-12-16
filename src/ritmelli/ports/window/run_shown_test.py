@@ -64,3 +64,39 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
         WindowResized(True),
         WindowResized(False),
     ]
+
+
+@pytest.mark.parametrize(
+    ("dpi", "right", "bottom", "border"),
+    [
+        (120, 1920, 1020, 9),
+        (168, 2736, 1740, 12),
+        (192, 2640, 1580, 14),
+        (216, 4096, 2052, 16),
+    ],
+)
+def test_the_visible_window_stays_centered_on_reopen(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    dpi: int,
+    right: int,
+    bottom: int,
+    border: int,
+) -> None:
+    scale = dpi / 96
+    opened: list[tuple[int, int, int, int]] = []
+
+    def life(window: Window) -> None:
+        box = window.before_show(maximized=False)
+        opened.append((box.X, box.Y, box.Width, box.Height))
+        window.events.shown.set()
+        run.close_window(CloseWindow(), lambda _event: None)
+
+    for _ in range(4):
+        lived(monkeypatch, tmp_path, life, work=(0, 0, right, bottom), dpi=dpi)
+    left, y, outer, high = opened[0]
+    x, width, height = left + border, outer - 2 * border, high - border
+    assert abs(x + width / 2 - right / 2) <= 1
+    assert abs(y + height / 2 - bottom / 2) <= 1
+    assert (width, height) == (round(1320 * scale), round(790 * scale))
+    assert opened[1:] == [opened[0]] * 3

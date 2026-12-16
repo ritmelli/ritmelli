@@ -36,7 +36,9 @@ CHANNELS = (
 )
 NAMES = "before_show shown maximized restored closing closed"
 DISPLAY_WIDTH = 1920
+WORK = (0, 0, 1440, 852)
 DPI = 144
+SYSTEM_DPI = 96
 
 
 def opened_at(
@@ -108,13 +110,25 @@ class Window:
             CoreWebView2InitializationCompleted=Fired(self, True),
         )
         self.native = SimpleNamespace(
+            SetBounds=self.set_bounds,
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
             browser=SimpleNamespace(webview=webview2),
         )
         self.done = done
-        self.width, self.height, self.x, self.y = 1920, 1032, -8, -8
         self.minimized = False
         self.zoomed, self.placement_flags = False, 0
+
+    def set_bounds(self, x: int, y: int, width: int, height: int) -> None:
+        self.native.Bounds = SimpleNamespace(X=x, Y=y, Width=width, Height=height)
+
+    def read_back(self, scale: float) -> tuple[int, ...]:
+        box = self.native.Bounds
+        return tuple(int(v / scale) for v in (box.X, box.Y, box.Width, box.Height))
+
+    def before_show(self, *, maximized: bool) -> SimpleNamespace:
+        self.events.before_show.set()
+        assert self.native.WindowState is maximized
+        return self.native.Bounds
 
     def webview2_started(self) -> None:
         self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
@@ -152,7 +166,29 @@ class Window:
 
 
 def since_start(done: list[object]) -> list[object]:
-    return [each for each in done[2:] if each != "user32"]
+    return [each for each in done[3:] if each != "user32"]
+
+
+class Screen:
+    def __init__(self, dpi: int, work: tuple[int, int, int, int]) -> None:
+        self.dpi, self.work = dpi, work
+        self.aware = False
+
+    def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
+        return self.dpi if hwnd.value == HWND else 0
+
+    def SetProcessDPIAware(self) -> None:
+        self.aware = True
+
+    def GetDpiForSystem(self) -> int:
+        return self.dpi if self.aware else SYSTEM_DPI
+
+    def SystemParametersInfoW(
+        self, action: int, param: int, out: Any, flags: int
+    ) -> None:
+        if (action, param, flags) == (0x30, 0, 0):
+            area = ctypes.cast(out, ctypes.POINTER(wintypes.RECT)).contents
+            area.left, area.top, area.right, area.bottom = self.work
 
 
 def lived(
@@ -160,13 +196,25 @@ def lived(
     folder: Path,
     life: Callable[[Window], None],
     posting: Callable[[], None] = lambda: None,
+    *,
+    work: tuple[int, int, int, int] = WORK,
+    dpi: int = SYSTEM_DPI,
 ) -> list[object]:
     done: list[object] = []
     window = Window(done)
+    scale = dpi / SYSTEM_DPI
 
-    def create_window(title: str, url: str, **options: object) -> Window:
+    def create_window(title: str, url: str, **options: Any) -> Window:
         done.append((title, url, options))
-        window.zoomed = window.native.WindowState = bool(options["maximized"])
+        if options["maximized"]:
+            window.zoomed = True
+        window.native.WindowState = window.zoomed
+        window.set_bounds(
+            int((options["x"] or 0) * scale),
+            int((options["y"] or 0) * scale),
+            int(options["width"] * scale),
+            int(options["height"] * scale),
+        )
         return window
 
     def start(**options: object) -> None:
@@ -176,8 +224,9 @@ def lived(
     def no_browser(url: str) -> bool:
         raise AssertionError(f"the browser opened {url}")
 
-    class User32:
+    class User32(Screen):
         def __init__(self, name: str) -> None:
+            super().__init__(dpi, work)
             done.append(name)
 
         def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
@@ -192,9 +241,6 @@ def lived(
 
         IsZoomed = staticmethod(window.is_zoomed)
         GetWindowPlacement = staticmethod(window.placement)
-
-        def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
-            return DPI
 
     canary = rf"HKCU\{CLIENTS}\{CHANNELS[3]}"
     monkeypatch.setitem(sys.modules, "winreg", Registry({canary: "120.0.2210.91"}))
@@ -239,23 +285,28 @@ def test_with_no_webview2_the_browser_opens_and_show_waits_for_close_window(
     assert registry.opened == [rf"{p}\{c}" for p in places for c in CHANNELS]
 
 
-def test_with_nothing_saved_a_maximized_window_of_1280_by_820_lives_until_close_window(
+def test_with_nothing_saved_the_window_opens_centered_and_lives_until_close_window(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     events: list[Event] = []
 
     def life(window: Window) -> None:
+        box = window.before_show(maximized=False)
+        assert (box.X + 7, box.Y, box.Width - 14, box.Height - 7) == (60, 31, 1320, 790)
         window.events.shown.set()
         run.close_window(CloseWindow(), events.append)
 
     assert lived(monkeypatch, tmp_path, life) == [
-        ("Ritmelli", URL, opened_at(1280, 820, None, None, maximized=True)),
+        "user32",
+        ("Ritmelli", URL, opened_at(1334, 797, 53, 31, maximized=False)),
         {
             "gui": "edgechromium",
             "private_mode": False,
             "storage_path": str(tmp_path / "janela"),
         },
+        ("title bar off", HWND),
         "destroy",
+        "user32",
     ]
 
 
@@ -272,7 +323,7 @@ def test_only_a_shown_window_comes_to_the_front_by_its_handle(
         window.events.closed.set()
         run.raise_window(asked[2], events.append)
 
-    assert lived(monkeypatch, tmp_path, life)[2:] == ["restore", "show", "user32", HWND]
+    assert lived(monkeypatch, tmp_path, life)[3:] == ["restore", "show", "user32", HWND]
     assert events == [
         WindowMissing(asked[0], "no window"),
         WindowRaised(asked[1]),
@@ -285,24 +336,26 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 ) -> None:
     file = tmp_path / "janela.json"
     file.write_bytes(
-        b'{"largura": 1000, "altura": 700, "x": 40, "y": 50, "maximizada": false}'
+        b'{"largura": 1000, "altura": 700, "x": 43, "y": 51, "maximizada": false}'
     )
     events: list[Event] = []
 
     def life(window: Window) -> None:
+        window.before_show(maximized=False)
+        assert window.read_back(1.25) == (43, 51, 1000, 700)
         window.events.shown.set()
         window.zoomed = True
         window.events.maximized.set()
         window.zoomed = False
         window.events.restored.set()
         window.events.restored.set()
-        window.width, window.height, window.x, window.y = 900, 600, 10, 20
+        window.set_bounds(12, 25, 1125, 750)
         run.close_window(CloseWindow(), events.append)
 
-    assert lived(monkeypatch, tmp_path, life)[:3] == [
+    assert lived(monkeypatch, tmp_path, life, dpi=120)[:3] == [
         "user32",
-        (540, 70, 0),
-        ("Ritmelli", URL, opened_at(1000, 700, 40, 50, maximized=False)),
+        (679, 89, 0),
+        ("Ritmelli", URL, opened_at(1000, 700, 43, 51, maximized=False)),
     ]
     assert json.loads(file.read_bytes()) == {
         "largura": 900,
@@ -356,11 +409,11 @@ def test_a_window_closed_minimized_saves_the_place_it_had_before_it(
         window.minimized = True
         run.close_window(CloseWindow(), events.append)
 
-    lived(monkeypatch, tmp_path, life)
+    lived(monkeypatch, tmp_path, life, dpi=DPI)
     assert json.loads(file.read_bytes()) == {
-        "largura": 900,
-        "altura": 640,
-        "x": 200,
-        "y": 100,
+        "largura": 901,
+        "altura": 641,
+        "x": 201,
+        "y": 101,
         "maximizada": False,
     }
