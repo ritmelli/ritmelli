@@ -30,9 +30,7 @@
    scrolls. The panel keeps what it holds inside its edges, and scrolls a control that takes the focus as far clear of
    them, so the focus ring stays inside the corners. The glass is positioned for the layer of its refraction, and the
    panel isolates what it holds, so all of it paints over the glass. While it scrolls, the panel draws the thin bar of
-   the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. What
-   lies on the glass, or on the glass of the compact tabs or of Mix & voice, and a key of the capsule of the top, a
-   glass fixed to the window too, take the white focus ring of the glass, a dialog aside. */
+   the prototype, whose track keeps clear of the round corners, which do not clip the bar of the box they round. */
 .desk > :is(.panel-glass, .side-panel) { grid-area: side-panel; margin-bottom: 22px; border-radius: 28px; }
 .desk > .panel-glass { position: relative; }
 .desk > .side-panel {
@@ -42,7 +40,6 @@
 .desk > .side-panel::-webkit-scrollbar { width: 4px; }
 .desk > .side-panel::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 14%); border-radius: 99px; }
 .desk > .side-panel::-webkit-scrollbar-track { margin-block: 28px; }
-.desk :is(.side-panel, .tabs, .mix-place, .top-right > .capsule) :focus-visible:not(dialog *) { outline: 2px solid var(--text); }
 /* The dock lies over the column and over the strip of the compact tabs, as the approved prototype lays its dock over
    its tabs, so a strip that a live transition brings down to the dock never covers its keys. */
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 4; margin-bottom: var(--dock-gap); }
