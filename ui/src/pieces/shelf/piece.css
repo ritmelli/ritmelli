@@ -66,6 +66,39 @@
    which such a focus that fell comes back to it or while the window is away with it. */
 @media (min-width: 1000px) {
   .desk:has(#hero[data-live]) #shelf > .head:not(:has(:focus-visible, .order[data-held])) { display: none; }
+  /* Pin the title and order above the records. The backing also catches clicks in the gap above the row, where
+     a cover can scroll out of sight. */
+  .desk #shelf { --pin: 4px; }
+  .desk #shelf > .head { position: sticky; top: var(--pin); z-index: 1; }
+  .desk .column[data-scrolled] #shelf > .head:has(h2:not([hidden]))::before {
+    content: ""; position: absolute; inset: calc(-1 * var(--room) - var(--pin)) 0 -3px; z-index: -1;
+    background: var(--shelf-backing, var(--glass-opaque));
+  }
+  /* The approved prototype fades the grid under the row. Keep the edge of the fade still in the column as the
+     grid scrolls, below both lines if the order wraps. Leave room for the focus ring beyond that edge. */
+  .desk #shelf .records {
+    --clearance: calc(var(--head-height) + 43px);
+    --shelf-edge: calc(var(--room) + var(--pin) + var(--clearance));
+  }
+  .desk #shelf .records button { scroll-margin-top: var(--clearance, 0px); }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
+      .desk #shelf { --shelf-backing: transparent; }
+      .desk #shelf .records {
+        animation: shelf-edge linear;
+        animation-timeline: view(block var(--shelf-edge, 0px) 0px);
+        animation-range: exit-crossing;
+      }
+    }
+  }
+}
+@keyframes shelf-edge {
+  from, to {
+    mask-image: linear-gradient(transparent calc(50% - 40px), #0002 calc(50% - 30px), #000d calc(50% - 10px), black 50%);
+    mask-size: 100% 200%; mask-clip: no-clip; mask-repeat: repeat-x;
+  }
+  from { mask-position: 0 100%; }
+  to { mask-position: 0 0%; }
 }
 /* The records in a grid that scrolls with what holds the shelf, as the approved prototype of the glass desk shows them:
    as many columns of at least 145 px as the width holds, three below 1000 px, the title and the artist under each
