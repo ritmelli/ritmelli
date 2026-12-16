@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from queue import SimpleQueue
 from typing import Any, override
 
 import numpy as np
@@ -20,6 +21,7 @@ from ritmelli.audio.loudness.meter_test import tone
 from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Realtime, drawer, reading
+from ritmelli.audio.transition.levels import second
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import hard
 from ritmelli.audio.transition.tuning import LEVELS_MAX
@@ -158,6 +160,11 @@ def manual_playback(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
     return advance
 
 
+def tracks(a: Tape, b: Tape, c: Tape | OSError) -> OpenDecoder:
+    files = {"a.webm": opener(a), "b.webm": opener(b), "c.webm": opener(c)}
+    return lambda stream, seconds: files[stream](stream, seconds)
+
+
 @contextmanager
 def rigged(
     text: str,
@@ -165,9 +172,10 @@ def rigged(
     opened: OpenDecoder,
     *commands: messages.AudioCommand,
     advance: Callable[[int], None] | None = None,
+    engine: type[Sound] = Sound,
 ) -> Generator[tuple[Sound, Clocked]]:
     ring = reading(text, messages.BLOCK)[0]
-    sound = Sound(ring, no_dll, opened, drawer(), 12000, Realtime(), told, None, None)
+    sound = engine(ring, no_dll, opened, drawer(), 12000, Realtime(), told, None, None)
     device, before = Clocked(sound), {*threading.enumerate()}
     sound.use(device, 0)
     sound.start()
@@ -234,6 +242,15 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
     text: str, monkeypatch: pytest.MonkeyPatch, auto_off: bool
 ) -> None:
     enough = int(NEXT_AHEAD if auto_off else NEXT_MIN)
+    decisions = SimpleQueue[tuple[int, float, bool]]()
+
+    class Observed(Sound):
+        @override
+        def _enough(self, out: Kept, into: Kept) -> bool:
+            ready = super()._enough(out, into)
+            left = second(out, len(out.blocks)) - self._mixer.seconds
+            decisions.put((len(into.blocks), round(left, 2), ready))
+            return ready
 
     def buffered(*args: Any) -> Reading:
         decoded = Reading(*args)
@@ -245,18 +262,19 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
     advance = manual_playback(monkeypatch)
     told, commands = Told(), [messages.AutoGain(False)] * auto_off
     polls, a = Polls(monkeypatch, told), Gate(music(0.25), 2)
-    b, gone = Gate(music(0.25, 0.25), 1), OSError("the file of c is gone")
-    with rigged(text, told, opener(a, b, gone), *commands, advance=advance) as (
-        sound,
-        _,
-    ):
+    b, gone = Gate(music(0.25, 0.25), 0), OSError("the file of c is gone")
+    with rigged(
+        text, told, tracks(a, b, gone), *commands, advance=advance, engine=Observed
+    ) as (sound, _):
         sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told)
-        assert a.allow(2) and b.allow(1)
+        assert a.allow(2)
         if not auto_off:
             sound.send(messages.Continue(6, 0))
             advance(1)
             assert told.wait(messages.Started)
-        assert polls.quiet() and b.allow(2)
+        assert b.allow(1)
+        assert decisions.get() == (enough - 1, 20.0 if auto_off else 19.99, False)
+        assert b.allow(2)
         [planned] = told.plans()
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()

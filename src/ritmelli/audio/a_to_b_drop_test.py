@@ -12,6 +12,7 @@ from ritmelli.audio.a_to_b_test import (
     next_track,
     rigged,
     started,
+    tracks,
 )
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.splice import Splice
@@ -155,7 +156,7 @@ def test_a_prepare_asked_with_the_transition_armed_waits_for_the_splice_and_plan
     told, a = Told(), Tape(music(*[0.25] * 60), None)
     b, c = Tape(music(*[0.25] * 1300), None), Tape(music(*[0.25] * 100), None)
     polls = Polls(monkeypatch, told)
-    with rigged(text, told, opener(a, b, c), advance=advance) as (sound, _):
+    with rigged(text, told, tracks(a, b, c), advance=advance) as (sound, _):
         assert polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
         [planned] = told.plans()
