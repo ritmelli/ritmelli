@@ -131,9 +131,10 @@
   #player .buttons .toggle { width: 48px; height: 48px; padding: 0; }
   #player .continue { min-height: 44px; }
 }
-/* On a short phone, fit the crossing in the room above the transport even when the quick sounds are present. */
+/* With quick sounds on a short phone, the crossing has room for one line of status. Let the pill use the side
+   margins so the longer Portuguese text fits without moving the transport. */
 @container player (height < 550px) {
-  #player .status { padding-block: 2px; margin-bottom: 2px; }
+  #player .status { align-self: center; margin: 0 -16px 2px; padding: 2px 6px; }
   #player .names { margin-top: 2px; }
   #player .crossing { padding-bottom: 2px; }
 }
