@@ -119,7 +119,7 @@
    and the error under the heading keeps to one line, as under the title, with its whole text in its tooltip, until it
    takes a new text: the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures
    it again. */
-#hero .hero-live { padding: 0 2px 10px; }
+#hero .hero-live { padding: 0 2px; }
 #hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
 #hero .live-covers > div {
   display: flex; flex-direction: column; align-items: center; max-width: calc(50% - 56px); text-align: center;
@@ -151,7 +151,7 @@
   #hero .incoming { scale: none; }
 }
 
-#hero .hero-idle { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0 30px; }
+#hero .hero-idle { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0 12px; }
 #hero .idle-title { font-size: 32px; font-weight: 600; letter-spacing: -.035em; line-height: 1.14; }
 #hero .idle-sub { margin-top: 4px; font-size: 16px; color: rgb(232 240 255 / 78%); }
 #hero .idle-text .error { margin: 6px 0 0; }
@@ -205,7 +205,7 @@
   #hero .bpm-chip { padding: 2px 10px; font-size: 12px; }
   #hero .waves { --tall: 28px; --below: 6px; }
   #hero .progress-row { font-size: 12.5px; }
-  #hero .hero-idle { gap: 16px; padding: 12px 0 21px; }
+  #hero .hero-idle { gap: 16px; padding: 12px 0 10px; }
   #hero .idle-title { font-size: 29px; }
   #hero .idle-sub { font-size: 15px; }
   #hero .continue { min-width: 218px; }
