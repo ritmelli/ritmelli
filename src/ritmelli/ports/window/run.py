@@ -30,16 +30,24 @@ WEBVIEW2 = (
     "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",
 )
 WEBVIEW2_DATA = "janela"
-SIZE = (1280, 820)
+PHYSICAL = "physical"
+BORDER = 7
+VISIBLE = (1320, 790)
+SIZE = (VISIBLE[0] + 2 * BORDER, VISIBLE[1] + BORDER)
 SMALLEST = (720, 540)
 BACKGROUND = "#0a0f1a"
 TITLE_BAR_MIDDLE = 20
 MONITOR_DEFAULTTONULL = 0
+SPI_GETWORKAREA = 0x30
 USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
 
 windows: list[webview.Window] = []
 close_asked = Event()
+
+
+type Bounds = tuple[int, int, int, int]
+type Position = tuple[dict[str, int | bool], Bounds | None]
 
 
 class Placement(ctypes.Structure):
@@ -76,37 +84,70 @@ def _webview2() -> bool:
     return any(pv.strip("0.") for pv in versions)
 
 
-def _on_a_display(x: int, y: int, width: int, /) -> bool:
-    middle = wintypes.POINT(x + width // 2, y + TITLE_BAR_MIDDLE)
+def _logical(bounds: Bounds, scale: float, /) -> dict[str, int | bool]:
+    x, y, width, height = (round(value / scale) for value in bounds)
+    return {"width": width, "height": height, "x": x, "y": y}
+
+
+def _placed(folder: Path, /) -> Position:
+    """Reapply physical bounds only if they still describe the logical placement."""
     user32 = ctypes.WinDLL("user32")
-    return bool(user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL))
-
-
-def _placed(folder: Path, /) -> dict[str, int | bool]:
+    user32.SetProcessDPIAware()
+    scale = user32.GetDpiForSystem() / USER_DEFAULT_SCREEN_DPI
     place = opened(folder)
-    match place:
-        case {"width": width, "x": x, "y": y} if not _on_a_display(x, y, width):
-            return {key: value for key, value in place.items() if key not in ("x", "y")}
+    if not place:
+        work = wintypes.RECT()
+        user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
+        across, down = work.right - work.left, work.bottom - work.top
+        wide, tall = (round(value * scale) for value in VISIBLE)
+        border = round(BORDER * scale)
+        width = max(round(SMALLEST[0] * scale), min(across, wide) + 2 * border)
+        height = max(round(SMALLEST[1] * scale), min(down, tall) + border)
+        x = work.left + (across - width) // 2
+        y = work.top + max(0, (down - height + border) // 2)
+        centered = x, y, width, height
+        first = _logical(centered, scale)
+        first["maximized"] = across < wide or down < tall
+        return first, centered
+    match opened(folder / PHYSICAL):
+        case {"x": x, "y": y, "width": width, "height": height}:
+            box = x, y, width, height
+            bounds = box if place | _logical(box, scale) == place else None
         case _:
-            return place
+            bounds = None
+    match place:
+        case {"width": w, "x": x, "y": y}:
+            if bounds:
+                left, top, width, _ = bounds
+            else:
+                left, top, width = int(x * scale), int(y * scale), int(w * scale)
+            cx, cy = left + width // 2, top + TITLE_BAR_MIDDLE * scale
+            middle = wintypes.POINT(cx, round(cy))
+            if not user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL):
+                del place["x"], place["y"]
+                return place, None
+            return place, bounds
+        case _:
+            return place, None
 
 
-def _normal_place(window: webview.Window, /) -> dict[str, int | bool]:
+def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:
+    place, automatic = initial
+    maximized = _maximized(window)
     user32 = ctypes.WinDLL("user32")
-    handle = ctypes.c_void_p(window.native.Handle.ToInt64())
-    if user32.IsIconic(handle):
-        before = window.native.RestoreBounds
-        scale = user32.GetDpiForWindow(handle) / USER_DEFAULT_SCREEN_DPI
-        physical = (before.Width, before.Height, before.X, before.Y)
-        width, height, x, y = (int(value / scale) for value in physical)
-    else:
-        width, height, x, y = window.width, window.height, window.x, window.y
-    return {"width": width, "height": height, "x": x, "y": y, "maximized": False}
+    form = window.native
+    handle = ctypes.c_void_p(form.Handle.ToInt64())
+    box = form.RestoreBounds if maximized or user32.IsIconic(handle) else form.Bounds
+    bounds = box.X, box.Y, box.Width, box.Height
+    keep_default = maximized and bounds == automatic
+    scale = user32.GetDpiForWindow(handle) / USER_DEFAULT_SCREEN_DPI
+    data = place if keep_default else _logical(bounds, scale)
+    saved(folder, data | {"maximized": maximized})
+    saved(folder / PHYSICAL, {} if keep_default else _logical(bounds, 1))
 
 
 def _maximized(window: webview.Window, /) -> bool:
-    """Whether the window is maximized or, minimized, whether it comes back
-    maximized."""
+    """Whether the window is maximized or will return maximized from the taskbar."""
     user32 = ctypes.WinDLL("user32")
     handle = ctypes.c_void_p(window.native.Handle.ToInt64())
     if not user32.IsIconic(handle):
@@ -114,6 +155,12 @@ def _maximized(window: webview.Window, /) -> bool:
     placement = Placement(ctypes.sizeof(Placement))
     user32.GetWindowPlacement(handle, ctypes.pointer(placement))
     return bool(placement.flags & WPF_RESTORETOMAXIMIZED)
+
+
+def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) -> None:
+    if bounds is not None:
+        window.native.SetBounds(*bounds)
+    window.native.WindowState = asked
 
 
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
@@ -125,15 +172,16 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     A control with no start event keeps the title bar and tells nothing.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
-    come out of order: each reads Windows under one lock, keeps what it read for the
-    place saved on closing, and tells WindowResized only once WindowShown went out
-    and only when it differs from what post told last.
+    come out of order. Each reads Windows under one lock and tells WindowResized
+    only after WindowShown and only when the state differs from the last report.
+    Closing can run before either thread reports the change, so it reads Windows
+    directly and saves the bounds the window will have when restored.
     """
     if not _webview2():
         webbrowser.open(url)
         close_asked.wait()
         return
-    place = {"maximized": True} | _placed(folder)
+    place, bounds = _placed(folder)
     window = webview.create_window(
         title,
         url,
@@ -142,7 +190,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         x=place.get("x"),
         y=place.get("y"),
         min_size=SMALLEST,
-        maximized=bool(place["maximized"]),
+        maximized=bool(place.get("maximized")),
         background_color=BACKGROUND,
         text_select=True,
         zoomable=True,
@@ -155,7 +203,6 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         nonlocal told
         with telling:
             maximized = _maximized(window)
-            place.update(maximized=maximized)
             if chromeless is not None:
                 post(WindowShown(chromeless, maximized))
                 told = maximized
@@ -176,19 +223,32 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         window.native.browser.webview.CoreWebView2InitializationCompleted += started
         asked = window.native.WindowState
         undos.append(take_off_title_bar(window.native.Handle.ToInt64()))
-        window.native.WindowState = asked
+        _restore(window, bounds, asked)
 
     window.events.before_show += before_show
     window.events.shown += lambda: windows.append(window)
     window.events.maximized += tell
     window.events.restored += tell
-    window.events.closing += lambda: saved(
-        folder, place if place["maximized"] else _normal_place(window)
-    )
+    _remember(folder, window, place)
     window.events.closed += windows.clear
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )
+
+
+def _remember(
+    folder: Path, window: webview.Window, place: dict[str, int | bool]
+) -> None:
+    automatic: Bounds | None = None
+
+    def capture() -> None:
+        nonlocal automatic
+        box = window.native.RestoreBounds
+        automatic = box.X, box.Y, box.Width, box.Height
+
+    if "x" not in place:
+        window.events.before_show += capture
+    window.events.closing += lambda: _save(folder, window, (place, automatic))
 
 
 @runs(RaiseWindow, rail="general")
