@@ -1,7 +1,7 @@
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from typing import override
+from typing import Any, override
 
 import numpy as np
 import pytest
@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio import messages
 from ritmelli.audio.beat.downbeat import Downbeat
+from ritmelli.audio.beat.grid import BeatGrid
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Memory
 from ritmelli.audio.effects import Plan
@@ -17,7 +18,7 @@ from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.loudness.meter_test import tone
 from ritmelli.audio.ring_test import text as text
-from ritmelli.audio.sound import Sound
+from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Realtime, drawer, reading
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import hard
@@ -40,6 +41,14 @@ class Told(list[object]):
             self.changed.wait_for(lambda: len(self.of(kind)) >= count, 1)
             return self.of(kind)
 
+    def plans(self, count: int = 1) -> list[Planned]:
+        with self.changed:
+            self.changed.wait_for(
+                lambda: self.of(Plan) or len(self.of(Planned)) >= count
+            )
+            assert not self.of(Plan)
+            return self.of(Planned)
+
     def of[T](self, kind: type[T]) -> list[T]:
         return [said for said in self if isinstance(said, kind)]
 
@@ -60,7 +69,8 @@ class Gate(Tape):
         with self.moved:
             self.moved.wait_for(lambda: self.given < self.until or self.closed.is_set())
             self.given += 1
-            self.moved.notify_all()
+            if self.given == self.until:
+                self.moved.notify_all()
         return super().read(frames)
 
     @override
@@ -112,9 +122,38 @@ class Clocked(Memory):
         self.aired.append((meter.aired, meter.out_seconds))
 
 
+def manual_playback(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
+    mixers: list[Metered] = []
+
+    def metered(*args: Any) -> Metered:
+        mixers.append(Metered(*args))
+        return mixers[0]
+
+    def advance(blocks: int) -> None:
+        for _ in range(blocks):
+            mixers[0].render()
+
+    def no_loop(*_: object) -> None:
+        pass
+
+    def flat(*_: object) -> BeatGrid:
+        return BeatGrid(100, 0.6, 0.0, False, "weak_beat")
+
+    monkeypatch.setattr("ritmelli.audio.sound.Metered", metered)
+    monkeypatch.setattr("ritmelli.audio.sound.loop", no_loop)
+    monkeypatch.setattr("ritmelli.audio.sound.PUMP_HZ", 100)
+    monkeypatch.setattr("ritmelli.audio.sound.SPLICE_BLOCKS", 25)
+    monkeypatch.setattr("ritmelli.audio.transition.beat_plan.measure", flat)
+    return advance
+
+
 @contextmanager
 def rigged(
-    text: str, told: Told, opened: OpenDecoder, *commands: messages.AudioCommand
+    text: str,
+    told: Told,
+    opened: OpenDecoder,
+    *commands: messages.AudioCommand,
+    advance: Callable[[int], None] | None = None,
 ) -> Generator[tuple[Sound, Clocked]]:
     ring = reading(text, messages.BLOCK)[0]
     sound = Sound(ring, no_dll, opened, drawer(), 12000, Realtime(), told, None, None)
@@ -129,6 +168,8 @@ def rigged(
         for command in (messages.MonitorMusic(True, 1.0), load, *commands):
             sound.send(command)
         sound.send(messages.Hold(2, 0))
+        if advance is not None:
+            advance(1)
         assert told.wait(messages.Held)
         yield sound, device
     finally:
@@ -177,22 +218,31 @@ def test_the_handover_comes_at_its_block_and_the_meter_runs_on_into_b(
     assert told.of(messages.Released) == [messages.Released("a.webm")]
 
 
+FLAT = music(*[0.25] * 7500)
+
+
 @pytest.mark.parametrize("auto_off", [True, False])
 def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
     text: str, monkeypatch: pytest.MonkeyPatch, auto_off: bool
 ) -> None:
+    advance = manual_playback(monkeypatch)
     told, commands = Told(), [messages.AutoGain(False)] * auto_off
     polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * 2000), 2001)
-    b, gone = Gate(music(*[0.25] * 7500), 0), OSError("the file of c is gone")
-    with rigged(text, told, opener(a, b, gone), *commands) as (sound, _):
+    b, gone = Gate(FLAT, 0), OSError("the file of c is gone")
+    with rigged(text, told, opener(a, b, gone), *commands, advance=advance) as (
+        sound,
+        _,
+    ):
         sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told)
         assert a.allow(2001) and b.allow(999)
         if auto_off:
             assert b.allow(1000) and polls.quiet() and b.allow(7500)
         else:
             sound.send(messages.Continue(6, 0))
-            assert told.wait(messages.Started) and polls.quiet() and b.allow(1000)
-        [planned] = told.wait(Planned)
+            advance(1)
+            assert told.wait(messages.Started)
+            assert polls.quiet() and b.allow(1000)
+        [planned] = told.plans()
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()
     in_db, reason = (0.0, "unsteady_end") if auto_off else (6.0, "short_start")
