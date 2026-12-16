@@ -8,5 +8,5 @@
     {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-16T08:13:09+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-16T08:13:09+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "55ae9e8f86e4baf44ac29151c3692d7841570bd0fa70f186f2c439985cf1d07b"
+  "fingerprint": "ccbef8cdfc20cac89ef7ac2cb19ffebae4a7d875c5dda34cae2212f2870bea18"
 }

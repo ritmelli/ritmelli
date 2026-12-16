@@ -9,3 +9,9 @@ file = "src/ritmelli/ports/window/run.py"
 function = "<module>"
 change = "from collections.abc import Callable -> pass"
 why = "Only pyright reads it, in the type of undos in show, and Python does not evaluate the annotation of a local name at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/window/corners.py"
+function = "<module>"
+change = "196353 -> 196354"
+why = "Both the host and the cutout brush use KEY. Either color makes the same cutouts transparent and leaves the graphite background opaque."

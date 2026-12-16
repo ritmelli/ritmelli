@@ -78,20 +78,10 @@ class Corners:
             self.shape = None
             self.user.InvalidateRect(self.owner, None, True)
 
-    def _grip(self, width: int, radius: int) -> HWND:
-        flags = NOACTIVATE_TOOL | LAYERED
-        size = 0, 0, width, radius
-        window = self.user.CreateWindowExW(
-            flags, "STATIC", None, POPUP, *size, self.owner, None, None, None
-        )
-        return HWND(_check(window))
-
     def _paint(self) -> None:
         """Reset the old holes before painting outside the new region."""
         u, g = self.user, self.gdi
         dc = HANDLE(_check(u.GetDCEx(self.owner, None, 3)))
-        area = HANDLE(g.CreateRectRgn(0, 0, 0, 0))
-        brush = HANDLE(g.CreateSolidBrush(KEY))
         graphite = HANDLE(g.CreateSolidBrush(GRAPHITE))
         try:
             bounds = RECT()
@@ -100,15 +90,19 @@ class Corners:
             _check(u.FillRect(dc, byref(box), graphite))
             if not self.shape:
                 return
-            _check(u.GetWindowRgn(self.child, area))
-            x = self.shape[-1]
-            _check(g.OffsetRgn(area, x, 0))
-            box = RECT(x - 1, 0, box.right - x + 1, box.bottom - x + 1)
-            _check(g.ExtSelectClipRgn(dc, area, RGN_DIFF))
-            _check(u.FillRect(dc, byref(box), brush))
+            area = HANDLE(g.CreateRectRgn(0, 0, 0, 0))
+            brush = HANDLE(g.CreateSolidBrush(KEY))
+            try:
+                _check(u.GetWindowRgn(self.child, area))
+                x = self.shape[-1]
+                _check(g.OffsetRgn(area, x, 0))
+                box = RECT(x - 1, 0, box.right - x + 1, box.bottom - x + 1)
+                _check(g.ExtSelectClipRgn(dc, area, RGN_DIFF))
+                _check(u.FillRect(dc, byref(box), brush))
+            finally:
+                g.DeleteObject(area)
+                g.DeleteObject(brush)
         finally:
-            g.DeleteObject(area)
-            g.DeleteObject(brush)
             g.DeleteObject(graphite)
             u.ReleaseDC(self.owner, dc)
 
@@ -155,7 +149,12 @@ class Corners:
         if self.shape and self.shape[2:] != (r, margin):
             self._clear()
         if not self.grip:
-            self.grip = self._grip(margin - 1, r)
+            flags = NOACTIVATE_TOOL | LAYERED
+            size = 0, 0, margin - 1, r
+            grip = u.CreateWindowExW(
+                flags, "STATIC", None, POPUP, *size, h, None, None, None
+            )
+            self.grip = HWND(_check(grip))
             _check(u.SetLayeredWindowAttributes(self.grip, 0, 1, 2))
             _check(self.hook(self.grip))
         if self.shape != (width, height, r, margin):

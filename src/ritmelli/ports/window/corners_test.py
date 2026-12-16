@@ -1,11 +1,12 @@
 import ctypes
 from ctypes.wintypes import RECT
+from functools import partial
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
 
-from ritmelli.ports.window import chromeless
+from ritmelli.ports.window import chromeless, run
 from ritmelli.ports.window.chromeless_test import HANDLE, RESTORED, Windows, stand_in
 
 VIEW = 12
@@ -24,7 +25,7 @@ def attributes(dwm: Mock) -> list[tuple[int, int, int, int]]:
 
 def desktop(mp: pytest.MonkeyPatch, dpi: int) -> tuple[Mock, Mock, Mock, Windows]:
     windows = stand_in(mp, RESTORED, zoomed=False, autohide=None)
-    u, g, dwm = Mock(), Mock(), Mock()
+    u, g, dwm = Mock(page=(108, 50, 892, 642)), Mock(), Mock()
     libs = {"comctl32": windows, "shell32": windows, "gdi32": g, "dwmapi": dwm}
     users = iter([windows, u])
 
@@ -32,30 +33,28 @@ def desktop(mp: pytest.MonkeyPatch, dpi: int) -> tuple[Mock, Mock, Mock, Windows
         return next(users) if name == "user32" else libs[name]
 
     mp.setattr(ctypes, "WinDLL", load)
-    u.page = (108, 50, 892, 642)
 
     def rect(hwnd: Any, p: Any) -> int:
-        box = {HANDLE: RESTORED, VIEW: u.page}[hwnd.value]
+        box = {HANDLE: windows.window, VIEW: u.page}[hwnd.value]
         ctypes.cast(p, ctypes.POINTER(RECT))[0] = RECT(*box)
         return 1
 
     u.GetWindowRect.side_effect = rect
     u.GetDpiForWindow.return_value = dpi
-    for f in (u.IsZoomed, u.IsIconic, u.IsWindowVisible):
+    for f in (u.IsZoomed, u.IsIconic, u.IsWindowVisible, u.GetWindowLongW):
         f.return_value = 0
-    u.GetWindowLongW.return_value = 0
     dwm.DwmSetWindowAttribute.return_value = 0
     u.CreateWindowExW.side_effect = range(20, 40)
     u.GetDCEx.return_value = 30
     g.CreateRectRgn.side_effect = range(31, 50)
-    g.CreateSolidBrush.side_effect = int
-    u.SetWindowRgn.side_effect = [1, 0, 1, 1, 1, 1, 1]
+    g.CreateSolidBrush.side_effect = range(51, 70)
+    u.SetWindowRgn.return_value = 1
     return u, g, dwm, windows
 
 
 def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     hook, grip, data = windows.called[-1]
-    proc = chromeless.subclasses[HANDLE]
+    assert (proc := windows.procedure) is not None
     assert proc(20, 0x84, 0, 0, 1, 0) == 14
     assert proc(20, 1, 0, 0, 1, 0) == 2
     u.SendMessageW.return_value = 77
@@ -65,11 +64,13 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     assert (hook, grip.value, data) == ("SetWindowSubclass", 20, 0)
     assert attributes(dwm) == [(HANDLE, 34, 0xFFFFFFFE, 4)]
     assert calls(u.SetWindowLongW) == [(HANDLE, -20, 0x80000)]
-    key = (HANDLE, 0x2FF01, 255, 1)
-    assert calls(u.SetLayeredWindowAttributes) == [key, (20, 0, 1, 2)]
+    (background,), (key,) = calls(g.CreateSolidBrush)
+    rgb = bytes.fromhex(run.BACKGROUND[1:])
+    assert key != background == int.from_bytes(rgb, "little")
+    assert calls(u.SetLayeredWindowAttributes) == [(HANDLE, key, 255, 1), (20, 0, 1, 2)]
     for f in (u.GetDCEx, u.CreateWindowExW, g.CreateSolidBrush, g.CreateRectRgn):
         assert f.restype is ctypes.c_void_p
-    assert calls(g.DeleteObject) == [(32,), (33,), (0x2FF01,), (0x1A0F0A,)]
+    assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,)]
     assert calls(u.ReleaseDC) == [(HANDLE, 30)]
     assert calls(u.GetWindowRgn) == [(VIEW, 33)]
     for f in (u.IsZoomed, u.IsIconic, u.IsWindowVisible, u.GetDpiForWindow):
@@ -102,8 +103,8 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
         return box.left, box.top, box.right, box.bottom
 
     assert [(dc, bounds(p), brush) for dc, p, brush in calls(u.FillRect)] == [
-        (30, (0, 0, 800, 600), 0x1A0F0A),
-        (30, (7, 0, 793, 593), 0x2FF01),
+        (30, (0, 0, 800, 600), 51),
+        (30, (7, 0, 793, 593), 52),
     ]
 
 
@@ -113,73 +114,41 @@ def test_window_corners(monkeypatch: pytest.MonkeyPatch, dpi: int, r: int) -> No
     undo = chromeless.take_off_title_bar(HANDLE, VIEW)
     proc = chromeless.subclasses[HANDLE]
 
-    def send(msg: int = 0x47) -> int:
+    def send(msg: int = 0x47, *_: Any) -> int:
         return proc(HANDLE, msg, 0, 0, 1, 0)
 
-    send(15)
-    send()
+    assert send(15) == 30 and send() == 142
     assert not u.GetDCEx.called and not u.CreateWindowExW.called
     u.IsWindowVisible.return_value = 1
-
-    def move(*args: Any) -> int:
-        return send(15)
-
-    u.SetWindowPos.side_effect = move
+    u.SetWindowPos.side_effect = partial(send, 15)
     assert send() == 142
     check_cut(u, g, dwm, r, windows)
-    send()
+    windows.window, u.page = (100, 60, 900, 660), (108, 60, 892, 652)
+    assert send() == 142 and calls(u.SetWindowPos)[-1][2:4] == (893, 60)
     assert u.SetWindowRgn.call_count == 1
     assert send(0x84) == 264 and u.GetDCEx.call_count == 1
-    send(15)
-    assert u.GetDCEx.call_count == 2
+    assert send(15) == 30 and u.GetDCEx.call_count == 2
+    u.SetWindowRgn.side_effect = [0, 1]
     u.IsZoomed.return_value = 1
     send()
-    assert u.GetWindowRgn.call_count == 2
+    assert u.GetWindowRgn.call_count == 2 and g.CreateSolidBrush.call_count == 5
     assert calls(u.SetWindowRgn)[1:] == [(VIEW, None, True)] * 2
     assert calls(u.InvalidateRect) == [(HANDLE, None, True)]
+    u.SetWindowRgn.side_effect = None
     u.IsZoomed.return_value = 0
-    send()
-    assert calls(u.SetWindowRgn)[-1] == (VIEW, 36, True)
+    windows.window, u.page = (100, 60, 900, 130), (108, 60, 892, 122)
+    assert send() == 142 and calls(u.SetWindowRgn)[-1] == (VIEW, 35, True)
+    windows.window, u.page = (100, 60, 900, 180), (108, 60, 892, 172)
+    assert send() == 142 and calls(g.CreateRectRgn)[-3] == (0, 0, 784, 112)
+    assert calls(u.SetWindowRgn)[-1] == (VIEW, 38, True)
+    windows.window = (106, 60, 894, 174)
+    assert send() == 142 and calls(u.CreateWindowExW)[-1][6:8] == (1, r)
     u.GetDpiForWindow.return_value = 336
-    u.page = (108, 50, 898, 162)
-    send()
-    assert calls(u.CreateWindowExW)[-1][6:8] == (1, 56)
+    assert send() == 142 and calls(u.CreateWindowExW)[-1][6:8] == (1, 56)
     u.GetWindowLongW.return_value = 0x80002
     undo()
-    send()
-    assert calls(u.GetWindowLongW) == [(HANDLE, -20)] * 2
+    assert send() == 142 and calls(u.GetWindowLongW) == [(HANDLE, -20)] * 2
     assert calls(u.SetWindowLongW)[-1] == (HANDLE, -20, 2)
-    assert calls(u.DestroyWindow) == [(20,), (21,), (22,)]
+    assert calls(u.DestroyWindow) == [(20,), (21,), (22,), (23,)]
     assert calls(u.SetWindowRgn)[-1] == (VIEW, None, True)
     assert attributes(dwm)[-1] == (HANDLE, 34, 0xFFFFFFFF, 4)
-
-
-def test_region_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    u, g, dwm, _ = desktop(monkeypatch, 96)
-    u.IsWindowVisible.return_value = 1
-    u.SetWindowRgn.side_effect = [0]
-    undo = chromeless.take_off_title_bar(HANDLE, VIEW)
-    proc = chromeless.subclasses[HANDLE]
-    proc(HANDLE, 0x47, 0, 0, 1, 0)
-    assert calls(g.DeleteObject) == [(31,), (32,)]
-    assert calls(u.DestroyWindow) == [(20,)]
-    assert attributes(dwm)[-1] == (HANDLE, 34, 0xFFFFFFFF, 4)
-    proc(HANDLE, 0x82, 0, 0, 1, 0)
-    undo()
-    assert len(attributes(dwm)) == 2
-
-
-@pytest.mark.parametrize(
-    "style,right,bottom", [(0x80000, 892, 642), (0, 899, 642), (0, 892, 81)]
-)
-def test_native_corners(
-    monkeypatch: pytest.MonkeyPatch, style: int, right: int, bottom: int
-) -> None:
-    u, _, dwm, _ = desktop(monkeypatch, 96)
-    u.IsWindowVisible.return_value = 1
-    u.page = (108, 50, right, bottom)
-    u.GetWindowLongW.return_value = style
-    chromeless.take_off_title_bar(HANDLE, VIEW)
-    chromeless.subclasses[HANDLE](HANDLE, 0x47, 0, 0, 1, 0)
-    assert not u.CreateWindowExW.called and not u.DestroyWindow.called
-    assert len(attributes(dwm)) == (0 if style else 2)
