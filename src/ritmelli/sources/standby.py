@@ -13,7 +13,7 @@ from typing import Any
 
 from ritmelli.kernel import Constant
 from ritmelli.sources import children
-from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
@@ -36,10 +36,14 @@ evicted: dict[str, Pending] = {}
 lock = Lock()
 
 
-def _release(ref: str, old: Pending) -> None:
+def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
     with lock:
-        if evicted.get(ref) is old:
-            evicted.pop(ref).folder.cleanup()
+        if cache.get(ref) is old:
+            cache.pop(ref).folder.cleanup()
+
+
+def _report(target: str, error: Exception) -> None:
+    print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
 
 
 def _download(target: str, timeout: float) -> Pending:
@@ -57,9 +61,15 @@ def _download(target: str, timeout: float) -> Pending:
 
 
 def _pending(
-    effect: Resolve, target: str, timeout: float, retrying: bool
+    effect: Resolve,
+    target: str,
+    timeout: float,
+    retrying: bool,
+    wanted: Callable[[], bool] | None = None,
 ) -> Pending | None:
     with lock:
+        if wanted is not None and not wanted():
+            return None
         if retrying:
             previous = kept.get(effect.ref)
             return previous if previous and not previous.served else None
@@ -76,8 +86,26 @@ def _pending(
             return pending
         ref, old = kept.popitem(last=False)
         evicted[ref] = old
-    old.answer.add_done_callback(lambda _: _release(ref, old))
+    old.answer.add_done_callback(lambda _: _release(evicted, ref, old))
     return pending
+
+
+def prepare(effect: PrepareAudio, wanted: Callable[[], bool]) -> None:
+    request = Resolve(effect.ref, on_air=effect.on_air)
+    target = effect.ref.removeprefix("youtube:")
+    try:
+        pending = _pending(request, target, PREPARE, False, wanted)
+    except OSError as error:
+        _report(target, error)
+        return
+    if pending is None:
+        return
+
+    def finished(answer: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
+        if isinstance(answer.result(), children.SourceFailed):
+            _release(kept, effect.ref, pending)
+
+    pending.answer.add_done_callback(finished)
 
 
 def _fallback(found: Resolved | None, refused: Exception | None) -> Resolved | None:
@@ -137,10 +165,9 @@ def audio(
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
-        with lock:
-            if pending and pending is kept.get(effect.ref):
-                kept.pop(effect.ref).folder.cleanup()
-        print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+        if pending:
+            _release(kept, effect.ref, pending)
+        _report(target, error)
         return _fallback(found, refused)
     pending.served = True
     return Resolved(

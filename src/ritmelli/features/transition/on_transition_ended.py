@@ -1,9 +1,10 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import MarkDeck, TransitionEnded
+from ritmelli.audio.effects import TransitionEnded
 from ritmelli.features.playback.ops.anchored import anchored
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.ops.possible import possible
+from ritmelli.features.transition.ops.upcoming import wait_for_mark
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 
@@ -23,7 +24,4 @@ def transition_ended(state: State, event: TransitionEnded, /) -> Outcome[Result]
     mark = possible(state)
     if mark is None:
         return Outcome(state.put(left))
-    waiting = replace(left, stage="waiting")
-    return Outcome(
-        state.put(waiting), effects=(MarkDeck(mark, lane="transition.mark"),)
-    )
+    return wait_for_mark(state.put(left), mark)

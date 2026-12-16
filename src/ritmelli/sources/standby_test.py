@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from ritmelli.sources import children, standby
-from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import THUMB
 
@@ -103,12 +103,18 @@ def test_a_pending_download_releases_its_folder_after_eviction(
     assert standby.audio(NEXT, REF[8:], evict) is None
 
 
-def test_replacements_keep_the_playing_track(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("early", [False, True])
+def test_replacements_keep_the_playing_track(
+    monkeypatch: pytest.MonkeyPatch, early: bool
+) -> None:
     files = plant_download(monkeypatch, b"audio")
     prepared(NEXT)
     for letter in "bcd":
         effect = replace(NEXT, ref=f"youtube:{letter * 11}", on_air=REF)
-        prepared(effect)
+        if early:
+            standby.prepare(PrepareAudio(effect.ref, REF), lambda: True)
+        else:
+            prepared(effect)
     playing, removed, *recent = files
     assert playing.is_file() and all(file.is_file() for file in recent)
     assert not removed.parent.exists()

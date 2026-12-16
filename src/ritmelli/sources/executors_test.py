@@ -5,6 +5,7 @@ from ritmelli.kernel.effect import executors
 from ritmelli.sources import effects
 
 RAIL_OF = {
+    effects.PrepareAudio: "sources",
     effects.Resolve: "sources",
     effects.FindChannel: "sources",
     effects.SearchTracks: "sources",
