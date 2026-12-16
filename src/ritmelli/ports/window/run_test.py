@@ -114,14 +114,11 @@ class Window:
         )
         self.done = done
         self.minimized = False
-        self.zoomed, self.placement_flags = False, 0
+        self.zoomed: bool
+        self.placement_flags = 0
 
     def set_bounds(self, x: int, y: int, width: int, height: int) -> None:
         self.native.Bounds = SimpleNamespace(X=x, Y=y, Width=width, Height=height)
-
-    def read_back(self, scale: float) -> tuple[int, ...]:
-        box = self.native.Bounds
-        return tuple(int(v / scale) for v in (box.X, box.Y, box.Width, box.Height))
 
     def before_show(self, *, maximized: bool) -> SimpleNamespace:
         self.events.before_show.set()
@@ -178,10 +175,8 @@ class Screen:
     def GetDpiForSystem(self) -> int:
         return self.dpi if self.aware else SYSTEM_DPI
 
-    def SystemParametersInfoW(
-        self, action: int, param: int, out: Any, flags: int
-    ) -> None:
-        if (action, param, flags) == (0x30, 0, 0):
+    def SystemParametersInfoW(self, op: int, arg: int, out: Any, flags: int) -> None:
+        if (op, arg, flags) == (0x30, 0, 0):
             area = ctypes.cast(out, ctypes.POINTER(wintypes.RECT)).contents
             area.left, area.top, area.right, area.bottom = self.work
 
@@ -194,6 +189,7 @@ def lived(
     *,
     work: run.Bounds = (0, 0, 1440, 852),
     dpi: int = SYSTEM_DPI,
+    display: tuple[int, int] | None = None,
 ) -> list[object]:
     done: list[object] = []
     window = Window(done)
@@ -201,15 +197,9 @@ def lived(
 
     def create_window(title: str, url: str, **options: Any) -> Window:
         done.append((title, url, options))
-        if options["maximized"]:
-            window.zoomed = True
-        window.native.WindowState = window.zoomed
-        window.set_bounds(
-            int((options["x"] or 0) * scale),
-            int((options["y"] or 0) * scale),
-            int(options["width"] * scale),
-            int(options["height"] * scale),
-        )
+        window.zoomed = window.native.WindowState = bool(options["maximized"])
+        keys = ("x", "y", "width", "height")
+        window.set_bounds(*(int((options[k] or 0) * scale) for k in keys))
         return window
 
     def start(**options: object) -> None:
@@ -229,7 +219,8 @@ def lived(
 
         def MonitorFromPoint(self, point: wintypes.POINT, flags: int) -> int:
             done.append((point.x, point.y, flags))
-            return int(work[0] <= point.x < work[2])
+            right, bottom = display or work[2:]
+            return int(0 <= point.x < right and 0 <= point.y < bottom)
 
         def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
             return int(hwnd.value == HWND and window.minimized)
@@ -339,8 +330,9 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
     events: list[Event] = []
 
     def life(window: Window) -> None:
-        window.before_show(maximized=False)
-        assert window.read_back(1.25) == (40, 49, 1000, 700)
+        box = window.before_show(maximized=False)
+        read = tuple(int(n / 1.25) for n in (box.X, box.Y, box.Width, box.Height))
+        assert read == (40, 49, 1000, 700)
         window.events.shown.set()
         window.zoomed = True
         window.events.maximized.set()
@@ -373,7 +365,11 @@ def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
     )
     events: list[Event] = []
 
+    lived(monkeypatch, tmp_path, Window.destroy, work=(0, 0, 3840, 1080))
+
     def life(window: Window) -> None:
+        initial = window.native.Bounds
+        assert window.before_show(maximized=False) == initial
         window.events.shown.set()
         window.zoomed = True
         window.events.maximized.set()

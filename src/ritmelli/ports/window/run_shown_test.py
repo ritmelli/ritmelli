@@ -67,7 +67,7 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 
 
 @pytest.mark.parametrize(
-    ("dpi", "right", "bottom", "border", "move"),
+    "case",
     [
         (120, 1920, 1020, 9, (0, 1)),
         (168, 2736, 1740, 12, (0, 4)),
@@ -78,12 +78,9 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 def test_the_window_opens_centered_and_keeps_its_bounds_after_restore_and_drag(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    dpi: int,
-    right: int,
-    bottom: int,
-    border: int,
-    move: tuple[int, int],
+    case: tuple[int, int, int, int, tuple[int, int]],
 ) -> None:
+    dpi, right, bottom, border, move = case
     scale = dpi / 96
 
     def life(window: Window) -> None:

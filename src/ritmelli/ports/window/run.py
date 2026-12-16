@@ -104,28 +104,31 @@ def _placed(folder: Path, /) -> Position:
         width = max(round(SMALLEST[0] * scale), min(across, wide) + 2 * border)
         height = max(round(SMALLEST[1] * scale), min(down, tall) + border)
         x = work.left + (across - width) // 2
-        y = work.top + (down - height + border) // 2
+        y = work.top + max(0, (down - height + border) // 2)
         centered = x, y, width, height
         first = _logical(centered, scale)
         first["maximized"] = across < wide or down < tall
         return first, centered
-    match place:
-        case {"width": w, "x": left, "y": top}:
-            middle = wintypes.POINT(
-                round((left + w / 2) * scale), round((top + TITLE_BAR_MIDDLE) * scale)
-            )
-            if not user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL):
-                del place["x"], place["y"]
-        case _:
-            pass
     match opened(folder / PHYSICAL):
         case {"x": x, "y": y, "width": width, "height": height}:
-            bounds = x, y, width, height
-            logical = _logical(bounds, scale)
-            same = all(place.get(k) == v for k, v in logical.items())
-            return place, bounds if same else None
+            box = x, y, width, height
+            bounds = box if _logical(box, scale).items() <= place.items() else None
+        case _:
+            bounds = None
+    match place:
+        case {"width": w, "x": x, "y": y}:
+            if bounds:
+                left, top, width, _ = bounds
+                cx, cy = left + width // 2, top + TITLE_BAR_MIDDLE * scale
+            else:
+                cx, cy = (x + w / 2) * scale, (y + TITLE_BAR_MIDDLE) * scale
+            middle = wintypes.POINT(round(cx), round(cy))
+            if not user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL):
+                del place["x"], place["y"]
+                return place, None
         case _:
             return place, None
+    return place, bounds
 
 
 def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:
@@ -138,9 +141,8 @@ def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:
         scale = user32.GetDpiForWindow(handle) / USER_DEFAULT_SCREEN_DPI
         bounds = box.X, box.Y, box.Width, box.Height
         place = _logical(bounds, scale) | {"maximized": False}
-    physical = _logical(bounds, 1) if bounds is not None else {}
     saved(folder, place)
-    saved(folder / PHYSICAL, physical)
+    saved(folder / PHYSICAL, _logical(bounds, 1) if bounds else {})
 
 
 def _maximized(window: webview.Window, /) -> bool:
