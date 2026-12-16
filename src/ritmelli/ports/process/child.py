@@ -33,7 +33,10 @@ class Child:
         self.pid = process.pid
 
     def send(self, line: str) -> None:
-        self._input.write(f"{line}\n".encode())
+        self.write(f"{line}\n".encode())
+
+    def write(self, data: bytes) -> None:
+        self._input.write(data)
         self._input.flush()
 
     def close(self) -> None:
