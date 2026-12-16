@@ -218,8 +218,19 @@
    the shelf, one over the other, and shows the one of its look: it keeps the width of the widest, so no look moves
    it. A search that finds nothing says so under a magnifier. */
 .desk #search .group { margin: 5px 14px 7px; font-size: 14px; font-weight: 600; color: rgb(255 255 255 / 88%); }
-.desk #search ul:not(:empty, [hidden]) ~ .shelf .group {
-  margin: 6px 14px 4px; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 12%);
+/* When both groups show, the last line of YouTube shares the shelf heading's row. Keep the padding for focus
+   outlines inside the card's own padding. */
+.desk #search .roll:has(> .group:not([hidden]) ~ .shelf:not([hidden])) {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); margin-block: -8px;
+  & > .group, & ul { grid-column: 1 / -1; }
+  & .shelf { display: contents; }
+  & .shelf .group, & .more {
+    margin: 6px 0 4px; padding: 10px 0 0; border-top: 1px solid rgb(255 255 255 / 12%);
+  }
+  & .shelf .group { grid-area: 3 / 1; margin-left: 14px; }
+  & .more {
+    grid-area: 3 / 2; justify-content: end; margin-right: 14px; min-height: 0; line-height: normal; text-align: right;
+  }
 }
 .desk #search ul { gap: 0; margin: 0; }
 .desk #search ul:empty + .more { display: none; }
