@@ -477,7 +477,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
     root.addEventListener("pointerdown", resetClick, true);
     root.addEventListener("click", (event) => {
-      if (!suppressClick) return;
+      if (!suppressClick || event.detail === 0) return;
       resetClick();
       event.preventDefault();
       event.stopImmediatePropagation();
