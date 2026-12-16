@@ -7,10 +7,10 @@
    the other pieces of the panel step aside. The voice changer follows them under its heading, its two voices side by
    side: under All at rest; at the foot of the panel past a thin line, with Listen to my voice and its bar, while the
    list is open; in Mix & voice, above the effects, where Tab meets it first, as one row between two lines with the
-   switch and no bar. The phone, at the end of this sheet, lays them out as its own pane. The line of the measure under
-   the voices keeps its room while it says nothing, and the description of the lit effect keeps the room of the longest
-   one in Mix & voice and on the phone, under the effects there, so the voice changer turning on or off moves no voice
-   and no effect from under the pointer, nor does the phone scrolled to its end. While the list is open, the list
+   switch and no bar. In Mix & voice the pitch step or Measure my pitch again fits between the voices and the switch,
+   leaving no empty line when the voice changer is off. In the side panel and on the phone the line under the voices
+   keeps its room. In Mix & voice and on the phone the description keeps the room of the longest one, so turning the
+   voice changer on or off moves no button from under the pointer. While the list is open, the list
    scrolls in the room the heading, the description and the voice changer leave it, so the whole voice changer, its
    line with it, stays inside the panel, and the list leaves room for the whole focus ring of an effect. */
 #effects { container-type: inline-size; display: grid; gap: 8px; color: var(--text); reading-flow: grid-order; }
@@ -121,6 +121,9 @@
 @keyframes effects-back { from { opacity: 0; translate: -28% 0; } }
 @container (min-width: 520px) {
   #effects :is(.rest, .back) { display: none; }
+  #effects .head { align-items: center; margin-bottom: -3px; line-height: normal; }
+  #effects .head h2 { font-size: 20px; letter-spacing: -.02em; }
+  #effects .natural { min-height: 29px; font-size: 14.5px; }
   #effects .groups { display: grid; grid-template-columns: 112px 1fr; row-gap: 3px; }
   #effects .groups > h3 { display: flex; align-items: center; height: 33px; margin: 0; font-weight: 400; }
   #effects .group { grid-template-columns: 1.12fr .93fr .95fr; row-gap: 3px; }
@@ -131,7 +134,7 @@
   #effects .about { display: flex; justify-content: space-between; gap: 12px; min-height: 2lh; font-size: 13.5px; }
   #effects .about small { display: block; white-space: nowrap; font-size: 13px; }
   #effects .changer {
-    order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding-block: 9px;
+    order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding-block: 7px; reading-flow: flex-visual;
     border-block: 1px solid rgb(255 255 255 / 12%);
   }
   #effects .changer h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; color: rgb(248 251 255 / 96%); }
@@ -141,8 +144,9 @@
   }
   #effects .voices button { justify-self: stretch; min-width: 0; min-height: 0; border: 0; font-size: 15px; color: rgb(235 242 255 / 80%); }
   #effects .voices [aria-pressed="true"] { background: rgb(255 255 255 / 19%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 1px 4px rgb(0 0 0 / 13%); }
-  #effects .tune { flex-basis: 100%; }
-  #effects .monitor { margin: 0 0 0 auto; }
+  #effects .tune { flex: 1; min-width: 6em; justify-content: center; margin: 0; line-height: 16px; }
+  #effects .tune[data-step=""]:has(.again[hidden]), #effects .tune > span:empty { display: none; }
+  #effects .monitor { order: 1; margin: 0 0 0 auto; }
   #effects .monitor label { flex-direction: row-reverse; gap: 10px; font-size: 15px; color: rgb(242 247 255 / 92%); }
   #effects .monitor input { display: none; }
 }

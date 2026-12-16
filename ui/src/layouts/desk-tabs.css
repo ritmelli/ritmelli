@@ -27,7 +27,7 @@
     font-size: 16px; line-height: normal; color: rgb(235 242 255 / 84%);
   }
   .desk [role="tab"][aria-selected="true"] { color: var(--text); }
-  .desk .mix-place { position: relative; display: grid; gap: 16px; padding: 13px 20px 14px; border-radius: 26px; }
+  .desk .mix-place { position: relative; display: grid; gap: 5px; padding: 12px 19px 8px; border-radius: 26px; }
 }
 @media (max-width: 999.98px) and (prefers-reduced-motion: no-preference) {
   .desk .tab-pill { transition: translate 240ms var(--spring), width 240ms var(--spring); }

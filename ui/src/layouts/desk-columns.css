@@ -43,9 +43,9 @@
 /* The dock lies over the column and over the strip of the compact tabs, as the approved prototype lays its dock over
    its tabs, so a strip that a live transition brings down to the dock never covers its keys. */
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 4; margin-bottom: var(--dock-gap); }
-.desk > :is(.column, .side-panel) { display: grid; align-content: start; gap: 16px; }
+.desk > :is(.column, .side-panel) { --stack-gap: 16px; display: grid; align-content: start; gap: var(--stack-gap); }
 .desk > .column {
-  --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + 24px);
+  --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--under-tabs, 24px));
   scroll-padding-block: calc(var(--tabs-height, 0px) + var(--room)) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--room));
 }
 /* While the hero shows a track, the warning of the shelf may lie over it, as the approved prototype lays its alert over
@@ -96,6 +96,10 @@
   [data-role="pc"] { --desk-edge: 16px; }
   .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "top" "column"; padding-inline: var(--desk-edge); }
   .desk #queue[popover] { right: var(--desk-edge); width: min(390px, calc(100% - 2 * var(--desk-edge))); }
+  /* The hero already leaves room below it. In Mix & voice keep just that gap above the tabs and the focus
+     clearance under the glass, so the column need not scroll to show them together. */
+  .desk > .column:has(.mix-place:not([hidden])) { --under-tabs: var(--room); }
+  .desk #hero:not([hidden]) + .tabs-place:has(> .mix-place:not([hidden])) { margin-top: calc(-1 * var(--stack-gap)); }
   .desk > .side-panel { display: contents; }
   .desk > .panel-glass { display: none; }
   .desk #youtube_down:not([data-over]) { width: min(100%, 522px); }
