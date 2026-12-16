@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Ritmelli playing Neon Inlet (Dusk Mix) above a shelf of album covers, with the mix, quick sounds and voice effects on the right">
+  <img src="docs/screenshot.png" alt="Ritmelli showing the waveform of Neon Inlet (Dusk Mix) above a shelf of album covers, with the mix, quick sounds and voice effects on the right">
 </p>
 
 Ritmelli is a free, open-source Windows app. The glass window picks up the colors of the current song's cover.
@@ -39,13 +39,14 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
   on or off next to **Queue** at the bottom of the window.
 - **Automatic volume** keeps songs at a similar loudness. It's on by default. To turn it off, click the headset
   icon at the top and switch off **Automatic volume** in **Audio devices**.
-- **Quick sounds** play over the music. The first nine appear on the right or, in a compact window, on the
+- **Quick sounds** play over the music. Find them on the right or, in a compact window, on the
   **Quick sounds** tab. To save a sound without playing it, search for it and click **Download** next to the
   YouTube result. Sounds up to 15 seconds long become quick sounds automatically. For a longer one, wait for the
   download to finish, press Esc to close the search and open **Shelf** if you see tabs. Right-click the cover
   and choose **Add to Quick sounds**. Each quick sound plays for up to 2 minutes.
-- **Voice effects** change your voice live. Click **All (12)** on the right to see the full list and press Esc
-  to return to the mix. In a compact window, open **Mix & voice** and scroll down.
+- **Voice effects** change your voice live. On the right, click **All** to see the full list. The number
+  next to **All** tells you how many effects there are. Press Esc to return to the mix. In a compact window,
+  open **Mix & voice** and scroll down.
   Choose from police radio, megaphone, FM voice, echo, bathroom, cathedral, robot, deep voice,
   chipmunk, demon, alien and blown speaker, plus **Voice changer** on PCs with a compatible graphics card.
 - **Mute voice** silences your voice in the game or call while the music keeps playing.
@@ -94,7 +95,7 @@ microphones back the way they were. Your shelf and settings stay on the computer
 ## Quick start
 
 The first time you open Ritmelli, the welcome screen walks you through steps 1 to 4 and offers to connect your
-phone. Click **Get started** to close it.
+phone. Click **Get started** to close it. If **Usage data and errors** appears, choose **Send** or **Don't send**.
 
 1. **Check your microphone and headphones.** The microphone is the one you speak into; the headphones are where you
    hear the music. Use headphones, not speakers: your microphone can pick the music up from speakers, and then
@@ -108,8 +109,8 @@ phone. Click **Get started** to close it.
    microphone from step 2, and choose **Studio** under **Input Profile**. Avoid **Voice Isolation**, whose Krisp noise
    suppression cuts the music out. If you'd rather use **Custom**, set **Noise Suppression** to **None** and turn off
    automatic input sensitivity there.
-4. **Play your first song.** Click the magnifying glass at the top or press Ctrl+K. Type a song name or paste a
-   YouTube link, then click the song title or pasted link in the results to play it.
+4. **Play your first song.** Click the magnifying glass at the top or press Ctrl+K. Type a song name and press
+   Enter, or paste a YouTube link. Click the song title or pasted link in the results to play it.
 5. **Set the volume.** Find **Mix** on the right. In a compact window, open the **Mix & voice** tab below the
    current song and scroll down if needed. **Game** sets how loud others hear the music, **Headphones** sets how
    loud you hear it, and **Voice** sets your microphone's volume in Windows.
