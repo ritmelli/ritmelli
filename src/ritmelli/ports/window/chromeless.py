@@ -11,6 +11,7 @@ import ctypes
 from collections.abc import Callable, Sequence
 from ctypes.wintypes import BOOL, DWORD, HMONITOR, HWND, LPARAM, RECT, UINT, WPARAM
 
+from ritmelli.ports.window.corners import Corners
 from ritmelli.ports.window.tuning import AUTOHIDE_GAP
 
 SUBCLASS = 1
@@ -86,7 +87,7 @@ def _maximized(
     return metric(SM_CYFRAME, dpi) + metric(SM_CXPADDEDBORDER, dpi), gaps
 
 
-def take_off_title_bar(handle: int, /) -> Callable[[], None]:
+def take_off_title_bar(handle: int, view: int = 0, /) -> Callable[[], None]:
     """Takes the title bar off the window of the handle and gives the undo, which puts
     it back. Maximized, the page's top goes down by the border Windows puts past the
     screen. It runs on the thread of the window, as the subclass functions of Windows
@@ -144,10 +145,17 @@ def take_off_title_bar(handle: int, /) -> Callable[[], None]:
         place(handle, None, 0, 0, 0, 0, SWP_FRAMECHANGED_IN_PLACE)
 
     def undo() -> None:
+        if corners and handle in subclasses:
+            corners.stop()
         retire(handle)
         redraw()
 
-    subclass = procedure(answer)
+    corners = (
+        Corners(handle, view, lambda grip: install(grip, subclass, SUBCLASS, 0))
+        if view
+        else None
+    )
+    subclass = procedure(corners.wrap(answer, default) if corners else answer)
     if not install(handle, subclass, SUBCLASS, 0):
         raise OSError(f"Windows did not subclass the window {handle:#x}")
     subclasses[handle] = subclass

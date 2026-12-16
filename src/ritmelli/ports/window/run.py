@@ -222,7 +222,8 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     def before_show() -> None:
         window.native.browser.webview.CoreWebView2InitializationCompleted += started
         asked = window.native.WindowState
-        undos.append(take_off_title_bar(window.native.Handle.ToInt64()))
+        view = window.native.browser.webview.Handle.ToInt64()
+        undos.append(take_off_title_bar(window.native.Handle.ToInt64(), view))
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show

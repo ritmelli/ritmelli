@@ -31,6 +31,7 @@ class InitializationCompleted:
     def __iadd__(self, handler: Callable[[object, object], object], /) -> Self: ...
 
 class WebView2:
+    Handle: IntPtr
     CoreWebView2: WebView2Core
     CoreWebView2InitializationCompleted: InitializationCompleted
 
