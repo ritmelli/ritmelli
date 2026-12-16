@@ -17,8 +17,14 @@
 #pane-player > #next_line[hidden] { display: block !important; visibility: hidden; }
 /* The visor of the transition, under the two covers the player shows while two tracks cross, as tall as in the
    approved prototype when there is room. It takes nearly all the room until it is that tall, so the covers grow only
-   after it and give up their height before it. */
-#player #visor { flex: 100 1 0; max-height: 84px; margin-top: 20px; }
+   after it and give up their height before it. It keeps 44 px for a finger to drag the waves. */
+#player #visor { flex: 100 1 0; min-height: 44px; max-height: 84px; margin-top: 20px; }
+/* Keep the transport above the button row on a phone turned sideways. */
+@container player (height < 500px) {
+  #player[data-crossing] .status { margin-bottom: 6px; }
+  #player #visor { margin-top: 6px; }
+  #player[data-crossing] .crossing { padding-bottom: 6px; }
+}
 /* Up to nine gaps share each extra ten pixels of height. The volume rows already touch at 44 px.
    A quick sound needs 46 px to keep 44 px inside the rim. */
 @container player (height < 700px) {

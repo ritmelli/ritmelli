@@ -84,9 +84,8 @@
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
    cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
    so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
-   the visor, and the names never. The cover of the player keeps a small square, so on a phone turned sideways its
-   room, with the song, the artist and the time, still holds the block with names of two lines; there, names that need
-   more lines than the room keeps grow it, move the transport down by what they lack, and the column scrolls. */
+   the visor, and the names never. At 54 px even the smaller cover keeps at least 48 px. When the phone is too
+   short for the covers, names and visor together, the transport moves down and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
@@ -100,7 +99,7 @@
 }
 #player .status b { font-weight: 600; letter-spacing: .04em; color: #FFF; }
 #player :is(.covers, .names) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#player .covers { flex: 1 1 0; max-height: 150px; }
+#player .covers { flex: 1 1 0; min-height: 54px; max-height: 150px; }
 #player .covers > div { display: flex; align-items: flex-end; container-type: size; }
 /* The two covers of the crossing take no name for the morph of a phone pane: a browser aborts the morph when two
    elements laid out at once share a name, as the three covers of the player would while the tracks cross, so
