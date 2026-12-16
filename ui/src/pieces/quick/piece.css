@@ -12,7 +12,7 @@
 #quick .sound[data-playing] { --tint: rgb(255 255 255 / 19%); }
 #quick :is(.play, .more, .add) { border: 0; background: none; }
 #quick .play {
-  display: flex; align-items: center; gap: 7px; width: 100%; height: 100%; padding: 0 12px; border-radius: inherit;
+  display: flex; align-items: center; gap: 5px; width: 100%; height: 100%; padding: 0 9px; border-radius: inherit;
   font-size: 13.5px; white-space: nowrap;
 }
 /* A pressed sound gives a little (glass.css), so its pressed play or ⋯ lays an empty layer of its own past that rim. */
