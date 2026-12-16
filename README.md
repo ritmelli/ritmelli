@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Ritmelli showing the waveform of Neon Inlet (Dusk Mix) above a shelf of album covers, with the mix, quick sounds and voice effects on the right">
+  <img src="docs/screenshot.png" alt="Ritmelli showing the waveform of Neon Inlet (Dusk Mix) above a shelf of album covers, with the next transition in the dock and Voice changer below the voice effects">
 </p>
 
 Ritmelli is a free, open-source Windows app. The glass window picks up the colors of the current song's cover.
@@ -35,7 +35,7 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
 - **Automatic transition:** when a song ends, the next one in the queue blends in. When both have a steady beat and
   close tempos, it comes in on the beat, with its tempo matched to the outgoing song and the key left untouched;
   otherwise it's a volume crossfade.
-- **Similar** finds songs like the one you chose on YouTube and adds them to the queue in tempo order. Turn it
+- **Autoplay** finds songs like the one you chose on YouTube and adds them to the queue in tempo order. Turn it
   on or off next to **Queue** at the bottom of the window.
 - **Automatic volume** keeps songs at a similar loudness. It's on by default. To turn it off, click the headset
   icon at the top and switch off **Automatic volume** in **Audio devices**.

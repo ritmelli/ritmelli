@@ -178,7 +178,7 @@ export function mount(root, { send, mirror, t }) {
     similarHead.hidden = !entry;
     const seed = entry?.seed_title;
     const titled = seed && splitTitle({ title: seed, channel: null, album_title: null, album_artist: null }).song;
-    const similar = titled ? t("queue.similar_to", { title: titled }) : t("queue.autoplay");
+    const similar = titled ? t("queue.similar_to", { title: titled }) : t("queue.similar_heading");
     if (similarTitle.textContent !== similar) similarTitle.textContent = similar;
   };
   const draw = () => {
