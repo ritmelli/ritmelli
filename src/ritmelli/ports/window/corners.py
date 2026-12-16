@@ -180,11 +180,9 @@ class Corners:
         try:
             for y in range(r):
                 cut = ceil(inside - sqrt(inside * inside - (inside - y) ** 2))
-                if cut <= 1:
-                    break
                 for right, bottom in SIDES:
-                    left = width + 1 - cut if right else -1
-                    top = height - y if bottom else y
+                    left = width - cut if right else 0
+                    top = height - 1 - y if bottom else y
                     _check(g.SetRectRgn(strip, left, top, left + cut, top + 1))
                     _check(g.CombineRgn(area, area, strip, RGN_DIFF))
             _check(self.user.SetWindowRgn(self.child, area, True))
@@ -230,8 +228,8 @@ class Corners:
             for right, bottom in SIDES:
                 self._tile(r, right, bottom)
         for tile, (right, bottom) in zip(self.tiles, SIDES, strict=True):
-            x = page.right + 1 - r if right else page.left - 1
-            y = page.bottom + 1 - r if bottom else page.top
+            x = page.right - r if right else page.left
+            y = page.bottom - r if bottom else page.top
             _check(move(tile, None, x, y, 0, 0, MOVE_ONLY))
 
     def wrap(self, answer: Proc, default: Proc) -> Proc:

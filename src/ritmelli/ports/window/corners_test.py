@@ -51,7 +51,8 @@ def desktop(mp: pytest.MonkeyPatch, dpi: int) -> tuple[Mock, Mock, Mock, Windows
     g.CreateSolidBrush.side_effect = range(51, 70)
     g.CreateCompatibleDC.side_effect = range(71, 91)
     g.CreateBitmap.side_effect = range(91, 111)
-    g.SelectObject.return_value = 111
+    g.SelectObject.side_effect = [v for i in range(20) for v in (111 + i, 91 + i)]
+    g.attach_mock(u.UpdateLayeredWindow, "UpdateLayeredWindow")
     return u, g, dwm, windows
 
 
@@ -63,14 +64,33 @@ def test_premultiplied_rim_on_both_sides_of_the_cut() -> None:
     assert pixel(-1) == pixel(3) == bytes(4)
 
 
+def check_uploads(g: Mock, count: int) -> None:
+    steps: list[tuple[str, int] | tuple[str, int, int]] = []
+    for name, args, _ in g.method_calls:
+        if name == "SelectObject":
+            steps.append((name, args[0].value, args[1].value))
+        elif name == "UpdateLayeredWindow":
+            steps.append((name, args[4].value, args[0].value))
+        elif name in ("DeleteObject", "DeleteDC"):
+            steps.append((name, args[0].value))
+    assert steps == [("DeleteObject", obj) for obj in (32, 33, 52, 51)] + [
+        step
+        for i in range(count)
+        for step in (
+            ("SelectObject", 71 + i, 91 + i),
+            ("UpdateLayeredWindow", 71 + i, 21 + i),
+            ("SelectObject", 71 + i, 111 + i),
+            ("DeleteObject", 91 + i),
+            ("DeleteDC", 71 + i),
+        )
+    ]
+
+
 def check_tiles(u: Mock, g: Mock, r: int) -> None:
     for f in (g.CreateCompatibleDC, g.CreateBitmap, g.SelectObject):
         assert f.restype is ctypes.c_void_p
     assert calls(g.CreateCompatibleDC) == [(None,)] * 4
-    assert calls(g.SelectObject) == [
-        (71 + i, bitmap) for i in range(4) for bitmap in (91 + i, 111)
-    ]
-    assert calls(g.DeleteDC) == [(71 + i,) for i in range(4)]
+    check_uploads(g, 4)
     source_over = int.from_bytes([0, 0, 255, 1], "little")
     assert calls(u.UpdateLayeredWindow) == [
         (21 + i, None, None, (r, r), 71 + i, (0, 0), 0, (source_over,), 2)
@@ -78,27 +98,29 @@ def check_tiles(u: Mock, g: Mock, r: int) -> None:
     ]
     bitmaps = calls(g.CreateBitmap)
     assert len(bitmaps) == 4
+    if r == 16:
+        y, expected = 5, bytes(3) + bytes([45, 237, 89]) + bytes(10)
+        tip = bytes([204, 237, 253])
+    else:
+        y, expected = 7, bytes(6) + bytes([114, 213, 35]) + bytes(15)
+        tip = bytes([221, 243, 254])
     for i, (w, h, planes, bits, data) in enumerate(bitmaps):
         assert (w, h, planes, bits, len(data)) == (r, r, 1, 32, 4 * r * r)
-        y, expected = 5, bytes(3) + bytes([45, 237, 89]) + bytes(10)
-        if r == 24:
-            y, expected = 7, bytes(6) + bytes([114, 213, 35]) + bytes(15)
-        row = r - 1 - y if i >= 2 else y
-        alphas = data[row * r * 4 + 3 : (row + 1) * r * 4 : 4]
+        alpha = data[3::4]
+        rows = [alpha[start : start + r] for start in range(0, len(alpha), r)]
+        if i >= 2:
+            rows.reverse()
         if i % 2:
-            alphas = alphas[::-1]
-        assert alphas == expected
-        corners = data[3], data[4 * r - 1], data[-4 * r + 3], data[-1]
-        tip = 253 if r == 16 else 254
-        assert corners == ((0, tip, tip, 0) if i in (0, 3) else (tip, 0, 0, tip))
+            rows = [row[::-1] for row in rows]
+        assert rows[y] == expected
+        assert rows[0][0] == rows[-1][-1] == 0
+        assert rows[0][-3:] == bytes(row[0] for row in rows[-3:]) == tip
 
 
 def check_position(u: Mock, grip: int, r: int) -> None:
     left, top, right, bottom = u.page
     positions = [(right + 1, top)]
-    positions.extend(
-        (x, y) for y in (top, bottom + 1 - r) for x in (left - 1, right + 1 - r)
-    )
+    positions.extend((x, y) for y in (top, bottom - r) for x in (left, right - r))
     assert calls(u.SetWindowPos)[-5:] == [
         (hw, None, x, y, 0, 0, 0x55) for hw, (x, y) in enumerate(positions, grip)
     ]
@@ -122,9 +144,6 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     assert calls(u.SetLayeredWindowAttributes) == [(HANDLE, key, 255, 1), (20, 0, 1, 2)]
     for f in (u.GetDCEx, u.CreateWindowExW, g.CreateSolidBrush, g.CreateRectRgn):
         assert f.restype is ctypes.c_void_p
-    assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,)] + [
-        (91 + i,) for i in range(4)
-    ]
     assert calls(u.GetWindowRgn) == [(VIEW, 33)]
     for f in (u.IsZoomed, u.IsIconic, u.IsWindowVisible, u.GetDpiForWindow):
         assert set(calls(f)) == {(HANDLE,)}
@@ -136,14 +155,15 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     check_tiles(u, g, r)
     assert calls(g.CreateRectRgn) == [(0, 0, 784, 592), (0, 0, 0, 0), (0, 0, 0, 0)]
     strips = calls(g.SetRectRgn)
-    cuts = [16, 11, 8, 7, 6, 5, 4, 3, 2, 2, 2]
-    if r == 24:
-        cuts = [24, 17, 15, 13, 11, 10, 8, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2]
+    if r == 16:
+        cuts = [16, 11, 8, 7, 6, 5, 4, 3, 2, 2, 2] + [1] * 5
+    else:
+        cuts = [24, 17, 15, 13, 11, 10, 8, 7, 6, 6, 5, 4, 4, 3, 3, 2, 2] + [1] * 7
     assert strips == [
         (32, left, top, left + cut, top + 1)
         for y, cut in enumerate(cuts)
-        for top in (y, 592 - y)
-        for left in (-1, 785 - cut)
+        for top in (y, 591 - y)
+        for left in (0, 784 - cut)
     ]
     assert calls(g.CombineRgn) == [(31, 31, 32, 4)] * len(strips)
     assert calls(u.SetWindowRgn) == [(VIEW, 31, True)]

@@ -1,30 +1,46 @@
 import pytest
 
 from ritmelli.ports.window import chromeless
-from ritmelli.ports.window.corners_test import HANDLE, VIEW, calls, desktop
+from ritmelli.ports.window.corners_test import (
+    HANDLE,
+    VIEW,
+    calls,
+    check_uploads,
+    desktop,
+)
 
 
-@pytest.mark.parametrize("case", ["popup", "dc", "bitmap", "select", "update"])
+@pytest.mark.parametrize("case", ["popup", "dc", "bitmap", "select", "update", "move"])
 def test_a_refused_tile_releases_its_resources(
     monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
     u, g, dwm, _ = desktop(monkeypatch, 96)
     u.IsWindowVisible.return_value = 1
-    u.CreateWindowExW.side_effect = [20, 21, 0 if case == "popup" else 22]
-    g.CreateCompatibleDC.side_effect = [71, 0 if case == "dc" else 72]
-    g.CreateBitmap.side_effect = [91, 0 if case == "bitmap" else 92]
-    g.SelectObject.side_effect = [111, 91, 0 if case == "select" else 112, 92]
-    u.UpdateLayeredWindow.side_effect = [1, 0]
+    if case == "popup":
+        u.CreateWindowExW.side_effect = [20, 21, 0]
+    elif case == "dc":
+        g.CreateCompatibleDC.side_effect = [71, 0]
+    elif case == "bitmap":
+        g.CreateBitmap.side_effect = [91, 0]
+    elif case == "select":
+        g.SelectObject.side_effect = [111, 91, 0]
+    elif case == "update":
+        u.UpdateLayeredWindow.side_effect = [1, 0]
+    else:
+        u.SetWindowPos.side_effect = [1, 1, 0]
     undo = chromeless.take_off_title_bar(HANDLE, VIEW)
     chromeless.subclasses[HANDLE](HANDLE, 0x47, 0, 0, 1, 0)
-    destroyed = [(20,), (21,)] if case == "popup" else [(20,), (21,), (22,)]
-    assert sorted(calls(u.DestroyWindow)) == destroyed
-    assert calls(g.DeleteDC) == ([(71,)] if case in ("popup", "dc") else [(71,), (72,)])
-    bitmaps = [(91,), (92,)] if case in ("select", "update") else [(91,)]
-    assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,), *bitmaps]
-    assert u.UpdateLayeredWindow.call_count == (2 if case == "update" else 1)
-    if case == "update":
-        assert calls(g.SelectObject)[-1] == (72, 112)
+    created = 5 if case == "move" else 2 if case == "popup" else 3
+    assert sorted(calls(u.DestroyWindow)) == [(20 + i,) for i in range(created)]
+    if case in ("update", "move"):
+        check_uploads(g, 2 if case == "update" else 4)
+    else:
+        assert calls(g.DeleteDC) == (
+            [(71,)] if case in ("popup", "dc") else [(71,), (72,)]
+        )
+        bitmaps = [(91,), (92,)] if case == "select" else [(91,)]
+        assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,), *bitmaps]
+        assert u.UpdateLayeredWindow.call_count == 1
     assert calls(u.SetWindowRgn) == [(VIEW, 31, True), (VIEW, None, True)]
     assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, (0xFFFFFFFF,), 4)
     undo()
