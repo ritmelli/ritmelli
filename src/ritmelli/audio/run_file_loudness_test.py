@@ -42,6 +42,12 @@ def test_a_file_with_no_loudness_is_measured_once_at_a_time_and_aims_itself() ->
     run.load_deck(MEASURED, posted.append)
     run.load_deck(LoadDeck("https://a", 0.0, False, None), posted.append)
     run.load_deck(LoadDeck(Growing("partial.webm"), 0.0, False, None), posted.append)
+    [partial] = [
+        call
+        for call in sound.calls
+        if isinstance(call, Feed) and isinstance(call.stream, Growing)
+    ]
+    assert partial.measure
     run.load_deck(A, posted.append)
     run.load_deck(A, posted.append)
     run.load_deck(C, posted.append)

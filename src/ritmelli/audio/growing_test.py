@@ -5,9 +5,12 @@ from threading import Condition, Event, Thread
 import pytest
 
 from ritmelli.audio import growing
-from ritmelli.audio.feeder_test import Tape
-from ritmelli.audio.feeder_wave_test import read
+from ritmelli.audio.core.deck import Deck
+from ritmelli.audio.core.deck_test import value
+from ritmelli.audio.feeder import Feed, Feeder
+from ritmelli.audio.feeder_test import Tape, feeding, music, opener
 from ritmelli.audio.growing import Growing
+from ritmelli.audio.waveform import Waveforms
 from ritmelli.audio.waveform_test import noise
 
 
@@ -59,7 +62,26 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
         next(stream.blocks(Event()))
 
 
-def test_a_growing_file_keeps_its_waveform_like_a_remote_stream() -> None:
+def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:
     stream = Growing("partial.webm")
-    waves = read([(stream, 0.0, Tape(noise(0.04, 1), None))], 4)
-    assert waves.get(stream) is not None
+    deck, waves, tape = Deck(150), Waveforms(), Tape(noise(1.0, 1), None)
+    measures: dict[str, tuple[float, bool]] = {}
+    feeder = Feeder(deck, opener(tape), 150, 150, measures, waves)
+    with feeding(feeder):
+        deck.switch(1, 0.0)
+        feeder.ask(Feed(1, stream, 0.0, True, False, "youtube:a"))
+        assert tape.closed.wait(1)
+    assert waves.get("youtube:a") is not None
+    assert measures["youtube:a"][1]
+
+
+def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() -> None:
+    deck = Deck(4)
+    tape = Tape(music(1.0), RuntimeError("exit code 1"))
+    feeder = Feeder(deck, opener(tape), 4, 4, {})
+    with feeding(feeder):
+        deck.switch(1, 0.0)
+        feeder.ask(Feed(1, Growing("partial.webm"), 0.0, False, True))
+        assert tape.closed.wait(1)
+    assert [value(deck), value(deck)] == [1.0, None]
+    assert deck.failed == "exit code 1" and not deck.ended

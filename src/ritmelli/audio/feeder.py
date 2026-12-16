@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
-from ritmelli.audio.growing import streaming
+from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
 from ritmelli.audio.tuning import (
@@ -399,6 +399,8 @@ class Feeder:
         except Exception as error:
             reason = str(error)
             whole = False
+            if isinstance(reading.feed.stream, Growing):
+                frames = 0
         finally:
             if accumulator is not None:
                 accumulator.flush()

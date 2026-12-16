@@ -50,7 +50,8 @@ def command(ffmpeg: Path, stream: str, seconds: float) -> list[str]:
     if isinstance(stream, Growing):
         source = ["-protocol_whitelist", "pipe", "-xerror", "-i", "pipe:0"]
         if seconds:
-            source.extend(seek)
+            trim = f"aresample={RATE},atrim=start_sample={round(seconds * RATE)}"
+            source.extend(["-af", trim])
     else:
         source = [*network(stream), *seek, "-i", stream]
     return [
@@ -96,7 +97,8 @@ class ProgressiveDecoder(FfmpegDecoder):
         super().__init__(child)
         self._stream = stream
         self._stopped = threading.Event()
-        threading.Thread(target=self._copy, daemon=True).start()
+        self._writer = threading.Thread(target=self._copy, daemon=True)
+        self._writer.start()
 
     def _copy(self) -> None:
         try:
@@ -111,6 +113,7 @@ class ProgressiveDecoder(FfmpegDecoder):
         self._stopped.set()
         self._stream.notify()
         super().close()
+        self._writer.join()
 
 
 def decoder(ffmpeg: Path) -> OpenDecoder:

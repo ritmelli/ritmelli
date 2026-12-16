@@ -29,16 +29,21 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
     child.close.side_effect = closed.set
     spawn = Mock(return_value=child)
     monkeypatch.setattr(run, "spawn", spawn)
-    seconds = 3.0 if end == "finish" else 0.0
+    seconds = 1.234519 if end == "finish" else 0.0
     reader = run.decoder(FFMPEG)(stream, seconds)
     try:
         args = spawn.call_args.args[0]
         source = ["-protocol_whitelist", "pipe", "-xerror", "-i", "pipe:0"]
-        seek = ["-ss", "3.0"] if end == "finish" else []
+        seek = (
+            ["-af", "aresample=48000,atrim=start_sample=59257"]
+            if end == "finish"
+            else []
+        )
         assert args[args.index("error") + 1 : args.index("-f")] == source + seek
         assert heard.wait(1) and background == [True] and not closed.is_set()
         if end == "cancel":
             reader.close()
+            assert closed.is_set()
         else:
             if end == "finish":
                 with file.open("ab") as writer:
