@@ -50,13 +50,13 @@ proof = "Replays the failing search or link named in the PR through the youtube 
 [[kind]]
 name = "theme"
 title = "Visual tweak to a screen piece"
-paths = ["ui/src/pieces/**", "ui/src/pixel/**"]
+paths = ["ui/src/pieces/**"]
 proof = "Starts the app in --mock and attaches screenshots of the piece before and after the change."
 
 [[kind]]
 name = "piece"
 title = "New screen piece and its place in a layout"
-paths = ["ui/src/pieces/**", "ui/src/layouts/**", "ui/src/pixel/**"]
+paths = ["ui/src/pieces/**", "ui/src/layouts/**"]
 proof = "Checks that the piece has the same keys in pt and en, starts the app in --mock, and attaches a screenshot of the layout with the piece."
 
 [[kind]]

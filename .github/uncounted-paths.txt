@@ -1,5 +1,4 @@
 uv.lock
-ui/src/pixel/sheets
 src/ritmelli/storage/legacy/fixtures
 src/ritmelli/update/fixtures
 src/ritmelli/machine/fixtures
