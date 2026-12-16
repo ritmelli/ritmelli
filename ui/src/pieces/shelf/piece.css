@@ -104,6 +104,7 @@
 }
 #shelf .dot { left: 8px; }
 #shelf .more { right: 8px; }
+#shelf .more:focus-visible { box-shadow: 0 0 0 7px var(--glass-opaque); }
 #shelf :is(.dot, .more) svg { width: 16px; height: 16px; }
 #shelf .records .cover::after, #shelf .dot { opacity: 0; transition: opacity 180ms ease; }
 @media (hover: hover) and (pointer: fine) {
@@ -310,11 +311,11 @@ body > .flying-record > .cover {
    above the dock in the top layer, over every z-index: it hides while a record is in flight, so it cannot cover the
    label. */
 body.dragging-record #notice { visibility: hidden; }
-body > .flying-record[data-drop-target]::after {
-  content: attr(data-drop-target); position: absolute; left: calc(50% + var(--label-shift, 0px));
+body > .flying-record > .drop-label {
+  position: absolute; left: calc(50% + var(--label-shift, 0px));
   bottom: calc(100% + 18px); translate: -50%;
-  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
-  border-radius: 999px;
+  padding: 8px 14px 9px; white-space: nowrap; border-radius: 999px;
+  font-size: clamp(20px, min(1.125vw, 2vh), 25px); font-weight: 700; line-height: 1;
 }
 @keyframes lift-record { from { transform: none; box-shadow: 0 0 0 rgba(12, 2, 0, .45); } }
 @media (prefers-reduced-motion: reduce) { body > .flying-record > .cover { animation: none; } }

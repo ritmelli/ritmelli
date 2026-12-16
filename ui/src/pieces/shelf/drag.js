@@ -8,6 +8,7 @@
  */
 
 import { onEscape } from "../overlay.js";
+import { refract } from "../refraction.js";
 
 /** @import { LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -37,6 +38,11 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
 export function dragToDock(root, records, { record: find, enqueue, t }) {
   if (!root.closest(".desk")) return () => {};
   const reduced = matchMedia(REDUCED);
+  const label = Object.assign(document.createElement("span"), {
+    className: "drop-label glass-anchored",
+    textContent: t("shelf.add_to_queue"),
+  });
+  refract(label, "anchored");
   /** @type {Drag | null} */
   let drag = null;
   let touchedAt = 0;
@@ -73,9 +79,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
    * @param {HTMLDivElement} flying
    */
   function labelShift(flying) {
-    const label = getComputedStyle(flying, "::after");
-    const across = ["width", "padding-left", "padding-right", "border-left-width", "border-right-width"];
-    const half = across.reduce((sum, name) => sum + parseFloat(label.getPropertyValue(name)), 0) / 2;
+    const half = label.getBoundingClientRect().width / 2;
     const box = flying.getBoundingClientRect();
     const middle = box.left + box.width / 2;
     return Math.max(half - middle, Math.min(0, document.documentElement.clientWidth - half - middle));
@@ -90,10 +94,14 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
    * @param {HTMLElement | null} dock
    */
   function highlight(active, flying, dock) {
-    if (active.target && active.target !== dock) delete active.target.dataset.dropTarget;
-    if (dock) dock.dataset.dropTarget = flying.dataset.dropTarget = t("shelf.add_to_queue");
-    else delete flying.dataset.dropTarget;
-    active.target = dock;
+    if (dock !== active.target) {
+      if (active.target) delete active.target.dataset.dropTarget;
+      if (dock) {
+        dock.dataset.dropTarget = label.textContent;
+        flying.append(label);
+      } else label.remove();
+      active.target = dock;
+    }
     if (dock) flying.style.setProperty("--label-shift", `${labelShift(flying)}px`);
   }
 
@@ -102,6 +110,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     clearTimeout(drag.timer);
     if (drag.touch) drag.origin.removeEventListener("touchmove", lockTouch);
     if (drag.target) delete drag.target.dataset.dropTarget;
+    label.remove();
     drag.flying?.remove();
     drag.li.classList.remove("lifted");
     document.body.classList.remove("dragging-record");
@@ -153,7 +162,6 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   function returnBack(active, flying) {
     const { record } = active;
     active.flying = null;
-    delete flying.dataset.dropTarget;
     finish();
     const box = records.querySelector(`li[data-id="${CSS.escape(record.id)}"] .cover`)?.getBoundingClientRect();
     if (!box || reduced.matches) return flying.remove();
