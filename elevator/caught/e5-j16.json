@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/ports/window/run.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-16T03:28:27+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/window/run_test.py", "rule": "test-compares-a-constant-with-its-copy", "time": "2026-12-16T03:28:57+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "b0c3c56e19f07b005c403ed02ebfee81ae4851d598985c242ae32d4b27e23310"
+  "fingerprint": "2468e2a39bfcfa266dae9c4fc41b0fb344b11b473ed3644e13a1b64a40e0ef39"
 }

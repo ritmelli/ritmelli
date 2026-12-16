@@ -98,9 +98,11 @@ class Placement(ctypes.Structure):
 
 
 class Window:
+    workers: tuple[str, ...] = ()
+
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
-            **{name: Fired(self, True) for name in NAMES.split()}
+            **{name: Fired(self, name not in self.workers) for name in NAMES.split()}
         )
         settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
         webview2 = SimpleNamespace(
@@ -119,6 +121,8 @@ class Window:
 
     def set_bounds(self, x: int, y: int, width: int, height: int) -> None:
         self.native.Bounds = SimpleNamespace(X=x, Y=y, Width=width, Height=height)
+        if not self.events.before_show.is_set():
+            self.native.RestoreBounds = self.native.Bounds
 
     def before_show(self, *, maximized: bool) -> SimpleNamespace:
         self.events.before_show.set()
@@ -295,6 +299,7 @@ def test_with_nothing_saved_the_window_opens_centered_and_lives_until_close_wind
         },
         ("title bar off", HWND),
         "destroy",
+        "user32",
         "user32",
     ]
 
