@@ -13,6 +13,7 @@ from typing import Any
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Constant, Emit, Event, runs
 from ritmelli.kernel.keeper import Keeper
@@ -32,6 +33,7 @@ from ritmelli.sources.effects import (
     FindChannel,
     FindSimilar,
     FindSongs,
+    PrepareAudio,
     Resolve,
     Resolved,
     ResolveFailed,
@@ -65,6 +67,13 @@ FIND_TIMEOUT = Constant(
 CHANNEL_TIMEOUT = Constant(
     10, "s", why="The channel only shows on the screen: nobody waits on it."
 )
+
+
+@runs(PrepareAudio, rail="sources")
+def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
+    owner = getattr(emit, "__self__", None)
+    if isinstance(owner, Keeper):
+        standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
 def _wanted(effect: Resolve, emit: Emit) -> None:

@@ -12,6 +12,7 @@ from ritmelli.sources.effects import (
     FindSimilar,
     FindSongs,
     Hit,
+    PrepareAudio,
     Resolve,
     Resolved,
     ResolveFailed,
@@ -47,6 +48,10 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         emit(ResolveFailed(effect, "mock refused"))
     else:
         emit(Resolved(effect, f"memory:{effect.ref}"))
+
+
+@runs(PrepareAudio, rail="sources")
+def prepare_audio(_effect: PrepareAudio, _emit: Emit, /) -> None: ...
 
 
 @runs(FindChannel, rail="sources")

@@ -10,6 +10,12 @@ from ritmelli.kernel import Effect, Event
 
 
 @dataclass(frozen=True)
+class PrepareAudio(Effect):
+    ref: str
+    on_air: str
+
+
+@dataclass(frozen=True)
 class Resolve(Effect):
     ref: str
     attempt: int = 1

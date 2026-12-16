@@ -6,6 +6,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.transition.ops.possible import possible
 from ritmelli.features.transition.ops.prepared import prepared
+from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import Armed, DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 
@@ -31,4 +32,5 @@ def deck_changed(state: State, event: DeckChanged, /) -> Outcome[Result]:
         return Outcome(ordered.state, effects=drop, events=asked)
     waiting = replace(left, stage="waiting")
     marking = MarkDeck(mark, lane="transition.mark")
-    return Outcome(ordered.state.put(waiting), (*drop, marking), asked)
+    ready = ordered.state.put(waiting)
+    return Outcome(ready, (*drop, marking, *upcoming(ready)), asked)

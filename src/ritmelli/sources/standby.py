@@ -13,7 +13,7 @@ from typing import Any
 
 from ritmelli.kernel import Constant
 from ritmelli.sources import children
-from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
@@ -57,9 +57,15 @@ def _download(target: str, timeout: float) -> Pending:
 
 
 def _pending(
-    effect: Resolve, target: str, timeout: float, retrying: bool
+    effect: Resolve,
+    target: str,
+    timeout: float,
+    retrying: bool,
+    wanted: Callable[[], bool] | None = None,
 ) -> Pending | None:
     with lock:
+        if wanted is not None and not wanted():
+            return None
         if retrying:
             previous = kept.get(effect.ref)
             return previous if previous and not previous.served else None
@@ -78,6 +84,26 @@ def _pending(
         evicted[ref] = old
     old.answer.add_done_callback(lambda _: _release(ref, old))
     return pending
+
+
+def prepare(effect: PrepareAudio, wanted: Callable[[], bool]) -> None:
+    request = Resolve(effect.ref, on_air=effect.on_air)
+    target = effect.ref.removeprefix("youtube:")
+    try:
+        pending = _pending(request, target, PREPARE, False, wanted)
+    except OSError as error:
+        print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+        return
+    if pending is None:
+        return
+
+    def finished(answer: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
+        if isinstance(answer.result(), children.SourceFailed):
+            with lock:
+                if kept.get(effect.ref) is pending:
+                    kept.pop(effect.ref).folder.cleanup()
+
+    pending.answer.add_done_callback(finished)
 
 
 def _fallback(found: Resolved | None, refused: Exception | None) -> Resolved | None:
