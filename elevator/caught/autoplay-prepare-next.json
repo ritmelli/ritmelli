@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/transition/upcoming_test.py", "rule": "reportPrivateUsage", "time": "2026-12-16T19:13:23+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-16T19:15:44+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "87016afd8ab5e2bb226b5945e609c8d31756fa5e3638cbc0c4558358489c3683"
+  "fingerprint": "7de3208ecddf5dce42c0bff643e53d41e0785d78c730a23cf399be4224deeaa9"
 }
