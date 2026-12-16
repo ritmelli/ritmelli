@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
+from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.loudness.meter import Loudness, gain_db
 from ritmelli.audio.messages import BLOCK, CHANNELS, RATE, Released
 from ritmelli.audio.tuning import (
@@ -151,7 +152,7 @@ class Measuring:
         self._measures = measures
         self._key = feed.tag or feed.stream
         _, whole = measures.get(self._key, (None, False))
-        self.on = feed.measure and not whole and feed.stream.startswith("http")
+        self.on = feed.measure and not whole and streaming(feed.stream)
         self._said: tuple[float, bool] | None = None
         self._loudness = Loudness()
         self._guesses = [LOUDNESS_GUESS_S, LOUDNESS_LATE_GUESS_S]
@@ -375,10 +376,10 @@ class Feeder:
 
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
         feed = reading.feed
-        http = feed.stream.startswith("http")
-        limit = self._stream_ahead if http else self._ahead
+        live = streaming(feed.stream)
+        limit = self._stream_ahead if live else self._ahead
         write = partial(self._waves.write, feed.tag or feed.stream)
-        accumulator = Accumulator(feed.seconds, write) if http else None
+        accumulator = Accumulator(feed.seconds, write) if live else None
         frames = 0
         reason = "the decoder gave no audio"
         whole = feed.seconds == 0
@@ -398,6 +399,8 @@ class Feeder:
         except Exception as error:
             reason = str(error)
             whole = False
+            if isinstance(reading.feed.stream, Growing):
+                frames = 0
         finally:
             if accumulator is not None:
                 accumulator.flush()

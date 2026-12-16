@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-16T19:49:24+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/feeder_wave_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-16T19:49:24+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "b8506d83124ea0630f13873a1451812d1dd90d42ca06d6bab618beb9ef223cb3"
+}

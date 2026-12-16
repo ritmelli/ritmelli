@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ritmelli.audio.feeder import Decoder, OpenDecoder
+from ritmelli.audio.growing import Growing
 from ritmelli.audio.messages import CHANNELS, RATE
 from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S, MEASURE_S, WAVE_RATE
 from ritmelli.ports.process.child import (
@@ -45,16 +46,20 @@ def network(stream: str) -> list[str]:
 
 
 def command(ffmpeg: Path, stream: str, seconds: float) -> list[str]:
+    seek = ["-ss", str(seconds)]
+    if isinstance(stream, Growing):
+        source = ["-protocol_whitelist", "pipe", "-xerror", "-i", "pipe:0"]
+        if seconds:
+            trim = f"aresample={RATE},atrim=start_sample={round(seconds * RATE)}"
+            source.extend(["-af", trim])
+    else:
+        source = [*network(stream), *seek, "-i", stream]
     return [
         str(ffmpeg),
         "-nostdin",
         "-v",
         "error",
-        *network(stream),
-        "-ss",
-        str(seconds),
-        "-i",
-        stream,
+        *source,
         "-f",
         "f32le",
         "-ac",
@@ -87,9 +92,36 @@ class FfmpegDecoder:
             self._child.wait(EXIT_S)
 
 
+class ProgressiveDecoder(FfmpegDecoder):
+    def __init__(self, child: Child, stream: Growing) -> None:
+        super().__init__(child)
+        self._stream = stream
+        self._stopped = threading.Event()
+        self._writer = threading.Thread(target=self._copy, daemon=True)
+        self._writer.start()
+
+    def _copy(self) -> None:
+        try:
+            for data in self._stream.blocks(self._stopped):
+                self._child.write(data)
+        except OSError:
+            self._child.kill()
+        finally:
+            self._child.close()
+
+    def close(self) -> None:
+        self._stopped.set()
+        self._stream.notify()
+        super().close()
+        self._writer.join()
+
+
 def decoder(ffmpeg: Path) -> OpenDecoder:
     def open_decoder(stream: str, seconds: float) -> Decoder:
-        return FfmpegDecoder(spawn(command(ffmpeg, stream, seconds)))
+        child = spawn(command(ffmpeg, stream, seconds))
+        if isinstance(stream, Growing):
+            return ProgressiveDecoder(child, stream)
+        return FfmpegDecoder(child)
 
     return open_decoder
 

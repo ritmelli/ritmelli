@@ -66,6 +66,7 @@ from ritmelli.audio.effects import (
     WaveformFailed,
 )
 from ritmelli.audio.feeder import Feed
+from ritmelli.audio.growing import streaming
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
     RATE,
@@ -358,7 +359,7 @@ def _measure(
     attached: Attached, stream: str, lufs: float | None, tag: str | None
 ) -> None:
     whole = tag is not None and attached.sound.measured_whole(tag)
-    if lufs is None and not whole and not stream.startswith("http"):
+    if lufs is None and not whole and not streaming(stream):
         if stream not in attached.measuring and stream not in attached.measured:
             done = partial(_file_measured, attached, stream, tag)
             attached.measuring[stream] = attached.measure_file(stream, done)
@@ -398,9 +399,7 @@ def _stop_measure_going_off_air(attached: Attached, coming: str | None) -> None:
 
 
 def _feed(attached: Attached, load: LoadDeck) -> Feed:
-    measure = load.lufs is None and (
-        load.tag is not None or load.stream.startswith("http")
-    )
+    measure = load.lufs is None and (load.tag is not None or streaming(load.stream))
     generation = next(attached.generations)
     return Feed(generation, load.stream, load.start, measure, load.repeat, load.tag)
 
