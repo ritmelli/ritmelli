@@ -1,0 +1,72 @@
+name: Window event proof
+on:
+  pull_request:
+    branches: [e5-j15a]
+permissions:
+  contents: read
+jobs:
+  webview2:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: cd0c0e7f3519dbb1319aeeb8b043769b2bed4f7a
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: Open a restored window and verify its first event
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          @'
+          import time
+          import webview
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from threading import Thread
+
+          from ritmelli.ports.window import run
+          from ritmelli.ports.window.effects import WindowShown
+          from ritmelli.storage.window import saved
+
+          events = []
+          errors = []
+
+          def record(event):
+              events.append(event)
+              window = webview.windows[0]
+              try:
+                  if window.native.browser.webview.CoreWebView2 is None:
+                      errors.append("Missing WebView2 core")
+                  print("WebView2:", window.native.browser.webview.GetType().FullName, flush=True)
+              except Exception as exc:
+                  errors.append(str(exc))
+
+          def close_after_start():
+              for _ in range(600):
+                  if run.windows and events:
+                      break
+                  time.sleep(0.1)
+              if not run.windows:
+                  errors.append("No window appeared")
+                  return
+              run.windows[0].destroy()
+
+          with TemporaryDirectory(ignore_cleanup_errors=True) as storage:
+              folder = Path(storage)
+              page = folder / "page.html"
+              page.write_text("<!doctype html><title>Window proof</title>", encoding="utf-8")
+              saved(folder, dict(x=32, y=32, width=800, height=560, maximized=False))
+              assert run._webview2()
+              closer = Thread(target=close_after_start, daemon=True)
+              closer.start()
+              run.show(page.as_uri(), "Window proof", folder, record)
+              closer.join(10)
+              print("Events:", events, flush=True)
+              assert not closer.is_alive() and not errors, errors
+              assert events and events[0] == WindowShown(chromeless=True, maximized=False)
+              print("Window closed")
+          '@ | uv run python -
