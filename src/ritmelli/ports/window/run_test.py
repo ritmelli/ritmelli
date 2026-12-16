@@ -344,7 +344,7 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 
     assert lived(monkeypatch, tmp_path, life, dpi=120)[:3] == [
         "user32",
-        (675, 88, 0),
+        (675, 87, 0),
         ("Ritmelli", URL, opened_at(1000, 700, 40, 50, maximized=False)),
     ]
     assert json.loads(file.read_bytes()) == {
@@ -386,6 +386,7 @@ def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
         "altura": 700,
         "maximizada": True,
     }
+    assert run.opened(tmp_path / run.PHYSICAL) == {}
 
 
 def test_a_window_closed_minimized_saves_the_place_it_had_before_it(

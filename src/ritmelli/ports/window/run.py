@@ -112,23 +112,23 @@ def _placed(folder: Path, /) -> Position:
     match opened(folder / PHYSICAL):
         case {"x": x, "y": y, "width": width, "height": height}:
             box = x, y, width, height
-            bounds = box if _logical(box, scale).items() <= place.items() else None
+            bounds = box if place | _logical(box, scale) == place else None
         case _:
             bounds = None
     match place:
         case {"width": w, "x": x, "y": y}:
             if bounds:
                 left, top, width, _ = bounds
-                cx, cy = left + width // 2, top + TITLE_BAR_MIDDLE * scale
             else:
-                cx, cy = (x + w / 2) * scale, (y + TITLE_BAR_MIDDLE) * scale
-            middle = wintypes.POINT(round(cx), round(cy))
+                left, top, width = int(x * scale), int(y * scale), int(w * scale)
+            cx, cy = left + width // 2, top + TITLE_BAR_MIDDLE * scale
+            middle = wintypes.POINT(cx, round(cy))
             if not user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL):
                 del place["x"], place["y"]
                 return place, None
+            return place, bounds
         case _:
             return place, None
-    return place, bounds
 
 
 def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:
