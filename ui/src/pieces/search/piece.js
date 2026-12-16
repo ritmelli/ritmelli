@@ -290,7 +290,8 @@ export function mount(root, { send, mirror, t }) {
     showError(youtubeHidden && failed?.key === "search.failed" ? null : failed);
     const over = end && hits.length ? t("search.end") : "";
     if (more) tail.replaceChildren(made("span", "lamp"), t("search.loading_more"));
-    else tail.textContent = stuck ? t("search.more_failed") : over;
+    else if (stuck) tail.textContent = t(lit && !shelf.hidden ? "search.more_failed_short" : "search.more_failed");
+    else tail.textContent = over;
     if (hits !== drawn) {
       const grown = drawn.length > 0 && drawn.every((hit, at) => hits[at] === hit);
       const rows = hits.slice(grown ? drawn.length : 0).map((hit) => row(hit, link));
