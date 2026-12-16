@@ -106,6 +106,10 @@ pt = "Carregando mais resultados."
 en = "Couldn't load more results. Scroll down to try again."
 pt = "Não foi possível carregar mais resultados. Role a lista para tentar novamente."
 
+["search.more_failed_short"]
+en = "Couldn't load more. Reopen search to retry."
+pt = "Erro ao carregar mais. Reabra a busca."
+
 ["search.end"]
 en = "End of results."
 pt = "Fim dos resultados."
