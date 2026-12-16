@@ -83,9 +83,9 @@
 /* While two tracks cross: the pill that says how, the two covers side by side, the one going out smaller and dimmed,
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
    cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
-   so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
-   the visor, and the names never. At 54 px even the smaller cover keeps at least 48 px. When the phone is too
-   short for the covers, names and visor together, the transport moves down and the column scrolls. */
+   so the transport stays put. The covers shrink first, then the visor. The smaller outgoing cover sets the minimum
+   height of the pair so both stay visible. Names that need more lines than the room holds push the transport down
+   and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
@@ -130,6 +130,12 @@
   #player .buttons { margin-bottom: var(--player-gap); }
   #player .buttons .toggle { width: 48px; height: 48px; padding: 0; }
   #player .continue { min-height: 44px; }
+}
+/* On a short phone, fit the crossing in the room above the transport even when the quick sounds are present. */
+@container player (height < 550px) {
+  #player .status { padding-block: 2px; margin-bottom: 2px; }
+  #player .names { margin-top: 2px; }
+  #player .crossing { padding-bottom: 2px; }
 }
 /* At the smallest cover, keep the room above the transport for two lines of each name during a crossing. */
 @container player (500px <= height < 700px) {
