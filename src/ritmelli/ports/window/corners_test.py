@@ -14,10 +14,10 @@ VIEW = 12
 
 def calls(f: Mock) -> list[tuple[Any, ...]]:
     def value(arg: Any) -> Any:
-        obj = getattr(arg, "_obj", arg)
+        obj = getattr(arg, "_obj", None)
         if isinstance(obj, RECT):
             return obj.left, obj.top, obj.right, obj.bottom
-        return getattr(obj, "value", obj)
+        return (obj.value,) if obj is not None else getattr(arg, "value", arg)
 
     return [tuple(map(value, c.args)) for c in f.call_args_list]
 
@@ -57,7 +57,7 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     assert calls(u.SendMessageW) == [(HANDLE, 0xA1, 14, 89)]
     assert isinstance(grip, ctypes.c_void_p)
     assert (hook, grip.value, data) == ("SetWindowSubclass", 20, 0)
-    assert calls(dwm.DwmSetWindowAttribute) == [(HANDLE, 34, 0xFFFFFFFE, 4)]
+    assert calls(dwm.DwmSetWindowAttribute) == [(HANDLE, 34, (0xFFFFFFFE,), 4)]
     assert calls(u.SetWindowLongW) == [(HANDLE, -20, 0x80000)]
     (background,), (key,) = calls(g.CreateSolidBrush)
     rgb = bytes.fromhex(run.BACKGROUND[1:])
@@ -66,7 +66,6 @@ def check_cut(u: Mock, g: Mock, dwm: Mock, r: int, windows: Windows) -> None:
     for f in (u.GetDCEx, u.CreateWindowExW, g.CreateSolidBrush, g.CreateRectRgn):
         assert f.restype is ctypes.c_void_p
     assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,)]
-    assert calls(u.ReleaseDC) == [(HANDLE, 30)]
     assert calls(u.GetWindowRgn) == [(VIEW, 33)]
     for f in (u.IsZoomed, u.IsIconic, u.IsWindowVisible, u.GetDpiForWindow):
         assert set(calls(f)) == {(HANDLE,)}
@@ -113,14 +112,14 @@ def test_window_corners(monkeypatch: pytest.MonkeyPatch, dpi: int, r: int) -> No
     check_cut(u, g, dwm, r, windows)
     windows.window, u.page = (100, 60, 900, 660), (108, 60, 892, 652)
     assert send() == 142 and calls(u.SetWindowPos)[-1][2:4] == (893, 60)
-    assert u.SetWindowRgn.call_count == 1
-    assert send(0x84) == 264 and u.GetDCEx.call_count == 1
+    assert send(0x84) == 264 and u.SetWindowRgn.call_count == u.GetDCEx.call_count == 1
     assert send(15) == 30 and u.GetDCEx.call_count == 2
     u.IsZoomed.return_value, u.SetWindowRgn.side_effect = 1, [0, 1]
     assert send() == 142 and u.GetWindowRgn.call_count == 2
     assert len(brushes := calls(g.CreateSolidBrush)) == 5 and brushes[4] == brushes[0]
     assert calls(u.FillRect)[4:] == [(30, (0, 0, 800, 600), 55)]
     assert calls(g.DeleteObject)[-1] == (55,)
+    assert calls(u.ReleaseDC) == [(HANDLE, 30)] * 3
     assert calls(u.SetWindowRgn)[1:] == [(VIEW, None, True)] * 2
     assert calls(u.InvalidateRect) == [(HANDLE, None, True)]
     u.IsZoomed.return_value, u.SetWindowRgn.side_effect = 0, None
@@ -140,7 +139,7 @@ def test_window_corners(monkeypatch: pytest.MonkeyPatch, dpi: int, r: int) -> No
     assert calls(u.SetWindowLongW)[-1] == (HANDLE, -20, 2)
     assert calls(u.DestroyWindow) == [(20,), (21,), (22,), (23,)]
     assert calls(u.SetWindowRgn)[-1] == (VIEW, None, True)
-    assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, 0xFFFFFFFF, 4)
+    assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, (0xFFFFFFFF,), 4)
 
 
 @pytest.mark.parametrize("case", ["style", "margin", "height"])
@@ -169,7 +168,7 @@ def check_refusal(monkeypatch: pytest.MonkeyPatch, case: str) -> None:
     if case != "move":
         assert calls(g.DeleteObject) == ([(31,), (32,)] if case == "region" else [])
     if case != "style":
-        assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, 0xFFFFFFFF, 4)
+        assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, (0xFFFFFFFF,), 4)
     proc(HANDLE, 0x82, 0, 0, 1, 0)
     undo()
     assert len(calls(dwm.DwmSetWindowAttribute)) == (0 if case == "style" else 2)
