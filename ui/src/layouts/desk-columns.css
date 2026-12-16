@@ -101,7 +101,7 @@
   /* The hero already leaves room below it. In Mix & voice keep just that gap above the tabs and the focus
      clearance under the glass, so the column need not scroll to show them together. */
   .desk > .column:has(.mix-place:not([hidden])) { --under-tabs: var(--room); }
-  .desk .tabs-place:has(> .mix-place:not([hidden])) { margin-top: calc(-1 * var(--stack-gap)); }
+  .desk #hero:not([hidden]) + .tabs-place:has(> .mix-place:not([hidden])) { margin-top: calc(-1 * var(--stack-gap)); }
   .desk > .side-panel { display: contents; }
   .desk > .panel-glass { display: none; }
   .desk #youtube_down:not([data-over]) { width: min(100%, 522px); }
