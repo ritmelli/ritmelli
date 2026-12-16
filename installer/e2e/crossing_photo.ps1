@@ -183,7 +183,7 @@ function Get-WebView2([string]$Data = $Local) {
   @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object CommandLine -like "*$janela*")
 }
 
-# The app that v0.7.0 opened again closes on its shutdown, as its Turn off button does. A shutdown that comes before
+# The app that v0.7.0 opened again closes on its shutdown, as its Shut down button does. A shutdown that comes before
 # its window shows closes nothing, so it first waits for the page of that window to talk to the app.
 function Close-Reopened([string]$App) {
   $page = { Get-NetTCPConnection -RemotePort 8799 -State Established -ErrorAction SilentlyContinue | Where-Object OwningProcess -in @(Get-WebView2).ProcessId }

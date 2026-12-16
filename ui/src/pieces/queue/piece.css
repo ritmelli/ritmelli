@@ -111,7 +111,7 @@
    SYNC ready in a pill. Clear dims while pressed, and Remove only while it is down, which a touch puts only where it
    removes, as :active comes on a touch anywhere on the key; Play and Save keep the press of the desk. The empty
    queue says so in the middle of the room under the name. On a phone too narrow for Up next, Shuffle, Repeat and
-   Similar on one line, Similar goes under them. */
+   Autoplay on one line, Autoplay goes under them. */
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
 [data-role="phone"] #queue header { flex-wrap: wrap; padding: 0; }
 [data-role="phone"] #queue h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: normal; }
