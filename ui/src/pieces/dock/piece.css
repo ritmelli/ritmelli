@@ -57,6 +57,7 @@
 #dock .tag:has(.value:empty) { display: none; }
 @media (min-width: 1000px) {
   @container (width < 310px) { #dock .tag { display: none; } }
+  @container (width < 160px) { #dock .thumb { display: none; } }
 }
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
@@ -80,6 +81,13 @@
    white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than
    the dock and paints over it under the pointer. */
 #dock[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* In the narrowest two-column windows, leave room for Up next inside the button that opens the queue. */
+@media (1000px <= width < 1140px) {
+  #dock { gap: 6px; padding-inline: 14px; }
+  #dock .buttons { gap: 6px; }
+  #dock .right :is(.autoplay, .queue) { padding-inline: 8px; }
+}
 
 @media (max-width: 999.98px) {
   #dock { height: 70px; gap: 10px; padding: 0 18px; }

@@ -69,10 +69,7 @@
         "start": 103.12,
         "end": 123.12
       },
-      "reason": null,
-      "speed_out": 1,
-      "ramp_out": 0,
-      "ramp_out_at": 0
+      "reason": null
     }
   },
   "autoplay": {"on": true},
