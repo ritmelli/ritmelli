@@ -84,9 +84,9 @@ const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ colu
  * glass, Mute voice at their right and under them the place of the shelf order, #shelf-order, over what the open tab
  * shows. Quick sounds shows the quick sounds, and Mix & voice the other pieces of the side panel, on a glass of its
  * own. The pill of the open tab slides to the tab clicked, and the column comes back to where it was scrolled while
- * that tab was last open, so the shelf shows again the records it showed; a tab not open
- * before opens at the scroll where the strip sticks, or as far as the column scrolls, with what it shows right under
- * the strip. While the column is scrolled the strip lies on a dark shade, and its height goes to --tabs-height, which
+ * that tab was last open. The shelf order comes back before the scroll is restored, so its height does not shift
+ * the records again. Each tab first opens where the strip sticks or as far as the column scrolls. Measure after
+ * opening since Mix & voice sits closer to the hero. The scrolled strip has a dark shade and sets --tabs-height, which
  * the column keeps clear over a control it scrolls to. As the window narrows, the tab that shows the focus opens and
  * the column scrolls to the focus, there or on the strip, once the desk has taken its new size, so it and an open
  * dialog stay shown; as it widens, a tab that has the focus hands it to the first control shown of what it opened. From
@@ -139,20 +139,22 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
     const controls = shown.flatMap((each) => /** @type {HTMLElement[]} */ ([...each.querySelectorAll("button, input")]));
     controls.find((each) => each.checkVisibility())?.focus();
   });
+  const shade = (/** @type {number} */ top) => strip.toggleAttribute("data-scrolled", top > SCROLLED_PX);
   list.addEventListener("click", (event) => {
     const name = event.target instanceof Element ? event.target.closest("button")?.dataset.tab : undefined;
     if (!name || name === open) return;
     scrolled[open] = column.scrollTop;
-    const sticks = below(place, column) + column.scrollTop;
     place.dataset.from = TABS.indexOf(name) > TABS.indexOf(open) ? "right" : "left";
     open = name;
     lay();
     slide(true);
-    column.scrollTop = scrolled[name] ?? sticks;
+    if (name === "shelf") shade(scrolled[name]);
+    column.scrollTop = scrolled[name] ?? below(place, column) + column.scrollTop;
+    shade(column.scrollTop);
   });
   new ResizeObserver(() => slide(false)).observe(list);
   new ResizeObserver(() => column.style.setProperty("--tabs-height", `${strip.offsetHeight}px`)).observe(strip);
-  column.addEventListener("scroll", () => strip.toggleAttribute("data-scrolled", column.scrollTop > SCROLLED_PX));
+  column.addEventListener("scroll", () => shade(column.scrollTop));
   const draw = () => {
     const n = (mirror.state.library?.shelf.length ?? 0).toLocaleString(document.documentElement.lang);
     for (const button of buttons) {
