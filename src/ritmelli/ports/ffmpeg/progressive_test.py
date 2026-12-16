@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from ritmelli.audio.growing import Growing
+from ritmelli.audio.messages import RATE
 from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.ffmpeg.run_test import FFMPEG
 from ritmelli.ports.process.child import Child
@@ -29,15 +30,13 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
     child.close.side_effect = closed.set
     spawn = Mock(return_value=child)
     monkeypatch.setattr(run, "spawn", spawn)
-    seconds = 1.234519 if end == "finish" else 0.0
+    seconds = 2.75 / RATE if end == "finish" else 0.0
     reader = run.decoder(FFMPEG)(stream, seconds)
     try:
         args = spawn.call_args.args[0]
         source = ["-protocol_whitelist", "pipe", "-xerror", "-i", "pipe:0"]
         seek = (
-            ["-af", "aresample=48000,atrim=start_sample=59257"]
-            if end == "finish"
-            else []
+            ["-af", f"aresample={RATE},atrim=start_sample=3"] if end == "finish" else []
         )
         assert args[args.index("error") + 1 : args.index("-f")] == source + seek
         assert heard.wait(1) and background == [True] and not closed.is_set()
@@ -49,7 +48,7 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
                 with file.open("ab") as writer:
                     writer.write(b"second")
             stream.notify(end == "finish")
-        assert closed.wait(1)
+            assert closed.wait(1)
         sent = [call.args[0] for call in child.write.call_args_list]
         assert sent == ([b"first", b"second"] if end == "finish" else [b"first"])
         assert child.kill.called == (end != "finish")
