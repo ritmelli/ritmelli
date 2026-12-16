@@ -172,8 +172,8 @@ After the first line, up to 15 lines say what changes for the person using the a
 | `voice-effect` | A voice effect, new or tuned | `src/ritmelli/features/voice/effects/**` |
 | `source` | A new music source | `src/ritmelli/sources/*/**`, `src/ritmelli/features/*/**`, `ui/src/pieces/**`, `typings/**`, `pyproject.toml`, `uv.lock` |
 | `youtube` | A YouTube fix | `src/ritmelli/sources/youtube/**`, `pyproject.toml`, `uv.lock` |
-| `theme` | A visual tweak to a screen piece | `ui/src/pieces/**`, `ui/src/pixel/**` |
-| `piece` | A new screen piece and its place | `ui/src/pieces/**`, `ui/src/layouts/**`, `ui/src/pixel/**` |
+| `theme` | A visual tweak to a screen piece | `ui/src/pieces/**` |
+| `piece` | A new screen piece and its place | `ui/src/pieces/**`, `ui/src/layouts/**` |
 | `tuning` | A tuned number | `src/ritmelli/features/**/tuning.py`, `src/ritmelli/audio/**/tuning.py` |
 | `setting` | A new preference that is saved | `src/ritmelli/features/**/state.py` |
 | `sound` | A feature that crosses the sound path | `src/ritmelli/audio/**`, `src/ritmelli/features/*/**`, `ui/src/pieces/**`, `typings/**` |

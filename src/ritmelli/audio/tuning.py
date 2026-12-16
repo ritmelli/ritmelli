@@ -59,7 +59,7 @@ NEXT_SOON_S = Constant(20.0, "s", why="So a slow stream does not hold up the han
 WAVE_STEP_S = Constant(
     1 / 30,
     "s",
-    why="One column per pixel cell: at 60 Hz the visor moves every 2 frames.",
+    why="At 60 Hz the visor moves every 2 frames.",
 )
 WAVE_LOW_HZ = Constant(30, "Hz", why="The low band starts here: kick and bass.")
 WAVE_MID_HZ = Constant(
