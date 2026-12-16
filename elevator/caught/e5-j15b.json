@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "uv run pytest", "time": "2026-12-16T11:25:23+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-16T11:57:18+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "556128717bca871042b01aeae955bb8f2bbabfca297255346d3b423b822fdd14"
+}

@@ -15,3 +15,15 @@ file = "src/ritmelli/ports/window/corners.py"
 function = "<module>"
 change = "196353 -> 196354"
 why = "Both the host and the cutout brush use KEY. Either color makes the same cutouts transparent and leaves the graphite background opaque."
+
+[[mutant]]
+file = "src/ritmelli/ports/window/corners.py"
+function = "Corners._move"
+change = "strict=True -> **{}"
+why = "The loop above makes one tile per side. A failed creation exits before zip and clears the tiles. Reused tiles still have one entry per side, so zip never sees different lengths."
+
+[[mutant]]
+file = "src/ritmelli/ports/window/corners.py"
+function = "Corners._move"
+change = "True -> False"
+why = "The only True in _move is the strict flag of zip. Equal lengths are guaranteed by the loop over SIDES and cleanup on failure, so turning off that length check gives the same pairs."
