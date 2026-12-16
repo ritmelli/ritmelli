@@ -67,36 +67,48 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 
 
 @pytest.mark.parametrize(
-    ("dpi", "right", "bottom", "border"),
+    ("dpi", "right", "bottom", "border", "move"),
     [
-        (120, 1920, 1020, 9),
-        (168, 2736, 1740, 12),
-        (192, 2640, 1580, 14),
-        (216, 4096, 2052, 16),
+        (120, 1920, 1020, 9, (0, 1)),
+        (168, 2736, 1740, 12, (0, 4)),
+        (192, 2640, 1580, 14, (0, 0)),
+        (216, 4096, 2052, 16, (2, 2)),
     ],
 )
-def test_the_visible_window_stays_centered_on_reopen(
+def test_the_window_opens_centered_and_keeps_its_bounds_after_restore_and_drag(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     dpi: int,
     right: int,
     bottom: int,
     border: int,
+    move: tuple[int, int],
 ) -> None:
     scale = dpi / 96
-    opened: list[tuple[int, int, int, int]] = []
 
     def life(window: Window) -> None:
-        box = window.before_show(maximized=False)
-        opened.append((box.X, box.Y, box.Width, box.Height))
-        window.events.shown.set()
-        run.close_window(CloseWindow(), lambda _event: None)
+        launch = len(closed)
+        box = window.before_show(maximized=launch == 1)
+        if not launch:
+            width, height = box.Width - 2 * border, box.Height - border
+            assert abs(box.X + box.Width / 2 - right / 2) <= 1
+            assert abs(box.Y + height / 2 - bottom / 2) <= 1
+            assert (width, height) == (round(1320 * scale), round(790 * scale))
+            window.zoomed = True
+            window.events.maximized.set()
+        else:
+            if launch == 1:
+                window.zoomed = False
+                window.events.restored.set()
+            assert window.native.Bounds == closed[-1]
+        if launch == 3:
+            window.set_bounds(box.X + move[0], box.Y + move[1], box.Width, box.Height)
+        closed.append(window.native.Bounds)
+        window.events.closing.set()
+        place = run.opened(tmp_path)
+        assert place["maximized"] is window.zoomed
+        assert {"x", "y", "width", "height"} <= place.keys()
 
-    for _ in range(4):
+    closed: list[SimpleNamespace] = []
+    for _ in range(7):
         lived(monkeypatch, tmp_path, life, work=(0, 0, right, bottom), dpi=dpi)
-    left, y, outer, high = opened[0]
-    x, width, height = left + border, outer - 2 * border, high - border
-    assert abs(x + width / 2 - right / 2) <= 1
-    assert abs(y + height / 2 - bottom / 2) <= 1
-    assert (width, height) == (round(1320 * scale), round(790 * scale))
-    assert opened[1:] == [opened[0]] * 3

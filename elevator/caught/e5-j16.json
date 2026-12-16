@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-16T02:13:43+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-16T02:13:43+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-16T02:57:32+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "18860aed6f80a1df16fa3f6397ddb5be1bdfadcc3c8f4d41cae651799c34cca7"
+  "fingerprint": "7be072b042636bee2e7b25ebff1d0fcab932db1fb98a5bb4a9d4532359654cc4"
 }

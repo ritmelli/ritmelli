@@ -35,8 +35,6 @@ CHANNELS = (
     "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",
 )
 NAMES = "before_show shown maximized restored closing closed"
-DISPLAY_WIDTH = 1920
-WORK = (0, 0, 1440, 852)
 DPI = 144
 SYSTEM_DPI = 96
 
@@ -170,12 +168,9 @@ def since_start(done: list[object]) -> list[object]:
 
 
 class Screen:
-    def __init__(self, dpi: int, work: tuple[int, int, int, int]) -> None:
-        self.dpi, self.work = dpi, work
+    def __init__(self, work: tuple[int, int, int, int], dpi: int) -> None:
+        self.work, self.dpi = work, dpi
         self.aware = False
-
-    def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
-        return self.dpi if hwnd.value == HWND else 0
 
     def SetProcessDPIAware(self) -> None:
         self.aware = True
@@ -197,7 +192,7 @@ def lived(
     life: Callable[[Window], None],
     posting: Callable[[], None] = lambda: None,
     *,
-    work: tuple[int, int, int, int] = WORK,
+    work: run.Bounds = (0, 0, 1440, 852),
     dpi: int = SYSTEM_DPI,
 ) -> list[object]:
     done: list[object] = []
@@ -226,21 +221,24 @@ def lived(
 
     class User32(Screen):
         def __init__(self, name: str) -> None:
-            super().__init__(dpi, work)
             done.append(name)
+            super().__init__(work, dpi)
 
         def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
             done.append(hwnd.value)
 
         def MonitorFromPoint(self, point: wintypes.POINT, flags: int) -> int:
             done.append((point.x, point.y, flags))
-            return int(point.x < DISPLAY_WIDTH)
+            return int(work[0] <= point.x < work[2])
 
         def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
             return int(hwnd.value == HWND and window.minimized)
 
         IsZoomed = staticmethod(window.is_zoomed)
         GetWindowPlacement = staticmethod(window.placement)
+
+        def GetDpiForWindow(self, hwnd: ctypes.c_void_p) -> int:
+            return dpi if hwnd.value == HWND else 0
 
     canary = rf"HKCU\{CLIENTS}\{CHANNELS[3]}"
     monkeypatch.setitem(sys.modules, "winreg", Registry({canary: "120.0.2210.91"}))
@@ -336,13 +334,13 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 ) -> None:
     file = tmp_path / "janela.json"
     file.write_bytes(
-        b'{"largura": 1000, "altura": 700, "x": 43, "y": 51, "maximizada": false}'
+        b'{"largura": 1000, "altura": 700, "x": 40, "y": 50, "maximizada": false}'
     )
     events: list[Event] = []
 
     def life(window: Window) -> None:
         window.before_show(maximized=False)
-        assert window.read_back(1.25) == (43, 51, 1000, 700)
+        assert window.read_back(1.25) == (40, 49, 1000, 700)
         window.events.shown.set()
         window.zoomed = True
         window.events.maximized.set()
@@ -354,8 +352,8 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 
     assert lived(monkeypatch, tmp_path, life, dpi=120)[:3] == [
         "user32",
-        (679, 89, 0),
-        ("Ritmelli", URL, opened_at(1000, 700, 43, 51, maximized=False)),
+        (675, 88, 0),
+        ("Ritmelli", URL, opened_at(1000, 700, 40, 50, maximized=False)),
     ]
     assert json.loads(file.read_bytes()) == {
         "largura": 900,
@@ -404,16 +402,16 @@ def test_a_window_closed_minimized_saves_the_place_it_had_before_it(
     def life(window: Window) -> None:
         window.events.shown.set()
         window.native.RestoreBounds = SimpleNamespace(
-            X=301, Y=151, Width=1351, Height=961
+            X=300, Y=150, Width=1350, Height=960
         )
         window.minimized = True
         run.close_window(CloseWindow(), events.append)
 
     lived(monkeypatch, tmp_path, life, dpi=DPI)
     assert json.loads(file.read_bytes()) == {
-        "largura": 901,
-        "altura": 641,
-        "x": 201,
-        "y": 101,
+        "largura": 900,
+        "altura": 640,
+        "x": 200,
+        "y": 100,
         "maximizada": False,
     }
