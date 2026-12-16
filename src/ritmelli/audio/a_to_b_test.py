@@ -13,7 +13,7 @@ from ritmelli.audio.beat.grid import BeatGrid
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Memory
 from ritmelli.audio.effects import Plan
-from ritmelli.audio.feeder import Feed, Kept, OpenDecoder
+from ritmelli.audio.feeder import Feed, Kept, OpenDecoder, Reading
 from ritmelli.audio.feeder_test import Tape, music, opener
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.loudness.meter_test import tone
@@ -69,8 +69,7 @@ class Gate(Tape):
         with self.moved:
             self.moved.wait_for(lambda: self.given < self.until or self.closed.is_set())
             self.given += 1
-            if self.given == self.until:
-                self.moved.notify_all()
+            self.moved.notify_all()
         return super().read(frames)
 
     @override
@@ -229,29 +228,34 @@ def test_the_handover_comes_at_its_block_and_the_meter_runs_on_into_b(
     assert told.of(messages.Released) == [messages.Released("a.webm")]
 
 
-FLAT = music(*[0.25] * int(NEXT_AHEAD))
-
-
 @pytest.mark.parametrize("auto_off", [True, False])
 def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
     text: str, monkeypatch: pytest.MonkeyPatch, auto_off: bool
 ) -> None:
+    enough = int(NEXT_AHEAD if auto_off else NEXT_MIN)
+
+    def buffered(*args: Any) -> Reading:
+        decoded = Reading(*args)
+        decoded.count = {1: 1999, 2: enough - 2}.get(decoded.feed.generation, 0)
+        decoded.waiting.extend([music(0.25)] * decoded.count)
+        return decoded
+
+    monkeypatch.setattr("ritmelli.audio.feeder.Reading", buffered)
     advance = manual_playback(monkeypatch)
     told, commands = Told(), [messages.AutoGain(False)] * auto_off
-    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * 2000), 2001)
-    b, gone = Gate(FLAT, 0), OSError("the file of c is gone")
+    polls, a = Polls(monkeypatch, told), Gate(music(0.25), 2)
+    b, gone = Gate(music(0.25, 0.25), 1), OSError("the file of c is gone")
     with rigged(text, told, opener(a, b, gone), *commands, advance=advance) as (
         sound,
         _,
     ):
         sound.prepare(next_track(2, "b.webm"), (-17.0, -17.0), told)
-        enough = int(NEXT_AHEAD if auto_off else NEXT_MIN)
-        assert a.allow(2001) and b.allow(enough - 1)
+        assert a.allow(2) and b.allow(1)
         if not auto_off:
             sound.send(messages.Continue(6, 0))
             advance(1)
             assert told.wait(messages.Started)
-        assert polls.quiet() and b.allow(enough)
+        assert polls.quiet() and b.allow(2)
         [planned] = told.plans()
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()
