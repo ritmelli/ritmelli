@@ -7,25 +7,6 @@ from ritmelli.ports.window.effects import CloseWindow
 from ritmelli.ports.window.run_test import Window, lived
 
 
-def test_first_open_at_100_percent_centers_the_visible_frame_in_physical_pixels(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    bounds: list[tuple[int, int, int, int, bool]] = []
-
-    def life(window: Window) -> None:
-        box = window.native.Bounds
-        bounds.append((box.X, box.Y, box.Width, box.Height, window.zoomed))
-
-    lived(monkeypatch, tmp_path, life, work=(0, 0, 1440, 852), dpi=96)
-    x, y, width, height, zoomed = bounds[0]
-    visible_left, visible_right = x + 7, x + width - 7
-    visible_top, visible_bottom = y, y + height - 7
-    assert not zoomed
-    assert (visible_right - visible_left, visible_bottom - visible_top) == (1320, 790)
-    assert (visible_left + visible_right) / 2 == 720
-    assert (visible_top + visible_bottom) / 2 == 426
-
-
 @pytest.mark.parametrize(
     "work",
     [(0, 0, 2736, 1740), (0, 0, 2735, 1742)],

@@ -100,7 +100,7 @@ class Placement(ctypes.Structure):
 
 
 class Window:
-    def __init__(self, done: list[object], scale: float = 1.0) -> None:
+    def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
             **{name: Fired(self, True) for name in NAMES.split()}
         )
@@ -111,28 +111,11 @@ class Window:
         )
         self.native = SimpleNamespace(
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
-            Bounds=SimpleNamespace(X=-8, Y=-8, Width=1920, Height=1032),
             browser=SimpleNamespace(webview=webview2),
         )
-        self.done, self.scale = done, scale
+        self.done = done
         self.minimized = False
         self.zoomed, self.placement_flags = False, 0
-
-    @property
-    def width(self) -> int:
-        return int(self.native.Bounds.Width / self.scale)
-
-    @property
-    def height(self) -> int:
-        return int(self.native.Bounds.Height / self.scale)
-
-    @property
-    def x(self) -> int:
-        return int(self.native.Bounds.X / self.scale)
-
-    @property
-    def y(self) -> int:
-        return int(self.native.Bounds.Y / self.scale)
 
     def webview2_started(self) -> None:
         self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
@@ -232,16 +215,17 @@ def lived(
     dpi: int = SYSTEM_DPI,
 ) -> list[object]:
     done: list[object] = []
-    window = Window(done, dpi / SYSTEM_DPI)
+    window = Window(done)
+    scale = dpi / SYSTEM_DPI
 
     def create_window(title: str, url: str, **options: Any) -> Window:
         done.append((title, url, options))
         window.zoomed = window.native.WindowState = bool(options["maximized"])
         window.native.Bounds = SimpleNamespace(
-            X=int((options["x"] or 0) * window.scale),
-            Y=int((options["y"] or 0) * window.scale),
-            Width=int(options["width"] * window.scale),
-            Height=int(options["height"] * window.scale),
+            X=int((options["x"] or 0) * scale),
+            Y=int((options["y"] or 0) * scale),
+            Width=int(options["width"] * scale),
+            Height=int(options["height"] * scale),
         )
         return window
 
