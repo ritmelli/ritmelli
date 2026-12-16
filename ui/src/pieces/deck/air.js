@@ -196,6 +196,6 @@ export function outgoingTrack(mirror) {
     const now = JSON.stringify(transition?.done ?? null);
     if (now !== plan) left = seen;
     [plan, seen] = [now, playback?.track ?? null];
-    return left ?? queue?.history.at(-1) ?? null;
+    return left ?? queue?.history?.at(-1) ?? null;
   };
 }
