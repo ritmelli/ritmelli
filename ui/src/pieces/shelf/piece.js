@@ -454,11 +454,11 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   });
   /**
    * A long press on a record, or a right click, opens its menu at the point of the press once let go, so the release
-   * lands on no open menu. The click a long press can still send after the release does nothing, on the record or on
-   * the menu that now lies under the finger.
+   * lands on no open menu. A finger that moves past HOLD_MOVE_PX opens no menu, even if it comes back. Keep track
+   * until release, as the browser can still send a click after either gesture.
    */
   function openMenuOnHold() {
-    /** @type {{id: number, recordId: string, x: number, y: number, ready: boolean, timer: number} | null} */
+    /** @type {{id: number, recordId: string, x: number, y: number, ready: boolean, moved: boolean, timer: number} | null} */
     let hold = null;
     let touchedAt = 0;
     let suppressClick = false;
@@ -470,39 +470,49 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       hold = null;
     }
 
-    root.addEventListener("click", (event) => {
-      if (!suppressClick) return;
+    function resetClick() {
       suppressClick = false;
       clearTimeout(suppressTimer);
+    }
+
+    root.addEventListener("pointerdown", resetClick, true);
+    root.addEventListener("click", (event) => {
+      if (!suppressClick || event.detail === 0) return;
+      resetClick();
       event.preventDefault();
       event.stopImmediatePropagation();
     }, true);
 
     records.addEventListener("pointerdown", (event) => {
-      suppressClick = false;
-      clearTimeout(suppressTimer);
       if (hold || event.pointerType === "mouse" || event.button !== 0 || !event.isPrimary) return;
       const recordId = event.target instanceof Element ? event.target.closest(".play")?.closest("li[data-id]")?.getAttribute("data-id") : null;
       if (!recordId) return;
-      const active = { id: event.pointerId, recordId, x: event.clientX, y: event.clientY, ready: false, timer: 0 };
+      const active = { id: event.pointerId, recordId, x: event.clientX, y: event.clientY, ready: false, moved: false, timer: 0 };
       active.timer = setTimeout(() => { active.ready = true; }, HOLD_MS);
       hold = active;
     });
 
-    addEventListener("pointermove", (event) => {
+    /** @param {PointerEvent} event */
+    function trackHold(event) {
       if (!hold || event.pointerId !== hold.id) return;
-      if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_MOVE_PX) cancelHold(hold);
-    });
+      if (!hold.moved && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_MOVE_PX) {
+        clearTimeout(hold.timer);
+        hold.moved = true;
+      }
+      return hold;
+    }
 
+    addEventListener("pointermove", trackHold);
     addEventListener("pointerup", (event) => {
-      if (!hold || event.pointerId !== hold.id) return;
-      const { recordId, ready, x, y } = hold;
-      cancelHold(hold);
-      if (!ready) return;
+      const active = trackHold(event);
+      if (!active) return;
+      const { recordId, ready, moved, x, y } = active;
+      cancelHold(active);
+      if (!ready && !moved) return;
       touchedAt = Date.now();
       suppressClick = true;
       suppressTimer = setTimeout(() => { suppressClick = false; }, CLICK_GUARD_MS);
-      setTimeout(() => showMenu(recordId, { x, y }), 0);
+      if (!moved) setTimeout(() => showMenu(recordId, { x, y }), 0);
     });
 
     addEventListener("pointercancel", (event) => {
