@@ -1,12 +1,12 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition, MarkDeck
+from ritmelli.audio.effects import DropTransition
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.transition.ops.possible import possible
 from ritmelli.features.transition.ops.prepared import prepared
-from ritmelli.features.transition.ops.upcoming import upcoming
+from ritmelli.features.transition.ops.upcoming import wait_for_mark
 from ritmelli.features.transition.state import Armed, DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
 
@@ -30,7 +30,5 @@ def deck_changed(state: State, event: DeckChanged, /) -> Outcome[Result]:
     mark = possible(state)
     if mark is None:
         return Outcome(ordered.state, effects=drop, events=asked)
-    waiting = replace(left, stage="waiting")
-    marking = MarkDeck(mark, lane="transition.mark")
-    ready = ordered.state.put(waiting)
-    return Outcome(ready, (*drop, marking, *upcoming(ready)), asked)
+    ready = wait_for_mark(ordered.state, mark)
+    return Outcome(ready.state, (*drop, *ready.effects), asked)
