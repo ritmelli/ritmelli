@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-16T21:24:18+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/sources/progressive_failure_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-16T22:26:46+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/sources/progressive_failure_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-16T22:26:46+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "5df20cf49b59269ca871a8f0a9c1076f9999e624809f7441bb46abe34f548137"
+}

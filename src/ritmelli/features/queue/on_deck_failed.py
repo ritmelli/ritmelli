@@ -12,7 +12,7 @@ def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
     deck = state[PlaybackState]
     track = deck.track
     if track is not None and track.similar and track.ref.startswith("youtube:"):
-        if event.of.stream.startswith("http"):
+        if event.of.streaming:
             backup = Resolve(
                 track.ref, similar=True, stream_error=event.reason, lane="deck.load"
             )

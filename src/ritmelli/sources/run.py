@@ -119,7 +119,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             stream = None
-            if effect.lane == "deck.load" and effect.stream_error is None:
+            if effect.lane == "deck.load":
                 stream = partial(_stream, effect, name, target, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(

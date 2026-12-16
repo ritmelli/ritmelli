@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import client
+from ritmelli.sources.youtube import client, source
 from ritmelli.sources.youtube.download import download
 from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
 
@@ -20,6 +20,29 @@ VIDEO = {
     "ext": "webm",
 }
 HANDLE = 44
+
+
+def test_only_its_webm_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    done: list[float] = []
+
+    def downloads(options: dict[str, Any]) -> dict[str, Any]:
+        assert options["nopart"]
+        partial = {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 2}
+        progress = options["progress_hooks"][0]
+        progress(partial)
+        for change in ({"ext": "m4a"}, {"id": "bbbbbbbbbbb"}):
+            progress(partial | {"info_dict": VIDEO | change})
+        assert not done
+        with Path(options["outtmpl"] % VIDEO).open("wb"):
+            progress(partial | {"info_dict": VIDEO, "total_bytes": None})
+            progress(partial | {"info_dict": VIDEO})
+            assert done == [0.0, 0.5]
+        return VIDEO
+
+    made = plant_youtube_dl(monkeypatch, {WATCH: downloads})
+    request = {"target": VIDEO["id"], "folder": str(tmp_path), "temporary": True}
+    source.ANSWERS["download"](request, done.append)
+    assert made[0].downloaded == [WATCH]
 
 
 @pytest.fixture(autouse=True)

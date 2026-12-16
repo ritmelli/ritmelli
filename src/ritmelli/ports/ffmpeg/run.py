@@ -92,7 +92,22 @@ class FfmpegDecoder:
             self._child.wait(EXIT_S)
 
 
-class ProgressiveDecoder(FfmpegDecoder):
+class StreamDecoder(FfmpegDecoder):
+    _first = True
+
+    def read(self, frames: int) -> NDArray[np.float32] | None:
+        if not self._first:
+            return super().read(frames)
+        self._first = False
+        timeout = threading.Timer(FREEZE_S, self._child.kill)
+        timeout.start()
+        try:
+            return super().read(frames)
+        finally:
+            timeout.cancel()
+
+
+class ProgressiveDecoder(StreamDecoder):
     def __init__(self, child: Child, stream: Growing) -> None:
         super().__init__(child)
         self._stream = stream
@@ -121,6 +136,8 @@ def decoder(ffmpeg: Path) -> OpenDecoder:
         child = spawn(command(ffmpeg, stream, seconds))
         if isinstance(stream, Growing):
             return ProgressiveDecoder(child, stream)
+        if over_http(stream):
+            return StreamDecoder(child)
         return FfmpegDecoder(child)
 
     return open_decoder

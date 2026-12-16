@@ -59,7 +59,12 @@ def _download(request: Mapping[str, Any], progress: Progress) -> object:
     url = ids.target(request["target"])
     from ritmelli.sources.youtube import download
 
-    return download.download(url, Path(request["folder"]), progress)
+    return download.download(
+        url,
+        Path(request["folder"]),
+        progress,
+        temporary=request.get("temporary") is True,
+    )
 
 
 def _warm(_: Mapping[str, Any], __: Progress) -> None:
