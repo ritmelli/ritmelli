@@ -87,6 +87,10 @@ en = "Not downloaded: plays from YouTube"
 pt = "Não baixado: toca pelo YouTube"
 
 ["queue.autoplay"]
+en = "Autoplay"
+pt = "Parecidas"
+
+["queue.similar_heading"]
 en = "Similar"
 pt = "Parecidas"
 

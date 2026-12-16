@@ -5,7 +5,15 @@ from typing import override
 import pytest
 
 from ritmelli.audio import messages, run
-from ritmelli.audio.a_to_b_test import Told, next_track, rigged, started
+from ritmelli.audio.a_to_b_test import (
+    Polls,
+    Told,
+    manual_playback,
+    next_track,
+    rigged,
+    started,
+    tracks,
+)
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.effects import (
@@ -142,18 +150,31 @@ def test_a_drop_with_the_transition_armed_cancels_it_and_lets_b_go_at_its_splice
 
 def test_a_prepare_asked_with_the_transition_armed_waits_for_the_splice_and_plans_out_of_b(
     text: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    told, a = Told(), Tape(music(*[0.25] * 400), None)
-    b, c = Tape(music(*[0.25] * 3000), None), Tape(music(*[0.25] * 100), None)
-    with rigged(text, told, opener(a, b, c)) as (sound, _):
+    advance = manual_playback(monkeypatch)
+    told, a = Told(), Tape(music(*[0.25] * 60), None)
+    b, c = Tape(music(*[0.25] * 1300), None), Tape(music(*[0.25] * 100), None)
+    polls = Polls(monkeypatch, told)
+    with rigged(text, told, tracks(a, b, c), advance=advance) as (sound, _):
+        assert polls.rested(1)
         sound.prepare(next_track(2, "b.webm"), (None, None), told)
-        [planned] = told.wait(Planned)
+        [planned] = told.plans()
+        assert polls.rested(2)
         sound.arm(started(planned, 2))
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
+        assert polls.rested(3) and told.of(Planned) == [planned]
         sound.send(messages.Continue(6, 0))
-        [_, following] = told.wait(Planned, 2)
+        advance(planned.at_block + 1)
+        sound.send(messages.Hold(7, 1))
+        advance(1)
+        assert len(told.wait(messages.Held, 2)) == 2 and told.of(messages.HandedOver)
+        assert polls.recheck() and not c.reading.is_set()
+        sound.send(messages.Continue(8, 1))
+        advance(planned.in_from_block)
+        [_, following] = told.plans(2)
     assert told.index(told.of(messages.SpliceDone)[0]) < told.index(following)
-    assert following == Planned(2975, 2945, 25, 0.25, 0, hard(29.75, 0, "short_start"))
+    assert following == Planned(1275, 1245, 25, 0.25, 0, hard(12.75, 0, "short_start"))
 
 
 def test_a_drop_as_the_planner_wakes_leaves_it_waiting_for_the_next_prepare(

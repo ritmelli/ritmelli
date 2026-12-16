@@ -21,7 +21,7 @@ const MARKUP = `<div class="buttons">
 <button class="next sheen" type="button">${icon("next")}</button>
 <button class="repeat sheen" type="button" aria-pressed="false">${icon("repeat")}</button>
 </div><span class="divider"></span>
-<div class="middle"><button class="next-up sheen" type="button"><span class="thumb"></span><span class="meta"><span class="line"><span class="words"><small></small> <strong></strong></span><span class="percent"></span></span><span class="crossed"></span></span>
+<div class="middle"><button class="next-up sheen" type="button"><span class="thumb"></span><span class="meta"><span class="line"><span class="words"><small></small> <strong></strong></span><span class="duration"></span><span class="percent"></span></span><span class="crossed"></span></span>
 <span class="tag sync">${TAG}</span><span class="tag fade">${TAG}</span></button>
 <button class="on-deck sheen" type="button"><span class="thumb"></span><span class="meta"><strong></strong><small></small><span class="time"></span></span><span class="tag sync">${TAG}</span></button></div>
 <span class="divider"></span>
@@ -34,8 +34,8 @@ document.head.append(sheet);
 
 /**
  * The dock of the desk, the raised glass at one height in every state, as the approved prototype of the glass desk
- * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover, or Ready to
- * play with nothing on the deck, whose click opens the queue; at the right Similar, which turns autoplay on and off,
+ * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover and duration,
+ * or Ready to play with nothing on the deck, whose click opens the queue; at the right the Autoplay switch
  * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
  * queue, or with an empty shelf opens the search. Space does on the whole page what play does, and Esc stops the deck.
  * While a track is on the deck and the column has scrolled `#hero` out of sight, the middle shows that track, with its
@@ -59,7 +59,7 @@ export function mount(root, { send, mirror, t }) {
     [".next-up", ".next-up .thumb", ".next-up small", ".next-up strong", ".autoplay", ".queue span"].map(part);
   const [onDeck, deckThumb, song, artist, time] =
     [".on-deck", ".on-deck .thumb", ".on-deck strong", ".on-deck small", ".on-deck .time"].map(part);
-  const [percent, crossed, fadeTime] = [".percent", ".crossed", ".fade .value"].map(part);
+  const [duration, percent, crossed, fadeTime] = [".duration", ".percent", ".crossed", ".fade .value"].map(part);
   const tempos = /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".sync .value"));
   const hero = /** @type {HTMLElement} */ (document.querySelector("#hero"));
   let heroGone = false;
@@ -122,6 +122,7 @@ export function mount(root, { send, mirror, t }) {
     write(small, !track ? "" : t(crossing === null ? "dock.up_next" : "next_line.crossing"));
     const next = first ? splitTitle(first).song : t("queue.no_entries");
     write(strong, !named ? t("dock.ready") : crossing === null ? next : named.song);
+    write(duration, track && crossing === null && first?.duration ? clock(first.duration) : "");
     if (track) picture(deckThumb, track, true);
     write(song, named?.song ?? "");
     write(artist, named?.artist ?? "");

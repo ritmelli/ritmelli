@@ -11,7 +11,7 @@ en = "Search for a song"
 pt = "Buscar uma música"
 
 ["dock.similar"]
-en = "Similar"
+en = "Autoplay"
 pt = "Parecidas"
 
 ["dock.similar_title"]

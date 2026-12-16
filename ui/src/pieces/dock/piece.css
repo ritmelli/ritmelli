@@ -3,7 +3,7 @@
    middles share one cell and cross-fade, or swap at once with reduced motion: the one that comes in shows at once, so
    it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
    prototype, and its tags theirs. In the compact window a tag keeps only SYNC, in the first middle; a wide window too
-   narrow for the tags beside the cover and a line of text shows none, so none runs under Similar. Up next keeps to one
+   narrow for the tags beside the cover and a line of text shows none, so none runs under Autoplay. Up next keeps to one
    line; the line of a crossing breaks where one line is too narrow, as the prototype's compact window breaks it, and a
    word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
    right, so the line breaks or not for the whole crossing. */
@@ -46,7 +46,9 @@
 #dock .words { flex: 1; min-width: 0; }
 #dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
 #dock:not([data-crossing]) .next-up small { white-space: nowrap; }
-#dock .percent { font-size: 13.5px; font-weight: 500; text-align: right; color: rgb(246 249 255 / 90%); }
+#dock :is(.duration, .percent) { font-size: 13.5px; font-weight: 500; text-align: right; color: rgb(246 249 255 / 90%); }
+#dock .duration:empty { display: none; }
+@container (width < 390px) { #dock .duration { display: none; } }
 #dock .percent::after { content: "100%"; display: block; height: 0; visibility: hidden; }
 #dock:not([data-crossing]) :is(.percent, .crossed) { display: none; }
 #dock .tag { display: flex; align-items: center; gap: 12px; }
@@ -55,6 +57,7 @@
 #dock .tag:has(.value:empty) { display: none; }
 @media (min-width: 1000px) {
   @container (width < 310px) { #dock .tag { display: none; } }
+  @container (width < 160px) { #dock .thumb { display: none; } }
 }
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
@@ -78,6 +81,13 @@
    white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than
    the dock and paints over it under the pointer. */
 #dock[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* In the narrowest two-column windows, leave room for Up next inside the button that opens the queue. */
+@media (1000px <= width < 1140px) {
+  #dock { gap: 6px; padding-inline: 14px; }
+  #dock .buttons { gap: 6px; }
+  #dock .right :is(.autoplay, .queue) { padding-inline: 8px; }
+}
 
 @media (max-width: 999.98px) {
   #dock { height: 70px; gap: 10px; padding: 0 18px; }
