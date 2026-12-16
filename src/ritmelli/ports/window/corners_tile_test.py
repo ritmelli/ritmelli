@@ -3,6 +3,7 @@ import pytest
 from ritmelli.ports.window import chromeless
 from ritmelli.ports.window.corners_test import (
     HANDLE,
+    PAINT_DELETIONS,
     VIEW,
     calls,
     check_uploads,
@@ -39,7 +40,7 @@ def test_a_refused_tile_releases_its_resources(
             [(71,)] if case in ("popup", "dc") else [(71,), (72,)]
         )
         bitmaps = [(91,), (92,)] if case == "select" else [(91,)]
-        assert calls(g.DeleteObject) == [(32,), (33,), (52,), (51,), *bitmaps]
+        assert calls(g.DeleteObject) == [(obj,) for obj in PAINT_DELETIONS] + bitmaps
         assert u.UpdateLayeredWindow.call_count == 1
     assert calls(u.SetWindowRgn) == [(VIEW, 31, True), (VIEW, None, True)]
     assert calls(dwm.DwmSetWindowAttribute)[-1] == (HANDLE, 34, (0xFFFFFFFF,), 4)

@@ -11,6 +11,7 @@ from ritmelli.ports.window.chromeless_test import HANDLE, RESTORED, Windows, sta
 from ritmelli.ports.window.corners import pixel
 
 VIEW = 12
+PAINT_DELETIONS = (32, 33, 52, 51)
 
 
 def calls(f: Mock) -> list[tuple[Any, ...]]:
@@ -73,7 +74,7 @@ def check_uploads(g: Mock, count: int) -> None:
             steps.append((name, args[4].value, args[0].value))
         elif name in ("DeleteObject", "DeleteDC"):
             steps.append((name, args[0].value))
-    assert steps == [("DeleteObject", obj) for obj in (32, 33, 52, 51)] + [
+    assert steps == [("DeleteObject", obj) for obj in PAINT_DELETIONS] + [
         step
         for i in range(count)
         for step in (
