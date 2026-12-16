@@ -3,7 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -29,7 +29,15 @@ def test_forbidden_stream_plays_the_same_download_before_it_finishes(
     monkeypatch: pytest.MonkeyPatch, start: float
 ) -> None:
     calls = delayed(monkeypatch)
-    asked = plant_ask(monkeypatch, {"stream": STREAM})
+
+    def lookup(*_args: Any) -> dict[str, str]:
+        [call] = calls
+        (Path(call[1]["folder"]) / "abcdefghijk.webm").write_bytes(b"start")
+        call[-2](0.5)
+        return {"stream": STREAM}
+
+    asked = Mock(side_effect=lookup)
+    monkeypatch.setattr(children, "ask", asked)
     deck = replace(LOADING[PlaybackState], anchor=Anchor(0, start), load_sent=True)
     state = LOADING.put(deck).put(QueueState(items=(HEAD,)))
     events: list[object] = []
@@ -37,9 +45,6 @@ def test_forbidden_stream_plays_the_same_download_before_it_finishes(
     assert events.pop() == Resolved(DECK, STREAM)
     [call] = calls
     assert call[1]["temporary"]
-    file = Path(call[1]["folder"]) / "abcdefghijk.webm"
-    file.write_bytes(b"start")
-    call[-2](0.5)
     load = LoadDeck(STREAM, start, False, None, lane="deck.load")
     retry = deck_failed(state, DeckFailed(load, DENIED.reason))
     assert isinstance(retry.reply_on, Resolve)
@@ -51,6 +56,7 @@ def test_forbidden_stream_plays_the_same_download_before_it_finishes(
     assert isinstance(resumed.reply_on, LoadDeck) and resumed.reply_on.start == start
     stream = resumed.reply_on.stream
     assert isinstance(stream, Growing)
+    file = Path(stream)
     run.resolve(BACKUP, events.append)
     assert events.pop() == ResolveFailed(BACKUP, "403")
     blocks = stream.blocks(Event())
@@ -64,13 +70,7 @@ def test_forbidden_stream_plays_the_same_download_before_it_finishes(
     call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
     assert not list(blocks)
     assert standby.audio(DECK, REF[8:], lambda: None, retrying=True) is None
-    ready = prepared(NEXT)
-    assert (
-        ready
-        and type(ready.stream) is str
-        and Path(ready.stream).read_bytes() == b"startend"
-    )
-    assert len(calls) == len(asked) == 1
+    assert len(calls) == asked.call_count == 1
 
 
 @pytest.mark.parametrize("requesting", (DECK, NEXT, "retry"))
@@ -99,6 +99,9 @@ def test_only_a_fresh_skip_takes_the_growing_file(
         run.resolve(BACKUP, events.append)
         assert events.pop() == ResolveFailed(BACKUP, "403")
         call[-1]({"file": file.name, "hit": SENT | {"ref": REF}})
+        ready = prepared(NEXT)
+        assert ready and type(ready.stream) is str
+        assert Path(ready.stream).read_bytes() == b"part"
     else:
 
         def complete(futures: list[Future[Any]], timeout: float) -> Any:
@@ -117,9 +120,7 @@ def test_only_a_fresh_skip_takes_the_growing_file(
     assert len(asked) == (1 if requesting == DECK else 0) and len(calls) == 1
 
 
-def test_a_link_waits_for_the_source_to_identify_the_file(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_link_waits_for_the_file_name(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = delayed(monkeypatch)
     plant_ask(monkeypatch, {"stream": STREAM})
     link = "youtube:https://youtu.be/abcdefghijk"

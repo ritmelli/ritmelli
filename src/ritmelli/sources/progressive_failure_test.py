@@ -12,9 +12,7 @@ from ritmelli.sources.standby_test import DECK, REF, prepared
 
 
 @pytest.mark.parametrize("name", ("no match", "empty", "directory"))
-def test_only_the_nonempty_webm_of_the_requested_video_can_start_early(
-    monkeypatch: pytest.MonkeyPatch, name: str
-) -> None:
+def test_unusable_webm_waits(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     calls = delayed(monkeypatch)
     plant_ask(monkeypatch, {"stream": STREAM})
     run.resolve(DECK, lambda _: None)
@@ -35,9 +33,7 @@ def test_only_the_nonempty_webm_of_the_requested_video_can_start_early(
 
 
 @pytest.mark.parametrize("end", ("interrupted", "wrong track", "wrong file"))
-def test_a_failed_transfer_is_not_a_clean_end(
-    monkeypatch: pytest.MonkeyPatch, end: str
-) -> None:
+def test_failed_transfer_raises(monkeypatch: pytest.MonkeyPatch, end: str) -> None:
     calls = delayed(monkeypatch)
     plant_ask(monkeypatch, {"stream": STREAM})
     run.resolve(DECK, lambda _: None)
