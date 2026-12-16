@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "uv run pytest", "time": "2026-12-16T11:25:23+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "574833c89a85fb2dda1c7fa815a5a635404327e673c9c1b92b33639e8ddfbf62"
+}
