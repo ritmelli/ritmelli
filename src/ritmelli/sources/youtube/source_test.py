@@ -137,6 +137,7 @@ def test_the_album_track_and_the_download_answer_with_its_progress(
     video = PAPER | {"id": VIDEO, "ext": "webm"}
 
     def downloads(options: dict[str, Any]) -> dict[str, Any]:
+        assert not options.get("nopart")
         status = {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 2}
         options["progress_hooks"][0](status)
         Path(options["outtmpl"] % video).write_bytes(b"audio")

@@ -10,15 +10,24 @@ BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
 
 def download(
-    target: str, folder: Path, progress: Callable[[float], None]
+    target: str,
+    folder: Path,
+    progress: Callable[[float], None],
+    *,
+    temporary: bool = False,
 ) -> dict[str, object]:
     url = ids.target(target)
+    video = ids.video_id(url) if temporary else None
     if sys.platform == "win32":
         kernel = ctypes.windll.kernel32
         process = ctypes.c_void_p(kernel.GetCurrentProcess())
         kernel.SetPriorityClass(process, BELOW_NORMAL_PRIORITY_CLASS)
 
     def hook(status: Mapping[str, Any]) -> None:
+        if video is not None:
+            info: Mapping[str, Any] = status.get("info_dict") or {}
+            if info.get("id") != video or info.get("ext") != "webm":
+                return
         total = status.get("total_bytes") or status.get("total_bytes_estimate")
         if status["status"] == "downloading" and total:
             progress(status["downloaded_bytes"] / total)
@@ -30,6 +39,8 @@ def download(
         "outtmpl": str(folder / "%(id)s.%(ext)s"),
         "progress_hooks": [hook],
     }
+    if temporary:
+        chosen["nopart"] = True
     ydl = client.YoutubeDL(cast(Any, chosen))
     info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):
