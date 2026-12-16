@@ -35,15 +35,16 @@ def test_temporary_audio_reports_only_its_own_webm_before_the_file_closes(
         for change in ({"ext": "m4a"}, {"id": "bbbbbbbbbbb"}):
             progress(partial | {"info_dict": VIDEO | change})
         assert not done
-        with Path(options["outtmpl"] % VIDEO).open("wb") as writer:
-            writer.write(b"first")
+        with Path(options["outtmpl"] % VIDEO).open("wb"):
+            progress(partial | {"info_dict": VIDEO, "total_bytes": None})
             progress(partial | {"info_dict": VIDEO})
-            assert done == [0.5]
+            assert done == [0.0, 0.5]
         return VIDEO
 
-    plant_youtube_dl(monkeypatch, {WATCH: downloads})
+    made = plant_youtube_dl(monkeypatch, {WATCH: downloads})
     request = {"target": VIDEO["id"], "folder": str(tmp_path), "temporary": True}
     source.ANSWERS["download"](request, done.append)
+    assert made[0].downloaded == [WATCH]
 
 
 @pytest.fixture(autouse=True)

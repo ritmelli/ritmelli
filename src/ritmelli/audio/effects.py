@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from ritmelli.audio.growing import streaming
 from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
@@ -27,6 +28,10 @@ class LoadDeck(Effect):
     repeat: bool
     lufs: float | None
     tag: str | None = None
+
+    @property
+    def streaming(self) -> bool:
+        return streaming(self.stream)
 
 
 @dataclass(frozen=True)

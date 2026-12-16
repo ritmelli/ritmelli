@@ -33,6 +33,7 @@ class Pending:
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     ready: Future[Growing | None]
     served: bool = False
+    can_stream: bool = True
     deck_deadline: float | None = None
 
 
@@ -151,11 +152,21 @@ def _start(
 ) -> tuple[Resolved | None, Exception | None]:
     if stream is None or pending.ready.done():
         return None, None
+    pending.can_stream = False
     pending.deck_deadline = children.clock() + WAIT
     try:
         return stream(), None
     except Exception as error:
         return None, error
+
+
+def _retry_stream(
+    pending: Pending, stream: Callable[[], Resolved] | None
+) -> Resolved | None:
+    if not pending.can_stream or stream is None:
+        return None
+    pending.can_stream = False
+    return stream()
 
 
 def _wait(
@@ -192,8 +203,11 @@ def audio(
         if download is None:
             return None
         wanted()
-        found, refused = _start(download, None if retrying else stream)
-        if found is not None and not download.ready.done():
+        failed = effect.stream_error is not None
+        if failed and download.served:
+            return _retry_stream(download, stream)
+        found, refused = _start(download, None if retrying or failed else stream)
+        if found is not None and not download.answer.done():
             return found
         _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
         pending = download

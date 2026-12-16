@@ -29,8 +29,8 @@ def download(
             if info.get("id") != video or info.get("ext") != "webm":
                 return
         total = status.get("total_bytes") or status.get("total_bytes_estimate")
-        if status["status"] == "downloading" and total:
-            progress(status["downloaded_bytes"] / total)
+        if status["status"] == "downloading" and (total or video is not None):
+            progress(status["downloaded_bytes"] / total if total else 0.0)
 
     chosen = client.options() | {
         "noplaylist": True,

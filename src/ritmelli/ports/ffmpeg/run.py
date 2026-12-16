@@ -96,9 +96,21 @@ class ProgressiveDecoder(FfmpegDecoder):
     def __init__(self, child: Child, stream: Growing) -> None:
         super().__init__(child)
         self._stream = stream
+        self._first = True
         self._stopped = threading.Event()
         self._writer = threading.Thread(target=self._copy, daemon=True)
         self._writer.start()
+
+    def read(self, frames: int) -> NDArray[np.float32] | None:
+        if not self._first:
+            return super().read(frames)
+        self._first = False
+        timeout = threading.Timer(FREEZE_S, self._child.kill)
+        timeout.start()
+        try:
+            return super().read(frames)
+        finally:
+            timeout.cancel()
 
     def _copy(self) -> None:
         try:
