@@ -13,7 +13,16 @@ from ritmelli.audio.messages import RATE
 from ritmelli.audio.stretch.stretch_test import CLICK
 from ritmelli.audio.transition.beat_plan_test import BEAT, CLICKS, decoded, music
 from ritmelli.audio.transition.beat_plan_test import no_rubber_band as no_rubber_band
-from ritmelli.audio.transition.fade_plan_test import OUT, bass, heard, kept_low, quiet
+from ritmelli.audio.transition.fade_plan_test import (
+    OUT,
+    STRIDE,
+    bass,
+    heard,
+    kept_low,
+    quiet,
+    smaller_windows,
+    whole_frames,
+)
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import GENERATION
 from ritmelli.audio.transition.stretched_beat_test import swayed
@@ -49,7 +58,7 @@ def aligned(planned: Planned, b: NDArray[np.float32], bend: Bent) -> None:
 
 
 def run_one(
-    out: Kept, into: Kept
+    out: Kept, into: Kept, capacity: int = CAPACITY
 ) -> tuple[Planned, NDArray[np.float32], NDArray[np.float32], Bent]:
     captured: list[Bent] = []
 
@@ -59,7 +68,7 @@ def run_one(
         captured.append((first, list(blocks), list(seconds)))
         return True
 
-    splice = Splice(CAPACITY)
+    splice = Splice(capacity)
     planned = plan(out, 0.0, into, 0.0, splice, GENERATION, bend=take)
     assert isinstance(planned, Planned) and splice.start(GENERATION)
     a_parts, b_parts = list[NDArray[np.float32]](), list[NDArray[np.float32]]()
@@ -74,8 +83,29 @@ def test_past_5_percent_both_tracks_change_speed_and_beats_align(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("ritmelli.audio.stretch.stretch.pitch_back", swayed)
+
+    smaller_windows(monkeypatch)
+
+    def measured(x: NDArray[np.float32], rate: int) -> grid.BeatGrid:
+        return grid.measure(x[::STRIDE], rate // STRIDE)
+
+    def phase(
+        x: NDArray[np.float32], rate: int, period: float, near: float
+    ) -> tuple[float, float]:
+        return grid.phase(x[::STRIDE], rate // STRIDE, period, near)
+
+    monkeypatch.setattr("ritmelli.audio.transition.beat_plan.measure", measured)
+    monkeypatch.setattr("ritmelli.audio.transition.beat_plan.phase", phase)
+
+    def short_return(speed: float) -> int:
+        return 8 * RATE
+
+    monkeypatch.setattr("ritmelli.audio.stretch.stretch.ramp_frames", short_return)
+    monkeypatch.setattr("ritmelli.audio.stretch.stretch.vinyl", whole_frames)
     out = OUT._replace(first=1000)
-    planned, a, b, bend = run_one(out, NEXT_94)
+    planned, a, b, bend = run_one(
+        out, NEXT_94._replace(blocks=NEXT_94.blocks[:2000]), 1100
+    )
     p = planned.plan
     assert p.beat and p.reason is None and p.grid_out and p.grid_in
     assert (p.speed_out, p.speed) == pytest.approx((0.987, 1.05), abs=0.002)

@@ -20,7 +20,7 @@ from ritmelli.audio.transition.beat_plan_test import (
 )
 from ritmelli.audio.transition.beat_plan_test import no_rubber_band as no_rubber_band
 from ritmelli.audio.transition.both_plan_test import CAPACITY, accept
-from ritmelli.audio.transition.fade_plan_test import OUT, faded
+from ritmelli.audio.transition.fade_plan_test import OUT, faded, fewer_samples
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import GENERATION, kept
 
@@ -40,6 +40,7 @@ class Beats(Downbeat):
 HUM = decoded(tone(36.48, 0.1), np.zeros(RATE))
 FADED = decoded(faded(tone(48.0, 0.1), 30.5, 1.5))
 DROP = 3048
+NEXT_94 = decoded(music(60.0, 94.0, 0.43, 0.1, CLICKS))
 
 
 @pytest.mark.parametrize(
@@ -84,11 +85,12 @@ def test_the_model_places_the_bent_outgoing_beat_when_the_comb_falls_under_3(
     def scored(*args: Any) -> tuple[float, float]:
         return grid.phase(*args)[0], next(scores)
 
-    into = decoded(music(60.0, 94.0, 0.43, 0.1, CLICKS))
+    out, into = fewer_samples(monkeypatch, OUT, NEXT_94)
     monkeypatch.setattr("ritmelli.audio.transition.beat_plan.phase", scored)
     sp, model = Splice(CAPACITY), Beats(0.6 / 0.987, 0.45)
-    without = plan(OUT, 0.0, into, 0.0, sp, GENERATION, bend=accept)
-    with_model = plan(OUT, 0.0, into, 0.0, sp, GENERATION, bend=accept, downbeat=model)
+    without = plan(out, 0.0, into, 0.0, sp, GENERATION, bend=accept)
+    with_model = plan(out, 0.0, into, 0.0, sp, GENERATION, bend=accept, downbeat=model)
     assert isinstance(without, Planned) and isinstance(with_model, Planned)
     assert (without.plan.beat, without.plan.reason) == (False, "no_phase")
     assert (with_model.plan.beat, with_model.plan.reason) == (True, None)
+    assert len(model.heard) == 2

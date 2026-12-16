@@ -5,10 +5,23 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ritmelli.audio.beat import grid, onsets, period
+from ritmelli.audio.core import splice as buffer
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.feeder import Kept
 from ritmelli.audio.messages import BLOCK, RATE
+from ritmelli.audio.stretch import stretch
 from ritmelli.audio.stretch.stretch_test import CLICK
+from ritmelli.audio.transition import (
+    beat_plan,
+    ending,
+    handover,
+    planner,
+    render,
+)
+from ritmelli.audio.transition import (
+    beats as tempo,
+)
 from ritmelli.audio.transition.beat_plan_test import (
     CLICKS,
     SECO,
@@ -41,7 +54,7 @@ def quiet(x: NDArray[np.float64], bpm: float, beats: int) -> NDArray[np.float64]
 
 def heard(x: NDArray[np.float32], hz: float) -> float:
     wave = np.exp(-2j * np.pi * hz * np.arange(len(x)) / RATE)
-    return 4 * float(abs(wave @ (x * np.hanning(len(x))))) / (len(x) - 1)
+    return 4 * float(abs(np.sum(wave * x * np.hanning(len(x))))) / (len(x) - 1)
 
 
 def kept_low(hz: float) -> float:
@@ -69,10 +82,34 @@ def both(out: Kept, into: Kept) -> list[tuple[Planned, NDArray[np.float32]]]:
     return sides
 
 
+STRIDE = 16
+SAMPLE_RATE = RATE // STRIDE
+FRAMES = BLOCK // STRIDE
+
+
+def fewer_samples(monkeypatch: pytest.MonkeyPatch, *tracks: Kept) -> list[Kept]:
+    for module in (beat_plan, planner, render, stretch, handover):
+        monkeypatch.setattr(module, "RATE", SAMPLE_RATE)
+        monkeypatch.setattr(module, "BLOCK", FRAMES)
+    monkeypatch.setattr(buffer, "BLOCK", FRAMES)
+    monkeypatch.setattr(ending, "RATE", SAMPLE_RATE)
+    monkeypatch.setattr(tempo, "RATE", SAMPLE_RATE)
+    smaller_windows(monkeypatch)
+    return [
+        track._replace(blocks=[x[::STRIDE] for x in track.blocks]) for track in tracks
+    ]
+
+
+def smaller_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    for detector in (grid, onsets, period):
+        monkeypatch.setattr(detector, "HOP", int(detector.HOP) // STRIDE)
+    monkeypatch.setattr(onsets, "FFT_SIZE", int(onsets.FFT_SIZE) // STRIDE)
+
+
 def whole_frames(
     x: NDArray[np.float32], at: NDArray[np.float64]
 ) -> NDArray[np.float32]:
-    return x[at.astype(np.int64)]
+    return np.take(x, at.astype(np.int64), axis=0)
 
 
 OUT = decoded(faded(music(38.0, 100.0, 0.5, 0.1, CLICKS) + bass(38.0), 30.5, 6.0))
@@ -147,9 +184,10 @@ def test_the_longest_dj_entry_at_0_95_and_its_return_fit_the_splice(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("ritmelli.audio.stretch.stretch.vinyl", whole_frames)
+    out, into = fewer_samples(monkeypatch, OUT_AT_81, LONG_INTRO)
     splice = Splice(int(SPLICE_BLOCKS))
-    planned = plan(OUT_AT_81, 0.0, LONG_INTRO, 0.0, splice, GENERATION)
-    assert isinstance(planned, Planned) and len(played(splice)[0]) > 7500 * BLOCK
+    planned = plan(out, 0.0, into, 0.0, splice, GENERATION)
+    assert isinstance(planned, Planned) and len(played(splice)[0]) > 7500 * FRAMES
     p = planned.plan
     assert p.beat and (p.hold_out, p.ramp) == pytest.approx((23.5, 49.7), abs=0.1)
 
