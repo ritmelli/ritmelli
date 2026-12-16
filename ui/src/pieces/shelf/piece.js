@@ -384,6 +384,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   });
   const place = document.getElementById("shelf-order");
   if (place) {
+    new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.height) records.style.setProperty("--head-height", `${contentRect.height}px`);
+      else records.style.removeProperty("--head-height");
+    }).observe(head);
     const lay = () => (compact.matches ? place : head).moveBefore(orders, null);
     compact.addEventListener("change", lay);
     lay();
