@@ -83,10 +83,9 @@
 /* While two tracks cross: the pill that says how, the two covers side by side, the one going out smaller and dimmed,
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
    cover, the song, the artist and each other part above the transport keep unseen, which piece.js writes in --room,
-   so nothing under them moves when the tracks start or stop crossing. The covers give up their height first, then
-   the visor, and the names never. The cover of the player keeps a small square, so on a phone turned sideways its
-   room, with the song, the artist and the time, still holds the block with names of two lines; there, names that need
-   more lines than the room keeps grow it, move the transport down by what they lack, and the column scrolls. */
+   so the transport stays put. The covers shrink first, then the visor. The smaller outgoing cover sets the minimum
+   height of the pair so both stay visible. Names that need more lines than the room holds push the transport down
+   and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
 #player:not([data-crossing]) > .crossing { display: none; }
 #player .crossing {
@@ -100,7 +99,7 @@
 }
 #player .status b { font-weight: 600; letter-spacing: .04em; color: #FFF; }
 #player :is(.covers, .names) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#player .covers { flex: 1 1 0; max-height: 150px; }
+#player .covers { flex: 1 1 0; min-height: 54px; max-height: 150px; }
 #player .covers > div { display: flex; align-items: flex-end; container-type: size; }
 /* The two covers of the crossing take no name for the morph of a phone pane: a browser aborts the morph when two
    elements laid out at once share a name, as the three covers of the player would while the tracks cross, so
@@ -131,6 +130,13 @@
   #player .buttons { margin-bottom: var(--player-gap); }
   #player .buttons .toggle { width: 48px; height: 48px; padding: 0; }
   #player .continue { min-height: 44px; }
+}
+/* With quick sounds on a short phone, the crossing has room for one line of status. Let the pill use the side
+   margins so the longer Portuguese text fits without moving the transport. */
+@container player (height < 550px) {
+  #player .status { align-self: center; margin: 0 -16px 2px; padding: 2px 6px; }
+  #player .names { margin-top: 2px; }
+  #player .crossing { padding-bottom: 2px; }
 }
 /* At the smallest cover, keep the room above the transport for two lines of each name during a crossing. */
 @container player (500px <= height < 700px) {
