@@ -23,7 +23,7 @@ from ritmelli.audio.sound_test import Realtime, drawer, reading
 from ritmelli.audio.transition.planner import Planned, plan
 from ritmelli.audio.transition.planner_test import hard
 from ritmelli.audio.transition.tuning import LEVELS_MAX
-from ritmelli.audio.tuning import NEXT_AHEAD, NEXT_MIN
+from ritmelli.audio.tuning import AHEAD, NEXT_AHEAD, NEXT_MIN
 
 
 class Told(list[object]):
@@ -153,6 +153,7 @@ def manual_playback(monkeypatch: pytest.MonkeyPatch) -> Callable[[int], None]:
     monkeypatch.setattr("ritmelli.audio.sound.loop", no_loop)
     monkeypatch.setattr("ritmelli.audio.sound.PUMP_HZ", 100)
     monkeypatch.setattr("ritmelli.audio.sound.SPLICE_BLOCKS", 25)
+    monkeypatch.setattr("ritmelli.audio.sound.STREAM_AHEAD", AHEAD)
     monkeypatch.setattr("ritmelli.audio.transition.beat_plan.measure", flat)
     return advance
 
