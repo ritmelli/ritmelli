@@ -14,9 +14,6 @@
   --ruby-edge: color-mix(in srgb, var(--ruby) 45%, transparent);
   --text-soft: rgb(235 242 255 / 72%);
   --text-muted: rgb(215 226 248 / 48%);
-  --accent: rgb(99 183 255);
-  --ok: rgb(74 222 128);
-  --warn: rgb(255 211 129);
   --veil-search: rgb(4 7 15 / 18%);
   --spring: cubic-bezier(.22, 1, .36, 1);
   --glass-fade: opacity 180ms ease;
@@ -38,7 +35,6 @@
   -webkit-backdrop-filter: var(--glass-floating); backdrop-filter: var(--glass-floating);
   color: var(--text); text-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 }
-.glass-floating :focus-visible { outline: 2px solid var(--text); }
 
 /* A glass fixed to the window, such as the side panel of the desk: no shadow under it, a soft light inside its edge. */
 .glass-anchored {
@@ -64,7 +60,6 @@
   box-shadow: inset 0 0 8px rgb(255 255 255 / 3.5%), .5px 0 1.2px rgb(0 0 0 / 13%);
   transition: background-color 150ms;
 }
-.glass-pill:focus-visible { outline: 2px solid var(--text); }
 @media (hover: hover) { .glass-pill:hover { --tint: rgb(255 255 255 / 8%); } }
 /* A pressed pill gives a little, and an empty layer past it keeps a press near its edge on it. */
 @media (prefers-reduced-motion: no-preference) {
@@ -96,16 +91,16 @@ dialog.glass-floating {
 ::backdrop { --veil-dialog: rgb(4 7 15 / 35%); }
 dialog.glass-floating::backdrop { background: var(--veil-dialog); }
 
-/* The key of a glass dialog, the pill of glass of the dialogs of the approved prototype, in place of the aluminium key
-   every button of a dialog gets. Its selector outweighs that key pressed or under the mouse, so neither shows through,
-   and it has no layer past its edge, as the pill draws nothing there. */
-dialog.glass-floating button.glass-key {
-  min-height: 34px; padding: 0 14px 1px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 999px;
+/* The pill used for dialog buttons in the approved prototype. */
+dialog.glass-floating button.glass-key, #shutdown .choices button, #pairing dialog button {
+  border: 1px solid rgb(255 255 255 / 15%); line-height: normal;
   background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
-  box-shadow: inset 0 1px rgb(255 255 255 / 7%); transform: none; color: var(--text); font-size: 13.5px; font-weight: 400;
-  transition: background 140ms ease;
+  box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
-dialog.glass-floating button.glass-key::before { content: none; }
+dialog.glass-floating button.glass-key, #shutdown .choices button {
+  min-height: 34px; padding: 0 14px 1px; border-radius: 999px; font-size: 13.5px;
+}
+dialog.glass-floating button.glass-key { color: var(--text); transition: background 140ms ease; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
 /* The compact dialog of glass, which asks or says one thing in a title and a text, as the approved prototype asks
    before Ritmelli shuts down. */
@@ -146,7 +141,6 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   -webkit-backdrop-filter: var(--glass-raised); backdrop-filter: var(--glass-raised);
   color: var(--text); text-shadow: 0 1px 4px rgb(0 0 0 / 38%);
 }
-.glass-raised :focus-visible { outline: 2px solid var(--text); }
 .glass-raised > .refraction {
   background: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 3.5%) 5%, rgb(255 255 255 / 1%) 45%,
     transparent 82%, rgb(255 255 255 / 3%) 96%, rgb(255 255 255 / 9%));

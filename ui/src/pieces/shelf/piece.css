@@ -10,11 +10,11 @@
   padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;
 }
 #shelf-unread > .refraction {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--signal) 10%, transparent), rgb(255 255 255 / 4%) 45%,
+  background: linear-gradient(135deg, color-mix(in srgb, var(--coral) 10%, transparent), rgb(255 255 255 / 4%) 45%,
     rgb(10 8 18 / 15%));
   box-shadow: 0 9px 25px -10px rgb(0 0 0 / 44%);
 }
-#shelf-unread > svg { flex: none; width: 25px; height: 25px; color: var(--signal); }
+#shelf-unread > svg { flex: none; width: 25px; height: 25px; color: var(--coral); }
 #shelf-unread .files { display: grid; gap: 6px; }
 @media (max-width: 999.98px) { #shelf-unread { max-width: 522px; } }
 /* Over the hero, where the desk layout tries it and keeps it while its text shows whole there, the warning is no taller
@@ -90,7 +90,7 @@
   display: grid; width: 100%; padding: 0;
   border: 0; border-radius: 12px; text-align: left; background: none; -webkit-touch-callout: none;
 }
-#shelf .records :is(.cover, .sleeve) { margin-bottom: 7px; border-radius: 12px; background: #141A28; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
+#shelf .records :is(.cover, .sleeve) { margin-bottom: 7px; border-radius: 12px; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
 #shelf [data-on-deck] .cover { box-shadow: 0 0 0 2px rgb(255 255 255 / 78%), 0 12px 28px rgb(0 0 0 / 50%); }
 #shelf .records .cover::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(6 10 18 / 65%), transparent 55%);
@@ -104,6 +104,7 @@
 }
 #shelf .dot { left: 8px; }
 #shelf .more { right: 8px; }
+#shelf .more:focus-visible { box-shadow: 0 0 0 7px var(--glass-opaque); }
 #shelf :is(.dot, .more) svg { width: 16px; height: 16px; }
 #shelf .records .cover::after, #shelf .dot { opacity: 0; transition: opacity 180ms ease; }
 @media (hover: hover) and (pointer: fine) {
@@ -146,7 +147,7 @@
 #shelf:not(.desk *) .play .artist { font-size: 11.5px; color: #DEF0FFBF; }
 :is(#shelf, .flying-record) .cover {
   position: relative; display: block; aspect-ratio: 1; overflow: hidden;
-  background: var(--vinyl); container-type: inline-size;
+  background: var(--glass-opaque); container-type: inline-size;
 }
 :is(#shelf, .flying-record) .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(#shelf, .flying-record) .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
@@ -169,7 +170,7 @@
    its error in the ruby of the errors of the glass, with the error and Try again under its title. Try again is the glass
    pill of the alert of the prototype, on two lines where a column of the phone is too narrow for one. */
 #shelf .download { display: grid; align-content: start; }
-#shelf .sleeve { display: grid; place-items: center; aspect-ratio: 1; }
+#shelf .sleeve { display: grid; place-items: center; aspect-ratio: 1; background: #141A28; }
 #shelf .percent {
   position: relative; display: grid; place-items: center; width: 40px; height: 40px;
   font-size: 11.5px; font-weight: 500; color: var(--text);
@@ -310,11 +311,11 @@ body > .flying-record > .cover {
    above the dock in the top layer, over every z-index: it hides while a record is in flight, so it cannot cover the
    label. */
 body.dragging-record #notice { visibility: hidden; }
-body > .flying-record[data-drop-target]::after {
-  content: attr(data-drop-target); position: absolute; left: calc(50% + var(--label-shift, 0px));
+body > .flying-record > .drop-label {
+  position: absolute; left: calc(50% + var(--label-shift, 0px));
   bottom: calc(100% + 18px); translate: -50%;
-  padding: 8px 14px 9px; white-space: nowrap; font-size: 1.25rem; font-weight: 700; line-height: 1;
-  color: var(--ink); background: var(--amber); border: 2px solid var(--outline); box-shadow: 4px 4px 0 rgba(12, 2, 0, .5);
+  padding: 8px 14px 9px; white-space: nowrap; border-radius: 999px;
+  font-size: clamp(20px, min(1.125vw, 2vh), 25px); font-weight: 700; line-height: 1;
 }
 @keyframes lift-record { from { transform: none; box-shadow: 0 0 0 rgba(12, 2, 0, .45); } }
 @media (prefers-reduced-motion: reduce) { body > .flying-record > .cover { animation: none; } }

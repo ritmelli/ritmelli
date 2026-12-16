@@ -12,7 +12,7 @@
   transition: background 140ms ease, color 140ms ease;
 }
 #window svg { width: 16px; height: 16px; }
-#window button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+#window button:focus-visible { outline-offset: -2px; }
 #window[data-maximized] button::before { content: ""; position: absolute; inset: -6px 0 0; }
 #window[data-maximized] .close::before { right: -8px; }
 @media (hover: hover) {
