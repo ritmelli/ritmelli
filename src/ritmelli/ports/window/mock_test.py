@@ -89,7 +89,7 @@ def test_closing_before_the_resize_is_reported_keeps_the_state_and_restore_bound
             window.zoomed = False
             window.events.restored.set()
         box = window.native.Bounds
-        expected = (81, 43, 1170, 680) if maximize else (0, 0, 1334, 797)
+        expected = (81, 43, 1170, 680) if maximize else (0, 0, *run.SIZE)
         assert (box.X, box.Y, box.Width, box.Height) == expected
 
     with monkeypatch.context() as patch:

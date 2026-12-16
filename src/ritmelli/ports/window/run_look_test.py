@@ -7,6 +7,7 @@ from ritmelli.ports.window import run
 from ritmelli.ports.window.run_test import URL, Window, lived, opened_at
 
 BASE_CSS = Path(__file__).parents[4] / "ui" / "src" / "base.css"
+CENTERED_MINIMUM = ((640 - run.SMALLEST[0]) // 2, 0, *run.SMALLEST)
 
 
 def test_the_window_opens_on_the_graphite_the_page_paints() -> None:
@@ -20,7 +21,7 @@ def test_the_window_opens_on_the_graphite_the_page_paints() -> None:
     [
         ((0, 0, 4096, 1728), 216, True, (547, 0, 3002, 1744), (2048, 47, 0)),
         ((0, 0, 2880, 1812), 216, True, (-16, 17, 2912, 1794), (1440, 64, 0)),
-        ((0, 0, 640, 480), 96, True, (-40, 0, 720, 540), (320, 22, 0)),
+        ((0, 0, 640, 480), 96, True, CENTERED_MINIMUM, (320, 22, 0)),
         ((60, 48, 2040, 1233), 144, False, (50, 48, 2000, 1195), (1050, 80, 0)),
     ],
 )
@@ -65,8 +66,10 @@ def test_a_partial_place_uses_the_defaults_and_keeps_a_drag_to_the_last_pixel(
 
     work = (0, 0, 3840, 2076)
     done = lived(monkeypatch, tmp_path, life, work=work, dpi=168)
-    assert done[2] == ("Ritmelli", URL, opened_at(1000, 797, 43, 51, maximized=False))
+    tall = run.SIZE[1]
+    assert done[2] == ("Ritmelli", URL, opened_at(1000, tall, 43, 51, maximized=False))
     assert run.opened(tmp_path)["maximized"] is False
     for dpi in (168, 96, 168):
         lived(monkeypatch, tmp_path, life, work=work, dpi=dpi, display=(3840, 2160))
-    assert positions == [(75, 1394), (2964, 1394), (1694, 797), (2964, 1394)]
+    scaled = int(tall * 1.75)
+    assert positions == [(75, scaled), (2964, scaled), (1694, tall), (2964, scaled)]
