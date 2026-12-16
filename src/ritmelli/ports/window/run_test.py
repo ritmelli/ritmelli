@@ -106,6 +106,7 @@ class Window:
         )
         settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
         webview2 = SimpleNamespace(
+            Handle=SimpleNamespace(ToInt64=lambda: HWND + 1),
             CoreWebView2=SimpleNamespace(Settings=settings),
             CoreWebView2InitializationCompleted=Fired(self, True),
         )
@@ -132,7 +133,8 @@ class Window:
     def webview2_started(self) -> None:
         self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
 
-    def take_off_title_bar(self, handle: int, /) -> Callable[[], None]:
+    def take_off_title_bar(self, handle: int, view: int, /) -> Callable[[], None]:
+        assert view == HWND + 1
         self.done.append(("title bar off", handle))
         self.native.WindowState = False
         return lambda: self.done.append("title bar back")

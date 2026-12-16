@@ -1,0 +1,12 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/window/chromeless.py", "rule": "C901", "time": "2026-12-16T08:12:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/chromeless.py", "rule": "PLR0915", "time": "2026-12-16T08:12:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "SLF001", "time": "2026-12-16T08:12:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "PLR0915", "time": "2026-12-16T08:12:14+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-16T08:13:09+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-16T08:13:09+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/window/corners_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-16T08:13:09+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "bc2255a84782c9b535a22eb7b5866ccc7cd9c7feded27b194430a6668887295e"
+}
