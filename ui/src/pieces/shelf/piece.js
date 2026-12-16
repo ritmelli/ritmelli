@@ -470,17 +470,20 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       hold = null;
     }
 
-    root.addEventListener("click", (event) => {
-      if (!suppressClick) return;
+    function resetClick() {
       suppressClick = false;
       clearTimeout(suppressTimer);
+    }
+
+    root.addEventListener("pointerdown", resetClick, true);
+    root.addEventListener("click", (event) => {
+      if (!suppressClick) return;
+      resetClick();
       event.preventDefault();
       event.stopImmediatePropagation();
     }, true);
 
     records.addEventListener("pointerdown", (event) => {
-      suppressClick = false;
-      clearTimeout(suppressTimer);
       if (hold || event.pointerType === "mouse" || event.button !== 0 || !event.isPrimary) return;
       const recordId = event.target instanceof Element ? event.target.closest(".play")?.closest("li[data-id]")?.getAttribute("data-id") : null;
       if (!recordId) return;
@@ -492,7 +495,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     /** @param {PointerEvent} event */
     function trackHold(event) {
       if (!hold || event.pointerId !== hold.id) return;
-      if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_MOVE_PX) hold.moved = true;
+      if (!hold.moved && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_MOVE_PX) {
+        clearTimeout(hold.timer);
+        hold.moved = true;
+      }
       return hold;
     }
 
