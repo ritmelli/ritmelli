@@ -22,9 +22,7 @@ VIDEO = {
 HANDLE = 44
 
 
-def test_temporary_audio_reports_only_its_own_webm_before_the_file_closes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_only_its_webm_reports(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     done: list[float] = []
 
     def downloads(options: dict[str, Any]) -> dict[str, Any]:

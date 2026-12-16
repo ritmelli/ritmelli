@@ -25,9 +25,7 @@ from ritmelli.sources.standby_test import DECK, NEXT, REF, prepared
 
 
 @pytest.mark.parametrize("start", (0.0, 63.0))
-def test_forbidden_stream_plays_the_same_download_before_it_finishes(
-    monkeypatch: pytest.MonkeyPatch, start: float
-) -> None:
+def test_403_reuses_the_download(monkeypatch: pytest.MonkeyPatch, start: float) -> None:
     calls = delayed(monkeypatch)
 
     def lookup(*_args: Any) -> dict[str, str]:

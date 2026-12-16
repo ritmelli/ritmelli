@@ -1,5 +1,7 @@
 from pathlib import Path
 from threading import Event
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -19,14 +21,17 @@ def test_unusable_webm_waits(monkeypatch: pytest.MonkeyPatch, name: str) -> None
     [call] = calls
     folder = Path(call[1]["folder"])
     file = folder / "abcdefghijk.webm"
-    if name == "directory":
-        file.mkdir()
-    elif name == "empty":
-        file.touch()
-    else:
-        (folder / "another.webm").write_bytes(b"data")
-        (folder / "abcdefghijk.m4a").write_bytes(b"data")
-    call[-2](0.1)
+    with monkeypatch.context() as local:
+        if name == "directory":
+            file.mkdir()
+            directory = SimpleNamespace(st_mode=file.stat().st_mode, st_size=4096)
+            local.setattr(Path, "stat", Mock(return_value=directory))
+        elif name == "empty":
+            file.touch()
+        else:
+            (folder / "another.webm").write_bytes(b"data")
+            (folder / "abcdefghijk.m4a").write_bytes(b"data")
+        call[-2](0.1)
     assert not standby.kept[REF].ready.done()
     call[-1](children.SourceFailed("failed"))
     assert prepared(BACKUP) is None
