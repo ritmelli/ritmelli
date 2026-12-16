@@ -1,7 +1,7 @@
 [project]
 name = "ritmelli"
 version = "0.0.0"
-description = "Pixel-art turntables that play music into your game or voice-chat mic, with live voice effects"
+description = "Play music and sound effects through your microphone in any game or voice call, change your voice with live effects, and hear the music in your headphones without hearing yourself."
 license = "GPL-3.0-only"
 requires-python = "==3.12.*"
 dependencies = [

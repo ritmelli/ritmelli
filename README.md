@@ -20,12 +20,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="The Ritmelli window: two turntables, a mixer, the Quick sounds pads and two boards of voice effect pedals">
+  <img src="docs/screenshot.png" alt="Ritmelli playing Neon Inlet (Dusk Mix) above a shelf of album covers, with the mix, quick sounds and voice effects on the right">
 </p>
 
-Ritmelli is a free, open-source Windows app whose interface is a 1970s stereo rack drawn in pixel art. Everyone in
-your game or call hears the music mixed with your voice, through the microphone they already hear you on, so your
-friends don't need to install anything. It works with any game or call app that lets you choose a microphone, as long
+Ritmelli is a free, open-source Windows app. The glass window picks up the colors of the current song's cover.
+Everyone in your game or call hears the music mixed with your voice through your usual microphone. Your friends
+don't need to install anything. It works with any game or call app that lets you choose a microphone, as long
 as it runs on the same computer as Ritmelli. A game running on another device, like a console, doesn't get the music.
 
 ## Features
@@ -35,16 +35,20 @@ as it runs on the same computer as Ritmelli. A game running on another device, l
 - **Automatic transition:** when a song ends, the next one in the queue blends in. When both have a steady beat and
   close tempos, it comes in on the beat, with its tempo matched to the outgoing song and the key left untouched;
   otherwise it's a volume crossfade.
-- **Play similar songs:** keeps the queue full with similar songs, ordered by tempo and marked **Auto**.
-- **Automatic volume:** plays every song at a similar loudness. It's on by default; turn it off in
-  **Mic and headphones**.
-- **Quick sounds:** pads that play short sounds over the music. The box appears once your shelf has a quick sound: a
-  saved sound of 15 seconds or shorter goes there by itself, and for a longer one you choose **Add to Quick sounds** in
-  its **⋯** menu (its pad plays only the first 2 minutes). To save a sound to your shelf without playing it, search for
-  it and click the **⊕** next to the result.
-- **Voice effects:** police radio, megaphone, FM voice, echo, bathroom, cathedral, robot, deep voice, chipmunk, demon,
-  alien and blown speaker, plus the **Voice changer** pedal on PCs with a graphics card, applied live to your voice.
-- **Mute voice:** silences your voice in the game or call while the music keeps playing.
+- **Similar** finds songs like the one you chose on YouTube and adds them to the queue in tempo order. Turn it
+  on or off next to **Queue** at the bottom of the window.
+- **Automatic volume** keeps songs at a similar loudness. It's on by default. To turn it off, click the headset
+  icon at the top and switch off **Automatic volume** in **Audio devices**.
+- **Quick sounds** play over the music. The first nine appear on the right or, in a compact window, on the
+  **Quick sounds** tab. To save a sound without playing it, search for it and click **Download** next to the
+  YouTube result. Sounds up to 15 seconds long become quick sounds automatically. For a longer one, wait for the
+  download to finish, press Esc to close the search and open **Shelf** if you see tabs. Right-click the cover
+  and choose **Add to Quick sounds**. Each quick sound plays for up to 2 minutes.
+- **Voice effects** change your voice live. Click **All (12)** on the right to see the full list and press Esc
+  to return to the mix. In a compact window, open **Mix & voice** and scroll down.
+  Choose from police radio, megaphone, FM voice, echo, bathroom, cathedral, robot, deep voice,
+  chipmunk, demon, alien and blown speaker, plus **Voice changer** on PCs with a compatible graphics card.
+- **Mute voice** silences your voice in the game or call while the music keeps playing.
 - **Phone remote:** control Ritmelli from your phone's browser, on the same network as the computer, so you can
   change songs and play Quick sounds without leaving your game.
 - **Two languages:** English and Brazilian Portuguese. The interface follows each device's list of preferred
@@ -89,12 +93,13 @@ microphones back the way they were. Your shelf and settings stay on the computer
 
 ## Quick start
 
-The first time you open Ritmelli, a welcome screen covers steps 1 to 4 below and offers to connect your phone.
+The first time you open Ritmelli, the welcome screen walks you through steps 1 to 4 and offers to connect your
+phone. Click **Get started** to close it.
 
 1. **Check your microphone and headphones.** The microphone is the one you speak into; the headphones are where you
    hear the music. Use headphones, not speakers: your microphone can pick the music up from speakers, and then
-   everyone hears it twice. Ritmelli follows the Windows defaults; to pick other devices, click **Mic and headphones**
-   at the top.
+   everyone hears it twice. Ritmelli follows the Windows defaults. To choose other devices, click the headset icon
+   at the top to open **Audio devices**. Choose your **Microphone** and **Headphones**, then close the dialog.
 2. **Use the same microphone in the game and the call.** In the audio settings of your game and your call app, choose
    the microphone selected in Ritmelli. The music only goes out through that one. If they have a noise suppression
    option (sometimes called noise reduction or noise cancellation), turn it off there too: it can treat the music as
@@ -103,11 +108,11 @@ The first time you open Ritmelli, a welcome screen covers steps 1 to 4 below and
    microphone from step 2, and choose **Studio** under **Input Profile**. Avoid **Voice Isolation**, whose Krisp noise
    suppression cuts the music out. If you'd rather use **Custom**, set **Noise Suppression** to **None** and turn off
    automatic input sensitivity there.
-4. **Play your first song.** Type a song name or paste a YouTube link in the search field at the top, then click a
-   result to play it.
-5. **Set the volume.** On the mixer, **Music in game** sets how loud everyone else hears the music, and
-   **Music in headphones** sets how loud you hear it in your headphones. **Voice** is your microphone's volume in
-   Windows.
+4. **Play your first song.** Click the magnifying glass at the top or press Ctrl+K. Type a song name or paste a
+   YouTube link, then click the song title or pasted link in the results to play it.
+5. **Set the volume.** Find **Mix** on the right. In a compact window, open the **Mix & voice** tab below the
+   current song and scroll down if needed. **Game** sets how loud others hear the music, **Headphones** sets how
+   loud you hear it, and **Voice** sets your microphone's volume in Windows.
 
 Keep the Ritmelli window open or minimized during your game or call. Closing it turns Ritmelli off, and your
 microphone keeps working as usual, without the music.
@@ -118,10 +123,12 @@ push-to-talk and aren't holding the key, nobody hears it.
 ## Phone remote
 
 Your phone must be connected to Wi-Fi on the same network as the computer, not to mobile data; the computer itself can
-be connected to the router by cable. On the computer, click **Phone** at the top of the window to show a QR code. Point
-your phone's camera at it, or open the address shown next to it in your phone's browser and type in the 6-digit code.
-The phone stays paired until you disconnect it on the same screen. Other devices on the network can open the page, but
-can't change anything without the code.
+be connected to the router by cable. On the computer, click the phone icon next to the headset at the top to open
+**Control from your phone**. Scan the QR code with your phone's camera. To pair manually, look for the address
+below the six digits on the computer. Open that address in your phone's browser and enter the six digits.
+
+The phone stays paired until you click **Disconnect** next to it under **Connected phones** in the same dialog.
+Scroll down if needed. Other devices on the network can open the page, but can't change anything without the code.
 
 The connection between the phone and the computer is not encrypted (plain HTTP). Use it on your home network, not on
 public Wi-Fi.
@@ -141,12 +148,14 @@ Ritmelli stops responding, the filter goes back to your plain voice within one s
   code-signed yet. If yours blocks the installer or quarantines Ritmelli, restore the file from quarantine and add an
   exception for it. Then [open an issue](https://github.com/ritmelli/ritmelli/issues) with the antivirus name and the
   message it showed, so the team can report the false positive.
-- **Nobody hears the music.** Open **Mic and headphones**. The microphone there must be the one selected in your game
-  and your call app, and it should say *The music plays through this microphone*. Check that you aren't muted in the
-  game or call, that you're holding the key if you use push-to-talk, and that **Music in game** isn't all the way down.
-- **Nobody hears my voice.** If the button at the top of Ritmelli says **Voice muted**, click it to unmute. Also check
-  that the **Voice** fader on the mixer isn't all the way down. It sets your microphone's volume in Windows, so it
-  affects every app and stays where you leave it after you close Ritmelli.
+- **Nobody hears the music.** Click the headset icon at the top to open **Audio devices**. The microphone there
+  must match the one in your game and call app, and it should say *The music plays through this microphone*.
+  Check that you aren't muted in the game or call and that you're holding the key if you use push-to-talk. Close
+  **Audio devices** and turn up **Game** in **Mix** on the right or on the **Mix & voice** tab in a compact window.
+- **Nobody hears my voice.** If you see **Voice muted** below the sliders on the right or beside the tabs in a
+  compact window, click it to unmute. Check that **Voice** in **Mix** isn't all the way down. In a compact window,
+  open **Mix & voice** to see the sliders. **Voice** sets your microphone's volume in Windows, so it affects every
+  app and stays where you leave it after you close Ritmelli.
 - **The music is choppy or missing in Discord.** Choose the **Studio** input profile. If you use **Custom**, set
   **Noise Suppression** to **None** and turn off automatic input sensitivity there.
 - **The music is choppy or missing in a game or another call app.** In that app's voice settings, turn off noise
@@ -154,11 +163,11 @@ Ritmelli stops responding, the filter goes back to your plain voice within one s
   your voice only when it detects speech (voice activation), switch to an always-on microphone or lower the activation
   threshold.
 - **Everyone hears the music twice, or with an echo.** Your microphone is picking it up from your speakers. Wear
-  headphones and choose them in **Mic and headphones**. If you only have speakers, choose **None** under
-  **Headphones** there: everyone else still hears the music, but you don't.
-- **I don't hear the music.** In **Mic and headphones**, choose your headphones. Then turn up **Music in headphones**
-  on the mixer.
-- **I plugged in a new microphone after installing.** Select it in **Mic and headphones**, and Ritmelli adds the filter
+  headphones and choose them in **Audio devices** (the headset icon at the top). If you only have speakers, choose
+  **None (only other people hear the music)** under **Headphones**.
+- **I don't hear the music.** Choose your headphones in **Audio devices** (the headset icon at the top). Close the
+  dialog, then turn up **Headphones** in **Mix** on the right or on the **Mix & voice** tab in a compact window.
+- **I plugged in a new microphone after installing.** Select it in **Audio devices**, and Ritmelli adds the filter
   to it. The computer's sound stops for a few seconds while Windows reloads the microphone.
 - **The phone page doesn't open.** The phone must be connected to Wi-Fi on the same network as the computer, not to
   mobile data or a guest network, and Ritmelli must be open on the computer. If it still doesn't open, check that no
@@ -190,7 +199,7 @@ Ritmelli runs on your computer, and your phone talks to it directly on your netw
   your data.
 
 Ritmelli asks and saves your preference for usage data and error reports locally (you can change it later in
-**Mic and headphones**), but this version does not send usage data or error reports even when that option is turned on.
+**Audio devices**), but this version does not send usage data or error reports even when that option is turned on.
 When sending returns, the privacy policy will be updated first, in the same version.
 
 YouTube and YouTube Music are Google services, covered by

@@ -85,7 +85,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - herói = hero (the big block at the top of the left column of the desk: the cover, the title and the time of the track on air)
 - hospedeiro = host (our APO that takes a vendor MFX slot and runs the vendor APO inside it)
 - ícone = icon (a line drawing of the icon set, by its name: the `icon` of a voice effect's look, or the one a person picks for a quick sound; not the app icon)
-- ícone do app = app icon (the night-blue square with the white R: the icon of the exe, of the setup, of the browser tab and of the phone's home screen)
+- ícone do app = app icon (the night-blue square with the white R on the exe, the setup, the browser tab, the phone's home screen and the pairing screen)
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
 - janela compacta = compact window (the desk below 1000 px wide: one column with compact tabs)
 - leitor = reader (an instance of the filter that reads the ring)
