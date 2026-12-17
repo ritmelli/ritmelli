@@ -60,15 +60,13 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     held = threading.Event()
-    entered = threading.Event()
-    asking: list[threading.Thread] = []
+    asking: SimpleQueue[tuple[threading.Thread, float]] = SimpleQueue()
     urlopen = urllib.request.urlopen
 
     def late(
         url: str, *, timeout: float, context: ssl.SSLContext
     ) -> http.client.HTTPResponse:
-        asking.append(threading.current_thread())
-        entered.set()
+        asking.put((threading.current_thread(), timeout))
         held.wait(5)
         return urlopen(url, timeout=timeout, context=context)
 
@@ -81,9 +79,10 @@ def test_an_answer_that_comes_past_the_get_timeout_fails_once(
         assert told.get(timeout=1) == GetFailed(sent, "no answer in 0.2 s")
     finally:
         held.set()
-    entered.wait(1)
-    [asker] = asking
+    asker, timeout = asking.get(timeout=1)
     asker.join()
+    assert timeout == run.GET_TIMEOUT
+    assert asking.empty()
     assert told.empty()
 
 
@@ -116,7 +115,7 @@ def test_two_gets_still_asking_leave_the_general_rail_to_a_post_behind_them(
     }
 
 
-def test_a_get_asks_and_tells_on_daemon_threads_with_tls_roots_and_3_s_and_a_refusal_fails(
+def test_a_get_asks_and_tells_on_daemon_threads_with_the_tls_context_and_a_refusal_fails(
     monkeypatch: pytest.MonkeyPatch,
     local_http: ssl.SSLContext,
 ) -> None:

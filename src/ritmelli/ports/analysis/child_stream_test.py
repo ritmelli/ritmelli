@@ -11,7 +11,6 @@ from ritmelli.audio.beat import grid, model_grid
 from ritmelli.audio.feeder import Decoder, OpenDecoder
 from ritmelli.audio.feeder_test import Tape
 from ritmelli.audio.transition.fade_plan_test import (
-    FRAMES,
     SAMPLE_RATE,
     STRIDE,
     fewer_samples,
@@ -25,8 +24,8 @@ STREAM = "https://example.com/videoplayback"
 
 def smaller_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
     fewer_samples(monkeypatch)
-    monkeypatch.setattr(child, "RATE", SAMPLE_RATE)
-    monkeypatch.setattr(child, "BLOCK", FRAMES)
+    monkeypatch.setattr(child, "RATE", child.RATE // STRIDE)
+    monkeypatch.setattr(child, "BLOCK", child.BLOCK // STRIDE)
     monkeypatch.setattr(model_grid, "HOP", grid.HOP)
 
 
@@ -65,11 +64,13 @@ def reads(opened: list[Counted]) -> list[tuple[float, float, bool]]:
 
 
 def asked(
-    monkeypatch: pytest.MonkeyPatch, request: object, said: float | None, seconds: int
+    monkeypatch: pytest.MonkeyPatch,
+    request: object,
+    said: float | None,
+    audio: NDArray[np.float32],
 ) -> tuple[list[Counted], list[tuple[Path, str, float]]]:
     opened: list[Counted] = []
     probed: list[tuple[Path, str, float]] = []
-    audio = stereo(clicks(seconds), np.zeros(10 * SAMPLE_RATE))
 
     def fake_decoder(ffmpeg: Path) -> OpenDecoder:
         return seeking(audio, opened)
@@ -78,7 +79,6 @@ def asked(
         probed.append((ffmpeg, stream, limit))
         return said
 
-    smaller_blocks(monkeypatch)
     monkeypatch.setattr(child, "decoder", fake_decoder)
     monkeypatch.setattr(child, "duration_of", fake_duration)
     monkeypatch.setattr(sys, "stdin", io.StringIO(f"{json.dumps(request)}\n"))
@@ -100,7 +100,9 @@ def test_a_stream_of_240_s_is_read_25_s_from_its_start_and_47_s_from_195_s(
     probed: list[tuple[Path, str, float]],
 ) -> None:
     request = {"stream": STREAM, "ffmpeg": "ffmpeg.exe", "duration": given}
-    opened, asked_ffmpeg = asked(monkeypatch, request, 240.0, 240)
+    audio = stereo(clicks(240), np.zeros(10 * SAMPLE_RATE))
+    smaller_blocks(monkeypatch)
+    opened, asked_ffmpeg = asked(monkeypatch, request, 240.0, audio)
     assert child.main([]) == 0
     assert reads(opened) == [(0.0, 25.0, True), (195.0, 47.0, True)]
     assert asked_ffmpeg == probed
@@ -116,7 +118,7 @@ def test_a_stream_with_no_duration_in_it_fails_and_opens_no_decoder(
     said: float | None,
 ) -> None:
     request = {"stream": STREAM, "ffmpeg": "ffmpeg.exe"}
-    opened, _ = asked(monkeypatch, request, said, 20)
+    opened, _ = asked(monkeypatch, request, said, stereo(np.zeros(0)))
     assert child.main([]) == 0
     error = "ValueError: ffmpeg did not open the stream or found no duration in it"
     assert (capsys.readouterr().out, opened) == (f'{{"error": "{error}"}}\n', [])
