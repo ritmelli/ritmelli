@@ -1,0 +1,42 @@
+name: GET proof
+
+on:
+  pull_request:
+    branches: [e5-t2]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.head_ref == 'e5-t2-proof'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+          enable-cache: false
+      - name: Compare the GET tests on one runner
+        shell: bash
+        run: |
+          set -eu
+          for ref in c87fb319628600678f00f0146409d5c69fdb34f1 431ccbe0ba99f18b009d6089b6af8a9c45fdcd70; do
+            git switch --detach "$ref"
+            uv sync --locked
+            failed=0
+            for i in $(seq 1 30); do
+              echo "GET $ref round $i"
+              uv run --no-sync python -B -m pytest -p no:cacheprovider -q --tb=short --durations=0 --durations-min=0 src/ritmelli/ports/http/get_test.py || failed=$((failed+1))
+            done
+            echo "GET $ref failed rounds $failed / 30"
+          done
+          exit "$failed"
