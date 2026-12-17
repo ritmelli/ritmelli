@@ -8,7 +8,7 @@ from functools import partial
 from queue import Empty, SimpleQueue
 from threading import Lock
 from time import sleep
-from typing import NamedTuple, Protocol, cast
+from typing import NamedTuple, Protocol, Self, cast
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -123,6 +123,10 @@ class Feed(NamedTuple):
     measure: bool
     repeat: bool
     tag: str | None = None
+    keep_waveform: bool = False
+
+    def saved(self, stream: str) -> Self:
+        return self._replace(stream=stream, measure=False, keep_waveform=False)
 
 
 class Kept(NamedTuple):
@@ -378,8 +382,7 @@ class Feeder:
         feed = reading.feed
         live = streaming(feed.stream)
         limit = self._stream_ahead if live else self._ahead
-        write = partial(self._waves.write, feed.tag or feed.stream)
-        accumulator = Accumulator(feed.seconds, write) if live else None
+        accumulator = None
         frames = 0
         reason = "the decoder gave no audio"
         whole = feed.seconds == 0
@@ -389,7 +392,10 @@ class Feeder:
                 and (block := self._next(reading, decoder, frames)) is not None
             ):
                 new, decoder.again = block[decoder.again :], 0
-                if accumulator is not None:
+                if live or reading.feed.keep_waveform:
+                    if accumulator is None:
+                        write = partial(self._waves.write, feed.tag or feed.stream)
+                        accumulator = Accumulator(feed.seconds, write)
                     accumulator.add(new)
                 self._hold(reading, block)
                 self._until(feed, partial(self._may_read, reading, limit))
@@ -420,7 +426,7 @@ class Feeder:
             opened = max(seconds - SWAP_PREROLL_S, 0.0)
             try:
                 decoder.swap(self._open(swap[0], opened), seconds - opened)
-                reading.feed = feed._replace(stream=swap[0])
+                reading.feed = feed.saved(swap[0])
                 reading.measuring.on = False
             except Exception as error:
                 print(f"the deck keeps its stream: {error}", file=sys.stderr)

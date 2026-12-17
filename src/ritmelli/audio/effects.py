@@ -21,13 +21,15 @@ class LoadDeck(Effect):
     `lufs` is the loudness already measured for the track, or None. Each load brings
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
-    them by it."""
+    them by it. `keep_waveform` also keeps the columns when a recommendation
+    arrives as a complete file."""
 
     stream: str
     start: float
     repeat: bool
     lufs: float | None
     tag: str | None = None
+    keep_waveform: bool = False
 
     @property
     def streaming(self) -> bool:

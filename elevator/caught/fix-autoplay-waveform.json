@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/audio/feeder_swap_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-17T12:53:21+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/run_swap_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-17T12:53:21+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "31e450b6c3ebc9592cbdf5ff2a4751c84b075435927e15ea980de53a98a3fb9f"
+}

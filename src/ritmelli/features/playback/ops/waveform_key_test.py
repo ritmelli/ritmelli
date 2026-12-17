@@ -1,10 +1,24 @@
+from ritmelli.audio.effects import LoadDeck
+from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.ops.waveform_key import waveform_key
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
+from ritmelli.sources.effects import Resolve, Resolved
 
 LINK = "youtube:https://www.youtube.com/live/abcdefghijk?si=x"
 OTHER = "youtube:https://www.youtube.com/live/other000001?si=y"
+
+
+def test_a_downloaded_recommendation_keeps_the_waveform_under_the_visor_key() -> None:
+    ref = "youtube:abcdefghijk"
+    track = Track(ref, "Two", similar=True)
+    state = State().put(PlaybackState(track, "loading"))
+    found = Resolved(Resolve(ref, similar=True), "next.webm", "abcdefghijk")
+    played = play_stream(state, found)
+    load = played.reply_on
+    assert isinstance(load, LoadDeck)
+    assert load.keep_waveform and load.tag == waveform_key(played.state, ref)
 
 
 def test_the_deck_track_gives_its_youtube_video_id_for_a_link() -> None:

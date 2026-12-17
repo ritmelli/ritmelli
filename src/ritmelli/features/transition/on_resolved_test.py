@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import LoadDeck, PrepareTransition
@@ -18,6 +20,15 @@ QUEUE = QueueState(items=(Entry("q2", "youtube:abcdefghijk", "Two"),))
 
 def prepared(stream: str, lufs: float | None) -> PrepareTransition:
     return PrepareTransition(LoadDeck(stream, 0.0, False, lufs), lane="transition.plan")
+
+
+def test_a_downloaded_recommendation_keeps_its_waveform_for_the_handover() -> None:
+    first = replace(QUEUE.items[0], similar=True)
+    state = State().put(QueueState(items=(first,))).put(FINDING)
+    found = Resolved(replace(FOUND.of, similar=True), "next.webm", "abcdefghijk")
+    [effect] = resolved(state, found).effects
+    assert isinstance(effect, PrepareTransition)
+    assert effect.load.keep_waveform and effect.load.tag == first.ref
 
 
 @pytest.mark.parametrize(

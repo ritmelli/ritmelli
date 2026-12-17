@@ -401,7 +401,15 @@ def _stop_measure_going_off_air(attached: Attached, coming: str | None) -> None:
 def _feed(attached: Attached, load: LoadDeck) -> Feed:
     measure = load.lufs is None and (load.tag is not None or load.streaming)
     generation = next(attached.generations)
-    return Feed(generation, load.stream, load.start, measure, load.repeat, load.tag)
+    return Feed(
+        generation,
+        load.stream,
+        load.start,
+        measure,
+        load.repeat,
+        load.tag,
+        load.keep_waveform,
+    )
 
 
 @runs(LoadDeck, rail="sound")
@@ -469,7 +477,7 @@ def swap_stream(effect: SwapStream, _emit: Emit, /) -> None:
     attached = _sound()
     fed = attached.fed
     if fed is not None:
-        attached.fed = fed._replace(stream=effect.stream, measure=False)
+        attached.fed = fed.saved(effect.stream)
         duration = math.inf if effect.duration is None else effect.duration
         attached.sound.swap(attached.deck, attached.fed, duration - SWAP_BEFORE_END_S)
         if fed.measure and attached.whole_token not in attached.loads:

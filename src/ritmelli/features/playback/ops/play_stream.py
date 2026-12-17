@@ -7,6 +7,7 @@ from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.playback.ops.clamped import clamped
 from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.started import NowPlaying
+from ritmelli.features.playback.ops.waveform_key import keep_waveform
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.next_changed import next_changed
@@ -27,7 +28,13 @@ def play_stream(state: State, found: Resolved | AudioFound, /) -> Outcome[NowPla
     start = 0.0 if deck.anchor is None else clamped(deck.anchor.seconds, duration)
     lufs = None if track is None else lufs_of(state, track.ref, video)
     load_deck = LoadDeck(
-        found.stream, start, deck.repeat, lufs, video, lane="deck.load"
+        found.stream,
+        start,
+        deck.repeat,
+        lufs,
+        video,
+        keep_waveform=keep_waveform(found),
+        lane="deck.load",
     )
     if track is None:
         return Outcome(state, reply_on=load_deck)

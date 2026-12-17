@@ -2,6 +2,12 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.video_of import ref_by_video
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
+from ritmelli.sources.effects import Resolved
+from ritmelli.storage.effects import AudioFound
+
+
+def keep_waveform(found: Resolved | AudioFound) -> bool:
+    return isinstance(found, Resolved) and found.of.similar
 
 
 def waveform_key(state: State, ref: str, /) -> str:
