@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import tomllib
 from pathlib import Path
+from unicodedata import normalize
 
 import pytest
 
@@ -165,10 +166,25 @@ def test_ruff_exempts_as_tests_the_files_pytest_collects() -> None:
 
 
 def by_hand(call: ast.Call) -> bool:
-    args = [n for a in call.args for n in ast.walk(a)]
-    texts = [str(n.value) for n in args if isinstance(n, ast.Constant)]
-    named = isinstance(call.func, ast.Attribute) and call.func.attr in BY_HAND
-    return named and any(map(PATTERN.search, texts))
+    if not isinstance(call.func, ast.Attribute) or call.func.attr not in BY_HAND:
+        return False
+    return any(
+        PATTERN.search(str(node.value))
+        for arg in call.args
+        for node in ast.walk(arg)
+        if isinstance(node, ast.Constant)
+    )
+
+
+def hand_written_calls(source: str) -> list[ast.Call]:
+    normalized = normalize("NFKC", source)
+    if not any(name in normalized for name in BY_HAND):
+        return []
+    return [
+        call
+        for call in ast.walk(ast.parse(source))
+        if isinstance(call, ast.Call) and by_hand(call)
+    ]
 
 
 def test_no_code_writes_a_test_file_pattern_by_hand() -> None:
@@ -178,16 +194,10 @@ def test_no_code_writes_a_test_file_pattern_by_hand() -> None:
     found = [
         f"{path.relative_to(root).as_posix()}:{call.lineno}: {ast.unparse(call)}"
         for path in paths
-        for call in ast.walk(ast.parse(path.read_bytes()))
-        if isinstance(call, ast.Call) and by_hand(call)
+        for call in hand_written_calls(path.read_text("utf-8-sig"))
     ]
-    calls = [
-        c
-        for t in WRITTEN_BY_HAND
-        for c in ast.walk(ast.parse(t))
-        if isinstance(c, ast.Call)
-    ]
-    assert [ast.unparse(c) for c in calls if by_hand(c)] == list(WRITTEN_BY_HAND)
+    calls = [c for t in WRITTEN_BY_HAND for c in hand_written_calls(t)]
+    assert [ast.unparse(c) for c in calls] == list(WRITTEN_BY_HAND)
     assert {
         f: LEFT_ALONE.get(f, "Read python_files in pytest.ini.") for f in found
     } == LEFT_ALONE
