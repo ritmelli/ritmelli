@@ -477,7 +477,7 @@ def swap_stream(effect: SwapStream, _emit: Emit, /) -> None:
     attached = _sound()
     fed = attached.fed
     if fed is not None:
-        attached.fed = fed._replace(stream=effect.stream, measure=False)
+        attached.fed = fed.saved(effect.stream)
         duration = math.inf if effect.duration is None else effect.duration
         attached.sound.swap(attached.deck, attached.fed, duration - SWAP_BEFORE_END_S)
         if fed.measure and attached.whole_token not in attached.loads:

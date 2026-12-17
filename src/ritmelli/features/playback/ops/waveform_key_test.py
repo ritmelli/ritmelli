@@ -10,9 +10,7 @@ LINK = "youtube:https://www.youtube.com/live/abcdefghijk?si=x"
 OTHER = "youtube:https://www.youtube.com/live/other000001?si=y"
 
 
-def test_a_completed_recommendation_keeps_the_waveform_under_the_key_the_visor_asks_for() -> (
-    None
-):
+def test_a_downloaded_recommendation_keeps_the_waveform_under_the_visor_key() -> None:
     ref = "youtube:abcdefghijk"
     track = Track(ref, "Two", similar=True)
     state = State().put(PlaybackState(track, "loading"))
