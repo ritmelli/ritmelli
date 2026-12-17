@@ -7,9 +7,15 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ritmelli.audio.beat import grid, model_grid
 from ritmelli.audio.feeder import Decoder, OpenDecoder
 from ritmelli.audio.feeder_test import Tape
-from ritmelli.audio.messages import RATE
+from ritmelli.audio.transition.fade_plan_test import (
+    FRAMES,
+    SAMPLE_RATE,
+    STRIDE,
+    fewer_samples,
+)
 from ritmelli.ports.analysis import child
 from ritmelli.ports.analysis.child_test import music, stereo
 from ritmelli.ports.analysis.tuning import ANALYZE_S
@@ -17,11 +23,23 @@ from ritmelli.ports.analysis.tuning import ANALYZE_S
 STREAM = "https://example.com/videoplayback"
 
 
+def smaller_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert (child.RATE, child.BLOCK) == (SAMPLE_RATE * STRIDE, FRAMES * STRIDE)
+    fewer_samples(monkeypatch)
+    monkeypatch.setattr(child, "RATE", SAMPLE_RATE)
+    monkeypatch.setattr(child, "BLOCK", FRAMES)
+    monkeypatch.setattr(model_grid, "HOP", grid.HOP)
+
+
+def clicks(seconds: int) -> NDArray[np.float64]:
+    return np.tile(music(1.0, 120.0, 0.1)[::STRIDE], seconds)
+
+
 class Counted:
     def __init__(self, audio: NDArray[np.float32], seconds: float) -> None:
         self.seconds = seconds
         self.frames = 0
-        self.tape = Tape(audio[round(seconds * RATE) :], None)
+        self.tape = Tape(audio[round(seconds * SAMPLE_RATE) :], None)
 
     def read(self, frames: int) -> NDArray[np.float32] | None:
         block = self.tape.read(frames)
@@ -42,16 +60,19 @@ def seeking(audio: NDArray[np.float32], opened: list[Counted]) -> OpenDecoder:
 
 def reads(opened: list[Counted]) -> list[tuple[float, float, bool]]:
     return [
-        (each.seconds, each.frames / RATE, each.tape.closed.is_set()) for each in opened
+        (each.seconds, each.frames / SAMPLE_RATE, each.tape.closed.is_set())
+        for each in opened
     ]
 
 
 def asked(
-    monkeypatch: pytest.MonkeyPatch, request: object, said: float | None, seconds: float
+    monkeypatch: pytest.MonkeyPatch,
+    request: object,
+    said: float | None,
+    audio: NDArray[np.float32],
 ) -> tuple[list[Counted], list[tuple[Path, str, float]]]:
     opened: list[Counted] = []
     probed: list[tuple[Path, str, float]] = []
-    audio = stereo(music(seconds, 120.0, 0.1), np.zeros(10 * RATE))
 
     def fake_decoder(ffmpeg: Path) -> OpenDecoder:
         return seeking(audio, opened)
@@ -81,7 +102,9 @@ def test_a_stream_of_240_s_is_read_25_s_from_its_start_and_47_s_from_195_s(
     probed: list[tuple[Path, str, float]],
 ) -> None:
     request = {"stream": STREAM, "ffmpeg": "ffmpeg.exe", "duration": given}
-    opened, asked_ffmpeg = asked(monkeypatch, request, 240.0, 240.0)
+    audio = stereo(clicks(240), np.zeros(10 * SAMPLE_RATE))
+    smaller_blocks(monkeypatch)
+    opened, asked_ffmpeg = asked(monkeypatch, request, 240.0, audio)
     assert child.main([]) == 0
     assert reads(opened) == [(0.0, 25.0, True), (195.0, 47.0, True)]
     assert asked_ffmpeg == probed
@@ -97,7 +120,7 @@ def test_a_stream_with_no_duration_in_it_fails_and_opens_no_decoder(
     said: float | None,
 ) -> None:
     request = {"stream": STREAM, "ffmpeg": "ffmpeg.exe"}
-    opened, _ = asked(monkeypatch, request, said, 20.0)
+    opened, _ = asked(monkeypatch, request, said, stereo(np.zeros(0)))
     assert child.main([]) == 0
     error = "ValueError: ffmpeg did not open the stream or found no duration in it"
     assert (capsys.readouterr().out, opened) == (f'{{"error": "{error}"}}\n', [])
