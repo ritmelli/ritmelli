@@ -425,6 +425,16 @@ def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
     reopen = expect_bounds((38, 234, 2924, 1440), maximized=False)
     lived(monkeypatch, tmp_path, reopen, dpi=216, work=work)
 
+    def resize_on_second_display(window: Window) -> None:
+        window.before_show(maximized=False)
+        window.set_bounds(-2750, 54, 2500, 1826)
+        window.events.closing.set()
+
+    taller = (0, 0, 3000, 1918)
+    lived(monkeypatch, tmp_path, resize_on_second_display, dpi=216, work=taller)
+    kept = expect_bounds((250, 54, 2500, 1826), maximized=False)
+    lived(monkeypatch, tmp_path, kept, dpi=216, work=taller)
+
 
 def test_a_window_closed_minimized_saves_the_place_it_had_before_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
