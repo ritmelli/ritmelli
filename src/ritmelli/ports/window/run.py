@@ -122,7 +122,7 @@ def _placed(folder: Path, /) -> Position:
             pass
     work = wintypes.RECT()
     user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
-    return _fit(place, None, work, scale)
+    return _fit(place, bounds, work, scale)
 
 
 def _fit(
@@ -138,26 +138,31 @@ def _fit(
     gap = round(RESTORE_GAP * scale)
     available_width = max(round(SMALLEST[0] * scale), across - 2 * gap + 2 * border)
     available_height = max(round(SMALLEST[1] * scale), down - 2 * gap + border)
-    if bounds:
-        width, height = bounds[2:]
-    else:
-        width = int(place.get("width", SIZE[0]) * scale)
-        height = int(place.get("height", SIZE[1]) * scale)
-    if place and width <= available_width and height <= available_height:
-        return place, bounds
+
     wide, tall = (round(value * scale) for value in VISIBLE)
-    width = min(available_width, wide + 2 * border)
-    height = min(available_height, tall + border)
-    x = work.left + (across - width) // 2
-    y = work.top + max(0, (down - height + border) // 2)
-    centered = x, y, width, height
-    first = _logical(centered, scale)
-    first["maximized"] = (
-        bool(place.get("maximized"))
-        if place
-        else width < wide + 2 * border or height < tall + border
-    )
-    return first, centered
+    wide += 2 * border
+    tall += border
+
+    def centered(width: int, height: int) -> Position:
+        x = work.left + (across - width) // 2
+        y = work.top + max(0, (down - height + border) // 2)
+        box = x, y, width, height
+        maximized = (
+            bool(place.get("maximized")) if place else width < wide or height < tall
+        )
+        return _logical(box, scale) | {"maximized": maximized}, box
+
+    if place:
+        if bounds:
+            width, height = bounds[2:]
+        else:
+            width = int(place.get("width", SIZE[0]) * scale)
+            height = int(place.get("height", SIZE[1]) * scale)
+        if width <= available_width and height <= available_height:
+            if bounds and "x" not in place:
+                return centered(width, height)
+            return place, bounds
+    return centered(min(available_width, wide), min(available_height, tall))
 
 
 def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:

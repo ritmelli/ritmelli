@@ -166,6 +166,14 @@ class Window:
         self.events.closed.set()
 
 
+def expect_bounds(expected: run.Bounds, *, maximized: bool) -> Callable[[Window], None]:
+    def check(window: Window) -> None:
+        box = window.before_show(maximized=maximized)
+        assert (box.X, box.Y, box.Width, box.Height) == expected
+
+    return check
+
+
 def since_start(done: list[object]) -> list[object]:
     return [each for each in done[3:] if each != "user32"]
 
@@ -377,13 +385,12 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
 def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    lived(monkeypatch, tmp_path, Window.destroy)
     file = tmp_path / "janela.json"
     file.write_bytes(
         b'{"largura": 1000, "altura": 700, "x": 3000, "y": 50, "maximizada": false}'
     )
     events: list[Event] = []
-
-    lived(monkeypatch, tmp_path, Window.destroy, work=(0, 0, 3840, 1080))
 
     def life(window: Window) -> None:
         initial = window.native.Bounds
@@ -405,6 +412,18 @@ def test_a_place_on_no_display_is_dropped_and_a_maximized_window_keeps_its_size(
         "maximizada": True,
     }
     assert run.opened(tmp_path / run.PHYSICAL) == {}
+
+    def move(window: Window) -> None:
+        window.before_show(maximized=True)
+        window.zoomed = False
+        window.events.restored.set()
+        window.set_bounds(-2962, 54, 2924, 1440)
+        window.events.closing.set()
+
+    work = (0, 0, 3000, 1892)
+    lived(monkeypatch, tmp_path, move, dpi=216, work=work)
+    reopen = expect_bounds((38, 234, 2924, 1440), maximized=False)
+    lived(monkeypatch, tmp_path, reopen, dpi=216, work=work)
 
 
 def test_a_window_closed_minimized_saves_the_place_it_had_before_it(
