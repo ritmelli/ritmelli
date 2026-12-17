@@ -10,12 +10,17 @@ from numpy.typing import NDArray
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.feeder import OpenDecoder
 from ritmelli.audio.transition.beat_plan_test import tone
+from ritmelli.audio.transition.fade_plan_test import STRIDE
 from ritmelli.audio.transition.model_plan_test import Beats
 from ritmelli.ports.analysis import child
-from ritmelli.ports.analysis.child_stream_test import seeking
-from ritmelli.ports.analysis.child_test import music, stereo
+from ritmelli.ports.analysis.child_stream_test import clicks, seeking, smaller_blocks
+from ritmelli.ports.analysis.child_test import stereo
 
 MODEL = "downbeat.onnx"
+
+
+def hum(seconds: int) -> NDArray[np.float64]:
+    return np.tile(tone(1.0, 0.1)[::STRIDE], seconds)
 
 
 def run_child(
@@ -33,6 +38,7 @@ def run_child(
         opened_models.append(path)
         return Beats(0.6, 0.1)
 
+    smaller_blocks(monkeypatch)
     monkeypatch.setattr(child, "decoder", fake_decoder)
     monkeypatch.setattr(child, "open_downbeat", fake_open)
     monkeypatch.setattr(sys, "stdin", io.StringIO(f"{json.dumps(request)}\n"))
@@ -50,11 +56,7 @@ def test_a_stream_with_one_unsteady_side_opens_the_model_and_firms_it(
     firm_start: bool,
     expected: tuple[float, float],
 ) -> None:
-    parts = (
-        (music(25.0, 120.0, 0.1), tone(30.0, 0.1))
-        if firm_start
-        else (tone(25.0, 0.1), music(30.0, 120.0, 0.1))
-    )
+    parts = (clicks(25), hum(30)) if firm_start else (hum(25), clicks(30))
     request: dict[str, object] = {
         "stream": "https://example.com/v",
         "ffmpeg": "ffmpeg.exe",
@@ -69,7 +71,7 @@ def test_a_stream_with_one_unsteady_side_opens_the_model_and_firms_it(
 def test_a_file_with_two_unsteady_sides_opens_the_model_once(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    audio = stereo(tone(30.0, 0.1))
+    audio = stereo(hum(30))
     request: dict[str, object] = {
         "stream": "one.flac",
         "ffmpeg": "ffmpeg.exe",
@@ -83,7 +85,7 @@ def test_a_file_with_two_unsteady_sides_opens_the_model_once(
 def test_a_track_with_two_firm_sides_never_opens_the_model(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    audio = stereo(music(30.0, 120.0, 0.1))
+    audio = stereo(clicks(30))
     request: dict[str, object] = {
         "stream": "one.flac",
         "ffmpeg": "ffmpeg.exe",
@@ -97,7 +99,7 @@ def test_a_track_with_two_firm_sides_never_opens_the_model(
 def test_an_unsteady_track_with_no_model_path_leaves_tempos_empty(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    audio = stereo(tone(30.0, 0.1))
+    audio = stereo(hum(30))
     request: dict[str, object] = {
         "stream": "one.flac",
         "ffmpeg": "ffmpeg.exe",

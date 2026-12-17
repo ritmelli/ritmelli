@@ -30,6 +30,14 @@ threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{SERVER.server_address[1]}"
 
 
+@pytest.fixture(autouse=True)
+def local_http(monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    monkeypatch.setattr(run, "tls", lambda: context)
+    monkeypatch.setattr(urllib.request, "getproxies", dict)
+    return context
+
+
 def answers(url: str) -> tuple[Get, Event]:
     sent = Get(url)
     told: SimpleQueue[Event] = SimpleQueue()
@@ -110,8 +118,8 @@ def test_two_gets_still_asking_leave_the_general_rail_to_a_post_behind_them(
 
 def test_a_get_asks_and_tells_on_daemon_threads_with_tls_roots_and_3_s_and_a_refusal_fails(
     monkeypatch: pytest.MonkeyPatch,
+    local_http: ssl.SSLContext,
 ) -> None:
-    roots = ssl.create_default_context()
     refused = urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
     asked: list[tuple[str, float, ssl.SSLContext, bool]] = []
 
@@ -119,10 +127,9 @@ def test_a_get_asks_and_tells_on_daemon_threads_with_tls_roots_and_3_s_and_a_ref
         asked.append((url, timeout, context, threading.current_thread().daemon))
         raise refused
 
-    monkeypatch.setattr(run, "tls", lambda: roots)
     monkeypatch.setattr(urllib.request, "urlopen", opened)
     sent = Get("https://example.com/")
     told: SimpleQueue[tuple[Event, bool]] = SimpleQueue()
     run.get(sent, lambda event: told.put((event, threading.current_thread().daemon)))
     assert told.get(timeout=1) == (GetFailed(sent, str(refused)), True)
-    assert asked == [("https://example.com/", 3.0, roots, True)]
+    assert asked == [("https://example.com/", 3.0, local_http, True)]
