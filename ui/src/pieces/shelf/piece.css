@@ -101,12 +101,12 @@
   to { mask-position: 0 0%; }
 }
 /* The records in a grid that scrolls with what holds the shelf, as the approved prototype of the glass desk shows them:
-   as many columns of at least 145 px as the width holds, three below 1000 px, the title and the artist under each
+   as many columns of at least 140 px as the width holds, three below 1000 px, the title and the artist under each
    cover, and the record on the deck ringed in white. Under a mouse, a card shows Play and More on its cover while the
    pointer or the focus is in it, and rises unless the system asks for less motion; with touch, More stays shown. No
    card blurs what lies behind it, so a long shelf adds no blur to paint while a game runs. */
 #shelf .records {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 16px 15px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 15px;
   margin: 0; padding: 0; list-style: none;
 }
 @media (max-width: 999.98px) {
