@@ -6,6 +6,7 @@ from ritmelli.features.library.ops.lufs_of import lufs_of
 from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.filled import filled
+from ritmelli.features.playback.ops.waveform_key import keep_waveform
 from ritmelli.features.queue.ops.wants_channel import wants_channel
 from ritmelli.features.queue.state import ChannelWanted, QueueState
 from ritmelli.features.transition.state import TransitionState
@@ -21,7 +22,10 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     if transition.stage != "finding" or first != ref:
         return Outcome(state)
     video = ref_by_id(state, found)
-    load = LoadDeck(found.stream, 0.0, False, lufs_of(state, ref, video), video)
+    lufs = lufs_of(state, ref, video)
+    load = LoadDeck(
+        found.stream, 0.0, False, lufs, video, keep_waveform=keep_waveform(found)
+    )
     planning = replace(transition, stage="planning")
     queue = state[QueueState]
     head = filled(queue.items[0], found)

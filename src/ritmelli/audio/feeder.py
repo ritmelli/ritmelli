@@ -123,6 +123,7 @@ class Feed(NamedTuple):
     measure: bool
     repeat: bool
     tag: str | None = None
+    keep_waveform: bool = False
 
 
 class Kept(NamedTuple):
@@ -379,7 +380,9 @@ class Feeder:
         live = streaming(feed.stream)
         limit = self._stream_ahead if live else self._ahead
         write = partial(self._waves.write, feed.tag or feed.stream)
-        accumulator = Accumulator(feed.seconds, write) if live else None
+        accumulator = (
+            Accumulator(feed.seconds, write) if live or feed.keep_waveform else None
+        )
         frames = 0
         reason = "the decoder gave no audio"
         whole = feed.seconds == 0

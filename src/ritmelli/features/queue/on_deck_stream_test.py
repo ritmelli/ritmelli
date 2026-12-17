@@ -29,7 +29,7 @@ def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
     assert deck_failed(STATE, DENIED) == Outcome(waiting, reply_on=retry)
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
-    assert file == replace(STREAM, stream="saved.webm")
+    assert file == replace(STREAM, stream="saved.webm", keep_waveform=True)
     assert deck_failed(STATE, DeckFailed(file, "broken")).rejected is not None
 
 
@@ -70,5 +70,7 @@ def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:
     assert isinstance(asked, Resolve)
     assert asked == Resolve(TRACK.ref, similar=True, lane="deck.load")
     saved = resolved(again.state, Resolved(asked, "saved.webm"))
-    assert saved.reply_on == replace(STREAM, stream="saved.webm", start=63.0)
+    assert saved.reply_on == replace(
+        STREAM, stream="saved.webm", start=63.0, keep_waveform=True
+    )
     assert saved.state[QueueState].retrying == TRACK.ref
