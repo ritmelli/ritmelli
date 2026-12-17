@@ -196,6 +196,7 @@ def lived(
     work: run.Bounds = (0, 0, 1440, 852),
     dpi: int = SYSTEM_DPI,
     display: tuple[int, int] | None = None,
+    primary: run.Bounds | None = None,
 ) -> list[object]:
     done: list[object] = []
     window = Window(done)
@@ -218,15 +219,25 @@ def lived(
     class User32(Screen):
         def __init__(self, name: str) -> None:
             done.append(name)
-            super().__init__(work, dpi)
+            super().__init__(primary or work, dpi)
 
         def SetForegroundWindow(self, hwnd: ctypes.c_void_p) -> None:
             done.append(hwnd.value)
 
-        def MonitorFromPoint(self, point: wintypes.POINT, flags: int) -> int:
+        @staticmethod
+        def MonitorFromPoint(point: wintypes.POINT, flags: int) -> int:
+            assert (
+                getattr(User32.MonitorFromPoint, "restype", None) is wintypes.HMONITOR
+            )
             done.append((point.x, point.y, flags))
             right, bottom = display or work[2:]
-            return int(0 <= point.x < right and 0 <= point.y < bottom)
+            return int(work[0] <= point.x < right and 0 <= point.y < bottom)
+
+        def GetMonitorInfoW(self, monitor: ctypes.c_void_p, out: Any) -> int:
+            info = out.contents
+            assert monitor.value == 1 and info.cbSize == ctypes.sizeof(info)
+            info.rcWork = wintypes.RECT(*work)
+            return 1
 
         def IsIconic(self, hwnd: ctypes.c_void_p) -> int:
             return int(hwnd.value == HWND and window.minimized)
@@ -349,7 +360,7 @@ def test_a_window_opens_where_it_was_and_saves_where_it_is(
         window.set_bounds(12, 25, 1125, 750)
         run.close_window(CloseWindow(), events.append)
 
-    assert lived(monkeypatch, tmp_path, life, dpi=120)[:3] == [
+    assert lived(monkeypatch, tmp_path, life, dpi=120, work=(0, 0, 1920, 1020))[:3] == [
         "user32",
         (675, 87, 0),
         ("Ritmelli", URL, opened_at(1000, 700, 40, 50, maximized=False)),

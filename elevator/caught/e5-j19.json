@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/window/run.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-17T13:10:43+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "b8cb1f039baa5da3d0806a283046fea15553c71b10bf63adafe3fdf683b55412"
+}

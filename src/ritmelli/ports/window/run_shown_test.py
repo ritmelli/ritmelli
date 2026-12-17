@@ -69,9 +69,9 @@ def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
 @pytest.mark.parametrize(
     "case",
     [
-        (120, 1920, 1020, 9, (0, 1)),
+        (120, 1920, 1048, 9, (0, 1)),
         (168, 2736, 1740, 12, (0, 4)),
-        (192, 2640, 1580, 14, (0, 0)),
+        (192, 2736, 1676, 14, (0, 0)),
         (216, 4096, 2052, 16, (2, 2)),
     ],
 )
