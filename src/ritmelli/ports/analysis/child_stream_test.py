@@ -11,6 +11,7 @@ from ritmelli.audio.beat import grid, model_grid
 from ritmelli.audio.feeder import Decoder, OpenDecoder
 from ritmelli.audio.feeder_test import Tape
 from ritmelli.audio.transition.fade_plan_test import (
+    FRAMES,
     SAMPLE_RATE,
     STRIDE,
     fewer_samples,
@@ -23,9 +24,10 @@ STREAM = "https://example.com/videoplayback"
 
 
 def smaller_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert (child.RATE, child.BLOCK) == (SAMPLE_RATE * STRIDE, FRAMES * STRIDE)
     fewer_samples(monkeypatch)
-    monkeypatch.setattr(child, "RATE", child.RATE // STRIDE)
-    monkeypatch.setattr(child, "BLOCK", child.BLOCK // STRIDE)
+    monkeypatch.setattr(child, "RATE", SAMPLE_RATE)
+    monkeypatch.setattr(child, "BLOCK", FRAMES)
     monkeypatch.setattr(model_grid, "HOP", grid.HOP)
 
 
