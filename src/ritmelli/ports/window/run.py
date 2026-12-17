@@ -8,7 +8,7 @@ from threading import Event, Lock
 import webview
 
 from ritmelli.kernel import Emit, runs
-from ritmelli.ports.window.chromeless import take_off_title_bar
+from ritmelli.ports.window.chromeless import ScreenInfo, take_off_title_bar
 from ritmelli.ports.window.effects import (
     CloseWindow,
     MaximizeWindow,
@@ -19,6 +19,7 @@ from ritmelli.ports.window.effects import (
     WindowResized,
     WindowShown,
 )
+from ritmelli.ports.window.tuning import RESTORE_GAP
 from ritmelli.storage.window import opened, saved
 
 CLIENTS = r"SOFTWARE\Microsoft\EdgeUpdate\Clients"
@@ -95,20 +96,6 @@ def _placed(folder: Path, /) -> Position:
     user32.SetProcessDPIAware()
     scale = user32.GetDpiForSystem() / USER_DEFAULT_SCREEN_DPI
     place = opened(folder)
-    if not place:
-        work = wintypes.RECT()
-        user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
-        across, down = work.right - work.left, work.bottom - work.top
-        wide, tall = (round(value * scale) for value in VISIBLE)
-        border = round(BORDER * scale)
-        width = max(round(SMALLEST[0] * scale), min(across, wide) + 2 * border)
-        height = max(round(SMALLEST[1] * scale), min(down, tall) + border)
-        x = work.left + (across - width) // 2
-        y = work.top + max(0, (down - height + border) // 2)
-        centered = x, y, width, height
-        first = _logical(centered, scale)
-        first["maximized"] = across < wide or down < tall
-        return first, centered
     match opened(folder / PHYSICAL):
         case {"x": x, "y": y, "width": width, "height": height}:
             box = x, y, width, height
@@ -123,12 +110,59 @@ def _placed(folder: Path, /) -> Position:
                 left, top, width = int(x * scale), int(y * scale), int(w * scale)
             cx, cy = left + width // 2, top + TITLE_BAR_MIDDLE * scale
             middle = wintypes.POINT(cx, round(cy))
-            if not user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL):
-                del place["x"], place["y"]
-                return place, None
-            return place, bounds
+            user32.MonitorFromPoint.restype = wintypes.HMONITOR
+            monitor = user32.MonitorFromPoint(middle, MONITOR_DEFAULTTONULL)
+            screen = ScreenInfo(ctypes.sizeof(ScreenInfo))
+            if monitor and user32.GetMonitorInfoW(
+                wintypes.HMONITOR(monitor), ctypes.pointer(screen)
+            ):
+                return _fit(place, bounds, screen.rcWork, scale)
+            del place["x"], place["y"]
         case _:
-            return place, None
+            pass
+    work = wintypes.RECT()
+    user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(work), 0)
+    return _fit(place, bounds, work, scale)
+
+
+def _fit(
+    place: dict[str, int | bool],
+    bounds: Bounds | None,
+    work: wintypes.RECT,
+    scale: float,
+) -> Position:
+    """Keep a saved size that fits. Otherwise center the visible window, excluding
+    the invisible resize borders from the gap around it."""
+    across, down = work.right - work.left, work.bottom - work.top
+    border = round(BORDER * scale)
+    gap = round(RESTORE_GAP * scale)
+    available_width = max(round(SMALLEST[0] * scale), across - 2 * gap + 2 * border)
+    available_height = max(round(SMALLEST[1] * scale), down - 2 * gap + border)
+
+    wide, tall = (round(value * scale) for value in VISIBLE)
+    wide += 2 * border
+    tall += border
+
+    def centered(width: int, height: int) -> Position:
+        x = work.left + (across - width) // 2
+        y = work.top + max(0, (down - height + border) // 2)
+        box = x, y, width, height
+        maximized = (
+            bool(place.get("maximized")) if place else width < wide or height < tall
+        )
+        return _logical(box, scale) | {"maximized": maximized}, box
+
+    if place:
+        if bounds:
+            width, height = bounds[2:]
+        else:
+            width = int(place.get("width", SIZE[0]) * scale)
+            height = int(place.get("height", SIZE[1]) * scale)
+        if width <= available_width and height <= available_height:
+            if bounds and "x" not in place:
+                return centered(width, height)
+            return place, bounds
+    return centered(min(available_width, wide), min(available_height, tall))
 
 
 def _save(folder: Path, window: webview.Window, initial: Position, /) -> None:

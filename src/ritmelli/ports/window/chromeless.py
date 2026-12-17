@@ -11,12 +11,14 @@ import ctypes
 from collections.abc import Callable, Sequence
 from ctypes.wintypes import BOOL, DWORD, HMONITOR, HWND, LPARAM, RECT, UINT, WPARAM
 
-from ritmelli.ports.window.corners import Corners
+from ritmelli.ports.window.corners import WM_WINDOWPOSCHANGED, Corners, Proc
 from ritmelli.ports.window.tuning import AUTOHIDE_GAP
 
 SUBCLASS = 1
 WM_NCDESTROY = 0x82
 WM_NCCALCSIZE = 0x83
+WM_WINDOWPOSCHANGING = 0x46
+SWP_NOSIZE = 0x01
 SWP_FRAMECHANGED_IN_PLACE = 0x37
 SM_CYFRAME = 33
 SM_CXPADDEDBORDER = 92
@@ -26,6 +28,20 @@ EDGES = 4
 
 subclasses: dict[int, Callable[..., int]] = {}
 retired: list[Callable[..., int]] = []
+
+
+class WindowPos(ctypes.Structure):
+    """WINDOWPOS."""
+
+    _fields_ = [
+        ("hwnd", HWND),
+        ("hwndInsertAfter", HWND),
+        ("x", ctypes.c_int),
+        ("y", ctypes.c_int),
+        ("cx", ctypes.c_int),
+        ("cy", ctypes.c_int),
+        ("flags", UINT),
+    ]
 
 
 class ScreenInfo(ctypes.Structure):
@@ -87,6 +103,28 @@ def _maximized(
     return metric(SM_CYFRAME, dpi) + metric(SM_CXPADDEDBORDER, dpi), gaps
 
 
+def _keep_restore_size(default: Proc, zoomed: Proc) -> Proc:
+    maximized = restoring = False
+
+    def forward(window: int, message: int, wparam: int, lparam: int) -> int:
+        """On restore WinForms can request a second size including the missing title
+        bar while handling the size Windows just restored. Keep the latter."""
+        nonlocal maximized, restoring
+        if message == WM_WINDOWPOSCHANGED:
+            was_maximized, maximized = maximized, zoomed(window)
+            if was_maximized and not maximized:
+                restoring = True
+                try:
+                    return default(window, message, wparam, lparam)
+                finally:
+                    restoring = False
+        if message == WM_WINDOWPOSCHANGING and restoring:
+            WindowPos.from_address(lparam).flags |= SWP_NOSIZE
+        return default(window, message, wparam, lparam)
+
+    return forward
+
+
 def take_off_title_bar(handle: int, view: int = 0, /) -> Callable[[], None]:
     """Takes the title bar off the window of the handle and gives the undo, which puts
     it back. Maximized, the page's top goes down by the border Windows puts past the
@@ -123,13 +161,15 @@ def take_off_title_bar(handle: int, view: int = 0, /) -> Callable[[], None]:
             remove(window, subclass, SUBCLASS)
             retired.append(subclass)
 
+    forward = _keep_restore_size(default, zoomed)
+
     def answer(
         window: int, message: int, wparam: int, lparam: int, _id: int, _data: int
     ) -> int:
         if message == WM_NCDESTROY:
             retire(window)
         if message != WM_NCCALCSIZE:
-            return default(window, message, wparam, lparam)
+            return forward(window, message, wparam, lparam)
         given = RECT.from_address(lparam)
         top = given.top
         answered = default(window, message, wparam, lparam)

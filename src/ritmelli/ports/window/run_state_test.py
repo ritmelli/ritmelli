@@ -63,9 +63,9 @@ def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
         window.zoomed = False
         window.events.restored.set()
         box = window.native.Bounds
-        assert (box.Width - 14, box.Height - 7) == (1320, 790)
+        assert (box.Width - 14, box.Height - 7) == (1318, 790)
 
-    assert since_start(lived(monkeypatch, tmp_path, life)) == [
+    assert since_start(lived(monkeypatch, tmp_path, life, work=(0, 0, 1366, 900))) == [
         ("title bar off", HWND),
         WindowShown(True, True),
         WindowResized(False),

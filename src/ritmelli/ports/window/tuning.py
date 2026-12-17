@@ -7,3 +7,10 @@ AUTOHIDE_GAP = Constant(
     "from the taskbar's edge, so the mouse at that edge reaches the taskbar and it "
     "shows.",
 )
+
+RESTORE_GAP = Constant(
+    24,
+    "px",
+    why="Leave room on each side of the restored window so its edges stand out "
+    "against the desktop and stay clear of the taskbar.",
+)

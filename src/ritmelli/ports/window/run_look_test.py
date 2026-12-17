@@ -19,13 +19,13 @@ def test_the_window_opens_on_the_graphite_the_page_paints() -> None:
 @pytest.mark.parametrize(
     "case",
     [
-        ((0, 0, 4096, 1728), 216, True, (547, 0, 3002, 1744), (2048, 47, 0)),
-        ((0, 0, 2880, 1812), 216, True, (-16, 17, 2912, 1794), (1440, 64, 0)),
+        ((0, 0, 4096, 1728), 216, True, (547, 54, 3002, 1636), (2048, 101, 0)),
+        ((0, 0, 2883, 1890), 216, True, (38, 56, 2807, 1794), (1441, 103, 0)),
         ((0, 0, 640, 480), 96, True, CENTERED_MINIMUM, (320, 22, 0)),
-        ((60, 48, 2040, 1233), 144, False, (50, 48, 2000, 1195), (1050, 80, 0)),
+        ((60, 48, 2112, 1305), 144, False, (86, 84, 2000, 1195), (1086, 116, 0)),
     ],
 )
-def test_only_a_work_area_smaller_than_the_prototype_starts_maximized(
+def test_the_first_window_starts_maximized_unless_the_prototype_fits_with_room(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     case: tuple[run.Bounds, int, bool, run.Bounds, tuple[int, int, int]],
