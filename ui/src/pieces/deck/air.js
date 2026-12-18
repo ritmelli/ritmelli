@@ -191,28 +191,31 @@ export function crossedNow(mirror) {
 
 /**
  * The live view follows the deck clock, so a pause also holds the countdown and the last beats. Keep the outgoing
- * track at each state, even when two states arrive in one frame. A page opened after the handover uses the history.
+ * track at each state. History can advance even when the page misses a cut between copies of the same track.
+ * When a deleted record skips history, keep the last track the page saw instead.
  * Only the covers use progress. The crossfader and transport still read the actual overlap from crossedNow.
  * @param {Tools["mirror"]} mirror
  */
 export function liveTransition(mirror) {
-  let plan = "null", overlapping = false, repeated = false;
+  let plan = "null", history = "", overlapping = false, repeated = false;
   /** @type {PlaybackTrack | null} */
   let seen = null;
   /** @type {PlaybackTrack | null} */
   let left = null;
   function remember() {
-    const { playback, transition } = mirror.state;
+    const { playback, queue, transition } = mirror.state;
+    const last = queue?.history?.at(-1) ?? null;
+    const recorded = JSON.stringify([queue?.history?.length, last?.video ?? last?.ref]);
     const now = JSON.stringify(transition?.done ?? null);
     const crossing = transition?.stage === "overlap";
     const track = playback?.track ?? null;
     const changed = (track?.video ?? track?.ref) !== (seen?.video ?? seen?.ref);
-    if (now !== plan || (crossing && !overlapping) || changed) {
-      left = seen;
+    if (recorded !== history || now !== plan || (crossing && !overlapping) || changed) {
+      left = recorded !== history ? last : seen;
       repeated = false;
     }
     if (playback?.repeat && !crossing) repeated = true;
-    [plan, seen, overlapping] = [now, track, crossing];
+    [plan, history, seen, overlapping] = [now, recorded, track, crossing];
   }
   mirror.subscribe(remember);
   remember();
@@ -233,7 +236,7 @@ export function liveTransition(mirror) {
     if (elapsed < 0 || after >= AFTER_S) return null;
     const share = stage === "overlap" ? crossed(done, elapsed) : null;
     const progress = share === null ? 0.8 + 0.2 * Math.max(0, after / AFTER_S) : 0.2 + 0.6 * share;
-    const out = left ?? queue?.history?.at(-1) ?? null;
+    const out = left;
     /** @type {Phase} */
     const phase = share === null ? "complete" : "crossing";
     return { plan: done, out, into: track, phase, progress };
