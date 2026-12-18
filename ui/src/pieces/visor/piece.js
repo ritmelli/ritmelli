@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { deckSecond, liveTransition, nextOnAir, untilCross, untilSilent } from "../deck/air.js";
+import { deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
@@ -33,7 +33,6 @@ const TURNS = 12;
 const LEVELS = 8;
 const PITCHED_PCT = 0.05;
 const SLOWEST = 0.9;
-const HALVINGS = 40;
 const STILL_S = 0.015;
 const LEAP_S = 0.25;
 const OTHER_WAIT_MS = 250;
@@ -105,64 +104,11 @@ function reach(plan, u) {
 }
 
 /**
- * Where `curve`, which only grows, reaches `value` between `low` and `high`.
- * @param {(u: number) => number} curve
- * @param {number} value
- * @param {number} low
- * @param {number} high
- */
-function inverse(curve, value, low, high) {
-  for (let i = 0; i < HALVINGS; i++) {
-    const middle = (low + high) / 2;
-    if (curve(middle) < value) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
-}
-
-/**
  * @param {EffectsPlan} plan
  * @param {number} seconds
  */
 function behind(plan, seconds) {
   return seconds <= 0 ? seconds : inverse((u) => reach(plan, u), seconds, 0, seconds / SLOWEST + 1);
-}
-
-/**
- * The seconds of output after `at` when the outgoing ramp starts: it ends before `at`, and from its end the outgoing
- * track plays at `speed_out`.
- * @param {EffectsPlan} plan
- */
-function rampFrom(plan) {
-  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
-  return (from + (ramp * (1 + speed)) / 2 - at) / speed - ramp;
-}
-
-/**
- * The second of the outgoing track `u` seconds of output after `at`: at 1 until `ramp_out_at`, from 1 to `speed_out`
- * on a half cosine of `ramp_out`, and at `speed_out` from there.
- * @param {EffectsPlan} plan
- * @param {number} u
- */
-function outgoing(plan, u) {
-  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
-  const r = u - rampFrom(plan);
-  if (r <= 0) return from + r;
-  if (r >= ramp) return at + speed * u;
-  return from + r + (speed - 1) * (r / 2 - (ramp / (2 * Math.PI)) * Math.sin((Math.PI * r) / ramp));
-}
-
-/**
- * The seconds of output after `at` when the outgoing track is at `second`.
- * @param {EffectsPlan} plan
- * @param {number} second
- */
-function outputAt(plan, second) {
-  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
-  const first = rampFrom(plan);
-  if (second <= from) return first + second - from;
-  if (second >= from + (ramp * (1 + speed)) / 2) return (second - at) / speed;
-  return inverse((u) => outgoing(plan, u), second, first, first + ramp);
 }
 
 /**
@@ -192,7 +138,8 @@ export function mount(root, tools) {
   const [columnPx, barPx] = phone ? [PHONE_COLUMN_PX, PHONE_BAR_PX] : [COLUMN_PX, BAR_PX];
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
-  const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+  // Prefer a CPU surface for the thousands of small, translucent rectangles in each moving frame.
+  const brush = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
   root.setAttribute("aria-label", t("visor.label"));
   const percent = new Intl.NumberFormat(document.documentElement.lang, {
     minimumFractionDigits: 1,
@@ -215,6 +162,7 @@ export function mount(root, tools) {
   /** @type {{id: number, x: number, from: number, to: number | null} | null} */
   let drag = null;
   let page = 0;
+  let shift = 0;
   let painted = "";
   let drawing = 0;
   let colored = "";
@@ -284,12 +232,17 @@ export function mount(root, tools) {
   function draw(width, height) {
     const { plan, now, out, into } = view;
     const columns = Math.floor(width / columnPx);
-    const at = Math.floor(now / STEP_S);
+    const cursor = now / STEP_S, at = Math.floor(cursor);
     const axis = Math.round(height / 2);
     if (!reducedMotion.matches) page = at - Math.floor(columns / 2);
     else if (at < page + columns * 0.05 || at > page + columns * 0.9) page = at - Math.floor(columns * 0.15);
     const edge = page * STEP_S;
     const ends = plan ? untilSilent(plan) : 0;
+    // Keep samples and beats on their integer columns. Slide the surface between samples under a fixed needle.
+    shift = reducedMotion.matches ? 0 : (cursor - at) * columnPx;
+    brush.save();
+    brush.translate(-shift, 0);
+    const limit = Math.ceil((width + shift) / columnPx);
     const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
@@ -341,7 +294,7 @@ export function mount(root, tools) {
         const second = grid.phase + n * grid.period;
         const u = placed(second);
         const column = Math.round(u / STEP_S) - page;
-        if (second > grid.end || column >= columns) return;
+        if (second > grid.end || column >= limit) return;
         const halves = halvesAt(u);
         if (column < 0 || !halves) continue;
         const [x, played] = [column * columnPx + 1, u < now ? 1 : 0];
@@ -358,7 +311,7 @@ export function mount(root, tools) {
     OVERLAP.forEach((color, stop) => fill.addColorStop(stop, color));
     brush.fillStyle = fill;
     brush.fillRect(-page * columnPx, axis, (ends / STEP_S) * columnPx, height - axis);
-    for (let column = 0; column < columns; column++) {
+    for (let column = 0; column < limit; column++) {
       const [up, down] = sides((page + column) * STEP_S);
       const played = page + column < at;
       half(up, column * columnPx, played, -1);
@@ -370,6 +323,7 @@ export function mount(root, tools) {
       beats(plan.grid_out, ahead, (u) => (u < 0 ? "both" : u <= ends ? "top" : null), leaving[2]);
       beats(plan.grid_in, back, (u) => (u < 0 ? null : u <= ends ? "bottom" : "both"), entering[2]);
     }
+    brush.restore();
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
     const needle = (at - page) * columnPx + barPx / 2;
@@ -386,7 +340,8 @@ export function mount(root, tools) {
     const { clientWidth: width, clientHeight: height } = root;
     const ratio = devicePixelRatio;
     view = scene(seconds);
-    const key = `${Math.floor(view.now / STEP_S)} ${mirror.rev} ${width} ${height} ${ratio}`;
+    const moment = reducedMotion.matches ? Math.floor(view.now / STEP_S) : view.now;
+    const key = `${moment} ${mirror.rev} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
     const [across, down] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -490,7 +445,7 @@ export function mount(root, tools) {
     if (drag?.id !== event.pointerId) return;
     const { to } = drag;
     clearDrag();
-    const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / columnPx);
+    const column = Math.floor((event.clientX - root.getBoundingClientRect().left + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
     else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
   }

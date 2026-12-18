@@ -87,7 +87,13 @@
    height of the pair so both stay visible. Names that need more lines than the room holds push the transport down
    and the column scrolls. */
 #player[data-crossing] > :not(.crossing, .buttons) { visibility: hidden; }
-#player:not([data-crossing]) > .crossing { display: none; }
+#player:not([data-crossing], [data-departing]) > .crossing { display: none; }
+#player[data-departing] .crossing { pointer-events: none; visibility: hidden; }
+#player[data-departing] .crossing .a { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  #player[data-crossing] :is(.status, #visor) { animation: player-reveal 640ms ease-out 400ms backwards; }
+}
+@keyframes player-reveal { from { opacity: 0; } }
 #player .crossing {
   display: flex; flex-direction: column; flex-shrink: 0; min-height: var(--room, 0px);
   margin-bottom: calc(-1 * var(--room, 0px)); padding-bottom: 15px; text-align: center;

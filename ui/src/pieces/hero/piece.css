@@ -7,7 +7,7 @@
    is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
    paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
    which the touch guard of seek.js reads, and which it does not draw. */
-#hero { color: var(--text); }
+#hero { position: relative; color: var(--text); }
 /* The top of the cover, the left of the text and the room the text keeps above it while an alert lies over the hero,
    which the desk layout reads to lay the alert there and to keep it inside that room. */
 :root {
@@ -80,6 +80,9 @@
    them holds, as in the prototype, lower in the big hero under data-room, and stays, empty, while the waveform is on
    its way. The song, its error and its artist keep a block of their own, .hero-text, where their margins fold
    together as before. */
+#hero .hero-wave { position: relative; }
+#hero .hero-wave .live-visor { position: absolute; inset: 0; height: auto; padding: 0 0 6px; }
+#hero .hero-wave:has(.live-visor) .waves { opacity: 0; }
 #hero .waves {
   --tall: 40px; --below: 10px;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 2px;
@@ -108,10 +111,7 @@
 #hero .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
 #hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
 
-/* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the transition
-   in --crossed moves on, and the cover coming in on the right, growing with it, each over its song and its artist on
-   one line, in its half of the hero; then Live DJ transition with its badge, and the visor in its stage. It starts at
-   the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero.
+/* The two covers share a row with their titles and artists. The first dims as the mixer hands over to the second.
    Where the layout has less room for it than its height, the layout writes the height it lacks in
    --live-short, and both covers give up that much of their side: the cover coming in, with its song and its artist,
    is the taller of the two and sets the height of their row, so the hero is that much shorter. Where it lacks more
@@ -119,21 +119,30 @@
    and the error under the heading keeps to one line, as under the title, with its whole text in its tooltip, until it
    takes a new text: the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures
    it again. */
-#hero .hero-live { padding: 0 2px; }
-#hero .live-covers { display: flex; align-items: flex-start; justify-content: center; gap: 112px; margin-bottom: 8px; }
+#hero .hero-live { padding: 12px 2px 16px; }
+#hero[data-departing] .hero-live[hidden] {
+  display: block !important; position: absolute; inset: 0; pointer-events: none; visibility: hidden;
+}
+#hero[data-departing] .outgoing { visibility: visible; }
+#hero[data-departing] .hero-cover { z-index: 1; }
+#hero .live-covers {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 3vw, 46px); margin-bottom: 22px;
+  container-type: inline-size;
+}
 #hero .live-covers > div {
-  display: flex; flex-direction: column; align-items: center; max-width: calc(50% - 56px); text-align: center;
-  transition: scale 280ms ease, opacity 280ms ease;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 1fr;
+  column-gap: clamp(12px, 2cqw, 24px); align-items: center; transition: opacity 280ms ease;
 }
 #hero .outgoing { opacity: calc(1 - var(--crossed, 0) / 2.4); }
-#hero .incoming { scale: calc(.96 + var(--crossed, 0) * .05); }
 #hero .live-cover {
-  --size: 162px;
+  --size: clamp(100px, 18cqw, 162px); grid-row: 1 / -1;
   width: calc(var(--size) - var(--live-short, 0px)); height: calc(var(--size) - var(--live-short, 0px));
-  margin-bottom: 8px; overflow: hidden; border-radius: 26px;
+  overflow: hidden; border-radius: 26px;
   box-shadow: 0 22px 48px rgb(0 0 0 / 54%), 0 0 0 1px rgb(255 255 255 / 24%);
 }
-#hero .outgoing .live-cover { --size: 150px; margin-top: 6px; border-radius: 24px; }
+#hero .outgoing .live-cover { --size: clamp(92px, 16.5cqw, 150px); border-radius: 24px; }
+#hero .live-covers strong { align-self: end; }
+#hero .live-covers .live-artist { align-self: start; }
 #hero .live-covers :is(strong, .live-artist) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #hero .live-covers strong { font-size: 24px; font-weight: 500; line-height: 1.18; color: #fff; }
 #hero .outgoing strong { font-size: 20px; font-weight: 400; color: rgb(242 246 255 / 92%); }
@@ -145,10 +154,9 @@
   background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 7%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%);
   font-size: 12px; line-height: normal; color: rgb(244 248 255 / 92%);
 }
-#hero .live-visor { height: 102px; padding-block: 4px; }
+#hero .live-visor { height: 120px; padding-block: 4px; }
 @media (prefers-reduced-motion: reduce) {
   #hero .live-covers > div { transition: none; }
-  #hero .incoming { scale: none; }
 }
 
 #hero .hero-idle { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0 12px; }
@@ -218,10 +226,9 @@
   #hero .continue { min-width: 218px; }
   #hero .continue strong { font-size: 16px; }
   #hero .hero-live { padding: 4px 2px 14px; }
-  #hero .live-covers { gap: 64px; margin-bottom: 12px; }
-  #hero .live-covers > div { max-width: calc(50% - 32px); }
-  #hero .live-cover { --size: 132px; border-radius: 22px; }
-  #hero .outgoing .live-cover { --size: 120px; border-radius: 20px; }
+  #hero .live-covers { margin-bottom: 12px; }
+  #hero .live-cover { --size: clamp(86px, 16cqw, 132px); border-radius: 22px; }
+  #hero .outgoing .live-cover { --size: clamp(80px, 15cqw, 120px); border-radius: 20px; }
   #hero .live-covers strong { font-size: 17px; }
   #hero .outgoing strong { font-size: 15px; }
   #hero .live-artist { font-size: 12.5px; }
@@ -230,3 +237,13 @@
   #hero .live-visor { height: 94px; }
 }
 @media (max-width: 679.98px) { #hero .live-badge .pace { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  #hero .hero-live:not([hidden]) :is(.live-heading, .live-visor),
+  #hero[data-departing] :is(.hero-tags, .hero-subtitle, .progress-row) {
+    animation: live-in 640ms ease-out 400ms backwards;
+  }
+}
+@keyframes live-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
