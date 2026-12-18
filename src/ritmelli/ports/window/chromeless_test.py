@@ -31,6 +31,7 @@ class Windows:
     def __init__(self, window: Rect, zoomed: bool, autohide: int | None) -> None:
         self.window = window
         self.zoomed = zoomed
+        self.minimized = False
         self.autohide = autohide
         self.subclassed = True
         self.procedure: Callable[..., int] | None = None
@@ -78,6 +79,9 @@ class Windows:
 
     def IsZoomed(self, window: int) -> bool:
         return {HANDLE: self.zoomed}[window]
+
+    def IsIconic(self, window: int) -> bool:
+        return {HANDLE: self.minimized}[window]
 
     def GetDpiForWindow(self, window: int) -> int:
         return {HANDLE: 144}[window]
