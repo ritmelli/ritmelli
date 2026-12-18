@@ -73,7 +73,13 @@ def test_a_stream_or_missing_download_keeps_the_wave_the_deck_already_has(
         opened.append(path)
         raise FileNotFoundError(path)
 
-    sound = attached(request, opener(tape), draw, list[Event]().append)
+    released = SimpleQueue[FileReleased]()
+
+    def post(event: Event) -> None:
+        if isinstance(event, FileReleased):
+            released.put(event)
+
+    sound = attached(request, opener(tape), draw, post)
     sound.start()
     sound.feed(0, Feed(1, stream, 1, False, False, REF, True))
     sound.send(Load(7, 0, 1, 1))
@@ -86,6 +92,8 @@ def test_a_stream_or_missing_download_keeps_the_wave_the_deck_already_has(
     expected[30:] = tail
     assert events.get(timeout=1) == WaveformDrawn(ask, encoded(expected))
     assert opened == ([] if stream.startswith("https:") else [stream])
+    sound.halt(0)
+    assert released.get(timeout=1) == FileReleased(stream=stream)
 
 
 def test_a_late_flush_leaves_the_whole_wave_intact_until_eviction() -> None:
