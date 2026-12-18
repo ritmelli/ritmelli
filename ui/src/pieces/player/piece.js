@@ -2,7 +2,8 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceText, transitionText } from "../deck/air.js";
+import { clock, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
+import { carousel } from "../deck/carousel.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
@@ -69,6 +70,10 @@ export function mount(root, tools) {
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
   const liveNow = liveTransition(mirror);
+  const slide = carousel(root, over,
+    [".art .cover", ":scope > .title", ".sub > span"],
+    [".covers .a .cover", ".names .a .title", ".names .a .artist"],
+    [".covers .b .cover", ".names .b .title", ".names .b .artist"]);
   let label = "";
 
   /** @param {PlaybackTrack | null | undefined} track */
@@ -126,7 +131,8 @@ export function mount(root, tools) {
   function draw() {
     const { playback, library } = mirror.state;
     const track = playback?.track;
-    const view = liveNow();
+    const view = pairOf(liveNow());
+    const move = slide(track?.ref ?? "", view?.out?.ref ?? "", view?.into.ref ?? "");
     root.toggleAttribute("data-crossing", Boolean(view));
     label = view ? transitionText(view.phase, t) : "";
     if (view) {
@@ -163,6 +169,7 @@ export function mount(root, tools) {
     }
     tick();
     fit();
+    move?.();
   }
 
   bar.setAttribute("aria-label", t("deck.position"));
@@ -173,7 +180,7 @@ export function mount(root, tools) {
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   mirror.hear(() => {
-    const view = liveNow();
+    const view = pairOf(liveNow());
     if ((view ? transitionText(view.phase, t) : "") !== label) draw();
     else tick();
   });

@@ -1,7 +1,8 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceOf, paceText, transitionText } from "../deck/air.js";
+import { clock, liveTransition, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
+import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
@@ -62,9 +63,9 @@ function levelsOf(wave, span, count) {
  * The hero of the desk: the track on the deck, with its cover, its song on two lines whose first one runs as a marquee
  * when it does not fit, its artist, its tempo, the bars of its waveform with the part played lit, its time with the bar
  * that seeks it, and its save; with no track, Nothing playing and the record to continue. Around the handover the live
- * transition takes its place, with data-live on the hero: the cover going out, dimmer as the
- * transition moves on, the cover coming in, growing, the badge of the
- * transition with its tempo, and the visor, which the hero mounts. The error of the deck shows under the title of the
+ * transition takes its place, with data-live on the hero. The current cover moves left to reveal the next one,
+ * the badge and the visor. Once the first track falls silent the next cover takes its place and the visor
+ * finishes in the room of the bars. The error of the deck shows under the title of the
  * track, under the heading of the live transition while the tracks cross, or under Nothing playing. A new text of the
  * error takes off data-short, the mark the layout set for the text before, so the error shows whole and the layout,
  * which watches the height of the hero, marks it again only where the hero still lacks the room. Hidden while the
@@ -81,7 +82,7 @@ export function mount(root, tools) {
   root.innerHTML = `<div class="hero-normal"><span class="hero-cover"></span><div class="hero-info"><div class="hero-text">
 <div class="hero-heading"><h2 class="hero-title"><span class="marquee"></span></h2><p class="hero-subtitle"></p></div>
 <div class="hero-artist-row"><span class="hero-artist"></span><span class="hero-tags"><span class="bpm-chip"></span></span></div></div>
-<div class="waves" aria-hidden="true">${"<span></span>".repeat(MOST_BARS)}</div>
+<div class="hero-wave"><div class="waves" aria-hidden="true">${"<span></span>".repeat(MOST_BARS)}</div></div>
 <div class="progress-row"><span class="elapsed">0:00</span>
 <span class="progress-track"><input class="bar" type="range" min="0" max="0" step="any" value="0"></span>
 <span class="length">0:00</span></div></div></div>
@@ -112,6 +113,12 @@ export function mount(root, tools) {
   const write = marquee(heading, line);
   const save = saveButton("", "");
   const liveNow = liveTransition(mirror);
+  const stage = part("live-visor"), slot = part("hero-wave");
+  const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
+  const slide = carousel(root, live,
+    [".hero-cover", ".hero-title", ".hero-artist"],
+    [".outgoing .live-cover", ".outgoing strong", ".outgoing .live-artist"],
+    [".incoming .live-cover", ".incoming strong", ".incoming .live-artist"]);
   const now = part("live-badge .now");
   /** @type {EffectsPlan | null} */
   let displayed = null;
@@ -167,7 +174,10 @@ export function mount(root, tools) {
    */
   function tick(held = document.activeElement) {
     const track = mirror.state.playback?.track;
-    const view = liveNow();
+    const transition = liveNow();
+    const tail = transition?.phase === "complete";
+    const view = pairOf(transition);
+    const move = slide(track?.ref ?? "", view?.out?.ref ?? "", view?.into.ref ?? "");
     if (view) {
       if (displayed !== view.plan) {
         face(outgoing, view.out);
@@ -179,6 +189,16 @@ export function mount(root, tools) {
       const label = ` · ${transitionText(view.phase, t)}`;
       if (now.textContent !== label) now.textContent = label;
       live.style.setProperty("--crossed", String(view.progress));
+    }
+    const surface = tail ? slot : live;
+    const from = tail && stage.parentElement === live && !live.hidden ? screen.getBoundingClientRect() : null;
+    const bottom = from ? root.getBoundingClientRect().bottom : 0;
+    // The desk reclaims the space it took from the two covers as soon as the single cover returns.
+    if (from && move) live.style.setProperty("--live-short", root.style.getPropertyValue("--live-short"));
+    if (view && live.hidden) live.style.removeProperty("--live-short");
+    if (stage.parentElement !== surface) {
+      for (const animation of stage.getAnimations()) animation.cancel();
+      surface.append(stage);
     }
     displayed = view?.plan ?? null;
     live.hidden = !view;
@@ -193,6 +213,12 @@ export function mount(root, tools) {
     chip.hidden = !text;
     seeking.tick();
     drawWaves();
+    // The desk moves the YouTube notice when the covers change. Measure after its observer, before paint.
+    if (move || from?.width) queueMicrotask(() => {
+      if (displayed !== (view?.plan ?? null) || stage.parentElement !== surface) return;
+      move?.();
+      if (from?.width) settleWave(root, bottom, stage, from);
+    });
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
       const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
       const near = [track ? bar : onward, root, search].find((each) => each?.checkVisibility() && !each.matches(":disabled"));
@@ -249,7 +275,7 @@ export function mount(root, tools) {
       if (!reply.ok) notice(reply.error);
     }),
   );
-  visor(/** @type {HTMLElement} */ (root.querySelector("#visor")), tools);
+  visor(screen, tools);
   bar.addEventListener("input", drawWaves);
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {

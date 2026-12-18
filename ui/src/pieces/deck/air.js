@@ -18,10 +18,10 @@ const HALVINGS = 40;
 const SHORTEST_S = 1e-3;
 /** The frames of the sound in a second. */
 const RATE = 48000;
-/** Keep the two covers and the beat grids in view on both sides of even a cut. */
-const BEFORE_S = 8;
+/** Seconds around the last audible frame of the outgoing track, including the overlap. */
+const BEFORE_S = 15;
 const AFTER_S = 10;
-/** @typedef {number | "crossing" | "complete"} Phase */
+/** @typedef {number | "early" | "crossing" | "complete"} Phase */
 
 /** @param {Tools["mirror"]} mirror */
 export function nextOnAir(mirror) {
@@ -53,7 +53,7 @@ export function position(mirror) {
 }
 
 /**
- * The next transition planned and its track: track seconds left until the next track starts, rounded up,
+ * The next transition planned and its track: seconds of output left until the next track starts, rounded up,
  * whether it is a beat transition, and its tempo, as `beatTempo` gives it. Null while no transition is planned.
  * @param {Tools["mirror"]} mirror
  */
@@ -61,7 +61,7 @@ export function comingIn(mirror) {
   const { coming, stage, qid } = mirror.state.transition ?? {};
   const next = mirror.state.queue?.items[0];
   if (stage !== "armed" || !coming || coming.at <= 0 || !next || next.qid !== qid || mirror.state.playback?.repeat) return null;
-  const ahead = Math.max(0, coming.at - deckSecond(mirror));
+  const ahead = Math.max(0, -outputAt(coming, deckSecond(mirror)));
   return { plan: coming, next, ahead, seconds: Math.ceil(ahead), beat: coming.beat, bpm: beatTempo(coming) };
 }
 
@@ -129,13 +129,60 @@ function played(plan, out) {
 function since(plan, seconds) {
   const own = seconds - plan.start;
   if (own <= 0) return own;
-  let [low, high] = [0, own / SLOWEST + 1];
+  return inverse((u) => played(plan, u), own, 0, own / SLOWEST + 1);
+}
+
+/**
+ * Where `curve`, which only grows, reaches `value` between `low` and `high`.
+ * @param {(u: number) => number} curve
+ * @param {number} value
+ * @param {number} low
+ * @param {number} high
+ */
+export function inverse(curve, value, low, high) {
   for (let i = 0; i < HALVINGS; i++) {
     const middle = (low + high) / 2;
-    if (played(plan, middle) < own) low = middle;
+    if (curve(middle) < value) low = middle;
     else high = middle;
   }
   return (low + high) / 2;
+}
+
+/**
+ * The seconds of output after `at` when the outgoing ramp starts: it ends before `at`, and from its end the outgoing
+ * track plays at `speed_out`.
+ * @param {EffectsPlan} plan
+ */
+function rampFrom(plan) {
+  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
+  return (from + (ramp * (1 + speed)) / 2 - at) / speed - ramp;
+}
+
+/**
+ * The second of the outgoing track `u` seconds of output after `at`: at 1 until `ramp_out_at`, from 1 to `speed_out`
+ * on a half cosine of `ramp_out`, and at `speed_out` from there.
+ * @param {EffectsPlan} plan
+ * @param {number} u
+ */
+export function outgoing(plan, u) {
+  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
+  const r = u - rampFrom(plan);
+  if (r <= 0) return from + r;
+  if (r >= ramp) return at + speed * u;
+  return from + r + (speed - 1) * (r / 2 - (ramp / (2 * Math.PI)) * Math.sin((Math.PI * r) / ramp));
+}
+
+/**
+ * The seconds of output after `at` when the outgoing track is at `second`.
+ * @param {EffectsPlan} plan
+ * @param {number} second
+ */
+export function outputAt(plan, second) {
+  const { at, speed_out: speed, ramp_out: ramp, ramp_out_at: from } = plan;
+  const first = rampFrom(plan);
+  if (second <= from) return first + second - from;
+  if (second >= from + (ramp * (1 + speed)) / 2) return (second - at) / speed;
+  return inverse((u) => outgoing(plan, u), second, first, first + ramp);
 }
 
 /**
@@ -199,7 +246,8 @@ export function crossedNow(mirror) {
  * track at each state. History can advance even when the page misses a cut between copies of the same track.
  * At the history limit a new last track replaces the oldest. Deleting a record shortens history without a handover.
  * When a deleted record skips history, keep the last track the page saw instead.
- * Only the covers use progress. The crossfader and transport still read the actual overlap from crossedNow.
+ * The dock and the next line use crossedNow for the actual overlap.
+ * The carousel ends at silence. The visor and the ambient keep the last beats of the transition.
  * @param {Tools["mirror"]} mirror
  */
 export function liveTransition(mirror) {
@@ -233,14 +281,24 @@ export function liveTransition(mirror) {
     if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
     const { done, stage } = transition ?? {};
     const preview = comingIn(mirror);
-    if (preview && preview.ahead <= BEFORE_S) {
-      const progress = 0.2 * (1 - preview.ahead / BEFORE_S);
-      return { plan: preview.plan, out: track, into: preview.next, phase: preview.seconds, progress };
+    if (preview) {
+      const audible = Math.round((preview.ahead + untilSilent(preview.plan)) * RATE) / RATE;
+      if (audible <= BEFORE_S) {
+        const progress = 0.2 * (1 - audible / BEFORE_S);
+        return { plan: preview.plan, out: track, into: preview.next, phase: preview.seconds, progress };
+      }
     }
     if (!done || done.at <= 0 || repeated) return null;
-    const elapsed = since(done, deckSecond(mirror));
+    // At handover the first clock sample can fall just short of start. Dropping the view for that
+    // single frame would also release the waveform that the old deck just stopped serving.
+    const offset = since(done, deckSecond(mirror));
+    const elapsed = stage === "overlap" ? Math.max(0, offset) : offset;
     const after = elapsed - untilSilent(done);
     if (elapsed < 0 || after >= AFTER_S) return null;
+    // A long overlap can hand over before the covers move. Keep both waves and the outgoing background.
+    if (Math.round(after * RATE) < -BEFORE_S * RATE) {
+      return { plan: done, out: left, into: track, phase: /** @type {Phase} */ ("early"), progress: 0 };
+    }
     const share = stage === "overlap" ? crossed(done, elapsed) : null;
     const progress = share === null ? 0.8 + 0.2 * Math.max(0, after / AFTER_S) : 0.2 + 0.6 * share;
     const out = left;
@@ -250,11 +308,16 @@ export function liveTransition(mirror) {
   };
 }
 
+/** @param {ReturnType<ReturnType<typeof liveTransition>>} view */
+export function pairOf(view) {
+  return view?.phase === "early" || view?.phase === "complete" ? null : view;
+}
+
 /**
  * @param {Phase} phase
  * @param {Tools["t"]} t
  */
 export function transitionText(phase, t) {
   if (typeof phase === "number") return t("deck.in_seconds", { seconds: phase });
-  return t(phase === "crossing" ? "deck.crossing_now" : "deck.complete");
+  return t("deck.crossing_now");
 }

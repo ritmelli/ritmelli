@@ -45,7 +45,3 @@ pt = "Em {seconds} s"
 ["deck.crossing_now"]
 en = "Crossing now"
 pt = "Cruzando agora"
-
-["deck.complete"]
-en = "Complete"
-pt = "Concluída"
