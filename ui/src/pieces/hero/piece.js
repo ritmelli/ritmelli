@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
+import { clock, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -12,6 +12,7 @@ import "../sheen.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
+import { playedAt } from "../visor/overview.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
@@ -112,9 +113,13 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const write = marquee(heading, line);
   const save = saveButton("", "");
-  const liveNow = liveTransition(mirror);
   const stage = part("live-visor"), slot = part("hero-wave");
   const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
+  const summary = {
+    slot, screen, refresh: tick, span: 0, width: 0, tall: 0, thickness: 0, lit: "", dim: "",
+    levels: /** @type {number[]} */ ([]),
+  };
+  const liveNow = visor(screen, tools, summary);
   const slide = carousel(root, live,
     [".hero-cover", ".hero-title", ".hero-artist"],
     [".outgoing .live-cover", ".outgoing strong", ".outgoing .live-artist"],
@@ -140,12 +145,14 @@ export function mount(root, tools) {
     const span = Math.max(Number(bar.max), (wave?.count ?? 0) * STEP_S);
     if (wave !== measured || `${span} ${fit}` !== measuredFor) {
       [measured, measuredFor] = [wave, `${span} ${fit}`];
-      levelsOf(wave, span, fit).forEach((level, at) => bars[at].style.setProperty("--level", level.toFixed(3)));
+      summary.span = span;
+      summary.levels = levelsOf(wave, span, fit);
+      summary.levels.forEach((level, at) => bars[at].style.setProperty("--level", level.toFixed(3)));
       bars.forEach((each, at) => {
         each.hidden = at >= fit;
       });
     }
-    const played = span && Math.ceil((bar.valueAsNumber / span) * fit);
+    const played = playedAt(bar.valueAsNumber, span, fit);
     for (let at = Math.min(lit, played); at < Math.max(lit, played); at++) {
       bars[at].classList.toggle("played", at < played);
     }
@@ -198,6 +205,8 @@ export function mount(root, tools) {
     if (view && live.hidden) live.style.removeProperty("--live-short");
     if (stage.parentElement !== surface) {
       for (const animation of stage.getAnimations()) animation.cancel();
+      slot.style.removeProperty("--overview");
+      screen.style.removeProperty("--pin");
       surface.append(stage);
     }
     displayed = view?.plan ?? null;
@@ -275,14 +284,19 @@ export function mount(root, tools) {
       if (!reply.ok) notice(reply.error);
     }),
   );
-  visor(screen, tools);
   bar.addEventListener("input", drawWaves);
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {
-    const gap = parseFloat(getComputedStyle(waves).columnGap);
-    const room = parseFloat(getComputedStyle(bars[0]).flexBasis) + gap;
+    summary.width = contentRect.width;
+    const style = getComputedStyle(waves), stripe = getComputedStyle(bars[0]);
+    summary.tall = contentRect.height - parseFloat(stripe.marginBottom);
+    summary.thickness = parseFloat(stripe.flexBasis);
+    summary.lit = style.getPropertyValue("--lit-bar");
+    summary.dim = style.getPropertyValue("--dim-bar");
+    const gap = parseFloat(style.columnGap);
+    const room = summary.thickness + gap;
     fit = Math.min(MOST_BARS, Math.floor((contentRect.width + gap) / room));
-    drawWaves();
+    tick();
   }).observe(waves);
   mirror.subscribe(draw);
   mirror.hear(() => tick());
