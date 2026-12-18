@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
+import { clock, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -112,9 +112,12 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const write = marquee(heading, line);
   const save = saveButton("", "");
-  const liveNow = liveTransition(mirror);
   const stage = part("live-visor"), slot = part("hero-wave");
   const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
+  const summary = {
+    bar, slot, screen, refresh: tick, span: 0, width: 0, tall: 0, levels: /** @type {number[]} */ ([]),
+  };
+  const liveNow = visor(screen, tools, summary);
   const slide = carousel(root, live,
     [".hero-cover", ".hero-title", ".hero-artist"],
     [".outgoing .live-cover", ".outgoing strong", ".outgoing .live-artist"],
@@ -140,7 +143,9 @@ export function mount(root, tools) {
     const span = Math.max(Number(bar.max), (wave?.count ?? 0) * STEP_S);
     if (wave !== measured || `${span} ${fit}` !== measuredFor) {
       [measured, measuredFor] = [wave, `${span} ${fit}`];
-      levelsOf(wave, span, fit).forEach((level, at) => bars[at].style.setProperty("--level", level.toFixed(3)));
+      summary.span = span;
+      summary.levels = levelsOf(wave, span, fit);
+      summary.levels.forEach((level, at) => bars[at].style.setProperty("--level", level.toFixed(3)));
       bars.forEach((each, at) => {
         each.hidden = at >= fit;
       });
@@ -198,6 +203,8 @@ export function mount(root, tools) {
     if (view && live.hidden) live.style.removeProperty("--live-short");
     if (stage.parentElement !== surface) {
       for (const animation of stage.getAnimations()) animation.cancel();
+      slot.style.removeProperty("--overview");
+      screen.style.removeProperty("--pin");
       surface.append(stage);
     }
     displayed = view?.plan ?? null;
@@ -275,14 +282,15 @@ export function mount(root, tools) {
       if (!reply.ok) notice(reply.error);
     }),
   );
-  visor(screen, tools);
   bar.addEventListener("input", drawWaves);
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {
+    summary.width = contentRect.width;
+    summary.tall = contentRect.height - parseFloat(getComputedStyle(bars[0]).marginBottom);
     const gap = parseFloat(getComputedStyle(waves).columnGap);
     const room = parseFloat(getComputedStyle(bars[0]).flexBasis) + gap;
     fit = Math.min(MOST_BARS, Math.floor((contentRect.width + gap) / room));
-    drawWaves();
+    tick();
   }).observe(waves);
   mirror.subscribe(draw);
   mirror.hear(() => tick());
