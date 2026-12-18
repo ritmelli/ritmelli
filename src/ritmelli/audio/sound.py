@@ -341,9 +341,11 @@ class Sound:
                 if not streaming(stream) or (
                     isinstance(stream, Growing) and stream.finished
                 ):
-                    self._claims.hold(stream)
-                    return stream
-        return None
+                    break
+            else:
+                return None
+            self._claims.hold(stream)
+            return stream
 
     def _running(self) -> bool:
         return not self._stopped.is_set()

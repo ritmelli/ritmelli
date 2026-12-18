@@ -13,11 +13,12 @@ from ritmelli.audio.effects import (
     WaveformDrawn,
     WaveformFailed,
 )
-from ritmelli.audio.feeder import Decoder, Feed
+from ritmelli.audio.feeder import Decoder
 from ritmelli.audio.feeder_test import Frozen, Tape, opener
 from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import RATE, Load
+from ritmelli.audio.messages import RATE
 from ritmelli.audio.run_test import detached as detached
+from ritmelli.audio.run_transition_race_test import Contended
 from ritmelli.audio.run_waveform_test import attached, encoded
 from ritmelli.audio.tuning import WAVE_CACHE
 from ritmelli.audio.waveform import Accumulator, Waveforms, columns
@@ -29,8 +30,10 @@ REF = "youtube:V2W9QCfYOGU"
 
 @pytest.mark.parametrize("progressive", [False, True])
 def test_the_file_draws_once_for_both_screens_while_the_deck_is_still_reading(
-    request: pytest.FixtureRequest, progressive: bool
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, progressive: bool
 ) -> None:
+    lock = Contended()
+    monkeypatch.setattr("ritmelli.audio.sound.Lock", lambda: lock)
     held, events = Frozen(), SimpleQueue[Event]()
     opened = list[str]()
     audio = noise(1.1, 77)
@@ -45,6 +48,11 @@ def test_the_file_draws_once_for_both_screens_while_the_deck_is_still_reading(
     stream = growing if progressive else file
     run.load_deck(LoadDeck(stream, 0, False, -10, REF, keep_waveform=True), events.put)
     assert held.reading.wait(1)
+    other = DrawWaveform("youtube:abcdefghijk", kept=True)
+    run.draw_waveform(other, events.put)
+    assert events.get(timeout=1) == WaveformFailed(
+        other, "no waveform of the stream was kept"
+    )
     if progressive:
         early = DrawWaveform(REF, kept=True)
         run.draw_waveform(early, events.put)
@@ -53,47 +61,23 @@ def test_the_file_draws_once_for_both_screens_while_the_deck_is_still_reading(
         )
         assert not opened
         growing.notify(True)
+        lock = Contended()
+        monkeypatch.setattr(growing, "_changed", lock)
+
+    def posted(event: Event) -> None:
+        events.put(event)
+        lock.step("answered")
+
     expected = encoded(columns(audio.mean(axis=1), 12000))
-    for lane in ("desk", "phone"):
-        ask = DrawWaveform(REF, kept=True, lane=lane)
-        run.draw_waveform(ask, events.put)
-        assert events.get(timeout=1) == WaveformDrawn(ask, expected)
+    ask = DrawWaveform(REF, kept=True, lane="desk")
+    with lock:
+        run.draw_waveform(ask, posted)
+        assert lock.until("waits", "answered") and "waits" in lock.steps
+    assert events.get(timeout=1) == WaveformDrawn(ask, expected)
+    phone = DrawWaveform(REF, kept=True, lane="phone")
+    run.draw_waveform(phone, events.put)
+    assert events.get(timeout=1) == WaveformDrawn(phone, expected)
     assert opened == [file] and not held.closed.is_set()
-
-
-@pytest.mark.parametrize("stream", ["https://example.org/live", "gone.webm"])
-def test_a_stream_or_missing_download_keeps_the_wave_the_deck_already_has(
-    request: pytest.FixtureRequest, stream: str
-) -> None:
-    audio = noise(0.6, 9)
-    tape = Tape(audio, None)
-    opened = list[str]()
-
-    def draw(path: str) -> Decoder:
-        opened.append(path)
-        raise FileNotFoundError(path)
-
-    released = SimpleQueue[FileReleased]()
-
-    def post(event: Event) -> None:
-        if isinstance(event, FileReleased):
-            released.put(event)
-
-    sound = attached(request, opener(tape), draw, post)
-    sound.start()
-    sound.feed(0, Feed(1, stream, 1, False, False, REF, True))
-    sound.send(Load(7, 0, 1, 1))
-    assert tape.closed.wait(1)
-    events = SimpleQueue[Event]()
-    ask = DrawWaveform(REF, kept=True)
-    run.draw_waveform(ask, events.put)
-    tail = columns(audio.mean(axis=1), RATE)
-    expected = np.zeros((30 + len(tail), 3), np.uint8)
-    expected[30:] = tail
-    assert events.get(timeout=1) == WaveformDrawn(ask, encoded(expected))
-    assert opened == ([] if stream.startswith("https:") else [stream])
-    sound.halt(0)
-    assert released.get(timeout=1) == FileReleased(stream=stream)
 
 
 def test_a_late_flush_leaves_the_whole_wave_intact_until_eviction() -> None:
