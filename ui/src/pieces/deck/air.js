@@ -276,7 +276,7 @@ export function liveTransition(mirror) {
   }
   mirror.subscribe(remember);
   remember();
-  return (visible = 0) => {
+  return (tail = AFTER_S) => {
     const { playback, transition } = mirror.state;
     const track = playback?.track;
     if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
@@ -295,7 +295,6 @@ export function liveTransition(mirror) {
     const offset = since(done, deckSecond(mirror));
     const elapsed = stage === "overlap" ? Math.max(0, offset) : offset;
     const after = elapsed - untilSilent(done);
-    const tail = Math.max(AFTER_S, visible);
     if (elapsed < 0 || after >= tail) return null;
     // A long overlap can hand over before the covers move. Keep both waves and the outgoing background.
     if (Math.round(after * RATE) < -BEFORE_S * RATE) {

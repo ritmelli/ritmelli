@@ -8,7 +8,7 @@
  * cover stays near full light. On the phone even a midtone cover can wash out the text, so the brightness falls
  * quickly at first and eases into the light ceiling.
  * A new cover takes the place of the one before, which fades out over it. Around the handover,
- * the colors of the next cover enter from the right with the progress of the live view.
+ * the colors of the next cover enter from the right on the pc. The phone follows the crossfader.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
  * section says the state in data-state, cover or graphite, and data-crossing. The ambient
  * draws at most once a frame, and never while the page is hidden.
@@ -103,7 +103,8 @@ function paint() {
   root.toggleAttribute("data-crossing", Boolean(mixing));
   // Keep the finished sweep on its own surface. Filtering the same cover again on the other
   // surface stalls the first frames of the desk's waveform zoom.
-  const keep = mirror.role === "pc" && !mixing && (crossing || front) && cover !== null && over.src === cover;
+  const pc = mirror.role === "pc";
+  const keep = pc && !mixing && (crossing || front) && cover !== null && over.src === cover;
   root.toggleAttribute("data-front", keep);
   if (keep) {
     root.style.removeProperty("--blend");
@@ -112,11 +113,11 @@ function paint() {
   if (mixing) {
     show(under, mixing.out?.thumb ?? null);
     show(over, cover);
-    root.style.setProperty("--blend", String(mixing.blend));
-    over.element.style.removeProperty("opacity");
+    if (pc) root.style.setProperty("--blend", String(mixing.blend));
+    else over.element.style.opacity = String(mixing.progress);
     return;
   }
-  if (crossing) {
+  if (pc && crossing) {
     root.style.removeProperty("--blend");
     // A seek can cancel the sweep halfway through. Never unmask a partial cover over the current one.
     show(over, null);

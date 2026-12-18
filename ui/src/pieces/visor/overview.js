@@ -3,15 +3,27 @@ import { STEP_S, loudestOf } from "./waves.js";
 /** @import { EffectsGrid } from "../../contract.js" */
 /** @import { Wave } from "./waves.js" */
 /**
- * @typedef {{bar: HTMLInputElement, slot: HTMLElement, screen: HTMLElement, refresh: () => void,
- *   span: number, width: number, tall: number, levels: number[]}} Summary
+ * @typedef {{slot: HTMLElement, screen: HTMLElement, refresh: () => void,
+ *   span: number, width: number, tall: number, thickness: number, lit: string, dim: string, levels: number[]}} Summary
  */
 /**
- * @typedef {{width: number, height: number, elapsed: number, seconds: number, columnPx: number,
+ * @typedef {{width: number, height: number, elapsed: number, seconds: number, dragging: boolean, columnPx: number,
  *   barPx: number, room: number, shift: number, first: number, finish: number, needle: number}} Frame
  */
 
 export const ZOOM_S = 2.25;
+export const PIN_W_PX = 3;
+export const PIN_H_PX = 3.5;
+export const CAP_W_PX = 8;
+
+/**
+ * @param {number} seconds
+ * @param {number} span
+ * @param {number} count
+ */
+export function playedAt(seconds, span, count) {
+  return span && Math.ceil(seconds / span * count);
+}
 
 /** @param {number} phase */
 function ease(phase) {
@@ -59,20 +71,22 @@ function bands(wave, second, span) {
  * @param {EffectsGrid | null} grid
  */
 export function overview(brush, summary, wave, colors, frame, grid) {
-  const { bar, slot, screen, span, tall, levels } = summary;
+  const { slot, screen, span, tall, thickness, levels } = summary;
   const { width, height, elapsed, seconds, columnPx, barPx, room, shift, first, needle } = frame;
-  const phase = elapsed / ZOOM_S;
+  // A drag previews its destination on the full track, even when the destination precedes the zoom.
+  const joined = 0.94;
+  const phase = !frame.dragging ? elapsed / ZOOM_S : joined;
   const zoom = ease(phase), fold = ease((phase - 0.16) / 0.79);
   const gather = ease((phase - 0.12) / 0.68), merge = ease((phase - 0.64) / 0.30);
   const cursor = mix(width * seconds / span, needle, (1 - zoom) ** 1.7);
   const left = first * (1 - zoom);
-  const step = (seconds - left) / cursor;
+  const step = !frame.dragging ? (seconds - left) / cursor : span / width;
   const axis = Math.round(height / 2), baseline = mix(axis, tall, fold);
   const count = Math.ceil(width / columnPx);
   const offset = shift * (1 - ease(phase / 0.18));
   const settle = ease((phase - 0.43) / 0.51);
-  const played = Math.ceil(bar.valueAsNumber / span * levels.length);
-  const centerOf = (/** @type {number} */ j) => 1 + (width - 2) * j / Math.max(1, levels.length - 1);
+  const played = playedAt(seconds, span, levels.length);
+  const centerOf = (/** @type {number} */ j) => thickness / 2 + (width - thickness) * j / Math.max(1, levels.length - 1);
   brush.save();
   for (let j = 0; j < levels.length; j++) {
     const start = Math.floor(j * count / levels.length);
@@ -84,7 +98,7 @@ export function overview(brush, summary, wave, colors, frame, grid) {
       if (!main && gather === 1) continue;
       const x = i * columnPx - offset;
       const center = mix(x + barPx / 2, target, gather);
-      const size = mix(barPx, 2, gather);
+      const size = mix(barPx, thickness, gather);
       const from = mix(x + barPx / 2, start * columnPx, gather);
       const range = mix(1, end - start, gather) * columnPx;
       const [low, mid, high] = bands(wave, left + from * step, range * step);
@@ -96,8 +110,8 @@ export function overview(brush, summary, wave, colors, frame, grid) {
         brush.fillStyle = tones[band];
         brush.fillRect(center - size / 2, baseline - value, size, value * (2 - fold));
       }
-      brush.globalAlpha = alpha * fold * (j < played ? 0.95 : 0.36);
-      brush.fillStyle = "white";
+      brush.globalAlpha = alpha * fold;
+      brush.fillStyle = j < played ? summary.lit : summary.dim;
       brush.fillRect(center - size / 2, baseline - top, size, top * (2 - fold));
     }
   }
@@ -113,20 +127,24 @@ export function overview(brush, summary, wave, colors, frame, grid) {
       brush.globalAlpha = (1 - gather) * 0.3;
       brush.fillRect(x, 0, 1, height);
       brush.globalAlpha = 1 - gather;
-      for (const y of [0, height - 3.5]) brush.fillRect(x - 1, y, 3, 3.5);
+      for (const y of [0, height - PIN_H_PX]) brush.fillRect(x - 1, y, PIN_W_PX, PIN_H_PX);
     }
   }
   brush.restore();
 
   // Aim at the bar lit when the zoom ends, so crossing into it mid-zoom cannot make the needle jump.
-  const index = Math.min(levels.length - 1, Math.max(0, Math.ceil(frame.finish / span * levels.length) - 1));
+  const index = Math.min(levels.length - 1, Math.max(0, playedAt(frame.dragging ? seconds : frame.finish, span, levels.length) - 1));
   const size = levels[index] * tall;
   const x = mix(cursor, centerOf(index), merge), y = (tall - size) * merge;
-  const reveal = ease((phase - 0.94) / 0.06);
+  const reveal = ease((phase - joined) / (1 - joined));
   screen.style.setProperty("--pin-place", `translate(${x}px, ${y}px) scaleY(${mix(1, size / height, merge)})`);
-  screen.style.setProperty("--pin-width", `${mix(8, 2, merge)}px`);
+  screen.style.setProperty("--pin-width", `${mix(CAP_W_PX, thickness, merge)}px`);
   screen.style.setProperty("--pin-glow", String(1 - merge));
   screen.style.setProperty("--pin", String(1 - reveal));
   slot.style.setProperty("--overview", String(reveal));
-  return { left, step };
+  // Once the needle starts merging, keep clicks aligned with it and with both ends of the view.
+  const secondAt = (/** @type {number} */ pixel) => pixel < x
+    ? mix(left, seconds, pixel / x)
+    : mix(seconds, left + width * step, (pixel - x) / (width - x));
+  return { secondAt, step };
 }

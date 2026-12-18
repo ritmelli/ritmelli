@@ -75,7 +75,7 @@
   /* The approved prototype fades the grid under the row. Keep the edge of the fade still in the column as the
      grid scrolls, below both lines if the order wraps. Leave room for the focus ring beyond that edge. */
   .desk #shelf .records {
-    /* Only 8px separate the outside records from the clip of the scrolling column. */
+    /* Leave the shadows inside the scrolling column’s padding. */
     --record-shadow: 0 17px 16px -12px;
     --playing-shadow: 0 19px 18px -14px;
     --clearance: calc(var(--head-height) + 43px);

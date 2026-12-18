@@ -12,6 +12,7 @@ import "../sheen.js";
 import { resumable } from "../shelf/resume.js";
 import { bpmText } from "../tempo.js";
 import { splitTitle, splitTrack } from "../title.js";
+import { playedAt } from "../visor/overview.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
@@ -115,7 +116,8 @@ export function mount(root, tools) {
   const stage = part("live-visor"), slot = part("hero-wave");
   const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
   const summary = {
-    bar, slot, screen, refresh: tick, span: 0, width: 0, tall: 0, levels: /** @type {number[]} */ ([]),
+    slot, screen, refresh: tick, span: 0, width: 0, tall: 0, thickness: 0, lit: "", dim: "",
+    levels: /** @type {number[]} */ ([]),
   };
   const liveNow = visor(screen, tools, summary);
   const slide = carousel(root, live,
@@ -150,7 +152,7 @@ export function mount(root, tools) {
         each.hidden = at >= fit;
       });
     }
-    const played = span && Math.ceil((bar.valueAsNumber / span) * fit);
+    const played = playedAt(bar.valueAsNumber, span, fit);
     for (let at = Math.min(lit, played); at < Math.max(lit, played); at++) {
       bars[at].classList.toggle("played", at < played);
     }
@@ -286,9 +288,13 @@ export function mount(root, tools) {
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {
     summary.width = contentRect.width;
-    summary.tall = contentRect.height - parseFloat(getComputedStyle(bars[0]).marginBottom);
-    const gap = parseFloat(getComputedStyle(waves).columnGap);
-    const room = parseFloat(getComputedStyle(bars[0]).flexBasis) + gap;
+    const style = getComputedStyle(waves), stripe = getComputedStyle(bars[0]);
+    summary.tall = contentRect.height - parseFloat(stripe.marginBottom);
+    summary.thickness = parseFloat(stripe.flexBasis);
+    summary.lit = style.getPropertyValue("--lit-bar");
+    summary.dim = style.getPropertyValue("--dim-bar");
+    const gap = parseFloat(style.columnGap);
+    const room = summary.thickness + gap;
     fit = Math.min(MOST_BARS, Math.floor((contentRect.width + gap) / room));
     tick();
   }).observe(waves);

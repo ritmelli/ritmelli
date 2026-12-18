@@ -2,7 +2,7 @@ import { notice } from "../../notice.js";
 import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
-import { ZOOM_S, overview } from "./overview.js";
+import { CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
@@ -24,10 +24,7 @@ const BAR_PX = 1.7;
 const PHONE_COLUMN_PX = 1.5;
 const PHONE_BAR_PX = 1.3;
 const ROOM_PX = 6;
-const PIN_W_PX = 3;
-const PIN_H_PX = 3.5;
 const NEEDLE_PX = 2;
-const CAP_W_PX = 8;
 const CAP_H_PX = 2.5;
 const GLOW_PX = 10;
 const TURN_S = 1.2;
@@ -168,7 +165,7 @@ export function mount(root, tools, summary) {
   let read = mirror.meter;
   let heardAt = 0;
   let lastAired = -1;
-  /** @type {{id: number, x: number, from: number, to: number | null, step: number} | null} */
+  /** @type {{id: number, x: number, from: number, to: number | null, step: number, overview: boolean} | null} */
   let drag = null;
   let page = 0;
   let shift = 0;
@@ -254,11 +251,12 @@ export function mount(root, tools, summary) {
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
     const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
+    const preview = drag?.overview ? drag.to : null;
     const elapsed = now - ends - zoomAt();
     const needle = (at - page) * columnPx + barPx / 2;
-    if (plan && summary && !reducedMotion.matches && elapsed > 0 && summary.levels.length && summary.span) {
+    if (plan && summary && !reducedMotion.matches && (elapsed > 0 || preview !== null) && summary.levels.length && summary.span) {
       scale = overview(brush, summary, into, palette(entering, 1), {
-        width, height, elapsed, seconds: view.secondOf(now), columnPx, barPx, room: ROOM_PX, shift, needle,
+        width, height, elapsed, seconds: preview ?? view.secondOf(now), dragging: preview !== null, columnPx, barPx, room: ROOM_PX, shift, needle,
         first: view.secondOf(now - (needle / columnPx) * STEP_S),
         finish: view.secondOf(ends + zoomAt() + ZOOM_S),
       }, plan.grid_in);
@@ -365,7 +363,7 @@ export function mount(root, tools, summary) {
     const ratio = devicePixelRatio;
     view = scene(seconds);
     const moment = reducedMotion.matches ? Math.floor(view.now / STEP_S) : view.now;
-    const key = `${moment} ${mirror.rev} ${width} ${height} ${ratio}`;
+    const key = `${moment} ${drag?.to} ${mirror.rev} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
     const [across, down] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -443,7 +441,9 @@ export function mount(root, tools, summary) {
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
     const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
-    const gone = live && live.plan !== coming ? live.out?.ref : "";
+    // Widening the desk can bring the last beats back into view after the old stream has closed.
+    const previous = !phone && !live ? transition(Infinity)?.out?.ref : "";
+    const gone = live && live.plan !== coming ? live.out?.ref : previous && waveOf(previous) ? previous : "";
     if (phone && !live && !coming) hush();
     else ask(tools, queued ?? "", gone ?? "");
     wake();
@@ -472,14 +472,17 @@ export function mount(root, tools, summary) {
     const x = event.clientX - root.getBoundingClientRect().left;
     const column = Math.floor((x + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
-    else jump(to ?? within(scale ? scale.left + x * scale.step : view.secondOf((page + column) * STEP_S)));
+    else jump(to ?? within(scale ? scale.secondAt(x) : view.secondOf((page + column) * STEP_S)));
   }
 
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
     event.preventDefault();
     root.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, from: shown(), to: null, step: scale?.step ?? STEP_S / columnPx };
+    drag = {
+      id: event.pointerId, x: event.clientX, from: shown(), to: null,
+      step: scale?.step ?? STEP_S / columnPx, overview: Boolean(scale),
+    };
     root.classList.add("dragging");
   });
   root.addEventListener("pointermove", (event) => {

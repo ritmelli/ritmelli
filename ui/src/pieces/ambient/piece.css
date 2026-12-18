@@ -1,7 +1,8 @@
 /* The ambient behind every page: the graphite, and over it two layers of cover and the vignette. A cover repeats down
    the page on the phone, across it on the pc from 1000 px wide and both ways under 1000 px, warped by the filter of
    piece.js and dimmed by --cover-brightness, more when it is light. The pc takes a lighter graphite and its own
-   vignette. Keep each cover at its own brightness throughout the transition, so the colors at both ends match. */
+   vignette. Each pc cover keeps its own brightness through the sweep. The phone tints the incoming
+   cover violet and lights it over the outgoing one as the tracks cross. */
 #ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(circle at 26% 18%, #1a2232 0%, #0d111a 55%, #080b12 100%);
@@ -9,13 +10,13 @@
 #ambient .cover { position: absolute; will-change: opacity; transition: opacity 1.2s ease; }
 #ambient .over { opacity: 0; }
 #ambient[data-state="graphite"] .under { opacity: 0; }
-#ambient .reveal { position: absolute; inset: 0; }
-#ambient:is([data-crossing], [data-front]) .over { opacity: 1; transition: none; }
+[data-role="pc"] #ambient .reveal { position: absolute; inset: 0; }
+[data-role="pc"] #ambient:is([data-crossing], [data-front]) .over { opacity: 1; transition: none; }
 /* The three widths of the mask are transparent, a soft mix, then opaque. Move the mask over the
    filtered image, leaving the expensive warp and the cover itself still. */
-#ambient:is([data-crossing], [data-front]) .reveal {
+[data-role="pc"] #ambient:is([data-crossing], [data-front]) .reveal {
   mask-image: linear-gradient(to right, transparent 33.3333%, #000 66.6667%);
-  mask-size: 300% 100%; mask-repeat: no-repeat; mask-position: calc(var(--blend, 1) * 100%) 0;
+  mask-size: 300% 100%; mask-position: calc(var(--blend, 1) * 100%) 0;
   transition: mask-position 160ms linear;
 }
 #ambient .vignette {
@@ -27,6 +28,11 @@
   background-position: 38% 18%; background-size: 118% 54%;
   --cover-brightness: calc(.43 + (.96 - .43) * var(--cover-darkness, 1));
   filter: url(#ambient-fluid) saturate(152%) contrast(1.04) brightness(var(--cover-brightness));
+}
+[data-role="phone"] #ambient[data-crossing] .cover { --cover-brightness: .42; }
+[data-role="phone"] #ambient[data-crossing] .over {
+  mix-blend-mode: screen; background-color: #8F53EE; background-blend-mode: soft-light;
+  mask-image: linear-gradient(105deg, transparent 10%, #000 88%); transition-duration: .15s;
 }
 [data-role="pc"] #ambient { background: radial-gradient(ellipse at 24% 10%, #2d384b 0%, #141923 52%, #080b12 95%); }
 [data-role="pc"] #ambient .cover {
@@ -44,5 +50,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #ambient .cover { transition: none; }
-  #ambient:is([data-crossing], [data-front]) .reveal { mask-image: none; opacity: var(--blend, 1); transition: none; }
+  [data-role="pc"] #ambient:is([data-crossing], [data-front]) .reveal { mask-image: none; opacity: var(--blend, 1); transition: none; }
 }
