@@ -332,7 +332,7 @@ class Sound:
                 self._claims.drop(previous.stream)
             self._on_deck[deck] = feed
 
-    def _downloaded(self, key: str) -> str | None:
+    def _hold_download(self, key: str) -> str | None:
         with self._holding:
             for feed in self._on_deck:
                 if feed is None or not feed.keep_waveform or feed.tag != key:
@@ -341,6 +341,7 @@ class Sound:
                 if not streaming(stream) or (
                     isinstance(stream, Growing) and stream.finished
                 ):
+                    self._claims.hold(stream)
                     return stream
         return None
 
@@ -368,11 +369,14 @@ class Sound:
     def _found(self, stream: str, kept: bool) -> NDArray[np.uint8]:
         if not kept:
             return self._decoded(stream)
-        if not self._waves.whole(stream) and (file := self._downloaded(stream)):
-            with contextlib.suppress(OSError, RuntimeError):
-                drawn = self._decoded(file)
-                if len(drawn):
-                    self._waves.finish(stream, drawn)
+        if not self._waves.whole(stream) and (file := self._hold_download(stream)):
+            try:
+                with contextlib.suppress(OSError, RuntimeError):
+                    drawn = self._decoded(file)
+                    if len(drawn):
+                        self._waves.finish(stream, drawn)
+            finally:
+                self._claims.drop(file)
         wave = self._waves.get(stream)
         if wave is not None:
             return wave
