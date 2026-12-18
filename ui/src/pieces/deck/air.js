@@ -205,12 +205,14 @@ export function liveTransition(mirror) {
     const { playback, transition } = mirror.state;
     const now = JSON.stringify(transition?.done ?? null);
     const crossing = transition?.stage === "overlap";
-    if (now !== plan || (crossing && !overlapping)) {
+    const track = playback?.track ?? null;
+    const changed = (track?.video ?? track?.ref) !== (seen?.video ?? seen?.ref);
+    if (now !== plan || (crossing && !overlapping) || changed) {
       left = seen;
       repeated = false;
     }
     if (playback?.repeat && !crossing) repeated = true;
-    [plan, seen, overlapping] = [now, playback?.track ?? null, crossing];
+    [plan, seen, overlapping] = [now, track, crossing];
   }
   mirror.subscribe(remember);
   remember();
