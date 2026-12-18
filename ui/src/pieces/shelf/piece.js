@@ -22,7 +22,7 @@ const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
-const ORDERS = ["all", "most_played", "recent"];
+const ORDERS = ["most_played", "recent", "all"];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
@@ -81,6 +81,7 @@ function item(name, drawing, text = "") {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
+  let order = ORDERS[0];
   const choices = SOUND_ICONS.map((name) => {
     const named = t(`shelf.icon_${name || "default"}`);
     return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
@@ -88,7 +89,7 @@ export function mount(root, { send, mirror, t }) {
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
 <div class="order" role="group" aria-label="${t("shelf.order")}">${ORDERS.map((name) =>
-  `<button type="button" value="${name}" aria-pressed="${name === "all"}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
+  `<button type="button" value="${name}" aria-pressed="${name === order}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
 <ul class="records"></ul>
 <div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
 <h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
@@ -122,7 +123,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   for (const glass of [menu, renaming, deleting]) refract(glass, "floating");
   /** @type {readonly LibraryRecord[]} */
   let shelf = [];
-  let order = "all";
   /** @type {string[]} */
   const sequence = [];
   let drawn = "";
@@ -299,9 +299,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   /**
    * The records in the shelf order picked. All is the order of the shelf with the record on the deck last, so the hero
    * over the shelf does not show its cover again right above it: it changes when a record comes in or leaves or another
-   * track takes the deck, as in the approved prototype of the glass desk. Most played and Recent are made at the first
-   * draw that has records after a button of the order is pressed; a record that comes in later goes to the end, or back
-   * to its place when it left since that press, and a listen counted moves no record until the next press.
+   * track takes the deck. Most played and Recent sort the first records drawn on opening or picking that order.
+   * New records go to the end and returning records keep their place. A listen counted moves no record until
+   * the next press.
    * @param {readonly LibraryRecord[]} given
    */
   function ordered(given) {
