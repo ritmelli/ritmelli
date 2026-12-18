@@ -44,7 +44,7 @@ document.head.append(sheet);
  * the dock reads the hero again each time its box changes size, as when it shows out of sight. While the tracks cross,
  * wherever the hero is, the first middle shows the track coming in, with how far the crossfader went, in a percent and
  * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue.
- * Both middles show the kind of the planned transition over its countdown, with the tempo beside it for SYNC.
+ * Where there is room, both middles show the planned transition over its countdown, then the tempo beside it for SYNC.
  * During the crossing the kind stays and the countdown goes.
  * @param {HTMLElement} root
  * @param {Tools} tools
@@ -107,7 +107,7 @@ export function mount(root, { send, mirror, t }) {
       fill(crossed, crossing);
       write(percent, `${Math.round(crossing * 100)}%`);
     }
-    const coming = crossing === null ? comingIn(mirror) : null;
+    const coming = comingIn(mirror);
     const remaining = coming ? t("dock.in_time", { time: clock(coming.seconds) }) : "";
     for (const tag of tags) write(tag.countdown, remaining);
   }

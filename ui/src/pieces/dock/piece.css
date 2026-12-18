@@ -56,8 +56,9 @@
 #dock .label > span { display: block; }
 #dock .tag:has(.label:empty, .kind:empty) { display: none; }
 @media (min-width: 1000px) {
-  @container (width < 310px) { #dock .tag { display: none; } }
-  @container (width < 160px) { #dock .thumb { display: none; } }
+  @container (width < 310px) { #dock .tempo { display: none; } }
+  @container (width < 230px) { #dock button:has(.kind:not(:empty)) .thumb { display: none; } }
+  @container (width < 160px) { #dock :is(.thumb, .tag) { display: none; } }
 }
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
