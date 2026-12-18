@@ -13,7 +13,7 @@ import { splitTitle, splitTrack } from "../title.js";
 /** @import { Tools } from "../../main.js" */
 
 const TAGS = `<span class="tag tempo"><span class="divider"></span><span class="label"></span></span>
-<span class="tag transition"><span class="divider"></span><span class="label"><span class="kind"></span> <span class="countdown"></span></span></span>`;
+<span class="tag"><span class="divider"></span><span class="label"><span class="kind"></span> <span class="countdown"></span></span></span>`;
 
 const MARKUP = `<div class="buttons">
 <button class="previous sheen" type="button">${icon("previous")}</button>
@@ -130,7 +130,7 @@ export function mount(root, { send, mirror, t }) {
     write(song, named?.song ?? "");
     write(artist, named?.artist ?? "");
     const done = crossing === null ? null : transition?.done;
-    const coming = transition?.coming?.at ? comingIn(mirror) : null;
+    const coming = comingIn(mirror);
     const plan = done ?? coming;
     const kind = plan ? t(plan.beat ? "hero.sync" : "hero.fade") : "";
     const bpm = done ? beatTempo(done) : coming?.bpm;

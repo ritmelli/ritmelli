@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { deckSecond, liveTransition, untilCross } from "../deck/air.js";
+import { deckSecond, liveTransition, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
@@ -289,7 +289,7 @@ export function mount(root, tools) {
     if (!reducedMotion.matches) page = at - Math.floor(columns / 2);
     else if (at < page + columns * 0.05 || at > page + columns * 0.9) page = at - Math.floor(columns * 0.15);
     const edge = page * STEP_S;
-    const ends = plan ? Math.max(0, untilCross(plan) + plan.fade_out) : 0;
+    const ends = plan ? untilSilent(plan) : 0;
     const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
