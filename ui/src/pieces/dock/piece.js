@@ -12,8 +12,8 @@ import { splitTitle, splitTrack } from "../title.js";
 
 /** @import { Tools } from "../../main.js" */
 
-/** A tag of a middle: its divider, then its word over its value. */
-const TAG = `<span class="divider"></span><span class="label"><span class="word"></span> <span class="value"></span></span>`;
+const TAGS = `<span class="tag tempo"><span class="divider"></span><span class="label"></span></span>
+<span class="tag"><span class="divider"></span><span class="label"><span class="kind"></span> <span class="countdown"></span></span></span>`;
 
 const MARKUP = `<div class="buttons">
 <button class="previous sheen" type="button">${icon("previous")}</button>
@@ -22,8 +22,8 @@ const MARKUP = `<div class="buttons">
 <button class="repeat sheen" type="button" aria-pressed="false">${icon("repeat")}</button>
 </div><span class="divider"></span>
 <div class="middle"><button class="next-up sheen" type="button"><span class="thumb"></span><span class="meta"><span class="line"><span class="words"><small></small> <strong></strong></span><span class="duration"></span><span class="percent"></span></span><span class="crossed"></span></span>
-<span class="tag sync">${TAG}</span><span class="tag fade">${TAG}</span></button>
-<button class="on-deck sheen" type="button"><span class="thumb"></span><span class="meta"><strong></strong><small></small><span class="time"></span></span><span class="tag sync">${TAG}</span></button></div>
+${TAGS}</button>
+<button class="on-deck sheen" type="button"><span class="thumb"></span><span class="meta"><strong></strong><small></small><span class="time"></span></span>${TAGS}</button></div>
 <span class="divider"></span>
 <div class="right"><button class="autoplay sheen" type="button" aria-pressed="false"><span></span></button>
 <button class="queue sheen" type="button">${icon("queue")}<span></span></button></div>`;
@@ -43,10 +43,9 @@ document.head.append(sheet);
  * once with reduced motion, and the one that leaves hands its focus to the other. A hidden hero is never out of sight;
  * the dock reads the hero again each time its box changes size, as when it shows out of sight. While the tracks cross,
  * wherever the hero is, the first middle shows the track coming in, with how far the crossfader went, in a percent and
- * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue. After
- * each middle, between dividers, SYNC and the tempo of a beat transition, the one coming, or the one crossing; after
- * the first middle, FADE and the time to the transition coming. The compact window keeps only SYNC, after the first
- * middle, and a wide window with no room for them, none.
+ * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue.
+ * Where there is room, both middles show the planned transition over its countdown, then the tempo beside it for SYNC.
+ * During the crossing the kind stays and the countdown goes.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -59,8 +58,12 @@ export function mount(root, { send, mirror, t }) {
     [".next-up", ".next-up .thumb", ".next-up small", ".next-up strong", ".autoplay", ".queue span"].map(part);
   const [onDeck, deckThumb, song, artist, time] =
     [".on-deck", ".on-deck .thumb", ".on-deck strong", ".on-deck small", ".on-deck .time"].map(part);
-  const [duration, percent, crossed, fadeTime] = [".duration", ".percent", ".crossed", ".fade .value"].map(part);
-  const tempos = /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(".sync .value"));
+  const [duration, percent, crossed] = [".duration", ".percent", ".crossed"].map(part);
+  const tags = [".next-up", ".on-deck"].map((side) => ({
+    tempo: part(`${side} .tempo .label`),
+    kind: part(`${side} .kind`),
+    countdown: part(`${side} .countdown`),
+  }));
   const hero = /** @type {HTMLElement} */ (document.querySelector("#hero"));
   let heroGone = false;
   const buttons = transport(root, { send, mirror, t }, () => {
@@ -105,7 +108,8 @@ export function mount(root, { send, mirror, t }) {
       write(percent, `${Math.round(crossing * 100)}%`);
     }
     const coming = comingIn(mirror);
-    write(fadeTime, coming ? t("dock.fade_in", { time: clock(coming.seconds) }) : "");
+    const remaining = coming ? t("dock.in_time", { time: clock(coming.seconds) }) : "";
+    for (const tag of tags) write(tag.countdown, remaining);
   }
 
   function draw() {
@@ -113,7 +117,6 @@ export function mount(root, { send, mirror, t }) {
     const [track, first] = [playback?.track, queue?.items[0]];
     const crossing = track ? crossedNow(mirror) : null;
     const named = track ? splitTrack(track, library) : null;
-    const coming = comingIn(mirror);
     buttons.draw();
     root.toggleAttribute("data-crossing", crossing !== null);
     const shown = crossing !== null ? track : track ? first : undefined;
@@ -127,9 +130,15 @@ export function mount(root, { send, mirror, t }) {
     write(song, named?.song ?? "");
     write(artist, named?.artist ?? "");
     const done = crossing === null ? null : transition?.done;
+    const coming = transition?.coming?.at ? comingIn(mirror) : null;
+    const plan = done ?? coming;
+    const kind = plan ? t(plan.beat ? "hero.sync" : "hero.fade") : "";
     const bpm = done ? beatTempo(done) : coming?.bpm;
     const tempo = bpm ? t("hero.bpm", { bpm: bpmText(bpm) }) : "";
-    for (const value of tempos) write(value, tempo);
+    for (const tag of tags) {
+      write(tag.kind, kind);
+      write(tag.tempo, tempo);
+    }
     tick();
     autoplay.setAttribute("aria-pressed", String(Boolean(similar?.on)));
     write(count, t("dock.queue", { n: queue?.items.length ?? 0 }));
@@ -140,8 +149,6 @@ export function mount(root, { send, mirror, t }) {
     if (held === (away ? nextUp : onDeck)) (away ? onDeck : nextUp).focus({ preventScroll: true });
   }
 
-  for (const word of root.querySelectorAll(".sync .word")) word.textContent = t("hero.sync");
-  part(".fade .word").textContent = t("hero.fade");
   write(part(".autoplay span"), t("dock.similar"));
   autoplay.title = t("dock.similar_title");
   autoplay.addEventListener("click", () => told(send("autoplay", { on: !mirror.state.autoplay?.on })));

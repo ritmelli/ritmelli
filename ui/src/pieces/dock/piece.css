@@ -2,9 +2,9 @@
    compact window. The text of a button of the right is trimmed to its caps, so any font sits in its middle. The two
    middles share one cell and cross-fade, or swap at once with reduced motion: the one that comes in shows at once, so
    it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
-   prototype, and its tags theirs. In the compact window a tag keeps only SYNC, in the first middle; a wide window too
-   narrow for the tags beside the cover and a line of text shows none, so none runs under Autoplay. Up next keeps to one
-   line; the line of a crossing breaks where one line is too narrow, as the prototype's compact window breaks it, and a
+   prototype, and its tags theirs. The compact window keeps the kind and countdown together without the tempo.
+   As the middle narrows in the two-column layout, the tempo goes first, then the cover beside a transition label.
+   The narrowest middle hides the cover and both tags. Up next keeps to one line. A crossing can wrap, and a
    word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
    right, so the line breaks or not for the whole crossing. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
@@ -54,10 +54,11 @@
 #dock .tag { display: flex; align-items: center; gap: 12px; }
 #dock .label { padding: 0 4px; font-size: 12.5px; line-height: 1.22; letter-spacing: .02em; text-align: center; color: rgb(238 244 255 / 86%); }
 #dock .label > span { display: block; }
-#dock .tag:has(.value:empty) { display: none; }
+#dock .tag:has(.label:empty, .kind:empty) { display: none; }
 @media (min-width: 1000px) {
-  @container (width < 310px) { #dock .tag { display: none; } }
-  @container (width < 160px) { #dock .thumb { display: none; } }
+  @container (width < 310px) { #dock .tempo { display: none; } }
+  @container (width < 230px) { #dock button:has(.kind:not(:empty)) .thumb { display: none; } }
+  @container (width < 160px) { #dock :is(.thumb, .tag) { display: none; } }
 }
 #dock .right { display: flex; flex: none; align-items: center; gap: 6px; }
 #dock .right button {
@@ -101,5 +102,5 @@
   #dock .thumb { width: 44px; height: 44px; }
   #dock strong { font-size: 15px; }
   #dock .label { padding: 0 3px; font-size: 13.5px; letter-spacing: .03em; }
-  #dock :is(.fade, .on-deck .sync, .value) { display: none; }
+  #dock .tempo { display: none; }
 }
