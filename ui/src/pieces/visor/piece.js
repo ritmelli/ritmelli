@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { deckSecond, liveTransition, untilCross, untilSilent } from "../deck/air.js";
+import { deckSecond, liveTransition, nextOnAir, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
@@ -474,7 +474,7 @@ export function mount(root, tools) {
     const heard = mirror.meter;
     const frame = mirror.state.playback?.anchor?.frame ?? 0;
     if (!running || jumped || !heard || heard.frame < frame) return;
-    if (heard.aired > frame && otherSince === null) {
+    if (nextOnAir(mirror) && otherSince === null) {
       [otherSince, base, since, nudge] = [performance.now(), deckSecond(mirror), heardAt, 0];
     }
     if (otherSince !== null && performance.now() - otherSince < OTHER_WAIT_MS) return;
@@ -491,8 +491,7 @@ export function mount(root, tools) {
     const { to } = drag;
     clearDrag();
     const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / columnPx);
-    const handedOver = (mirror.meter?.aired ?? 0) > (mirror.state.playback?.anchor?.frame ?? 0);
-    if (event.type !== "pointerup" || handedOver || (phone && to === null)) wake();
+    if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
     else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
   }
 

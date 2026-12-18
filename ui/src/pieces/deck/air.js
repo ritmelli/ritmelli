@@ -23,6 +23,11 @@ const BEFORE_S = 8;
 const AFTER_S = 10;
 /** @typedef {number | "crossing" | "complete"} Phase */
 
+/** @param {Tools["mirror"]} mirror */
+export function nextOnAir(mirror) {
+  return (mirror.meter?.aired ?? 0) > (mirror.state.playback?.anchor?.frame ?? 0);
+}
+
 /**
  * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
  * came on air after the anchor reads the next one, before the state of its handover comes. The track on the deck is
@@ -35,7 +40,7 @@ export function deckSecond(mirror) {
   const { frame = 0, seconds = 0 } = playback?.anchor ?? {};
   const heard = mirror.meter, speed = transition?.coming?.speed_out ?? 1;
   if (playback?.status !== "playing" || heard === null || heard.frame < frame) return seconds;
-  if (heard.aired <= frame) return heard.seconds;
+  if (!nextOnAir(mirror)) return heard.seconds;
   return heard.out_seconds + (speed * (heard.frame - heard.aired)) / RATE;
 }
 
