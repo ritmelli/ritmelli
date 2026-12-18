@@ -48,7 +48,7 @@ export function position(mirror) {
 }
 
 /**
- * The next transition planned, as the track on air nears it: seconds left, rounded up, until the next track starts,
+ * The next transition planned, as the track on air nears it: track seconds left until the next track starts, rounded up,
  * whether it is a beat transition, and its tempo, as `beatTempo` gives it. Null while no transition is planned.
  * @param {Tools["mirror"]} mirror
  */
@@ -56,7 +56,7 @@ export function comingIn(mirror) {
   const { coming, stage, qid } = mirror.state.transition ?? {};
   const next = mirror.state.queue?.items[0];
   if (stage !== "armed" || !coming || coming.at <= 0 || !next || next.qid !== qid || mirror.state.playback?.repeat) return null;
-  const ahead = Math.max(0, (coming.at - deckSecond(mirror)) / coming.speed_out);
+  const ahead = Math.max(0, coming.at - deckSecond(mirror));
   return { ahead, seconds: Math.ceil(ahead), beat: coming.beat, bpm: beatTempo(coming) };
 }
 
@@ -205,7 +205,7 @@ export function liveTransition(mirror) {
     const { playback, transition } = mirror.state;
     const now = JSON.stringify(transition?.done ?? null);
     const crossing = transition?.stage === "overlap";
-    if (now !== plan || (crossing && !overlapping) || playback?.track?.ref !== seen?.ref) {
+    if (now !== plan || (crossing && !overlapping)) {
       left = seen;
       repeated = false;
     }
