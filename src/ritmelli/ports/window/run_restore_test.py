@@ -120,8 +120,20 @@ def test_only_the_nested_resize_during_restore_skips_the_title_bar_height(
     chromeless.take_off_title_bar(HANDLE)
     procedure = chromeless.subclasses[HANDLE]
     position = (ctypes.c_int * 10)()
-    for windows.zoomed in (False, True, True, False):
+    for state, expected in (
+        ("normal", 0x16),
+        ("maximized", 0x16),
+        ("maximized", 0x16),
+        ("normal", 0x17),
+        ("minimized", 0x16),
+        ("normal", 0x17),
+        ("minimized", 0x16),
+        ("maximized", 0x16),
+        ("normal", 0x17),
+    ):
+        windows.zoomed = state == "maximized"
+        windows.minimized = state == "minimized"
         assert resize() == 0x16
         assert procedure(HANDLE, 0x47, 0, ctypes.addressof(position), 1, 0) == 0x8E
-    assert flags == [0x16, 0x16, 0x16, 0x17]
+        assert flags.pop() == expected
     assert resize() == 0x16
