@@ -4,17 +4,25 @@ const slide = { duration: 1450, easing: "cubic-bezier(.32,.08,.21,1)" };
 /**
  * Resize the moving window onto the samples with the covers. Scaling the final canvas would cut off
  * the left part of the old waveform at the first frame of the slide.
+ * @param {HTMLElement} player
+ * @param {number} height
  * @param {HTMLElement} stage
  * @param {DOMRect} from
  */
-export function settleWave(stage, from) {
+export function settleWave(player, height, stage, from) {
   if (motion.matches || document.hidden) return;
   const to = stage.getBoundingClientRect();
   if (!to.width) return;
-  stage.animate([
+  const moving = stage.animate([
     { translate: `${from.left - to.left}px ${from.top - to.top}px`, width: `${from.width}px`, height: `${from.height}px` },
     { translate: "0 0", width: `${to.width}px`, height: `${to.height}px` },
   ], slide);
+  // On compact screens the shelf tabs would snap up through the returning wave.
+  const gap = height - player.offsetHeight;
+  if (gap > 0) {
+    const room = player.animate([{ marginBottom: `${gap}px` }, { marginBottom: "0px" }], slide);
+    moving.oncancel = () => room.cancel();
+  }
 }
 
 /**
@@ -40,7 +48,9 @@ export function carousel(root, pair, single, left, right) {
   return (track, from, next) => {
     if (incoming === next && current === track) return;
     const entering = Boolean(next);
-    const change = entering ? !incoming && Boolean(from) && current === from : incoming === track;
+    // With a long overlap the incoming track is already on the single cover when the pair appears.
+    const onRight = current === next && current !== from;
+    const change = entering ? !incoming && Boolean(from) && (current === from || onRight) : incoming === track;
     const handover = entering && incoming === next && track === next;
     [current, incoming] = [track, next];
     if (handover) return;
@@ -50,7 +60,7 @@ export function carousel(root, pair, single, left, right) {
     root.removeAttribute("data-departing");
     if (!before?.[0].width) return;
     return () => {
-      const targets = parts(entering ? left : single);
+      const targets = parts(entering ? (onRight ? right : left) : single);
       const after = targets.map((part) => part.getBoundingClientRect());
       if (!after[0].width) return;
       const offset = pair.offsetWidth / 2;
@@ -64,8 +74,8 @@ export function carousel(root, pair, single, left, right) {
         ], slide));
       });
       if (entering) {
-        const start = { transform: `translateX(${offset}px)`, opacity: 0 };
-        for (const part of parts(right)) running.push(part.animate([start, { transform: "none", opacity: 1 }], slide));
+        const start = { transform: `translateX(${onRight ? -offset : offset}px)`, opacity: 0 };
+        for (const part of parts(onRight ? left : right)) running.push(part.animate([start, { transform: "none", opacity: 1 }], slide));
       } else {
         root.setAttribute("data-departing", "");
         const end = { transform: "translateX(max(-225px, -50%))", opacity: 0 };

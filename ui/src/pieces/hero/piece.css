@@ -7,7 +7,7 @@
    is smaller, and the two lines of the song share one where they fit. The bar is 24 px tall over its track of 6 px, and
    paints the share of the time that seek.js writes in --f up to the middle of its thumb, as wide as --thumb-width,
    which the touch guard of seek.js reads, and which it does not draw. */
-#hero { position: relative; color: var(--text); }
+#hero { color: var(--text); }
 /* The top of the cover, the left of the text and the room the text keeps above it while an alert lies over the hero,
    which the desk layout reads to lay the alert there and to keep it inside that room. */
 :root {
@@ -120,8 +120,10 @@
    takes a new text: the hero then takes the mark off, and a text of more lines makes it grow, so the layout measures
    it again. */
 #hero .hero-live { padding: 12px 2px 16px; }
+#hero[data-departing] { display: grid; grid-template-columns: minmax(0, 1fr); }
+#hero[data-departing] :is(.hero-normal, .hero-live) { grid-area: 1 / 1; }
 #hero[data-departing] .hero-live[hidden] {
-  display: block !important; position: absolute; inset: 0; pointer-events: none; visibility: hidden;
+  display: block !important; height: 0; pointer-events: none; visibility: hidden;
 }
 #hero[data-departing] .outgoing { visibility: visible; }
 #hero[data-departing] .hero-cover { z-index: 1; }
@@ -238,12 +240,13 @@
 }
 @media (max-width: 679.98px) { #hero .live-badge .pace { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
+  #hero[data-departing] :is(.hero-tags, .progress-row) { --before-reveal: hidden; }
   #hero .hero-live:not([hidden]) :is(.live-heading, .live-visor),
   #hero[data-departing] :is(.hero-tags, .hero-subtitle, .progress-row) {
     animation: live-in 640ms ease-out 400ms backwards;
   }
 }
 @keyframes live-in {
-  from { opacity: 0; translate: 0 6px; }
+  from { opacity: 0; translate: 0 6px; pointer-events: none; visibility: var(--before-reveal, visible); }
   to { opacity: 1; translate: 0 0; }
 }

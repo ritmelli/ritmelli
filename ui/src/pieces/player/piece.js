@@ -174,7 +174,7 @@ export function mount(root, tools) {
 
   function crossing() {
     const view = liveNow();
-    return view?.phase === "complete" ? null : view;
+    return view?.phase === "complete" || view?.phase === "early" ? null : view;
   }
 
   bar.setAttribute("aria-label", t("deck.position"));

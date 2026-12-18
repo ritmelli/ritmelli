@@ -93,7 +93,7 @@
 @media (prefers-reduced-motion: no-preference) {
   #player[data-crossing] :is(.status, #visor) { animation: player-reveal 640ms ease-out 400ms backwards; }
 }
-@keyframes player-reveal { from { opacity: 0; } }
+@keyframes player-reveal { from { opacity: 0; pointer-events: none; } }
 #player .crossing {
   display: flex; flex-direction: column; flex-shrink: 0; min-height: var(--room, 0px);
   margin-bottom: calc(-1 * var(--room, 0px)); padding-bottom: 15px; text-align: center;

@@ -21,7 +21,7 @@ const RATE = 48000;
 /** Seconds around the last audible frame of the outgoing track, including the overlap. */
 const BEFORE_S = 15;
 const AFTER_S = 10;
-/** @typedef {number | "crossing" | "complete"} Phase */
+/** @typedef {number | "early" | "crossing" | "complete"} Phase */
 
 /** @param {Tools["mirror"]} mirror */
 export function nextOnAir(mirror) {
@@ -294,7 +294,11 @@ export function liveTransition(mirror) {
     const offset = since(done, deckSecond(mirror));
     const elapsed = stage === "overlap" ? Math.max(0, offset) : offset;
     const after = elapsed - untilSilent(done);
-    if (elapsed < 0 || after < -BEFORE_S || after >= AFTER_S) return null;
+    if (elapsed < 0 || after >= AFTER_S) return null;
+    // A long overlap can hand over before the covers move. Keep both waves and the outgoing background.
+    if (Math.round(after * RATE) < -BEFORE_S * RATE) {
+      return { plan: done, out: left, into: track, phase: /** @type {Phase} */ ("early"), progress: 0 };
+    }
     const share = stage === "overlap" ? crossed(done, elapsed) : null;
     const progress = share === null ? 0.8 + 0.2 * Math.max(0, after / AFTER_S) : 0.2 + 0.6 * share;
     const out = left;
@@ -310,5 +314,5 @@ export function liveTransition(mirror) {
  */
 export function transitionText(phase, t) {
   if (typeof phase === "number") return t("deck.in_seconds", { seconds: phase });
-  return t(phase === "crossing" ? "deck.crossing_now" : "deck.complete");
+  return t("deck.crossing_now");
 }

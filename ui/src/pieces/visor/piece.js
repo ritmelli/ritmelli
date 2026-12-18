@@ -466,6 +466,7 @@ export function mount(root, tools) {
   });
   root.addEventListener("pointerup", drop);
   root.addEventListener("pointercancel", drop);
+  root.addEventListener("lostpointercapture", drop);
   mirror.subscribe(sync);
   mirror.hear(() => {
     heardAt = performance.now();

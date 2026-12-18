@@ -175,7 +175,7 @@ export function mount(root, tools) {
     const track = mirror.state.playback?.track;
     const transition = liveNow();
     const tail = transition?.phase === "complete";
-    const view = tail ? null : transition;
+    const view = tail || transition?.phase === "early" ? null : transition;
     const move = slide(track?.ref ?? "", view?.out?.ref ?? "", view?.into.ref ?? "");
     if (view) {
       if (displayed !== view.plan) {
@@ -191,6 +191,7 @@ export function mount(root, tools) {
     }
     const surface = tail ? slot : live;
     const from = tail && stage.parentElement === live && !live.hidden ? stage.getBoundingClientRect() : null;
+    const height = from ? root.offsetHeight : 0;
     if (stage.parentElement !== surface) {
       for (const animation of stage.getAnimations()) animation.cancel();
       surface.append(stage);
@@ -209,7 +210,7 @@ export function mount(root, tools) {
     seeking.tick();
     drawWaves();
     move?.();
-    if (from?.width) settleWave(stage, from);
+    if (from?.width) settleWave(root, height, stage, from);
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
       const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
       const near = [track ? bar : onward, root, search].find((each) => each?.checkVisibility() && !each.matches(":disabled"));
