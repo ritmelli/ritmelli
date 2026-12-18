@@ -165,7 +165,7 @@ export function mount(root, tools, summary) {
   let read = mirror.meter;
   let heardAt = 0;
   let lastAired = -1;
-  /** @type {{id: number, x: number, from: number, to: number | null, step: number, overview: boolean} | null} */
+  /** @type {{id: number, x: number, from: number, to: number | null, step: number, clicked: number | undefined} | null} */
   let drag = null;
   let page = 0;
   let shift = 0;
@@ -251,7 +251,7 @@ export function mount(root, tools, summary) {
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
     const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
-    const preview = drag?.overview ? drag.to : null;
+    const preview = drag?.clicked !== undefined ? drag.to : null;
     const elapsed = now - ends - zoomAt();
     const needle = (at - page) * columnPx + barPx / 2;
     if (plan && summary && !reducedMotion.matches && (elapsed > 0 || preview !== null) && summary.levels.length && summary.span) {
@@ -467,12 +467,12 @@ export function mount(root, tools, summary) {
   /** @param {PointerEvent} event */
   function drop(event) {
     if (drag?.id !== event.pointerId) return;
-    const { to } = drag;
+    const { to, clicked } = drag;
     clearDrag();
     const x = event.clientX - root.getBoundingClientRect().left;
     const column = Math.floor((x + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
-    else jump(to ?? within(scale ? scale.secondAt(x) : view.secondOf((page + column) * STEP_S)));
+    else jump(to ?? within(clicked ?? view.secondOf((page + column) * STEP_S)));
   }
 
   root.addEventListener("pointerdown", (event) => {
@@ -481,7 +481,9 @@ export function mount(root, tools, summary) {
     root.setPointerCapture(event.pointerId);
     drag = {
       id: event.pointerId, x: event.clientX, from: shown(), to: null,
-      step: scale?.step ?? STEP_S / columnPx, overview: Boolean(scale),
+      step: scale?.step ?? STEP_S / columnPx,
+      // A stationary pointer can cross many seconds as the view pulls back before release.
+      clicked: scale?.secondAt(event.clientX - root.getBoundingClientRect().left),
     };
     root.classList.add("dragging");
   });
@@ -511,7 +513,7 @@ export function mount(root, tools, summary) {
   });
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
-  new ResizeObserver(wake).observe(root);
+  new ResizeObserver(again).observe(root);
   sync();
   root.append(canvas);
   return liveNow;
