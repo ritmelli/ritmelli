@@ -135,5 +135,6 @@ def test_only_the_nested_resize_during_restore_skips_the_title_bar_height(
         windows.minimized = state == "minimized"
         assert resize() == 0x16
         assert procedure(HANDLE, 0x47, 0, ctypes.addressof(position), 1, 0) == 0x8E
-        assert flags.pop() == expected
+        assert flags == [expected]
+        flags.clear()
     assert resize() == 0x16
