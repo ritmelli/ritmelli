@@ -240,9 +240,9 @@ class FilterReaderBack(Event, feature="devices"):
 
 @dataclass(frozen=True)
 class DrawWaveform(Effect):
-    """The sound draws the waveform of `stream` on a thread of its own: decoded from the
-    file when `kept` is false, or read from what a feeder kept under `stream` when
-    true."""
+    """The waveform worker decodes the file unless `kept` names a cached waveform.
+    For a recommendation it can complete the cached columns from the finished
+    file on the deck."""
 
     stream: str
     kept: bool = False

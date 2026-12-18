@@ -82,7 +82,7 @@ def test_a_waveform_write_and_read_wait_for_a_write_in_progress(
     first, later = np.full((3, 3), 10, np.uint8), np.full((3, 3), 20, np.uint8)
     peers: list[threading.Thread] = []
 
-    def peer(work: Callable[[], None], done: str) -> None:
+    def peer(work: Callable[[], object], done: str) -> None:
         work()
         lock.step(done)
 
@@ -93,12 +93,14 @@ def test_a_waveform_write_and_read_wait_for_a_write_in_progress(
                 for work, done in (
                     (lambda: got.append(waves.get("a")), "r"),
                     (lambda: waves.write("a", 5, later), "w"),
+                    (lambda: waves.whole("a"), "whole"),
+                    (lambda: waves.finish("b", later), "finish"),
                 ):
                     with lock.moved:
                         lock.steps.clear()
                     peers.append(threading.Thread(target=peer, args=(work, done)))
                     peers[-1].start()
-                    assert lock.until("waits", done)
+                    assert lock.until("waits", done) and lock.steps == ["waits"]
             super().__setitem__(key, value)
 
     monkeypatch.setattr("ritmelli.audio.waveform.Lock", lambda: lock)

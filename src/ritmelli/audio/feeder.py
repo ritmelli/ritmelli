@@ -381,6 +381,7 @@ class Feeder:
     def _read(self, reading: Reading, decoder: Swappable) -> tuple[int, str]:
         feed = reading.feed
         live = streaming(feed.stream)
+        key = feed.tag or feed.stream
         limit = self._stream_ahead if live else self._ahead
         accumulator = None
         frames = 0
@@ -392,9 +393,9 @@ class Feeder:
                 and (block := self._next(reading, decoder, frames)) is not None
             ):
                 new, decoder.again = block[decoder.again :], 0
-                if live or reading.feed.keep_waveform:
+                if (live or reading.feed.keep_waveform) and not self._waves.whole(key):
                     if accumulator is None:
-                        write = partial(self._waves.write, feed.tag or feed.stream)
+                        write = partial(self._waves.write, key)
                         accumulator = Accumulator(feed.seconds, write)
                     accumulator.add(new)
                 self._hold(reading, block)
@@ -411,6 +412,8 @@ class Feeder:
             if accumulator is not None:
                 accumulator.flush()
         if self._wants(feed):
+            if whole and reading.feed.keep_waveform and frames and not live:
+                self._waves.finish(key)
             reading.measuring.stop(whole)
         reading.ended = True
         self._until(feed, partial(self._drained, reading))

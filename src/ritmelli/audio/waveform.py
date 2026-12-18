@@ -70,21 +70,39 @@ class Accumulator:
 class Waveforms:
     def __init__(self) -> None:
         self._kept: OrderedDict[str, NDArray[np.uint8]] = OrderedDict()
+        self._whole = set[str]()
         self._lock = Lock()
 
     def get(self, key: str) -> NDArray[np.uint8] | None:
         with self._lock:
             return self._kept.get(key)
 
+    def whole(self, key: str) -> bool:
+        with self._lock:
+            return key in self._whole
+
+    def finish(self, key: str, wave: NDArray[np.uint8] | None = None) -> None:
+        with self._lock:
+            if wave is not None:
+                self._store(key, wave)
+            if key in self._kept:
+                self._whole.add(key)
+
     def write(self, key: str, first: int, found: NDArray[np.uint8]) -> None:
         with self._lock:
+            if key in self._whole:
+                return
             kept = self._kept.get(key)
             end = first + len(found)
             wave = np.zeros((end if kept is None else max(end, len(kept)), 3), np.uint8)
             if kept is not None:
                 wave[: len(kept)] = kept
             wave[first:end] = found
-            self._kept[key] = wave
-            self._kept.move_to_end(key)
-            if len(self._kept) > WAVE_CACHE:
-                self._kept.popitem(last=False)
+            self._store(key, wave)
+
+    def _store(self, key: str, wave: NDArray[np.uint8]) -> None:
+        self._kept[key] = wave
+        self._kept.move_to_end(key)
+        if len(self._kept) > WAVE_CACHE:
+            old, _ = self._kept.popitem(last=False)
+            self._whole.discard(old)

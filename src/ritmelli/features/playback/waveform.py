@@ -1,7 +1,8 @@
 """Waveform: the low, mid and high bands of a track, for the DJ visor of the pc and of
 the phone.
-A record of the shelf is drawn from its file, and any other track from what the deck
-has read of its stream. The reply holds the columns in base64, and a track with no
+A shelf record uses its file. Other tracks use the columns kept during playback,
+completed from the temporary file once the deck has it in full.
+The reply holds the columns in base64, and a track with no
 waveform is refused, as `server.py:1978-1985` of `v0.7.0`. Each layout keeps its own
 lane: unlike there, a newer request of the same layout drops the one still waiting."""
 

@@ -17,6 +17,11 @@ class Growing(str):
                 self._finished = finished
             self._changed.notify_all()
 
+    @property
+    def finished(self) -> bool:
+        with self._changed:
+            return self._finished is True
+
     def blocks(self, stopped: Event) -> Iterator[bytes]:
         with Path(self).open("rb") as file:
             while True:
