@@ -103,16 +103,17 @@ def _maximized(
     return metric(SM_CYFRAME, dpi) + metric(SM_CXPADDEDBORDER, dpi), gaps
 
 
-def _keep_restore_size(default: Proc, zoomed: Proc) -> Proc:
-    maximized = restoring = False
+def _keep_restore_size(default: Proc, zoomed: Proc, iconic: Proc) -> Proc:
+    normal, restoring = True, False
 
     def forward(window: int, message: int, wparam: int, lparam: int) -> int:
         """On restore WinForms can request a second size including the missing title
         bar while handling the size Windows just restored. Keep the latter."""
-        nonlocal maximized, restoring
+        nonlocal normal, restoring
         if message == WM_WINDOWPOSCHANGED:
-            was_maximized, maximized = maximized, zoomed(window)
-            if was_maximized and not maximized:
+            was_normal = normal
+            normal = not (zoomed(window) or iconic(window))
+            if normal and not was_normal:
                 restoring = True
                 try:
                     return default(window, message, wparam, lparam)
@@ -155,13 +156,14 @@ def take_off_title_bar(handle: int, view: int = 0, /) -> Callable[[], None]:
         BOOL, HWND, HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, UINT
     )(("SetWindowPos", user32))
     zoomed = ctypes.WINFUNCTYPE(BOOL, HWND)(("IsZoomed", user32))
+    iconic = ctypes.WINFUNCTYPE(BOOL, HWND)(("IsIconic", user32))
 
     def retire(window: int, /) -> None:
         if (subclass := subclasses.pop(window, None)) is not None:
             remove(window, subclass, SUBCLASS)
             retired.append(subclass)
 
-    forward = _keep_restore_size(default, zoomed)
+    forward = _keep_restore_size(default, zoomed, iconic)
 
     def answer(
         window: int, message: int, wparam: int, lparam: int, _id: int, _data: int
