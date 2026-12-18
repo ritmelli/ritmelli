@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/audio/sound.py", "rule": "no-comments", "time": "2026-12-18T12:49:16+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "1ab011e4f51ac77270e00c1b5c6972e2eec3d614d551885169def6de3740cea2"
+  "fingerprint": "ce73e54a872ff91585fb3173dbde778ab67fe74285bd8aa45b107711b58b0018"
 }

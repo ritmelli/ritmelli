@@ -41,8 +41,8 @@ def test_a_stream_or_missing_download_keeps_the_wave_the_deck_already_has(
 
     sound = attached(request, opener(tape), draw, post)
     sound.start()
-    sound.feed(0, Feed(1, stream, 1, False, False, REF, True))
-    sound.send(Load(7, 0, 1, 1))
+    sound.feed(1, Feed(1, stream, 1, False, False, REF, True))
+    sound.send(Load(7, 1, 1, 1))
     assert tape.closed.wait(1)
     events = SimpleQueue[Event]()
     ask = DrawWaveform(REF, kept=True)
@@ -52,5 +52,5 @@ def test_a_stream_or_missing_download_keeps_the_wave_the_deck_already_has(
     expected[30:] = tail
     assert events.get(timeout=1) == WaveformDrawn(ask, encoded(expected))
     assert opened == ([] if stream.startswith("https:") else [stream])
-    sound.halt(0)
+    sound.halt(1)
     assert released.get(timeout=1) == FileReleased(stream=stream)
