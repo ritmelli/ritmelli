@@ -110,7 +110,7 @@ An account that cannot write to the repository records no finding: the round lin
 |---|---|---|
 | Review rounds of a PR | `rounds` in `review.toml`, 3 today | `review.toml`; "Rounds" of `REVIEW.md`; the Body step of the Budget |
 | Pushes after the PR opens | 3, not counting a push that only merges the base, also when it resolves a conflict; past that, close the PR and start again with a smaller plan | the Pushes step of `.github/workflows/budget.yml` |
-| Size | 400 changed lines, the paths of `.github/uncounted-paths.txt` aside; past it, the workflow `pr` stops with no commit, and the PR is split | the Size step of `.github/workflows/budget.yml`; `pr` |
+| Size | At most 400 changed lines outside `.github/uncounted-paths.txt`. If writing or fixing a PR exceeds the limit, the author reports the count and files before committing. The session running the work splits the approved change without asking the owner again and runs the PR cycle for each part. | the Size step of `.github/workflows/budget.yml` and `pr` |
 | Waiting for the checks | once a minute, up to 25 minutes | `.claude/rules.md` |
 | A fix after a HOLD or a move of `main` | one fix push and one review round with no push, within the 3 pushes; a push that only merges `main`, also when it resolves a conflict, has no round and no new proof, also after the third | `pr-fix` |
 | The final review | one decision per head: a head that changes during the review means running it again; the merge queue is watched up to 30 minutes | `final-review`; `.claude/agents/final-reviewer.md` |
