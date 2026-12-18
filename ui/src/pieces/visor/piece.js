@@ -491,7 +491,8 @@ export function mount(root, tools) {
     const { to } = drag;
     clearDrag();
     const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / columnPx);
-    if (event.type !== "pointerup" || (phone && to === null)) wake();
+    const handedOver = (mirror.meter?.aired ?? 0) > (mirror.state.playback?.anchor?.frame ?? 0);
+    if (event.type !== "pointerup" || handedOver || (phone && to === null)) wake();
     else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
   }
 

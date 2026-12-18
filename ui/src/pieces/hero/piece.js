@@ -165,11 +165,11 @@ export function mount(root, tools) {
    * or to the pill of the search.
    * @param {Element | null} held
    */
-  function tick(held = document.activeElement, fresh = false) {
+  function tick(held = document.activeElement) {
     const track = mirror.state.playback?.track;
     const view = liveNow();
     if (view) {
-      if (displayed !== view.plan || fresh) {
+      if (displayed !== view.plan) {
         face(outgoing, view.out);
         face(incoming, view.into);
         kind.textContent = t(view.plan.beat ? "hero.sync" : "hero.fade");
@@ -237,7 +237,7 @@ export function mount(root, tools) {
       root.removeAttribute("data-short");
     }
     error.hidden = !problem;
-    tick(held, true);
+    tick(held);
   }
 
   root.tabIndex = -1;
