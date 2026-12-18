@@ -443,12 +443,18 @@ export function mount(root, tools) {
     });
   }
 
+  function clearDrag() {
+    drag = null;
+    root.classList.remove("dragging");
+  }
+
   function sync() {
     const deck = mirror.state.playback;
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
     const go = deck?.status === "playing" && !deck.starting;
     const repeat = Boolean(deck?.repeat);
     if (anchored !== mark) {
+      clearDrag();
       [mark, base, since, jumped] = [anchored, deck?.anchor?.seconds ?? 0, performance.now(), null];
       [nudge, otherSince] = [0, null];
     } else if (go !== running || repeat !== looping) {
@@ -483,8 +489,7 @@ export function mount(root, tools) {
   function drop(event) {
     if (drag?.id !== event.pointerId) return;
     const { to } = drag;
-    drag = null;
-    root.classList.remove("dragging");
+    clearDrag();
     const column = Math.floor((event.clientX - root.getBoundingClientRect().left) / columnPx);
     if (event.type !== "pointerup" || (phone && to === null)) wake();
     else jump(to ?? within(view.secondOf((page + column) * STEP_S)));

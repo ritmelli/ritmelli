@@ -48,7 +48,7 @@ export function position(mirror) {
 }
 
 /**
- * The next transition planned, as the track on air nears it: track seconds left until the next track starts, rounded up,
+ * The next transition planned and its track: track seconds left until the next track starts, rounded up,
  * whether it is a beat transition, and its tempo, as `beatTempo` gives it. Null while no transition is planned.
  * @param {Tools["mirror"]} mirror
  */
@@ -57,7 +57,7 @@ export function comingIn(mirror) {
   const next = mirror.state.queue?.items[0];
   if (stage !== "armed" || !coming || coming.at <= 0 || !next || next.qid !== qid || mirror.state.playback?.repeat) return null;
   const ahead = Math.max(0, coming.at - deckSecond(mirror));
-  return { ahead, seconds: Math.ceil(ahead), beat: coming.beat, bpm: beatTempo(coming) };
+  return { plan: coming, next, ahead, seconds: Math.ceil(ahead), beat: coming.beat, bpm: beatTempo(coming) };
 }
 
 /**
@@ -223,15 +223,14 @@ export function liveTransition(mirror) {
   mirror.subscribe(remember);
   remember();
   return () => {
-    const { playback, queue, transition } = mirror.state;
+    const { playback, transition } = mirror.state;
     const track = playback?.track;
     if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
-    const { coming, done, stage } = transition ?? {};
-    const next = queue?.items[0];
+    const { done, stage } = transition ?? {};
     const preview = comingIn(mirror);
-    if (preview && coming && next && preview.ahead <= BEFORE_S) {
+    if (preview && preview.ahead <= BEFORE_S) {
       const progress = 0.2 * (1 - preview.ahead / BEFORE_S);
-      return { plan: coming, out: track, into: next, phase: preview.seconds, progress };
+      return { plan: preview.plan, out: track, into: preview.next, phase: preview.seconds, progress };
     }
     if (!done || done.at <= 0 || repeated) return null;
     const elapsed = since(done, deckSecond(mirror));

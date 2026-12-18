@@ -14,7 +14,7 @@ import { splitTitle, splitTrack } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
-/** @import { PlaybackTrack } from "../../contract.js" */
+/** @import { EffectsPlan, PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Wave } from "../visor/waves.js" */
 
@@ -113,6 +113,8 @@ export function mount(root, tools) {
   const save = saveButton("", "");
   const liveNow = liveTransition(mirror);
   const now = part("live-badge .now");
+  /** @type {EffectsPlan | null} */
+  let displayed = null;
   part("hero-tags").append(save);
   let written = "";
   /** @type {Wave | null} */
@@ -167,7 +169,7 @@ export function mount(root, tools) {
     const track = mirror.state.playback?.track;
     const view = liveNow();
     if (view) {
-      if (live.hidden || fresh) {
+      if (displayed !== view.plan || fresh) {
         face(outgoing, view.out);
         face(incoming, view.into);
         kind.textContent = t(view.plan.beat ? "hero.sync" : "hero.fade");
@@ -178,6 +180,7 @@ export function mount(root, tools) {
       if (now.textContent !== label) now.textContent = label;
       live.style.setProperty("--crossed", String(view.progress));
     }
+    displayed = view?.plan ?? null;
     live.hidden = !view;
     playing.hidden = !track || Boolean(view);
     root.toggleAttribute("data-live", Boolean(view));
