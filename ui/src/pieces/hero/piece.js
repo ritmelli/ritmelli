@@ -193,6 +193,9 @@ export function mount(root, tools) {
     const surface = tail ? slot : live;
     const from = tail && stage.parentElement === live && !live.hidden ? screen.getBoundingClientRect() : null;
     const bottom = from ? root.getBoundingClientRect().bottom : 0;
+    // The desk reclaims the space it took from the two covers as soon as the single cover returns.
+    if (from && move) live.style.setProperty("--live-short", root.style.getPropertyValue("--live-short"));
+    if (view && live.hidden) live.style.removeProperty("--live-short");
     if (stage.parentElement !== surface) {
       for (const animation of stage.getAnimations()) animation.cancel();
       surface.append(stage);
