@@ -2,7 +2,7 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, crossedNow, outgoingTrack, paceText } from "../deck/air.js";
+import { clock, liveTransition, paceText, transitionText } from "../deck/air.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
 import { transport } from "../deck/transport.js";
@@ -36,13 +36,13 @@ document.head.append(sheet);
  * When the part with the focus leaves or turns off, as Continue after its tap, the bar when Esc stops the track, or
  * play or pause when that play fails with nothing in the history, the focus goes to Continue when it shows, else to
  * play or pause, else to next, else to the title of the player.
- * While two tracks cross, from the handover until the track going out falls silent, the player says SYNC or FADE,
- * Crossing now, and the tempo of the beat with the speed the track coming in starts at when the plan knows it. Over the
+ * Around the handover the player says SYNC or FADE, the phase of the transition and the tempo of the beat
+ * with the speed the track coming in starts at when the plan knows it. Over the
  * room of the cover, the song and the artist, which keep it unseen, it shows both covers side by side, the one going out
  * smaller and dimmed, each over its song cut before " (" and its artist, so the transport stays where it is when they
  * start and stop crossing. Only where that room is short, as on a phone turned sideways, names that need more lines
  * than it keeps grow it and move the transport down by what they lack. The one going out is the track that
- * `outgoingTrack` of deck/air.js follows, as on the ambient. While they cross, each meter asks whether they still do.
+ * `liveTransition` of deck/air.js follows, as on the ambient.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -68,7 +68,8 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, tools);
   const [over, keys] = [".crossing", ".buttons"].map(part);
   const buttons = transport(root, tools);
-  const going = outgoingTrack(mirror);
+  const liveNow = liveTransition(mirror);
+  let label = "";
 
   /** @param {PlaybackTrack | null | undefined} track */
   const named = (track) => (track ? splitTrack(track, mirror.state.library) : null);
@@ -123,17 +124,17 @@ export function mount(root, tools) {
   }
 
   function draw() {
-    const { playback, library, transition } = mirror.state;
+    const { playback, library } = mirror.state;
     const track = playback?.track;
-    const out = going();
-    const done = crossedNow(mirror) !== null ? transition?.done : null;
-    root.toggleAttribute("data-crossing", Boolean(done));
-    if (done) {
-      const paceWords = paceText(done, t, "player.bpm");
-      const pace = paceWords && ` · ${paceWords}`;
-      status.replaceChildren(...bolded(t(done.beat ? "player.crossing_sync" : "player.crossing_fade")), pace);
-      show("a", out);
-      show("b", track);
+    const view = liveNow();
+    root.toggleAttribute("data-crossing", Boolean(view));
+    label = view ? transitionText(view.phase, t) : "";
+    if (view) {
+      const pace = paceText(view.plan, t, "player.bpm");
+      const kind = view.plan.beat ? "player.crossing_sync" : "player.crossing_fade";
+      status.replaceChildren(...bolded(t(kind, { phase: label })), pace && ` · ${pace}`);
+      show("a", view.out);
+      show("b", view.into);
     }
     const name = named(track);
     const problem = playback?.error ? said(playback.error) : "";
@@ -172,7 +173,8 @@ export function mount(root, tools) {
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   mirror.hear(() => {
-    if (root.hasAttribute("data-crossing") && crossedNow(mirror) === null) draw();
+    const view = liveNow();
+    if ((view ? transitionText(view.phase, t) : "") !== label) draw();
     else tick();
   });
   const watch = new ResizeObserver(fit);

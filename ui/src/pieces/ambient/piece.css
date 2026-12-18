@@ -3,8 +3,7 @@
    piece.js and dimmed by --cover-brightness, more when it is light. The pc takes a lighter graphite and its own
    vignette. While the tracks cross, the over layer lights the cover coming in over the one going out, and on the wide
    pc both take one brightness; under 1000 px each keeps its own. On the phone both take one brightness too, and the
-   cover coming in, tinted violet and faded out to the left, follows the crossfader at once, as in the approved
-   prototype. */
+   cover coming in, tinted violet and faded out to the left, follows the preview, overlap and tail. */
 #ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(circle at 26% 18%, #1a2232 0%, #0d111a 55%, #080b12 100%);

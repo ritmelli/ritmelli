@@ -23,9 +23,9 @@ en = "Loading…"
 pt = "Carregando…"
 
 ["player.crossing_sync"]
-en = "<b>SYNC</b> · Crossing now"
-pt = "<b>SYNC</b> · Cruzando agora"
+en = "<b>SYNC</b> · {phase}"
+pt = "<b>SYNC</b> · {phase}"
 
 ["player.crossing_fade"]
-en = "<b>FADE</b> · Crossing now"
-pt = "<b>FADE</b> · Cruzando agora"
+en = "<b>FADE</b> · {phase}"
+pt = "<b>FADE</b> · {phase}"
