@@ -7,19 +7,15 @@
  * it counts as dark on the pc, where the vignette keeps the text readable, and as light on the phone, where a dark
  * cover stays near full light. On the phone even a midtone cover can wash out the text, so the brightness falls
  * quickly at first and eases into the light ceiling.
- * A new cover takes the place of the one before, which fades out over it. While the tracks cross, in the overlap of a
- * transition, the cover coming in lights up over the one going out along the crossfader, at LEAST_CROSSED at least on
- * the pc and from nothing on the phone; a plan kept after the overlap, as on a lap of Repeat, crosses nothing. The one
- * going out is the cover of the track on air in the last state before a new plan of the transition, kept at each
- * state, as two states can come in one frame; with none seen, as when the page opens during the overlap, it is the
- * cover of the last track of the history.
+ * A new cover takes the place of the one before, which fades out over it. Around the handover,
+ * the cover coming in lights up over the one going out with the progress of the live view.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
  * section says the state in data-state, cover or graphite, and data-crossing. The ambient
  * draws at most once a frame, and never while the page is hidden.
  */
 
 import { mirror } from "../../mirror.js";
-import { crossedNow, outgoingTrack } from "../deck/air.js";
+import { liveTransition } from "../deck/air.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -28,8 +24,6 @@ import { luminance, sampled } from "./tone.js";
 /** The phone dims the cover between these mean lumas. The pc takes the light ceiling only from LIGHT_FROM. */
 const DARK_UNTIL = 0.25;
 const LIGHT_FROM = 0.6;
-/** The least opacity of the cover coming in while the tracks cross, on the pc; on the phone it starts from nothing. */
-const LEAST_CROSSED = 0.25;
 const FLUID = `<svg width="0" height="0"><filter id="ambient-fluid" x="-15%" y="-15%" width="130%" height="130%"
 color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.0042 0.0052" numOctaves="2"
 seed="11" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="155" xChannelSelector="R"
@@ -53,11 +47,9 @@ const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => (
 }));
 /** @type {Map<string, Tone>} */
 const tones = new Map();
-const going = outgoingTrack(mirror);
+const liveNow = liveTransition(mirror);
 let frame = 0;
 let rev = -1;
-/** @type {string | null} */
-let left = null;
 
 function schedule() {
   if (!frame) frame = requestAnimationFrame(paint);
@@ -99,16 +91,18 @@ function show(layer, src) {
 
 function paint() {
   frame = 0;
-  const thumb = mirror.state.playback?.track?.thumb ?? null;
+  const view = liveNow();
+  const next = view?.into.thumb;
+  const mixing = next && !toned(next).failed ? view : null;
+  const thumb = (mixing?.into ?? mirror.state.playback?.track)?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const share = cover !== null ? crossedNow(mirror) : null;
   const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
   root.dataset.state = cover === null ? "graphite" : "cover";
-  root.toggleAttribute("data-crossing", share !== null);
-  if (share !== null) {
-    show(under, left);
+  root.toggleAttribute("data-crossing", Boolean(mixing));
+  if (mixing) {
+    show(under, mixing.out?.thumb ?? null);
     show(over, cover);
-    over.element.style.opacity = String(mirror.role === "phone" ? share : Math.max(LEAST_CROSSED, share));
+    over.element.style.opacity = String(mixing.progress);
     return;
   }
   if (lit && cover !== null && under.src !== cover) {
@@ -129,12 +123,11 @@ function changed() {
     for (const layer of [under, over]) if (layer.src === thumb) show(layer, null);
   }
   rev = mirror.rev;
-  left = going()?.thumb ?? null;
   schedule();
 }
 
 mirror.subscribe(changed);
 mirror.hear(() => {
-  if (root.hasAttribute("data-crossing")) schedule();
+  if (root.hasAttribute("data-crossing") || liveNow()) schedule();
 });
 changed();

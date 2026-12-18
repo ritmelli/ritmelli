@@ -18,6 +18,10 @@ const HALVINGS = 40;
 const SHORTEST_S = 1e-3;
 /** The frames of the sound in a second. */
 const RATE = 48000;
+/** Keep the two covers and the beat grids in view on both sides of even a cut. */
+const BEFORE_S = 8;
+const AFTER_S = 10;
+/** @typedef {number | "crossing" | "complete"} Phase */
 
 /**
  * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
@@ -178,24 +182,56 @@ export function crossedNow(mirror) {
 }
 
 /**
- * Follows the track that went out in the transition the deck took, for a piece that calls what it returns at each
- * state: the track on the deck in the last state before the plan of that transition came, kept at each state, as two
- * states can come in one frame. With none seen, as when the page opens during the overlap, it is the last track of the
- * history, where a record deleted from the shelf while it played never goes.
+ * The live view follows the deck clock, so a pause also holds the countdown and the last beats. Keep the outgoing
+ * track at each state, even when two states arrive in one frame. A page opened after the handover uses the history.
+ * Only the covers use progress. The crossfader and transport still read the actual overlap from crossedNow.
  * @param {Tools["mirror"]} mirror
- * @returns {() => PlaybackTrack | null}
  */
-export function outgoingTrack(mirror) {
+export function liveTransition(mirror) {
   let plan = "null";
   /** @type {PlaybackTrack | null} */
   let seen = null;
   /** @type {PlaybackTrack | null} */
   let left = null;
+  function remember() {
+    const now = JSON.stringify(mirror.state.transition?.done ?? null);
+    if (now !== plan) left = seen;
+    [plan, seen] = [now, mirror.state.playback?.track ?? null];
+  }
+  mirror.subscribe(remember);
+  remember();
   return () => {
     const { playback, queue, transition } = mirror.state;
-    const now = JSON.stringify(transition?.done ?? null);
-    if (now !== plan) left = seen;
-    [plan, seen] = [now, playback?.track ?? null];
-    return left ?? queue?.history?.at(-1) ?? null;
+    const track = playback?.track;
+    if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
+    const { coming, done, stage, qid } = transition ?? {};
+    const next = queue?.items[0];
+    const seconds = position(mirror);
+    if (stage === "armed" && coming && coming.at > 0 && next && next.qid === qid && !playback.repeat) {
+      const remaining = Math.max(0, (coming.at - seconds) / coming.speed_out);
+      if (remaining <= BEFORE_S) {
+        const progress = 0.2 * (1 - remaining / BEFORE_S);
+        return { plan: coming, out: track, into: next, phase: Math.ceil(remaining), progress };
+      }
+    }
+    if (!done || done.at <= 0 || (stage !== "overlap" && playback.repeat)) return null;
+    const elapsed = since(done, seconds);
+    const after = elapsed - Math.max(0, untilCross(done) + done.fade_out);
+    if (elapsed < 0 || after >= AFTER_S) return null;
+    const share = stage === "overlap" ? crossed(done, elapsed) : null;
+    const progress = share === null ? 0.8 + 0.2 * Math.max(0, after / AFTER_S) : 0.2 + 0.6 * share;
+    const out = left ?? queue?.history?.at(-1) ?? null;
+    /** @type {Phase} */
+    const phase = share === null ? "complete" : "crossing";
+    return { plan: done, out, into: track, phase, progress };
   };
+}
+
+/**
+ * @param {Phase} phase
+ * @param {Tools["t"]} t
+ */
+export function transitionText(phase, t) {
+  if (typeof phase === "number") return t("deck.in_seconds", { seconds: phase });
+  return t(phase === "crossing" ? "deck.crossing_now" : "deck.complete");
 }
