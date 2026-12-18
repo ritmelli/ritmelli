@@ -74,3 +74,36 @@ def test_stage_plan_with_its_four_arguments_runs_its_first_agent() -> None:
     node = ["node", "-e", RUN, str(WORKFLOWS / "stage-plan.js"), args]
     result = subprocess.run(node, capture_output=True, encoding="utf-8")
     assert result.stdout.splitlines()[0] == "map:f"
+
+
+@pytest.mark.timeout(5)
+def test_only_a_passed_gate_requests_a_codex_review() -> None:
+    script = """
+const body = require('fs').readFileSync(process.argv[1], 'utf8')
+const run = new (async () => {}).constructor('args', 'agent', 'phase', 'log',
+    body.replace('export const meta', 'const meta'))
+const args = { pr: 7, spec: 'plan', model: 'old', effort: 'low' }
+const gate = { head: 'abc1234', body: 'text', reasons: [], changes_a_check: [], combined: [] }
+async function review(ok) {
+  const agent = async (_, options) => {
+    if (options.phase !== 'Gate') throw Error(options.phase)
+    return { ...gate, ok }
+  }
+  return (await run(args, agent, () => {}, () => {})).review
+}
+Promise.all([review(false), review(true)]).then(out => console.log(JSON.stringify(out)))
+"""
+    node = ["node", "-e", script, str(WORKFLOWS / "final-review.js")]
+    result = subprocess.run(node, capture_output=True, encoding="utf-8", check=True)
+    stopped, review = json.loads(result.stdout)
+    assert stopped is None
+    assert review["role"] == "review"
+    assert review["target"] == {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {"reasoningEffort": "xhigh"},
+    }
+    reviewer = WORKFLOWS.parent / "agents" / "final-reviewer.md"
+    assert reviewer.is_file()
+    assert reviewer.relative_to(WORKFLOWS.parents[1]).as_posix() in review["task"]
+    assert "head abc1234" in review["task"] and "enqueue: false" in review["task"]
