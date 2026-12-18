@@ -23,9 +23,7 @@
    the column instead. */
 #shelf-unread[data-over-hero] { padding-block: 9px; }
 #shelf-unread[data-over-hero] .files { align-self: stretch; align-content: center; overflow: hidden; }
-/* The title row of the shelf: its heading, and at its right the shelf order, as the approved prototype of the glass desk
-   draws them: All, Most played and Recent, the one in use on a light pill. Where the row is too narrow for both, the
-   order goes under the heading. */
+/* The order sits to the right of the heading, or below it on a narrow row. A light pill marks the selection. */
 #shelf > .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 #shelf > .head > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
 #shelf > .head .count { margin-left: 4px; font-weight: 300; color: rgb(235 242 255 / 80%); }
@@ -164,7 +162,7 @@
 #shelf:not(.desk *) > .head .count { font-size: 14px; font-weight: 400; letter-spacing: 0; color: #E2F3FFBF; }
 #shelf:not(.desk *) > .head .count::before { content: none; }
 #shelf:not(.desk *) .order {
-  display: grid; grid-template-columns: 1fr 1.35fr 1.1fr; gap: 0; padding: 3px; border-radius: 999px;
+  display: grid; grid-template-columns: 1.35fr 1.1fr 1fr; gap: 0; padding: 3px; border-radius: 999px;
   background: #000C222E;
 }
 #shelf:not(.desk *) .order button { height: 31px; padding: 0; border: 0; font-size: 13.5px; color: var(--text); }
