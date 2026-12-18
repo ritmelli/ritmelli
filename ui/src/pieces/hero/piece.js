@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, crossedNow, outgoingTrack, paceOf, paceText } from "../deck/air.js";
+import { clock, liveTransition, paceOf, paceText, transitionText } from "../deck/air.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
@@ -14,7 +14,7 @@ import { splitTitle, splitTrack } from "../title.js";
 import { mount as visor } from "../visor/piece.js";
 import { STEP_S, loudestOf, onWave, waveOf } from "../visor/waves.js";
 
-/** @import { PlaybackTrack } from "../../contract.js" */
+/** @import { EffectsPlan, PlaybackTrack } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Wave } from "../visor/waves.js" */
 
@@ -61,9 +61,9 @@ function levelsOf(wave, span, count) {
 /**
  * The hero of the desk: the track on the deck, with its cover, its song on two lines whose first one runs as a marquee
  * when it does not fit, its artist, its tempo, the bars of its waveform with the part played lit, its time with the bar
- * that seeks it, and its save; with no track, Nothing playing and the record to continue. While the tracks cross, in
- * the overlap of a transition until the track going out is silent, the live transition takes its place, with data-live
- * on the hero: the cover going out, dimmer as the crossfader moves on, the cover coming in, growing, the badge of the
+ * that seeks it, and its save; with no track, Nothing playing and the record to continue. Around the handover the live
+ * transition takes its place, with data-live on the hero: the cover going out, dimmer as the
+ * transition moves on, the cover coming in, growing, the badge of the
  * transition with its tempo, and the visor, which the hero mounts. The error of the deck shows under the title of the
  * track, under the heading of the live transition while the tracks cross, or under Nothing playing. A new text of the
  * error takes off data-short, the mark the layout set for the text before, so the error shows whole and the layout,
@@ -88,7 +88,7 @@ export function mount(root, tools) {
 <div class="hero-live"><div class="live-covers">
 <div class="outgoing"><span class="live-cover"></span><strong></strong><span class="live-artist"></span></div>
 <div class="incoming"><span class="live-cover"></span><strong></strong><span class="live-artist"></span></div></div>
-<div class="live-heading"><h2>${t("hero.live")}</h2><span class="live-badge"><span class="kind"></span><span class="now"> · ${t("hero.crossing_now")}</span><span class="pace"></span></span></div>
+<div class="live-heading"><h2>${t("hero.live")}</h2><span class="live-badge"><span class="kind"></span><span class="now"></span><span class="pace"></span></span></div>
 <div class="live-visor"><section id="visor"></section></div></div>
 <div class="hero-idle"><div class="idle-text"><h2 class="idle-title">${t("hero.nothing_playing")}</h2>
 <p class="idle-sub">${t("hero.choose")}</p></div>
@@ -111,7 +111,10 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const write = marquee(heading, line);
   const save = saveButton("", "");
-  const leaving = outgoingTrack(mirror);
+  const liveNow = liveTransition(mirror);
+  const now = part("live-badge .now");
+  /** @type {EffectsPlan | null} */
+  let displayed = null;
   part("hero-tags").append(save);
   let written = "";
   /** @type {Wave | null} */
@@ -157,19 +160,31 @@ export function mount(root, tools) {
   }
 
   /**
-   * The live transition while the tracks cross, with the error of the deck under its heading, else under the title, and
+   * The live transition around the handover, with the error of the deck under its heading, else under the title, and
    * the time and the tempo of the track; the focus that leaves with a part goes to the bar, to Continue, to the hero,
    * or to the pill of the search.
    * @param {Element | null} held
    */
   function tick(held = document.activeElement) {
     const track = mirror.state.playback?.track;
-    const crossing = track ? crossedNow(mirror) : null;
-    live.hidden = crossing === null;
-    playing.hidden = !track || crossing !== null;
-    root.toggleAttribute("data-live", crossing !== null);
-    if (crossing !== null) live.style.setProperty("--crossed", String(crossing));
-    const after = track ? (crossing === null ? words : top) : null;
+    const view = liveNow();
+    if (view) {
+      if (displayed !== view.plan) {
+        face(outgoing, view.out);
+        face(incoming, view.into);
+        kind.textContent = t(view.plan.beat ? "hero.sync" : "hero.fade");
+        const tempo = paceText(view.plan, t, "hero.bpm");
+        pace.textContent = tempo && ` · ${tempo}`;
+      }
+      const label = ` · ${transitionText(view.phase, t)}`;
+      if (now.textContent !== label) now.textContent = label;
+      live.style.setProperty("--crossed", String(view.progress));
+    }
+    displayed = view?.plan ?? null;
+    live.hidden = !view;
+    playing.hidden = !track || Boolean(view);
+    root.toggleAttribute("data-live", Boolean(view));
+    const after = track ? (view ? top : words) : null;
     if (after && error.previousElementSibling !== after) after.after(error);
     else if (!after && error.parentElement !== idleText) idleText.append(error);
     const { bpm, speed } = paceOf(mirror);
@@ -186,11 +201,10 @@ export function mount(root, tools) {
   }
 
   function draw() {
-    const { playback, library, transition } = mirror.state;
+    const { playback, library } = mirror.state;
     const track = playback?.track;
     const problem = playback?.error ? said(playback.error) : "";
     const held = document.activeElement;
-    const out = leaving();
     root.hidden = !track && !problem && !library?.shelf.length;
     idle.hidden = Boolean(track);
     if (track) {
@@ -208,15 +222,7 @@ export function mount(root, tools) {
       bar.max = String(seconds);
       bar.disabled = !seconds;
       length.textContent = clock(seconds);
-      face(outgoing, out);
-      face(incoming, track);
     }
-    const plan = transition?.done;
-    const paceWords = plan ? paceText(plan, t, "hero.bpm") : "";
-    const how = t(plan?.beat ? "hero.sync" : "hero.fade");
-    const paced = paceWords && ` · ${paceWords}`;
-    if (kind.textContent !== how) kind.textContent = how;
-    if (pace.textContent !== paced) pace.textContent = paced;
     paintTrackSave(save, mirror.state, t);
     const kept = resumable(mirror.state);
     onward.hidden = !kept;

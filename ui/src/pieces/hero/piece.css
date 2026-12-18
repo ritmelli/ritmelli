@@ -108,7 +108,7 @@
 #hero .bar::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
 #hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
 
-/* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the crossfader
+/* The live transition, as the approved prototype draws it: the cover going out on the left, dimmer as the transition
    in --crossed moves on, and the cover coming in on the right, growing with it, each over its song and its artist on
    one line, in its half of the hero; then Live DJ transition with its badge, and the visor in its stage. It starts at
    the top of the hero, where the prototype lifts it: the column cuts what goes above the room it keeps over the hero.
@@ -229,5 +229,4 @@
   #hero .live-badge { padding: 3px 12px 5px; font-size: 14px; line-height: 18px; font-variant-numeric: tabular-nums; }
   #hero .live-visor { height: 94px; }
 }
-/* The compact window of the desk, below 1000 px wide, leaves Crossing now out of the badge, as the prototype's does. */
-@media (max-width: 999.98px) { #hero .live-badge .now { display: none; } }
+@media (max-width: 679.98px) { #hero .live-badge .pace { display: none; } }
