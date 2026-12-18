@@ -81,7 +81,7 @@
    its way. The song, its error and its artist keep a block of their own, .hero-text, where their margins fold
    together as before. */
 #hero .hero-wave { position: relative; }
-#hero .hero-wave .live-visor { position: absolute; inset: 0; height: auto; padding: 0 0 6px; }
+#hero .hero-wave .live-visor { position: absolute; inset: 0 0 6px; height: auto; padding: 0; }
 #hero .hero-wave:has(.live-visor) .waves { opacity: 0; }
 #hero .waves {
   --tall: 40px; --below: 10px;

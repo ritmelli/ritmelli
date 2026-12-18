@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceOf, paceText, transitionText } from "../deck/air.js";
+import { clock, liveTransition, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -114,6 +114,7 @@ export function mount(root, tools) {
   const save = saveButton("", "");
   const liveNow = liveTransition(mirror);
   const stage = part("live-visor"), slot = part("hero-wave");
+  const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
   const slide = carousel(root, live,
     [".hero-cover", ".hero-title", ".hero-artist"],
     [".outgoing .live-cover", ".outgoing strong", ".outgoing .live-artist"],
@@ -175,7 +176,7 @@ export function mount(root, tools) {
     const track = mirror.state.playback?.track;
     const transition = liveNow();
     const tail = transition?.phase === "complete";
-    const view = tail || transition?.phase === "early" ? null : transition;
+    const view = pairOf(transition);
     const move = slide(track?.ref ?? "", view?.out?.ref ?? "", view?.into.ref ?? "");
     if (view) {
       if (displayed !== view.plan) {
@@ -190,8 +191,8 @@ export function mount(root, tools) {
       live.style.setProperty("--crossed", String(view.progress));
     }
     const surface = tail ? slot : live;
-    const from = tail && stage.parentElement === live && !live.hidden ? stage.getBoundingClientRect() : null;
-    const height = from ? root.offsetHeight : 0;
+    const from = tail && stage.parentElement === live && !live.hidden ? screen.getBoundingClientRect() : null;
+    const bottom = from ? root.getBoundingClientRect().bottom : 0;
     if (stage.parentElement !== surface) {
       for (const animation of stage.getAnimations()) animation.cancel();
       surface.append(stage);
@@ -209,8 +210,12 @@ export function mount(root, tools) {
     chip.hidden = !text;
     seeking.tick();
     drawWaves();
-    move?.();
-    if (from?.width) settleWave(root, height, stage, from);
+    // The desk moves the YouTube notice when the covers change. Measure after its observer, before paint.
+    if (move || from?.width) queueMicrotask(() => {
+      if (displayed !== (view?.plan ?? null) || stage.parentElement !== surface) return;
+      move?.();
+      if (from?.width) settleWave(root, bottom, stage, from);
+    });
     if (held instanceof HTMLElement && root.contains(held) && !held.checkVisibility()) {
       const search = /** @type {HTMLElement | null} */ (document.querySelector("#search .pill"));
       const near = [track ? bar : onward, root, search].find((each) => each?.checkVisibility() && !each.matches(":disabled"));
@@ -267,7 +272,7 @@ export function mount(root, tools) {
       if (!reply.ok) notice(reply.error);
     }),
   );
-  visor(/** @type {HTMLElement} */ (root.querySelector("#visor")), tools);
+  visor(screen, tools);
   bar.addEventListener("input", drawWaves);
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {

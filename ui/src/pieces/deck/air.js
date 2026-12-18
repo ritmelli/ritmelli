@@ -308,6 +308,11 @@ export function liveTransition(mirror) {
   };
 }
 
+/** @param {ReturnType<ReturnType<typeof liveTransition>>} view */
+export function pairOf(view) {
+  return view?.phase === "early" || view?.phase === "complete" ? null : view;
+}
+
 /**
  * @param {Phase} phase
  * @param {Tools["t"]} t

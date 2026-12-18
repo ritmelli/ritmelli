@@ -5,11 +5,11 @@ const slide = { duration: 1450, easing: "cubic-bezier(.32,.08,.21,1)" };
  * Resize the moving window onto the samples with the covers. Scaling the final canvas would cut off
  * the left part of the old waveform at the first frame of the slide.
  * @param {HTMLElement} player
- * @param {number} height
+ * @param {number} bottom
  * @param {HTMLElement} stage
  * @param {DOMRect} from
  */
-export function settleWave(player, height, stage, from) {
+export function settleWave(player, bottom, stage, from) {
   if (motion.matches || document.hidden) return;
   const to = stage.getBoundingClientRect();
   if (!to.width) return;
@@ -18,7 +18,7 @@ export function settleWave(player, height, stage, from) {
     { translate: "0 0", width: `${to.width}px`, height: `${to.height}px` },
   ], slide);
   // On compact screens the shelf tabs would snap up through the returning wave.
-  const gap = height - player.offsetHeight;
+  const gap = bottom - player.getBoundingClientRect().bottom;
   if (gap > 0) {
     const room = player.animate([{ marginBottom: `${gap}px` }, { marginBottom: "0px" }], slide);
     moving.oncancel = () => room.cancel();
@@ -59,6 +59,7 @@ export function carousel(root, pair, single, left, right) {
     for (const animation of running.splice(0)) animation.cancel();
     root.removeAttribute("data-departing");
     if (!before?.[0].width) return;
+    const origin = pair.getBoundingClientRect();
     return () => {
       const targets = parts(entering ? (onRight ? right : left) : single);
       const after = targets.map((part) => part.getBoundingClientRect());
@@ -78,8 +79,10 @@ export function carousel(root, pair, single, left, right) {
         for (const part of parts(onRight ? left : right)) running.push(part.animate([start, { transform: "none", opacity: 1 }], slide));
       } else {
         root.setAttribute("data-departing", "");
+        const box = pair.getBoundingClientRect();
+        const start = { transform: `translate(${origin.left - box.left}px, ${origin.top - box.top}px)`, opacity: 1 };
         const end = { transform: "translateX(max(-225px, -50%))", opacity: 0 };
-        const exit = pair.animate([{ transform: "none", opacity: 1 }, end], { ...slide, duration: 1050 });
+        const exit = pair.animate([start, end], { ...slide, duration: 1050 });
         exit.onfinish = () => root.removeAttribute("data-departing");
         running.push(exit);
       }

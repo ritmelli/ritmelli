@@ -9,7 +9,7 @@
     rgb(255 255 255 / 4%) 45%, rgb(10 8 18 / 15%));
   --refraction-floating-fill: var(--glass-floating-fill);
   --refraction-floating-shadow: 0 9px 25px -10px rgb(0 0 0 / 47%);
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+  position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
 }
 #youtube_down[data-wrapped] { border-radius: var(--radius-dialog); }
 #youtube_down > svg { width: 25px; height: 25px; margin-inline: 3px 1px; color: var(--warn); }

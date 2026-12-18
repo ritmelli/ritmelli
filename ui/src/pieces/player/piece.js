@@ -2,7 +2,7 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceText, transitionText } from "../deck/air.js";
+import { clock, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel } from "../deck/carousel.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
@@ -131,7 +131,7 @@ export function mount(root, tools) {
   function draw() {
     const { playback, library } = mirror.state;
     const track = playback?.track;
-    const view = crossing();
+    const view = pairOf(liveNow());
     const move = slide(track?.ref ?? "", view?.out?.ref ?? "", view?.into.ref ?? "");
     root.toggleAttribute("data-crossing", Boolean(view));
     label = view ? transitionText(view.phase, t) : "";
@@ -172,11 +172,6 @@ export function mount(root, tools) {
     move?.();
   }
 
-  function crossing() {
-    const view = liveNow();
-    return view?.phase === "complete" || view?.phase === "early" ? null : view;
-  }
-
   bar.setAttribute("aria-label", t("deck.position"));
   bar.addEventListener("input", showLeft);
   title.tabIndex = -1;
@@ -185,7 +180,7 @@ export function mount(root, tools) {
   pageKeys(tools, buttons.toggle);
   mirror.subscribe(draw);
   mirror.hear(() => {
-    const view = crossing();
+    const view = pairOf(liveNow());
     if ((view ? transitionText(view.phase, t) : "") !== label) draw();
     else tick();
   });
