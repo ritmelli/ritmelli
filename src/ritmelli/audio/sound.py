@@ -1,3 +1,4 @@
+import contextlib
 import json
 import math
 import sys
@@ -29,6 +30,7 @@ from ritmelli.audio.feeder import (
     OpenDecoder,
     QuickSoundBank,
 )
+from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.live_input import OpenLive
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
@@ -171,7 +173,7 @@ class Sound:
     ) -> None:
         decks = self._decks = (Deck(int(STREAM_AHEAD)), Deck(int(STREAM_AHEAD)))
         self._claims, self._open_decoder = Claims(), open_decoder
-        self._on_deck: list[tuple[str, ...]] = [(), ()]
+        self._on_deck: list[Feed | None] = [None, None]
         self._holding = Lock()
         measures = self._measures = dict[str, tuple[float, bool]]()
         waves = self._waves = Waveforms()
@@ -255,15 +257,15 @@ class Sound:
         self._mixer.inbox.append(command)
 
     def feed(self, deck: int, feed: Feed) -> None:
-        self._deck_holds(deck, (feed.stream,))
+        self._deck_holds(deck, feed)
         self._feeders[deck].ask(feed)
 
     def halt(self, deck: int) -> None:
-        self._deck_holds(deck, ())
+        self._deck_holds(deck, None)
         self._feeders[deck].halt()
 
     def swap(self, deck: int, feed: Feed, before: float) -> None:
-        self._deck_holds(deck, (feed.stream,))
+        self._deck_holds(deck, feed)
         self._feeders[deck].swap(feed, before)
 
     def set_repeat(self, deck: int, on: bool) -> None:
@@ -321,13 +323,26 @@ class Sound:
     def _claimed(self, stream: str, seconds: float) -> Decoder:
         return self._claims.track(stream, self._open_decoder(stream, seconds))
 
-    def _deck_holds(self, deck: int, streams: tuple[str, ...]) -> None:
+    def _deck_holds(self, deck: int, feed: Feed | None) -> None:
         with self._holding:
-            for stream in streams:
-                self._claims.hold(stream)
-            for stream in self._on_deck[deck]:
-                self._claims.drop(stream)
-            self._on_deck[deck] = streams
+            if feed is not None:
+                self._claims.hold(feed.stream)
+            previous = self._on_deck[deck]
+            if previous is not None:
+                self._claims.drop(previous.stream)
+            self._on_deck[deck] = feed
+
+    def _downloaded(self, key: str) -> str | None:
+        with self._holding:
+            for feed in self._on_deck:
+                if feed is None or not feed.keep_waveform or feed.tag != key:
+                    continue
+                stream = feed.stream
+                if not streaming(stream) or (
+                    isinstance(stream, Growing) and stream.finished
+                ):
+                    return stream
+        return None
 
     def _running(self) -> bool:
         return not self._stopped.is_set()
@@ -353,6 +368,11 @@ class Sound:
     def _found(self, stream: str, kept: bool) -> NDArray[np.uint8]:
         if not kept:
             return self._decoded(stream)
+        if not self._waves.whole(stream) and (file := self._downloaded(stream)):
+            with contextlib.suppress(OSError, RuntimeError):
+                drawn = self._decoded(file)
+                if len(drawn):
+                    self._waves.finish(stream, drawn)
         wave = self._waves.get(stream)
         if wave is not None:
             return wave
@@ -408,7 +428,7 @@ class Sound:
                 prepare = self._preparing
             out = self._mixer.on_air
             into = 1 - out
-            self._deck_holds(into, (prepare[0].stream,))
+            self._deck_holds(into, prepare[0])
             self._feeders[into].prepare(prepare[0], int(NEXT_AHEAD))
             self._feeders[out].keep(self._decks[out].generation)
             self._mixer.planning = True

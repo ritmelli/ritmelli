@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/audio/sound.py", "rule": "no-comments", "time": "2026-12-18T12:49:16+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "bde7434c0c2384fec3c8c93574af4cc10b99555a362f59b4b7b3c0a6000fbd71"
+}
