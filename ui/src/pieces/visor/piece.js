@@ -1,18 +1,20 @@
 import { notice } from "../../notice.js";
-import { deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
+import { CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Covered } from "../cover.js" */
 /** @import { Bands, Color } from "./colors.js" */
+/** @import { Summary } from "./overview.js" */
 /** @import { Wave } from "./waves.js" */
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null,
- *   secondOf: (u: number) => number}} View
+ *   secondOf: (u: number) => number, history?: {plan: EffectsPlan, wave: Wave} | null}} View
  */
 /** @typedef {"both" | "top" | "bottom" | null} Halves */
 
@@ -22,10 +24,7 @@ const BAR_PX = 1.7;
 const PHONE_COLUMN_PX = 1.5;
 const PHONE_BAR_PX = 1.3;
 const ROOM_PX = 6;
-const PIN_W_PX = 3;
-const PIN_H_PX = 3.5;
 const NEEDLE_PX = 2;
-const CAP_W_PX = 8;
 const CAP_H_PX = 2.5;
 const GLOW_PX = 10;
 const TURN_S = 1.2;
@@ -128,11 +127,13 @@ function gains(plan, u) {
  * the transition it shows in its title. On the phone, as in the approved prototype, it draws narrower columns, of
  * PHONE_COLUMN_PX, so a narrow screen still shows the beats around the needle; it asks for waveforms only while a
  * transition is armed or in view, and moves the track on air only when a drag passed DRAG_PX, never on a
- * tap that stays put.
+ * tap that stays put. Return the same view of the transition to the hero so it keeps the visor in
+ * place for as long as the outgoing waveform is still on the screen.
  * @param {HTMLElement} root
  * @param {Tools} tools
+ * @param {Summary} [summary] The desk's bars and progress control.
  */
-export function mount(root, tools) {
+export function mount(root, tools, summary) {
   const { send, mirror, t } = tools;
   const phone = mirror.role === "phone";
   const [columnPx, barPx] = phone ? [PHONE_COLUMN_PX, PHONE_BAR_PX] : [COLUMN_PX, BAR_PX];
@@ -145,7 +146,12 @@ export function mount(root, tools) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const liveNow = liveTransition(mirror);
+  const transition = liveTransition(mirror);
+  // The bars keep their width even after the live canvas leaves. A paused resize can change the end of the tail.
+  const zoomAt = () => Math.max(AFTER_S, Math.ceil((summary?.width ?? 0) / (2 * columnPx)) * STEP_S);
+  const liveNow = () => transition(zoomAt() + (summary && !reducedMotion.matches ? ZOOM_S : 0));
+  /** @type {ReturnType<typeof overview> | null} */
+  let scale = null;
   let mark = "";
   let base = 0;
   let since = 0;
@@ -159,7 +165,7 @@ export function mount(root, tools) {
   let read = mirror.meter;
   let heardAt = 0;
   let lastAired = -1;
-  /** @type {{id: number, x: number, from: number, to: number | null} | null} */
+  /** @type {{id: number, x: number, from: number, to: number | null, step: number, clicked: number | undefined} | null} */
   let drag = null;
   let page = 0;
   let shift = 0;
@@ -168,6 +174,8 @@ export function mount(root, tools) {
   let colored = "";
   /** @type {Bands} */
   let bands;
+  /** @type {Bands | null} */
+  let prior = null;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
   /** @param {number} seconds */
@@ -194,7 +202,8 @@ export function mount(root, tools) {
   function scene(seconds) {
     const live = liveNow();
     const deck = live?.into ?? mirror.state.playback?.track ?? null;
-    recolor(deck, live?.out ?? null);
+    const last = phone ? null : live?.history;
+    recolor(deck, live?.out ?? null, last?.out ?? null);
     const into = waveOf(deck?.ref ?? "");
     if (!live) return { plan: null, now: seconds, out: into, into, secondOf: (u) => u };
     const { plan } = live;
@@ -203,7 +212,9 @@ export function mount(root, tools) {
     const now = before ? outputAt(plan, seconds) : behind(plan, seconds - plan.start);
     const secondOf = (/** @type {number} */ u) =>
       before ? outgoing(plan, u) : plan.start + reach(plan, Math.max(0, u));
-    return { plan, now, out, into, secondOf };
+    const old = last && waveOf(last.out.ref);
+    const history = last && old ? { plan: last.plan, wave: old } : null;
+    return { plan, now, out, into, secondOf, history };
   }
 
   let view = scene(0);
@@ -230,7 +241,9 @@ export function mount(root, tools) {
    * @param {number} height
    */
   function draw(width, height) {
-    const { plan, now, out, into } = view;
+    const { plan, now, out, into, history } = view;
+    const last = history?.plan;
+    const endOfLast = last ? last.start + reach(last, untilSilent(last)) : 0;
     const columns = Math.floor(width / columnPx);
     const cursor = now / STEP_S, at = Math.floor(cursor);
     const axis = Math.round(height / 2);
@@ -240,13 +253,30 @@ export function mount(root, tools) {
     const ends = plan ? untilSilent(plan) : 0;
     // Keep samples and beats on their integer columns. Slide the surface between samples under a fixed needle.
     shift = reducedMotion.matches ? 0 : (cursor - at) * columnPx;
-    brush.save();
-    brush.translate(-shift, 0);
     const limit = Math.ceil((width + shift) / columnPx);
     const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
     const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
+    const preview = drag?.clicked !== undefined ? drag.to : null;
+    const elapsed = now - ends - zoomAt();
+    const needle = (at - page) * columnPx + barPx / 2;
+    if (plan && summary && !reducedMotion.matches && (elapsed > 0 || preview !== null) && summary.levels.length && summary.span) {
+      scale = overview(brush, summary, into, palette(entering, 1), {
+        width, height, elapsed, seconds: preview ?? view.secondOf(now), dragging: preview !== null, columnPx, barPx, room: ROOM_PX, shift, needle,
+        first: view.secondOf(now - (needle / columnPx) * STEP_S),
+        finish: view.secondOf(ends + zoomAt() + ZOOM_S),
+      }, plan.grid_in);
+      label(null);
+      return;
+    }
+    if (scale && summary) {
+      summary.slot.style.removeProperty("--overview");
+      root.style.removeProperty("--pin");
+      scale = null;
+    }
+    brush.save();
+    brush.translate(-shift, 0);
 
     /**
      * @param {number} u
@@ -257,8 +287,16 @@ export function mount(root, tools) {
         const whole = { shape: into, seconds: u, gain: 1, base: bands.deck };
         return [whole, whole];
       }
+      const second = outgoing(plan, u);
+      // Map the left edge back through the previous mix, including its tempo and split columns.
+      if (u < 0 && last && prior && history && second <= endOfLast) {
+        const at = behind(last, second - last.start);
+        const [fall, rise] = gains(last, at);
+        const old = { shape: history.wave, seconds: outgoing(last, at), gain: fall, base: prior.gone };
+        return [old, at < 0 ? old : { shape: out, seconds: second, gain: rise, base: prior.back }];
+      }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
+      const going = { shape: out, seconds: second, gain: outGain, base: leaving };
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
       return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
     };
@@ -326,7 +364,6 @@ export function mount(root, tools) {
     brush.restore();
     brush.fillStyle = AXIS;
     brush.fillRect(0, axis, width, 1);
-    const needle = (at - page) * columnPx + barPx / 2;
     brush.save();
     Object.assign(brush, { shadowColor: GLOW, shadowBlur: GLOW_PX, fillStyle: NEEDLE });
     brush.fillRect(needle - NEEDLE_PX / 2, 0, NEEDLE_PX, height);
@@ -341,7 +378,7 @@ export function mount(root, tools) {
     const ratio = devicePixelRatio;
     view = scene(seconds);
     const moment = reducedMotion.matches ? Math.floor(view.now / STEP_S) : view.now;
-    const key = `${moment} ${mirror.rev} ${width} ${height} ${ratio}`;
+    const key = `${moment} ${drag?.to} ${mirror.rev} ${width} ${height} ${ratio}`;
     if (key === painted) return;
     painted = key;
     const [across, down] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -374,16 +411,19 @@ export function mount(root, tools) {
   /**
    * @param {Covered | null} deckTrack
    * @param {Covered | null} goneTrack
+   * @param {Covered | null} previous
    */
-  function recolor(deckTrack, goneTrack) {
-    const covers = JSON.stringify([deckTrack, goneTrack].map((track) => [track?.ref, track?.thumb]));
+  function recolor(deckTrack, goneTrack, previous) {
+    const covers = JSON.stringify([deckTrack, goneTrack, previous].map((track) => [track?.ref, track?.thumb]));
     if (covers === colored) return;
     colored = covers;
     palettes.clear();
-    bands = bandsOf({ deck: deckTrack, gone: goneTrack }, () => {
+    const ready = () => {
       [colored, painted] = ["", ""];
       wake();
-    });
+    };
+    bands = bandsOf({ deck: deckTrack, gone: goneTrack }, ready);
+    prior = previous ? bandsOf({ deck: goneTrack, gone: previous }, ready) : null;
   }
 
   /** @param {number} seconds */
@@ -419,9 +459,13 @@ export function mount(root, tools) {
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
     const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
-    const gone = live && live.plan !== coming ? live.out?.ref : "";
+    // Widening the desk can bring the last beats back into view after the old stream has closed.
+    const visible = live ?? (!phone ? transition(Infinity) : null);
+    const previous = visible?.out?.ref;
+    const gone = live && live.plan !== coming ? previous : previous && waveOf(previous) ? previous : "";
+    const earlier = !phone && visible?.history?.out.ref;
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "");
+    else ask(tools, queued ?? "", gone ?? "", earlier && waveOf(earlier) ? earlier : "");
     wake();
   }
 
@@ -443,25 +487,31 @@ export function mount(root, tools) {
   /** @param {PointerEvent} event */
   function drop(event) {
     if (drag?.id !== event.pointerId) return;
-    const { to } = drag;
+    const { to, clicked } = drag;
     clearDrag();
-    const column = Math.floor((event.clientX - root.getBoundingClientRect().left + shift) / columnPx);
+    const x = event.clientX - root.getBoundingClientRect().left;
+    const column = Math.floor((x + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
-    else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
+    else jump(to ?? within(clicked ?? view.secondOf((page + column) * STEP_S)));
   }
 
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
     event.preventDefault();
     root.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, from: shown(), to: null };
+    drag = {
+      id: event.pointerId, x: event.clientX, from: shown(), to: null,
+      step: scale?.step ?? STEP_S / columnPx,
+      // A stationary pointer can cross many seconds as the view pulls back before release.
+      clicked: scale?.secondAt(event.clientX - root.getBoundingClientRect().left),
+    };
     root.classList.add("dragging");
   });
   root.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
     const moved = event.clientX - drag.x;
     if (drag.to === null && Math.abs(moved) <= DRAG_PX) return;
-    drag.to = within(drag.from - (moved / columnPx) * STEP_S);
+    drag.to = within(drag.from - moved * drag.step);
     render();
   });
   root.addEventListener("pointerup", drop);
@@ -477,9 +527,14 @@ export function mount(root, tools) {
     wake();
   };
   onWave(again);
+  reducedMotion.addEventListener("change", () => {
+    summary?.refresh();
+    again();
+  });
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
-  new ResizeObserver(wake).observe(root);
+  new ResizeObserver(again).observe(root);
   sync();
   root.append(canvas);
+  return liveNow;
 }
