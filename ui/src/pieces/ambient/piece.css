@@ -14,9 +14,9 @@
 [data-role="pc"] #ambient:is([data-crossing], [data-front]) .over { opacity: 1; transition: none; }
 /* The three widths of the mask are transparent, a soft mix, then opaque. Move the mask over the
    filtered image, leaving the expensive warp and the cover itself still. */
-[data-role="pc"] #ambient:is([data-crossing], [data-front]) .reveal {
+[data-role="pc"] #ambient[data-crossing] .reveal {
   mask-image: linear-gradient(to right, transparent 33.3333%, #000 66.6667%);
-  mask-size: 300% 100%; mask-position: calc(var(--blend, 1) * 100%) 0;
+  mask-size: 300% 100%; mask-position: calc(var(--blend) * 100%) 0;
   transition: mask-position 160ms linear;
 }
 #ambient .vignette {
@@ -50,5 +50,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #ambient .cover { transition: none; }
-  [data-role="pc"] #ambient:is([data-crossing], [data-front]) .reveal { mask-image: none; opacity: var(--blend, 1); transition: none; }
+  [data-role="pc"] #ambient[data-crossing] .reveal { mask-image: none; opacity: var(--blend); transition: none; }
 }
