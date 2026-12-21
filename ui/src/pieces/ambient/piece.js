@@ -40,6 +40,7 @@ const root = Object.assign(document.createElement("section"), { id: "ambient" })
 root.setAttribute("aria-hidden", "true");
 root.innerHTML = `${FLUID}<div class="cover under"></div><div class="reveal"><div class="cover over"></div></div><div class="vignette"></div>`;
 document.body.prepend(root);
+const reveal = /** @type {HTMLElement} */ (root.querySelector(".reveal"));
 /** @type {Layer[]} */
 const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => ({
   element: /** @type {HTMLElement} */ (element),
@@ -111,10 +112,17 @@ function paint() {
     return;
   }
   if (mixing) {
-    show(under, mixing.out?.thumb ?? null);
+    const from = mixing.out?.thumb ?? null;
+    const changedCovers = under.src !== from || over.src !== cover;
+    show(under, from);
     show(over, cover);
-    if (pc) root.style.setProperty("--blend", String(mixing.blend));
-    else over.element.style.opacity = String(mixing.progress);
+    if (pc) {
+      root.style.setProperty("--blend", String(mixing.blend));
+      // A short track can start the next sweep before the last one leaves. Never slide the new cover backwards.
+      if (changedCovers) {
+        for (const animation of reveal.getAnimations()) animation.cancel();
+      }
+    } else over.element.style.opacity = String(mixing.progress);
     return;
   }
   if (pc && crossing) {
