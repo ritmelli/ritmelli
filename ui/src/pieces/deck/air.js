@@ -20,7 +20,7 @@ const SHORTEST_S = 1e-3;
 const RATE = 48000;
 /** Seconds around the last audible frame of the outgoing track, including the overlap. */
 const BEFORE_S = 15;
-const AFTER_S = 10;
+export const AFTER_S = 10;
 /** @typedef {number | "early" | "crossing" | "complete"} Phase */
 
 /** @param {Tools["mirror"]} mirror */
@@ -249,8 +249,9 @@ export function crossedNow(mirror) {
  * The dock and the next line use crossedNow for the actual overlap.
  * The carousel ends at silence. The ambient sweeps across the full preview, even on a cut.
  * @param {Tools["mirror"]} mirror
+ * @param {(out: PlaybackTrack | null, into: PlaybackTrack | null, plan: EffectsPlan | null, continuous: boolean) => void} [handover]
  */
-export function liveTransition(mirror) {
+export function liveTransition(mirror, handover) {
   let plan = "null", size = 0, latest = "", overlapping = false, repeated = false;
   /** @type {PlaybackTrack | null} */
   let seen = null;
@@ -265,9 +266,11 @@ export function liveTransition(mirror) {
     const now = JSON.stringify(transition?.done ?? null);
     const crossing = transition?.stage === "overlap";
     const track = playback?.track ?? null;
-    const changed = (track?.video ?? track?.ref) !== (seen?.video ?? seen?.ref);
+    const previous = seen?.video ?? seen?.ref;
+    const changed = (track?.video ?? track?.ref) !== previous;
     if (advanced || now !== plan || (crossing && !overlapping) || changed) {
       left = advanced ? last : seen;
+      handover?.(left, track, transition?.done ?? null, !advanced || recorded === previous);
       repeated = false;
     }
     if (playback?.repeat && !crossing) repeated = true;
@@ -275,7 +278,7 @@ export function liveTransition(mirror) {
   }
   mirror.subscribe(remember);
   remember();
-  return () => {
+  return (tail = AFTER_S) => {
     const { playback, transition } = mirror.state;
     const track = playback?.track;
     if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
@@ -294,7 +297,7 @@ export function liveTransition(mirror) {
     const offset = since(done, deckSecond(mirror));
     const elapsed = stage === "overlap" ? Math.max(0, offset) : offset;
     const after = elapsed - untilSilent(done);
-    if (elapsed < 0 || after >= AFTER_S) return null;
+    if (elapsed < 0 || after >= tail) return null;
     // A long overlap can hand over before the covers move. Keep both waves and the outgoing background.
     if (Math.round(after * RATE) < -BEFORE_S * RATE) {
       return { plan: done, out: left, into: track, phase: /** @type {Phase} */ ("early"), progress: 0, blend: 0 };
