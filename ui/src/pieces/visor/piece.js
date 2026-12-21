@@ -148,6 +148,8 @@ export function mount(root, tools, summary) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
+  /** @param {number} width */
+  const leftSpan = (width) => Math.ceil(width / (2 * columnPx)) * STEP_S;
   /** @type {Mix[]} */
   const mixes = [];
   const transition = liveTransition(mirror, phone ? undefined : (out, into, plan, continuous) => {
@@ -159,7 +161,7 @@ export function mount(root, tools, summary) {
     mixes.unshift({ plan, out, into, end: plan.start + reach(plan, untilSilent(plan)) });
     // Keep only mixes that could still reach the left edge, even after widening a paused window.
     const width = Math.max(window.innerWidth, window.screen.width);
-    let second = plan.start - Math.ceil(width / (2 * columnPx)) * STEP_S;
+    let second = plan.start - leftSpan(width);
     for (const [i, mix] of mixes.entries()) {
       if (second > mix.end) {
         mixes.length = i;
@@ -170,7 +172,7 @@ export function mount(root, tools, summary) {
   });
   // The bars keep their width even after the live canvas leaves. A paused resize can change the end of the tail.
   const liveNow = () => transition(drag && summary ? Infinity
-    : Math.max(AFTER_S, Math.ceil((summary?.width ?? 0) / (2 * columnPx)) * STEP_S));
+    : Math.max(AFTER_S, leftSpan(summary?.width ?? 0)));
   let mark = "";
   let base = 0;
   let since = 0;
@@ -268,6 +270,8 @@ export function mount(root, tools, summary) {
     const ends = plan ? untilSilent(plan) : 0;
     // Keep samples and beats on their integer columns. Slide the surface between samples under a fixed needle.
     shift = reducedMotion.matches ? 0 : (cursor - at) * columnPx;
+    brush.save();
+    brush.translate(-shift, 0);
     const limit = Math.ceil((width + shift) / columnPx);
     const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
@@ -462,11 +466,9 @@ export function mount(root, tools, summary) {
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
     const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
-    // Widening the desk can bring the last beats back into view after the old stream has closed.
-    const visible = live ?? (!phone ? transition(Infinity) : null);
-    const previous = visible?.out?.ref;
-    const gone = live && live.plan !== coming ? previous : previous && waveOf(previous) ? previous : "";
+    const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
+    // Widening the desk can bring the last beats back into view after the old stream has closed.
     const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
     if (phone && !live && !coming) hush();
     else ask(tools, queued ?? "", gone ?? "", ...earlier);
