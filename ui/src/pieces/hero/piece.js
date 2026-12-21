@@ -116,7 +116,7 @@ export function mount(root, tools) {
   const stage = part("live-visor"), slot = part("hero-wave");
   const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
   const summary = {
-    slot, screen, refresh: tick, span: 0, width: 0, tall: 0, thickness: 0, lit: "", dim: "",
+    hero: root, slot, screen, refresh: tick, span: 0, width: 0, tall: 0, thickness: 0, lit: "", dim: "",
     levels: /** @type {number[]} */ ([]),
   };
   const liveNow = visor(screen, tools, summary);

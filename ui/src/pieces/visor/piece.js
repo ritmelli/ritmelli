@@ -169,8 +169,8 @@ export function mount(root, tools, summary) {
   });
   // The bars keep their width even after the live canvas leaves. A paused resize can change the end of the tail.
   const zoomAt = () => Math.max(AFTER_S, Math.ceil((summary?.width ?? 0) / (2 * columnPx)) * STEP_S);
-  // Moving the canvas out of its slot before pointerup would release capture and lose the seek.
-  const liveNow = () => transition(drag?.clicked !== undefined ? Infinity
+  // Keep the drag preview in the slot until release, unless the next pair of covers is due.
+  const liveNow = () => transition(drag && summary ? Infinity
     : zoomAt() + (summary && !reducedMotion.matches ? ZOOM_S : 0));
   /** @type {ReturnType<typeof overview> | null} */
   let scale = null;
@@ -187,7 +187,7 @@ export function mount(root, tools, summary) {
   let read = mirror.meter;
   let heardAt = 0;
   let lastAired = -1;
-  /** @type {{id: number, x: number, from: number, to: number | null, step: number, clicked: number | undefined} | null} */
+  /** @type {{id: number, x: number, from: number, to: number | null, step: number, clicked: number, zoom: boolean} | null} */
   let drag = null;
   let page = 0;
   let shift = 0;
@@ -276,10 +276,11 @@ export function mount(root, tools, summary) {
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
     const leaving = bands.gone;
     const entering = bands.deck.map((color, band) => blend(bands.back[band], color, tint));
-    const preview = drag?.clicked !== undefined ? drag.to : null;
+    const preview = drag?.to ?? null;
     const elapsed = now - ends - zoomAt();
+    const zoom = elapsed > 0 || (drag?.zoom && preview !== null);
     const needle = (at - page) * columnPx + barPx / 2;
-    if (plan && summary && !reducedMotion.matches && (elapsed > 0 || preview !== null) && summary.levels.length && summary.span) {
+    if (plan && summary && zoom && !reducedMotion.matches && summary.levels.length && summary.span && summary.slot.contains(root)) {
       scale = overview(brush, summary, into, palette(entering, 1), {
         width, height, elapsed, seconds: preview ?? view.secondOf(now), dragging: preview !== null, columnPx, barPx, room: ROOM_PX, shift, needle,
         first: view.secondOf(now - (needle / columnPx) * STEP_S),
@@ -514,35 +515,37 @@ export function mount(root, tools, summary) {
     if (drag?.id !== event.pointerId) return;
     const { to, clicked } = drag;
     clearDrag();
-    const x = event.clientX - root.getBoundingClientRect().left;
-    const column = Math.floor((x + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
-    else jump(to ?? within(clicked ?? view.secondOf((page + column) * STEP_S)));
-    if (clicked !== undefined) summary?.refresh();
+    else jump(to ?? within(clicked));
+    summary?.refresh();
   }
 
+  // The hero stays in place when the next preview moves the visor under the two covers.
+  const capture = summary?.hero ?? root;
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
     event.preventDefault();
-    root.setPointerCapture(event.pointerId);
+    capture.setPointerCapture(event.pointerId);
+    const x = event.clientX - root.getBoundingClientRect().left;
+    const column = Math.floor((x + shift) / columnPx);
     drag = {
       id: event.pointerId, x: event.clientX, from: shown(), to: null,
-      step: scale?.step ?? STEP_S / columnPx,
+      step: scale?.step ?? STEP_S / columnPx, zoom: Boolean(scale),
       // A stationary pointer can cross many seconds as the view pulls back before release.
-      clicked: scale?.secondAt(event.clientX - root.getBoundingClientRect().left),
+      clicked: scale?.secondAt(x) ?? view.secondOf((page + column) * STEP_S),
     };
     root.classList.add("dragging");
   });
-  root.addEventListener("pointermove", (event) => {
+  capture.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
     const moved = event.clientX - drag.x;
     if (drag.to === null && Math.abs(moved) <= DRAG_PX) return;
     drag.to = within(drag.from - moved * drag.step);
     render();
   });
-  root.addEventListener("pointerup", drop);
-  root.addEventListener("pointercancel", drop);
-  root.addEventListener("lostpointercapture", drop);
+  capture.addEventListener("pointerup", drop);
+  capture.addEventListener("pointercancel", drop);
+  capture.addEventListener("lostpointercapture", drop);
   mirror.subscribe(sync);
   mirror.hear(() => {
     heardAt = performance.now();

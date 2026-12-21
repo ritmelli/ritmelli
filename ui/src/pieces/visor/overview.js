@@ -3,7 +3,7 @@ import { STEP_S, loudestOf } from "./waves.js";
 /** @import { EffectsGrid } from "../../contract.js" */
 /** @import { Wave } from "./waves.js" */
 /**
- * @typedef {{slot: HTMLElement, screen: HTMLElement, refresh: () => void,
+ * @typedef {{hero: HTMLElement, slot: HTMLElement, screen: HTMLElement, refresh: () => void,
  *   span: number, width: number, tall: number, thickness: number, lit: string, dim: string, levels: number[]}} Summary
  */
 /**
