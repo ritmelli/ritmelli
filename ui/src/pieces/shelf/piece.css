@@ -75,6 +75,9 @@
   /* The approved prototype fades the grid under the row. Keep the edge of the fade still in the column as the
      grid scrolls, below both lines if the order wraps. Leave room for the focus ring beyond that edge. */
   .desk #shelf .records {
+    /* Leave the shadows inside the scrolling column’s padding. */
+    --record-shadow: 0 17px 16px -12px;
+    --playing-shadow: 0 19px 18px -14px;
     --clearance: calc(var(--head-height) + 43px);
     --shelf-edge: calc(var(--room) + var(--pin) + var(--clearance));
   }
@@ -121,8 +124,12 @@
   display: grid; width: 100%; padding: 0;
   border: 0; border-radius: 12px; text-align: left; background: none; -webkit-touch-callout: none;
 }
-#shelf .records :is(.cover, .sleeve) { margin-bottom: 7px; border-radius: 12px; box-shadow: 0 10px 24px rgb(0 0 0 / 38%); }
-#shelf [data-on-deck] .cover { box-shadow: 0 0 0 2px rgb(255 255 255 / 78%), 0 12px 28px rgb(0 0 0 / 50%); }
+#shelf .records :is(.cover, .sleeve) {
+  margin-bottom: 7px; border-radius: 12px; box-shadow: var(--record-shadow, 0 10px 24px) rgb(0 0 0 / 38%);
+}
+#shelf [data-on-deck] .cover {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 78%), var(--playing-shadow, 0 12px 28px) rgb(0 0 0 / 50%);
+}
 #shelf .records .cover::after {
   content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(6 10 18 / 65%), transparent 55%);
 }

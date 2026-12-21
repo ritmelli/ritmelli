@@ -34,12 +34,13 @@
   .desk .capsule :is(#devices > .open, #pairing-open):hover { background: rgb(255 255 255 / 16%); color: white; }
 }
 
-/* Scrolled past the start of its fade, the left column of the wide window fades what scrolls up to the top, over the
-   same height of the window as the approved prototype fades the covers that scroll under its top, from a little above
-   the bottom of the top. A control that takes the focus while the column fades scrolls far enough below the fade for
-   its focus ring to show whole. */
+/* Fade a scrolling cover all the way to transparent at the clip. Keep the pinned heading legible below
+   the first few pixels and leave room below the fade for the focus ring. */
 @media (min-width: 1000px) {
-  .desk > .column[data-scrolled] { mask-image: linear-gradient(transparent -12px, black 20px); scroll-padding-top: 26px; }
+  .desk > .column[data-scrolled] {
+    mask-image: linear-gradient(transparent 1px, #0009 7px, black 20px);
+    scroll-padding-top: 26px;
+  }
 }
 
 @media (max-width: 999.98px) {
