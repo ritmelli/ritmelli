@@ -8,7 +8,7 @@
  * cover stays near full light. On the phone even a midtone cover can wash out the text, so the brightness falls
  * quickly at first and eases into the light ceiling.
  * A new cover takes the place of the one before, which fades out over it. Around the handover,
- * the cover coming in lights up over the one going out with the progress of the live view.
+ * the colors of the next cover enter from the right on the pc. The phone follows the crossfader.
  * It mounts itself when ui/src/main.js imports it, before the texts load and so before the first state can come. The
  * section says the state in data-state, cover or graphite, and data-crossing. The ambient
  * draws at most once a frame, and never while the page is hidden.
@@ -38,8 +38,9 @@ document.head.append(sheet);
 
 const root = Object.assign(document.createElement("section"), { id: "ambient" });
 root.setAttribute("aria-hidden", "true");
-root.innerHTML = `${FLUID}<div class="cover under"></div><div class="cover over"></div><div class="vignette"></div>`;
+root.innerHTML = `${FLUID}<div class="cover under"></div><div class="reveal"><div class="cover over"></div></div><div class="vignette"></div>`;
 document.body.prepend(root);
+const reveal = /** @type {HTMLElement} */ (root.querySelector(".reveal"));
 /** @type {Layer[]} */
 const [under, over] = Array.from(root.querySelectorAll(".cover"), (element) => ({
   element: /** @type {HTMLElement} */ (element),
@@ -96,14 +97,39 @@ function paint() {
   const mixing = next && !toned(next).failed ? view : null;
   const thumb = (mixing?.into ?? mirror.state.playback?.track)?.thumb ?? null;
   const cover = thumb !== null && !toned(thumb).failed ? thumb : null;
-  const lit = root.dataset.state === "cover" && !root.hasAttribute("data-crossing");
+  const crossing = root.hasAttribute("data-crossing");
+  const front = root.hasAttribute("data-front");
+  const lit = root.dataset.state === "cover" && !crossing && !front;
   root.dataset.state = cover === null ? "graphite" : "cover";
   root.toggleAttribute("data-crossing", Boolean(mixing));
-  if (mixing) {
-    show(under, mixing.out?.thumb ?? null);
-    show(over, cover);
-    over.element.style.opacity = String(mixing.progress);
+  // Keep the finished cover on its own surface to avoid filtering it a second time.
+  const pc = mirror.role === "pc";
+  const keep = pc && !mixing && (crossing || front) && cover !== null && over.src === cover;
+  root.toggleAttribute("data-front", keep);
+  if (keep) {
+    root.style.removeProperty("--blend");
     return;
+  }
+  if (mixing) {
+    const from = mixing.out?.thumb ?? null;
+    const changedCovers = under.src !== from || over.src !== cover;
+    show(under, from);
+    show(over, cover);
+    if (pc) {
+      root.style.setProperty("--blend", String(mixing.blend));
+      // A short track can start the next sweep before the last one leaves. Never slide the new cover backwards.
+      if (changedCovers) {
+        for (const animation of reveal.getAnimations()) animation.cancel();
+      }
+    } else over.element.style.opacity = String(mixing.progress);
+    return;
+  }
+  if (pc && (crossing || front)) {
+    const finished = front || root.style.getPropertyValue("--blend") === "1";
+    root.style.removeProperty("--blend");
+    // Stop fades the finished cover to graphite. A cancelled preview must never uncover the next track.
+    if (cover === null && finished) show(under, null);
+    else if (crossing) show(over, null);
   }
   if (lit && cover !== null && under.src !== cover) {
     show(over, under.src);
