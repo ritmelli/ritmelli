@@ -203,14 +203,15 @@ export function mount(root, tools) {
     // The desk reclaims the space it took from the two covers as soon as the single cover returns.
     if (from && move) live.style.setProperty("--live-short", root.style.getPropertyValue("--live-short"));
     if (view && live.hidden) live.style.removeProperty("--live-short");
+    live.hidden = !view;
     if (stage.parentElement !== surface) {
-      for (const animation of stage.getAnimations()) animation.cancel();
       slot.style.removeProperty("--overview");
       screen.style.removeProperty("--pin");
       surface.append(stage);
+      // A wave that is already on screen skips the entrance under the next pair of covers.
+      for (const animation of stage.getAnimations()) animation.cancel();
     }
     displayed = view?.plan ?? null;
-    live.hidden = !view;
     playing.hidden = !track || Boolean(view);
     root.toggleAttribute("data-live", Boolean(view));
     const after = track ? (view ? top : words) : null;
