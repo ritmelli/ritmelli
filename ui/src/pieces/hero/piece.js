@@ -1,7 +1,7 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
+import { clock, paceOf, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
@@ -112,9 +112,10 @@ export function mount(root, tools) {
   const seeking = seekBar(bar, elapsed, { send, mirror, t });
   const write = marquee(heading, line);
   const save = saveButton("", "");
-  const liveNow = liveTransition(mirror);
   const stage = part("live-visor"), slot = part("hero-wave");
   const screen = /** @type {HTMLElement} */ (root.querySelector("#visor"));
+  const summary = { hero: root, refresh: tick, width: 0 };
+  const liveNow = visor(screen, tools, summary);
   const slide = carousel(root, live,
     [".hero-cover", ".hero-title", ".hero-artist"],
     [".outgoing .live-cover", ".outgoing strong", ".outgoing .live-artist"],
@@ -196,12 +197,13 @@ export function mount(root, tools) {
     // The desk reclaims the space it took from the two covers as soon as the single cover returns.
     if (from && move) live.style.setProperty("--live-short", root.style.getPropertyValue("--live-short"));
     if (view && live.hidden) live.style.removeProperty("--live-short");
+    live.hidden = !view;
     if (stage.parentElement !== surface) {
-      for (const animation of stage.getAnimations()) animation.cancel();
       surface.append(stage);
+      // A wave that is already on screen skips the entrance under the next pair of covers.
+      for (const animation of stage.getAnimations()) animation.cancel();
     }
     displayed = view?.plan ?? null;
-    live.hidden = !view;
     playing.hidden = !track || Boolean(view);
     root.toggleAttribute("data-live", Boolean(view));
     const after = track ? (view ? top : words) : null;
@@ -275,14 +277,14 @@ export function mount(root, tools) {
       if (!reply.ok) notice(reply.error);
     }),
   );
-  visor(screen, tools);
   bar.addEventListener("input", drawWaves);
   onWave(drawWaves);
   new ResizeObserver(([{ contentRect }]) => {
+    summary.width = contentRect.width;
     const gap = parseFloat(getComputedStyle(waves).columnGap);
     const room = parseFloat(getComputedStyle(bars[0]).flexBasis) + gap;
     fit = Math.min(MOST_BARS, Math.floor((contentRect.width + gap) / room));
-    drawWaves();
+    tick();
   }).observe(waves);
   mirror.subscribe(draw);
   mirror.hear(() => tick());

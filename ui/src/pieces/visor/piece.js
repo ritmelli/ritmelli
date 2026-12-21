@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
@@ -12,7 +12,8 @@ import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null,
- *   secondOf: (u: number) => number}} View
+ *   secondOf: (u: number) => number, history: Mix[]}} View
+ * @typedef {{plan: EffectsPlan, out: Covered, into: Covered, end: number}} Mix
  */
 /** @typedef {"both" | "top" | "bottom" | null} Halves */
 
@@ -128,11 +129,13 @@ function gains(plan, u) {
  * the transition it shows in its title. On the phone, as in the approved prototype, it draws narrower columns, of
  * PHONE_COLUMN_PX, so a narrow screen still shows the beats around the needle; it asks for waveforms only while a
  * transition is armed or in view, and moves the track on air only when a drag passed DRAG_PX, never on a
- * tap that stays put.
+ * tap that stays put. Return the same view of the transition to the hero so it keeps the visor in
+ * place for as long as the outgoing waveform is still on the screen.
  * @param {HTMLElement} root
  * @param {Tools} tools
+ * @param {{hero: HTMLElement, width: number, refresh: () => void}} [summary] The desk and the width of its bars.
  */
-export function mount(root, tools) {
+export function mount(root, tools, summary) {
   const { send, mirror, t } = tools;
   const phone = mirror.role === "phone";
   const [columnPx, barPx] = phone ? [PHONE_COLUMN_PX, PHONE_BAR_PX] : [COLUMN_PX, BAR_PX];
@@ -145,7 +148,29 @@ export function mount(root, tools) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const liveNow = liveTransition(mirror);
+  /** @type {Mix[]} */
+  const mixes = [];
+  const transition = liveTransition(mirror, phone ? undefined : (out, into, plan, continuous) => {
+    if (!out || !into || !plan || plan.at <= 0) {
+      mixes.length = 0;
+      return;
+    }
+    if (!continuous) mixes.length = 0;
+    mixes.unshift({ plan, out, into, end: plan.start + reach(plan, untilSilent(plan)) });
+    // Keep only mixes that could still reach the left edge, even after widening a paused window.
+    const width = Math.max(window.innerWidth, window.screen.width);
+    let second = plan.start - Math.ceil(width / (2 * columnPx)) * STEP_S;
+    for (const [i, mix] of mixes.entries()) {
+      if (second > mix.end) {
+        mixes.length = i;
+        break;
+      }
+      second = outgoing(mix.plan, second - mix.plan.start);
+    }
+  });
+  // The bars keep their width even after the live canvas leaves. A paused resize can change the end of the tail.
+  const liveNow = () => transition(drag && summary ? Infinity
+    : Math.max(AFTER_S, Math.ceil((summary?.width ?? 0) / (2 * columnPx)) * STEP_S));
   let mark = "";
   let base = 0;
   let since = 0;
@@ -159,7 +184,7 @@ export function mount(root, tools) {
   let read = mirror.meter;
   let heardAt = 0;
   let lastAired = -1;
-  /** @type {{id: number, x: number, from: number, to: number | null} | null} */
+  /** @type {{id: number, x: number, from: number, to: number | null, clicked: number} | null} */
   let drag = null;
   let page = 0;
   let shift = 0;
@@ -168,6 +193,8 @@ export function mount(root, tools) {
   let colored = "";
   /** @type {Bands} */
   let bands;
+  /** @type {Bands[]} */
+  let prior;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
   /** @param {number} seconds */
@@ -194,16 +221,17 @@ export function mount(root, tools) {
   function scene(seconds) {
     const live = liveNow();
     const deck = live?.into ?? mirror.state.playback?.track ?? null;
-    recolor(deck, live?.out ?? null);
+    const history = !live ? [] : typeof live.phase === "number" ? mixes : mixes.slice(1);
+    recolor(deck, live?.out ?? null, history);
     const into = waveOf(deck?.ref ?? "");
-    if (!live) return { plan: null, now: seconds, out: into, into, secondOf: (u) => u };
+    if (!live) return { plan: null, now: seconds, out: into, into, secondOf: (u) => u, history };
     const { plan } = live;
     const out = waveOf(live.out?.ref ?? "");
     const before = typeof live.phase === "number";
     const now = before ? outputAt(plan, seconds) : behind(plan, seconds - plan.start);
     const secondOf = (/** @type {number} */ u) =>
       before ? outgoing(plan, u) : plan.start + reach(plan, Math.max(0, u));
-    return { plan, now, out, into, secondOf };
+    return { plan, now, out, into, secondOf, history };
   }
 
   let view = scene(0);
@@ -230,7 +258,7 @@ export function mount(root, tools) {
    * @param {number} height
    */
   function draw(width, height) {
-    const { plan, now, out, into } = view;
+    const { plan, now, out, into, history } = view;
     const columns = Math.floor(width / columnPx);
     const cursor = now / STEP_S, at = Math.floor(cursor);
     const axis = Math.round(height / 2);
@@ -240,8 +268,6 @@ export function mount(root, tools) {
     const ends = plan ? untilSilent(plan) : 0;
     // Keep samples and beats on their integer columns. Slide the surface between samples under a fixed needle.
     shift = reducedMotion.matches ? 0 : (cursor - at) * columnPx;
-    brush.save();
-    brush.translate(-shift, 0);
     const limit = Math.ceil((width + shift) / columnPx);
     const turned = part((edge - ends) / TURN_S);
     const tint = reducedMotion.matches ? Math.ceil(turned) : Math.round(turned * TURNS) / TURNS;
@@ -258,9 +284,23 @@ export function mount(root, tools) {
         return [whole, whole];
       }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
+      let going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
+      if (u < 0) {
+        // Walk the visible mixes backwards. A split column uses both tracks at the same output time.
+        for (const [i, mix] of history.entries()) {
+          if (going.seconds > mix.end) break;
+          const shape = waveOf(mix.out.ref);
+          if (!shape) break;
+          const at = behind(mix.plan, going.seconds - mix.plan.start);
+          const [fall, rise] = gains(mix.plan, at);
+          const old = { shape, seconds: outgoing(mix.plan, at), gain: fall, base: prior[i].gone };
+          if (at >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
+          going = old;
+        }
+        return [going, going];
+      }
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
-      return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
+      return u > ends ? [coming, coming] : [going, coming];
     };
 
     /**
@@ -374,16 +414,19 @@ export function mount(root, tools) {
   /**
    * @param {Covered | null} deckTrack
    * @param {Covered | null} goneTrack
+   * @param {Mix[]} history
    */
-  function recolor(deckTrack, goneTrack) {
-    const covers = JSON.stringify([deckTrack, goneTrack].map((track) => [track?.ref, track?.thumb]));
+  function recolor(deckTrack, goneTrack, history) {
+    const covers = JSON.stringify([deckTrack, goneTrack, ...history.map((mix) => mix.out)].map((track) => [track?.ref, track?.thumb]));
     if (covers === colored) return;
     colored = covers;
     palettes.clear();
-    bands = bandsOf({ deck: deckTrack, gone: goneTrack }, () => {
+    const ready = () => {
       [colored, painted] = ["", ""];
       wake();
-    });
+    };
+    bands = bandsOf({ deck: deckTrack, gone: goneTrack }, ready);
+    prior = history.map(({ into, out }) => bandsOf({ deck: into, gone: out }, ready));
   }
 
   /** @param {number} seconds */
@@ -419,9 +462,14 @@ export function mount(root, tools) {
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
     const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
-    const gone = live && live.plan !== coming ? live.out?.ref : "";
+    // Widening the desk can bring the last beats back into view after the old stream has closed.
+    const visible = live ?? (!phone ? transition(Infinity) : null);
+    const previous = visible?.out?.ref;
+    const gone = live && live.plan !== coming ? previous : previous && waveOf(previous) ? previous : "";
+    if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
+    const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "");
+    else ask(tools, queued ?? "", gone ?? "", ...earlier);
     wake();
   }
 
@@ -443,30 +491,37 @@ export function mount(root, tools) {
   /** @param {PointerEvent} event */
   function drop(event) {
     if (drag?.id !== event.pointerId) return;
-    const { to } = drag;
+    const { to, clicked } = drag;
     clearDrag();
-    const column = Math.floor((event.clientX - root.getBoundingClientRect().left + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
-    else jump(to ?? within(view.secondOf((page + column) * STEP_S)));
+    else jump(to ?? within(clicked));
+    summary?.refresh();
   }
 
+  // The hero stays in place when the next preview moves the visor under the two covers.
+  const capture = summary?.hero ?? root;
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
     event.preventDefault();
-    root.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, from: shown(), to: null };
+    capture.setPointerCapture(event.pointerId);
+    const x = event.clientX - root.getBoundingClientRect().left;
+    const column = Math.floor((x + shift) / columnPx);
+    drag = {
+      id: event.pointerId, x: event.clientX, from: shown(), to: null,
+      clicked: view.secondOf((page + column) * STEP_S),
+    };
     root.classList.add("dragging");
   });
-  root.addEventListener("pointermove", (event) => {
+  capture.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
     const moved = event.clientX - drag.x;
     if (drag.to === null && Math.abs(moved) <= DRAG_PX) return;
     drag.to = within(drag.from - (moved / columnPx) * STEP_S);
     render();
   });
-  root.addEventListener("pointerup", drop);
-  root.addEventListener("pointercancel", drop);
-  root.addEventListener("lostpointercapture", drop);
+  capture.addEventListener("pointerup", drop);
+  capture.addEventListener("pointercancel", drop);
+  capture.addEventListener("lostpointercapture", drop);
   mirror.subscribe(sync);
   mirror.hear(() => {
     heardAt = performance.now();
@@ -479,7 +534,8 @@ export function mount(root, tools) {
   onWave(again);
   canvas.addEventListener("contextrestored", again);
   document.addEventListener("visibilitychange", again);
-  new ResizeObserver(wake).observe(root);
+  new ResizeObserver(again).observe(root);
   sync();
   root.append(canvas);
+  return liveNow;
 }
