@@ -83,17 +83,27 @@
    together as before. */
 #hero .hero-wave { position: relative; }
 #hero .hero-wave .live-visor { position: absolute; inset: 0 0 6px; height: auto; padding: 0; }
-#hero .hero-wave:has(.live-visor) .waves { opacity: 0; }
+#hero .hero-wave:has(.live-visor) .waves { opacity: var(--overview, 0); }
+#hero .hero-wave .live-visor canvas { opacity: calc(1 - var(--overview, 0)); border-radius: 0; }
+#hero .hero-wave #visor::after {
+  content: ""; position: absolute; pointer-events: none; box-sizing: border-box;
+  width: var(--pin-width); left: 0; top: 0; translate: -50% 0; height: 100%; opacity: calc(1 - var(--overview, 1));
+  transform: var(--pin-place); transform-origin: top center; will-change: transform;
+  border-block: 2px solid white; border-radius: 2px;
+  background: linear-gradient(white, white) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / var(--pin-glow, 1)));
+}
 #hero .waves {
   --tall: 40px; --below: 10px;
+  --lit-bar: rgb(255 255 255 / 95%); --dim-bar: rgb(255 255 255 / 36%);
   display: flex; align-items: flex-end; justify-content: space-between; gap: 2px;
   height: calc(var(--tall) + var(--below));
 }
 #hero .waves > span {
   flex: 0 0 2px; height: calc((100% - var(--below)) * var(--level)); margin-bottom: var(--below); border-radius: 99px;
-  background: rgb(255 255 255 / 36%);
+  background: var(--dim-bar);
 }
-#hero .waves > .played { background: rgb(255 255 255 / 95%); }
+#hero .waves > .played { background: var(--lit-bar); }
 @media (prefers-reduced-motion: no-preference) {
   #hero .waves > span { transition: background 180ms ease, height 260ms ease; }
 }
