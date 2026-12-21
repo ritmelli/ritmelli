@@ -8,9 +8,10 @@ import { STEP_S, loudestOf } from "./waves.js";
  */
 /**
  * @typedef {{width: number, height: number, elapsed: number, seconds: number, dragging: boolean, columnPx: number,
- *   barPx: number, room: number, shift: number, first: number, finish: number, needle: number}} Frame
+ *   barPx: number, axis: number, room: number, shift: number, first: number, finish: number, needle: number}} Frame
  */
 
+export const AXIS = "rgba(255, 255, 255, .22)";
 export const ZOOM_S = 2.25;
 export const PIN_W_PX = 3;
 export const PIN_H_PX = 3.5;
@@ -72,19 +73,20 @@ function bands(wave, second, span) {
  */
 export function overview(brush, summary, wave, colors, frame, grid) {
   const { slot, screen, span, tall, thickness, levels } = summary;
-  const { width, height, elapsed, seconds, columnPx, barPx, room, shift, first, needle } = frame;
+  const { width, height, elapsed, seconds, columnPx, barPx, axis, room, shift, first, needle } = frame;
   // A drag previews its destination on the full track, even when the destination precedes the zoom.
-  const joined = 0.94;
+  const full = 0.64, joined = 0.94;
   const phase = !frame.dragging ? elapsed / ZOOM_S : joined;
-  const zoom = ease(phase), fold = ease((phase - 0.16) / 0.79);
-  const gather = ease((phase - 0.12) / 0.68), merge = ease((phase - 0.64) / 0.30);
+  // Finish the time scale before the fixed bars start to replace the moving samples.
+  const zoom = ease(phase / full), fold = ease((phase - 0.16) / 0.79);
+  const gather = ease((phase - 0.12) / 0.68), merge = ease((phase - full) / (joined - full));
   const cursor = mix(width * seconds / span, needle, (1 - zoom) ** 1.7);
   const left = first * (1 - zoom);
-  const step = !frame.dragging ? (seconds - left) / cursor : span / width;
-  const axis = Math.round(height / 2), baseline = mix(axis, tall, fold);
+  const step = zoom === 1 ? span / width : (seconds - left) / cursor;
+  const baseline = mix(axis, tall, fold);
   const count = Math.ceil(width / columnPx);
   const offset = shift * (1 - ease(phase / 0.18));
-  const settle = ease((phase - 0.43) / 0.51);
+  const barWidth = width / levels.length;
   const played = playedAt(seconds, span, levels.length);
   const centerOf = (/** @type {number} */ j) => thickness / 2 + (width - thickness) * j / Math.max(1, levels.length - 1);
   brush.save();
@@ -99,10 +101,10 @@ export function overview(brush, summary, wave, colors, frame, grid) {
       const x = i * columnPx - offset;
       const center = mix(x + barPx / 2, target, gather);
       const size = mix(barPx, thickness, gather);
-      const from = mix(x + barPx / 2, start * columnPx, gather);
-      const range = mix(1, end - start, gather) * columnPx;
+      const from = mix(x + barPx / 2, j * barWidth, gather);
+      const range = mix(columnPx, barWidth, gather);
       const [low, mid, high] = bands(wave, left + from * step, range * step);
-      const top = mix(low * (axis - room), levels[j] * tall, settle);
+      const top = mix(low * (axis - room), levels[j] * tall, merge);
       const alpha = main ? 1 : 1 - gather;
       const tones = colors[center < cursor ? 1 : 0];
       brush.globalAlpha = alpha * (1 - fold);
@@ -115,8 +117,8 @@ export function overview(brush, summary, wave, colors, frame, grid) {
       brush.fillRect(center - size / 2, baseline - top, size, top * (2 - fold));
     }
   }
-  brush.globalAlpha = (1 - fold) * 0.22;
-  brush.fillStyle = "white";
+  brush.globalAlpha = 1 - fold;
+  brush.fillStyle = AXIS;
   brush.fillRect(0, baseline, width, 1);
   if (grid && gather < 1) {
     const n = Math.ceil((Math.max(left, grid.start) - grid.phase) / grid.period);
@@ -142,13 +144,12 @@ export function overview(brush, summary, wave, colors, frame, grid) {
   const pin = mix(CAP_W_PX, thickness, merge);
   screen.style.setProperty("--pin-width", `${pin}px`);
   screen.style.setProperty("--pin-glow", String(1 - merge));
-  screen.style.setProperty("--pin", String(1 - reveal));
   slot.style.setProperty("--overview", String(reveal));
   // The needle holds the current time. Elsewhere the click follows the bars as they settle.
   const secondAt = (/** @type {number} */ pixel) => {
     if (Math.abs(pixel - x) <= pin / 2) return seconds;
-    const time = mix(left + pixel * step, pixel * span / width, merge);
+    const time = left + pixel * step;
     return pixel < x ? Math.min(seconds, time) : Math.max(seconds, time);
   };
-  return { secondAt, step: mix(step, span / width, merge) };
+  return { secondAt, step };
 }

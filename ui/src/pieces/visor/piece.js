@@ -2,7 +2,7 @@ import { notice } from "../../notice.js";
 import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
-import { CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
+import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
 import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
@@ -41,7 +41,6 @@ const NUDGE_S = 1;
 /** @type {Color} */
 const DARK = [10, 14, 24];
 const DIMMED = [0.34, 0.4, 0.32];
-const AXIS = "rgba(255, 255, 255, .22)";
 const OVERLAP = ["rgba(162, 86, 255, .14)", "rgba(162, 86, 255, .02)"];
 const NEEDLE = "#fff";
 const GLOW = "rgba(255, 255, 255, .92)";
@@ -284,7 +283,7 @@ export function mount(root, tools, summary) {
     const needle = (at - page) * columnPx + barPx / 2;
     if (plan && summary && zoom && !reducedMotion.matches && summary.levels.length && summary.span && summary.slot.contains(root)) {
       scale = overview(brush, summary, into, palette(entering, 1), {
-        width, height, elapsed, seconds: preview ?? view.secondOf(now), dragging: preview !== null, columnPx, barPx, room: ROOM_PX, shift, needle,
+        width, height, elapsed, seconds: preview ?? view.secondOf(now), dragging: preview !== null, columnPx, barPx, axis, room: ROOM_PX, shift, needle,
         first: view.secondOf(now - (needle / columnPx) * STEP_S),
         finish: view.secondOf(ends + zoomAt() + ZOOM_S),
       }, plan.grid_in);
@@ -293,7 +292,6 @@ export function mount(root, tools, summary) {
     }
     if (scale && summary) {
       summary.slot.style.removeProperty("--overview");
-      root.style.removeProperty("--pin");
       scale = null;
     }
     brush.save();

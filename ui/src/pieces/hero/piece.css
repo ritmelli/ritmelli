@@ -87,7 +87,7 @@
 #hero .hero-wave .live-visor canvas { opacity: calc(1 - var(--overview, 0)); border-radius: 0; }
 #hero .hero-wave #visor::after {
   content: ""; position: absolute; pointer-events: none; box-sizing: border-box;
-  width: var(--pin-width); left: 0; top: 0; translate: -50% 0; height: 100%; opacity: var(--pin, 0);
+  width: var(--pin-width); left: 0; top: 0; translate: -50% 0; height: 100%; opacity: calc(1 - var(--overview, 1));
   transform: var(--pin-place); transform-origin: top center; will-change: transform;
   border-block: 2px solid white; border-radius: 2px;
   background: linear-gradient(white, white) center / 2px 100% no-repeat;

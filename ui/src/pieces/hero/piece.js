@@ -206,7 +206,6 @@ export function mount(root, tools) {
     live.hidden = !view;
     if (stage.parentElement !== surface) {
       slot.style.removeProperty("--overview");
-      screen.style.removeProperty("--pin");
       surface.append(stage);
       // A wave that is already on screen skips the entrance under the next pair of covers.
       for (const animation of stage.getAnimations()) animation.cancel();
