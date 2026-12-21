@@ -149,12 +149,12 @@ export function mount(root, tools, summary) {
   });
   /** @type {Mix[]} */
   const mixes = [];
-  const transition = liveTransition(mirror, phone ? undefined : (out, into, plan) => {
+  const transition = liveTransition(mirror, phone ? undefined : (out, into, plan, continuous) => {
     if (!out || !into || !plan || plan.at <= 0) {
       mixes.length = 0;
       return;
     }
-    if (mixes[0]?.into.ref !== out.ref) mixes.length = 0;
+    if (!continuous) mixes.length = 0;
     mixes.unshift({ plan, out, into, end: plan.start + reach(plan, untilSilent(plan)) });
     // Keep only mixes that could still reach the left edge, even after widening a paused window.
     const width = Math.max(window.innerWidth, window.screen.width);

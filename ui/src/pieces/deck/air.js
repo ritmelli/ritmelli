@@ -249,7 +249,7 @@ export function crossedNow(mirror) {
  * The dock and the next line use crossedNow for the actual overlap.
  * The carousel ends at silence. The visor and the ambient keep the last beats of the transition.
  * @param {Tools["mirror"]} mirror
- * @param {(out: PlaybackTrack | null, into: PlaybackTrack | null, plan: EffectsPlan | null) => void} [handover]
+ * @param {(out: PlaybackTrack | null, into: PlaybackTrack | null, plan: EffectsPlan | null, continuous: boolean) => void} [handover]
  */
 export function liveTransition(mirror, handover) {
   let plan = "null", size = 0, latest = "", overlapping = false, repeated = false;
@@ -266,10 +266,11 @@ export function liveTransition(mirror, handover) {
     const now = JSON.stringify(transition?.done ?? null);
     const crossing = transition?.stage === "overlap";
     const track = playback?.track ?? null;
-    const changed = (track?.video ?? track?.ref) !== (seen?.video ?? seen?.ref);
+    const previous = seen?.video ?? seen?.ref;
+    const changed = (track?.video ?? track?.ref) !== previous;
     if (advanced || now !== plan || (crossing && !overlapping) || changed) {
       left = advanced ? last : seen;
-      handover?.(left, track, transition?.done ?? null);
+      handover?.(left, track, transition?.done ?? null, !advanced || recorded === previous);
       repeated = false;
     }
     if (playback?.repeat && !crossing) repeated = true;
