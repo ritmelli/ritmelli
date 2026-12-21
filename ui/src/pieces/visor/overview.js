@@ -118,7 +118,7 @@ export function overview(brush, summary, wave, colors, frame, grid) {
   brush.globalAlpha = (1 - fold) * 0.22;
   brush.fillStyle = "white";
   brush.fillRect(0, baseline, width, 1);
-  if (grid && grid.period > 0 && gather < 1) {
+  if (grid && gather < 1) {
     const n = Math.ceil((Math.max(left, grid.start) - grid.phase) / grid.period);
     const end = Math.min(grid.end, left + width * step);
     for (let beat = grid.phase + n * grid.period; beat <= end; beat += grid.period) {

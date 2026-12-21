@@ -14,7 +14,8 @@ import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
 /** @typedef {{shape: Wave | null, seconds: number, gain: number, base: readonly Color[]}} Side */
 /**
  * @typedef {{plan: EffectsPlan | null, now: number, out: Wave | null, into: Wave | null,
- *   secondOf: (u: number) => number, history?: {plan: EffectsPlan, wave: Wave} | null}} View
+ *   secondOf: (u: number) => number, history: Mix[]}} View
+ * @typedef {{plan: EffectsPlan, out: Covered, into: Covered, end: number}} Mix
  */
 /** @typedef {"both" | "top" | "bottom" | null} Halves */
 
@@ -146,10 +147,31 @@ export function mount(root, tools, summary) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const transition = liveTransition(mirror);
+  /** @type {Mix[]} */
+  const mixes = [];
+  const transition = liveTransition(mirror, phone ? undefined : (out, into, plan) => {
+    if (!out || !into || !plan || plan.at <= 0) {
+      mixes.length = 0;
+      return;
+    }
+    if (mixes[0]?.into.ref !== out.ref) mixes.length = 0;
+    mixes.unshift({ plan, out, into, end: plan.start + reach(plan, untilSilent(plan)) });
+    // Keep only mixes that could still reach the left edge, even after widening a paused window.
+    const width = Math.max(window.innerWidth, window.screen.width);
+    let second = plan.start - Math.ceil(width / (2 * columnPx)) * STEP_S;
+    for (const [i, mix] of mixes.entries()) {
+      if (second > mix.end) {
+        mixes.length = i;
+        break;
+      }
+      second = outgoing(mix.plan, second - mix.plan.start);
+    }
+  });
   // The bars keep their width even after the live canvas leaves. A paused resize can change the end of the tail.
   const zoomAt = () => Math.max(AFTER_S, Math.ceil((summary?.width ?? 0) / (2 * columnPx)) * STEP_S);
-  const liveNow = () => transition(zoomAt() + (summary && !reducedMotion.matches ? ZOOM_S : 0));
+  // Moving the canvas out of its slot before pointerup would release capture and lose the seek.
+  const liveNow = () => transition(drag?.clicked !== undefined ? Infinity
+    : zoomAt() + (summary && !reducedMotion.matches ? ZOOM_S : 0));
   /** @type {ReturnType<typeof overview> | null} */
   let scale = null;
   let mark = "";
@@ -174,8 +196,8 @@ export function mount(root, tools, summary) {
   let colored = "";
   /** @type {Bands} */
   let bands;
-  /** @type {Bands | null} */
-  let prior = null;
+  /** @type {Bands[]} */
+  let prior;
 
   const length = () => mirror.state.playback?.track?.duration ?? 0;
   /** @param {number} seconds */
@@ -202,18 +224,16 @@ export function mount(root, tools, summary) {
   function scene(seconds) {
     const live = liveNow();
     const deck = live?.into ?? mirror.state.playback?.track ?? null;
-    const last = phone ? null : live?.history;
-    recolor(deck, live?.out ?? null, last?.out ?? null);
+    const history = !live ? [] : typeof live.phase === "number" ? mixes : mixes.slice(1);
+    recolor(deck, live?.out ?? null, history);
     const into = waveOf(deck?.ref ?? "");
-    if (!live) return { plan: null, now: seconds, out: into, into, secondOf: (u) => u };
+    if (!live) return { plan: null, now: seconds, out: into, into, secondOf: (u) => u, history };
     const { plan } = live;
     const out = waveOf(live.out?.ref ?? "");
     const before = typeof live.phase === "number";
     const now = before ? outputAt(plan, seconds) : behind(plan, seconds - plan.start);
     const secondOf = (/** @type {number} */ u) =>
       before ? outgoing(plan, u) : plan.start + reach(plan, Math.max(0, u));
-    const old = last && waveOf(last.out.ref);
-    const history = last && old ? { plan: last.plan, wave: old } : null;
     return { plan, now, out, into, secondOf, history };
   }
 
@@ -242,8 +262,6 @@ export function mount(root, tools, summary) {
    */
   function draw(width, height) {
     const { plan, now, out, into, history } = view;
-    const last = history?.plan;
-    const endOfLast = last ? last.start + reach(last, untilSilent(last)) : 0;
     const columns = Math.floor(width / columnPx);
     const cursor = now / STEP_S, at = Math.floor(cursor);
     const axis = Math.round(height / 2);
@@ -287,18 +305,24 @@ export function mount(root, tools, summary) {
         const whole = { shape: into, seconds: u, gain: 1, base: bands.deck };
         return [whole, whole];
       }
-      const second = outgoing(plan, u);
-      // Map the left edge back through the previous mix, including its tempo and split columns.
-      if (u < 0 && last && prior && history && second <= endOfLast) {
-        const at = behind(last, second - last.start);
-        const [fall, rise] = gains(last, at);
-        const old = { shape: history.wave, seconds: outgoing(last, at), gain: fall, base: prior.gone };
-        return [old, at < 0 ? old : { shape: out, seconds: second, gain: rise, base: prior.back }];
-      }
       const [outGain, inGain] = gains(plan, u);
-      const going = { shape: out, seconds: second, gain: outGain, base: leaving };
+      let going = { shape: out, seconds: outgoing(plan, u), gain: outGain, base: leaving };
+      if (u < 0) {
+        // Walk the visible mixes backwards. A split column uses both tracks at the same output time.
+        for (const [i, mix] of history.entries()) {
+          if (going.seconds > mix.end) break;
+          const shape = waveOf(mix.out.ref);
+          if (!shape) break;
+          const at = behind(mix.plan, going.seconds - mix.plan.start);
+          const [fall, rise] = gains(mix.plan, at);
+          const old = { shape, seconds: outgoing(mix.plan, at), gain: fall, base: prior[i].gone };
+          if (at >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
+          going = old;
+        }
+        return [going, going];
+      }
       const coming = { shape: into, seconds: plan.start + reach(plan, u), gain: inGain, base: entering };
-      return u < 0 ? [going, going] : u > ends ? [coming, coming] : [going, coming];
+      return u > ends ? [coming, coming] : [going, coming];
     };
 
     /**
@@ -411,10 +435,10 @@ export function mount(root, tools, summary) {
   /**
    * @param {Covered | null} deckTrack
    * @param {Covered | null} goneTrack
-   * @param {Covered | null} previous
+   * @param {Mix[]} history
    */
-  function recolor(deckTrack, goneTrack, previous) {
-    const covers = JSON.stringify([deckTrack, goneTrack, previous].map((track) => [track?.ref, track?.thumb]));
+  function recolor(deckTrack, goneTrack, history) {
+    const covers = JSON.stringify([deckTrack, goneTrack, ...history.map((mix) => mix.out)].map((track) => [track?.ref, track?.thumb]));
     if (covers === colored) return;
     colored = covers;
     palettes.clear();
@@ -423,7 +447,7 @@ export function mount(root, tools, summary) {
       wake();
     };
     bands = bandsOf({ deck: deckTrack, gone: goneTrack }, ready);
-    prior = previous ? bandsOf({ deck: goneTrack, gone: previous }, ready) : null;
+    prior = history.map(({ into, out }) => bandsOf({ deck: into, gone: out }, ready));
   }
 
   /** @param {number} seconds */
@@ -463,9 +487,10 @@ export function mount(root, tools, summary) {
     const visible = live ?? (!phone ? transition(Infinity) : null);
     const previous = visible?.out?.ref;
     const gone = live && live.plan !== coming ? previous : previous && waveOf(previous) ? previous : "";
-    const earlier = !phone && visible?.history?.out.ref;
+    if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
+    const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "", earlier && waveOf(earlier) ? earlier : "");
+    else ask(tools, queued ?? "", gone ?? "", ...earlier);
     wake();
   }
 
@@ -493,6 +518,7 @@ export function mount(root, tools, summary) {
     const column = Math.floor((x + shift) / columnPx);
     if (event.type !== "pointerup" || nextOnAir(mirror) || (phone && to === null)) wake();
     else jump(to ?? within(clicked ?? view.secondOf((page + column) * STEP_S)));
+    if (clicked !== undefined) summary?.refresh();
   }
 
   root.addEventListener("pointerdown", (event) => {

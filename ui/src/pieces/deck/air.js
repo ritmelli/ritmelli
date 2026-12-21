@@ -249,18 +249,14 @@ export function crossedNow(mirror) {
  * The dock and the next line use crossedNow for the actual overlap.
  * The carousel ends at silence. The visor and the ambient keep the last beats of the transition.
  * @param {Tools["mirror"]} mirror
+ * @param {(out: PlaybackTrack | null, into: PlaybackTrack | null, plan: EffectsPlan | null) => void} [handover]
  */
-export function liveTransition(mirror) {
+export function liveTransition(mirror, handover) {
   let plan = "null", size = 0, latest = "", overlapping = false, repeated = false;
   /** @type {PlaybackTrack | null} */
   let seen = null;
   /** @type {PlaybackTrack | null} */
   let left = null;
-  // A wide visor can still show the preceding mix after a short track hands over.
-  /** @type {{plan: EffectsPlan, out: PlaybackTrack} | null} */
-  let earlier = null;
-  /** @type {{plan: EffectsPlan, out: PlaybackTrack} | null} */
-  let latestMix = null;
   function remember() {
     const { playback, queue, transition } = mirror.state;
     const last = queue?.history?.at(-1) ?? null;
@@ -273,12 +269,10 @@ export function liveTransition(mirror) {
     const changed = (track?.video ?? track?.ref) !== (seen?.video ?? seen?.ref);
     if (advanced || now !== plan || (crossing && !overlapping) || changed) {
       left = advanced ? last : seen;
-      earlier = left && (left.video ?? left.ref) === (seen?.video ?? seen?.ref) ? latestMix : null;
+      handover?.(left, track, transition?.done ?? null);
       repeated = false;
     }
     if (playback?.repeat && !crossing) repeated = true;
-    const done = transition?.done;
-    latestMix = left && done && done.at > 0 && !repeated ? { plan: done, out: left } : null;
     [plan, size, latest, seen, overlapping] = [now, count, recorded, track, crossing];
   }
   mirror.subscribe(remember);
@@ -293,7 +287,7 @@ export function liveTransition(mirror) {
       const audible = Math.round((preview.ahead + untilSilent(preview.plan)) * RATE) / RATE;
       if (audible <= BEFORE_S) {
         const progress = 0.2 * (1 - audible / BEFORE_S);
-        return { plan: preview.plan, out: track, into: preview.next, phase: preview.seconds, progress, history: latestMix };
+        return { plan: preview.plan, out: track, into: preview.next, phase: preview.seconds, progress };
       }
     }
     if (!done || done.at <= 0 || repeated) return null;
@@ -305,14 +299,14 @@ export function liveTransition(mirror) {
     if (elapsed < 0 || after >= tail) return null;
     // A long overlap can hand over before the covers move. Keep both waves and the outgoing background.
     if (Math.round(after * RATE) < -BEFORE_S * RATE) {
-      return { plan: done, out: left, into: track, phase: /** @type {Phase} */ ("early"), progress: 0, history: earlier };
+      return { plan: done, out: left, into: track, phase: /** @type {Phase} */ ("early"), progress: 0 };
     }
     const share = stage === "overlap" ? crossed(done, elapsed) : null;
     const progress = share === null ? 0.8 + 0.2 * Math.max(0, after / AFTER_S) : 0.2 + 0.6 * share;
     const out = left;
     /** @type {Phase} */
     const phase = share === null ? "complete" : "crossing";
-    return { plan: done, out, into: track, phase, progress, history: earlier };
+    return { plan: done, out, into: track, phase, progress };
   };
 }
 
