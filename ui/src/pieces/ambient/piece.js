@@ -124,10 +124,12 @@ function paint() {
     } else over.element.style.opacity = String(mixing.progress);
     return;
   }
-  if (pc && crossing) {
+  if (pc && (crossing || front)) {
+    const finished = front || root.style.getPropertyValue("--blend") === "1";
     root.style.removeProperty("--blend");
-    // A seek can cancel the sweep halfway through. Never unmask a partial cover over the current one.
-    show(over, null);
+    // Stop fades the finished cover to graphite. A cancelled preview must never uncover the next track.
+    if (cover === null && finished) show(under, null);
+    else if (crossing) show(over, null);
   }
   if (lit && cover !== null && under.src !== cover) {
     show(over, under.src);
