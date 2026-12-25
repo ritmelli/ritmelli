@@ -39,6 +39,10 @@ a = Analysis(
         "ritmelli", filter=lambda name: not any(fnmatchcase(f"{name.split('.')[-1]}.py", t) for t in tests)
     ) + ["pedalboard"],
 )
+modules_file = os.path.join(workpath, "modules.txt")
+with open(modules_file, "w", encoding="ascii") as f:
+    f.write("\n".join(sorted({"ritmelli.exe", *(os.path.basename(name) for name, _, _ in a.binaries)})))
+a.datas += [("modules.txt", modules_file, "DATA")]
 numbers = (*map(int, VERSION.split(".")), 0)
 version = VSVersionInfo(
     ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
