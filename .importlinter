@@ -49,6 +49,7 @@ forbidden_modules =
     ritmelli.features
     ritmelli.machine
     ritmelli.ports
+    ritmelli.reports
     ritmelli.sources
     ritmelli.storage
     ritmelli.testing

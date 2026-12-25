@@ -67,15 +67,15 @@ def test_an_unknown_op_keeps_the_child_and_said_picks_the_keep() -> None:
 def test_only_an_answer_the_source_misread_is_a_fault_worth_a_report(
     recorded: list[dict[str, Any]],
 ) -> None:
-    errors = [LookupError(), TypeError(), AttributeError(), ValueError("Private video")]
+    errors = [LookupError(), KeyError(), TypeError(), AttributeError(), ValueError()]
 
     def fails(request: Mapping[str, Any], _: Callable[[float], None]) -> object:
         raise errors[request["id"]]
 
-    lines = [json.dumps({"id": each, "op": "search"}) for each in range(4)]
+    lines = [json.dumps({"id": each, "op": "search"}) for each in range(5)]
     child.serve({"search": fails}, lambda _: ("", True), lines, io.StringIO())
     assert {told["where"] for told in recorded} == {"search"}
-    assert [told["opens"] for told in recorded] == [True, True, True, False]
+    assert [told["opens"] for told in recorded] == [True, True, True, True, False]
 
 
 def test_no_name_no_such_source_or_no_input_exits_with_2(
