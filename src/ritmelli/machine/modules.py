@@ -7,10 +7,9 @@ import sys
 from pathlib import Path
 
 OF_WINDOWS = (
-    "ntdll.dll kernel32.dll kernelbase.dll ucrtbase.dll msvcrt.dll msvcp_win.dll"
-    " combase.dll ole32.dll rpcrt4.dll audiodg.exe audioeng.dll audiokse.dll"
-    " audioses.dll mmdevapi.dll avrt.dll ksuser.dll winmm.dll wdmaud.drv dsound.dll"
-    " wmalfxgfxdsp.dll"
+    "ntdll.dll kernel32.dll kernelbase.dll ucrtbase.dll msvcrt.dll audiodg.exe"
+    " audioeng.dll audiokse.dll audioses.dll mmdevapi.dll avrt.dll ksuser.dll winmm.dll"
+    " wdmaud.drv dsound.dll wmalfxgfxdsp.dll"
 ).split()
 
 

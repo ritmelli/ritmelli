@@ -2,6 +2,7 @@ import re
 from typing import Any
 
 from ritmelli.reports.allowlist import Kept, ago, rounded
+from ritmelli.reports.crash_event_test import CODE, CRASH, DEBUG_ID
 
 type Raw = dict[str, Any]
 
@@ -28,7 +29,6 @@ ONE_NUMBER_OF_EACH = (
     " setup.mic_filter_failed=exit updater.failing=days filter.installed=hosts"
     " filter.no_ring=count"
 )
-DEBUG_ID = "812bb686-c3d7-498e-930a-3ad751eae3e9-1b"
 NEVER = "lufs bpm duration_seconds bytes expected".split()
 SWITCHES = "autoplay auto_level monitor mute voice_monitor repeat shuffle maximize_window telemetry"
 
@@ -108,16 +108,15 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
     assert Kept.of_record({"kind": "start", "pid": 4012}) == ({}, 2)
     build = {"version": "10.0.26300.1", "debug_id": DEBUG_ID}
-    code = {"exception": 3221225477}
-    whole = {**code, "offset": 6699, "size": 151552}
+    whole = CRASH["numbers"]
     crash = journaled("crash", process="app", **build, numbers={**whole, "pid": 4012})
     told = {"kind": "crash", "process": "app"}
     ntdll = {"module": {"name": "ntdll.dll", **build}, "numbers": whole}
     assert Kept.of_record(crash | {"module": "NTDLL.dll"}) == (told | ntdll, 1)
-    other = {"module": {"name": "other"}, "numbers": code}
+    other = {"module": {"name": "other"}, "numbers": CODE}
     assert Kept.of_record(crash | {"module": "THXAPO.dll"}) == (told | other, 6)
-    unnamed = journaled("crash", process="app", module="other", numbers=code)
-    assert Kept.of_record(unnamed) == (told | other, 1)
+    unnamed = journaled("crash", process="app", module="other", numbers=CODE)
+    assert Kept.of_record(unnamed) == (told | other, 0)
 
 
 def test_a_step_keeps_only_its_listed_fields_and_the_values_they_can_take() -> None:

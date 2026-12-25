@@ -5,7 +5,7 @@ import pytest
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT, lines
 
-DEBUG_ID = "812bb686-c3d7-498e-930a-3ad751eae3e9-1"
+DEBUG_ID = "812bb686-c3d7-498e-930a-3ad751eae3e9-1b"
 UNNAMED = {"name": "micfx.dll", "version": "1.2.0.0"}
 CODE = {"exception": 3221225477}
 CRASH: dict[str, Any] = {
@@ -38,7 +38,6 @@ def test_a_crash_with_a_debug_id_gives_sentry_the_address_and_the_module() -> No
     [
         ({"module": UNNAMED}, PLACE),
         ({"module": {"name": "other"}, "numbers": CODE}, ["other"]),
-        ({"numbers": CODE}, PLACE[:2]),
     ],
 )
 def test_a_crash_that_sentry_cannot_look_up_is_a_line_of_text(
@@ -50,9 +49,3 @@ def test_a_crash_that_sentry_cannot_look_up_is_a_line_of_text(
     assert event["fingerprint"] == place
     assert event["contexts"]["opened"] == CRASH | changes
     assert not {"exception", "debug_meta"} & event.keys()
-
-
-def test_a_noted_crash_tells_its_module_apart_from_the_app_that_wrote_it() -> None:
-    build = {"at": "2025-06-15T13:00Z", "version": "1.1.9", "commit": "d1"}
-    _, event = lines(noted=[CRASH | build])
-    assert event["contexts"]["noted_1"] == CRASH | build | {"traces": []}

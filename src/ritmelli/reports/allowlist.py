@@ -167,7 +167,7 @@ def _module(raw: Raw, /) -> tuple[Raw, int]:
     given = {field: raw[field] for field in MODULE if field in raw}
     name = public_name(raw["module"])
     if name is None:
-        return {"name": OTHER}, len(given) + 1
+        return {"name": OTHER}, len(given) + (raw["module"] != OTHER)
     kept, left_out = _only(given, MODULE)
     return {"name": name, **kept}, left_out
 
