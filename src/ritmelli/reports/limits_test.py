@@ -28,6 +28,8 @@ def test_an_error_leaves_once_a_utc_day_and_the_next_report_says_how_often_it_ca
     first_day = [kept.take("pair.py", late, "app", 30) for _ in range(10)]
     assert first_day == [30, *[None] * 9]
     assert kept.take("pair.py", late + MINUTE, "app", 1) == 271
+    for now in (late, late + MINUTE):
+        assert kept.take("pair.py", now, "app", 1) is None
     errors = [f"error {n}" for n in range(int(limits.AUTOMATIC))]
     for days, on_the_day_before in ((2, 1), (3, None)):
         set_back = late + days * DAY
@@ -38,7 +40,7 @@ def test_an_error_leaves_once_a_utc_day_and_the_next_report_says_how_often_it_ca
         kept = Limits(path)
         for each in ("error 0", "one more"):
             assert kept.take(each, midnight + MINUTE, "app", 1) is None
-    assert kept.take("pair.py", ahead, "app", 1) == 1
+    assert kept.take("pair.py", ahead, "app", 1) == 3
 
 
 def test_a_day_caps_automatic_reports_those_of_devices_and_those_of_a_person_apart(
