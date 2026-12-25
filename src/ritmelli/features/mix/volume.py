@@ -23,7 +23,7 @@ MIN_STEP_UP = Constant(
     0.05, "level", why="Near silence 3 dB is inaudible; a step up must be heard."
 )
 FLOOR = Constant(
-    0.03, "level", why="A step down never lands where nobody hears. Silence is pause."
+    0.03, "level", why="A step down from above it stays heard. Silence is pause."
 )
 
 
@@ -48,7 +48,7 @@ class Volume(Command):
         elif self.step == "up":
             level = min(1.0, max(now * STEP, now + MIN_STEP_UP))
         elif self.step == "down":
-            level = max(FLOOR, now / STEP)
+            level = min(now, max(FLOOR, now / STEP))
         else:
             return Outcome(state, rejected=Rejected("volume.needs_level_or_step"))
         return Outcome(

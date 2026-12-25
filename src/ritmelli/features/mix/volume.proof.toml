@@ -15,6 +15,19 @@ args = {level = 2.0}
 reply = {ok = true, data = {level = 1.0}}
 
 [[step]]
+role = "remote"
+command = "volume"
+args = {level = 0.0}
+reply = {ok = true, data = {level = 0.0}}
+
+[[step]]
+role = "remote"
+command = "volume"
+args = {step = "down"}
+reply = {ok = true, data = {level = 0.0}}
+state = {"mix.volume" = 0.0}
+
+[[step]]
 role = "pc"
 command = "volume"
 args = {}
