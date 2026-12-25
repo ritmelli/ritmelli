@@ -23,7 +23,7 @@ def here(code: CodeType, after: int, /) -> dict[str, Any]:
     return {"file": file, "function": code.co_name, "line": line, "ours": True}
 
 
-def test_a_fault_has_its_last_50_lines_and_what_came_before_it_and_no_text() -> None:
+def test_a_fault_has_its_last_lines_and_what_came_before_it_and_no_text() -> None:
     secrets = (
         "Nome Secreto busca secreta https://youtu.be/dQw4w9WgXcQ dQw4w9WgXcQ fulano "
         r"Microfone Secreto (USB) C:\Users\fulano\Music\Nome Secreto.m4a tok_segredo"
@@ -44,7 +44,7 @@ def test_a_fault_has_its_last_50_lines_and_what_came_before_it_and_no_text() -> 
     }
 
 
-def test_a_fault_keeps_3_causes_and_a_cycle_of_causes_ends() -> None:
+def test_a_fault_keeps_the_nearest_causes_and_a_cycle_of_causes_ends() -> None:
     def causes(*errors: BaseException) -> list[str]:
         for error, cause in pairwise(errors):
             error.__cause__ = cause

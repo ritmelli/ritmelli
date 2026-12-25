@@ -52,13 +52,13 @@ def tell(record: Record, /) -> None:
 
 def described(error: BaseException, where: str, /) -> Record:
     """The record of a fault, not told yet."""
-    opens = not getattr(error, "expected", False)
+    opens = getattr(error, "expected", False) is not True
     return {"kind": "fault", "opens": opens, "where": where, "fault": traced(error)}
 
 
 def kept(record: Record, /) -> bool:
-    """Tells a fault that is already data, once a minute for each place that fails, with
-    `more` for how many it left out since. False only for one it leaves out."""
+    """Tells a fault that is already data, once in AGAIN_S for each place that fails,
+    with `more` for how many it left out since. False only for one it leaves out."""
     if _put is None:
         return True
     told = record["fault"]

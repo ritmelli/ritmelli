@@ -40,7 +40,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - conselho = council (two models of two providers read a stage plan once, and each gives a score from 0 to 10)
 - conversor = converter (the RVC of the voice changer, in numpy, whose models run in ONNX Runtime)
 - decodificador = decoder (what gives the audio of a stream in blocks of 48 kHz)
-- defeito gravado = fault (an exception as data: its type, the file, the function and the line of each frame, up to 3 causes and a few numbers, never its text)
+- defeito gravado = fault (an exception as data: its type, the file, the function and the line of each frame, its causes and a few numbers, never its text)
 - degrau = glass tier (how high a glass sits: anchored, fixed to the window with no shadow; floating, a panel over the page with a soft shadow; raised, the dock, with the strongest edge and shadow)
 - deixar no ponto = cue (put a deck at a point of its track: a seek, or the next deck going on from a kept block)
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)

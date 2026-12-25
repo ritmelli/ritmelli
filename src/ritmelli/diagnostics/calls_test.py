@@ -1,6 +1,7 @@
 import io
 import json
 import re
+from http.client import IncompleteRead
 from typing import Any
 
 import numpy as np
@@ -15,7 +16,7 @@ type Told = list[calls.Record]
 def came(process: str, where: str, error: str, *lines: tuple[str, int]) -> calls.Record:
     frames = [{"file": file, "line": line} for file, line in lines]
     told = {"type": error, "frames": frames}
-    return {"process": process, "kind": "fault", "where": where, "fault": told}
+    return {"process": process, "where": where, "fault": told}
 
 
 def test_no_destination_tells_nothing(capsys: pytest.CaptureFixture[str]) -> None:
@@ -29,7 +30,7 @@ def test_each_call_tells_one_record_with_its_time_and_no_text(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(calls.time, "monotonic", lambda: calls.BEGAN + 1.23456)
-    diagnostics.fault(OSError("Nome Secreto"), "skip")
+    diagnostics.fault(OSError("Nome Secreto", "busca secreta"), "skip")
     diagnostics.reason("deck.late", seconds=1.5)
     diagnostics.health("deck.stuck", opens=True, seconds=1.5)
     for told in recorded:
@@ -50,10 +51,11 @@ def test_a_known_failure_opens_no_report(recorded: Told) -> None:
 
     diagnostics.fault(Refused(), "load")
     diagnostics.fault(OSError(), "load", expected=True)
-    assert [told["opens"] for told in recorded] == [False, False]
+    diagnostics.fault(IncompleteRead(b"", 97), "load")
+    assert [told["opens"] for told in recorded] == [False, False, True]
 
 
-def test_a_place_that_keeps_failing_is_told_once_a_minute_with_how_many_it_left_out(
+def test_a_place_that_keeps_failing_is_told_once_in_a_while_with_how_many_it_left_out(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock = [0.0]

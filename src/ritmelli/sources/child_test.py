@@ -67,7 +67,7 @@ def test_an_unknown_op_keeps_the_child_and_said_picks_the_keep() -> None:
 def test_only_an_answer_the_source_misread_is_a_fault_worth_a_report(
     recorded: list[dict[str, Any]],
 ) -> None:
-    errors = [KeyError(), TypeError(), AttributeError(), ValueError("Private video")]
+    errors = [LookupError(), TypeError(), AttributeError(), ValueError("Private video")]
 
     def fails(request: Mapping[str, Any], _: Callable[[float], None]) -> object:
         raise errors[request["id"]]
