@@ -18,7 +18,7 @@ WAIT_S = 15
 
 
 def fails(_: Sequence[str]) -> int:
-    raise ValueError(*SECRETS)
+    raise RuntimeError(*SECRETS)
 
 
 def fault_of(line: str) -> dict[str, Any]:
@@ -65,15 +65,14 @@ def test_a_mode_that_a_person_opens_still_raises(
 ) -> None:
     for name in ("--run", "--mock", "--describe", "--contract"):
         monkeypatch.setitem(app.MODES, name, fails)
-        with pytest.raises(ValueError, match=SECRETS[0]):
+        with pytest.raises(RuntimeError, match=SECRETS[0]):
             app.main([name])
 
 
-def test_a_source_that_does_not_exist_exits_with_2_and_says_so(
-    stacks: list[str], capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert app.main(["--source", "nada"]) == 2
-    assert capsys.readouterr().err == "no source named nada\n"
+def test_an_action_the_mic_setup_does_not_know_still_exits_with_2() -> None:
+    with pytest.raises(SystemExit) as ended:
+        app.main([MIC_MODE, "nada"])
+    assert ended.value.code == 2
 
 
 def test_a_child_with_no_stderr_runs_all_the_same(

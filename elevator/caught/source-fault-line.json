@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/app_child_test.py", "rule": "RUF043", "time": "2026-12-25T23:17:59+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/transition/fade_plan_test.py", "rule": "uv run pytest", "time": "2026-12-25T23:24:16+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "6b01dfd3e389e0aa69e012f0be99d3e981e7c4727b01a5cb6678e64255c44df4"
+  "fingerprint": "9d5364a4260cfe6afa01e174b2f04a83184d94627b7bb524b53f479e85d47e57"
 }
