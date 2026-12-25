@@ -111,6 +111,7 @@ def test_no_text_of_the_request_reaches_the_record() -> None:
             f"    at {secret} ({MAIN}:2:1)",
             f"arrange@{SRC}/{secret}.js:1:1",
             f"arrange@{MAIN}?{secret}:1:1",
+            f"arrange@{SRC}/pieces/../main.js:1:1",
         ]
         record = kept(body((secret, stack), (secret, stack)), Role.PUBLIC)
         frames = [frame("main.js", "<anonymous>", line) for line in (2, 1)]
@@ -129,7 +130,7 @@ def test_an_error_whose_places_are_all_out_of_our_files_is_dropped(
         "a file the app cannot open": f"@{SRC}/unreadable.js:1:1",
         "a file cut in the middle of a letter": f"@{SRC}/torn.js:1:1",
         "a file of an extension": "@chrome-extension://abc/a.js:0:0",
-        "a script of an extension": "    at x (chrome-extension://abc/a.js:1:1)",
+        "a script of an extension": "    at x (chrome-extension://abc/src/main.js:1:1)",
     }
     faults = PageFaults()
     sent = {
