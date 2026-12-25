@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/transports/page_fault.py"
+function = "PageFaults.take"
+change = "role is Role.PC -> role is not Role.PC"
+why = "The two queues swap owners: both start empty and have the same cap, so the pc and the other devices still have one each."
