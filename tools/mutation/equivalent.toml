@@ -129,3 +129,9 @@ file = "src/ritmelli/sources/youtube/ids.py"
 function = "<module>"
 change = "'^[A-Za-z0-9_-]{11}$' -> '[A-Za-z0-9_-]{11}$'"
 why = "Every use of VIDEO_ID is a match, which only tries the start of the text, so the ^ adds nothing."
+
+[[mutant]]
+file = "installer/build_info.py"
+function = "check_binaries"
+change = "'ascii' -> *()"
+why = "installer/ritmelli.spec writes modules.txt in ASCII, which reads the same in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
