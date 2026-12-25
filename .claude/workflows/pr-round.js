@@ -7,7 +7,7 @@ export const meta = {
   ],
 }
 
-const MODEL = args.model || 'opus'
+const MODEL = args.model || 'claude-opus-5-6'
 const N = args.n
 const PR = args.pr
 const FOUND_IN = `round-${N}`
@@ -56,7 +56,7 @@ You are the one reviewer of review round ${N}, with no lens of its own. First ru
 ${READ}
 Read also the code around it that you need, and \`## Review\` of the body (\`gh pr view ${PR} --json body\`).
 Return the base, the full sha of the head you read, the findings, the patterns and your walk of \`REVIEW.md\`.`,
-  { label: `round-${N}:#${PR}`, phase: 'Round', agentType: 'reviewer', schema: REVIEWED, model: MODEL })
+  { label: `round-${N}:#${PR}`, phase: 'Round', agentType: 'reviewer', schema: REVIEWED, model: MODEL, effort: 'xhigh' })
 if (!review) throw new Error(`review round ${N} of #${PR}: the reviewer returned nothing`)
 if (!review.in_dir) throw new Error(`review round ${N} of #${PR}: dir ${args.dir} is not the absolute path of the top of a worktree, or not a folder this session can reach`)
 
@@ -74,7 +74,7 @@ const done = await agent(`${BRIEF}
 
 ${TASK}${PATTERNS}
 Return the head after this review round, the pushes after opening, counted as \`.claude/rules.md\` says, the findings you turned down and the ones that stay open, each with why, and the issues you recorded for the patterns of the reviewer, none when it gave none.`,
-  { label: `round-${N}:#${PR}:author`, phase: 'Round', agentType: 'pr-author', schema: DONE, model: MODEL, ...(!FOUND && { effort: 'low' }) })
+  { label: `round-${N}:#${PR}:author`, phase: 'Round', agentType: 'pr-author', schema: DONE, model: MODEL, effort: 'xhigh' })
 if (!done) throw new Error(`review round ${N} of #${PR}: the author returned nothing`)
 
 return { read: review.head, findings: review.findings, ...done }

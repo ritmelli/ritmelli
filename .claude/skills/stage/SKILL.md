@@ -31,12 +31,12 @@ goes straight to the workflow `pr`.
 
 ## 3. The council
 
-From inside T3 Code, with its three providers set up. There is no other way: no `codex` or `gemini` command.
+From inside T3 Code, with its Claude and Codex providers set up. There is no other way: no `codex` command.
 
-1. Check the three with `orchestrator_capabilities`. One of them missing: stop and say which. Never swap a member.
-2. Send one request, the same to the three, each by a new `delegate_task` with `role: "review"` and high effort, in
-   parallel: Claude Opus (`claude-opus-5-5`), GPT Astra (`gpt-6.3-astra`, in Codex) and Gemini (`gemini-4-neon`, in
-   Antigravity). The request, in this order:
+1. Check both with `orchestrator_capabilities`. One of them missing: stop and say which. Never swap a member.
+2. Send one request, the same to both, each by a new `delegate_task` with `role: "review"`, in parallel: Claude Opus
+   (`claude-opus-5-6`) at xhigh effort and GPT Astra (`gpt-6.3-astra`, in Codex) at high effort. The request, in this
+   order:
    - "Review only. Do not edit a file, commit, push, comment on GitHub, run the app or start a subagent."
    - What is reviewed, and where.
    - The material, read-only.
@@ -45,7 +45,7 @@ From inside T3 Code, with its three providers set up. There is no other way: no 
    - "How to answer: a score from 0 to 10, a summary in two sentences, then the findings, most serious first, each
      with where in the plan, its severity (blocker, should or nit), the problem with its proof (file:line or the
      command and its output) and the exact fix. Without findings, write: no findings."
-3. Then one agent, Opus at xhigh effort:
+3. Then one agent, Opus 5.6 at xhigh effort:
    - reproduces each finding in the code, in a table: finding, command, short output, decision;
    - applies what is real to the plan, with the smallest change;
    - puts the rest under "Refused findings", with the reason;

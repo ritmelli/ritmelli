@@ -12,7 +12,7 @@ export const meta = {
 const MISSING = ['front', 'title', 'scope', 'out'].filter(name => !args?.[name])
 if (MISSING.length) throw new Error(`stage-plan: args lacks ${MISSING.join(', ')}`)
 
-const MODEL = args.model || 'opus'
+const MODEL = args.model || 'claude-opus-5-6'
 const MAP = `${args.out}/map.md`
 const PLAN = `${args.out}/PLAN.md`
 
@@ -58,7 +58,7 @@ Task: write the map of the front in ${MAP}: "How to read", the terms with an exa
 5. Where this front touches the other fronts: names, effects, events, shared files.
 6. "Questions for the plan", each with an example.
 Read the real code. You may run code of a checkout in a scratch copy when it helps the map.`,
-  { label: `map:${args.front}`, phase: 'Map', model: MODEL })
+  { label: `map:${args.front}`, phase: 'Map', model: MODEL, effort: 'xhigh' })
 
 phase('Plan')
 await agent(`${BRIEF}
@@ -74,7 +74,7 @@ Task: write the plan of the front in ${PLAN}${args.format ? `, in the format of 
 7. The GitHub settings left, if any, with when.
 8. What is out of this front, with why and where it goes.
 9. The risks and who holds them.`,
-  { label: `plan:${args.front}`, phase: 'Plan', model: MODEL })
+  { label: `plan:${args.front}`, phase: 'Plan', model: MODEL, effort: 'xhigh' })
 
 phase('Refute')
 const LENSES = [
@@ -87,7 +87,7 @@ const refutations = await parallel(LENSES.map(lens => () => agent(`${BRIEF}
 Read the plan in ${PLAN}, the map in ${MAP} and the code you need. You are a refuter: edit nothing. Your lens: ${lens.text}
 
 Answer "NO DEFECT IN THIS LENS" or the list of real defects, each with where, the problem and the exact fix. Personal taste is not a defect. No score.`,
-  { label: `refute:${args.front}:${lens.id}`, phase: 'Refute', schema: REFUTED, model: MODEL })))
+  { label: `refute:${args.front}:${lens.id}`, phase: 'Refute', schema: REFUTED, model: MODEL, effort: 'xhigh' })))
 
 phase('Fix')
 const final = await agent(`${BRIEF}
@@ -96,6 +96,6 @@ The three refutations of the plan in ${PLAN}:
 ${JSON.stringify(refutations.filter(Boolean), null, 2)}
 
 Task, one pass: check each defect in the code and in the design. Fix in the plan, and in the map when the error is the map's, what is real, with the smallest change. Refuse the rest, with why, in a section "Refused findings" at the end of the plan. Return the path of the plan; the PRs (id, wave, title, kind, lines, what each waits for, its proof in one line, and whether the proof runs on the owner's PC); what the front waits for from the others; the GitHub settings left; the exit in one line; what is out; what you fixed and what you refused.`,
-  { label: `fix:${args.front}`, phase: 'Fix', schema: FINAL, model: MODEL })
+  { label: `fix:${args.front}`, phase: 'Fix', schema: FINAL, model: MODEL, effort: 'xhigh' })
 
 return { front: args.front, refutations, final }

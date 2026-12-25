@@ -37,7 +37,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - código de pareamento = pairing code (the six digits the pc shows; typed on a phone, it pairs it, once, within 5 minutes)
 - colchão = cushion (the 120 ms of silence the voice changer writes in the voice track before its first converted batch, so a late batch plays silence and not a gap)
 - compasso = downbeat (the first beat of a bar)
-- conselho = council (three models of three providers read a stage plan once, and each gives a score from 0 to 10)
+- conselho = council (two models of two providers read a stage plan once, and each gives a score from 0 to 10)
 - conversor = converter (the RVC of the voice changer, in numpy, whose models run in ONNX Runtime)
 - decodificador = decoder (what gives the audio of a stream in blocks of 48 kHz)
 - degrau = glass tier (how high a glass sits: anchored, fixed to the window with no shadow; floating, a panel over the page with a soft shadow; raised, the dock, with the strongest edge and shadow)

@@ -8,7 +8,7 @@ export const meta = {
   ],
 }
 
-const MODEL = args.model || 'opus'
+const MODEL = args.model || 'claude-opus-5-6'
 const PR = args.pr
 
 const BRIEF = `PR #${PR}, in the clone ${args.dir}, on the branch ${args.branch}. Its spec: ${args.spec}${args.section ? `, the section "${args.section}"` : ''}. A spec that starts with # is an issue of this repository: read it with \`gh issue view\`.
@@ -41,7 +41,7 @@ Otherwise run the proof card of the spec on the head of now of the PR. Read the 
 The card was corrected after an earlier proof: ${args.note}
 Run the corrected card.` : ''}
 Return the verdict, the full sha of the head, each item, and whether you updated the body.`,
-  { label: `prove:#${PR}`, phase: 'Prove', agentType: 'verifier', schema: PROVED, model: MODEL })
+  { label: `prove:#${PR}`, phase: 'Prove', agentType: 'verifier', schema: PROVED, model: MODEL, effort: 'xhigh' })
 
 if (proof && !proof.in_dir) throw new Error(`proof of #${PR}: dir ${args.dir} is not the absolute path of the top of a worktree, or not a folder this session can reach`)
 
@@ -56,6 +56,6 @@ Close the body of the PR. Change only the body, with \`gh pr edit ${PR} --body-f
 - After \`git fetch\`, run \`uv run python tools/check_citations.py <head>\` with the body on its standard input, and fix each citation it prints.
 - Wait for the Budget run of your last edit (\`gh run list --workflow budget.yml --branch ${args.branch} --event pull_request\`), once a minute, up to 25 minutes.
 Return ready only when each step of that run passed; otherwise return the steps that failed. Return also the head, the pushes and the findings still open.`,
-  { label: `close:#${PR}`, phase: 'Close', agentType: 'pr-author', effort: 'low', schema: CLOSED, model: MODEL })
+  { label: `close:#${PR}`, phase: 'Close', agentType: 'pr-author', schema: CLOSED, model: MODEL, effort: 'xhigh' })
 
 return { proof, close }

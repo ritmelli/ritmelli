@@ -7,7 +7,7 @@ export const meta = {
   ],
 }
 
-const MODEL = args.model || 'opus'
+const MODEL = args.model || 'claude-opus-5-6'
 const PR = args.pr
 
 const WHY = args.reason === 'main-moved'
@@ -34,7 +34,7 @@ Read the fix spec whole. Reproduce each failure it gives before you change anyth
 When one reproduces, end the merge first: resolve each conflict inside its region, change nothing outside the conflicts, and commit it. When the merge alone fixes each failure, run \`uv run python tools/own_change.py origin/<base>\` with the head before and \`HEAD\` on its input: one id twice means the push only merged the base, also when it resolved a conflict, so push it with no review round and no new proof, wait for the checks, and return same_change true. Otherwise, at 3 pushes, push nothing: return the full sha of the head before as the head after too, and each failure of the fix spec in \`open\`, with "push limit: close the PR and start again with a smaller plan". Below 3, the smallest fix, the commits you need and one push, and wait for the checks. Record with \`--found-in proof\` each failed card item that the fix spec gives as a defect of the code, and nothing else: the final reviewer recorded the reasons of a hold. Do not touch the body: the proof closes it.
 When reporting a split in \`open\`, use the original remote head for both \`prev_head\` and \`head\`.
 Return in_dir, the head before, the head after your push, main_before, the next review round, same_change, and the failures you turned down and the ones that stay open, each with why.`,
-  { label: `fix:#${PR}`, phase: 'Fix', agentType: 'pr-author', schema: FIXED, model: MODEL })
+  { label: `fix:#${PR}`, phase: 'Fix', agentType: 'pr-author', schema: FIXED, model: MODEL, effort: 'xhigh' })
 
 if (!fix) throw new Error(`fix of #${PR}: the author returned nothing`)
 if (!fix.in_dir) throw new Error(`fix of #${PR}: dir ${args.dir} is not the absolute path of the top of a worktree, or not a folder this session can reach`)
