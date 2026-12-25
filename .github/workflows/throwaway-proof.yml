@@ -1,0 +1,118 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: Write the scripts
+        run: |
+          cat > "$RUNNER_TEMP/sweep.py" <<'EOF'
+          import json
+          import sys
+          from collections import Counter
+          from datetime import datetime
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from ritmelli.features.telemetry.state import TelemetryState
+          from ritmelli.reports.installation import Installation
+
+          YES = TelemetryState("on", "3")
+          raised, tried, coded, wrong = Counter(), 0, 0, 0
+
+
+          def opened(folder, raw):
+              global tried, coded, wrong
+              (folder / "installation.json").write_bytes(raw)
+              tried += 1
+              try:
+                  installation = Installation(folder)
+              except Exception as error:
+                  raised[type(error).__name__] += 1
+                  if raised[type(error).__name__] <= 2:
+                      print("raises", type(error).__name__, error, raw[-40:])
+                  return
+              coded += installation.id is not None
+              wrong += installation.id is None and installation.may(YES, "3")
+
+
+          with TemporaryDirectory() as top:
+              folder = Path(top)
+              code = {"id": "0123456789abcdef" * 2, "since": 1798236369.845092}
+              valid = json.dumps(code, indent=1).encode()
+              for at in range(len(valid)):
+                  for byte in b"E-9N .+0Ie":
+                      opened(folder, valid[:at] + bytes([byte]) + valid[at + 1 :])
+              print("one byte:", tried, "tried,", coded, "with a code,", wrong, "may with no code,", dict(raised))
+              raised.clear()
+              for since in ("1e300", "-1e300", "-1.5", "1e17", "NaN", "Infinity", "-Infinity"):
+                  before = sum(raised.values())
+                  opened(folder, valid.replace(b"1798236369.845092", since.encode()))
+                  print(since, "raises" if sum(raised.values()) > before else "does not raise")
+              print("values:", dict(raised), wrong, "may with no code")
+
+          for at in ("0001-01-01 00:00:00", "9999-12-31 23:59:59", "1969-12-31 23:59:59", "2026-04-03 10:20:30"):
+              try:
+                  print(at, "->", datetime.strptime(at, "%Y-%m-%d %H:%M:%S").astimezone())
+              except Exception as error:
+                  print(at, "-> raises", type(error).__name__, error)
+          sys.exit(0)
+          EOF
+          cat > "$RUNNER_TEMP/refusals.py" <<'EOF'
+          import os
+          import winreg
+          from datetime import datetime
+
+          path = rf"Software\ritmelli-setup-probe-{os.getpid()}"
+          with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as root:
+              winreg.HKEY_LOCAL_MACHINE = root
+              from ritmelli.machine.setup_choice import refusal
+
+              with winreg.CreateKey(root, r"SOFTWARE\Ritmelli") as key:
+                  winreg.SetValueEx(key, "Metricas", 0, winreg.REG_DWORD, 0)
+                  winreg.SetValueEx(key, "MetricasVersao", 0, winreg.REG_DWORD, 3)
+                  for at in ("0001-01-01 00:00:00", "9999-12-31 23:59:59", "1969-12-31 23:59:59", "3500-01-01 00:00:00", "2026-04-03 10:20:30"):
+                      winreg.SetValueEx(key, "MetricasQuando", 0, winreg.REG_SZ, at)
+                      try:
+                          print("refusal() at", at, "->", refusal())
+                      except Exception as error:
+                          print("refusal() at", at, "-> raises", type(error).__name__, error)
+          for each in (rf"{path}\SOFTWARE\Ritmelli", rf"{path}\SOFTWARE", path):
+              winreg.DeleteKey(winreg.HKEY_CURRENT_USER, each)
+          EOF
+      - name: The times of the registry, in three time zones
+        run: |
+          for zone in 'UTC' 'E. South America Standard Time' 'Tokyo Standard Time'; do
+            powershell -Command "Set-TimeZone -Id '$zone'"
+            echo "== $zone"
+            uv run python "$RUNNER_TEMP/refusals.py"
+            uv run python "$RUNNER_TEMP/sweep.py"
+          done
+      - name: The tests
+        run: uv run pytest -q -rs src/ritmelli/reports src/ritmelli/machine/setup_choice_test.py
+      - name: Plant, the time is converted with no care
+        run: |
+          python -c "from pathlib import Path; p = Path('src/ritmelli/reports/installation.py'); s = p.read_text(encoding='utf-8'); w = 'suppress(OverflowError, OSError, ValueError)'; assert s.count(w) == 1; p.write_text(s.replace(w, 'suppress()'), encoding='utf-8')"
+          uv run python "$RUNNER_TEMP/sweep.py"
+          uv run pytest -q src/ritmelli/reports && exit 1
+          exit 0
