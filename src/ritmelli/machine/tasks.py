@@ -133,10 +133,10 @@ def run_to_end(name: str) -> str | None:
                 state, last, result = _status(name, left)
             except TimeoutError:
                 break
-            ended = int(result)
-            if last != before and state != "Running" and ended != STILL_RUNNING:
-                if ended:
-                    diagnostics.reason("mic_setup.task_failed", exit=ended)
+            last_result = int(result)
+            if last != before and state != "Running" and last_result != STILL_RUNNING:
+                if last_result:
+                    diagnostics.reason("mic_setup.task_failed", exit=last_result)
                 return None
             time.sleep(min(POLL_S, max(end - time.monotonic(), 0)))
     except OSError as error:
