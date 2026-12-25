@@ -15,13 +15,14 @@ POGO = 13
 
 
 def dll(*kinds: int, stamp: int = STAMP, section: int = 2, at: int = 0x10) -> bytes:
-    """A 64-bit DLL of three sections, with a debug entry of each kind from the byte at
-    of the numbered section on."""
-    data = bytearray(0xA00)
+    """A 64-bit DLL of three sections, or of as many as the numbered one asks for, with
+    a debug entry of each kind from the byte at of that section on."""
+    sections = max(3, section)
+    data = bytearray(0xC00)
     pack_into("<I", data, 0x3C, 0x80)
-    pack_into("<4s2xHI8xH", data, 0x80, b"PE", 3, stamp, 0xF0)
+    pack_into("<4s2xHI8xH", data, 0x80, b"PE", sections, stamp, 0xF0)
     pack_into("<I", data, 0x98 + 56, SIZE)
-    for i in range(1, 4):
+    for i in range(1, sections + 1):
         pack_into("<I4xI", data, 0x16C + 40 * i, 0x1000 * i, 0x200 + 0x200 * i)
     if kinds:
         pack_into("<2I", data, 0x98 + 160, 0x1000 * section + at, 28 * len(kinds))
@@ -36,7 +37,7 @@ def dll(*kinds: int, stamp: int = STAMP, section: int = 2, at: int = 0x10) -> by
     ("built", "debug_id"),
     [
         (dll(POGO, PDB), DEBUG_ID),
-        (dll(PDB, section=3, at=0), DEBUG_ID),
+        (dll(PDB, section=4, at=0), DEBUG_ID),
         (dll(POGO), None),
         (dll(), None),
     ],
