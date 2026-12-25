@@ -1,5 +1,6 @@
 import configparser
 import os
+import subprocess
 from fnmatch import fnmatchcase
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -10,6 +11,10 @@ VERSION = os.environ["RITMELLI_VERSION"]
 version_file = os.path.join(workpath, "version.txt")
 with open(version_file, "w", encoding="ascii") as f:
     f.write(VERSION)
+commit_file = os.path.join(workpath, "commit.txt")
+commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SPECPATH, text=True, timeout=60).strip()
+with open(commit_file, "w", encoding="ascii") as f:
+    f.write(commit)
 icon = os.path.join(SPECPATH, "ritmelli.ico")
 filter_build = os.path.join(SPECPATH, os.pardir, "filter", "apo", "saida")
 filter_files = [(os.path.join(filter_build, name), "microfone") for name in ("micfx.dll", "voz.dll", "micfx.sources")]
@@ -28,7 +33,8 @@ tests = pytest_ini["pytest"]["python_files"].split()
 
 a = Analysis(
     [os.path.join(SPECPATH, os.pardir, "src", "ritmelli", "app.py")],
-    datas=[(version_file, "."), (icon, "icone"), (os.path.join(ui, "index.html"), "ui"), *filter_files, *data],
+    datas=[(version_file, "."), (commit_file, "."), (icon, "icone"), (os.path.join(ui, "index.html"), "ui"),
+           *filter_files, *data],
     hiddenimports=collect_submodules(
         "ritmelli", filter=lambda name: not any(fnmatchcase(f"{name.split('.')[-1]}.py", t) for t in tests)
     ) + ["pedalboard"],
