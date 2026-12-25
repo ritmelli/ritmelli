@@ -1,6 +1,7 @@
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -90,13 +91,19 @@ def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
 
 
 @pytest.mark.parametrize(
-    ("cards", "missing", "blocker"),
+    ("cards", "missing", "blocker", "reason"),
     [
-        ([], [], "no graphics card for DirectML"),
+        (
+            [],
+            [],
+            "no graphics card for DirectML",
+            {"code": "voice.pedal_off_no_card", "numbers": {}},
+        ),
         (
             ["A graphics card"],
             [FIRST, "high-v1/voz.json"],
             MISSING,
+            {"code": "voice.pedal_off_files", "numbers": {"missing": 2}},
         ),
     ],
     ids=["no card", "two files missing"],
@@ -105,6 +112,8 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     cards: list[str],
     missing: list[str],
     blocker: str,
+    reason: dict[str, Any],
+    recorded: list[dict[str, Any]],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -117,6 +126,9 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     ids = [each.id for each in started.effects]
     assert (started.pedal, "voice-changer" in ids) == (None, False)
     assert capsys.readouterr().err == f"voice changer pedal off: {blocker}\n"
+    [told] = recorded
+    del told["at"], told["up"]
+    assert told == {"process": "app", "kind": "reason", "opens": False} | reason
 
 
 def test_the_exe_looks_for_the_voices_in_the_folder_next_to_it(
