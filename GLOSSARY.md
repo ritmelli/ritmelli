@@ -124,6 +124,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - pedaleira = effect board (the piece `effects`: the voice effects a person picks from)
 - pedido = request (a text to play now or put in the queue: the app searches it and picks one hit)
 - pedido do dono = owner's request (the line after `Kind: core`: Type 1 to Type 4)
+- pilha conferida = trace (the stack of an error, or of a thread that stopped answering, with only what may leave the PC: a line of ours that the code of the app has, a line of a library that the exe carries, and `other` in place of the rest)
 - pista da voz = voice track (the part of the ring where the voice changer writes the converted voice; the filter puts it in place of the voice of the microphone)
 - placa de vídeo = graphics card (a DXGI adapter that is neither the software one nor one of Microsoft's own)
 - planejador = planner (the thread that measures both tracks, stretches the next and renders the splice; through the feeder of the track on air, it offers that deck the blocks it changes)
