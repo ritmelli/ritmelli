@@ -7,13 +7,14 @@ import { refract } from "../refraction.js";
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
+const ALONE_EVERY_MS = 400;
 const FINGER_PX = 24;
 const MINUS = "−";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
 const DEFAULT_VOICE = { mic_volume: 1 };
 const MARKUP = `<h2 id="mix-title" data-text="mix.label"></h2>
 <div class="sliders">
-<div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span></label>
+<div class="volume"><label for="mix-volume">${icon("gamepad")}<span data-text="mix.volume"></span>${icon("music")}<span data-text="mix.music"></span></label>
 <span class="slider"><span class="droplet"></span><input id="mix-volume" type="range" min="0" max="100"></span></div>
 <div class="monitor-volume"><label for="mix-monitor-volume">${icon("headphones")}<span data-text="mix.monitor_volume"></span></label>
 <span class="slider"><span class="droplet"></span><input id="mix-monitor-volume" type="range" min="0" max="100"></span></div>
@@ -49,6 +50,8 @@ export function mount(root, { send, mirror, t }) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
+  const [gamepad, game, note, music] = /** @type {Element} */ (root.querySelector(".volume label")).children;
+  const alone = () => !mirror.caps.includes("monitor_volume");
   const now = () => ({ mix: mirror.state.mix ?? DEFAULT_MIX, voice: mirror.state.voice ?? DEFAULT_VOICE });
   /** @type {Record<string, number>} */
   const sentAt = {};
@@ -67,8 +70,9 @@ export function mount(root, { send, mirror, t }) {
       sentAt[name] = Date.now();
       sending().then(answered);
     };
-    if (Date.now() - (sentAt[name] ?? 0) > EVERY_MS) go();
-    else later[name] = setTimeout(go, EVERY_MS);
+    const every = alone() ? ALONE_EVERY_MS : EVERY_MS;
+    if (Date.now() - (sentAt[name] ?? 0) > every) go();
+    else later[name] = setTimeout(go, every);
   }
 
   /** @param {number} gain */
@@ -78,13 +82,14 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * @param {string} name
+   * @param {"volume" | "monitor_volume" | "mic_volume"} command
    * @param {boolean} cubed
    * @param {() => number} read
    * @param {(gain: number) => void} moved
    */
-  function fader(name, cubed, read, moved) {
-    const range = /** @type {HTMLInputElement} */ (root.querySelector(`.${name} input`));
+  function fader(command, cubed, read, moved) {
+    const row = /** @type {HTMLElement} */ (root.querySelector(`.${command.replace("_", "-")}`));
+    const range = /** @type {HTMLInputElement} */ (row.querySelector("input"));
     const slider = /** @type {HTMLElement} */ (range.parentElement);
     let held = false;
     let release = 0;
@@ -128,11 +133,14 @@ export function mount(root, { send, mirror, t }) {
       moved(gain);
     });
     faders.push(() => {
-      if (!held) fromState();
+      row.hidden = !mirror.caps.includes(command);
+      if (!row.hidden && !held) fromState();
     });
   }
 
   function draw() {
+    for (const each of [gamepad, game]) each.toggleAttribute("hidden", alone());
+    for (const each of [note, music]) each.toggleAttribute("hidden", !alone());
     for (const each of faders) each();
   }
 
@@ -140,7 +148,7 @@ export function mount(root, { send, mirror, t }) {
     soon("volume", () => send("volume", { level }));
   });
   fader(
-    "monitor-volume",
+    "monitor_volume",
     true,
     () => (now().mix.monitor ? now().mix.monitor_volume : 0),
     (level) => {
@@ -148,7 +156,7 @@ export function mount(root, { send, mirror, t }) {
       if (level > 0 && !now().mix.monitor) soon("monitor", () => send("monitor", { on: true }));
     },
   );
-  fader("mic-volume", false, () => now().voice.mic_volume, (level) => {
+  fader("mic_volume", false, () => now().voice.mic_volume, (level) => {
     soon("mic_volume", () => send("mic_volume", { level }));
   });
   mirror.subscribe(draw);
