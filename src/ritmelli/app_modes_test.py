@@ -4,20 +4,21 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from queue import SimpleQueue
+from typing import Any
 
 import pytest
 
 import ritmelli
 from ritmelli import app
-from ritmelli.machine import build, mic_setup
+from ritmelli.machine import build, mic_setup, protected_folder, update_hook
 from ritmelli.machine.build_test import COMMIT
-from ritmelli.machine.installed import MIC_MODE
+from ritmelli.machine.installed import MIC_MODE, UPDATE_MODE
 from ritmelli.ports.analysis import child as analysis_child
 from ritmelli.ports.process.child import open_child
 from ritmelli.ports.voice_changer import child as voice_changer_child
 from ritmelli.sources import child as source_child
 from ritmelli.transports import contract, mock, run
-from ritmelli.update import keys, manifest
+from ritmelli.update import keys, manifest, run_state
 
 MODULES = {
     "--contract": contract,
@@ -75,6 +76,27 @@ def test_describe_says_the_commit_of_the_exe(
     described = tmp_path / "describe.json"
     assert app.main(["--describe", str(described)]) == 0
     assert json.loads(described.read_text("utf-8"))["commit"] == COMMIT
+
+
+def test_a_round_that_cannot_open_its_log_fails_and_the_state_says_where(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
+    monkeypatch.setattr(protected_folder, "unprotected_reason", lambda: None)
+    monkeypatch.setattr(app, "version", lambda: "0.900.1")
+    hook = update_hook.Config("", {}, False)
+    monkeypatch.setattr(update_hook, "read", lambda: hook)
+    folder = tmp_path / "atualizacao"
+    run_state.write(folder, {"estado": "instalando"})
+    (folder / "atualizador.log").mkdir()
+    with pytest.raises(OSError) as raised:
+        app.main([UPDATE_MODE])
+    state: dict[str, Any] = run_state.read(folder)
+    told = state["fault"]
+    ours = [each["function"] for each in told["fault"]["frames"] if each["ours"]]
+    assert (state["estado"], told["where"], ours) == ("instalando", "round", ["_round"])
+    assert state["erro"] == f"{raised.type.__name__}: {raised.value}"
 
 
 @pytest.mark.timeout(2 * WAIT_S)

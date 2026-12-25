@@ -1,5 +1,6 @@
 """An exception as data: its type, its lines, the last one where it broke, and a few
-numbers. Never its text: it can carry a title, a link or a folder of the person."""
+numbers, its own or else those of its nearest cause. Never its text: it can carry a
+title, a link or a folder of the person."""
 
 import traceback
 from collections.abc import Iterator
@@ -54,9 +55,11 @@ def _causes(error: BaseException, /) -> Iterator[BaseException]:
 
 
 def traced(error: BaseException, /) -> dict[str, Any]:
-    given = {name: getattr(error, own, None) for own, name in NUMBERS.items()}
-    return {
-        **_link(error),
-        "causes": [_link(cause) for cause in _causes(error)],
-        "numbers": {name: n for name, n in given.items() if isinstance(n, int)},
+    causes = [*_causes(error)]
+    numbers = {
+        name: number
+        for each in (*reversed(causes), error)
+        for own, name in NUMBERS.items()
+        if isinstance(number := getattr(each, own, None), int)
     }
+    return {**_link(error), "causes": [*map(_link, causes)], "numbers": numbers}

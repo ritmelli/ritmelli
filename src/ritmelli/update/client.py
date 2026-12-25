@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, cast
 
+from ritmelli import diagnostics
 from ritmelli.update import download, run_state
 from ritmelli.update.manifest import (
     MANIFEST_MAX,
@@ -54,9 +55,23 @@ def run_round(config: Config, machine: Machine) -> None:
     try:
         _round(config, machine)
     except Exception as error:
-        reason = f"{type(error).__name__}: {error}"
-        _log(f"error: {reason}")
-        run_state.write(config.folder, {"estado": "parado", "erro": reason})
+        kept = failure(error)
+        _log(f"error: {kept['erro']}")
+        run_state.write(config.folder, {"estado": "parado", **kept})
+
+
+def failure(error: Exception) -> dict[str, object]:
+    """What the state keeps of an error that neither the check nor the download expects.
+    app.py writes it too, for an error outside run_round."""
+    return {"erro": f"{type(error).__name__}: {error}", **_fault(error, "round")}
+
+
+def _fault(error: Exception, where: str) -> dict[str, object]:
+    """The error as data, next to erro. One that cannot be described leaves only erro:
+    it must not stop the update that would fix it."""
+    with contextlib.suppress(Exception):
+        return {"fault": diagnostics.described(error, where)}
+    return {}
 
 
 def _round(config: Config, machine: Machine) -> None:
@@ -67,8 +82,8 @@ def _round(config: Config, machine: Machine) -> None:
     try:
         setup = _download(config, found)
     except (OSError, ValueError) as error:
-        text = str(error)
-        _write(config, f"download: {text}", estado="parado", progresso=0.0, erro=text)
+        kept = {"erro": str(error), **_fault(error, "download")}
+        _write(config, f"download: {error}", estado="parado", progresso=0.0, **kept)
         return
     line, sha = f"{setup.name} downloaded and checked", found.installer.sha256
     _write(config, line, estado="pronta", progresso=1.0, setup=setup.name, sha256=sha)
@@ -127,7 +142,8 @@ def _wanted(config: Config) -> Manifest | None:
     except (OSError, ValueError) as error:
         ready = run_state.read(config.folder).get("estado") == "pronta"
         estado = "pronta" if ready else "parado"
-        _write(config, f"check: {error}", estado=estado, erro=str(error))
+        kept = {"erro": str(error), **_fault(error, "check")}
+        _write(config, f"check: {error}", estado=estado, **kept)
         return None
     version, mine = found.version, config.version
     if parse_version(version) <= parse_version(mine):
