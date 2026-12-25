@@ -61,8 +61,7 @@ def by_the_other_side(error: BaseException, /) -> bool:
     HTTP, with no line of ours on the way: a page closed in the middle of an answer."""
     if OTHER_SIDE.isdisjoint(kind.__name__ for kind in type(error).__mro__):
         return False
-    steps = traceback.walk_tb(error.__traceback__)
-    return not any(placed(frame.f_code.co_filename)[1] for frame, _ in steps)
+    return not any(frame["ours"] for frame in _link(error)["frames"])
 
 
 def traced(error: BaseException, /) -> dict[str, Any]:

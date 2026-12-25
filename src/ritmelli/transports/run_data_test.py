@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 import threading
 from collections.abc import Mapping
@@ -10,6 +11,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
+from ritmelli.diagnostics.calls import Record
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
@@ -24,6 +26,7 @@ from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.run_test import asked, cold, heard, quiet
+from ritmelli.transports.run_test import first as first
 
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
@@ -178,3 +181,14 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "sound stopped",
         "closed",
     ]
+
+
+def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
+    first: list[object], recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def show(*_: object) -> None:
+        logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
+
+    monkeypatch.setattr(window, "show", show)
+    assert run.main([]) == 0
+    assert [told["where"] for told in recorded] == ["aiohttp.server"]

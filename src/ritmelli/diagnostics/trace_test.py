@@ -83,19 +83,17 @@ def test_a_file_loses_the_folder_of_the_person() -> None:
 
 def test_the_other_side_broke_it_only_with_no_line_of_ours_on_the_way() -> None:
     def raised(error: Exception, file: str) -> Exception:
-        found: dict[str, Any] = {}
-        exec(compile("def runs(error):\n    raise error", file, "exec"), found)
+        code = compile("raise error", file, "exec")
         with pytest.raises(type(error)) as caught:
-            found["runs"](error.with_traceback(None))
+            exec(code, {"error": error.with_traceback(None)})
         return error.with_traceback(caught.tb.tb_next)
 
     library, ours = "asyncio/proactor_events.py", "ritmelli/transports/http_local.py"
     given = [
-        ConnectionResetError(10054, "Nome Secreto"),
-        ConnectionAbortedError(10053, "Nome Secreto"),
-        BrokenPipeError(32, "Nome Secreto"),
-        ClientConnectionResetError("Nome Secreto"),
-        InvalidHeader("Nome Secreto"),
+        ClientConnectionResetError(),
+        ConnectionAbortedError(),
+        BrokenPipeError(),
+        InvalidHeader("Host"),
     ]
     assert all(by_the_other_side(raised(each, library)) for each in given)
     assert not any(by_the_other_side(raised(each, ours)) for each in given)

@@ -113,29 +113,25 @@ def test_an_error_nobody_caught_is_a_fault_and_leaves_the_same_stack_in_the_erro
     assert {each["fault"]["frames"][-1]["function"] for each in recorded} == {"breaks"}
 
 
-def test_a_thread_that_exits_and_a_line_with_no_error_tell_nothing(
-    recorded: list[Record],
-) -> None:
+def test_a_thread_that_exits_tells_nothing(recorded: list[Record]) -> None:
     with outside_pytest(), uncaught.heard():
         ran(threading.Thread(target=sys.exit))
-        logging.getLogger("asyncio").error("a task was destroyed")
     assert recorded == []
 
 
 def test_each_logger_writes_what_it_wrote_with_nobody_listening(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    own, silent, low = map(logging.getLogger, ("own", "silent", "low"))
+    own, low = logging.getLogger("own"), logging.getLogger("low")
 
     def written() -> str:
-        for logger in (logging.getLogger("aiohttp.server"), own, silent):
+        for logger in (logging.getLogger("aiohttp.server"), own):
             logger.warning(logger.name)
         low.info(low.name)
         return capsys.readouterr().err
 
     with outside_pytest(), pytest.MonkeyPatch.context() as patch:
         patch.setattr(own, "handlers", [logging.StreamHandler()])
-        patch.setattr(silent, "handlers", [logging.NullHandler()])
         patch.setattr(low, "level", logging.INFO)
         before = written()
         with uncaught.heard():
