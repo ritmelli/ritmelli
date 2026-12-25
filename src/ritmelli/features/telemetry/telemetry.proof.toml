@@ -1,13 +1,13 @@
 [[step]]
 role = "pc"
 command = "telemetry"
-args = {on = true, text = "1"}
+args = {on = false, text = "1"}
 reply = {ok = true}
-state = {"telemetry.choice" = "on", "telemetry.text_version" = "1"}
+state = {"telemetry.choice" = "off", "telemetry.text_version" = "1"}
 
 [[step]]
 role = "pc"
 command = "telemetry"
-args = {on = false, text = "2"}
+args = {on = true, text = "2"}
 reply = {ok = true}
-state = {"telemetry.choice" = "off", "telemetry.text_version" = "2"}
+state = {"telemetry.choice" = "on", "telemetry.text_version" = "2"}
