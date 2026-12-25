@@ -55,6 +55,7 @@ def test_the_longest_wait_the_server_asks_for_comes_with_any_status(dsn: str) ->
     date = b"\r\nRetry-After: Wed, 21 Oct 2026 07:28:00 GMT"
     replies = {
         refused: Answer(429, 60.0),
+        refused + limits: Answer(429, 60.0),
         refused + limits + b",90:default:key": Answer(429, 90.0),
         b"HTTP/1.1 200 OK" + limits + b", 2700:session:key": Answer(200, 2700.0),
         b"HTTP/1.1 503 Service Unavailable" + date: Answer(503, 0.0),
