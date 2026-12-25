@@ -24,11 +24,16 @@ class Ended(BaseException):
 
 class Network:
     def __init__(
-        self, addresses: list[str | None], refused: set[int], falls: set[int]
+        self,
+        addresses: list[str | None],
+        refused: set[int],
+        falls: set[int],
+        error: type[Exception] = OSError,
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
+        self.error = error
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -46,16 +51,13 @@ class Network:
         self, _runner: web.AppRunner, address: str, port: int, /
     ) -> run.Home:
         if self.round in self.refused:
-            raise OSError(f"no {address}")
+            raise self.error(f"no {address}")
         self.done.append(f"opened {address}:{port}")
 
         async def close() -> None:
             self.done.append(f"closed {address}")
 
         return run.Home(address, lambda: self.round in self.falls, close)
-
-    def name(self) -> str:
-        return "RITMELLI-PC"
 
     async def sleep(self, seconds: float, /) -> None:
         self.waited.append(seconds)
@@ -66,7 +68,7 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
     monkeypatch.setattr(run, "home_address", network.address)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
-    monkeypatch.setattr(socket, "gethostname", network.name)
+    monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
