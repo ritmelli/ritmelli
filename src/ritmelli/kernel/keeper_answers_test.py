@@ -1,13 +1,13 @@
 import sys
 from dataclasses import dataclass
 from queue import SimpleQueue
+from types import TracebackType
 
 import pytest
 
 from ritmelli.kernel import (
     Command,
     Effect,
-    Event,
     Outcome,
     Rejected,
     Role,
@@ -21,25 +21,21 @@ from ritmelli.kernel.keeper import Reply, Snapshot
 from ritmelli.kernel.keeper_test import Count, Resolve, kept, started
 from ritmelli.kernel.reply_test import Look, Resolved, answer
 
+type Hooked = list[tuple[object, BaseException, TracebackType | None]]
+
 
 @dataclass(frozen=True)
 class NoExecutor(Effect):
     pass
 
 
-@dataclass(frozen=True)
-class Stepped(Event, feature="keeper_answers_test"):
-    pass
-
-
 COUNTED = State().put(Count(1))
-STEP = Outcome(COUNTED, (Resolve("sent"),), (Stepped(),), Done(1))
+STEP = Outcome(COUNTED, (Resolve("sent"),), result=Done(1))
 FAILING = {
     "no_text": Outcome[Done](State(), rejected=Rejected("kernel.no_text")),
     "no_executor": Outcome[Done](COUNTED, (NoExecutor(),)),
-    "no_executor_to_wait_on": Outcome[Done](COUNTED, reply_on=NoExecutor()),
 }
-RAISED = [("kernel.no_text",), (NoExecutor,), (NoExecutor,)]
+RAISED = [("kernel.no_text",), (NoExecutor,)]
 DEFECT = message("ritmelli.kernel", "kernel.defect")
 
 
@@ -60,23 +56,21 @@ def failing(_state: State, event: Resolved, /) -> Outcome[Done]:
     return FAILING[event.of.ref]
 
 
-def emptied(_state: State, _event: Stepped, /) -> Outcome[Done]:
-    return Outcome(State())
-
-
 @pytest.fixture
-def hooked(monkeypatch: pytest.MonkeyPatch) -> list[BaseException]:
-    errors: list[BaseException] = []
+def hooked(monkeypatch: pytest.MonkeyPatch) -> Hooked:
+    given: Hooked = []
 
-    def hook(_kind: object, error: BaseException, _trace: object, /) -> None:
-        errors.append(error)
+    def hook(
+        kind: object, error: BaseException, trace: TracebackType | None, /
+    ) -> None:
+        given.append((kind, error, trace))
 
     monkeypatch.setattr(sys, "excepthook", hook)
-    return errors
+    return given
 
 
 def test_a_command_whose_answer_raises_gets_a_defect_and_the_hook_gets_each_error_once(
-    request: pytest.FixtureRequest, hooked: list[BaseException]
+    request: pytest.FixtureRequest, hooked: Hooked
 ) -> None:
     keeper = started(request, kept(Registry({"give": Give}, (), {}), "sound", answer))
     asked = [
@@ -84,37 +78,39 @@ def test_a_command_whose_answer_raises_gets_a_defect_and_the_hook_gets_each_erro
         for outcome in (*FAILING, "not_decoded")
     ]
     replies = [each.result(1) for each in asked]
-    assert replies == [Reply(rev, None, DEFECT) for rev in (0, 1, 1, 1)]
-    assert [error.args for error in hooked] == [*RAISED, ("not_decoded",)]
+    assert replies == [Reply(rev, None, DEFECT) for rev in (0, 1, 1)]
+    errors = [error for _, error, _ in hooked]
+    assert [error.args for error in errors] == [*RAISED, ("not_decoded",)]
+    assert hooked == [(type(error), error, error.__traceback__) for error in errors]
 
 
 def test_a_reply_that_waits_gets_a_defect_when_the_outcome_of_its_reaction_raises(
-    request: pytest.FixtureRequest, hooked: list[BaseException]
+    request: pytest.FixtureRequest, hooked: Hooked
 ) -> None:
     registry = Registry({"look": Look}, (), {("reply_test", Resolved): failing})
     keeper = started(request, kept(registry, "general", answer))
     asked = [keeper.submit("look", {"ref": ref}, Role.PC, "") for ref in FAILING]
     replies = [each.result(1) for each in asked]
-    assert replies == [Reply(rev, None, DEFECT) for rev in (0, 1, 1)]
-    assert [error.args for error in hooked] == RAISED
+    assert replies == [Reply(rev, None, DEFECT) for rev in (0, 1)]
+    assert [error.args for _, error, _ in hooked] == RAISED
 
 
 def test_a_subscriber_that_raises_drops_nothing_else_of_its_step(
-    request: pytest.FixtureRequest, hooked: list[BaseException]
+    request: pytest.FixtureRequest, hooked: Hooked
 ) -> None:
     sent: SimpleQueue[str] = SimpleQueue()
-    told: SimpleQueue[int] = SimpleQueue()
+    told: list[Snapshot] = []
 
     def broken(now: Snapshot, /) -> None:
         raise RuntimeError(now.rev)
 
-    registry = Registry({"give": Give}, (), {("keeper_answers_test", Stepped): emptied})
+    registry = Registry({"give": Give}, (), {})
     keeper = kept(registry, "general", lambda effect, _: sent.put(effect.ref))
     keeper.subscribe(broken)
-    keeper.subscribe(lambda now: told.put(now.rev))
+    keeper.subscribe(told.append)
     started(request, keeper)
     reply = keeper.submit("give", {"outcome": "step"}, Role.PC, "").result(1)
     assert reply == Reply(1, Done(1), None)
     assert sent.get(timeout=1) == "sent"
-    assert [told.get(timeout=1), told.get(timeout=1)] == [1, 2]
-    assert [error.args for error in hooked] == [(1,), (2,)]
+    assert told == [Snapshot(1, COUNTED)]
+    assert [error.args for _, error, _ in hooked] == [(1,)]

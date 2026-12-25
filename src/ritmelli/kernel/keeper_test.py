@@ -1,3 +1,4 @@
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -120,20 +121,23 @@ def test_each_failure_gets_its_refusal_in_order_or_a_stderr_line_and_the_keeper_
     ]
 
 
-def test_a_refusal_its_toml_lacks_goes_to_stderr_and_the_next_reply_comes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    request: pytest.FixtureRequest,
-    capsys: pytest.CaptureFixture[str],
+def test_an_effect_that_fails_with_the_disk_of_stderr_full_leaves_its_rail_running(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    untold = VOLUME.replace("KEY", '"volume.untold"')
-    mix = volume(tmp_path, monkeypatch, "planted_untold", untold)
-    registry = Registry({"set": Set, "volume": mix.Volume}, (), {})
-    keeper = started(request, kept(registry, "sound", lambda _, __: None))
-    keeper.submit("volume", {}, Role.PC, "")
-    after = keeper.submit("set", {"n": 1}, Role.PC, "").result(1)
-    assert after == Reply(1, Done(1), None)
-    assert capsys.readouterr().err.splitlines()[-1] == "KeyError: 'volume.untold'"
+    saved: SimpleQueue[str] = SimpleQueue()
+
+    def full(_text: str, /) -> int:
+        raise OSError(28, "No space left on device")
+
+    def save(effect: Resolve, emit: Emit, /) -> None:
+        if effect.ref == "first":
+            refuse(effect, emit)
+        saved.put(effect.ref)
+
+    monkeypatch.setattr(sys.stderr, "write", full)
+    keeper = started(request, kept(Registry({"set": Set}, (), {}), "storage", save))
+    keeper.submit("set", {"n": 1}, Role.PC, "")
+    assert saved.get(timeout=1) == "second"
 
 
 def test_a_caller_can_cancel_its_subscription_but_not_its_reply(
