@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "ui/src/pieces/report/piece.js", "rule": "dialog-with-no-accessible-name", "time": "2026-12-25T19:43:42+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "0e4921e0967ffa1cc45150ce51774b2cd19d82eb06b0c1a318afa444b02dcec5"
+}
