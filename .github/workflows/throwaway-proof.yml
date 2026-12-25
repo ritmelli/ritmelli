@@ -1,0 +1,155 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PROVED: 861e277b30bc52b7c680aa6bfc4bbddd6bbe204e
+  MAIN: 71cbb86b36797abb6b3d75cab06afe4cc4bba058
+
+jobs:
+  tasks:
+    name: Proof of item 3
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus the proof
+        shell: bash
+        run: |
+          git diff --stat "$PROVED" HEAD
+          git diff --quiet "$PROVED" HEAD -- src installer
+          git log -1 --format='main: %H %cd' "$MAIN"
+      - name: The machine
+        shell: powershell
+        run: |
+          "$([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion), $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"
+          "administrator: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
+          wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true
+      - name: Head, exit 70
+        if: ${{ !cancelled() }}
+        run: uv run python proof/run_task.py head "$env:RUNNER_TEMP\clocks" 70
+      - name: Head, exit 0
+        if: ${{ !cancelled() }}
+        run: uv run python proof/run_task.py head "$env:RUNNER_TEMP\clocks" 0
+      - name: Head, the task already runs
+        if: ${{ !cancelled() }}
+        run: uv run python proof/run_task.py head "$env:RUNNER_TEMP\clocks" running
+      - name: The tasks.py of main
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          git show "$MAIN:src/ritmelli/machine/tasks.py" > src/ritmelli/machine/tasks.py
+          git diff --stat -- src
+      - name: Main, exit 70
+        if: ${{ !cancelled() }}
+        run: uv run python proof/run_task.py main "$env:RUNNER_TEMP\clocks" 70
+      - name: Main, the task already runs
+        if: ${{ !cancelled() }}
+        run: uv run python proof/run_task.py main "$env:RUNNER_TEMP\clocks" running
+      - name: The tasks.py of the head again
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          git checkout -q -- src
+          git status --short -- src
+      - name: The object of a deleted task
+        if: ${{ !cancelled() }}
+        run: uv run python proof/deleted.py
+      - name: The two answers over a task that already runs are the same
+        if: ${{ !cancelled() }}
+        run: |
+          $head = Get-Content "$env:RUNNER_TEMP\clocks\answer-head-running.txt" -Raw
+          $main = Get-Content "$env:RUNNER_TEMP\clocks\answer-main-running.txt" -Raw
+          "head: $head"
+          "main: $main"
+          if ($head -ne $main) { throw 'the two answers differ' }
+      - name: What the Task Scheduler wrote about these tasks
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TaskScheduler/Operational' } -Oldest |
+            Where-Object { $_.Message -like '*Ritmelli proof*' } |
+            ForEach-Object { "$($_.TimeCreated.ToUniversalTime().ToString('HH:mm:ss.fff')) $($_.Id) $($_.Message -replace '\s+', ' ')" }
+          exit 0
+      - name: The tasks are gone
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $left = @(Get-ScheduledTask -TaskPath '\Ritmelli proof\' -ErrorAction SilentlyContinue)
+          "tasks left in \Ritmelli proof\: $($left.Count)"
+          if ($left) { throw 'a task stayed' }
+          exit 0
+
+  build:
+    name: Proof build ${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        version: ["0.900.1", "0.900.2"]
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PROVED }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - uses: ./.github/actions/inno-setup
+      - name: Freeze
+        shell: powershell
+        run: installer\build.ps1 -Version $env:VERSION -Channel test
+      - name: Build info
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path dist\ritmelli\ritmelli.exe).Path
+          $p = Start-Process $exe -ArgumentList '--describe', "`"$env:RUNNER_TEMP\describe.json`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "--describe exited with $($p.ExitCode)" }
+          $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\ritmelli-next-build"
+          uv run --no-sync python installer\build_info.py "$env:RUNNER_TEMP\describe.json" dist\build-info.json dist\ritmelli\ritmelli.exe "dist\Ritmelli-$env:VERSION-setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "build_info.py exited with $LASTEXITCODE" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: build-${{ matrix.version }}
+          path: |
+            dist/build-info.json
+            dist/Ritmelli-${{ matrix.version }}-setup.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  update:
+    name: Proof of item 4
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: build-0.900.*
+          path: ${{ runner.temp }}/builds
+      - name: The update from 0.900.1 to 0.900.2
+        shell: powershell
+        run: proof\update.ps1 -From "$env:RUNNER_TEMP\builds" -Work "$env:RUNNER_TEMP\proof" -Head $env:PROVED
