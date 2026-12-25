@@ -1,5 +1,6 @@
 import asyncio
 import json
+import secrets
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
@@ -128,6 +129,11 @@ def _event(name: str, text: str, /) -> bytes:
     return f"event: {name}\ndata: {text}\n\n".encode()
 
 
+def _caps(contract: dict[str, Any], role: Role, run: str, /) -> bytes:
+    can = {"role": role.value, "commands": caps(contract, role), "run": run}
+    return _event("caps", encode(can))
+
+
 def _field(kept: Kept | None, name: str, value: object, /) -> Kept:
     if kept is not None and kept[0] is value:
         return kept
@@ -228,6 +234,7 @@ def app(
 ) -> web.Application:
     readers: weakref.WeakSet[Newest] = weakref.WeakSet()
     encoded = Encoded()
+    run = secrets.token_hex()
 
     async def command(request: web.Request) -> web.Response:
         try:
@@ -256,8 +263,7 @@ def app(
         try:
             with suppress(ConnectionResetError):
                 await response.prepare(request)
-                can = {"role": role.value, "commands": caps(contract, role)}
-                await response.write(_event("caps", encode(can)))
+                await response.write(_caps(contract, role, run))
                 streamed = _stream(request, response, newest, role_of, encoded)
                 await (
                     _metered(newest, streamed)
