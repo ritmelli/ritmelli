@@ -19,7 +19,7 @@ MOST_STACKS = 8
 PAGE_FILE = re.compile(r"(?:\w+/)*[\w-]+\.(?:js|css)")
 TYPES_OF_A_CHILD = frozenset(
     (
-        "NativeCrash Failed NotOnTheCard Refused DownloadError ExtractorError"
+        "NativeCrash NotOnTheCard Refused DownloadError ExtractorError"
         " GeoRestrictedError RegexNotFoundError UnavailableVideoError UnsupportedError"
         " CertificateVerifyError ProxyError RequestError TransportError"
         " YTMusicServerError YTMusicUserError ChunkedEncodingError ConnectTimeout"

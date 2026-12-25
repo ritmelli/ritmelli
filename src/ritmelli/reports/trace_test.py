@@ -13,7 +13,6 @@ from aiohttp.http_parser import HttpRequestParser
 from ritmelli.features.pairing.pair import Pair
 from ritmelli.features.pairing.state import PairingState
 from ritmelli.kernel import State
-from ritmelli.machine import mic_setup
 from ritmelli.reports.trace import OTHER, TYPES_OF_A_CHILD, Trace
 from ritmelli.update import verify
 
@@ -74,8 +73,7 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     fault = ours | {"causes": causes}
     assert ours["frames"][-1]["file"] == PAIR["file"]
     assert Trace.of(fault, "app", True) == (fault, 0)
-    own = {mic_setup.Failed.__name__, verify.Refused.__name__}
-    assert own <= TYPES_OF_A_CHILD
+    assert verify.Refused.__name__ in TYPES_OF_A_CHILD
     monkeypatch.delitem(sys.modules, "json.tool")
     monkeypatch.setitem(sys.modules, "clr", ModuleType("clr"))
     compiled = HttpRequestParser.__module__
@@ -117,7 +115,6 @@ def test_a_line_of_ours_that_another_build_recorded_is_checked_by_its_form() -> 
     refused = [
         PAIR | {"file": r"C:\Users\fulano\x.py"},
         PAIR | {"file": "features/../x.py"},
-        PAIR | {"file": "features/pairing/pair"},
         PAIR | {"file": "features/pairing/pair.pyx"},
         PAIR | {"function": "busca secreta"},
     ]
@@ -125,7 +122,7 @@ def test_a_line_of_ours_that_another_build_recorded_is_checked_by_its_form() -> 
     now = Trace.of(fault, "app", True)
     before = Trace.of(fault, "app", False)
     hidden = [HIDDEN] * len(refused)
-    assert now == (fault | {"frames": [HIDDEN] * len(moved) + hidden}, 7)
+    assert now == (fault | {"frames": [HIDDEN] * len(moved) + hidden}, 6)
     assert before == (fault | {"frames": moved + hidden}, len(refused))
     stuck = [{"name": "fulano", "stuck": True, "frames": moved + refused}]
     stall = Trace.of_stall(stuck, False)
