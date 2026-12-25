@@ -1,3 +1,4 @@
+import sys
 import threading
 from dataclasses import dataclass
 from functools import partial
@@ -106,14 +107,18 @@ def test_two_equal_effects_each_bring_the_reply_of_their_own_call(
     ]
 
 
-def test_a_bound_reply_ends_when_its_executor_raises_or_its_event_has_no_reaction(
-    request: pytest.FixtureRequest,
+def test_with_stderr_on_a_full_disk_a_failed_effect_or_an_unheard_event_ends_its_reply(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
+    def full(_text: str, /) -> int:
+        raise OSError(28, "No space left on device")
+
     def fail(effect: Resolve, emit: Emit, /) -> None:
         if effect.ref == "x":
             raise RuntimeError(effect.ref)
         emit(Unheard(effect))
 
+    monkeypatch.setattr(sys.stderr, "write", full)
     keeper = started(request, kept(LOOK, "general", fail))
     reason = "Resolve: RuntimeError('x')"
     said = message("ritmelli.kernel", "kernel.effect_failed", detail=reason)

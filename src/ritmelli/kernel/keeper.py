@@ -209,8 +209,8 @@ class Keeper:
         except Exception as error:
             reason = f"{type(effect).__name__}: {error!r}"
             said = message("ritmelli.kernel", "kernel.effect_failed", detail=reason)
-            print(said.text, file=sys.stderr)
             self._inbox.put(partial(self._fail, effect, said))
+            print(said.text, file=sys.stderr)
 
     def _arrive(self, event: Event) -> None:
         of = getattr(event, "of", None)

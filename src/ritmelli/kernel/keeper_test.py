@@ -1,4 +1,3 @@
-import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -119,25 +118,6 @@ def test_each_failure_gets_its_refusal_in_order_or_a_stderr_line_and_the_keeper_
         "An effect failed: Resolve: RuntimeError('first').",
         "An effect failed: Resolve: RuntimeError('second').",
     ]
-
-
-def test_an_effect_that_fails_with_the_disk_of_stderr_full_leaves_its_rail_running(
-    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> None:
-    saved: SimpleQueue[str] = SimpleQueue()
-
-    def full(_text: str, /) -> int:
-        raise OSError(28, "No space left on device")
-
-    def save(effect: Resolve, emit: Emit, /) -> None:
-        if effect.ref == "first":
-            refuse(effect, emit)
-        saved.put(effect.ref)
-
-    monkeypatch.setattr(sys.stderr, "write", full)
-    keeper = started(request, kept(Registry({"set": Set}, (), {}), "storage", save))
-    keeper.submit("set", {"n": 1}, Role.PC, "")
-    assert saved.get(timeout=1) == "second"
 
 
 def test_a_caller_can_cancel_its_subscription_but_not_its_reply(
