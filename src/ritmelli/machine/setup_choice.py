@@ -1,5 +1,4 @@
-"""The answer a person gave on the usage page of a setup up to v0.7.0, which the setup
-left in HKLM."""
+"""The answer about usage data that a setup of v0.5.0 to v0.7.0 left in HKLM."""
 
 import contextlib
 import sys
