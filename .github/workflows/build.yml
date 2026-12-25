@@ -149,6 +149,19 @@ jobs:
             dist/Ritmelli-${{ env.VERSION }}-setup.exe
           retention-days: 7
           if-no-files-found: error
+      - name: The symbols of the two filter DLLs, with the DLLs of the setup
+        shell: powershell
+        run: |
+          $symbols = New-Item -ItemType Directory "$env:RUNNER_TEMP\symbols"
+          $built, $shipped = 'filter\apo\saida', 'dist\ritmelli\_internal\microfone'
+          Copy-Item "$built\micfx.pdb", "$built\voz.pdb", "$shipped\micfx.dll", "$shipped\voz.dll", dist\build-info.json $symbols
+      # not build-<version>-symbols: the publish downloads each artifact named build-*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: symbols-${{ env.VERSION }}
+          path: ${{ runner.temp }}/symbols
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 90 || 7 }}
+          if-no-files-found: error
       - name: A setup without the filter DLL, for the exit code 9
         shell: powershell
         run: |

@@ -1,7 +1,7 @@
 # Freezes ritmelli.exe into dist\ritmelli with ritmelli.spec, by the PyInstaller of the
 # build group, with our bootloaders in place of the ones it ships: the ready-made ones
 # are the start of many malware files, and antivirus marks the app with them. First it
-# builds the filter with the same version and writes its sources digest next to it. Then
+# builds the filter with the same version, its .pdb files and its sources digest. Then
 # it downloads deno.exe, the ffmpeg.exe that v0.7.0 ships, built for audio alone, and the
 # downbeat model of v0.7.0 into installer\vendor, each checked against its sha256 below.
 # After the freeze, third_party.py writes the third-party notices into
@@ -44,7 +44,12 @@ $env:RITMELLI_VERSION = $Version
 Push-Location (Split-Path $PSScriptRoot)
 try {
   Run 'uv sync' { uv sync --locked --group build }
-  Run 'compila.bat' { cmd /c filter\apo\compila.bat $Version }
+  # the .pdb come by the environment: a change in compila.bat would change micfx.sources, and the next setup would stop
+  # the sound of each PC to replace the DLL. link reads _LINK_ after its command line, so /OPT turns back on what /DEBUG
+  # turns off. /Zi would leave a vc140.pdb in filter\apo, and /PDBALTPATH keeps the folder of the build out of the DLLs
+  $env:CL = '/Z7'
+  $env:_LINK_ = '/DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%'
+  try { Run 'compila.bat' { cmd /c filter\apo\compila.bat $Version } } finally { Remove-Item Env:CL, Env:_LINK_ }
   Run 'sources digest' { uv run --no-sync python installer\build_info.py sources filter\apo\saida\micfx.sources }
   $ours = Join-Path $PSScriptRoot 'bootloader\bin'
   $venv = Join-Path $env:UV_PROJECT_ENVIRONMENT 'Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel'
