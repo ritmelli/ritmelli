@@ -1,6 +1,6 @@
 """Play a video now, from the start and never on top: one on the shelf from its file,
 and another from its stream while the shelf downloads it. A text plays the first hit of
-a search. While the shelf file did not open, the video plays from its stream alone. The
+a search. While the shelf file did not open, the video plays and is not saved. The
 track that leaves the deck goes to the history. As `server.py:2055-2076` of `v0.7.0`."""
 
 from dataclasses import dataclass

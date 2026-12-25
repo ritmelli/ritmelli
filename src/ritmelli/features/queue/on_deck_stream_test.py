@@ -21,22 +21,27 @@ DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
 STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
 
 
-def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
+@pytest.mark.parametrize("similar", (True, False))
+def test_a_forbidden_stream_keeps_the_deck_waiting_for_the_file(similar: bool) -> None:
+    track = replace(TRACK, similar=similar)
+    sent = STATE.put(replace(STATE[PlaybackState], track=track))
     retry = Resolve(
-        TRACK.ref, similar=True, stream_error=DENIED.reason, lane="deck.load"
+        TRACK.ref, similar=similar, stream_error=DENIED.reason, lane="deck.load"
     )
-    waiting = STATE.put(replace(STATE[PlaybackState], load_sent=False))
-    assert deck_failed(STATE, DENIED) == Outcome(waiting, reply_on=retry)
+    waiting = sent.put(replace(sent[PlaybackState], load_sent=False))
+    assert deck_failed(sent, DENIED) == Outcome(waiting, reply_on=retry)
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
     assert file == replace(STREAM, stream="saved.webm", keep_waveform=True)
-    assert deck_failed(STATE, DeckFailed(file, "broken")).rejected is not None
+    failed = deck_failed(sent, DeckFailed(file, "broken"))
+    assert failed.rejected is not None and failed.reply_on is None
 
 
 def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     job = replace(RUNNING, id=TRACK.ref, play=False)
     other = replace(RUNNING, play=False)
     saving = STATE.put(LibraryState(downloads=(job, other)))
+    assert deck_failed(saving, DENIED).reply_on is not None
     failed = DeckFailed(replace(STREAM, stream="saved.webm"), "broken")
     waiting = deck_failed(saving, failed).state
     assert waiting[PlaybackState].error is None
@@ -55,11 +60,8 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     assert download_lost(fresh.put(manual), lost).effects
 
 
-@pytest.mark.parametrize(
-    "track", (replace(TRACK, similar=False), replace(TRACK, ref="mock:one"))
-)
-def test_an_unrelated_stream_gets_no_temporary_download(track: Track) -> None:
-    deck = STATE.put(PlaybackState(track, "loading"))
+def test_a_track_of_another_source_gets_no_temporary_download() -> None:
+    deck = STATE.put(PlaybackState(replace(TRACK, ref="mock:one"), "loading"))
     assert deck_failed(deck, DENIED).rejected is not None
 
 

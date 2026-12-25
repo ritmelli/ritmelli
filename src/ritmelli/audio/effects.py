@@ -21,7 +21,7 @@ class LoadDeck(Effect):
     `lufs` is the loudness already measured for the track, or None. Each load brings
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
-    them by it. `keep_waveform` also keeps the columns when a recommendation
+    them by it. `keep_waveform` also keeps the columns when a temporary download
     arrives as a complete file."""
 
     stream: str
@@ -241,7 +241,7 @@ class FilterReaderBack(Event, feature="devices"):
 @dataclass(frozen=True)
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
-    For a recommendation it can complete the cached columns from the finished
+    For a temporary download it can complete the cached columns from the finished
     file on the deck."""
 
     stream: str
