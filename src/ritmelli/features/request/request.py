@@ -1,6 +1,7 @@
 """Request: search songs for the text, and videos when no song comes back; pick one
-hit, and play it now or put it in the queue. A text that starts with a YouTube address
-and names a video skips the songs: its hit is that video.
+hit, and play it now or put it in the queue. A text that starts with the http:// or
+https:// address of YouTube and holds an id LINK finds skips the songs: its hit is the
+video of that id.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. A new hit over a day is refused;
@@ -35,8 +36,8 @@ class Request(Command):
     mode now plays the hit in place of the deck.
     another picks a hit that is not on the deck, in the queue or played, nor another
     version of the song on the deck. Without another, exact_title prefers a hit that
-    is not a live, remix or other version the text does not name. The link of a video
-    has one hit, so neither counts with it."""
+    is not a live, remix or other version the text does not name. Neither counts for a
+    text that skips the songs."""
 
     TIMEOUT = Constant(30.0, "s", why="A request waits on a search, as a search does.")
 
