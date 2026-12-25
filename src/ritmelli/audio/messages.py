@@ -92,7 +92,7 @@ class ReadersChanged(AudioEvent):
 @dataclass(frozen=True)
 class RingFailed(AudioEvent):
     reason: str
-    fault: dict[str, Any] = field(default_factory=dict[str, Any], compare=False)
+    fault: dict[str, Any] = field(compare=False)
 
 
 @dataclass(frozen=True)
