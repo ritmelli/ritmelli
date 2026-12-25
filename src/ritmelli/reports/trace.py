@@ -1,6 +1,7 @@
 """What of the stack of an error may leave the PC. A line of ours goes when the code of
-the app has it, and a line of a library when the exe carries the library. The rest goes
-as `other`: a title or a folder of the person can look like the name of a function."""
+the app has it, and a line of a .py or .pyx file of a library when the exe carries the
+library. The rest goes as `other`: a title or a folder of the person can look like the
+name of a function."""
 
 import re
 import sys
@@ -16,37 +17,30 @@ type Fields = dict[str, Any]
 OTHER = "other"
 MOST_STACKS = 8
 PAGE_FILE = re.compile(r"(?:\w+/)*[\w-]+\.(?:js|css)")
-LIBRARIES = sys.stdlib_module_names | frozenset(
-    (
-        "aiohappyeyeballs aiohttp aiosignal attr attrs bottle brotli certifi cffi"
-        " charset_normalizer clr clr_loader comtypes Cryptodome frozenlist idna"
-        " multidict mutagen numpy onnxruntime packaging pedalboard propcache"
-        " proxy_tools pycparser pythonnet requests scipy segno sounddevice"
-        " typing_extensions urllib3 websockets webview yarl yt_dlp yt_dlp_ejs"
-        " ytmusicapi"
-    ).split()
-)
 TYPES_OF_A_CHILD = frozenset(
     (
-        "NativeCrash NotOnTheCard Refused DownloadError ExtractorError"
-        " GeoRestrictedError RegexNotFoundError TransportError UnavailableVideoError"
-        " UnsupportedError YTMusicServerError YTMusicUserError ChunkedEncodingError"
-        " ConnectTimeout ConnectTimeoutError MaxRetryError NameResolutionError"
-        " NewConnectionError ProtocolError ProxyError ReadTimeout ReadTimeoutError"
+        "NativeCrash Failed NotOnTheCard Refused DownloadError ExtractorError"
+        " GeoRestrictedError RegexNotFoundError UnavailableVideoError UnsupportedError"
+        " CertificateVerifyError ProxyError RequestError TransportError"
+        " YTMusicServerError YTMusicUserError ChunkedEncodingError ConnectTimeout"
+        " ConnectTimeoutError MaxRetryError NameResolutionError NewConnectionError"
+        " ProtocolError ReadTimeout ReadTimeoutError"
     ).split()
 )
 
 
 @cache
 def _places(module: str, /) -> set[tuple[str, int | None]]:
-    """Each function of a module with each of its lines. It reads the code of the module
-    and does not run it."""
+    """Each function of a module with each of its lines, none for a compiled module or
+    for `clr`, which has no spec once loaded. It reads the code of the module and does
+    not run it."""
     try:
         spec = find_spec(module)
-    except ImportError:
+    except (ImportError, ValueError):
         return set()
     loader: Any = spec and spec.loader
-    codes: list[CodeType] = [loader.get_code(module)] if loader else []
+    read: CodeType | None = loader and loader.get_code(module)
+    codes = [read] if read else []
     for code in codes:
         codes += [each for each in code.co_consts if isinstance(each, CodeType)]
     return {(code.co_name, line) for code in codes for *_, line in code.co_lines()}
@@ -57,20 +51,22 @@ def _checked(frame: Fields, page: bool, same_build: bool, /) -> tuple[str, ...]:
     function of a library goes only when the app already has the module loaded: loading
     one such as yt_dlp just to look would hold the interpreter."""
     file, function = frame["file"], frame["function"]
-    whole = ("file", "function", "line")
-    unnamed = ("file", "line")
+    whole = ("file", "function", "line", "ours")
+    unnamed = ("file", "line", "ours")
     named = function.strip("<>").isidentifier()
     if page:
         return (whole if named else unnamed) if PAGE_FILE.fullmatch(file) else ()
-    parts = file.removesuffix(".py").split("/")
-    if not file.endswith(".py") or not all(map(str.isidentifier, parts)):
+    path, _, form = file.rpartition(".")
+    parts = path.split("/")
+    forms = ("py",) if frame["ours"] else ("py", "pyx")
+    if form not in forms or not all(map(str.isidentifier, parts)):
         return ()
     module = ".".join(parts).removesuffix(".__init__")
     place = function, frame["line"]
     if frame["ours"]:
         known = place in _places(f"ritmelli.{module}") if same_build else named
         return whole if known else ()
-    if parts[0] not in LIBRARIES:
+    if parts[0] not in sys.modules and not find_spec(parts[0]):
         return ()
     return whole if module in sys.modules and place in _places(module) else unnamed
 
@@ -79,7 +75,7 @@ def _frame(given: Fields, page: bool, same_build: bool, /) -> Fields:
     names = _checked(given, page, same_build)
     if not names or not isinstance(given["line"], int):
         return {"file": OTHER, "ours": False}
-    return {name: given[name] for name in names} | {"ours": bool(given["ours"])}
+    return {name: given[name] for name in names}
 
 
 def _stack(
