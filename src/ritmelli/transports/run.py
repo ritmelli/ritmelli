@@ -218,37 +218,55 @@ def home_address() -> str | None:
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     listening = socket.create_server((address, port))
     site = web.SockSite(runner, listening)
-    await site.start()
+    try:
+        await site.start()
+    except Exception:
+        listening.close()
+        await site.stop()
+        raise
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
 async def at_home(running: Served, /) -> None:
     home: Home | None = None
     failed = False
+    broke = False
     url: str | None = None
     while True:
-        address = home_address()
-        if home and (home.fell() or address != home.address):
-            await home.close()
-            running.hosts.discard(f"{home.address}:{running.port}")
-            home = None
-        if home is None and address:
+        try:
             try:
-                home = await home_site(running.runner, address, running.port)
-            except OSError as error:
-                if not failed:
-                    print(
-                        f"home network: no site on {address}:{running.port}: {error}",
-                        file=sys.stderr,
+                address = home_address()
+                if home and (home.fell() or address != home.address):
+                    await home.close()
+                    running.hosts.discard(f"{home.address}:{running.port}")
+                    home = None
+                if home is None and address:
+                    try:
+                        home = await home_site(running.runner, address, running.port)
+                    except OSError as error:
+                        if not failed:
+                            print(
+                                f"home network: no site on {address}:{running.port}: {error}",
+                                file=sys.stderr,
+                            )
+                        failed = True
+                    else:
+                        failed = False
+                        running.hosts.add(f"{address}:{running.port}")
+            finally:
+                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                if now != url:
+                    url = now
+                    running.post(
+                        HomeUrlChanged(url, socket.gethostname() if url else None)
                     )
-                failed = True
-            else:
-                failed = False
-                running.hosts.add(f"{address}:{running.port}")
-        now = home and f"http://{home.address}:{running.port}{PAGE}"
-        if now != url:
-            url = now
-            running.post(HomeUrlChanged(url, socket.gethostname() if url else None))
+            broke = False
+        except Exception:
+            if not broke:
+                logging.getLogger("home").exception(
+                    "home network: failed, trying again"
+                )
+            broke = True
         await sleep(HOME_EVERY)
 
 
