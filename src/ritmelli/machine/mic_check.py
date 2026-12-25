@@ -14,6 +14,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
+from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import Record
 from ritmelli.machine.installed import SAVED_KEY, SILENT
 
 if sys.platform == "win32":
@@ -23,25 +25,28 @@ WAIT_S = 2.0
 AGAIN_S = 1.0
 SETTLE_S = 2.0
 CHECK_MAX_S = 30.0
+MOST_FAULTS = 5
 
 Target = tuple[int, dict[str, Any], str, int]
 
 
 @dataclass(frozen=True)
 class Report:
-    """The check after a restart: the line for the setup log, the silent devices, and
-    True when it still runs inside a driver."""
+    """The check after a restart: the line for the setup log, the silent devices, True
+    when it still runs inside a driver, and its first errors, which name no device."""
 
     summary: str
     silent: list[str]
     stuck: bool = False
+    faults: tuple[Record, ...] = ()
 
 
 def _listen(
-    sd: Any, targets: list[Target], wait_s: float
+    sd: Any, targets: list[Target], wait_s: float, faults: list[Record]
 ) -> tuple[list[str], list[str]]:
     """Opens the targets together and waits up to wait_s for the first frame of each.
-    The names that opened and gave nothing, and those that did not open."""
+    The names that opened and gave nothing, and those that did not open. The errors of
+    these go in faults, worth no report: another program may hold the device."""
     frames: dict[tuple[int, str], int] = {}
     opened: list[tuple[tuple[int, str], str, Any]] = []
     failed: list[str] = []
@@ -66,8 +71,9 @@ def _listen(
             )
             stream.start()
             opened.append((key, device["name"], stream))
-        except Exception:
+        except Exception as error:
             failed.append(device["name"])
+            faults.append(diagnostics.described(error, "mic_check") | {"opens": False})
     end = time.monotonic() + wait_s
     while time.monotonic() < end and any(frames[key] == 0 for key, _, _ in opened):
         time.sleep(0.02)
@@ -77,13 +83,17 @@ def _listen(
     return sorted({name for key, name, _ in opened if frames[key] == 0}), failed
 
 
-def run(names: Collection[str] | None = None) -> dict[str, list[str]]:
+def run(
+    names: Collection[str] | None = None, faults: list[Record] | None = None
+) -> dict[str, list[str]]:
     """Each active input and output of Windows, by WASAPI as the app opens them. A
     silent one gets a second chance, with twice the time: a Bluetooth headset takes
     a while to open its voice channel. The devices checked, the silent ones, and
-    those that did not open, which are not silent. With names, only those named."""
+    those that did not open, which are not silent. With names, only those named. With
+    faults, the errors of those that did not open go in it."""
     import sounddevice as sd
 
+    faults = [] if faults is None else faults
     apis = sd.query_hostapis()
     wasapi = next((i for i, api in enumerate(apis) if "WASAPI" in api["name"]), None)
     targets: list[Target] = [
@@ -97,11 +107,11 @@ def run(names: Collection[str] | None = None) -> dict[str, list[str]]:
         )
         if channels > 0
     ]
-    silent, failed = _listen(sd, targets, WAIT_S)
+    silent, failed = _listen(sd, targets, WAIT_S, faults)
     if silent:
         time.sleep(AGAIN_S)
         again = [target for target in targets if target[1]["name"] in silent]
-        silent, refused = _listen(sd, again, WAIT_S * 2)
+        silent, refused = _listen(sd, again, WAIT_S * 2, faults)
         failed += refused
     checked = sorted({target[1]["name"] for target in targets} - set(failed))
     return {"checked": checked, "silent": silent, "failed": sorted(set(failed))}
@@ -137,11 +147,13 @@ def after_restart() -> Report:
     as in a session with no audio, leaves the registry as it was."""
     time.sleep(SETTLE_S)
     box: list[dict[str, list[str]] | str] = []
+    faults: list[Record] = []
 
     def check() -> None:
         try:
-            box.append(run())
+            box.append(run(faults=faults))
         except Exception as error:
+            faults.append(diagnostics.described(error, "mic_check"))
             box.append(f"{type(error).__name__}: {error}")
 
     thread = threading.Thread(target=check, daemon=True)
@@ -149,8 +161,9 @@ def after_restart() -> Report:
     thread.join(CHECK_MAX_S)
     stuck = not box
     found = f"still running after {CHECK_MAX_S:.0f} s" if stuck else box[0]
+    first = tuple(faults[:MOST_FAULTS])
     if isinstance(found, str):
-        return Report(f"devices: not checked ({found})", [], stuck)
+        return Report(f"devices: not checked ({found})", [], stuck, first)
     summary = f"devices: {len(found['checked'])} checked"
     if found["silent"]:
         summary += f"; silent: {'; '.join(found['silent'])}"
@@ -158,4 +171,4 @@ def after_restart() -> Report:
         summary += f"; couldn't open: {'; '.join(found['failed'])}"
     if found["checked"]:
         record(found["silent"])
-    return Report(summary, found["silent"])
+    return Report(summary, found["silent"], faults=first)

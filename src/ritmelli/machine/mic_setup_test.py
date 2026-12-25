@@ -144,7 +144,11 @@ def test_a_check_stuck_in_a_driver_ends_the_process_after_the_result(
     pc: PC, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held = threading.Event()
-    monkeypatch.setattr(mic_check, "run", held.wait)
+
+    def hang(**_: object) -> None:
+        held.wait()
+
+    monkeypatch.setattr(mic_check, "run", hang)
     monkeypatch.setattr(mic_check, "SETTLE_S", 0)
     monkeypatch.setattr(mic_check, "CHECK_MAX_S", 0.05)
     pc.mic({EFX: LAPTOP_EFX})

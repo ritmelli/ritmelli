@@ -128,14 +128,15 @@ def test_the_check_waits_for_the_devices_and_a_driver_error_is_no_check(
 ) -> None:
     calls: list[object] = []
 
-    def broken() -> dict[str, list[str]]:
+    def broken(**_: object) -> dict[str, list[str]]:
         calls.append("run")
         raise RuntimeError("Error querying device -1")
 
     monkeypatch.setattr(mic_check, "run", broken)
     monkeypatch.setattr(mic_check.time, "sleep", calls.append)
     summary = "devices: not checked (RuntimeError: Error querying device -1)"
-    assert mic_check.after_restart() == mic_check.Report(summary, [])
+    report = mic_check.after_restart()
+    assert report == mic_check.Report(summary, [], faults=report.faults)
     assert calls == [mic_check.SETTLE_S, "run"]
 
 
@@ -148,7 +149,11 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     monkeypatch.setattr(mic_check, "winreg", reg, raising=False)
     mic_check.record([UMC_IN])
     held = threading.Event()
-    monkeypatch.setattr(mic_check, "run", held.wait)
+
+    def hang(**_: object) -> None:
+        held.wait()
+
+    monkeypatch.setattr(mic_check, "run", hang)
     monkeypatch.setattr(mic_check, "SETTLE_S", 0)
     monkeypatch.setattr(mic_check, "CHECK_MAX_S", 0.05)
     report = mic_check.after_restart()

@@ -15,3 +15,9 @@ file = "src/ritmelli/machine/build.py"
 function = "build"
 change = "'ascii' -> *()"
 why = "installer/ritmelli.spec writes version.txt and commit.txt in ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
+file = "src/ritmelli/machine/mic_setup.py"
+function = "_save_result"
+change = "built -> True"
+why = "Only the type checker needs the test: main ends a run that is not the installed exe before any result, so build() gives one here."
