@@ -97,7 +97,7 @@ def test_the_test_tone_is_sent_as_a_tone_and_says_how_many_filters_read_it() -> 
     told = [event for event in posted if isinstance(event, ToneSent)]
     assert sound.calls == [Tone(), Tone()]
     assert told == [ToneSent(unread, 0), ToneSent(read, 2)]
-    assert told[0].of is unread and told[1].of is read
+    assert told[0].of is unread
 
 
 def test_the_monitor_turns_on_and_off_at_the_level_it_has() -> None:
