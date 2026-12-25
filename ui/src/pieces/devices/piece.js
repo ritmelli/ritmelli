@@ -11,7 +11,6 @@ import { switchButton } from "../switch.js";
 
 const DEFAULT = "default";
 const CABLE = /cable/i;
-const TEXT_VERSION = 2;
 const FLOOR_DB = -50;
 const NO_DEVICES = {
   chosen_mic: DEFAULT,
@@ -68,7 +67,8 @@ function choices(select, options, chosen, used) {
  * The button of the devices and their dialog of floating glass. The dot on the button is ruby while the voice is muted
  * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
  * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
- * the music of the open microphone.
+ * the music of the open microphone. The switch of the usage data skips the second click of a double click, whose first
+ * one can be the answer to the question over it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -180,14 +180,13 @@ export function mount(root, { send, mirror, t }) {
     status.textContent = reply.ok ? "" : said(reply.error);
     status.classList.toggle("refused", !reply.ok);
   });
-  usageSwitch.addEventListener("click", async () => {
-    const { choice, text_version: version } = mirror.state.telemetry ?? {};
-    const on = choice !== "on";
-    if (on && Number(version) < TEXT_VERSION) {
+  usageSwitch.addEventListener("click", async (event) => {
+    if (event.detail > 1) return;
+    if (mirror.state.telemetry?.choice !== "on") {
       openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), usageSwitch);
       return;
     }
-    answered(await send("telemetry", { on }), "", "usage.save_failed");
+    answered(await send("telemetry", { on: false }), "", "usage.save_failed");
   });
   mirror.subscribe(draw);
   mirror.hear(heard);
