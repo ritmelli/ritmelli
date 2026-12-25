@@ -134,6 +134,15 @@ def music() -> Music:
     return kept_music
 
 
+def channel_of(video: str) -> str | None:
+    try:
+        song = music().get_song(video)
+    except Exception:
+        return None
+    details: dict[str, Any] = song.get("videoDetails") or {}
+    return details.get("author")
+
+
 def forget() -> None:
     global kept_music
     kept_ydls.clear()

@@ -22,6 +22,7 @@ PAUSE = Constant(
     1.0, "s", why="YouTube sometimes refuses a stream and gives it on the next try."
 )
 
+clock = time.time
 sleep = time.sleep
 breaker = 0
 
@@ -46,11 +47,19 @@ def _stream(target: str, chosen: Mapping[str, Any]) -> dict[str, str | float | N
     return _found(client.ydl(chosen).extract_info(target, download=False))
 
 
+def _wait_until_it_opens(info: Mapping[str, Any]) -> None:
+    now = clock()
+    opens = info.get("available_at") or now
+    if opens > now:
+        sleep(opens - now)
+
+
 def _found(info: Mapping[str, Any]) -> dict[str, str | float | None]:
     if info.get("entries"):
         info = info["entries"][0]
     if not info.get("url"):
         raise RuntimeError("YouTube didn't give an audio address")
+    _wait_until_it_opens(info)
     video = info["id"]
     return {
         "stream": info["url"],
