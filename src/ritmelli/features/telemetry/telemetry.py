@@ -14,9 +14,11 @@ TEXT_VERSION = "2"
 @command(roles={Role.PC}, example={"on": False})
 @dataclass(frozen=True)
 class Telemetry(Command):
-    """on is true to allow sending them, false to refuse it."""
+    """on is true to allow sending them, false to refuse it.
+    text is the version of the usage text the person read, and changes nothing yet."""
 
     on: bool
+    text: str | None = None
 
     def apply(self, state: State, /) -> Outcome[Result]:
         choice = "on" if self.on else "off"
