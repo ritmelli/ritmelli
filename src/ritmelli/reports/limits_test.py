@@ -18,15 +18,27 @@ MINUTE = timedelta(minutes=1)
 def test_an_error_leaves_once_a_utc_day_and_the_next_report_says_how_often_it_came(
     tmp_path: Path,
 ) -> None:
-    kept = Limits(tmp_path / "limits.json")
+    path = tmp_path / "limits.json"
+    kept = Limits(path)
     west = timezone(timedelta(hours=-3))
     late = datetime(2026, 1, 1, 20, 59, tzinfo=west)
+    ahead = late + 1000 * DAY
+    for now in (ahead, ahead + DAY):
+        assert kept.take("pair.py", now, "app", 1) == 1
     first_day = [kept.take("pair.py", late, "app", 30) for _ in range(10)]
     assert first_day == [30, *[None] * 9]
     assert kept.take("pair.py", late + MINUTE, "app", 1) == 271
-    set_back = late - DAY
-    assert kept.take("pair.py", set_back, "app", 1) == 1
-    assert kept.last == set_back
+    errors = [f"error {n}" for n in range(int(limits.AUTOMATIC))]
+    for days, on_the_day_before in ((2, 1), (3, None)):
+        set_back = late + days * DAY
+        midnight = set_back + MINUTE
+        assert None not in [kept.take(each, midnight, "app", 1) for each in errors]
+        assert kept.take("error 0", set_back, "app", 1) == on_the_day_before
+        assert kept.last == set_back
+        kept = Limits(path)
+        for each in ("error 0", "one more"):
+            assert kept.take(each, midnight + MINUTE, "app", 1) is None
+    assert kept.take("pair.py", ahead, "app", 1) == 1
 
 
 def test_a_day_caps_automatic_reports_those_of_devices_and_those_of_a_person_apart(
@@ -60,21 +72,24 @@ def test_a_report_given_back_frees_its_place_and_keeps_its_count(
     assert kept.take("said again", NOON, "person", 1) == 1
     assert kept.take("said once more", NOON, "person", 1) is None
     next_day = NOON + DAY
-    assert kept.take("pair.py", NOON, "app", 30) == 30
-    assert kept.take("pair.py", next_day, "app", 4) == 4
+    assert kept.take("pair.py", next_day, "app", 30) == 30
+    assert kept.take("pair.py", NOON, "app", 4) == 4
     kept.give_back("pair.py")
-    assert kept.take("pair.py", next_day, "app", 1) == 5
+    assert kept.take("pair.py", next_day, "app", 1) is None
+    assert kept.take("pair.py", NOON, "app", 1) == 6
 
 
-def test_past_the_most_keys_the_oldest_with_no_report_today_leaves(
+def test_past_the_most_keys_the_oldest_with_no_report_near_today_leaves(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "limits.json"
     kept = Limits(path)
-    for n in [*range(200), 5, *range(200, 205)]:
+    for n, days in enumerate((-2, -1, 1)):
+        kept.take(f"error {n}", NOON + days * DAY, "app", 1)
+    for n in [*range(3, 200), 8, *range(200, 205)]:
         kept.take(f"error {n}", NOON, "app", 1)
     kept.close()
-    stay = [*range(6), *range(11, 205)]
+    stay = [*range(1, 9), *range(13, 205)]
     assert json.loads(path.read_bytes())["keys"].keys() == {f"error {n}" for n in stay}
 
 

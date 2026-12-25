@@ -49,11 +49,19 @@ CAPS: tuple[tuple[tuple[Who, ...], Constant], ...] = (
 
 
 @dataclass
-class Count:
+class Place:
+    day: int
     who: Who
-    day: int | None
+
+
+@dataclass
+class Count:
+    places: tuple[Place, ...]
     seen: int
     told: int
+
+    def near(self, today: int) -> tuple[Place, ...]:
+        return tuple(each for each in self.places if abs(each.day - today) <= 1)
 
 
 @dataclass
@@ -87,16 +95,17 @@ class Limits:
             if who != "person":
                 self._last = now
             today = (now - DAY_ONE).days
-            count = self._keys.pop(key, Count(who, None, 0, 0))
+            count = self._keys.pop(key, Count((), 0, 0))
             self._keys[key] = count
             count.seen += times
             untold = count.seen - count.told
-            leaves = count.day != today and self._room(who, today)
+            used = any(each.day == today for each in count.places)
+            leaves = not used and self._room(who, today)
             if leaves:
-                count.who, count.day = who, today
+                count.places = (*count.near(today), Place(today, who))
                 count.seen = count.told = untold
             if len(self._keys) > KEYS:
-                idle = (k for k, each in self._keys.items() if each.day != today)
+                idle = (k for k, each in self._keys.items() if not each.near(today))
                 del self._keys[next(idle)]
             self._unsaved = True
             if leaves or abs(now - self._tried).total_seconds() >= SAVE_EVERY:
@@ -107,7 +116,7 @@ class Limits:
     def give_back(self, key: str) -> None:
         with self._lock:
             count = self._keys[key]
-            count.day, count.told = None, 0
+            count.places, count.told = count.places[:-1], 0
             self._unsaved = True
 
     def close(self) -> None:
@@ -116,7 +125,8 @@ class Limits:
                 self._save()
 
     def _room(self, who: Who, today: int) -> bool:
-        sent = [each.who for each in self._keys.values() if each.day == today]
+        places = [each for count in self._keys.values() for each in count.places]
+        sent = [each.who for each in places if each.day == today]
         caps = [(group, cap) for group, cap in CAPS if who in group]
         return all(sum(each in group for each in sent) < cap for group, cap in caps)
 
