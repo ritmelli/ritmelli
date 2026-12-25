@@ -1,0 +1,217 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus this workflow
+        run: |
+          git rev-parse HEAD^
+          git diff --stat HEAD^ HEAD
+      - name: Write the scripts
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/sweep.py" <<'EOF'
+          """Item 6: a valid installation.json with one byte changed at a time, then times that no date holds."""
+          import json
+          import sys
+          from collections import Counter
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from ritmelli.features.telemetry.state import TelemetryState
+          from ritmelli.reports.installation import Installation
+
+          YES = TelemetryState("on", "3")
+          LISTED = b"E-9N "
+          bad = 0
+
+
+          def tried(folder, raws):
+              global bad
+              seen = Counter()
+              raised = {}
+              for raw in raws:
+                  (folder / "installation.json").write_bytes(raw)
+                  seen["tried"] += 1
+                  try:
+                      installation = Installation(folder)
+                      code, since, may = installation.id, installation.since, installation.may(YES, "3")
+                  except Exception as error:
+                      seen["raised " + type(error).__name__] += 1
+                      raised.setdefault(type(error).__name__, raw)
+                      bad += 1
+                      continue
+                  seen["code" if code else "no code"] += 1
+                  if code is None and may:
+                      seen["may with no code"] += 1
+                      bad += 1
+                  if (code is None) != (since is None) or (code is not None and not may):
+                      seen["code, time and may disagree"] += 1
+                      bad += 1
+              return dict(seen), raised
+
+
+          print(sys.platform, sys.version.split()[0])
+          with TemporaryDirectory() as top:
+              folder = Path(top)
+              drawer = Installation(folder)
+              drawer.draw()
+              drawn = (folder / "installation.json").read_bytes()
+              again = Installation(folder)
+              assert again.id == drawer.id and again.since == drawer.since and again.may(YES, "3")
+              since = json.loads(drawn)["since"]
+              fixed = drawn.replace(repr(since).encode(), b"1798236369.845092")
+              assert b"1798236369.845092" in fixed
+              print("the file of draw(), with the time of the report:", fixed)
+              for name, valid in (("drawn now", drawn), ("1798236369.845092", fixed)):
+                  for byte in LISTED:
+                      raws = [valid[:at] + bytes([byte]) + valid[at + 1 :] for at in range(len(valid))]
+                      print(name, "| byte", repr(chr(byte)), "|", *tried(folder, raws))
+                  raws = [valid[:at] + bytes([byte]) + valid[at + 1 :] for at in range(len(valid)) for byte in range(256)]
+                  print(name, "| all 256 bytes |", *tried(folder, raws))
+              for value in ("1798236369E845092", "1e300", "-1e300", "-1.5", "1e17", "NaN", "Infinity", "-Infinity"):
+                  print("since", value, "|", *tried(folder, [fixed.replace(b"1798236369.845092", value.encode())]))
+          print("SWEEP", "FAIL" if bad else "OK", bad)
+          sys.exit(1 if bad else 0)
+          EOF
+          cat > "$RUNNER_TEMP/refusals.py" <<'EOF'
+          """Item 7: the refusal of text 3 with a time at each end of the calendar."""
+          import os
+          import sys
+          import winreg
+          from datetime import datetime
+
+          ENDS = ("0001-01-01 00:00:00", "9999-12-31 23:59:59")
+          path = rf"Software\ritmelli-setup-test-{os.getpid()}"
+          bad = 0
+          with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as root:
+              winreg.HKEY_LOCAL_MACHINE = root
+              from ritmelli.machine.setup_choice import refusal
+
+              try:
+                  with winreg.CreateKey(root, r"SOFTWARE\Ritmelli") as key:
+                      winreg.SetValueEx(key, "Metricas", 0, winreg.REG_DWORD, 0)
+                      winreg.SetValueEx(key, "MetricasVersao", 0, winreg.REG_DWORD, 3)
+                      for at in (*ENDS, "2026-04-03 10:20:30"):
+                          winreg.SetValueEx(key, "MetricasQuando", 0, winreg.REG_SZ, at)
+                          try:
+                              raw = str(datetime.strptime(at, "%Y-%m-%d %H:%M:%S").astimezone())
+                          except Exception as error:
+                              raw = f"raises {type(error).__name__}: {error}"
+                          try:
+                              found = refusal()
+                          except Exception as error:
+                              found = f"RAISES {type(error).__name__}: {error}"
+                          good = isinstance(found, tuple) and found.text == "3" and (at in ENDS or found.at is not None)
+                          bad += not good
+                          print(at, "| the conversion alone:", raw, "| refusal():", found, "|", "OK" if good else "WRONG")
+              finally:
+                  for each in (rf"{path}\SOFTWARE\Ritmelli", rf"{path}\SOFTWARE", path):
+                      winreg.DeleteKey(winreg.HKEY_CURRENT_USER, each)
+          sys.exit(1 if bad else 0)
+          EOF
+      - name: Item 6, the sweep
+        if: ${{ !cancelled() }}
+        run: uv run python "$env:RUNNER_TEMP\sweep.py"
+      - name: Item 6, the tests of the reports
+        if: ${{ !cancelled() }}
+        run: uv run pytest -q -rs src/ritmelli/reports
+      - name: Item 6, plant, the conversion with no care
+        if: ${{ !cancelled() }}
+        run: |
+          $file = 'src/ritmelli/reports/installation.py'
+          (Get-Content $file -Raw).Replace('with suppress(OverflowError, OSError, ValueError):', 'with suppress():') | Set-Content $file -NoNewline
+          git diff -U0 -- $file
+          if (-not (git diff --name-only -- $file)) { throw 'the plant changed nothing' }
+          uv run pytest -q src/ritmelli/reports
+          $code = $LASTEXITCODE
+          "pytest exit code with the plant: $code"
+          uv run python "$env:RUNNER_TEMP\sweep.py"
+          $sweep = $LASTEXITCODE
+          "sweep exit code with the plant: $sweep"
+          git checkout -q -- $file
+          if ($code -ne 1) { throw "the plant was expected to fail the tests, and pytest exited with $code" }
+          if ($sweep -ne 1) { throw "the plant was expected to fail the sweep, and it exited with $sweep" }
+          exit 0
+      - name: Item 7, the refusal at the two ends of the calendar, in five time zones
+        if: ${{ !cancelled() }}
+        run: |
+          $wrong = 0
+          foreach ($zone in 'UTC', 'E. South America Standard Time', 'Tokyo Standard Time', 'Line Islands Standard Time', 'Dateline Standard Time') {
+            Set-TimeZone -Id $zone
+            "== $((Get-TimeZone).Id)"
+            uv run python "$env:RUNNER_TEMP\refusals.py"
+            if ($LASTEXITCODE -ne 0) { $wrong++ }
+          }
+          "zones with a wrong answer: $wrong"
+          "key left in HKCU: $(Test-Path 'HKCU:\Software\ritmelli-setup-test-*')"
+          if ($wrong) { throw 'refusal() raised or lost the refusal' }
+          exit 0
+      - name: Item 4, the clock leaves UTC
+        if: ${{ !cancelled() }}
+        run: |
+          Set-TimeZone -Id 'E. South America Standard Time'
+          "now: $((Get-TimeZone).Id)"
+          "key of the test before the run: $(Test-Path 'HKCU:\Software\ritmelli-setup-test-*')"
+          uv run python -c "from datetime import datetime; print(datetime(2026, 4, 3, 10, 20, 30).astimezone())"
+      - name: Item 4, the tests of the setup choice
+        if: ${{ !cancelled() }}
+        run: uv run pytest -v -rs src/ritmelli/machine/setup_choice_test.py
+      - name: Item 4, the key is gone after the run
+        if: ${{ !cancelled() }}
+        run: |
+          $left = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          $left
+          if ($left) { throw 'a key of the test stayed in HKCU' }
+      - name: Control, the same Test-Path sees a key that stayed
+        if: ${{ !cancelled() }}
+        run: |
+          New-Item 'HKCU:\Software\ritmelli-setup-test-control' | Out-Null
+          $seen = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          Remove-Item 'HKCU:\Software\ritmelli-setup-test-control'
+          $seen
+          if (-not $seen) { throw 'Test-Path does not see a key that is there' }
+      - name: Item 5, plant, the day read as the month
+        if: ${{ !cancelled() }}
+        run: |
+          $file = 'src/ritmelli/machine/setup_choice.py'
+          (Get-Content $file -Raw).Replace('"%Y-%m-%d %H:%M:%S"', '"%Y-%d-%m %H:%M:%S"') | Set-Content $file -NoNewline
+          git diff -U0 -- $file
+          if (-not (git diff --name-only -- $file)) { throw 'the plant changed nothing' }
+          uv run pytest -q src/ritmelli/machine/setup_choice_test.py
+          $code = $LASTEXITCODE
+          "pytest exit code with the plant: $code"
+          git checkout -q -- $file
+          if ($code -ne 1) { throw "the plant was expected to fail the tests, and pytest exited with $code" }
+          exit 0
+      - name: Control, a time read as UTC fails with this clock
+        if: ${{ !cancelled() }}
+        run: |
+          $file = 'src/ritmelli/machine/setup_choice.py'
+          (Get-Content $file -Raw).Replace('.astimezone()', '.replace(tzinfo=__import__("datetime").UTC)') | Set-Content $file -NoNewline
+          git diff -U0 -- $file
+          if (-not (git diff --name-only -- $file)) { throw 'the control changed nothing' }
+          uv run pytest -q src/ritmelli/machine/setup_choice_test.py
+          $code = $LASTEXITCODE
+          "pytest exit code with a time read as UTC: $code"
+          git checkout -q -- $file
+          if ($code -ne 1) { throw "the control was expected to fail the tests, and pytest exited with $code" }
+          exit 0
