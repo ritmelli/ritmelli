@@ -75,12 +75,15 @@ def test_a_stall_among_many_threads_never_leaves_out_the_stuck_one(
     with waiting(30) as threads:
         for stuck in threads:
             diagnostics.stall("stall.sound", opens=True, thread=stuck)
-    for told in recorded:
-        marks = [each.get("stuck") for each in told["threads"]]
-        assert marks == [True, *[None] * 23]
+        diagnostics.stall("stall.interpreter", opens=True, thread=None)
+    [*known, unknown] = [told["threads"] for told in recorded]
+    for told in known:
+        assert [each.get("stuck") for each in told] == [True, *[None] * 23]
+    names = [each.get("name") for each in unknown]
+    assert (names.count("sound"), names.count("MainThread")) == (30, 1)
 
 
-def test_a_thread_that_threading_did_not_start_has_its_lines_and_no_name(
+def test_a_thread_that_threading_does_not_know_has_its_lines_and_no_name(
     recorded: Told,
 ) -> None:
     came, leave = SimpleQueue[int](), SimpleQueue[None]()

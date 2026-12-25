@@ -15,9 +15,10 @@ MOST_LINES = 12
 
 
 def _threads(stuck: int | None, /) -> list[dict[str, Any]]:
-    """The stuck one comes first, so the limit never leaves it out. A thread that
-    `threading` did not start has no name. The frames stay in no variable: this function
-    is in one of them, and that cycle would hold what each thread had."""
+    """The stuck one comes first, so the limit never leaves it out. When nobody knows
+    which it is there is no limit, since it is one of them. A thread that `threading`
+    does not know has no name. The frames stay in no variable: this function is in one
+    of them, and that cycle would hold what each thread had."""
     interpreter: Any = sys
     names = {each.ident: each.name for each in threading.enumerate()}
     return [
@@ -26,7 +27,7 @@ def _threads(stuck: int | None, /) -> list[dict[str, Any]]:
         | {"frames": walked(islice(walk_stack(top), MOST_LINES))[::-1]}
         for ident, top in sorted(
             interpreter._current_frames().items(), key=lambda each: each[0] != stuck
-        )[:MOST_THREADS]
+        )[: MOST_THREADS if stuck else None]
     ]
 
 

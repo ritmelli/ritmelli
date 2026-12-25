@@ -41,7 +41,7 @@ def test_a_module_out_of_form_is_other_with_no_number_that_tells_which(
         for secret in SECRETS
         for text in (
             secret,
-            f"{good} {secret}",
+            f"{good} {secret} {good}",
             f"{secret}/{good}",
             rf"{secret}\{good}",
         )
