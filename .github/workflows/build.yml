@@ -154,10 +154,7 @@ jobs:
         run: |
           $symbols = New-Item -ItemType Directory "$env:RUNNER_TEMP\symbols"
           $built, $shipped = 'filter\apo\saida', 'dist\ritmelli\_internal\microfone'
-          foreach ($file in "$built\micfx.pdb", "$built\voz.pdb", "$shipped\micfx.dll", "$shipped\voz.dll", 'dist\build-info.json') {
-            if (-not (Test-Path $file)) { throw "the build left no $file" }
-            Copy-Item $file $symbols
-          }
+          Copy-Item "$built\micfx.pdb", "$built\voz.pdb", "$shipped\micfx.dll", "$shipped\voz.dll", dist\build-info.json $symbols
       # not build-<version>-symbols: the publish downloads each artifact named build-*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
