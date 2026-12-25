@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/reports/allowlist.py"
+function = "rounded"
+change = "seconds < 30 -> seconds <= 30"
+why = "At 30 s sharp both sides give 30: two decimals of 30 and the ten below 30 are the same number."
