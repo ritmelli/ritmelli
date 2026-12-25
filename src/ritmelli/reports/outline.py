@@ -1,23 +1,24 @@
-import tomllib
 from collections.abc import Callable, Mapping, Sized
 from functools import cache
-from importlib.resources import files
 from typing import Any, NamedTuple
 
+import ritmelli.features
 from ritmelli.audio.core.meters import Meter
 from ritmelli.features.playback.state import Track
 from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.pedal import PEDAL
 from ritmelli.kernel import Message, Role, State
+from ritmelli.kernel.command import discover
+from ritmelli.kernel.contract import contract
 from ritmelli.kernel.state import visible
 
 NONE = "none"
 
-type Kept = bool | int | str
-type Rule = Callable[[Any], Kept | None]
+type FieldValue = bool | int | str
+type Rule = Callable[[Any], FieldValue | None]
 
 
-def _as_it_is(value: Kept) -> Kept:
+def _as_it_is(value: FieldValue) -> FieldValue:
     return value
 
 
@@ -36,10 +37,7 @@ def _voice_effect(chosen: str) -> str | None:
 
 @cache
 def _message_keys() -> frozenset[str]:
-    packages = [files("ritmelli.kernel"), *files("ritmelli.features").iterdir()]
-    tomls = [package / "messages.toml" for package in packages]
-    texts = [toml.read_bytes().decode() for toml in tomls if toml.is_file()]
-    return frozenset(key for text in texts for key in tomllib.loads(text))
+    return frozenset(contract(discover(ritmelli.features))["messages"])
 
 
 def _error(error: Message | None) -> str | None:
@@ -122,13 +120,12 @@ def _sound(meter: Meter | None) -> dict[str, float]:
 
 
 class Outline(NamedTuple):
-    """The state of the app with no content: counts, yes or no, and words of closed
-    lists. `fields` holds what RULES lets out, by `<feature>.<field>`. A field with no
-    rule, or with a value its rule does not know, stays out and counts in `left_out`.
-    `sound` is the health of the ring, never a level: the one of the microphone is the
-    voice of the person."""
+    """The state of the app with no content. `fields` holds what RULES lets out, by
+    `<feature>.<field>`. A field with no rule, or with a value its rule does not know,
+    stays out and counts in `left_out`. `sound` is the health of the ring, never a
+    level: the one of the microphone is the voice of the person."""
 
-    fields: Mapping[str, Kept]
+    fields: Mapping[str, FieldValue]
     sound: Mapping[str, float]
     left_out: int
 

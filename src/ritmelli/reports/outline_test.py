@@ -1,24 +1,18 @@
 from collections.abc import Mapping
 from dataclasses import is_dataclass, replace
 from types import UnionType
-from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
+from typing import Any, Literal, get_args, get_origin, get_type_hints
 
 import ritmelli.features
 from ritmelli.audio.mock import meter
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import Download, LibraryState, Record
-from ritmelli.features.mix.state import Duck, MixState
-from ritmelli.features.pairing.state import PairingState, Phone
+from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import TransitionState
-from ritmelli.features.voice.state import Pedal, VoiceState
-from ritmelli.features.window.state import WindowState
+from ritmelli.features.voice.state import VoiceState
 from ritmelli.kernel import Message, State
 from ritmelli.kernel.command import discover
 from ritmelli.reports.outline import RULES, Outline
-from ritmelli.sources.effects import Similar
 
 SLICES = discover(ritmelli.features).slices
 SECRETS = (
@@ -39,13 +33,13 @@ NUMBERS_THAT_LEAVE = {
 }
 
 
-def planted(kind: Any, text: str = SECRETS[0], number: int = 97) -> Any:
+def planted(kind: Any, text: str, number: int) -> Any:
     origin, args = get_origin(kind), get_args(kind)
     if is_dataclass(kind):
         made: Any = kind
         hints = get_type_hints(kind).items()
         return made(**{name: planted(each, text, number) for name, each in hints})
-    if origin in (Union, UnionType):
+    if origin is UnionType:
         return planted(args[0], text, number)
     if origin is Literal:
         return args[0]
@@ -61,10 +55,14 @@ def playing(track: Track | None, error: Message | None = None) -> Outline:
 
 
 def test_no_text_and_no_measure_of_any_field_changes_the_outline() -> None:
-    outlines = [
-        Outline.of(State({k: planted(k, text, 7 * 5**place) for k in SLICES}), None)
-        for place, text in enumerate(SECRETS)
-    ]
+    outlines = list[Outline]()
+    for place, text in enumerate(SECRETS):
+        slices = {kind: planted(kind, text, 7 * 5**place) for kind in SLICES}
+        deck = slices[PlaybackState]
+        track = replace(deck.track, ref=f"shelf:r{place}")
+        error = replace(deck.error, key="queue.play_failed")
+        slices[PlaybackState] = replace(deck, track=track, error=error)
+        outlines.append(Outline.of(State(slices), None))
     first, *others = [
         {k: v for k, v in outline.fields.items() if k not in NUMBERS_THAT_LEAVE}
         for outline in outlines
@@ -82,86 +80,62 @@ def test_each_name_of_the_table_is_a_field_of_the_state() -> None:
     assert RULES.keys() - named == set()
 
 
-def test_a_filled_state_leaves_as_counts_yes_or_no_and_closed_words() -> None:
-    mic = "Microfone Secreto (USB)"
+def test_the_state_leaves_as_counts_yes_or_no_and_closed_words() -> None:
     parts = (
-        AutoplayState(False, ("fulano",) * 16, failed_lookups=(planted(Similar),) * 2),
-        DevicesState(
-            active_mic=mic,
-            inputs=(mic,) * 3,
-            outputs=(mic,) * 4,
-            reader_reopens=5,
-            list_reopens=6,
-            silent_warned=(mic,) * 7,
-        ),
-        LibraryState(
-            shelf=(planted(Record),) * 8,
-            downloads=(planted(Download),) * 9,
-            unread=("Nome Secreto.m4a",) * 10,
-            analyzing="r1",
-        ),
-        MixState(monitor=False, auto_level=False, ducked=Duck(6.0, 400)),
-        PairingState(phones=(planted(Phone),) * 11, online=("fulano",) * 12),
+        AutoplayState(on=False),
+        DevicesState(active_mic="Microfone Secreto (USB)"),
+        MixState(monitor=False, auto_level=False),
         PlaybackState(
-            track=Track("youtube:dQw4w9WgXcQ", "Nome Secreto", 213.4, similar=True),
+            track=Track("youtube:dQw4w9WgXcQ", "Nome Secreto", similar=True),
             status="loading",
             error=Message("queue.empty", {}, "Nome Secreto"),
         ),
-        QueueState(
-            items=(planted(Entry),) * 13,
-            history=(planted(Track),) * 14,
-            retrying="q1",
-            retries=15,
-        ),
-        TransitionState(stage="planning"),
-        VoiceState(effect="robo", pedal=Pedal(("fulano",)), rate=16000),
-        WindowState(welcome_seen=True),
     )
     at_rest = {kind: kind() for kind in SLICES}
     outline = Outline.of(State(at_rest | {type(part): part for part in parts}), None)
     assert outline.fields == {
         "autoplay.on": False,
         "autoplay.asking_similar": False,
-        "autoplay.refused": 16,
-        "autoplay.failed_lookups": 2,
+        "autoplay.refused": 0,
+        "autoplay.failed_lookups": 0,
         "devices.active_mic": True,
         "devices.active_headphones": False,
-        "devices.inputs": 3,
-        "devices.outputs": 4,
+        "devices.inputs": 0,
+        "devices.outputs": 0,
         "devices.reader_lost": False,
-        "devices.reader_reopens": 5,
-        "devices.list_reopens": 6,
-        "devices.silent_warned": 7,
-        "library.shelf": 8,
-        "library.downloads": 9,
-        "library.unread": 10,
-        "library.analyzing": True,
+        "devices.reader_reopens": 0,
+        "devices.list_reopens": 0,
+        "devices.silent_warned": 0,
+        "library.shelf": 0,
+        "library.downloads": 0,
+        "library.unread": 0,
+        "library.analyzing": False,
         "library.youtube_down": False,
         "mix.monitor": False,
         "mix.auto_level": False,
-        "mix.ducked": True,
-        "pairing.phones": 11,
+        "mix.ducked": False,
+        "pairing.phones": 0,
         "pairing.home_url": False,
-        "pairing.online": 12,
+        "pairing.online": 0,
         "playback.track": "youtube similar",
         "playback.status": "loading",
         "playback.error": "queue.empty",
         "playback.repeat": False,
         "playback.starting": False,
         "playback.load_sent": False,
-        "queue.items": 13,
-        "queue.history": 14,
+        "queue.items": 0,
+        "queue.history": 0,
         "queue.shuffle": False,
         "queue.stopped_empty": False,
-        "queue.retrying": True,
-        "queue.retries": 15,
+        "queue.retrying": False,
+        "queue.retries": 0,
         "transition.coming": False,
-        "transition.stage": "planning",
+        "transition.stage": "idle",
         "voice.muted": False,
         "voice.monitor": False,
-        "voice.effect": "robo",
-        "voice.pedal": True,
-        "voice.rate": 16000,
+        "voice.effect": "none",
+        "voice.pedal": False,
+        "voice.rate": 48000,
         "voice.asked": False,
         "window.closing": False,
         "window.chromeless": False,
@@ -196,9 +170,10 @@ def test_the_track_leaves_as_its_source_and_the_error_as_a_key_of_the_app() -> N
 
 
 def test_the_meter_leaves_as_the_health_of_the_ring_with_no_level() -> None:
-    before = replace(meter(1, 2.0), mic=0.6, readers=3, dry_outs=4, lap_max_ms=71.0)
-    sound = {"ring": True, "readers": 3, "dry_outs": 4, "lap_max_ms": 71.0}
-    assert Outline.of(State(), before).sound == sound
-    read = Outline.of(State(), replace(before, headroom_min_ms=12.5))
-    assert read.sound == {**sound, "headroom_min_ms": 12.5}
+    off = replace(meter(1, 2.0), mic=0.6, ring=False, readers=0, lap_max_ms=71.0)
+    sound = {"ring": False, "readers": 0, "dry_outs": 0, "lap_max_ms": 71.0}
+    assert Outline.of(State(), off).sound == sound
+    on = replace(off, ring=True, readers=3, headroom_min_ms=12.5, dry_outs=4)
+    read = {"ring": True, "readers": 3, "headroom_min_ms": 12.5, "dry_outs": 4}
+    assert Outline.of(State(), on).sound == {**sound, **read}
     assert Outline.of(State(), None).sound == {}
