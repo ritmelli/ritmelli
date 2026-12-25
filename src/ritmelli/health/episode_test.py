@@ -53,6 +53,7 @@ def test_a_rule_with_no_wait_tells_each_one_once_and_no_end(recorded: Told) -> N
 
 
 def test_a_wait_that_comes_and_goes_is_told_once_in_a_while(recorded: Told) -> None:
-    watch(2.0, ".aaa" * 20 + "a" * 80)
-    told = [each["numbers"] for each in recorded]
-    assert [each.get("now") for each in told] == [3.0, None, 63.0, None, 123.0]
+    quiet = 60
+    watch(2.0, (".aaa.bbb" * 2 + "." + "b" * quiet) * 2)
+    told = [each["numbers"].get("now") for each in recorded]
+    assert told == [3.0, None, 3.0 + quiet, None, 3.0 + 2 * quiet]
