@@ -199,7 +199,7 @@ class Keeper:
                 self._unawaited.append(note)
         executor = self._executors[type(effect)]
         if executor.rail == "sound":
-            self._run(executor.run, effect)
+            _ran(partial(self._run, executor.run, effect))
         else:
             self._rails[executor.rail].put(partial(self._run, executor.run, effect))
 
