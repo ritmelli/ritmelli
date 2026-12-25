@@ -38,6 +38,10 @@ def refused(*_: object, **__: object) -> NoReturn:
     raise PermissionError(13, "Permission denied")
 
 
+def failed(*_: object, **__: object) -> NoReturn:
+    raise OSError(5, "Input/output error")
+
+
 def test_a_full_queue_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -50,13 +54,15 @@ def test_a_full_queue_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     assert names(spool) == [*asked, *IDS[8:]]
     assert max(path.stat().st_mtime for path in waiting.iterdir()) < START + 15
     of_a_person = [report(each, by_person=True) for each in IDS]
-    seeded(tmp_path / "asked" / "waiting", of_a_person[:20])
+    waiting = seeded(tmp_path / "asked" / "waiting", of_a_person[:20])
     full = Spool(tmp_path / "asked")
     assert not full.put(of_a_person[20])
     assert not full.put(report("error", by_person=False))
     full.drop(IDS[0])
+    monkeypatch.setattr("ritmelli.reports.spool.time.time", lambda: START + 60)
     assert full.put(of_a_person[20])
     assert names(full) == IDS[1:21]
+    assert max(path.stat().st_mtime for path in waiting.iterdir()) == START + 60
 
 
 def test_a_report_past_the_limit_keeps_its_last_steps_or_is_not_kept(
@@ -99,13 +105,16 @@ def test_a_disk_that_refuses_raises_nothing_and_only_a_torn_file_goes(
     spool = Spool(tmp_path)
     for name in ("read_bytes", "stat"):
         with monkeypatch.context() as held:
-            held.setattr(Path, name, refused)
+            held.setattr(Path, name, failed)
             assert spool.waiting() == []
     assert (spool.waiting(), torn.exists()) == (full, False)
-    monkeypatch.setattr(disk, "write_bytes", refused)
+    monkeypatch.setattr(disk, "write_bytes", failed)
     assert (spool.put(report("error")), spool.waiting()) == (False, full)
     for each in IDS[:2]:
         spool.sent(each, START)
+    monkeypatch.setattr(Path, "replace", refused)
+    spool.sent(IDS[2], START)
+    assert spool.waiting() == full[3:]
     assert {path.stem for path in (tmp_path / "sent").iterdir()} == {*IDS[:2]}
 
 
