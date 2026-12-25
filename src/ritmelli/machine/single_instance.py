@@ -39,19 +39,21 @@ def claim(name: str, /) -> Claim | None:
 
 def _sent(
     port: int, command: str, args: Mapping[str, str], wait: float, /
-) -> Iterator[int]:
-    """The status of each answer to the command, sent again every STEP for `wait`
-    seconds. A send with no answer gives none."""
+) -> Iterator[int | None]:
+    """The status of the answer to each send of the command, or None for a send with no
+    answer. It goes out again every STEP, for `wait` seconds in all."""
     end = time.monotonic() + wait
     while left := max(end - time.monotonic(), 0):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=left)
+        status = None
         with (
             contextlib.suppress(OSError, http.client.HTTPException),
             contextlib.closing(connection),
         ):
             connection.request("POST", f"/api/command/{command}", json.dumps(args))
-            yield connection.getresponse().status
-        time.sleep(STEP)
+            status = connection.getresponse().status
+        yield status
+        time.sleep(min(STEP, max(end - time.monotonic(), 0)))
 
 
 def bring_forward(port: int, /) -> bool:
@@ -59,9 +61,15 @@ def bring_forward(port: int, /) -> bool:
     return 200 in _sent(port, "focus_window", {}, WAIT)
 
 
-def offer(port: int, invite: str, /) -> bool:
-    """Gives the invite of a link to the app on this port. False is a refusal: its first
-    answer, which ends the sending, was not 200. An app that is still opening has
-    LINK_WAIT seconds to answer, and one that never does refused nothing."""
-    statuses = _sent(port, "offer_session", {"invite": invite}, LINK_WAIT)
-    return next(statuses, 200) == 200
+def offer(port: int, invite: str, lock: str, /) -> bool | None:
+    """Gives the invite of a link to the app on this port, which holds this lock. False
+    is a refusal: its first answer, which ends the sending, was not 200. None is an app
+    that closed before it answered: this process now holds the lock. An app that is
+    still opening has LINK_WAIT seconds to answer, and one that never does refused
+    nothing."""
+    for status in _sent(port, "offer_session", {"invite": invite}, LINK_WAIT):
+        if status is not None:
+            return status == 200
+        if claim(lock) is not None:
+            return None
+    return True

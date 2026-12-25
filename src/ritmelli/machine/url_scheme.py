@@ -1,4 +1,4 @@
-"""The link of a session, ritmelli://session/<invite>. Any page can open one, so what
+"""The link of a session: its address, then the invite. Any page can open one, so what
 follows the address can be any text: this only takes it out of the link."""
 
 SESSION = "ritmelli://session/"

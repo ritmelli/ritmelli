@@ -1,13 +1,19 @@
-from pathlib import Path
+from concurrent.futures import Future
+from http.client import HTTPConnection
+from typing import Any
 
 import pytest
+from aiohttp import web
 
+from ritmelli.kernel import Role
+from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import single_instance
+from ritmelli.ports.window import run as window
 from ritmelli.transports import run
-from ritmelli.transports.run_test import asked
 from ritmelli.transports.run_test import first as first
 
 INVITE = "saturday-0123"
+OFFERED = (0, INVITE, run.INSTANCE)
 
 
 @pytest.mark.parametrize(("taken", "raised"), [(True, [0]), (False, [])])
@@ -20,8 +26,8 @@ def test_a_link_the_open_app_takes_brings_its_window_and_a_refused_one_does_noth
     def claim(_name: str, /) -> None:
         pass
 
-    def offer(port: int, invite: str, /) -> bool:
-        first.append((port, invite))
+    def offer(*given: object) -> bool:
+        first.append(given)
         return taken
 
     def bring_forward(port: int, /) -> bool:
@@ -32,22 +38,50 @@ def test_a_link_the_open_app_takes_brings_its_window_and_a_refused_one_does_noth
     monkeypatch.setattr(single_instance, "offer", offer)
     monkeypatch.setattr(single_instance, "bring_forward", bring_forward)
     assert run.opened(INVITE) == 0
-    assert first == [(0, INVITE), *raised]
+    assert first == [OFFERED, *raised]
 
 
-@pytest.mark.parametrize(("invite", "offers"), [(INVITE, [(200, INVITE)]), (None, [])])
-def test_the_app_serves_before_it_gets_the_invite_and_shows_its_window_last(
-    invite: str | None,
-    offers: list[object],
-    tmp_path: Path,
+@pytest.mark.parametrize(("claimed", "asked"), [("ours", []), (None, [OFFERED])])
+def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
+    claimed: str | None,
+    asked: list[object],
     first: list[object],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def offer(port: int, given: str, /) -> bool:
-        reply = asked(f"127.0.0.1:{port}", "GET", "/api/contract")
-        first.append((reply.status, given))
-        return False
+    submit, open_port = Keeper.submit, web.TCPSite.start
+    clicked: list[HTTPConnection] = []
 
-    monkeypatch.setattr(single_instance, "offer", offer)
-    assert run.opened(invite) == 0
-    assert first == [*offers, ("/t/ritmelli/", "Ritmelli", tmp_path / "Ritmelli")]
+    def claim(_name: str, /) -> str | None:
+        return claimed
+
+    def closed(*given: object) -> None:
+        first.append(given)
+
+    def kept(
+        keeper: Keeper, name: str, args: Any, role: Role, request: str, /
+    ) -> Future[Reply]:
+        first.append((name, args, role))
+        return submit(keeper, name, args, role, request)
+
+    async def click(site: web.TCPSite) -> None:
+        await open_port(site)
+        clicked.append(HTTPConnection("127.0.0.1", site.port, timeout=1))
+        clicked[0].request("POST", "/api/command/offer_session", '{"invite": "later"}')
+
+    def show(*_: object) -> None:
+        clicked[0].getresponse()
+        first.append("window")
+
+    monkeypatch.setattr(single_instance, "claim", claim)
+    monkeypatch.setattr(single_instance, "offer", closed)
+    monkeypatch.setattr(Keeper, "submit", kept)
+    monkeypatch.setattr(web.TCPSite, "start", click)
+    monkeypatch.setattr(window, "show", show)
+    assert run.opened(INVITE) == 0
+    assert first == [
+        *asked,
+        ("offer_session", {"invite": INVITE}, Role.PC),
+        ("offer_session", {"invite": "later"}, Role.PC),
+        "window",
+        ("shutdown", {}, Role.PC),
+    ]
