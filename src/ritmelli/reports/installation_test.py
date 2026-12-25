@@ -70,4 +70,5 @@ def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_a_text_that_sends
     assert not installation.may(YES, "3")
     installation.draw()
     assert installation.may(YES, "3")
+    assert not installation.may(YES, "4")
     assert not installation.may(TelemetryState("on", "2"), "2")
