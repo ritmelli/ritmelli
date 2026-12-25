@@ -52,7 +52,7 @@ def test_a_contract_with_one_change_exits_naming_it(
     assert exited.value.code == named
 
 
-def test_the_exe_leaves_out_tests_0_900_builds_are_tests_and_another_commit_exits(
+def test_the_exe_leaves_out_tests_only_0_900_is_a_test_and_another_commit_exits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "pytest.ini").write_text("[pytest]\npython_files = app_*.py\n", "utf-8")
@@ -69,6 +69,8 @@ def test_the_exe_leaves_out_tests_0_900_builds_are_tests_and_another_commit_exit
     rest = {"version": "0.900.12", "commit": COMMIT}
     built = build_info.build_info(described | rest, [])
     assert (built["channel"], built["commit"]) == ("test", COMMIT)
+    release = build_info.build_info(described | rest | {"version": "1.2.0"}, [])
+    assert release["channel"] == "production"
     other = "0" * 40
     with pytest.raises(SystemExit) as exited:
         build_info.build_info(described | rest | {"commit": other}, [])
