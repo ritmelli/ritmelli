@@ -4,7 +4,7 @@ import types
 from collections.abc import Callable, Iterator
 from fnmatch import fnmatchcase
 from itertools import count
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 
@@ -86,3 +86,14 @@ def fresh_mocks() -> None:
                 kept.clear()
             elif isinstance(kept, count):
                 setattr(mock, name, count(1))
+
+
+@pytest.fixture
+def recorded() -> Iterator[list[dict[str, Any]]]:
+    """What the code of the test told ritmelli.diagnostics, in order."""
+    from ritmelli.diagnostics import calls
+
+    told: list[dict[str, Any]] = []
+    calls.record_with(told.append)
+    yield told
+    calls.record_with(None)
