@@ -23,7 +23,7 @@ MIN_STEP_UP = Constant(
     0.05, "level", why="Near silence 3 dB is inaudible; a step up must be heard."
 )
 FLOOR = Constant(
-    0.03, "level", why="A step down never lands where nobody hears. Silence is pause."
+    0.03, "level", why="A step down from above it stays heard. Silence is pause."
 )
 
 
