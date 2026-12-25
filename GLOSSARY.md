@@ -24,7 +24,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - arranjo = layout (where each piece sits on the page of one role, in `ui/src/layouts/`)
 - automático = autoplay (while it is on, similar tracks sit at the end of the queue: those of the last YouTube video a person chose, until none of them is left to add, then those of the last similar track that started playing, and so on)
 - aviso = notice (the short message at the foot of the page that leaves by itself: a refusal, with a ruby dot, or something done, at times with an action)
-- banca = bench (the filter built as a DLL of its own, which a test runs with no audio service)
+- banca = filter bench (the filter built as a DLL of its own, which a test runs with no audio service)
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bisel = bezel (the band along the edge of a glass where its refraction bends the page behind it)
 - bloco = block (480 frames at 48 kHz, 10 ms)
