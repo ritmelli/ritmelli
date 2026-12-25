@@ -1,0 +1,56 @@
+import json
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from ritmelli.ports.reports import mock
+from ritmelli.ports.reports.effects import (
+    FreezeReport,
+    KeepReport,
+    ListedReport,
+    ReadReports,
+    ReportFrozen,
+    ReportKept,
+    ReportRefused,
+    ReportsRead,
+)
+from ritmelli.ports.reports.run_test import answer
+
+
+def froze() -> ReportFrozen:
+    event = answer(mock.freeze_report, FreezeReport())
+    assert isinstance(event, ReportFrozen)
+    return event
+
+
+def listed() -> tuple[ListedReport, ...]:
+    event = answer(mock.read_reports, ReadReports())
+    assert isinstance(event, ReportsRead)
+    return event.reports
+
+
+def test_the_mock_lists_the_report_it_froze_once_with_the_last_text_kept() -> None:
+    frozen = froze()
+    shown = json.loads(frozen.text)
+    assert shown["id"] == frozen.id and shown["by_person"]
+    assert listed() == ()
+    for said in ("", "the music stopped"):
+        keep = KeepReport(frozen.id, said)
+        assert answer(mock.keep_report, keep) == ReportKept(keep)
+    [report] = listed()
+    assert (report.id, report.at, report.sent) == (frozen.id, mock.AT, False)
+    assert json.loads(report.text) == {**shown, "said": "the music stopped"}
+
+
+def test_the_mock_holds_only_the_last_report_it_froze() -> None:
+    early = KeepReport(f"{0:032x}", "")
+    assert answer(mock.keep_report, early) == ReportRefused(early, "gone")
+    old, new = (KeepReport(froze().id, "") for _ in range(2))
+    assert answer(mock.keep_report, old) == ReportRefused(old, "gone")
+    assert answer(mock.keep_report, new) == ReportKept(new)
+    assert [report.id for report in listed()] == [new.id]
+
+
+def test_a_listed_report_is_frozen() -> None:
+    with pytest.raises(FrozenInstanceError):
+        delattr(ListedReport("a1b2", mock.AT, False, "{}"), "sent")
