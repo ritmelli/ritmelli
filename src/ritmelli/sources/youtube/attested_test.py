@@ -4,7 +4,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import IO, Any
+from typing import IO, Any, NoReturn
 
 import pytest
 
@@ -56,6 +56,10 @@ def edge_run(asked: list[list[str]], page: str, log: bytes, shown: str = SHOWN) 
 
 def late(argv: Sequence[str], timeout: float) -> tuple[int, str]:
     raise TimeoutError(f"{argv[0]} ran past {timeout} s")
+
+
+def refused(*_: object) -> NoReturn:
+    raise PermissionError(13, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
 
 
 def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
@@ -229,3 +233,70 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
     attested.refresh()
     assert (attested_apart, attested.visitor()) == ([], None)
     assert attested.place.read_text(encoding="utf-8") == "{"
+
+
+def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+) -> None:
+    now = [50.0]
+    page = PAGE.replace("attested-1", "tok_segredo")
+
+    def attest(run: Run) -> None:
+        def slow(argv: Sequence[str], timeout: float) -> tuple[int, str]:
+            now[0] += 3.0
+            return run(argv, timeout)
+
+        monkeypatch.setattr(attested, "run", slow)
+        attested.attest(PROGRAM)
+
+    monkeypatch.setattr(attested.time, "monotonic", lambda: now[0])
+    attest(edge_run([], page, PLAYED))
+    attest(edge_run([], page, PLAYED, "<html></html>"))
+    attest(edge_run([], "<html></html>", PLAYED))
+    attest(edge_run([], page, b""))
+    attest(late)
+    attest(refused)
+    monkeypatch.setattr(attested.disk, "TRIES", 1)
+    monkeypatch.setattr(attested.os, "replace", refused)
+    attest(edge_run([], page, PLAYED))
+    for each in recorded:
+        del each["at"], each["up"]
+    ended = [
+        ("youtube.attested", 6.0),
+        ("youtube.attest_no_agent", 3.0),
+        ("youtube.attest_no_visitor", 6.0),
+        ("youtube.attest_not_played", 6.0),
+        ("youtube.attest_late", 3.0),
+        ("youtube.attest_not_run", 3.0),
+        ("youtube.attest_file_held", 6.0),
+    ]
+    shared = {"process": "app", "kind": "reason", "opens": False}
+    assert recorded == [
+        {**shared, "code": code, "numbers": {"took_seconds": took}}
+        for code, took in ended
+    ]
+
+
+def test_a_child_tells_once_that_it_has_no_edge_or_cannot_use_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: list[dict[str, Any]],
+    attested_apart: Begun,
+) -> None:
+    def told_by_two() -> list[tuple[str, dict[str, float]]]:
+        recorded.clear()
+        attested.refresh()
+        attested.refresh()
+        return [(each["code"], each["numbers"]) for each in recorded]
+
+    monkeypatch.setattr(attested, "edge", lambda: None)
+    assert told_by_two() == [("youtube.attest_no_edge", {})]
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    assert (told_by_two(), len(attested_apart)) == ([], 1)
+    attested.place.write_text("{", encoding="utf-8")
+    assert told_by_two() == [("youtube.attest_file_held", {})]
+    attested.told.clear()
+    plant(None, 0.0)
+    monkeypatch.setattr(attested.disk, "TRIES", 1)
+    monkeypatch.setattr(attested.os, "replace", refused)
+    assert told_by_two() == [("youtube.attest_file_held", {})]
+    assert len(attested_apart) == 1
