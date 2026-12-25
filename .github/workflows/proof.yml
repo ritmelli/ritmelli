@@ -1,0 +1,45 @@
+name: Proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  describe:
+    name: The commit of the exe of the Build job
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: build-0.900.0
+          path: ${{ runner.temp }}/build
+          run-id: 51840145666
+          github-token: ${{ github.token }}
+      - name: Install the setup of that job and read its describe.json
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . installer\e2e\test_build.ps1
+          $info, $setup = Get-Build "$env:RUNNER_TEMP\build"
+          Set-TestHook
+          $app = "$env:ProgramFiles\Ritmelli-2"
+          Install $setup 0 "$env:RUNNER_TEMP\setup.log" $app
+          $hash = (Get-FileHash "$app\ritmelli.exe").Hash
+          if ($hash -ne $info.artifacts.'ritmelli.exe'.sha256) { throw "the installed exe is $hash" }
+          $json = "$env:RUNNER_TEMP\describe.json"
+          $p = Start-Process "$app\ritmelli.exe" -ArgumentList "--describe `"$json`"" -PassThru -Wait
+          $described = Get-Content $json -Raw | ConvertFrom-Json
+          "describe exit code: $($p.ExitCode)"
+          "commit.txt:         $(Get-Content "$app\_internal\commit.txt" -Raw)"
+          "version.txt:        $(Get-Content "$app\_internal\version.txt" -Raw)"
+          "describe.json:      version $($described.version) commit $($described.commit)"
+          "build-info.json:    version $($info.version) commit $($info.commit) channel $($info.channel)"
+          if ($described.commit -cne $info.commit) { throw 'the two commits differ' }
+          'the two commits are the same'

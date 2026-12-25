@@ -14,7 +14,7 @@ with open(version_file, "w", encoding="ascii") as f:
 commit_file = os.path.join(workpath, "commit.txt")
 commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SPECPATH, text=True, timeout=60).strip()
 with open(commit_file, "w", encoding="ascii") as f:
-    f.write(commit)
+    f.write("0" * 40)
 icon = os.path.join(SPECPATH, "ritmelli.ico")
 filter_build = os.path.join(SPECPATH, os.pardir, "filter", "apo", "saida")
 filter_files = [(os.path.join(filter_build, name), "microfone") for name in ("micfx.dll", "voz.dll", "micfx.sources")]
