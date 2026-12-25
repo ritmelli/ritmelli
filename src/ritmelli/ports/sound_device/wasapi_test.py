@@ -34,6 +34,7 @@ MICS = [
 FILTERED = {"{5D2A-A1}", "{0ACT-CD}", "{11NE-EF}"}
 NOT_FOUND = "Couldn't find the device \"IN 9\". Check that it's connected."
 NO_MIC = "Windows has no microphone that is not a virtual cable."
+REFUSED = "Error opening OutputStream: Invalid device"
 ENHANCEMENTS_OFF = {
     CAPTURE_KEY + r"\{0ACT-CD}\Properties": 0,
     CAPTURE_KEY + r"\{11NE-EF}\Properties": 1,
@@ -79,7 +80,7 @@ class Sd:
     def OutputStream(self, **settings: Any) -> Stream:
         if self.refused:
             self.refused -= 1
-            raise OSError("Error opening OutputStream: Invalid device")
+            raise OSError(REFUSED)
         return self.InputStream(**settings)
 
 
