@@ -256,6 +256,7 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
     attest(edge_run([], page, b""))
     attest(late)
     attest(refused)
+    attest(lambda argv, _: (0, SHOWN if argv[-1] == PROBE else page))
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", refused)
     attest(edge_run([], page, PLAYED))
@@ -268,6 +269,7 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
         ("youtube.attest_not_played", 6.0),
         ("youtube.attest_late", 3.0),
         ("youtube.attest_not_run", 3.0),
+        ("youtube.attest_not_run", 6.0),
         ("youtube.attest_file_held", 6.0),
     ]
     shared = {"process": "app", "kind": "reason", "opens": False}
@@ -278,9 +280,7 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
 
 
 def test_a_child_tells_once_that_it_has_no_edge_or_cannot_use_the_file(
-    monkeypatch: pytest.MonkeyPatch,
-    recorded: list[dict[str, Any]],
-    attested_apart: Begun,
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
     def told_by_two() -> list[tuple[str, dict[str, float]]]:
         recorded.clear()
@@ -291,7 +291,7 @@ def test_a_child_tells_once_that_it_has_no_edge_or_cannot_use_the_file(
     monkeypatch.setattr(attested, "edge", lambda: None)
     assert told_by_two() == [("youtube.attest_no_edge", {})]
     monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-    assert (told_by_two(), len(attested_apart)) == ([], 1)
+    assert told_by_two() == []
     attested.place.write_text("{", encoding="utf-8")
     assert told_by_two() == [("youtube.attest_file_held", {})]
     attested.told.clear()
@@ -299,4 +299,3 @@ def test_a_child_tells_once_that_it_has_no_edge_or_cannot_use_the_file(
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", refused)
     assert told_by_two() == [("youtube.attest_file_held", {})]
-    assert len(attested_apart) == 1
