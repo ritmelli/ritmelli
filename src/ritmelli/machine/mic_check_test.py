@@ -16,6 +16,7 @@ UMC_OUT = "OUT 1-2 (BEHRINGER UMC 404HD 192k)"
 MIC = "Microfone (Realtek(R) Audio)"
 HEADSET = "Headset (Fone Bluetooth)"
 IN_USE = "Linha (Placa Em Uso)"
+DID_NOT_OPEN: Record = {"where": "mic_check"}
 Device = tuple[str, int, int, str]
 
 
@@ -166,10 +167,9 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     monkeypatch.setattr(mic_check, "winreg", reg, raising=False)
     mic_check.record([UMC_IN])
     held = threading.Event()
-    did_not_open: Record = {"where": "mic_check"}
 
     def hang(faults: list[Record]) -> None:
-        faults.append(did_not_open)
+        faults.append(DID_NOT_OPEN)
         held.wait()
 
     monkeypatch.setattr(mic_check, "run", hang)
@@ -178,5 +178,5 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     report = mic_check.after_restart()
     held.set()
     summary = "devices: not checked (still running after 0 s)"
-    assert report == mic_check.Report(summary, None, True, (did_not_open,))
+    assert report == mic_check.Report(summary, None, True, (DID_NOT_OPEN,))
     assert reg.values(SAVED_KEY) == {SILENT: [UMC_IN]}

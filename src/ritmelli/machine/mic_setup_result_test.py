@@ -17,7 +17,7 @@ from ritmelli.machine import (
     tasks,
 )
 from ritmelli.machine.build_test import COMMIT
-from ritmelli.machine.mic_check_test import functions
+from ritmelli.machine.mic_check_test import DID_NOT_OPEN, functions
 from ritmelli.machine.mic_setup_test import PC, REALTEK, UMC_IN, UMC_OUT
 from ritmelli.machine.mic_setup_test import pc as pc
 from ritmelli.machine.mic_slots_test import EP, EP2
@@ -26,7 +26,6 @@ from ritmelli.reports.allowlist_test import SECRETS
 TEXT = " ".join(SECRETS)
 MISSING = "FileNotFoundError"
 NO_CHECK: Record = {"failed_microphones": 0, "silent_devices": None, "faults": []}
-DID_NOT_OPEN: Record = {"where": "mic_check"}
 
 
 @pytest.fixture
