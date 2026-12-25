@@ -46,13 +46,12 @@ def test_each_call_tells_one_record_with_its_time_and_no_text(
 
 
 def test_a_known_failure_opens_no_report(recorded: Told) -> None:
-    class Refused(Exception):
-        expected = True
-
-    diagnostics.fault(Refused(), "load")
+    refused = type("Refused", (Exception,), {"expected": True})()
+    diagnostics.fault(refused, "load")
     diagnostics.fault(OSError(), "load", expected=True)
     diagnostics.fault(IncompleteRead(b"", 97), "load")
-    assert [told["opens"] for told in recorded] == [False, False, True]
+    diagnostics.health("deck.stuck", opens=False)
+    assert [told["opens"] for told in recorded] == [False, False, True, False]
 
 
 def test_a_place_that_keeps_failing_is_told_once_in_a_while_with_how_many_it_left_out(
@@ -79,7 +78,7 @@ def test_only_the_same_failure_at_the_same_line_is_left_out(recorded: Told) -> N
         came("app", "lap", "OSError", ("c.py", 2)),
         came("app", "lap", "OSError", ("b.py", 3)),
     ]
-    assert all(map(diagnostics.kept, apart))
+    assert all(diagnostics.kept(a) and a.items() <= recorded[-1].items() for a in apart)
     assert not diagnostics.kept(came("app", "lap", "OSError", ("a.py", 1), ("b.py", 2)))
 
 
