@@ -8,13 +8,13 @@ permissions:
 
 jobs:
   proof:
-    name: Throwaway proof ${{ matrix.runner }}
+    name: Again ${{ matrix.runner }}
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3]
+        runner: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,75 +28,73 @@ jobs:
       - name: The tree is the head of the PR plus this workflow
         shell: bash
         run: |
-          git rev-parse HEAD^
-          git diff --stat HEAD^ HEAD
-          git diff --exit-code origin/main HEAD -- pytest.ini && cat pytest.ini
+          git diff --stat a6e358824cb2ac122e47efd865ebfec4c2066872 HEAD
           cat > "$RUNNER_TEMP/times.py" <<'EOF'
           import sys
           import xml.etree.ElementTree as tree
+          from pathlib import Path
 
+          file = Path(sys.argv[1])
+          if not file.exists():
+              print("TOTALS none: the run ended before its report")
+              sys.exit()
           cases = [
               (float(each.get("time")), each.get("classname").rsplit(".", 1)[-1], each.get("name"))
-              for each in tree.parse(sys.argv[1]).iter("testcase")
+              for each in tree.parse(file).iter("testcase")
           ]
-          print(len(cases), "tests, each with its setup and teardown; the slowest:")
-          for time, file, name in sorted(cases, reverse=True)[:15]:
-              print(f"TOTAL {time:.3f}s {file}::{name}")
+          print("TOTALS", len(cases), "tests, setup and teardown included")
+          for time, name, case in sorted(cases, reverse=True)[:3]:
+              print(f"TOTAL {time:.3f}s {name}::{case}")
           EOF
-      - name: Item 2, after, run 1
+          cat > "$RUNNER_TEMP/stalls.py" <<'EOF'
+          import sys
+          import time
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+
+          from ritmelli.storage import disk
+
+          with TemporaryDirectory() as folder:
+              took = []
+              for _ in range(3000):
+                  began = time.perf_counter()
+                  disk.write(Path(folder) / "limits.json", {"version": 1, "keys": ["x" * 400]})
+                  took.append(time.perf_counter() - began)
+          took.sort()
+          print(sys.platform, len(took), "writes: median", f"{took[1500]:.4f}s", "slowest", [f"{each:.3f}s" for each in took[-5:]])
+          EOF
+      - name: The scenario that ran out of time, once more, alone
         if: ${{ !cancelled() }}
-        env:
-          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
-        run: |
-          uv run pytest --durations=15 src/ritmelli/reports
-          $code = $LASTEXITCODE
-          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
-          "exit=$code"
-          exit $code
-      - name: Item 2, after, run 2
+        run: uv run pytest --durations=3 "src/ritmelli/reports/limits_test.py::test_an_error_leaves_once_a_utc_day_and_the_next_report_says_how_often_it_came"
+      - name: The folder, ten times
         if: ${{ !cancelled() }}
-        env:
-          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
         run: |
-          uv run pytest --durations=15 src/ritmelli/reports
-          $code = $LASTEXITCODE
-          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
-          "exit=$code"
-          exit $code
-      - name: Item 2, after, run 3
+          $xml = "$env:RUNNER_TEMP/times.xml".Replace('\', '/')
+          $env:PYTEST_ADDOPTS = "--junitxml=$xml"
+          $failed = 0
+          foreach ($n in 1..10) {
+            Remove-Item $xml -ErrorAction SilentlyContinue
+            uv run pytest --durations=15 src/ritmelli/reports
+            $code = $LASTEXITCODE
+            uv run python "$env:RUNNER_TEMP\times.py" $xml
+            "RUN $n exit=$code"
+            if ($code -ne 0) { $failed++ }
+          }
+          "FAILED $failed of 10"
+          exit $failed
+      - name: Before, with the post_test.py of main and 30 s for each test
         if: ${{ !cancelled() }}
-        env:
-          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
         run: |
-          uv run pytest --durations=15 src/ritmelli/reports
-          $code = $LASTEXITCODE
-          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
-          "exit=$code"
-          exit $code
-      - name: Item 2, before, with the post_test.py of main and 30 s for each test
-        if: ${{ !cancelled() }}
-        env:
-          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
-        run: |
+          $xml = "$env:RUNNER_TEMP/times.xml".Replace('\', '/')
+          $env:PYTEST_ADDOPTS = "--junitxml=$xml"
+          Remove-Item $xml -ErrorAction SilentlyContinue
           git checkout origin/main -- src/ritmelli/reports/post_test.py
-          git diff --cached --stat
           uv run pytest --durations=15 --timeout=30 src/ritmelli/reports
           $code = $LASTEXITCODE
-          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
-          "exit=$code"
+          uv run python "$env:RUNNER_TEMP\times.py" $xml
+          "BEFORE exit=$code"
           git checkout HEAD -- src/ritmelli/reports/post_test.py
-          git status --short
           exit $code
-      - name: Item 3, with report-spool merged on top
+      - name: How long one write to the disk of the runner takes
         if: ${{ !cancelled() }}
-        run: |
-          git config user.name proof
-          git config user.email proof@localhost
-          git rev-parse origin/report-spool
-          git merge --no-edit origin/report-spool
-          if ($LASTEXITCODE -ne 0) { throw 'the merge failed' }
-          git log -1 --format='%H %P'
-          uv run pytest src/ritmelli/reports
-          $code = $LASTEXITCODE
-          "exit=$code"
-          exit $code
+        run: uv run python "$env:RUNNER_TEMP\stalls.py"
