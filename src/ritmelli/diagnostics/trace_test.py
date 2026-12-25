@@ -8,6 +8,17 @@ import pytest
 
 from ritmelli.diagnostics.trace import placed, traced
 
+SECRETS = (
+    "Nome Secreto",
+    "busca secreta",
+    "https://youtu.be/dQw4w9WgXcQ",
+    "dQw4w9WgXcQ",
+    "Microfone Secreto (USB)",
+    "fulano",
+    r"C:\Users\fulano\Music\Nome Secreto.m4a",
+    "tok_segredo",
+)
+
 
 def plays(title: str, play: Callable[[str], object], left: int, /) -> None:
     if left:
@@ -24,15 +35,11 @@ def here(code: CodeType, after: int, /) -> dict[str, Any]:
 
 
 def test_a_fault_has_its_last_lines_and_what_came_before_it_and_no_text() -> None:
-    secrets = (
-        "Nome Secreto busca secreta https://youtu.be/dQw4w9WgXcQ dQw4w9WgXcQ fulano "
-        r"Microfone Secreto (USB) C:\Users\fulano\Music\Nome Secreto.m4a tok_segredo"
-    )
     song = r"C:\Users\fulano\Music\Nome Secreto.py"
     found: dict[str, Any] = {}
     exec(compile("def play(title):\n    int(title)", song, "exec"), found)
     with pytest.raises(ValueError) as caught:
-        plays(secrets, found["play"], 60)
+        plays(" ".join(SECRETS), found["play"], 60)
     deep, last = [here(plays.__code__, 2)] * 48, here(plays.__code__, 6)
     outside = {"file": "other", "function": "play", "line": 2, "ours": False}
     before = {"type": "FileNotFoundError", "frames": [here(plays.__code__, 4)]}

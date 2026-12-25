@@ -2,9 +2,10 @@
 numbers. Never its text: it can carry a title, a link or a folder of the person."""
 
 import traceback
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import cache
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 MOST_FRAMES = 50
@@ -34,12 +35,18 @@ def placed(file: str, /) -> tuple[str, bool]:
     return "other" if strange else path, path == "app.py"
 
 
-def _link(error: BaseException, /) -> dict[str, Any]:
+def walked(steps: Iterable[tuple[FrameType, int]], /) -> list[dict[str, Any]]:
+    """The lines of a stack as data, in the order of the walk."""
     frames: list[dict[str, Any]] = []
-    for frame, line in traceback.walk_tb(error.__traceback__):
+    for frame, line in steps:
         file, ours = placed(frame.f_code.co_filename)
         name = frame.f_code.co_name
         frames.append({"file": file, "function": name, "line": line, "ours": ours})
+    return frames
+
+
+def _link(error: BaseException, /) -> dict[str, Any]:
+    frames = walked(traceback.walk_tb(error.__traceback__))
     return {"type": type(error).__name__, "frames": frames[-MOST_FRAMES:]}
 
 
