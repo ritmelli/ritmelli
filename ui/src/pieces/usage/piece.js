@@ -51,12 +51,13 @@ export function mount(root, { send, mirror, t }) {
     if (asked || mirror.rev < 0 || !mirror.online || (choice && !older) || document.querySelector("dialog[open]")) return;
     asked = true;
     openModal(dialog, null);
-    if (older) yes.focus();
   }
 
   dialog.addEventListener("close", async () => {
-    if (!dialog.returnValue) return;
-    const reply = await send("telemetry", { on: dialog.returnValue === "yes", text: t("usage.version") });
+    const answer = dialog.returnValue;
+    dialog.returnValue = "";
+    if (!answer) return;
+    const reply = await send("telemetry", { on: answer === "yes", text: t("usage.version") });
     if (!reply.ok) notice({ key: SAVE_FAILED, params: { reason: reply.error }, text: SAVE_FAILED });
   });
   mirror.subscribe(draw);
