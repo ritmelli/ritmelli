@@ -20,6 +20,7 @@ from ritmelli.audio.core.meters import Headroom, Laps, Levels, Meter
 from ritmelli.audio.core.mixer import Mixer, Out, Slots
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Device
+from ritmelli.audio.dried import PLAYING, Dried, late_blocks
 from ritmelli.audio.effects import Plan
 from ritmelli.audio.feeder import (
     Claims,
@@ -57,7 +58,6 @@ from ritmelli.audio.tuning import (
     AHEAD,
     DECAY,
     GAIN_RAMP_DB_S,
-    HEADROOM_BLOCKS,
     LAP_BUCKETS,
     LATE_PER_HOUR,
     LIMIT_AHEAD,
@@ -80,7 +80,6 @@ from ritmelli.audio.tuning import (
 from ritmelli.audio.waveform import Done, Waveforms, columns
 
 BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
-PLAYING = ("playing", "planning", "overlap")
 
 type Prepare = tuple[
     Feed, tuple[float | None, float | None], Callable[[Planned | Plan], None]
@@ -143,9 +142,7 @@ class Hour:
         self._ends = BLOCKS_AN_HOUR
 
     def add(self, dry_out: DryOut) -> None:
-        if dry_out.state in PLAYING:
-            lap_blocks = dry_out.lap_ms * RATE / BLOCK / 1000
-            self._late += max(math.ceil(lap_blocks - (HEADROOM_BLOCKS - 1)), 0)
+        self._late += late_blocks(dry_out)
 
     def ended(self, blocks_played: int) -> dict[str, object] | None:
         if blocks_played < self._ends:
@@ -208,6 +205,7 @@ class Sound:
         self._m1_log, self._told, self._stopped = m1_log, False, Event()
         self._journal, self._journal_told = journal, False
         self._hour = Hour()
+        self._dried = Dried()
         self._open_waveform, self._waveform_rate = open_waveform, waveform_rate
         self._asked = OrderedDict[str | None, tuple[str, bool, Done]]()
         self._asking = Condition()
@@ -525,6 +523,7 @@ class Sound:
                 if isinstance(event, QuickSoundDone):
                     self.bank.release(event.slot)
                 if isinstance(event, DryOut):
+                    self._dried.add(event)
                     self._hour.add(event)
                 if self._m1_log is not None and isinstance(event, DryOut | RingFailed):
                     self._log(
@@ -534,9 +533,11 @@ class Sound:
                 self._follow(event)
             for released in self._claims.released():
                 self._on_event(released)
+            self._dried.tell(time.perf_counter())
             hour = self._hour.ended(self._mixer.blocks_played)
             if hour is not None and self._m1_log is not None:
                 self._log(self._m1_log, hour)
+        self._dried.tell(math.inf)
 
     def _log(self, path: Path, line: dict[str, object]) -> None:
         try:
