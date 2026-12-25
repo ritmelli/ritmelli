@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.feeder import Decoder, Kept, OpenDecoder
 from ritmelli.audio.loudness.meter import Loudness
@@ -133,6 +134,7 @@ def main(_args: Sequence[str]) -> int:
         else:
             answer = analyzed_ends(open_decoder, stream, duration, downbeat)
     except Exception as error:
+        diagnostics.fault(error, "analyze")
         answer = {"error": f"{type(error).__name__}: {error}"}
     print(json.dumps(answer))
     return 0
