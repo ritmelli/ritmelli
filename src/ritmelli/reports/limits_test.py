@@ -121,7 +121,7 @@ def test_repeats_wait_to_save_and_a_close_saves_what_the_disk_refused(
     kept = Limits(path)
     kept.close()
     for n in range(300):
-        kept.take("pair.py", NOON + timedelta(milliseconds=n), "app", 1)
+        kept.take("pair.py", NOON + timedelta(seconds=n / 5), "app", 1)
     for now in [NOON + MINUTE, NOON + MINUTE, NOON - MINUTE]:
         kept.take("pair.py", now, "app", 1)
     kept.close()
