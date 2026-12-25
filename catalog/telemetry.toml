@@ -1,6 +1,7 @@
 [command.telemetry]
 roles = ["pc"]
 args.on = {type = "bool"}
+args.text = {type = "str | None", default = "None"}
 
 [slice]
 choice = {type = "str | None", default = "None"}
