@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ritmelli.machine.build import Build, build
+from ritmelli.machine.build import Build, Channel, build
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
@@ -12,7 +12,7 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
     ("version", "channel"), [("0.900.3", "test"), ("1.2.0", "production")]
 )
 def test_the_exe_says_the_version_and_the_commit_its_recipe_wrote(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str, channel: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str, channel: Channel
 ) -> None:
     shipped = tmp_path / "_internal"
     shipped.mkdir()

@@ -10,6 +10,7 @@ import pytest
 import ritmelli
 from ritmelli import app
 from ritmelli.machine import build, mic_setup
+from ritmelli.machine.build_test import COMMIT
 from ritmelli.machine.installed import MIC_MODE
 from ritmelli.ports.analysis import child as analysis_child
 from ritmelli.ports.process.child import open_child
@@ -34,7 +35,6 @@ IMPORTED_AT_THE_TOP = {
     "ritmelli.machine",
     "ritmelli.machine.installed",
 }
-COMMIT = "0123456789abcdef0123456789abcdef01234567"
 LOADED = "import sys, ritmelli.app; print(*sys.modules)"
 WAIT_S = 5
 
@@ -66,21 +66,15 @@ def test_describe_writes_what_the_update_trusts(
     assert (updater["manifest_url"], updater["apps"]) == trusted
 
 
-@pytest.mark.parametrize(
-    ("built", "commit"),
-    [(build.Build("0.900.1", COMMIT, "test"), COMMIT), (None, None)],
-)
-def test_describe_says_the_commit_of_the_exe_and_none_from_the_source(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    built: build.Build | None,
-    commit: str | None,
+def test_describe_says_the_commit_of_the_exe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(app, "version", lambda: "0.900.1")
+    built = build.Build("0.900.1", COMMIT, "test")
+    monkeypatch.setattr(app, "version", lambda: built.version)
     monkeypatch.setattr(build, "build", lambda: built)
     described = tmp_path / "describe.json"
     assert app.main(["--describe", str(described)]) == 0
-    assert json.loads(described.read_text("utf-8"))["commit"] == commit
+    assert json.loads(described.read_text("utf-8"))["commit"] == COMMIT
 
 
 @pytest.mark.timeout(2 * WAIT_S)

@@ -3,16 +3,18 @@
 import re
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple
+
+Channel = Literal["test", "production"]
 
 
 class Build(NamedTuple):
     version: str
     commit: str
-    channel: str
+    channel: Channel
 
 
-def channel_of(version: str) -> str:
+def channel_of(version: str) -> Channel:
     return "test" if re.fullmatch(r"0\.900\.\d+", version) else "production"
 
 
