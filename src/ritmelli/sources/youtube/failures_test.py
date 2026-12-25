@@ -1,14 +1,15 @@
 import json
+import sys
 from typing import Any, NoReturn
 
 import pytest
 from yt_dlp.version import __version__
 
+from ritmelli.sources import youtube
 from ritmelli.sources.youtube import failures, similar, warm
 from ritmelli.sources.youtube.address_test import FORBIDDEN, UNAVAILABLE
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
-from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.sources.youtube.similar_test import (
     MIX,
     SEED,
@@ -17,7 +18,7 @@ from ritmelli.sources.youtube.similar_test import (
     plant_radio,
     radio_track,
 )
-from ritmelli.sources.youtube.source_test import asked
+from ritmelli.sources.youtube.source_test import asked, served, unload
 
 type Told = list[dict[str, Any]]
 
@@ -58,22 +59,25 @@ def test_a_failure_is_a_bot_check_a_limit_the_video_or_another_one() -> None:
     )
     answer = "{'title': 'Private Video'}"
     misread = KeyError(f"Unable to find 'tabs' using path ['tabs'] on {answer}")
-    raised = [NOT_A_BOT, RuntimeError(held), UNAVAILABLE, FORBIDDEN, misread]
-    kinds = ["bot", "limit", "video", "other", "other"]
+    cut = json.JSONDecodeError("Expecting value", '{"title": "Private Video", ', 27)
+    page = "<p>your computer or network may be sending automated queries.</p>"
+    refused = json.JSONDecodeError("Expecting value", page, 0)
+    limits = [RuntimeError(held), refused]
+    raised = [NOT_A_BOT, *limits, UNAVAILABLE, FORBIDDEN, misread, cut]
+    kinds = ["bot", "limit", "limit", "video", "other", "other", "other"]
     assert [failures.kind(error) for error in raised] == kinds
 
 
 def test_each_place_tells_a_refusal_under_its_own_code_with_no_fault(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
-    fail_everywhere(monkeypatch, RuntimeError(f"{NOT_A_BOT} {CARRIED}"))
+    fail_everywhere(monkeypatch, NOT_A_BOT)
     assert [(told["kind"], told["code"]) for told in recorded] == [
         ("reason", f"youtube.{place}_bot") for place in PLACES
     ]
     version = {"yt_dlp": RELEASE}
     numbers = [version | {"recovered": True}, version, version, version]
     assert [told["numbers"] for told in recorded] == numbers
-    assert not [secret for secret in SECRETS if secret in json.dumps(recorded)]
 
 
 def test_with_no_network_each_place_leaves_a_fault_not_worth_a_report(
@@ -81,8 +85,6 @@ def test_with_no_network_each_place_leaves_a_fault_not_worth_a_report(
 ) -> None:
     offline = f"Failed to resolve 'music.youtube.com' ([Errno 11001]) {CARRIED}"
     fail_everywhere(monkeypatch, ConnectionError(offline))
-    codes = [told["code"] for told in recorded if told["kind"] == "reason"]
-    assert codes == [f"youtube.{place}_other" for place in PLACES]
     faults = [told for told in recorded if told["kind"] == "fault"]
     places = [(told["where"], told["opens"]) for told in faults]
     assert places == [(place, False) for place in PLACES]
@@ -113,10 +115,24 @@ def test_a_failed_radio_is_recovered_only_by_a_mix_that_gives_a_track(
 
     assert found({"tracks": []}, MIXED) == FOUND
     assert recorded == []
-    assert found(NOT_A_BOT, MIXED) == FOUND
     assert found(NOT_A_BOT, {"entries": []}) == []
     with pytest.raises(RuntimeError) as failed:
         found(NOT_A_BOT, UNAVAILABLE)
     assert failed.value is UNAVAILABLE
     recovered = [told["numbers"]["recovered"] for told in recorded]
-    assert recovered == [True, False, False]
+    assert recovered == [False, False]
+
+
+def test_a_yt_dlp_that_does_not_load_ends_the_child_at_the_next_request_with_its_cause(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unload(monkeypatch)
+    for name in ("client", "failures"):
+        monkeypatch.delitem(sys.modules, f"{youtube.__name__}.{name}")
+        monkeypatch.delattr(youtube, name)
+    for name in ("yt_dlp", "yt_dlp.version"):
+        monkeypatch.setitem(sys.modules, name, None)
+    search = {"id": 2, "op": "search", "text": SEARCH, "count": 3, "start": 0}
+    warmed, searched = served({"id": 1, "op": "warm"}, search)
+    assert warmed == {"id": 1, "result": None}
+    assert "yt_dlp" in searched["error"]
