@@ -4,9 +4,47 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from ritmelli.sources.youtube import client, ids
+from ritmelli.sources.youtube import address, attested, client, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+
+Saved = tuple[Path, dict[str, Any]]
+
+
+def _refused(error: Exception) -> bool:
+    return "not a bot" in str(error)
+
+
+def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
+    ydl = client.YoutubeDL(cast(Any, chosen | more))
+    info: Any = ydl.extract_info(url, download=True)
+    if info.get("entries"):
+        info = info["entries"][0]
+    return Path(ydl.prepare_filename(info)), client.trimmed(info)
+
+
+def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
+    try:
+        fast = address.stream_options(True)["extractor_args"]
+    except Exception:
+        raise refusal from None
+    try:
+        file, kept = _ask(url, chosen, extractor_args=fast)
+    except Exception as error:
+        if _refused(error):
+            [visitor] = fast["youtube"]["visitor_data"]
+            attested.forget(visitor)
+        raise
+    return file, kept | {"channel": client.channel_of(kept["id"])}
+
+
+def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:
+    try:
+        return _ask(url, chosen)
+    except Exception as error:
+        if temporary or not _refused(error):
+            raise
+        return _ask_again(url, chosen, error)
 
 
 def download(
@@ -41,14 +79,9 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
-    ydl = client.YoutubeDL(cast(Any, chosen))
-    info: Any = ydl.extract_info(url, download=True)
-    if info.get("entries"):
-        info = info["entries"][0]
-    file = Path(ydl.prepare_filename(info))
+    file, kept = _save(url, chosen, temporary)
     if not file.exists():
         raise RuntimeError("the download finished without an audio file")
-    kept = client.trimmed(info)
     channel = kept["channel"] or kept["uploader"]
     return {
         "file": file.name,

@@ -41,6 +41,11 @@ async def heard(response: ClientResponse, /) -> tuple[str, Any]:
     return name.removeprefix("event: "), json.loads(data.removeprefix("data: "))
 
 
+async def opening(client: Client, /) -> tuple[str, Any]:
+    async with client.get(EVENTS) as response:
+        return await heard(response)
+
+
 async def volume(keeper: Keeper, level: float, /) -> None:
     await asyncio.wrap_future(keeper.submit("volume", {"level": level}, Role.PC, ""))
 
@@ -67,7 +72,7 @@ def leaving(keeper: Keeper, monkeypatch: pytest.MonkeyPatch, /) -> asyncio.Queue
     return left
 
 
-def test_a_phone_hears_its_caps_then_its_part_of_the_state_at_each_new_rev(
+def test_a_phone_hears_its_caps_with_the_run_of_the_app_then_its_part_of_each_new_state(
     request: pytest.FixtureRequest,
 ) -> None:
     given = planted(request)
@@ -76,13 +81,18 @@ def test_a_phone_hears_its_caps_then_its_part_of_the_state_at_each_new_rev(
         async with client.get(EVENTS) as response:
             first = [await heard(response), await heard(response)]
             await volume(given[0], 0.3)
-            return [*first, await heard(response)]
+            return [*first, await heard(response), await opening(client)]
 
-    assert served(given, phone, talk) == [
-        ("caps", {"role": "phone", "commands": ["volume"]}),
+    told = served(given, phone, talk)
+    run = told[0][1]["run"]
+    caps = ("caps", {"role": "phone", "commands": ["volume"], "run": run})
+    assert told == [
+        caps,
         ("state", {"rev": 0, "state": {"mix": mix(0.5), "keeper_test": {}}}),
         ("state", {"rev": 1, "state": {"mix": mix(0.3), "keeper_test": {}}}),
+        caps,
     ]
+    assert served(given, phone, opening)[1]["run"] != run
 
 
 def test_a_slow_reader_takes_the_newest_of_the_snapshots_put_before_it_reads() -> None:
