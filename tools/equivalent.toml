@@ -1,5 +1,0 @@
-[[mutant]]
-file = "tools/send_report.py"
-function = "<module>"
-change = "from ritmelli.kernel.codec import Json -> pass"
-why = "Only pyright reads it, in the type of given in report, and Python does not evaluate the annotation of a local name at run time."

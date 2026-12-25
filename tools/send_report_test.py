@@ -66,6 +66,9 @@ def test_any_other_project_or_a_file_with_no_report_sends_nothing(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    gone = tmp_path / "gone.json"
+    blank = tmp_path / "blank.json"
+    blank.write_text("null", "utf-8")
     other = tmp_path / "limits.json"
     other.write_text("{}", "utf-8")
     several = tmp_path / "reports.json"
@@ -73,9 +76,10 @@ def test_any_other_project_or_a_file_with_no_report_sends_nothing(
     refused = {
         (written, "--to", "production"): "--to",
         (written,): "--to",
-        (str(tmp_path / "gone.json"), "--to", "test"): "[Errno 2]",
-        (str(other), "--to", "test"): other.name,
-        (str(several), "--to", "test"): several.name,
+        (str(gone), "--to", "test"): f"{gone}: there is no such file",
+        (str(blank), "--to", "test"): f"{blank}: its JSON is null",
+        (str(other), "--to", "test"): f"{other}: it holds no report",
+        (str(several), "--to", "test"): f"{several}: it holds no report",
     }
     for argv, why in refused.items():
         assert ran(monkeypatch, *argv) == 2, argv

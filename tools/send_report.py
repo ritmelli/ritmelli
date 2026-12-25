@@ -7,27 +7,27 @@ Sentry took the report, 1 when it did not, and 2 when the tool refused to send i
 """
 
 import argparse
-import json
 import sys
 import time
 from pathlib import Path
 
-from ritmelli.kernel.codec import Json
 from ritmelli.reports.destination import DSN
 from ritmelli.reports.post import Server
 from ritmelli.reports.report import Report
+from ritmelli.storage import disk
 
 
 def report(path: str) -> Report:
-    try:
-        data = Path(path).read_bytes()
-    except OSError as error:
-        raise argparse.ArgumentTypeError(error) from error
-    given: Json = json.loads(data)
-    found = Report.read(given) if isinstance(given, dict) else None
-    if found is None:
-        raise ValueError
-    return found
+    match disk.read(Path(path)):
+        case None:
+            why = "there is no such file"
+        case disk.Unreadable(reason):
+            why = reason
+        case dict() as data if found := Report.read(data):
+            return found
+        case _:
+            why = "it holds no report"
+    raise argparse.ArgumentTypeError(f"{path}: {why}")
 
 
 def main() -> int:
