@@ -42,6 +42,11 @@ class Thrown:
     type: str
     stack: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        self.stack = tuple(
+            line if len(line) <= LONGEST_LINE else "" for line in self.stack
+        )
+
 
 @dataclass
 class Told:
@@ -80,7 +85,7 @@ def _told(body: bytes, /) -> Told | None:
 
 
 def _frame(line: str, read: Read, /) -> dict[str, Any] | None:
-    if len(line) > LONGEST_LINE or not (place := PLACE.fullmatch(line.strip())):
+    if not (place := PLACE.fullmatch(line.strip())):
         return None
     source, number = read(place["file"]), int(place["line"])
     if not source or number > source.lines:

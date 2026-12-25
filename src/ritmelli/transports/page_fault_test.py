@@ -193,3 +193,12 @@ def test_a_body_a_line_and_a_stack_longer_than_a_page_sends_are_not_read() -> No
     fault = kept(body(*[("TypeError", stack)] * 5), Role.PUBLIC)["fault"]
     frames, causes = fault["frames"], fault["causes"]
     assert (len(frames), frames[-1]["function"], len(causes)) == (49, "draw", 3)
+    faults, start = PageFaults(), f"@{SRC}/"
+    assert all(faults.take(sent, Role.PC) for _ in range(page_fault.MOST_AN_HOUR - 1))
+    gone = [start.ljust(length - 8, "x") + ".css:0:0" for length in (501, 500)]
+    sheets = [body(("LoadError", [line]), how="load") for line in gone]
+    taken = [faults.take(each, Role.PC) for each in sheets]
+    assert [each and each["fault"] for each in taken] == [
+        None,
+        {"type": "LoadError", "frames": [], "causes": [], "numbers": {}},
+    ]

@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/transports/page_fault_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-25T21:47:46+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "2888dc031a1d4fbc6055f292379d6d85539feb97ef1f589ce574297b69f03a83"
+  "fingerprint": "bf44a18a6a00317922a40d031fd32101b535e4fe67198b4581ebd8bb8f878165"
 }
