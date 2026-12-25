@@ -2,7 +2,6 @@ import json
 import runpy
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -10,19 +9,15 @@ import send_report
 
 from ritmelli.reports.destination import DSN
 from ritmelli.reports.post_test import Answering
+from ritmelli.reports.post_test import dsn as dsn
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import NOW, REPORT
-from ritmelli.update.download_test import local_url
 
 
 @pytest.fixture(autouse=True)
-def no_real_project(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    Answering.received.clear()
-    for url in local_url(Answering, ""):
-        for channel in DSN:
-            address = url.replace("//", "//0123abcd@") + channel
-            monkeypatch.setitem(DSN, channel, address)
-        yield
+def no_real_project(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    for channel in DSN:
+        monkeypatch.setitem(DSN, channel, dsn + channel)
 
 
 @pytest.fixture
@@ -49,7 +44,7 @@ def test_a_report_file_reaches_the_test_project_whole_and_its_id_is_printed(
     report = Report.read(REPORT)
     assert report
     [(path, _, _, body)] = Answering.received
-    assert (path, body) == ("/api/test/envelope/", report.envelope(NOW))
+    assert (path, body) == ("/api/4512test/envelope/", report.envelope(NOW))
 
 
 def test_a_report_that_sentry_does_not_take_exits_with_1(
@@ -73,14 +68,14 @@ def test_any_other_project_or_a_file_with_no_report_sends_nothing(
 ) -> None:
     other = tmp_path / "limits.json"
     other.write_text("{}", "utf-8")
-    cut = tmp_path / "cut.json"
-    cut.write_text("{", "utf-8")
+    several = tmp_path / "reports.json"
+    several.write_text("[]", "utf-8")
     refused = {
         (written, "--to", "production"): "--to",
         (written,): "--to",
         (str(tmp_path / "gone.json"), "--to", "test"): "[Errno 2]",
         (str(other), "--to", "test"): other.name,
-        (str(cut), "--to", "test"): cut.name,
+        (str(several), "--to", "test"): several.name,
     }
     for argv, why in refused.items():
         assert ran(monkeypatch, *argv) == 2, argv
