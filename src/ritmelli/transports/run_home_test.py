@@ -18,17 +18,22 @@ from ritmelli.transports.run_test import cold, quiet
 LOCAL = {"127.0.0.1:8799", "localhost:8799"}
 
 
-class Ended(Exception):
+class Ended(BaseException):
     pass
 
 
 class Network:
     def __init__(
-        self, addresses: list[str | None], refused: set[int], falls: set[int]
+        self,
+        addresses: list[str | None],
+        refused: set[int],
+        falls: set[int],
+        error: type[Exception] = OSError,
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
+        self.error = error
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -46,7 +51,7 @@ class Network:
         self, _runner: web.AppRunner, address: str, port: int, /
     ) -> run.Home:
         if self.round in self.refused:
-            raise OSError(f"no {address}")
+            raise self.error(f"no {address}")
         self.done.append(f"opened {address}:{port}")
 
         async def close() -> None:
