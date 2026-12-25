@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/update/client_fault_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-25T23:09:16+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/update/client_fault_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-25T23:09:16+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "98d8e449757c336c22c2b8b28dfd15694d381fb2130269ce38c49fb84bf478a5"
+  "fingerprint": "b71d529bca97397bdfabfbaec2090299ab8176c81d0711e7467398b9a1d95338"
 }

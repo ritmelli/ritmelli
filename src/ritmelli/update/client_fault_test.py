@@ -9,7 +9,7 @@ import pytest
 from ritmelli import diagnostics
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.update import client, client_test
-from ritmelli.update.client_test import BASE, NEW, VERSION, Fake, publish, run
+from ritmelli.update.client_test import BASE, NEW, VERSION, Fake, Served, publish, run
 
 type State = dict[str, Any]
 
@@ -67,6 +67,19 @@ def test_a_refused_certificate_says_its_code_until_a_round_goes_well(
     assert fault["numbers"]["verify_code"] == 18
     after, _ = run(tmp_path)
     assert after["nova"] is None and not {"erro", "fault"} & after.keys()
+
+
+def test_a_download_that_gave_up_says_what_the_server_answered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(client.time, "sleep", mock.Mock())
+    monkeypatch.delitem(Served.files, "/setup.exe")
+    publish()
+    state: State = run(tmp_path)[0]
+    fault = state["fault"]["fault"]
+    causes = [each["type"] for each in fault["causes"]]
+    assert (state["fault"]["where"], fault["type"]) == ("download", "OSError")
+    assert (causes, fault["numbers"]) == (["HTTPError"], {"http": 404})
 
 
 def test_an_error_that_cannot_be_described_still_ends_the_round_with_its_reason(

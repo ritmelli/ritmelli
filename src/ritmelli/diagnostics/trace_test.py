@@ -65,7 +65,8 @@ def test_only_the_listed_numbers_enter_and_the_nearest_error_wins() -> None:
     assert traced(Ended())["numbers"] == numbers
     wrapped, near = ValueError(), OSError(13, "")
     wrapped.__cause__, near.__cause__ = near, Ended()
-    assert traced(wrapped)["numbers"] == numbers | {"errno": 13}
+    nearest = numbers | {"errno": 13}
+    assert traced(wrapped)["numbers"] == traced(near)["numbers"] == nearest
 
 
 def test_a_file_loses_the_folder_of_the_person() -> None:
