@@ -4,16 +4,11 @@ from typing import Any, NoReturn
 
 import pytest
 
-from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import mic_check
-from ritmelli.machine.mic_check_test import MIC, UMC_IN, UMC_OUT, Sd
+from ritmelli.machine.mic_check_test import MIC, UMC_IN, UMC_OUT, Sd, functions
 from ritmelli.machine.mic_check_test import plug as plug
 from ritmelli.machine.mic_slots_test import Registry
 from ritmelli.reports.allowlist_test import SECRETS
-
-
-def functions(fault: Record) -> list[str]:
-    return [frame["function"] for frame in fault["fault"]["frames"]]
 
 
 def test_the_silent_devices_recorded_are_read_back_and_none_without_a_record(
@@ -37,7 +32,8 @@ def test_a_check_by_name_opens_only_the_devices_named(
 def test_the_first_devices_that_do_not_open_leave_their_error_and_no_name(
     plug: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    names = [f"Microfone Secreto (USB) {n}" for n in range(6)]
+    more = range(mic_check.MOST_FAULTS + 1)
+    names = [f"Microfone Secreto (USB) {number}" for number in more]
     sd = plug(*((name, 2, 0, "gives") for name in names))
 
     def refuse(device: int, **_: object) -> NoReturn:
@@ -45,23 +41,12 @@ def test_the_first_devices_that_do_not_open_leave_their_error_and_no_name(
 
     monkeypatch.setattr(sd, "RawInputStream", refuse)
     report = mic_check.after_restart()
-    assert report.summary == f"devices: 0 checked; couldn't open: {'; '.join(names)}"
-    for number, fault in enumerate(report.faults):
+    told = "; ".join(sorted(names))
+    assert report.summary == f"devices: 0 checked; couldn't open: {told}"
+    for fault in report.faults:
         assert (fault["where"], fault["opens"]) == ("mic_check", False)
-        assert fault["fault"]["type"] == f"Refused{number}"
         assert functions(fault) == ["_listen", "refuse"]
-    assert len(report.faults) == 5
+    types = [fault["fault"]["type"] for fault in report.faults]
+    assert types == [f"Refused{number}" for number in range(5)]
     kept = json.dumps(report.faults, ensure_ascii=False)
     assert not [secret for secret in SECRETS if secret in kept]
-
-
-def test_a_check_that_broke_leaves_its_line(
-    plug: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken() -> NoReturn:
-        raise RuntimeError("Error querying device -1")
-
-    monkeypatch.setattr(plug(), "query_devices", broken)
-    [fault] = mic_check.after_restart().faults
-    assert (fault["where"], fault["opens"]) == ("mic_check", True)
-    assert functions(fault) == ["check", "run", "broken"]

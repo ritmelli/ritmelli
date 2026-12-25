@@ -18,18 +18,11 @@ RESULT = "result.json"
 
 
 class Failed(Exception):
-    """Its cause, if any, is the error of the first microphone the filter did not go on,
-    and microphones is how many there were."""
+    """Its cause, if any, is the error of the first microphone to refuse the filter."""
 
-    def __init__(
-        self,
-        error: str,
-        report: mic_check.Report | None = None,
-        microphones: int = 0,
-    ) -> None:
+    def __init__(self, error: str, report: mic_check.Report | None = None) -> None:
         super().__init__(error)
         self.report = report
-        self.microphones = microphones
 
 
 def _device_of(name: str) -> str:
@@ -51,11 +44,12 @@ def _folder() -> Path:
     return Path(sys.executable).with_name("microfone")
 
 
-def _put_on_all() -> mic_check.Report | None:
+def _put_on_all(refused: list[OSError]) -> mic_check.Report | None:
+    """The error of each microphone the filter did not go on goes in refused, which the
+    caller still has when the audio service does not come back and this raises."""
     dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
     replaced = filter_dll.place(str(dll), str(_folder()))
     changed = False
-    refused: list[OSError] = []
     failures: list[str] = []
     for endpoint, name, device in mic_slots.microphones():
         try:
@@ -72,7 +66,7 @@ def _put_on_all() -> mic_check.Report | None:
     report = mic_check.after_restart() if changed or replaced else None
     if failures:
         first = next(iter(refused), None)
-        raise Failed("; ".join(failures), report, len(refused)) from first
+        raise Failed("; ".join(failures), report) from first
     return report
 
 
@@ -91,11 +85,12 @@ def _outcome(
     error: BaseException | None = None,
     microphones: int = 0,
 ) -> Record:
+    silent = report.silent if report else None
     outcome: Record = {
         "ended": True,
         "ok": error is None,
         "failed_microphones": microphones,
-        "silent_devices": len(devices_of(report.silent)) if report else 0,
+        "silent_devices": None if silent is None else len(devices_of(silent)),
         "faults": report.faults if report else (),
     }
     if error is not None:
@@ -111,18 +106,19 @@ def _install(task: bool, by_task: bool) -> mic_check.Report | None:
         raise Failed(f"the app folder isn't protected ({reason}): {errors}")
     begun: Record = {"at": datetime.now(UTC).isoformat(), "by_task": by_task}
     _save_result(begun | {"ended": False})
+    refused: list[OSError] = []
     try:
         if task:
             code, out = tasks.create(MIC_TASK, tasks.MIC_XML, sys.executable)
             if code:
                 raise Failed(f"couldn't create the task ({code}): {out.strip()}")
-        report = _put_on_all()
+        report = _put_on_all(refused)
     except Failed as failed:
         cause = failed.__cause__ or failed
-        _save_result(begun | _outcome(failed.report, cause, failed.microphones))
+        _save_result(begun | _outcome(failed.report, cause, len(refused)))
         raise
     except Exception as error:
-        _save_result(begun | _outcome(None, error))
+        _save_result(begun | _outcome(None, error, len(refused)))
         raise
     _save_result(begun | _outcome(report))
     return report
@@ -180,7 +176,7 @@ def _change(action: str, task: bool, result_file: str | None) -> int:
         result = {"ok": False, "erro": f"{type(error).__name__}: {error}"}
     if report is not None:
         result["conferencia"] = report.summary
-        result["aparelhos"] = devices_of(report.silent)
+        result["aparelhos"] = devices_of(report.silent or ())
     code = 1
     try:
         if result_file:

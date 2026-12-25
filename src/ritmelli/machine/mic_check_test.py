@@ -2,10 +2,11 @@ import sys
 import threading
 import time
 from types import ModuleType
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
+from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import mic_check
 from ritmelli.machine.installed import SAVED_KEY, SILENT
 from ritmelli.machine.mic_slots_test import Registry
@@ -76,6 +77,10 @@ class Sd(ModuleType):
     RawOutputStream = RawInputStream
 
 
+def functions(fault: Record) -> list[str]:
+    return [frame["function"] for frame in fault["fault"]["frames"]]
+
+
 @pytest.fixture
 def plug(monkeypatch: pytest.MonkeyPatch) -> Any:
     """The devices, in a sounddevice of their own, with short waits."""
@@ -105,12 +110,17 @@ def test_the_silent_device_goes_in_the_registry(
     assert mic == [b"\x7f" * 8, bytes(8)]
 
 
-def test_a_silent_device_gets_a_second_chance_with_twice_the_time(plug: Any) -> None:
+def test_a_silent_device_gets_a_second_chance_with_twice_the_time(
+    plug: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: sum(clock))
+    monkeypatch.setattr(time, "sleep", clock.append)
     sd = plug((HEADSET, 1, 0, "wakes"), (UMC_IN, 2, 0, "silent"))
     checked = {"checked": [HEADSET, UMC_IN], "silent": [UMC_IN], "failed": []}
     assert mic_check.run() == checked
     second = [stream for stream in sd.opened if stream.name == UMC_IN][1]
-    assert second.open_s >= 2 * mic_check.WAIT_S
+    assert round(second.open_s / mic_check.WAIT_S) == 2
 
 
 def test_a_device_that_does_not_open_is_not_silent(plug: Any) -> None:
@@ -120,7 +130,10 @@ def test_a_device_that_does_not_open_is_not_silent(plug: Any) -> None:
 
 def test_a_silent_device_that_then_refuses_is_not_checked(plug: Any) -> None:
     plug((UMC_IN, 2, 0, "refuses later"), (MIC, 2, 0, "gives"))
-    assert mic_check.run() == {"checked": [MIC], "silent": [], "failed": [UMC_IN]}
+    faults: list[Record] = []
+    found = {"checked": [MIC], "silent": [], "failed": [UMC_IN]}
+    assert mic_check.run(faults=faults) == found
+    assert [fault["opens"] for fault in faults] == [False]
 
 
 def test_the_check_waits_for_the_devices_and_a_driver_error_is_no_check(
@@ -128,16 +141,20 @@ def test_the_check_waits_for_the_devices_and_a_driver_error_is_no_check(
 ) -> None:
     calls: list[object] = []
 
-    def broken(**_: object) -> dict[str, list[str]]:
-        calls.append("run")
+    def broken() -> NoReturn:
+        calls.append("query_devices")
         raise RuntimeError("Error querying device -1")
 
-    monkeypatch.setattr(mic_check, "run", broken)
+    monkeypatch.setitem(sys.modules, "sounddevice", sd := Sd())
+    monkeypatch.setattr(sd, "query_devices", broken)
     monkeypatch.setattr(mic_check.time, "sleep", calls.append)
     summary = "devices: not checked (RuntimeError: Error querying device -1)"
     report = mic_check.after_restart()
-    assert report == mic_check.Report(summary, [], faults=report.faults)
-    assert calls == [mic_check.SETTLE_S, "run"]
+    assert (report.summary, report.silent, report.stuck) == (summary, None, False)
+    assert calls == [mic_check.SETTLE_S, "query_devices"]
+    [fault] = report.faults
+    assert (fault["where"], fault["opens"]) == ("mic_check", True)
+    assert functions(fault) == ["check", "run", "broken"]
 
 
 def test_a_check_past_the_ceiling_does_not_hold_the_setup(
@@ -149,8 +166,10 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     monkeypatch.setattr(mic_check, "winreg", reg, raising=False)
     mic_check.record([UMC_IN])
     held = threading.Event()
+    did_not_open: Record = {"where": "mic_check"}
 
-    def hang(**_: object) -> None:
+    def hang(faults: list[Record]) -> None:
+        faults.append(did_not_open)
         held.wait()
 
     monkeypatch.setattr(mic_check, "run", hang)
@@ -159,5 +178,5 @@ def test_a_check_past_the_ceiling_does_not_hold_the_setup(
     report = mic_check.after_restart()
     held.set()
     summary = "devices: not checked (still running after 0 s)"
-    assert report == mic_check.Report(summary, [], stuck=True)
+    assert report == mic_check.Report(summary, None, True, (did_not_open,))
     assert reg.values(SAVED_KEY) == {SILENT: [UMC_IN]}

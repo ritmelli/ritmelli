@@ -32,11 +32,12 @@ Target = tuple[int, dict[str, Any], str, int]
 
 @dataclass(frozen=True)
 class Report:
-    """The check after a restart: the line for the setup log, the silent devices, True
-    when it still runs inside a driver, and its first errors, which name no device."""
+    """The check after a restart: the line for the setup log, the silent devices, None
+    when it did not get to its end, True when it still runs inside a driver, and its
+    first errors, which name no device."""
 
     summary: str
-    silent: list[str]
+    silent: list[str] | None
     stuck: bool = False
     faults: tuple[Record, ...] = ()
 
@@ -163,7 +164,7 @@ def after_restart() -> Report:
     found = f"still running after {CHECK_MAX_S:.0f} s" if stuck else box[0]
     first = tuple(faults[:MOST_FAULTS])
     if isinstance(found, str):
-        return Report(f"devices: not checked ({found})", [], stuck, first)
+        return Report(f"devices: not checked ({found})", None, stuck, first)
     summary = f"devices: {len(found['checked'])} checked"
     if found["silent"]:
         summary += f"; silent: {'; '.join(found['silent'])}"
