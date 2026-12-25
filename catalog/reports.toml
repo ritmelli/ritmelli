@@ -1,0 +1,10 @@
+[command.draft_report]
+roles = ["pc"]
+
+[command.list_reports]
+roles = ["pc"]
+
+[command.send_report]
+roles = ["pc"]
+args.id = {type = "str"}
+args.said = {type = "str", default = "''"}
