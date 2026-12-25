@@ -83,6 +83,9 @@ class Sd:
         return self.InputStream(**settings)
 
 
+ONLY_A_CABLE = Sd(-1, -1, DEVICES[1:2])
+
+
 def no_com(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     entered: list[str] = []
     monkeypatch.setattr(wasapi, "enter_com", lambda: entered.append("com"))
@@ -123,7 +126,7 @@ def test_default_is_the_windows_default_and_never_a_virtual_cable(
 
 @pytest.mark.parametrize(
     ("sd", "mic", "error"),
-    [(Sd(1, 2), "IN 9", NOT_FOUND), (Sd(-1, -1, DEVICES[1:2]), "default", NO_MIC)],
+    [(Sd(1, 2), "IN 9", NOT_FOUND), (ONLY_A_CABLE, "default", NO_MIC)],
 )
 def test_a_mic_that_is_not_there_is_refused_before_anything_opens(
     monkeypatch: pytest.MonkeyPatch, sd: Sd, mic: str, error: str

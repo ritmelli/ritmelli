@@ -20,14 +20,13 @@ from ritmelli.ports.sound_device.run_check_test import AFTER_SETUP, Apart, check
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, MODEL, Pc, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
-from ritmelli.ports.sound_device.wasapi_test import DEVICES, NO_MIC, Sd, no_com
+from ritmelli.ports.sound_device.wasapi_test import NO_MIC, ONLY_A_CABLE, Sd, no_com
 from ritmelli.ports.sound_device.watch_test import FIRST
 from ritmelli.ports.win_volume.run import Devices
 
 SECRET = "Microfone Secreto (USB)"
 ABSENT = f"Couldn't find the device \"{SECRET}\". Check that it's connected."
 REFUSED = "Error opening OutputStream: Invalid device"
-ONLY_A_CABLE = Sd(-1, -1, DEVICES[1:2])
 IN_USE = Sd(0, 1, [(SECRET, 1, 1, 0), (SECRET, 1, 0, 2)], refused=2)
 
 
@@ -77,10 +76,12 @@ def test_devices_that_do_not_open_are_told_and_a_missing_one_opens_no_report(
     ]
 
 
-def test_a_check_of_the_devices_that_ends_in_a_traceback_is_told(
+def test_a_check_of_the_devices_that_fails_is_told(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    checked(Apart(monkeypatch, f"OSError: {SECRET}\n"), AFTER_SETUP)
+    broken = mock.Mock(side_effect=RuntimeError(SECRET))
+    monkeypatch.setattr(run, "devices_of", broken)
+    checked(Apart(monkeypatch, '{"silent": []}'), AFTER_SETUP)
     line = "ports/sound_device/run.py _check_apart"
     assert told(recorded) == [("check_devices", True, line)]
 
@@ -92,7 +93,7 @@ def test_a_watch_that_fails_30_laps_in_a_row_is_told_once_and_goes_on(
 
     def read() -> Devices:
         if next(laps) <= 30:
-            raise OSError(SECRET)
+            raise RuntimeError(SECRET)
         return FIRST
 
     monkeypatch.setattr(watch, "WATCH_S", 0)
@@ -106,7 +107,7 @@ def test_a_watch_that_fails_30_laps_in_a_row_is_told_once_and_goes_on(
 def test_a_downbeat_model_that_does_not_open_is_told(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    opened = mock.Mock(side_effect=ImportError(SECRET))
+    opened = mock.Mock(side_effect=RuntimeError(SECRET))
     monkeypatch.setattr("ritmelli.ports.onnx.session.on_cpu", opened)
     assert downbeat.open_downbeat(MODEL) is None
     line = "ports/onnx/downbeat.py open_downbeat"
