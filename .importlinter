@@ -21,7 +21,7 @@ forbidden_modules =
     socket
 
 [importlinter:contract:no-windows]
-name = kernel, features, audio, storage and update import nothing from Windows
+name = kernel, features, audio, storage, update and diagnostics import nothing from Windows
 type = forbidden
 source_modules =
     ritmelli.kernel
@@ -29,6 +29,7 @@ source_modules =
     ritmelli.audio
     ritmelli.storage
     ritmelli.update
+    ritmelli.diagnostics
 forbidden_modules =
     winreg
     winsound
@@ -36,6 +37,35 @@ forbidden_modules =
     _winapi
     ctypes
     comtypes
+
+[importlinter:contract:diagnostics-leaf]
+name = diagnostics imports nothing of the app but the kernel
+type = forbidden
+source_modules =
+    ritmelli.diagnostics
+forbidden_modules =
+    ritmelli.app
+    ritmelli.audio
+    ritmelli.features
+    ritmelli.machine
+    ritmelli.ports
+    ritmelli.reports
+    ritmelli.sources
+    ritmelli.storage
+    ritmelli.testing
+    ritmelli.transports
+    ritmelli.update
+
+[importlinter:contract:diagnostics-callers]
+name = neither the kernel nor a feature calls diagnostics
+type = forbidden
+source_modules =
+    ritmelli.kernel
+    ritmelli.features
+forbidden_modules =
+    ritmelli.diagnostics
+allow_indirect_imports = True
+broken_contract_guidance = An apply and a reaction only compute. The port, the source or the sound that failed tells it.
 
 [importlinter:contract:subprocess]
 name = Only ritmelli.ports.process imports subprocess

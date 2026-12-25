@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import gc
 import logging
 import secrets
@@ -12,7 +11,7 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple, TextIO, cast
+from typing import NamedTuple
 
 from aiohttp import web
 
@@ -51,6 +50,7 @@ from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
@@ -278,17 +278,6 @@ async def at_home(running: Served, /) -> None:
         await sleep(HOME_EVERY)
 
 
-def _logged(logs: Path, /) -> None:
-    logs.mkdir(parents=True, exist_ok=True)
-    for name, stream in (("run.log", "stdout"), ("run.err", "stderr")):
-        file = logs / name
-        with contextlib.suppress(OSError):
-            file.replace(file.with_name(f"{file.stem}.previous{file.suffix}"))
-        setattr(sys, stream, file.open("w", encoding="utf-8", buffering=1))
-    for handler in logging.getLogger("pywebview").handlers:
-        cast(logging.StreamHandler[TextIO], handler).setStream(sys.stderr)
-
-
 def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
@@ -299,7 +288,7 @@ def main(args: Sequence[str]) -> int:
         return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
-        _logged(data_folder / "logs")
+        logged(data_folder / "logs")
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
