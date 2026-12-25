@@ -339,6 +339,7 @@ class Lap:
         self._fx_on = False
 
     def run(self, now: float) -> None:
+        began = time.perf_counter()
         lap = 0.0 if self._top is None else now - self._top
         self._top = now
         self._laps.add(lap)
@@ -366,7 +367,8 @@ class Lap:
             queued = ring.queued()
             if readers == self._served and self._headroom.seen(queued):
                 db = 20 * math.log10(max(self._levels.now["out"], 1e-6))
-                self._outbox.append(DryOut(now, lap * 1000, self._state(), count, db))
+                lap_ms = max(lap, time.perf_counter() - began) * 1000
+                self._outbox.append(DryOut(now, lap_ms, self._state(), count, db))
             for _ in range(int(HEADROOM_BLOCKS)):
                 if queued > (HEADROOM_BLOCKS - 1) * BLOCK:
                     break
