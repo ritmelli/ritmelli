@@ -6,17 +6,21 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.testing import run, sent
 
-SENT = sent(Telemetry)
 
-
-@pytest.mark.parametrize(("on", "choice"), [(True, "on"), (SENT.on, "off")])
-def test_the_choice_holds_and_is_saved_with_the_version_of_the_text_shown_now(
-    on: bool, choice: str
+@pytest.mark.parametrize(
+    ("command", "saved"),
+    [
+        (Telemetry(on=True, text="1"), TelemetryState("on", "1")),
+        (sent(Telemetry), TelemetryState("off", None)),
+    ],
+)
+def test_the_choice_holds_and_is_saved_with_the_version_of_the_text_the_person_read(
+    command: Telemetry, saved: TelemetryState
 ) -> None:
-    assert run(TelemetryState(), Telemetry(on=on)) == Outcome(
-        State().put(TelemetryState(choice=choice, text_version="2")),
+    assert run(TelemetryState("on", "2"), command) == Outcome(
+        State().put(saved),
         effects=(
-            SaveSettings("telemetry.choice", choice),
-            SaveSettings("telemetry.text_version", "2"),
+            SaveSettings("telemetry.choice", saved.choice),
+            SaveSettings("telemetry.text_version", saved.text_version),
         ),
     )
