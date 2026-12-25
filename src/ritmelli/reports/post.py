@@ -27,7 +27,7 @@ def _opener_with_no_redirect() -> urllib.request.OpenerDirector:
 def _wait(headers: Message) -> float:
     limits = headers.get("X-Sentry-Rate-Limits", "").split(",")
     asked = [headers.get("Retry-After", ""), *limits]
-    seconds = [re.match(r"\s*(\d+)", each) for each in asked]
+    seconds = [re.match(r"\s*(\d+\.?\d*)", each) for each in asked]
     return max((float(each[1]) for each in seconds if each), default=0.0)
 
 

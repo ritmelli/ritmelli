@@ -51,13 +51,16 @@ def test_an_envelope_reaches_the_project_of_the_dsn_whole_and_with_its_key(
 
 def test_the_longest_wait_the_server_asks_for_comes_with_any_status(dsn: str) -> None:
     refused = b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60"
+    taken = b"HTTP/1.1 200 OK"
     limits = b"\r\nX-Sentry-Rate-Limits: 30:error:key"
     date = b"\r\nRetry-After: Wed, 21 Oct 2026 07:28:00 GMT"
     replies = {
         refused: Answer(429, 60.0),
         refused + limits: Answer(429, 60.0),
         refused + limits + b",90:default:key": Answer(429, 90.0),
-        b"HTTP/1.1 200 OK" + limits + b", 2700:session:key": Answer(200, 2700.0),
+        taken + limits + b", 2700:session:key": Answer(200, 2700.0),
+        taken + limits.replace(b"30", b"0.5"): Answer(200, 0.5),
+        taken + limits + b", 30.75:error:key, 1.2.3:error:key": Answer(200, 30.75),
         b"HTTP/1.1 503 Service Unavailable" + date: Answer(503, 0.0),
     }
     for reply, answer in replies.items():
