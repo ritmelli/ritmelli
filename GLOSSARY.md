@@ -64,6 +64,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
 - fatia = slice
 - ficha = kind (a kind of change, in kinds.toml)
+- fila em disco = spool (the folder where a report waits until it leaves the PC, with the last ones that left)
 - fileira dos botões = button row (the four round buttons at the bottom of the phone: Mute voice and the panes Effects, Queue and Shelf; they never move from one pane to another)
 - filho = child (the same exe in a process of its own, running the code of one source in `--source` or the voice changer in `--voice-changer`, so the app never imports it)
 - filho vivo = live child (a child that answers many requests with its libraries already loaded)
@@ -145,6 +146,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
 - refração = refraction (the filter that blurs the page behind a glass and bends it along its bezel; only Chromium draws it, and elsewhere the glass is a plain blur)
 - registro M1 = M1 log (one line per dry-out, with its lap, state and level)
+- relatório = report (what the app writes to leave the PC about one error, or when a person says something went wrong)
 - reprodução = playback (the feature that holds the deck, its track and its anchor)
 - reserva = reserve (a source child opened and warmed ahead, that answers one request and ends: a channel lookup takes one and opens another in its place)
 - resumo dos fontes = sources digest (a sha256 that changes only when a filter source changes)
