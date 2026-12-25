@@ -1,6 +1,5 @@
 import sys
 import threading
-import traceback
 import warnings
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
@@ -34,12 +33,18 @@ class UnawaitedEffect(UserWarning):
     pass
 
 
+def _ran(job: Callable[[], None]) -> bool:
+    try:
+        job()
+    except Exception as error:
+        sys.excepthook(type(error), error, error.__traceback__)
+        return False
+    return True
+
+
 def _drain(line: Line) -> None:
     while (job := line.get()) is not None:
-        try:
-            job()
-        except Exception:
-            traceback.print_exc()
+        _ran(job)
 
 
 def _said(refused: Rejected, module: str) -> Message:
@@ -97,7 +102,8 @@ class Keeper:
     ) -> Future[Reply]:
         reply: Future[Reply] = Future()
         reply.set_running_or_notify_cancel()
-        self._inbox.put(partial(self._answer, name, args, role, request_id, reply))
+        work = partial(self._answer, name, args, role, request_id, reply)
+        self._inbox.put(partial(self._answering, reply, work))
         return reply
 
     def snapshot(self) -> Snapshot:
@@ -110,6 +116,11 @@ class Keeper:
 
     def post(self, event: Event, /) -> None:
         self._inbox.put(partial(self._arrive, event))
+
+    def _answering(self, reply: Future[Reply] | None, work: Callable[[], None]) -> None:
+        if not _ran(work):
+            said = message("ritmelli.kernel", "kernel.defect")
+            finish(reply, Reply(self._now.rev, None, said))
 
     def _answer(
         self,
@@ -166,7 +177,7 @@ class Keeper:
         if done.state != self._now.state:
             self._now = Snapshot(self._now.rev + 1, done.state)
             for subscriber in tuple(self._subscribers.values()):
-                subscriber(self._now)
+                _ran(partial(subscriber, self._now))
         for effect in filter(None, (*done.effects, done.reply_on)):
             self._send(feature, effect)
         for event in done.events:
@@ -209,6 +220,9 @@ class Keeper:
             return
         reply = self._replies.take(of)
         feature = event.feature or emitter
+        self._answering(reply, partial(self._react, feature, event, reply))
+
+    def _react(self, feature: str, event: Event, reply: Future[Reply] | None) -> None:
         react = self._registry.reactions.get((feature, type(event)))
         if react is not None:
             done = self._settle(feature, react, event)
