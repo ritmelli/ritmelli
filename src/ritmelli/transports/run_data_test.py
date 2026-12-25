@@ -17,7 +17,7 @@ from ritmelli.kernel import Effect, Emit, Event, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
-from ritmelli.machine import single_instance
+from ritmelli.machine import setup_choice, single_instance
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
@@ -58,6 +58,22 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
         "setting mix.gone: no slice has this field."
         " It is left out of the state, and the file keeps it.\n"
     )
+
+
+def test_a_person_who_refused_in_the_setup_opens_with_the_usage_data_already_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(setup_choice, "refusal", lambda: "2")
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    quiet(monkeypatch, [])
+    running = run.served(0)
+    try:
+        events = asked(f"127.0.0.1:{running.port}", "GET", "/api/events")
+        telemetry = (heard(events), heard(events))[1]["state"]["telemetry"]
+    finally:
+        running.close()
+    assert telemetry == {"choice": "off", "text_version": "2"}
 
 
 @pytest.mark.parametrize("shut_down", [False, True])

@@ -6,6 +6,8 @@ from typing import Any
 import build_info
 import pytest
 
+from ritmelli.machine.build_test import COMMIT
+
 KEY = "volume.needs_level_or_step"
 TEXT = {"en": "Say a level."}
 SOURCE = {"commands": {"volume": {"roles": ["pc"]}}, "messages": {KEY: TEXT}}
@@ -50,7 +52,7 @@ def test_a_contract_with_one_change_exits_naming_it(
     assert exited.value.code == named
 
 
-def test_the_exe_leaves_out_the_tests_of_pytest_ini_and_0_900_builds_are_tests(
+def test_the_exe_leaves_out_tests_only_0_900_is_a_test_and_another_commit_exits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "pytest.ini").write_text("[pytest]\npython_files = app_*.py\n", "utf-8")
@@ -59,13 +61,20 @@ def test_the_exe_leaves_out_the_tests_of_pytest_ini_and_0_900_builds_are_tests(
     named = ("ritmelli.app_test", "ritmelli.audio.mock_test")
     assert [m for m in named if m in modules] == ["ritmelli.audio.mock_test"]
 
-    def git(*_: str) -> str:
-        return ""
+    def git(*args: str) -> str:
+        return f"{COMMIT}\n" if args == ("rev-parse", "HEAD") else ""
 
     monkeypatch.setattr(build_info, "git", git)
     described = {"modules": modules, "modes": sorted(build_info.MODES), "updater": None}
-    built = build_info.build_info(described | {"version": "0.900.12"}, [])
-    assert built["channel"] == "test"
+    rest = {"version": "0.900.12", "commit": COMMIT}
+    built = build_info.build_info(described | rest, [])
+    assert (built["channel"], built["commit"]) == ("test", COMMIT)
+    release = build_info.build_info(described | rest | {"version": "1.2.0"}, [])
+    assert release["channel"] == "production"
+    other = "0" * 40
+    with pytest.raises(SystemExit) as exited:
+        build_info.build_info(described | rest | {"commit": other}, [])
+    assert exited.value.code == f"the exe is of the commit {other}, not {COMMIT}"
 
 
 def test_git_runs_in_the_root_with_a_time_limit(
