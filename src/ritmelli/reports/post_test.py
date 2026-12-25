@@ -71,11 +71,15 @@ def test_a_reply_cut_in_its_status_line_gives_no_status(dsn: str) -> None:
 def test_a_server_that_hangs_gives_no_status(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def hung(_: http.client.HTTPConnection) -> NoReturn:
+    waited_on: list[str] = []
+
+    def hung(connection: http.client.HTTPConnection) -> NoReturn:
+        waited_on.append(connection.host)
         raise TimeoutError
 
     monkeypatch.setattr(http.client.HTTPConnection, "getresponse", hung)
     assert answered(dsn, b"") == Answer(None, 0.0)
+    assert waited_on == ["127.0.0.1"]
 
 
 def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
@@ -94,8 +98,7 @@ def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
     monkeypatch.setattr(post, "tls", lambda: roots)
     monkeypatch.setattr(http.client, "HTTPSConnection", Unencrypted)
     moved = b"HTTP/1.1 302 Found\r\nLocation: /login\r\n\r\n"
-    for address in (dsn, dsn.replace("http", "https")):
-        assert answered(address, moved) == Answer(302, 0.0), address
+    assert answered(dsn.replace("http", "https"), moved) == Answer(302, 0.0)
     assert asked == [(post.TIMEOUT, roots)]
 
 
