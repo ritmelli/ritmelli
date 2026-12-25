@@ -85,6 +85,10 @@ def _phone(_: web.Request, /) -> Role:
     return Role.PHONE
 
 
+def _remote(_: web.Request, /) -> Role:
+    return Role.REMOTE
+
+
 def _meter(keeper: Keeper, /) -> Meter:
     anchor = keeper.snapshot().state[PlaybackState].anchor
     frame, seconds = (0, 0.0) if anchor is None else (anchor.frame, anchor.seconds)
@@ -97,10 +101,11 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     ports: dict[str, str] = {}
     runners: list[web.AppRunner] = []
     sampled = partial(_meter, keeper)
-    for role, role_of in (
-        (Role.PC, partial(_pc_or_remote, token)),
-        (Role.PHONE, _phone),
-        (Role.PUBLIC, by_cookie(keeper)),
+    for name, role_of in (
+        (Role.PC.value, partial(_pc_or_remote, token)),
+        (Role.PHONE.value, _phone),
+        (Role.PUBLIC.value, by_cookie(keeper)),
+        ("hosted", _remote),
     ):
         made = app(keeper, built, role_of, hosts, online(keeper), sampled)
         runner = web.AppRunner(made)
@@ -108,7 +113,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
         site = web.TCPSite(runner, HOST, 0)
         await site.start()
         hosts.add(f"{HOST}:{site.port}")
-        ports[role.value] = f"http://{HOST}:{site.port}"
+        ports[name] = f"http://{HOST}:{site.port}"
         runners.append(runner)
     print(json.dumps({**ports, "remote": token}), flush=True)
     await asyncio.to_thread(sys.stdin.read)
