@@ -91,6 +91,9 @@ jobs:
           Exits 2 '--nao-existe'
           $json = Join-Path $env:RUNNER_TEMP 'describe.json'
           Exits 0 "--describe `"$json`""
+          $told = Get-Content $json -Raw | ConvertFrom-Json
+          "frozen: $($told.frozen)"
+          foreach ($trace in $told.traces) { $trace | ConvertTo-Json -Depth 9 -Compress }
           $described = (Get-Content $json -Raw | ConvertFrom-Json).version
           if ($described -ne $env:VERSION) { throw "--describe wrote the version $described" }
           $contract = Join-Path (Resolve-Path dist).Path 'contract.json'

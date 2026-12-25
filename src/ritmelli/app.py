@@ -31,6 +31,48 @@ def version() -> str:
     return Path(__file__).with_name("version.txt").read_text(encoding="ascii")
 
 
+def _raised_here(work: Callable[[], object]) -> dict[str, object]:
+    import traceback
+
+    from ritmelli.reports.trace import Trace
+
+    try:
+        work()
+    except Exception as error:
+        raw = traceback.extract_tb(error.__traceback__)[2:]
+        frames: list[dict[str, object]] = []
+        for at in raw:
+            file = at.filename.replace("\\", "/")
+            file = file.split("site-packages/")[-1].split("src/")[-1]
+            ours = file.startswith("ritmelli/")
+            file = file.removeprefix("ritmelli/")
+            frame = {"file": file, "function": at.name, "line": at.lineno, "ours": ours}
+            frames.append(frame)
+        fault = {"type": type(error).__name__, "frames": frames, "causes": []}
+        moved = fault | {"frames": [frame | {"line": 9999} for frame in frames]}
+        return {
+            "raised": repr(error),
+            "raw": [f"{at.filename}:{at.lineno} {at.name}" for at in raw],
+            "told": Trace.of(fault, "app", True),
+            "told_with_the_line_9999": Trace.of(moved, "app", True),
+        }
+    raise AssertionError("it did not fail")
+
+
+def _traces() -> list[dict[str, object]]:
+    from aiohttp import web
+
+    from ritmelli.features.pairing.pair import Pair
+    from ritmelli.features.pairing.state import PairingState
+    from ritmelli.kernel import State
+
+    state = State().put(PairingState(code="\u00e9"))
+    return [
+        _raised_here(lambda: Pair("1").apply(state)),
+        _raised_here(lambda: web.Response(body=b"a", text="b")),
+    ]
+
+
 def describe(args: Sequence[str]) -> int:
     """Writes what this exe is to the file in args: the exe has no console. The
     modules are those of the package inside the exe, found by folder as the kernel
@@ -57,6 +99,8 @@ def describe(args: Sequence[str]) -> int:
         "modes": sorted(MODES),
         "modules": sorted(module.name for module in found),
         "updater": updater,
+        "frozen": getattr(sys, "frozen", False),
+        "traces": _traces(),
     }
     Path(args[0]).write_text(json.dumps(described), encoding="utf-8")
     return 0
