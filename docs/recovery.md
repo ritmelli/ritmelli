@@ -10,7 +10,7 @@ By role. Each role needs what the role above it needs.
 |---|---|---|
 | contributor | git (on Windows, Git for Windows, which brings the Git Bash that Claude Code and the proof cards use); uv 0.12.15; gh, logged in; Node 20 or newer, with npm; Claude Code 2.1.332 or newer (the version that runs the workflows of .claude/workflows/ by name), with login | the Check, the findings, the workflows: `tools/workflows_test.py` runs Node, and the ui step of the Check runs npm |
 | maintainer | T3 Code with Claude and Codex signed in, with GPT‑6.3 Astra at xhigh effort in Codex; gh with the scope `workflow` | the final review and the merge queue; the merge of a PR that changes `.github/workflows/` |
-| owner | T3 Code, with its Claude, Codex and Antigravity providers, for Opus, GPT Astra and Gemini; on Windows, an administrator account | the council of a stage plan; the proofs on the machine |
+| owner | T3 Code, with its Claude and Codex providers, for Opus and GPT Astra; on Windows, an administrator account | the council of a stage plan; the proofs on the machine |
 
 Check each version against the table:
 
@@ -26,11 +26,11 @@ claude --version
 
 ## What to configure
 
-1. `claude`, logged in with a plan that has Opus.
+1. `claude`, logged in with a plan that has Opus 5.6.
 2. `gh auth login`, then `gh auth refresh -s workflow`.
 3. The name and e-mail of git: `git config --global user.name` and `git config --global user.email`.
 4. For the final review, check in T3 Code that Codex offers `gpt-6.3-astra` with `reasoningEffort` set to
-   `xhigh`. The council also needs Antigravity.
+   `xhigh`.
 
 ## What to bring back
 

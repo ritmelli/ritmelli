@@ -9,7 +9,7 @@ export const meta = {
   ],
 }
 
-const MODEL = args.model || 'opus'
+const MODEL = args.model || 'claude-opus-5-6'
 const ID = args.id
 const PR = args.pr
 const BASE = args.base || 'main'
@@ -87,7 +87,7 @@ Run \`uv run python tools/check.py\`, and of the proof card only the items that 
 Count the lines from origin/${BASE}.
 Run \`uv run python tools/check_citations.py HEAD\` with the draft body on its standard input, and fix each citation it prints.
 Return the commit, the files, the lines, the result of the Check, each cut with why, the local proof, each departure from the spec with why, what is pending, and the draft title and body of the PR, with no Round line yet.`,
-    { label: `write:${ID}`, phase: 'Write', agentType: 'pr-author', schema: WRITTEN, model: MODEL })
+    { label: `write:${ID}`, phase: 'Write', agentType: 'pr-author', schema: WRITTEN, model: MODEL, effort: 'xhigh' })
   if (!written) throw new Error(`${ID}: the author returned nothing`)
   if (!written.in_dir) throw new Error(`${ID}: ${AWAY}`)
   if (written.lines > 400) throw new Error(`${ID} needs ${written.lines} lines. No PR opened. The calling session must split the approved work under AGENTS.md without asking the owner again. Files: ${written.files.join(', ')}`)
@@ -104,7 +104,7 @@ You are a reviewer of review round 1. Your lens: ${lens.text}
 ${HERE}
 ${READ}
 Read also the code around it that you need. Return the base, the full sha of the head you read, the findings, the patterns and your walk of \`REVIEW.md\`.`,
-  { label: `round-1:${ID}:${lens.id}`, phase: 'Round 1', agentType: 'reviewer', schema: REVIEWED, model: MODEL })))
+  { label: `round-1:${ID}:${lens.id}`, phase: 'Round 1', agentType: 'reviewer', schema: REVIEWED, model: MODEL, effort: 'xhigh' })))
 reviews.forEach((review, i) => { if (!review) throw new Error(`review round 1 of ${ID}: the reviewer with the lens ${LENSES[i].id} returned nothing`) })
 if (reviews.some(review => !review.in_dir)) throw new Error(`review round 1 of ${ID}: ${AWAY}`)
 
@@ -129,7 +129,7 @@ Once the PR is open, record them with \`--found-in round-1\`.
 The patterns of the reviewers, to record with \`--found-in round-1\`:
 ${JSON.stringify(PATTERNS, null, 2)}` : ''}
 Return the number of the PR, its head, the pushes after opening, counted as \`.claude/rules.md\` says, the findings that stay open, each with why, the issues you recorded for the patterns of the reviewers, none when they gave none, and the \`rounds\` that \`git show origin/${base}:review.toml\` sets.`,
-  { label: `open:${ID}`, phase: 'Open', agentType: 'pr-author', schema: OPENED, model: MODEL })
+  { label: `open:${ID}`, phase: 'Open', agentType: 'pr-author', schema: OPENED, model: MODEL, effort: 'xhigh' })
 if (!opened) throw new Error(`review round 1 of ${ID}: the author returned nothing`)
 
 const patterns = [...opened.patterns]

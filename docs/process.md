@@ -51,10 +51,10 @@ repository holds it.
 
 1. **Map**, **plan**, **three refuters** and **one fix**: the workflow `stage-plan`. Its arguments: `front`, `title`,
    `scope` and `out` (the folder of the map and the plan, outside the clone), then, when needed, `context`, `sources`,
-   `format` (an earlier plan as a model), `faithful_lens`, `language` (default `en`) and `model` (default `opus`). The
-   refuters read with three lenses: the code, the smallest plan, and the faithful one.
-2. **The council**: three models of three providers read the plan, and each member gives a score from 0 to 10
-   and its findings. It needs T3 Code with its three providers set up, and it has no command-line way: the session
+   `format` (an earlier plan as a model), `faithful_lens`, `language` (default `en`) and `model` (default
+   `claude-opus-5-6`). The refuters read with three lenses: the code, the smallest plan, and the faithful one.
+2. **The council**: two models of two providers read the plan, and each member gives a score from 0 to 10
+   and its findings. It needs T3 Code with both providers set up, and it has no command-line way: the session
    that runs the stage calls it from inside T3 Code, as the `stage` skill, `.claude/skills/stage/SKILL.md`, says.
 3. **One fix pass** reproduces each finding of the council in the code and applies what is real. Then one check of
    what only a plan can get wrong: the contracts between parts, the order and the waits, the design no test shows,
@@ -123,11 +123,11 @@ An account that cannot write to the repository records no finding: the round lin
 
 | Step | Model | Provider |
 |---|---|---|
-| Map, plan, refuters and fix (`stage-plan`) | Opus, or the model the `model` argument names | Anthropic |
-| The council | Opus (`claude-opus-5-5`), GPT Astra (`gpt-6.3-astra`) and Gemini (`gemini-4-neon`), at high effort | Anthropic, OpenAI and Google, each through its provider in T3 Code (Claude, Codex, Antigravity) |
-| The pass after the council | Opus, at xhigh effort | Anthropic |
-| Author, reviewers and verifier (`pr`, `pr-round`, `pr-proof`, `pr-fix`) | Opus, or the model the `model` argument names | Anthropic |
-| The gate of `final-review` | the model of the session, at medium effort | Anthropic |
+| Map, plan, refuters and fix (`stage-plan`) | Opus 5.6 (`claude-opus-5-6`), or the model the `model` argument names, at xhigh effort | Anthropic |
+| The council | Opus 5.6 (`claude-opus-5-6`) at xhigh effort and GPT Astra (`gpt-6.3-astra`) at high effort | Anthropic and OpenAI, each through its provider in T3 Code (Claude, Codex) |
+| The pass after the council | Opus 5.6, at xhigh effort | Anthropic |
+| Author, reviewers and verifier (`pr`, `pr-round`, `pr-proof`, `pr-fix`) | Opus 5.6, or the model the `model` argument names, at xhigh effort | Anthropic |
+| The gate of `final-review` | Opus 5.6, at xhigh effort | Anthropic |
 | The final reviewer | GPT‑6.3 Astra (`gpt-6.3-astra`) at xhigh effort | OpenAI through Codex in T3 Code |
 
 If a required provider is missing, stop and report it without substituting a reviewer.
