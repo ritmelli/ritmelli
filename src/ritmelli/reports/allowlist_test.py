@@ -77,6 +77,8 @@ def test_each_code_lets_out_its_own_numbers_and_no_measure_of_a_track() -> None:
     kept = {code: record.fields["numbers"] for code, record in records.items()}
     assert [code for code, number in own.items() if number not in kept[code]] == []
     assert [code for code, numbers in kept.items() if {*NEVER} & {*numbers}] == []
+    length = {"at_seconds", "lasted_seconds"}
+    assert [code for code, numbers in kept.items() if length <= {*numbers}] == []
     assert kept["library.downloaded"] == {}
     assert records["library.downloaded"].left_out == len(given)
     counted = Kept.of_counted(dict.fromkeys(codes, (3, given)))
@@ -121,14 +123,23 @@ def test_a_step_keeps_only_its_listed_fields_and_the_values_they_can_take() -> N
     assert Kept.of_steps(raws) == ([*whole, refused, twice, level], 3)
 
 
-def test_a_drag_becomes_one_step_before_the_last_30_are_chosen() -> None:
-    before = [{"name": name, "result": "ok"} for name in ("skip", "previous") * 20]
-    moves = "volume SetMusicGain volume SaveSettings SetMusicGain SaveSettings".split()
-    ran = [(name, i) for i in range(20) for name in moves]
-    drag = [{"name": name, "ago": 160 - 5 * i, "ms": i / 10} for name, i in ran]
-    names = ("volume", "SetMusicGain", "SaveSettings")
-    joined = [{"name": name, "ago": 30, "ms": 1.9, "times": 40} for name in names]
-    assert Kept.of_steps([*before, *drag]).fields == [*before[-27:], *joined]
+def test_a_drag_becomes_one_step_before_the_last_ones_are_chosen() -> None:
+    before = [{"name": name} for name in ("skip", "previous") * 20]
+    for lead, *rest in (
+        ("volume", "SetMusicGain", "SaveSettings"),
+        ("mic_volume", "SetMicVolume", "MicVolumeRead"),
+        ("PhoneSeen", "SavePhones"),
+    ):
+        late = [*reversed(rest)]
+        ran = [(name, i) for i in range(20) for name in (lead, *rest, lead, *late)]
+        drag = [{"name": name, "ago": 160 - 5 * i, "ms": i / 10} for name, i in ran]
+        newest = {"ago": 30, "ms": 1.9, "times": 40}
+        joined = [{"name": name, **newest} for name in (lead, *late)]
+        left = before[len(joined) - 30 :]
+        assert Kept.of_steps([*before, *drag]).fields == [*left, *joined]
+    alone = "play LoadDeck DeckStarted DeckEnded LoadDeck DeckStarted DeckEnded"
+    tracks = [{"name": name} for name in alone.split()]
+    assert Kept.of_steps(tracks).fields == tracks
 
 
 def test_no_time_that_leaves_measures_a_track() -> None:

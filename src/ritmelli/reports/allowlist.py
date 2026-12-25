@@ -3,20 +3,21 @@ number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
 import re
-from collections.abc import Callable, Container, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
 from functools import cache
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
 import ritmelli.features
-from ritmelli.kernel import Effect, Role
+from ritmelli.kernel import Command, Effect, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
 
 type Raw = dict[str, Any]
 type Rules = Mapping[str, Callable[[Any], object]]
+type Run = dict[str, tuple[int, Raw]]
 
 KINDS = ("reason", "health", "stall", "child", "fault")
 PROCESSES = (
@@ -88,7 +89,7 @@ def _is_number(value: object, /) -> bool:
 
 
 @cache
-def _declared() -> tuple[Mapping[str, type], Rules, Rules, Container[object]]:
+def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
     registry = discover(ritmelli.features)
     events = {event.__name__: event for _, event in registry.reactions}
     effects = {effect.__name__: effect for effect in Effect.__subclasses__()}
@@ -106,7 +107,7 @@ def _declared() -> tuple[Mapping[str, type], Rules, Rules, Container[object]]:
         "result": {"ok", "defect", *contract(registry)["messages"]}.__contains__,
         "ms": _is_number,
     }
-    return kinds, record, step, effects
+    return kinds, record, step
 
 
 def _values(hint: Any, /) -> tuple[object, ...]:
@@ -161,11 +162,21 @@ def _step(raw: Raw, /) -> tuple[Raw, int]:
     return step, left_out + unlisted
 
 
+def _one(runs: Iterable[Run], /) -> Run:
+    one: Run = {}
+    for alike, (times, step) in (each for run in runs for each in run.items()):
+        before, _ = one.pop(alike, (0, step))
+        one[alike] = before + times, step
+    return one
+
+
 class Kept[F](NamedTuple):
     """What the allowlist lets out, and how many fields it left on the PC. The stack of
     a fault or of a stall is not here. A step may bring `ago`, the seconds since it
-    ran. A drag sends one command over and over, each with its effects: equal steps with
-    only effects between them become the newest one, before the last ones are chosen."""
+    ran. Equal steps of a run become one, the newest, before the last ones are chosen. A
+    command or an event that the run does not hold opens another run. When the last
+    command comes again, all since it first came is one run: a drag, with what each move
+    set off."""
 
     fields: F
     left_out: int
@@ -186,16 +197,16 @@ class Kept[F](NamedTuple):
     @staticmethod
     def of_steps(raws: Iterable[Raw], /) -> "Kept[list[Raw]]":
         read = [_step(raw) for raw in raws]
-        runs: list[dict[str, tuple[int, Raw]]] = [{}]
-        lead = ""
-        effects = _declared()[3]
+        runs: list[Run] = [{}]
+        first: dict[str, int] = {}
         for step, _ in read:
             alike = repr(step | dict.fromkeys(("ago", "ms")))
-            if alike != lead and step.get("name") not in effects:
-                runs.append({})
-                lead = alike
-            times, _ = runs[-1].pop(alike, (0, step))
-            runs[-1][alike] = times + 1, step
+            kind = _declared()[0].get(str(step.get("name")), Command)
+            if issubclass(kind, Command) and alike not in first:
+                first = {alike: len(runs)}
+            stays = alike in runs[-1] or issubclass(kind, Effect)
+            at = first.get(alike, len(runs) - 1 if stays else len(runs))
+            runs[at:] = [_one([*runs[at:], {alike: (1, step)}])]
         steps = [
             step | {"times": times} if times > 1 else step
             for run in runs
