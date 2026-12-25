@@ -57,10 +57,15 @@ def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:
         {"id": code + "0", "since": 1.5},
         {"id": code[1:] + "g", "since": 1.5},
         {"id": code, "since": "now"},
+        {"id": code, "since": float("1798236369E845092")},
+        {"id": code, "since": 1e17},
+        {"id": code, "since": float("nan")},
     ]
     for each in crooked:
         file.write_text(json.dumps(each), encoding="utf-8")
-        assert Installation(tmp_path).since is None
+        installation = Installation(tmp_path)
+        assert installation.since is None
+        assert not installation.may(YES, "3")
 
 
 def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_a_text_that_sends(

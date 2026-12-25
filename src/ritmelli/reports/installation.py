@@ -24,7 +24,8 @@ def _kept(path: Path, /) -> Code | None:
     code: Code | None = None
     match disk.read(path):
         case {"id": str(id_), "since": float(since)} if HEX.fullmatch(id_):
-            code = Code(id_, datetime.fromtimestamp(since, UTC))
+            with suppress(OverflowError, OSError, ValueError):
+                code = Code(id_, datetime.fromtimestamp(since, UTC))
         case _:
             pass
     return code
