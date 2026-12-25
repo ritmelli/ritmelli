@@ -77,8 +77,22 @@ export const mirror = Object.freeze({
   hear(fn) { hearers.add(fn); },
 });
 
+/**
+ * Runs each fn. One that throws does not stop the ones after it: its error goes on as an uncaught error of the page.
+ * @param {Set<() => void>} fns
+ */
+function runEach(fns) {
+  for (const fn of fns) {
+    try {
+      fn();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+}
+
 function tell() {
-  for (const fn of listeners) fn();
+  runEach(listeners);
 }
 
 function count() {
@@ -122,7 +136,7 @@ function connect() {
   });
   source.addEventListener("meter", (event) => {
     meter = JSON.parse(event.data, (_, value) => Object.freeze(value));
-    for (const fn of hearers) fn();
+    runEach(hearers);
   });
   source.addEventListener("disconnected", () => location.reload());
 }
