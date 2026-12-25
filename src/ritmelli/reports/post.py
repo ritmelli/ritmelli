@@ -3,7 +3,6 @@ import re
 import urllib.request
 from email.message import Message
 from typing import NamedTuple
-from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from ritmelli.ports.http.run import TIMEOUT, tls
@@ -12,6 +11,17 @@ from ritmelli.ports.http.run import TIMEOUT, tls
 class Answer(NamedTuple):
     status: int | None
     wait: float
+
+
+def _opener_with_no_redirect() -> urllib.request.OpenerDirector:
+    opener = urllib.request.OpenerDirector()
+    for each in (
+        urllib.request.ProxyHandler(),
+        urllib.request.HTTPHandler(),
+        urllib.request.HTTPSHandler(context=tls()),
+    ):
+        opener.add_handler(each)
+    return opener
 
 
 def _wait(headers: Message) -> float:
@@ -35,11 +45,7 @@ class Server:
     def post(self, envelope: bytes) -> Answer:
         request = urllib.request.Request(self._address, envelope, self._headers)
         try:
-            with urllib.request.urlopen(
-                request, timeout=TIMEOUT, context=tls()
-            ) as reply:
+            with _opener_with_no_redirect().open(request, timeout=TIMEOUT) as reply:
                 return Answer(reply.status, _wait(reply.headers))
-        except HTTPError as refusal:
-            return Answer(refusal.code, _wait(refusal.headers))
         except (OSError, http.client.HTTPException):
             return Answer(None, 0.0)
