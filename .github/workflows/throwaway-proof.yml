@@ -1,0 +1,102 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof ${{ matrix.runner }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus this workflow
+        shell: bash
+        run: |
+          git rev-parse HEAD^
+          git diff --stat HEAD^ HEAD
+          git diff --exit-code origin/main HEAD -- pytest.ini && cat pytest.ini
+          cat > "$RUNNER_TEMP/times.py" <<'EOF'
+          import sys
+          import xml.etree.ElementTree as tree
+
+          cases = [
+              (float(each.get("time")), each.get("classname").rsplit(".", 1)[-1], each.get("name"))
+              for each in tree.parse(sys.argv[1]).iter("testcase")
+          ]
+          print(len(cases), "tests, each with its setup and teardown; the slowest:")
+          for time, file, name in sorted(cases, reverse=True)[:15]:
+              print(f"TOTAL {time:.3f}s {file}::{name}")
+          EOF
+      - name: Item 2, after, run 1
+        if: ${{ !cancelled() }}
+        env:
+          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
+        run: |
+          uv run pytest --durations=15 src/ritmelli/reports
+          $code = $LASTEXITCODE
+          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
+          "exit=$code"
+          exit $code
+      - name: Item 2, after, run 2
+        if: ${{ !cancelled() }}
+        env:
+          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
+        run: |
+          uv run pytest --durations=15 src/ritmelli/reports
+          $code = $LASTEXITCODE
+          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
+          "exit=$code"
+          exit $code
+      - name: Item 2, after, run 3
+        if: ${{ !cancelled() }}
+        env:
+          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
+        run: |
+          uv run pytest --durations=15 src/ritmelli/reports
+          $code = $LASTEXITCODE
+          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
+          "exit=$code"
+          exit $code
+      - name: Item 2, before, with the post_test.py of main and 30 s for each test
+        if: ${{ !cancelled() }}
+        env:
+          PYTEST_ADDOPTS: --junitxml=${{ runner.temp }}/times.xml
+        run: |
+          git checkout origin/main -- src/ritmelli/reports/post_test.py
+          git diff --cached --stat
+          uv run pytest --durations=15 --timeout=30 src/ritmelli/reports
+          $code = $LASTEXITCODE
+          uv run python "$env:RUNNER_TEMP\times.py" "$env:RUNNER_TEMP\times.xml"
+          "exit=$code"
+          git checkout HEAD -- src/ritmelli/reports/post_test.py
+          git status --short
+          exit $code
+      - name: Item 3, with report-spool merged on top
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name proof
+          git config user.email proof@localhost
+          git rev-parse origin/report-spool
+          git merge --no-edit origin/report-spool
+          if ($LASTEXITCODE -ne 0) { throw 'the merge failed' }
+          git log -1 --format='%H %P'
+          uv run pytest src/ritmelli/reports
+          $code = $LASTEXITCODE
+          "exit=$code"
+          exit $code
