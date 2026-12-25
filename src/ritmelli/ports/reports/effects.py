@@ -33,7 +33,7 @@ class KeepReport(Effect):
 
 @dataclass(frozen=True)
 class ReportKept(Event):
-    """The report is on disk, waiting to leave the PC. It has not left yet."""
+    """The report is on disk, waiting to leave the PC."""
 
     of: KeepReport
 
