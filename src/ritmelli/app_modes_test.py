@@ -9,7 +9,8 @@ import pytest
 
 import ritmelli
 from ritmelli import app
-from ritmelli.machine import mic_setup
+from ritmelli.machine import build, mic_setup
+from ritmelli.machine.build_test import COMMIT
 from ritmelli.machine.installed import MIC_MODE
 from ritmelli.ports.analysis import child as analysis_child
 from ritmelli.ports.process.child import open_child
@@ -63,6 +64,17 @@ def test_describe_writes_what_the_update_trusts(
     updater = json.loads(described.read_text("utf-8"))["updater"]
     trusted = (keys.MANIFEST_URL, [manifest.APP])
     assert (updater["manifest_url"], updater["apps"]) == trusted
+
+
+def test_describe_says_the_commit_of_the_exe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built = build.Build("0.900.1", COMMIT, "test")
+    monkeypatch.setattr(app, "version", lambda: built.version)
+    monkeypatch.setattr(build, "build", lambda: built)
+    described = tmp_path / "describe.json"
+    assert app.main(["--describe", str(described)]) == 0
+    assert json.loads(described.read_text("utf-8"))["commit"] == COMMIT
 
 
 @pytest.mark.timeout(2 * WAIT_S)
