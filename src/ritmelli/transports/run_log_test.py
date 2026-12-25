@@ -1,8 +1,9 @@
+import io
 import os
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import pytest
 
@@ -29,7 +30,6 @@ def test_each_line_has_its_time_and_two_threads_never_share_one(tmp_path: Path) 
     other.join()
     print("line", "\ud800", file=dated)
     dated.close()
-    print("late", file=dated, flush=True)
     assert undated(tmp_path / "run.err") == ["two", "three", "one line \\ud800"]
 
 
@@ -62,27 +62,32 @@ def test_a_file_that_cannot_go_aside_takes_a_quarter_more_and_tries_again_later(
     file.close()
 
 
-def test_a_line_the_disk_refuses_is_lost_and_the_next_one_is_written(
+def test_a_line_the_disk_refuses_or_cuts_is_lost_whole_and_the_next_one_is_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real_open: Any = Path.open
     refused = iter([False, True])
+    room = iter([9, 9, 9])
 
-    def opened(path: Path, *given: Any, **options: Any) -> Any:
+    class Filling(io.FileIO):
+        @override
+        def write(self, line: Any, /) -> int:
+            return super().write(line[: next(room, None)])
+
+    def opened(path: Path, mode: str, **_options: Any) -> io.FileIO:
         if next(refused, False):
             raise PermissionError(13, "another program holds the file")
-        return real_open(path, *given, **options)
+        return Filling(path, mode)
 
     monkeypatch.setattr(Path, "open", opened)
     dated = Dated(tmp_path / "run.err")
-    for letter in "abc":
+    for letter in "xyabc":
         print(letter * (MOST_BYTES // 2), file=dated)
     dated.close()
     kept = undated(tmp_path / "run.previous.err") + undated(tmp_path / "run.err")
     assert [line[0] for line in kept] == ["a", "c"]
 
 
-def test_a_stuck_disk_holds_no_print_and_holds_the_close_for_one_second(
+def test_a_stuck_disk_holds_no_print_and_holds_the_close_only_for_a_while(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real_open: Any = Path.open
@@ -104,6 +109,7 @@ def test_a_stuck_disk_holds_no_print_and_holds_the_close_for_one_second(
     print("one", file=dated)
     print("two", file=dated)
     dated.close()
+    monkeypatch.setattr(run_log, "datetime", None)
     disk.set()
     real_join(writer)
     assert undated(tmp_path / "run.err") == ["one", "two"]

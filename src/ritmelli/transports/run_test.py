@@ -239,19 +239,23 @@ def test_with_no_console_the_output_and_the_errors_go_to_the_logs_of_the_data_fo
     pywebview = logging.getLogger("pywebview")
     monkeypatch.setattr(sys, "__stdout__", None)
     monkeypatch.setattr(run_log, "atexit", SimpleNamespace(register=at_exit.append))
-    for _ in range(2):
+    monkeypatch.setattr(pywebview.handlers[0], "formatter", None)
+    for fails in (True, False):
         with open(os.devnull, "w") as swapped_by_pywebview:
             monkeypatch.setattr(sys, "stdout", swapped_by_pywebview)
             monkeypatch.setattr(sys, "stderr", swapped_by_pywebview)
             monkeypatch.setattr(pywebview.handlers[0], "stream", swapped_by_pywebview)
             assert run.main([]) == 0
-        pywebview.warning("no WebView2")
-        print("→", file=sys.stderr)
-        for close in at_exit:
-            close()
+        if fails:
+            pywebview.warning("no WebView2")
+            print("→", file=sys.stderr)
+        at_exit.pop()()
+        at_exit.pop()()
         written += [undated(logs / "run.log"), undated(logs / "run.err")]
-    assert written == [RUN_LOG.splitlines(), ["[pywebview] no WebView2", "→"]] * 2
-    assert undated(logs / "run.previous.log") == RUN_LOG.splitlines()
+    ran, failed = RUN_LOG.splitlines(), ["no WebView2", "→"]
+    assert written == [ran, failed, ran, []]
+    assert undated(logs / "run.previous.log") == ran
+    assert undated(logs / "run.previous.err") == failed
     assert sorted(path.name for path in logs.iterdir()) == [
         "run.err",
         "run.log",

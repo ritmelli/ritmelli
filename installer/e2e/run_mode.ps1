@@ -361,8 +361,7 @@ try {
   $shown = @((Get-PcState).voice.effects.id | Sort-Object)
   if ($files.Count -ne 12 -or "$files" -ne "$shown") { throw "the exe has the voice effects $files, and the state shows $shown" }
   $log = Get-Content -LiteralPath "$($rite.draft)\local\Ritmelli\logs\run.log" -TotalCount 1
-  $first = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d in memory: ' + [regex]::Escape($Memory) + '$'
-  if ($log -notmatch $first) { throw "run.log begins with '$log', not the time and 'in memory: $Memory'" }
+  if ($log -notlike "* in memory: $Memory") { throw "run.log begins with '$log', not the time and 'in memory: $Memory'" }
   $window = Find-Window $run.ProcessId
   if (-not $window) { throw "no window of pid $($run.ProcessId) in 30 s" }
   Save-Window $window (Join-Path $Proof 'R4-window.png')

@@ -23,7 +23,8 @@ CLOSE_SECONDS = 1.0
 class Capped:
     """A file that goes aside and starts again before a line takes it past MOST_BYTES.
     While another program keeps it from going aside, it takes up to SLACK_BYTES more and
-    then loses lines, and it tries again with the first line after RETRY_SECONDS."""
+    then loses lines, and it tries again with the first line after RETRY_SECONDS. A line
+    the disk takes only in part is taken back whole."""
 
     def __init__(self, path: Path, /) -> None:
         self._path = path
@@ -38,8 +39,11 @@ class Capped:
             or (file.tell() + len(line) > MOST_BYTES and monotonic() >= self._turn_at)
         ):
             file = self._file = self._turned()
-        if file.tell() + len(line) <= MOST_BYTES + SLACK_BYTES:
-            file.write(line)
+        begun_at = file.tell()
+        if begun_at + len(line) <= MOST_BYTES + SLACK_BYTES:
+            written = file.write(line)
+            if written < len(line):
+                file.seek(file.truncate(begun_at))
 
     def _turned(self) -> io.FileIO:
         self.close()
@@ -62,11 +66,13 @@ class Begun(threading.local):
 
 class Dated(io.TextIOBase):
     """A stream whose lines each begin with the local time. A line goes to the file once
-    its thread ends it, so the lines of two threads never mix."""
+    its thread ends it, so the lines of two threads never mix. An empty text goes first,
+    so the file goes aside as the app opens, also in a run that prints nothing to it."""
 
     def __init__(self, path: Path, /) -> None:
         self._begun = Begun()
         self._lines: SimpleQueue[str | None] = SimpleQueue()
+        self._lines.put("")
         self._thread = threading.Thread(
             target=self._drain, args=(path,), name="run-log", daemon=True
         )
