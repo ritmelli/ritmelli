@@ -11,6 +11,7 @@ from functools import partial
 from http.client import HTTPConnection, HTTPResponse
 from pathlib import Path
 from queue import SimpleQueue
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -30,7 +31,8 @@ from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.storage.legacy import folder
-from ritmelli.transports import run
+from ritmelli.transports import run, run_log
+from ritmelli.transports.run_log_test import undated
 
 RUN_LOG = "in memory: \nsound started at music level 0.6\n"
 
@@ -232,23 +234,28 @@ def test_with_no_console_the_output_and_the_errors_go_to_the_logs_of_the_data_fo
     tmp_path: Path, first: list[object], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     logs = tmp_path / "Ritmelli" / "logs"
-    written: list[str] = []
+    written: list[list[str]] = []
+    at_exit: list[Callable[[], None]] = []
     pywebview = logging.getLogger("pywebview")
     monkeypatch.setattr(sys, "__stdout__", None)
-    for _ in range(2):
+    monkeypatch.setattr(run_log, "atexit", SimpleNamespace(register=at_exit.append))
+    monkeypatch.setattr(pywebview.handlers[0], "formatter", None)
+    for fails in (True, False):
         with open(os.devnull, "w") as swapped_by_pywebview:
             monkeypatch.setattr(sys, "stdout", swapped_by_pywebview)
             monkeypatch.setattr(sys, "stderr", swapped_by_pywebview)
             monkeypatch.setattr(pywebview.handlers[0], "stream", swapped_by_pywebview)
             assert run.main([]) == 0
-        pywebview.warning("no WebView2")
-        print("→", file=sys.stderr)
-        written.append((logs / "run.log").read_text("utf-8"))
-        written.append((logs / "run.err").read_text("utf-8"))
-        sys.stdout.close()
-        sys.stderr.close()
-    assert written == [RUN_LOG, "[pywebview] no WebView2\n→\n"] * 2
-    assert (logs / "run.previous.log").read_text("utf-8") == RUN_LOG
+        if fails:
+            pywebview.warning("no WebView2")
+            print("→", file=sys.stderr)
+        at_exit.pop()()
+        at_exit.pop()()
+        written += [undated(logs / "run.log"), undated(logs / "run.err")]
+    ran, failed = RUN_LOG.splitlines(), ["no WebView2", "→"]
+    assert written == [ran, failed, ran, []]
+    assert undated(logs / "run.previous.log") == ran
+    assert undated(logs / "run.previous.err") == failed
     assert sorted(path.name for path in logs.iterdir()) == [
         "run.err",
         "run.log",
