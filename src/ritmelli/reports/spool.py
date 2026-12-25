@@ -71,13 +71,17 @@ class Spool:
             return [*self._kept().values()]
 
     def sent(self, name: str, at: float, /) -> None:
-        path = self._waiting / f"{name}.json"
+        path, copy = self._waiting / f"{name}.json", self._sent / f"{name}.json"
         with self._lock:
             with suppress(OSError):
-                os.utime(path, (at, at))
                 self._sent.mkdir(exist_ok=True)
-                path.replace(self._sent / path.name)
-                for _, old in oldest_first(self._sent)[: -int(MOST_SENT)]:
+                try:
+                    path.replace(copy)
+                except PermissionError:
+                    disk.write_bytes(copy, path.read_bytes())
+                os.utime(copy, (at, at))
+                others = [each for _, each in oldest_first(self._sent) if each != copy]
+                for old in others[: 1 - int(MOST_SENT)]:
                     old.unlink()
             self._leave(name)
 
