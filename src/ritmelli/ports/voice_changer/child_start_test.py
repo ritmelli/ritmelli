@@ -3,13 +3,13 @@ import json
 import sys
 from pathlib import Path
 from threading import Event
-from typing import Any
 
 import pytest
 
 from ritmelli.audio.voice_changer.converter import Converter, Models, Reference
 from ritmelli.audio.voice_changer.converter_test import reference_and_models
 from ritmelli.audio.voice_changer.speaker_pitch import PitchMeasure
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.onnx.session import NotOnTheCard
 from ritmelli.ports.voice_changer import child
 from ritmelli.ports.voice_changer.child_serve_test import (
@@ -20,7 +20,6 @@ from ritmelli.ports.voice_changer.child_serve_test import (
 from ritmelli.reports.allowlist_test import SECRETS
 
 SERVED = 7
-Told = list[dict[str, Any]]
 
 
 class Bench:

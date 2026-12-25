@@ -134,7 +134,7 @@ def test_a_missing_ffmpeg_tells_the_line_that_failed_and_no_text_of_the_person(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ffmpeg = str(tmp_path / "fulano")
-    request = {"stream": " ".join(SECRETS), "ffmpeg": ffmpeg, "duration": 240}
+    request = {"stream": " ".join(SECRETS), "ffmpeg": ffmpeg}
     monkeypatch.setattr(sys, "stdin", io.StringIO(f"{json.dumps(request)}\n"))
     diagnostics.to_stderr()
     assert child.main([]) == 0
