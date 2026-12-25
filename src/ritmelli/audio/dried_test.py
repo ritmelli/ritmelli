@@ -65,13 +65,13 @@ def test_30_dry_outs_and_silence_end_the_minute_and_a_later_one_starts_another(
     recorded: Told,
 ) -> None:
     dried, lines = Dried(), list[int]()
-    for second in range(120):
+    for second in range(2 * int(DRIED_WINDOW_S)):
         if second < 30:
             dried.add(dry(second, 21.0))
         dried.tell(BEGAN + second)
         lines.append(len(recorded))
     assert (lines.index(1), lines.index(2), lines[-1]) == (0, 60, 2)
-    dried.add(dry(120.0, 21.0))
+    dried.add(dry(2 * DRIED_WINDOW_S, 21.0))
     dried.tell(math.inf)
     more = [each["numbers"].get("more") for each in recorded]
     assert more == [None, 29, None]
@@ -106,7 +106,7 @@ def test_the_pump_tells_the_others_when_the_minute_ends_or_the_sound_stops(
             assert heard.changed.wait_for(lambda least=count: stalled(least), 1)
     assert len(recorded) == 1
     if not stops:
-        ahead[0] = float(DRIED_WINDOW_S)
+        ahead[0] = DRIED_WINDOW_S
         with heard.changed:
             assert heard.changed.wait_for(lambda: len(recorded) > 1, 1)
     sound.stop()
