@@ -1,0 +1,170 @@
+name: Symbols proof
+
+on:
+  pull_request:
+    branches: [filter-symbols]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PROVED: 6aae9a8d187363386c925238bddd6527f8a3db8e
+  MAIN: 92b0b2555eb6fa25a80b4ab763d6e77e0f320041
+  PROOF: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  dlls:
+    name: The two DLLs
+    if: github.head_ref == 'filter-symbols-proof'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6aae9a8d187363386c925238bddd6527f8a3db8e
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - uses: ./.github/actions/inno-setup
+      - name: The proof files, main and two more copies of the head, each in its own folder
+        run: |
+          git worktree add --detach "$env:RUNNER_TEMP\proof" $env:PROOF
+          git worktree add --detach "$env:RUNNER_TEMP\main" $env:MAIN
+          git worktree add --detach "$env:RUNNER_TEMP\before" $env:PROVED
+          git worktree add --detach "$env:RUNNER_TEMP\with-folder" $env:PROVED
+          git rev-parse HEAD
+          git status --short
+      - name: Freeze, as the Build does
+        run: |
+          $null = New-Item -ItemType File ui\src\contract.d.ts
+          installer\build.ps1 -Version 0.900.0 -Channel test
+          "CL is '$env:CL' and _LINK_ is '$env:_LINK_' after build.ps1"
+          if ($env:CL -or $env:_LINK_) { throw 'build.ps1 left a variable' }
+      - name: compila.bat without the variables, in another folder
+        run: |
+          if ($env:CL -or $env:_LINK_) { throw 'a variable is set' }
+          cmd /c "$env:RUNNER_TEMP\before\filter\apo\compila.bat" 0.900.0
+          if ($LASTEXITCODE -ne 0) { throw "compila.bat exited with $LASTEXITCODE" }
+          Get-ChildItem "$env:RUNNER_TEMP\before\filter\apo\saida" | Format-Table Name, Length
+      - name: compila.bat with the variables but PDBALTPATH, for the search of item 5
+        env:
+          CL: /Z7
+          _LINK_: /DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF
+        run: |
+          cmd /c "$env:RUNNER_TEMP\with-folder\filter\apo\compila.bat" 0.900.0
+          if ($LASTEXITCODE -ne 0) { throw "compila.bat exited with $LASTEXITCODE" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: symbols-0.900.0
+          run-id: 51831045999
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/artifact
+      - name: The tools and the files
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $symbolizer = @("$env:ProgramFiles\LLVM\bin\llvm-symbolizer.exe") + @(& $vswhere -latest -products * -find 'VC\Tools\Llvm\**\llvm-symbolizer.exe') | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $dumpbin -or -not $symbolizer) { throw "dumpbin: $dumpbin; llvm-symbolizer: $symbolizer" }
+          & $symbolizer --version
+          "DUMPBIN=$dumpbin", "SYMBOLIZER=$symbolizer" | ForEach-Object { $_; $_ | Out-File $env:GITHUB_ENV -Append -Encoding utf8 }
+          Get-ChildItem "$env:RUNNER_TEMP\artifact" | Format-Table Name, Length
+          Get-FileHash "$env:RUNNER_TEMP\artifact\*.dll", filter\apo\saida\*.dll, dist\ritmelli\_internal\microfone\*.dll, "$env:RUNNER_TEMP\before\filter\apo\saida\*.dll" | Format-Table Hash, Path -AutoSize | Out-String -Width 250
+          $info = Get-Content "$env:RUNNER_TEMP\artifact\build-info.json" -Raw | ConvertFrom-Json
+          "build-info.json of the artifact: version $($info.version), commit $($info.commit), filter_sources $($info.filter_sources)"
+      - name: Item 1, the DLLs of dist and of the artifact against those without the variables
+        if: ${{ !cancelled() }}
+        run: |
+          $before = "$env:RUNNER_TEMP\before\filter\apo\saida"
+          python -I "$env:RUNNER_TEMP\proof\proof\dlls.py" same $env:DUMPBIN $before dist\ritmelli\_internal\microfone
+          $built = $LASTEXITCODE
+          python -I "$env:RUNNER_TEMP\proof\proof\dlls.py" same $env:DUMPBIN $before "$env:RUNNER_TEMP\artifact"
+          if ($built -or $LASTEXITCODE) { throw 'item 1' }
+      - name: Item 1, micfx.sources against main
+        if: ${{ !cancelled() }}
+        run: |
+          $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\ritmelli-next-build"
+          uv run --no-sync python "$env:RUNNER_TEMP\main\installer\build_info.py" sources "$env:RUNNER_TEMP\main.sources"
+          if ($LASTEXITCODE -ne 0) { throw "build_info.py exited with $LASTEXITCODE" }
+          $main, $head = (Get-Content "$env:RUNNER_TEMP\main.sources" -Raw), (Get-Content dist\ritmelli\_internal\microfone\micfx.sources -Raw)
+          "micfx.sources: main $main, head $head"
+          if ($main -ne $head) { throw 'item 1: micfx.sources' }
+      - name: Item 2, the tests of voice_dll with the voz.dll of the setup
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($dll in 'dist\ritmelli\_internal\microfone\voz.dll', "$env:RUNNER_TEMP\artifact\voz.dll") {
+            Copy-Item $dll filter\apo\saida\voz.dll -Force
+            "$dll $((Get-FileHash $dll).Hash), in saida $((Get-FileHash filter\apo\saida\voz.dll).Hash)"
+            uv run --locked pytest -v -rs src/ritmelli/ports/voice_dll
+            if ($LASTEXITCODE -ne 0) { throw "item 2: pytest exited with $LASTEXITCODE with $dll" }
+          }
+      - name: Item 4, the symbolizer with the artifact, with the .pdb of this build and without the variables
+        if: ${{ !cancelled() }}
+        run: |
+          $here = New-Item -ItemType Directory "$env:RUNNER_TEMP\here"
+          Copy-Item filter\apo\saida\*.pdb, dist\ritmelli\_internal\microfone\*.dll $here
+          $failed = 0
+          foreach ($case in @("$env:RUNNER_TEMP\artifact", 'found'), @("$here", 'found'), @("$env:RUNNER_TEMP\before\filter\apo\saida", 'missing')) {
+            python -I "$env:RUNNER_TEMP\proof\proof\dlls.py" symbols $env:DUMPBIN $env:SYMBOLIZER $case[0] $case[1]
+            $failed += $LASTEXITCODE
+          }
+          if ($failed) { throw 'item 4' }
+      - name: Item 5, no .pdb in dist\ritmelli and no folder of the runner in the DLLs
+        if: ${{ !cancelled() }}
+        run: |
+          $files = Get-ChildItem dist\ritmelli -Recurse -File -Force
+          $pdb = @($files | Where-Object Extension -eq '.pdb')
+          "dist\ritmelli: $($files.Count) files, $($pdb.Count) .pdb $($pdb.FullName)"
+          $failed = $pdb.Count
+          foreach ($case in @('dist\ritmelli\_internal\microfone', 'none'), @("$env:RUNNER_TEMP\artifact", 'none'), @("$env:RUNNER_TEMP\with-folder\filter\apo\saida", 'some')) {
+            python -I "$env:RUNNER_TEMP\proof\proof\dlls.py" folders $case[0] $case[1]
+            $failed += $LASTEXITCODE
+          }
+          if ($failed) { throw 'item 5' }
+      - name: The two voz.dll, for the times
+        if: ${{ !cancelled() }}
+        run: |
+          $null = New-Item -ItemType Directory "$env:RUNNER_TEMP\voz\before", "$env:RUNNER_TEMP\voz\after"
+          Copy-Item "$env:RUNNER_TEMP\before\filter\apo\saida\voz.dll" "$env:RUNNER_TEMP\voz\before"
+          Copy-Item dist\ritmelli\_internal\microfone\voz.dll "$env:RUNNER_TEMP\voz\after"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: voz-before-after
+          path: ${{ runner.temp }}/voz
+          retention-days: 1
+          if-no-files-found: error
+
+  times:
+    name: The time per block
+    needs: dlls
+    if: ${{ !cancelled() && github.head_ref == 'filter-symbols-proof' }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6aae9a8d187363386c925238bddd6527f8a3db8e
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: voz-before-after
+          path: ${{ runner.temp }}/voz
+      - name: Item 6, 9 alternated runs of each voz.dll
+        run: |
+          git worktree add --detach "$env:RUNNER_TEMP\proof" $env:PROOF
+          Get-FileHash "$env:RUNNER_TEMP\voz\*\voz.dll" | Format-Table Hash, Path -AutoSize | Out-String -Width 250
+          Start-Sleep 30
+          (Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors, LoadPercentage | Format-List | Out-String).Trim()
+          uv run --no-sync python "$env:RUNNER_TEMP\proof\proof\block_time.py" "$env:RUNNER_TEMP\voz\before\voz.dll" "$env:RUNNER_TEMP\voz\after\voz.dll"
+          if ($LASTEXITCODE -ne 0) { throw "item 6: block_time.py exited with $LASTEXITCODE" }
