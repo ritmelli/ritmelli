@@ -20,7 +20,7 @@ LARGEST = 2**53
 LONGEST = 200
 MOST_NUMBERS = 12
 MOST_THREADS = 24
-OPTIONAL = {"more", "stuck"}
+OPTIONAL = {"more", "name", "stuck"}
 
 
 def _one(fits: Callable[[Json], object], /) -> Shape[Json]:
@@ -60,8 +60,8 @@ def _fields(shapes: Mapping[str, Shape[Json]], /) -> Shape[dict[str, Json]]:
 
 NAME = _text(re.compile(r"[\w.<>-]+", re.ASCII))
 FILE = _text(re.compile(r"<(?:frozen )?[\w.]+>|\w[\w./-]*", re.ASCII))
-THREAD = _text(re.compile(r"[\w.<>-]+|Thread-\d+ \([\w<>]+\)", re.ASCII))
-CODE = _text(re.compile(r"[a-z_]+\.[a-z_]+"))
+THREAD = _text(re.compile(r"[\w-]+|Thread-\d+ \([\w<>]+\)", re.ASCII))
+CODE = re.compile(r"[a-z_]+\.[a-z_]+")
 NUMBER_NAME = _text(re.compile(r"[a-z_]+"))
 FLAG = _one(lambda given: isinstance(given, bool))
 COUNT = _one(lambda given: isinstance(given, int) and 0 <= given <= LARGEST)
@@ -85,7 +85,7 @@ THREADS = _list(
     _fields({"name": THREAD, "stuck": FLAG, "frames": FRAMES}), MOST_THREADS
 )
 ENDED = {"opens": FLAG, "numbers": _numbers}
-CODED = {**ENDED, "code": CODE}
+CODED = {**ENDED, "code": _text(CODE)}
 KINDS = {
     "fault": _fields({"opens": FLAG, "where": NAME, "more": COUNT, "fault": FAULT}),
     "reason": _fields(CODED),

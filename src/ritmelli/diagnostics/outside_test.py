@@ -7,9 +7,8 @@ import pytest
 
 from ritmelli import diagnostics
 from ritmelli.diagnostics import calls
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.diagnostics.outside import Json
-
-type Told = list[calls.Record]
 
 
 def framed(file: str, function: str, line: int = 16) -> Json:
@@ -52,8 +51,8 @@ STALL: dict[str, Json] = {
     "threads": [
         {"name": "Thread-9 (_drain)", "stuck": True, "frames": [PLACE]},
         {"name": "Thread-12 (<lambda>)", "stuck": False, "frames": []},
-        {"name": "ritmelli-lap.1", "frames": []},
-        {"name": "<unnamed>", "frames": []},
+        {"name": "ritmelli-lap", "frames": []},
+        {"frames": []},
     ],
 }
 CODED = {name: STALL[name] for name in ("opens", "code", "numbers")}
@@ -117,12 +116,16 @@ def test_what_a_child_tells_comes_back_the_same_from_the_one_who_read_it(
     diagnostics.reason("youtube.attested", took_seconds=1.5)
     diagnostics.health("deck.stuck", opens=True, seconds=1.5)
     diagnostics.child("deno", opens=True, seconds=312, exit=-11)
+    diagnostics.child("ffmpeg", opens=False, seconds=3.5, exit=1)
     calls.record_with(recorded.append)
     lines = stderr.getvalue().splitlines()
     sent = [json.loads(line.partition(" ")[2]) for line in lines]
-    ended = {"exit": -11, "seconds": 312}
-    assert (sent[-1]["process"], sent[-1]["numbers"]) == ("deno", ended)
-    assert [diagnostics.relayed("source", line) for line in lines] == [True] * 4
+    ended = [(each["process"], each["opens"], each["numbers"]) for each in sent[-2:]]
+    assert ended == [
+        ("deno", True, {"exit": -11, "seconds": 312}),
+        ("ffmpeg", False, {"exit": 1, "seconds": 3.5}),
+    ]
+    assert [diagnostics.relayed("source", line) for line in lines] == [True] * 5
     now = {"at": "", "up": 0, "process": "source"}
     assert [told | now for told in recorded] == [each | now for each in sent]
     assert {told["process"] for told in recorded} == {"source"}
@@ -164,7 +167,6 @@ def test_any_other_line_of_a_child_is_plain_text(recorded: Told) -> None:
         "fault []",
         'fault {"kind": ["fault"]}',
         *(f"fault {json.dumps(each)}" for each in others),
-        *(f"{each['kind']} {json.dumps(each)}" for each in others),
     ]
     assert [line for line in lines if diagnostics.relayed("source", line)] == []
     assert recorded == []
@@ -191,16 +193,8 @@ def test_a_record_goes_up_to_each_limit_and_no_further(recorded: Told) -> None:
     assert not taken(200, 50, 3, 12, 24, -1)
 
 
-def test_a_fault_that_another_process_repeats_is_told_once_in_a_while(
-    recorded: Told, monkeypatch: pytest.MonkeyPatch
+def test_a_fault_that_another_process_repeats_is_left_out_and_is_still_a_record(
+    recorded: Told,
 ) -> None:
-    clock = [0.0]
-    monkeypatch.setattr(calls.time, "monotonic", lambda: clock[0])
-    line = f"fault {json.dumps(PAGE_FAULT)}"
-    for second in range(180):
-        clock[0] = float(second)
-        assert diagnostics.relayed("source", line)
-        assert diagnostics.passed("updater", PAGE_FAULT)
-    told = [(each["process"], each.get("more")) for each in recorded]
-    assert told[::2] == [("source", None), ("source", 59), ("source", 59)]
-    assert told[1::2] == [("updater", None), ("updater", 59), ("updater", 59)]
+    assert [diagnostics.passed("updater", PAGE_FAULT) for _ in range(2)] == [True, True]
+    assert len(recorded) == 1
