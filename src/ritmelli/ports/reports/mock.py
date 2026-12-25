@@ -1,4 +1,5 @@
 import json
+from itertools import count
 
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.reports.effects import (
@@ -21,15 +22,16 @@ EXAMPLE = """{
   "steps": [{"ago": 3.2, "name": "volume", "role": "pc", "result": "ok"}]
 }"""
 
+ids = count()
 frozen: list[ReportFrozen] = []
 kept: dict[str, ListedReport] = {}
 
 
 @runs(FreezeReport, rail="general")
 def freeze_report(effect: FreezeReport, emit: Emit, /) -> None:
-    new_id = f"{len(frozen):032x}"
+    new_id = f"{next(ids):032x}"
     text = json.dumps({"id": new_id, **json.loads(EXAMPLE)})
-    frozen.append(ReportFrozen(effect, new_id, text))
+    frozen[:] = [ReportFrozen(effect, new_id, text)]
     emit(frozen[-1])
 
 

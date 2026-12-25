@@ -49,6 +49,9 @@ def test_the_mock_holds_only_the_last_report_it_froze() -> None:
     assert answer(mock.keep_report, old) == ReportRefused(old, "gone")
     assert answer(mock.keep_report, new) == ReportKept(new)
     assert [report.id for report in listed()] == [new.id]
+    last = froze()
+    assert mock.frozen == [last]
+    assert len({old.id, new.id, last.id}) == 3
 
 
 def test_a_listed_report_is_frozen() -> None:
