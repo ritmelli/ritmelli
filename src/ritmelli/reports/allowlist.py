@@ -3,11 +3,10 @@ number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
 from functools import cache
-from itertools import groupby
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
 import ritmelli.features
@@ -89,7 +88,7 @@ def _is_number(value: object, /) -> bool:
 
 
 @cache
-def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
+def _declared() -> tuple[Mapping[str, type], Rules, Rules, Container[object]]:
     registry = discover(ritmelli.features)
     events = {event.__name__: event for _, event in registry.reactions}
     effects = {effect.__name__: effect for effect in Effect.__subclasses__()}
@@ -107,7 +106,7 @@ def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
         "result": {"ok", "defect", *contract(registry)["messages"]}.__contains__,
         "ms": _is_number,
     }
-    return kinds, record, step
+    return kinds, record, step, effects
 
 
 def _values(hint: Any, /) -> tuple[object, ...]:
@@ -165,7 +164,8 @@ def _step(raw: Raw, /) -> tuple[Raw, int]:
 class Kept[F](NamedTuple):
     """What the allowlist lets out, and how many fields it left on the PC. The stack of
     a fault or of a stall is not here. A step may bring `ago`, the seconds since it
-    ran."""
+    ran. A drag sends one command over and over, each with its effects: equal steps with
+    only effects between them become the newest one, before the last ones are chosen."""
 
     fields: F
     left_out: int
@@ -186,11 +186,21 @@ class Kept[F](NamedTuple):
     @staticmethod
     def of_steps(raws: Iterable[Raw], /) -> "Kept[list[Raw]]":
         read = [_step(raw) for raw in raws]
-        told = [step for step, _ in read]
-        steps: list[Raw] = []
-        for _, same in groupby(told, lambda step: step | dict.fromkeys(("ago", "ms"))):
-            *before, newest = same
-            steps.append(newest | {"times": len(before) + 1} if before else newest)
+        runs: list[dict[str, tuple[int, Raw]]] = [{}]
+        lead = ""
+        effects = _declared()[3]
+        for step, _ in read:
+            alike = repr(step | dict.fromkeys(("ago", "ms")))
+            if alike != lead and step.get("name") not in effects:
+                runs.append({})
+                lead = alike
+            times, _ = runs[-1].pop(alike, (0, step))
+            runs[-1][alike] = times + 1, step
+        steps = [
+            step | {"times": times} if times > 1 else step
+            for run in runs
+            for times, step in run.values()
+        ]
         return Kept(steps[-MOST_STEPS:], sum(left_out for _, left_out in read))
 
     @staticmethod
