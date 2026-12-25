@@ -174,9 +174,9 @@ class Kept[F](NamedTuple):
     """What the allowlist lets out, and how many fields it left on the PC. The stack of
     a fault or of a stall is not here. A step may bring `ago`, the seconds since it
     ran. Equal steps of a run become one, the newest, before the last ones are chosen. A
-    command or an event that the run does not hold opens another run. When the last
-    command comes again, all since it first came is one run: a drag, with what each move
-    set off."""
+    command opens a run, and so does an event that the run does not hold, or that came
+    since the last command with another event after it. When the last command comes
+    again, all since it first came is one run: a drag, with what each move set off."""
 
     fields: F
     left_out: int
@@ -196,15 +196,19 @@ class Kept[F](NamedTuple):
 
     @staticmethod
     def of_steps(raws: Iterable[Raw], /) -> "Kept[list[Raw]]":
-        read = [_step(raw) for raw in raws]
+        read = [(raw["name"], *_step(raw)) for raw in raws]
         runs: list[Run] = [{}]
         first: dict[str, int] = {}
-        for step, _ in read:
+        seen: list[str] = []
+        for name, step, _ in read:
             alike = repr(step | dict.fromkeys(("ago", "ms")))
-            kind = _declared()[0].get(str(step.get("name")), Command)
-            if issubclass(kind, Command) and alike not in first:
-                first = {alike: len(runs)}
-            stays = alike in runs[-1] or issubclass(kind, Effect)
+            kind = _declared()[0].get(name, Command)
+            if issubclass(kind, Command):
+                first, seen = {alike: first.get(alike, len(runs))}, []
+            stays = issubclass(kind, Effect)
+            if not stays:
+                stays = alike in runs[-1] and alike not in seen[:-1]
+                seen = [*filter(alike.__ne__, seen), alike]
             at = first.get(alike, len(runs) - 1 if stays else len(runs))
             runs[at:] = [_one([*runs[at:], {alike: (1, step)}])]
         steps = [
@@ -212,7 +216,7 @@ class Kept[F](NamedTuple):
             for run in runs
             for times, step in run.values()
         ]
-        return Kept(steps[-MOST_STEPS:], sum(left_out for _, left_out in read))
+        return Kept(steps[-MOST_STEPS:], sum(left_out for *_, left_out in read))
 
     @staticmethod
     def of_counted(counted: Mapping[str, tuple[int, Raw]], /) -> "Kept[dict[str, Raw]]":

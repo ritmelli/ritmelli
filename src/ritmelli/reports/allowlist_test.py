@@ -117,10 +117,10 @@ def test_a_step_keeps_only_its_listed_fields_and_the_values_they_can_take() -> N
     broke = {"name": "PositionRead", "of": "queue", "result": "defect"}
     level = {"name": "volume", "result": "volume.needs_level_or_step"}
     sideways = level | {"fields": {"step": "sideways", "on": True}, "counted": 12}
-    ran_all = (*whole, refused, broke, broke, sideways)
+    ran_all = (*whole, refused, broke, broke, broke, sideways)
     raws = [journaled("step", **each) for each in ran_all]
-    twice = broke | {"times": 2}
-    assert Kept.of_steps(raws) == ([*whole, refused, twice, level], 3)
+    thrice = broke | {"times": 3}
+    assert Kept.of_steps(raws) == ([*whole, refused, thrice, level], 3)
 
 
 def test_a_drag_becomes_one_step_before_the_last_ones_are_chosen() -> None:
@@ -137,9 +137,12 @@ def test_a_drag_becomes_one_step_before_the_last_ones_are_chosen() -> None:
         joined = [{"name": name, **newest} for name in (lead, *late)]
         left = before[len(joined) - 30 :]
         assert Kept.of_steps([*before, *drag]).fields == [*left, *joined]
-    alone = "play LoadDeck DeckStarted DeckEnded LoadDeck DeckStarted DeckEnded"
-    tracks = [{"name": name} for name in alone.split()]
-    assert Kept.of_steps(tracks).fields == tracks
+    track = " DeckEnded LoadDeck DeckStarted"
+    alone = "PhoneSeen play ? play LoadDeck DeckStarted" + track
+    skips = 2 * (" skip LoadDeck DeckStarted" + track) + track
+    steps = Kept.of_steps({"name": name} for name in (alone + skips).split()).fields
+    told = " ".join(f"{step['name']}{step.get('times', '')}" for step in steps)
+    assert told == f"{alone} skip2 DeckStarted3 DeckEnded2 LoadDeck4 DeckStarted{track}"
 
 
 def test_no_time_that_leaves_measures_a_track() -> None:
