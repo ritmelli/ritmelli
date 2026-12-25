@@ -56,6 +56,7 @@ from ritmelli.audio.effects import (
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
+    ToneSent,
     TransitionEnded,
     TransitionFailed,
     TransitionMissed,
@@ -568,8 +569,10 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 
 @runs(SendTestTone, rail="sound")
-def send_test_tone(_effect: SendTestTone, _emit: Emit, /) -> None:
-    _sound().sound.send(Tone())
+def send_test_tone(effect: SendTestTone, emit: Emit, /) -> None:
+    attached = _sound()
+    attached.sound.send(Tone())
+    emit(ToneSent(effect, attached.readers))
 
 
 @runs(PlayQuickSound, rail="sound")

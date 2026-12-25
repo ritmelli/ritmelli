@@ -339,6 +339,15 @@ class SendTestTone(Effect):
 
 
 @dataclass(frozen=True)
+class ToneSent(Event):
+    """The beep in `of` is on its way. `readers` counts the filters that read the ring
+    now: with 0, nothing outside the app hears it."""
+
+    of: SendTestTone
+    readers: int
+
+
+@dataclass(frozen=True)
 class SetMonitor(Effect):
     """On, the music plays in the headphones too, at the level it already has."""
 
