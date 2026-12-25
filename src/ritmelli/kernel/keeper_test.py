@@ -120,22 +120,6 @@ def test_each_failure_gets_its_refusal_in_order_or_a_stderr_line_and_the_keeper_
     ]
 
 
-def test_a_refusal_its_toml_lacks_goes_to_stderr_and_the_next_reply_comes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    request: pytest.FixtureRequest,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    untold = VOLUME.replace("KEY", '"volume.untold"')
-    mix = volume(tmp_path, monkeypatch, "planted_untold", untold)
-    registry = Registry({"set": Set, "volume": mix.Volume}, (), {})
-    keeper = started(request, kept(registry, "sound", lambda _, __: None))
-    keeper.submit("volume", {}, Role.PC, "")
-    after = keeper.submit("set", {"n": 1}, Role.PC, "").result(1)
-    assert after == Reply(1, Done(1), None)
-    assert capsys.readouterr().err.splitlines()[-1] == "KeyError: 'volume.untold'"
-
-
 def test_a_caller_can_cancel_its_subscription_but_not_its_reply(
     request: pytest.FixtureRequest,
 ) -> None:

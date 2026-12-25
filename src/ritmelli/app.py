@@ -36,6 +36,7 @@ def describe(args: Sequence[str]) -> int:
     modules are those of the package inside the exe, found by folder as the kernel
     will find its commands. A build that froze only what app.py imports lists fewer,
     and build_info.py refuses it."""
+    from ritmelli.machine.build import build
     from ritmelli.update import keys, manifest
 
     if len(args) != 1:
@@ -52,8 +53,10 @@ def describe(args: Sequence[str]) -> int:
         "apps": [manifest.APP],
         "limits": limits,
     }
+    built = build()
     described = {
         "version": version(),
+        "commit": built.commit if built else None,
         "modes": sorted(MODES),
         "modules": sorted(module.name for module in found),
         "updater": updater,
