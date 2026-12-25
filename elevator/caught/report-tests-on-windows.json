@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/reports/limits_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-25T23:16:50+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/reports/limits_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-25T23:16:50+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "5aa1e8c74b5c11ba11f72a1ac9d5b014fdcf2143232184acfdd78d8bdab8bc09"
+  "fingerprint": "440caa8e828d98c6ab5982ba9a8c439c56288fbd163e31abedc13edfbf1e96ef"
 }
