@@ -20,9 +20,9 @@ RUN_S = 92.0
 POLL_S = 0.5
 STILL_RUNNING = 267009
 STATUS = (
-    "$info = Get-ScheduledTask -TaskPath '{folder}\\' -TaskName '{leaf}'"
-    " -ErrorAction Stop | Get-ScheduledTaskInfo -ErrorAction Stop;"
-    ' "$($info.LastRunTime.Ticks)|$($info.LastTaskResult)"'
+    "$task = Get-ScheduledTask -TaskPath '{folder}\\' -TaskName '{leaf}'"
+    " -ErrorAction Stop; $info = $task | Get-ScheduledTaskInfo -ErrorAction Stop;"
+    ' "$($task.State)|$($info.LastRunTime.Ticks)|$($info.LastTaskResult)"'
 )
 
 UPDATE_XML = """<?xml version="1.0" encoding="UTF-16"?>
@@ -124,16 +124,17 @@ def _status(name: str, timeout: float) -> list[str]:
 def run_to_end(name: str) -> str | None:
     end = time.monotonic() + RUN_S
     try:
-        before, _ = _status(name, TIMEOUT_S)
+        _, before, _ = _status(name, TIMEOUT_S)
         code, out = run([system32("schtasks.exe"), "/run", "/tn", name], TIMEOUT_S)
         if code:
             return f"schtasks /run failed ({code}): {out.strip()}"
         while (left := end - time.monotonic()) > 0:
             try:
-                last, result = _status(name, left)
+                state, last, result = _status(name, left)
             except TimeoutError:
                 break
-            if last != before and (ended := int(result)) != STILL_RUNNING:
+            ended = int(result)
+            if last != before and state != "Running" and ended != STILL_RUNNING:
                 if ended:
                     diagnostics.reason("mic_setup.task_failed", exit=ended)
                 return None
