@@ -9,7 +9,6 @@ from typing import Literal
 
 from ritmelli.kernel.codec import Json, decode
 
-Plain = str | float | bool | None
 Numbers = Mapping[str, float | bool]
 Fields = dict[str, object]
 
@@ -49,7 +48,6 @@ class Raised:
 @dataclass(frozen=True)
 class Fault(Raised):
     causes: tuple[Raised, ...] = ()
-    numbers: Numbers | None = None
 
     def oldest_first(self) -> list[Raised]:
         return [*reversed(self.causes), self]
@@ -73,15 +71,14 @@ class Opened:
     windows: str | None = None
 
     def _told(self, *names: str) -> Fields:
-        numbers = self.fault.numbers if self.fault else self.numbers
-        whole = {**asdict(self), "numbers": numbers}
+        whole = asdict(self)
         return _present({name: whole[name] for name in names})
 
     def facts(self) -> Fields:
         return self._told("kind", "process", "where", "code", "numbers")
 
     def noted(self) -> Fields:
-        """Each frame in one text: Sentry cuts a context at 8 KB and at seven levels."""
+        """Each frame in one text: Sentry cuts a context at 8 KB."""
         chain = self.fault.oldest_first() if self.fault else []
         traces: list[Fields] = [
             {"type": each.type, "frames": [frame.place() for frame in each.frames]}
@@ -143,8 +140,8 @@ class Counted:
 
 @dataclass(frozen=True)
 class Report:
-    """`text` is the version of the question the person answered, and `seen` how many
-    times this happened since its last report."""
+    """`text` is the version of the question the app shows, and `seen` how many times
+    this happened since its last report."""
 
     format: Literal[1]
     id: str
@@ -158,8 +155,8 @@ class Report:
     seen: int
     left_out: int
     steps: tuple[Step, ...]
-    outline: Mapping[str, Plain]
-    sound: Mapping[str, Plain]
+    outline: Mapping[str, str | float | bool]
+    sound: Numbers
     counted: Mapping[str, Counted]
     opened: Opened | None = None
     noted: tuple[Opened, ...] = ()
@@ -167,10 +164,10 @@ class Report:
     installation: str | None = None
 
     @classmethod
-    def read(cls, data: Json, /) -> "Report | None":
+    def read(cls, data: Mapping[str, Json], /) -> "Report | None":
         """None for another format, or for a field that is missing or out of shape: a
         file that another version of the app left never stops this one."""
-        report = decode(cls, data) if isinstance(data, dict) else None
+        report = decode(cls, data)
         if not isinstance(report, Report):
             return None
         try:

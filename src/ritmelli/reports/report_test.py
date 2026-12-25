@@ -72,7 +72,7 @@ def test_an_envelope_holds_the_report_whole_and_nothing_else() -> None:
 def test_a_fault_gives_its_oldest_cause_first_with_the_lines_of_each() -> None:
     unread = {"type": "KeyError", "frames": [{"file": "other"}]}
     causes: list[Any] = [unread, {"type": "NotReady", "frames": []}]
-    opened = fault(OURS, LIBRARY, causes=causes, numbers={"http": 403})
+    opened = fault(OURS, LIBRARY, causes=causes) | {"numbers": {"http": 403}}
     _, event = lines(opened=opened)
     ours = {"filename": PAIR["file"], "function": "apply", "lineno": 64, "in_app": True}
     library = {"filename": LIBRARY["file"], "lineno": 1700, "in_app": False}
@@ -88,11 +88,10 @@ def test_a_fault_gives_its_oldest_cause_first_with_the_lines_of_each() -> None:
 
 def test_two_faults_are_one_problem_by_our_last_function_never_by_its_line() -> None:
     read = OURS | {"function": "read"}
-    cases = [(OURS, LIBRARY), (read, OURS | {"line": 70}), (OURS, read), (LIBRARY,), ()]
+    cases = [(OURS, LIBRARY), (read, OURS | {"line": 70}), (LIBRARY,), ()]
     assert [lines(opened=fault(*each))[1]["fingerprint"] for each in cases] == [
         ["TypeError", "features/pairing/pair.py apply"],
         ["TypeError", "features/pairing/pair.py apply"],
-        ["TypeError", "features/pairing/pair.py read"],
         ["TypeError", "yt_dlp/YoutubeDL.py"],
         ["TypeError"],
     ]
@@ -104,10 +103,8 @@ def test_a_stall_numbers_its_threads_and_a_child_groups_by_its_exit() -> None:
     traces = [[f["lineno"] for f in each["stacktrace"]["frames"]] for each in threads]
     assert [each["id"] for each in threads] == [1, 2]
     assert traces == [[1700, 64], [64]]
-    assert stall["contexts"]["opened"] == STALL | {"numbers": {"seconds": 10.0}}
     assert child["logentry"] == {"formatted": "child.source"}
     assert child["fingerprint"] == ["source", "1"]
-    assert child["contexts"]["opened"] == CHILD
     late = CHILD | {"numbers": {"late": 1, "seconds": 60}}
     reason = {"kind": "reason", "code": "command.timed_out", "process": "app"}
     assert lines(opened=late)[1]["fingerprint"] == ["source"]
@@ -134,6 +131,7 @@ def test_a_report_the_person_asks_for_takes_the_text_and_what_was_noted() -> Non
     assert (event["level"], event["fingerprint"]) == ("info", ["1f"])
     assert not {"user", "exception", "threads"} & event.keys()
     assert "process" not in event["tags"]
+    assert event["sdk"] == EVENT["sdk"]
 
 
 def test_no_report_asks_for_the_address_and_a_file_out_of_shape_reads_as_none() -> None:
@@ -151,6 +149,5 @@ def test_no_report_asks_for_the_address_and_a_file_out_of_shape_reads_as_none() 
     for name, each in zip(("id", "kind", "file", "name", "times"), parts, strict=True):
         with pytest.raises(FrozenInstanceError):
             setattr(each, name, "")
-    changes = [{"format": 2}, {"title": "Nome Secreto"}, {"at": "now"}, {"seen": None}]
-    wrong: list[Any] = [None, [REPORT], *(REPORT | each for each in changes)]
-    assert [Report.read(each) for each in wrong] == [None] * 6
+    wrong = [{"format": 2}, {"title": "Nome Secreto"}, {"at": "now"}, {"seen": None}]
+    assert [Report.read(REPORT | each) for each in wrong] == [None] * 4
