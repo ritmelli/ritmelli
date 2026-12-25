@@ -274,7 +274,13 @@ def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
         return UNKNOWN
+    return opened(None)
+
+
+def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
+        if invite is not None and not single_instance.offer(PORT, invite):
+            return 0
         if not single_instance.bring_forward(PORT):
             webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
         return 0
@@ -289,6 +295,8 @@ def main(args: Sequence[str]) -> int:
     running = served(PORT)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
+        if invite is not None:
+            single_instance.offer(running.port, invite)
         page = f"http://{HOST}:{running.port}{PAGE}"
         window.show(page, "Ritmelli", data_folder, running.post)
     finally:

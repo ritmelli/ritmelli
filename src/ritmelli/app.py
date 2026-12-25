@@ -132,6 +132,12 @@ def _mock(args: Sequence[str]) -> int:
     return mock.main(args)
 
 
+def _link(args: Sequence[str]) -> int:
+    from ritmelli.transports import link
+
+    return link.main(args)
+
+
 def _run(args: Sequence[str]) -> int:
     from ritmelli.transports import run
 
@@ -165,6 +171,7 @@ def _mic_setup(args: Sequence[str]) -> int:
 MODES: dict[str, Callable[[Sequence[str]], int]] = {
     "--describe": describe,
     "--contract": _contract,
+    "--link": _link,
     "--mock": _mock,
     "--run": _run,
     "--source": _source,

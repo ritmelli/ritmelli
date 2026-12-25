@@ -1,11 +1,14 @@
 import contextlib
 import ctypes
 import http.client
+import json
 import time
+from collections.abc import Iterator, Mapping
 
 ERROR_ALREADY_EXISTS = 183
 ASFW_ANY = -1
 WAIT = 4.0
+LINK_WAIT = 20.0
 STEP = 0.5
 
 
@@ -34,17 +37,31 @@ def claim(name: str, /) -> Claim | None:
     return held
 
 
-def bring_forward(port: int, /) -> bool:
-    ctypes.WinDLL("user32").AllowSetForegroundWindow(ASFW_ANY)
-    end = time.monotonic() + WAIT
+def _sent(
+    port: int, command: str, args: Mapping[str, str], wait: float, /
+) -> Iterator[int]:
+    """The status of each answer to the command, sent again every STEP for `wait`
+    seconds. A send with no answer gives none."""
+    end = time.monotonic() + wait
     while left := max(end - time.monotonic(), 0):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=left)
         with (
             contextlib.suppress(OSError, http.client.HTTPException),
             contextlib.closing(connection),
         ):
-            connection.request("POST", "/api/command/focus_window", body=b"{}")
-            if connection.getresponse().status == 200:
-                return True
+            connection.request("POST", f"/api/command/{command}", json.dumps(args))
+            yield connection.getresponse().status
         time.sleep(STEP)
-    return False
+
+
+def bring_forward(port: int, /) -> bool:
+    ctypes.WinDLL("user32").AllowSetForegroundWindow(ASFW_ANY)
+    return 200 in _sent(port, "focus_window", {}, WAIT)
+
+
+def offer(port: int, invite: str, /) -> bool:
+    """Gives the invite of a link to the app on this port. False is a refusal: its first
+    answer, which ends the sending, was not 200. An app that is still opening has
+    LINK_WAIT seconds to answer, and one that never does refused nothing."""
+    statuses = _sent(port, "offer_session", {"invite": invite}, LINK_WAIT)
+    return next(statuses, 200) == 200
