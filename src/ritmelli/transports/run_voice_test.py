@@ -126,7 +126,9 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     ids = [each.id for each in started.effects]
     assert (started.pedal, "voice-changer" in ids) == (None, False)
     assert capsys.readouterr().err == f"voice changer pedal off: {blocker}\n"
-    assert any(reason.items() <= told.items() for told in recorded)
+    pedal_off = "voice.pedal_off_"
+    [told] = [each for each in recorded if each.get("code", "").startswith(pedal_off)]
+    assert told | {"kind": "reason", "opens": False} | reason == told
 
 
 def test_the_exe_looks_for_the_voices_in_the_folder_next_to_it(
