@@ -365,7 +365,8 @@ class Sound:
     def _answer(self, stream: str, kept: bool, done: Done) -> None:
         try:
             found, reason = self._found(stream, kept), ""
-            self._drawn[kept] += 1
+            of_a_stream = kept and not self._waves.whole(stream)
+            self._drawn[of_a_stream] += 1
         except Exception as error:
             found, reason = None, str(error)
             if self._running() and not isinstance(error, NoWaveform):
@@ -392,14 +393,12 @@ class Sound:
         raise NoWaveform("no waveform of the stream was kept")
 
     def _tell_missing(self, key: str) -> None:
-        deck = self._mixer.on_air
-        feed = self._on_deck[deck]
+        feed = self._on_deck[self._mixer.on_air]
         if feed is None or feed.tag != key or feed.generation == self._told_missing:
             return
-        switched = self._decks[deck].generation == feed.generation
-        played = self._mixer.seconds - feed.seconds
-        over = self._mixer.state() == "silent"
-        if not switched or over or played < WAVE_LATE_S:
+        before, over = self._generation_on_air(), self._mixer.state() == "silent"
+        played, after = self._mixer.seconds - feed.seconds, self._generation_on_air()
+        if not before == after == feed.generation or over or played < WAVE_LATE_S:
             return
         self._told_missing = feed.generation
         diagnostics.health(
@@ -412,6 +411,9 @@ class Sound:
             drawn_streams=self._drawn[True],
             drawn_files=self._drawn[False],
         )
+
+    def _generation_on_air(self) -> int:
+        return self._decks[self._mixer.on_air].generation
 
     def _decoded(self, stream: str) -> NDArray[np.uint8]:
         rate = self._waveform_rate
