@@ -22,12 +22,7 @@ def _resolve(request: Mapping[str, Any], _: Progress) -> object:
 def _channel(request: Mapping[str, Any], _: Progress) -> object:
     from ritmelli.sources.youtube import client
 
-    try:
-        song = client.music().get_song(request["target"])
-    except Exception:
-        return None
-    details: dict[str, Any] = song.get("videoDetails") or {}
-    return details.get("author")
+    return client.channel_of(request["target"])
 
 
 def _search(request: Mapping[str, Any], _: Progress) -> object:

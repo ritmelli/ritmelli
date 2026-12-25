@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import address, attested
+from ritmelli.sources.youtube import address, attested, client
 from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
@@ -13,11 +13,11 @@ from ritmelli.sources.youtube.download_test import no_real_priority as no_real_p
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 
-VIDEO = OTHER | {"id": ID}
+VIDEO = OTHER | {"id": ID, "uploader": None}
 AGED = RuntimeError(f"ERROR: [youtube] {ID}: Sign in to confirm your age.")
 
 
-def test_a_refused_download_asks_again_with_the_request_of_the_fast_stream(
+def test_a_refused_download_asks_the_fast_stream_and_takes_the_channel_of_the_song(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def by_request(options: dict[str, Any]) -> object:
@@ -26,9 +26,13 @@ def test_a_refused_download_asks_again_with_the_request_of_the_fast_stream(
         Path(options["outtmpl"] % VIDEO).write_bytes(b"audio")
         return VIDEO
 
-    plant_music(monkeypatch, FakeMusic("visitor-1", {}))
+    song = {"videoDetails": {"author": "Lumen Vale"}}
+    plant_music(monkeypatch, FakeMusic("visitor-1", {"song": {ID: song}}))
     made = plant_youtube_dl(monkeypatch, {WATCH: by_request})
-    assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}.webm"
+    assert download(ID, tmp_path, lambda _: None) == {
+        "file": f"{ID}.webm",
+        "hit": client.hit(ID, "Paper Moons", 186.0, "Lumen Vale"),
+    }
     usual, again = (fake.options for fake in made)
     fast = address.FAST_STREAM | {"visitor_data": ["visitor-1"]}
     assert again == usual | {"extractor_args": {"youtube": fast}}
