@@ -1,0 +1,128 @@
+import sys
+import threading
+from dataclasses import dataclass
+from queue import SimpleQueue
+from typing import Any
+
+import pytest
+
+from ritmelli.diagnostics import box
+from ritmelli.diagnostics.calls import Record
+from ritmelli.kernel import Command, Effect, Emit, Event, Outcome, Role, State, command
+from ritmelli.kernel.command import Registry
+from ritmelli.kernel.command_test import Done
+from ritmelli.kernel.effect import Executor
+from ritmelli.kernel.keeper import Keeper, Reply
+
+
+@dataclass(frozen=True)
+class Ask(Effect):
+    fails: str
+
+
+@dataclass(frozen=True)
+class Asked(Event):
+    of: Ask
+
+
+@command(roles={Role.PC}, example={"fails": "nothing"})
+@dataclass(frozen=True)
+class Try(Command):
+    fails: str
+
+    def apply(self, state: State, /) -> Outcome[Done]:
+        if self.fails == "apply":
+            raise LookupError(self.fails)
+        return Outcome(state, reply_on=Ask(self.fails))
+
+
+@command(roles={Role.PC}, example=None)
+@dataclass(frozen=True)
+class Shell(Command):
+    pass
+
+
+def reacts(state: State, event: Asked, /) -> Outcome[Done]:
+    if event.of.fails == "reaction":
+        raise LookupError(event.of.fails)
+    return Outcome(state, result=Done(1))
+
+
+def runs(effect: Ask, emit: Emit, /) -> None:
+    if effect.fails == "effect":
+        raise LookupError(effect.fails)
+    owner = getattr(emit, "__self__", None)
+    if isinstance(owner, Keeper):
+        owner.post(Asked(effect))
+
+
+REGISTRY = Registry({"try": Try, "shell": Shell}, (), {("box_test", Asked): reacts})
+EXECUTORS: dict[type[Effect], Executor] = {Ask: Executor(Ask, "general", runs)}
+KEYS = {
+    "nothing": None,
+    "apply": "kernel.defect",
+    "reaction": "kernel.defect",
+    "effect": "kernel.effect_failed",
+}
+
+
+def replies(
+    registry: Registry, executors: dict[type[Effect], Executor], /
+) -> list[Reply]:
+    keeper = Keeper(registry, executors, State())
+    keeper.start()
+    asked = [("try", {"fails": each}) for each in KEYS] + [("shell", {})]
+    said = [keeper.submit(*each, Role.PC, "").result(1) for each in asked * 30]
+    keeper.stop()
+    return said
+
+
+def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack_once(
+    recorded: list[Record], capsys: pytest.CaptureFixture[str]
+) -> None:
+    said = replies(box.boxed(REGISTRY), box.railed(EXECUTORS))
+    keys = [each.error and each.error.key for each in said[:5]]
+    assert keys == [*KEYS.values(), "kernel.not_implemented"]
+    stacks = capsys.readouterr().err.count("Traceback (most recent call last)")
+    told = {
+        each["where"]: [frame["function"] for frame in each["fault"]["frames"]]
+        for each in recorded
+    }
+    assert told == {"try": ["apply"], "Asked": ["reacts"], "Ask": ["runs"]}
+    assert (len(recorded), stacks) == (3, 3)
+    assert said == replies(REGISTRY, EXECUTORS)
+
+
+def test_with_stderr_on_a_full_disk_each_failure_still_gets_the_same_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def full(_text: str, /) -> int:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(sys.stderr, "write", full)
+    said = replies(box.boxed(REGISTRY), box.railed(EXECUTORS))
+    assert said == replies(REGISTRY, EXECUTORS)
+
+
+def test_a_job_that_does_not_end_stays_in_running_with_a_number_of_its_own() -> None:
+    began: SimpleQueue[int] = SimpleQueue()
+    leave: SimpleQueue[None] = SimpleQueue()
+
+    def holds(*_given: object) -> Any:
+        began.put(threading.get_ident())
+        leave.get(timeout=1)
+
+    reactions = box.boxed(Registry({}, (), {("box_test", Asked): holds})).reactions
+    run = box.railed({Ask: Executor(Ask, "devices", holds)})[Ask].run
+    seen: list[box.Job] = []
+    for work in (reactions["box_test", Asked], run, run):
+        held = threading.Thread(target=work, args=(None, None))
+        held.start()
+        thread = began.get(timeout=1)
+        seen.append(box.running[thread])
+        leave.put(None)
+        held.join()
+        assert (seen[-1].thread, thread in box.running) == (thread, False)
+    jobs = [("box", "Asked"), ("devices", "Ask"), ("devices", "Ask")]
+    assert [(each.rail, each.name) for each in seen] == jobs
+    assert len({each.number for each in seen}) == 3

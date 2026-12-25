@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/diagnostics/box.py"
+function = "_around.run"
+change = "error.__traceback__ and error.__traceback__.tb_next -> error.__traceback__.tb_next"
+why = "Only the type checker reads the first part: a caught exception always has a traceback, whose first frame is the one that caught it."
