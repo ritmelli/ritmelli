@@ -135,7 +135,7 @@ class Step:
 @dataclass(frozen=True)
 class Counted:
     times: int
-    numbers: Numbers | None = None
+    numbers: Numbers
 
 
 @dataclass(frozen=True)
@@ -177,7 +177,6 @@ class Report:
         return report
 
     def _contexts(self) -> Fields:
-        counted = {code: _present(asdict(each)) for code, each in self.counted.items()}
         noted = {f"noted_{n}": each.noted() for n, each in enumerate(self.noted, 1)}
         contexts = {
             "report": {"seen": self.seen, "left_out": self.left_out},
@@ -185,7 +184,7 @@ class Report:
             "said": None if self.said is None else {"text": self.said},
             "outline": self.outline,
             "sound": self.sound,
-            "counted": counted,
+            "counted": {code: asdict(each) for code, each in self.counted.items()},
         }
         return _present({**contexts, **noted})
 

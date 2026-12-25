@@ -16,10 +16,11 @@ REPORT: dict[str, Any] = json.loads("""{
   "numbers": {"kept": 1, "kept_under_stream": 1}},
 "steps": [
   {"ago": 120, "name": "Resolve", "of": "queue", "fields": {"similar": true}},
-  {"ago": 3.2, "name": "volume", "role": "phone", "result": "ok", "ms": 3.1, "times": 9},
+  {"ago": 3.2, "name": "volume", "role": "phone", "result": "ok", "ms": 3.1, "times": 9,
+   "fields": {"step": "up"}},
   {"ago": 1, "name": "PositionRead", "result": "defect", "counted": 12}],
-"outline": {"playback.status": "loading", "queue.items": 4},
-"sound": {"dry_outs": 2, "lap_max_ms": 71.0},
+"outline": {"playback.status": "loading", "queue.items": 4, "autoplay.on": true},
+"sound": {"dry_outs": 2, "lap_max_ms": 71.0, "ring": true},
 "counted": {"child.ffmpeg": {"times": 3, "numbers": {"http": 403}}}}""")
 EVENT = json.loads("""{
 "event_id": "1f", "timestamp": "2025-06-15T14:00:00+00:00", "platform": "python",
@@ -32,15 +33,16 @@ EVENT = json.loads("""{
   {"category": "step", "message": "Resolve",
    "data": {"ago": 120, "of": "queue", "fields": {"similar": true}}},
   {"category": "step", "message": "volume",
-   "data": {"ago": 3.2, "role": "phone", "result": "ok", "ms": 3.1, "times": 9}},
+   "data": {"ago": 3.2, "role": "phone", "result": "ok", "ms": 3.1, "times": 9,
+            "fields": {"step": "up"}}},
   {"category": "step", "message": "PositionRead",
    "data": {"ago": 1, "result": "defect", "counted": 12}}]},
 "contexts": {
   "report": {"seen": 2, "left_out": 81},
   "opened": {"kind": "health", "code": "playback.no_waveform", "process": "app",
     "numbers": {"kept": 1, "kept_under_stream": 1}},
-  "outline": {"playback.status": "loading", "queue.items": 4},
-  "sound": {"dry_outs": 2, "lap_max_ms": 71.0},
+  "outline": {"playback.status": "loading", "queue.items": 4, "autoplay.on": true},
+  "sound": {"dry_outs": 2, "lap_max_ms": 71.0, "ring": true},
   "counted": {"child.ffmpeg": {"times": 3, "numbers": {"http": 403}}}}}""")
 PAIR = {"file": "features/pairing/pair.py", "function": "apply", "line": 64}
 OURS = PAIR | {"ours": True}
@@ -149,5 +151,6 @@ def test_no_report_asks_for_the_address_and_a_file_out_of_shape_reads_as_none() 
     for name, each in zip(("id", "kind", "file", "name", "times"), parts, strict=True):
         with pytest.raises(FrozenInstanceError):
             setattr(each, name, "")
+    crash: dict[str, Any] = {"opened": CHILD | {"kind": "crash"}}
     wrong = [{"format": 2}, {"title": "Nome Secreto"}, {"at": "now"}, {"seen": None}]
-    assert [Report.read(REPORT | each) for each in wrong] == [None] * 4
+    assert [Report.read(REPORT | each) for each in (crash, *wrong)] == [None] * 5
