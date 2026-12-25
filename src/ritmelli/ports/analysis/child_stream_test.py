@@ -17,6 +17,7 @@ from ritmelli.audio.transition.fade_plan_test import (
     STRIDE,
     fewer_samples,
 )
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.analysis import child
 from ritmelli.ports.analysis.child_test import music, stereo
 from ritmelli.ports.analysis.tuning import ANALYZE_S
@@ -119,13 +120,16 @@ def test_a_stream_of_240_s_is_read_25_s_from_its_start_and_47_s_from_195_s(
 def test_a_stream_with_no_duration_in_it_fails_and_opens_no_decoder(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    recorded: Told,
     said: float | None,
 ) -> None:
     request = {"stream": STREAM, "ffmpeg": "ffmpeg.exe"}
     opened, _ = asked(monkeypatch, request, said, stereo(np.zeros(0)))
     assert child.main([]) == 0
-    error = "ValueError: ffmpeg did not open the stream or found no duration in it"
-    assert (capsys.readouterr().out, opened) == (f'{{"error": "{error}"}}\n', [])
+    text = "ffmpeg did not open the stream or found no duration in it"
+    answer = f'{{"error": "NoStreamDuration: {text}"}}\n'
+    assert (capsys.readouterr().out, opened) == (answer, [])
+    assert [told["opens"] for told in recorded] == [False]
 
 
 @pytest.mark.timeout(5)

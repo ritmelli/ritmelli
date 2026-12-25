@@ -31,6 +31,10 @@ from ritmelli.ports.onnx.downbeat import open_downbeat
 OpenModel = Callable[[], Downbeat | None]
 
 
+class NoStreamDuration(ValueError):
+    expected = True
+
+
 def decoded(source: Decoder) -> Iterator[NDArray[np.float32]]:
     while (block := source.read(BLOCK)) is not None:
         yield block
@@ -115,7 +119,9 @@ def analyzed_ends(
 
 def stream_duration(ffmpeg: Path, stream: str) -> float:
     if not (found := duration_of(ffmpeg, stream, ANALYZE_S)):
-        raise ValueError("ffmpeg did not open the stream or found no duration in it")
+        raise NoStreamDuration(
+            "ffmpeg did not open the stream or found no duration in it"
+        )
     return found
 
 
