@@ -1,0 +1,84 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof
+    if: github.head_ref == 'dated-run-logs-proof'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      HEAD_OF_THE_PR: 78a37e5448b52646df0622c197c75fb248c3ef8b
+      CODE: src/ritmelli/transports/run_log.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The code is that of the head, and the clock has an offset
+        shell: bash
+        run: |
+          git diff --exit-code "$HEAD_OF_THE_PR" HEAD -- . ':!proof' ':!.github/workflows/proof.yml'
+          echo "nothing but the proof files differs from $HEAD_OF_THE_PR"
+          tzutil //s "E. South America Standard Time"
+          tzutil //g
+          mkdir -p "$RUNNER_TEMP/logs"
+      - name: Item 1, the tests on Windows
+        if: ${{ !cancelled() }}
+        run: uv run pytest src/ritmelli/transports/run_log_test.py src/ritmelli/transports/run_test.py
+      - name: Item 2, 1.5 MB, one swap
+        if: ${{ !cancelled() }}
+        run: uv run python proof/lines.py "$env:RUNNER_TEMP/logs/one" 7500 1
+      - name: Item 2, 2.5 MB, two swaps
+        if: ${{ !cancelled() }}
+        run: uv run python proof/lines.py "$env:RUNNER_TEMP/logs/two" 12500 2
+      - name: Item 3, the held file
+        if: ${{ !cancelled() }}
+        run: uv run python proof/held.py "$env:RUNNER_TEMP/logs/held"
+      - name: Item 6, PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./proof/run_mode_line.ps1
+      - name: Item 6, Windows PowerShell
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./proof/run_mode_line.ps1
+      - name: Plant no-close, item 2 must fail
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          uv run python proof/plant.py no-close
+          git diff -U0 -- "$CODE" | tail -2
+          code=0; uv run python proof/lines.py "$RUNNER_TEMP/logs/no-close" 7500 1 || code=$?
+          git checkout -q -- "$CODE" && git diff --exit-code
+          [ "$code" = 1 ] && echo "PLANT CAUGHT"
+      - name: Plant refusal-through, item 3 must fail
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          uv run python proof/plant.py refusal-through
+          git diff -U0 -- "$CODE" | tail -4
+          code=0; uv run python proof/held.py "$RUNNER_TEMP/logs/through" || code=$?
+          git checkout -q -- "$CODE" && git diff --exit-code
+          [ "$code" = 1 ] && echo "PLANT CAUGHT"
+      - name: Plant refusal-to-the-thread, item 3 must fail
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          uv run python proof/plant.py refusal-to-the-thread
+          git diff -U0 -- "$CODE" | tail -8
+          code=0; uv run python proof/held.py "$RUNNER_TEMP/logs/thread" || code=$?
+          git checkout -q -- "$CODE" && git diff --exit-code
+          [ "$code" = 1 ] && echo "PLANT CAUGHT"
+      - name: Item 2 once more, with every plant undone
+        if: ${{ !cancelled() }}
+        run: uv run python proof/lines.py "$env:RUNNER_TEMP/logs/again" 7500 1
