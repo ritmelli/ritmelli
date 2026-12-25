@@ -10,13 +10,14 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock, Thread
-from typing import Any
+from typing import Any, LiteralString
 
 from ritmelli.kernel import Constant
 from ritmelli.kernel.effect import THREADS
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources.child import argv
 from ritmelli.sources.effects import Hit
+from ritmelli.sources.offline import offline
 
 REQUESTS = Constant(40, "requests", why="YouTube can refuse a child's old state.")
 LIFE = Constant(3600, "s", why="YouTube can refuse a child's old state.")
@@ -35,7 +36,23 @@ class SourceFailed(Exception): ...
 class SourceLate(SourceFailed): ...
 
 
+class SourceGone(SourceFailed): ...
+
+
+class NotRequested(SourceFailed): ...
+
+
 class SourceQuit(ChildProcessError): ...
+
+
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
+    match error:
+        case SourceLate():
+            return "late"
+        case SourceGone() | SourceQuit():
+            return "quit"
+        case _:
+            return "offline" if offline(str(error)) else "refused"
 
 
 @dataclass
@@ -180,14 +197,18 @@ def once(
     done: Callable[[Any], None],
 ) -> None:
     answering = Lock()
+    end = math.inf if timeout is None else clock() + timeout
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
             done(outcome)
 
     def heard(line: str | None) -> None:
-        gone = {"error": f"the {name} source quit without an answer"}
-        answer: dict[str, Any] = gone if line is None else json.loads(line)
+        if line is None:
+            gone = SourceLate if clock() >= end else SourceGone
+            finish(gone(f"the {name} source quit without an answer"))
+            return
+        answer: dict[str, Any] = json.loads(line)
         if "progress" in answer:
             progress(answer["progress"])
         else:
@@ -198,7 +219,7 @@ def once(
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:
-        finish(SourceFailed(str(error)))
+        finish(SourceGone(str(error)))
     finally:
         child.close()
 

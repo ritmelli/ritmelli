@@ -8,8 +8,9 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from threading import Timer
-from typing import Any
+from typing import Any, LiteralString
 
+from ritmelli import diagnostics
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
@@ -67,6 +68,27 @@ FIND_TIMEOUT = Constant(
 CHANNEL_TIMEOUT = Constant(
     10, "s", why="The channel only shows on the screen: nobody waits on it."
 )
+OPS = {"stream": "resolve", "next": "resolve", "album": "album_track"}
+
+
+class NoStandby(SourceFailed): ...
+
+
+def _tell(request: LiteralString, *errors: Exception, **numbers: float) -> None:
+    for error in dict.fromkeys(errors):
+        match error:
+            case children.NotRequested():
+                continue
+            case NoStandby():
+                how = "no_standby"
+            case SourceFailed() | SourceQuit():
+                how = children.how(error)
+            case OSError():
+                how = "not_started"
+            case _:
+                diagnostics.fault(error, OPS.get(request, request))
+                continue
+        diagnostics.reason(f"source.{request}_{how}", **numbers)
 
 
 @runs(PrepareAudio, rail="sources")
@@ -76,7 +98,7 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _wanted(effect: Resolve, emit: Emit) -> None:
+def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
     owner = getattr(emit, "__self__", None)
     if not effect.similar or not isinstance(owner, Keeper):
         return
@@ -90,7 +112,7 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
         track = state[PlaybackState].track
         if track is not None and track.ref == effect.ref:
             return
-    raise SourceFailed("no longer requested")
+    raise children.NotRequested(why)
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
@@ -102,10 +124,16 @@ def _retrying(effect: Resolve, emit: Emit) -> bool:
     )
 
 
-def _stream(effect: Resolve, name: str, target: str, end: float) -> Resolved:
+def _stream(
+    effect: Resolve, name: str, target: str, refused: list[Exception], end: float
+) -> Resolved:
     request = {"op": "resolve", "target": target}
     left = max(1, math.ceil(end - children.clock()))
-    return Resolved(effect, **children.ask(name, request, left))
+    try:
+        return Resolved(effect, **children.ask(name, request, left))
+    except Exception as error:
+        refused.append(error)
+        raise
 
 
 @runs(Resolve, rail="sources")
@@ -113,26 +141,32 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
     if end is None:
         end = children.clock() + RESOLVE_TIMEOUT
+    request = "next" if effect.lane == "transition.next" else "stream"
+    numbers = {"attempt": effect.attempt, "recommended": effect.similar}
+    refused: list[Exception] = []
     try:
         name, target = children.split(effect.ref)
+        ask = partial(_stream, effect, name, target, refused)
         prepared = None
         if effect.similar and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             stream = None
             if effect.lane == "deck.load":
-                stream = partial(_stream, effect, name, target, end - standby.WAIT)
+                stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
                 effect, target, wanted, stream, retrying=_retrying(effect, emit)
             )
             if prepared is None and effect.stream_error is not None:
-                raise SourceFailed(effect.stream_error)
+                wanted(effect.stream_error)
+                raise NoStandby(effect.stream_error)
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT
         if prepared is None:
             _wanted(effect, emit)
-            prepared = _stream(effect, name, target, end)
+            prepared = ask(end)
     except Exception as error:
+        _tell(request, *refused, error, **numbers)
         tried = f"attempt {effect.attempt} of {int(RESOLVE_TRIES)}"
         print(f"stream: {tried} failed for {effect.ref}: {error}", file=sys.stderr)
         late = end - children.clock() <= RESOLVE_PAUSE
@@ -142,6 +176,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         again = replace(effect, attempt=effect.attempt + 1, until=end)
         Timer(RESOLVE_PAUSE, emit, (ResolveFailed(effect, str(error), again),)).start()
     else:
+        _tell(request, *refused, **numbers, recovered=True)
         emit(prepared)
 
 
@@ -156,6 +191,7 @@ def _ask_channel(effect: FindChannel, emit: Emit) -> None:
         request = {"op": "channel", "target": target}
         found = children.ask_reserve(name, request, CHANNEL_TIMEOUT)
     except Exception as error:
+        _tell("channel", error)
         print(f"channel: couldn't look up {effect.ref}: {error}", file=sys.stderr)
     else:
         emit(ChannelFound(effect, found))
@@ -172,6 +208,7 @@ def search_tracks(effect: SearchTracks, emit: Emit, /) -> None:
     try:
         found = children.ask("youtube", asked, SEARCH_TIMEOUT)
     except Exception as error:
+        _tell("search", error)
         cases: dict[type[Exception], str] = {SourceLate: "late", SourceQuit: "quit"}
         emit(SearchFailed(effect, str(error), case=cases.get(type(error), "")))
     else:
@@ -197,12 +234,14 @@ def find_songs(effect: FindSongs, emit: Emit, /) -> None:
     try:
         found = children.ask("youtube", request, SONGS_TIMEOUT)
     except Exception as error:
+        _tell("songs", error)
         emit(SongsFailed(effect, str(error)))
     else:
         emit(SongsFound(effect, tuple(map(children.hit, found))))
 
 
 def _once(
+    asked: LiteralString,
     ref: str,
     request: Callable[[str], Mapping[str, Any]],
     timeout: float | None,
@@ -212,16 +251,19 @@ def _once(
     found: Callable[[Any], Event],
     gate: Callable[[Callable[[], None]], None] | None = None,
 ) -> None:
+    def missed(error: Exception) -> None:
+        _tell(asked, error)
+        emit(failed(str(error)))
+
     def ended(outcome: Any) -> None:
-        missed = isinstance(outcome, SourceFailed)
-        emit(failed(str(outcome)) if missed else found(outcome))
+        missed(outcome) if isinstance(outcome, SourceFailed) else emit(found(outcome))
 
     try:
         name, target = children.split(ref)
         launch = partial(children.once, name, request(target), timeout, progress, ended)
         launch() if gate is None else gate(launch)
     except Exception as error:
-        emit(failed(str(error)))
+        missed(error)
 
 
 @runs(FindSimilar, rail="sources")
@@ -246,7 +288,8 @@ def find_similar(effect: FindSimilar, emit: Emit, /) -> None:
         )
         return SimilarFailed(effect, reason)
 
-    _once(effect.ref, request, FIND_TIMEOUT, lambda _: None, emit, failed, found)
+    ref = effect.ref
+    _once("similar", ref, request, FIND_TIMEOUT, lambda _: None, emit, failed, found)
 
 
 def _answered(cover: bool, track: AlbumTrack | None) -> str:
@@ -297,7 +340,9 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
                 return
         emit(AlbumTrackSkipped(effect))
 
-    _once(ref, request, FIND_TIMEOUT, lambda _: None, emit, failed, found, gate)
+    _once(
+        "album", ref, request, FIND_TIMEOUT, lambda _: None, emit, failed, found, gate
+    )
 
 
 @runs(DownloadAudio, rail="sources")
@@ -319,4 +364,4 @@ def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
         emit(DownloadProgressed(effect.job, part))
 
     failed = partial(DownloadFailed, effect)
-    _once(effect.ref, request, None, progress, emit, failed, found)
+    _once("download", effect.ref, request, None, progress, emit, failed, found)
