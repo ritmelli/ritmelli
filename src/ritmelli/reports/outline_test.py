@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import is_dataclass, replace
 from types import UnionType
-from typing import Any, Literal, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 import ritmelli.features
 from ritmelli.audio.mock import meter
@@ -39,7 +39,7 @@ def planted(kind: Any, text: str, number: int) -> Any:
         made: Any = kind
         hints = get_type_hints(kind).items()
         return made(**{name: planted(each, text, number) for name, each in hints})
-    if origin is UnionType:
+    if origin in (Union, UnionType):
         return planted(args[0], text, number)
     if origin is Literal:
         return args[0]
@@ -67,7 +67,8 @@ def test_no_text_and_no_measure_of_any_field_changes_the_outline() -> None:
         {k: v for k, v in outline.fields.items() if k not in NUMBERS_THAT_LEAVE}
         for outline in outlines
     ]
-    assert first["library.shelf"] == 2
+    assert [*first.values()].count(2) == 12
+    assert False not in first.values()
     assert others == [first] * len(others)
 
 
@@ -90,6 +91,7 @@ def test_the_state_leaves_as_counts_yes_or_no_and_closed_words() -> None:
             status="loading",
             error=Message("queue.empty", {}, "Nome Secreto"),
         ),
+        VoiceState(rate=16000),
     )
     at_rest = {kind: kind() for kind in SLICES}
     outline = Outline.of(State(at_rest | {type(part): part for part in parts}), None)
@@ -135,7 +137,7 @@ def test_the_state_leaves_as_counts_yes_or_no_and_closed_words() -> None:
         "voice.monitor": False,
         "voice.effect": "none",
         "voice.pedal": False,
-        "voice.rate": 48000,
+        "voice.rate": 16000,
         "voice.asked": False,
         "window.closing": False,
         "window.chromeless": False,
@@ -162,7 +164,7 @@ def test_the_track_leaves_as_its_source_and_the_error_as_a_key_of_the_app() -> N
         "link chosen",
         None,
     ]
-    keys = ("kernel.timeout", "Nome Secreto")
+    keys = ("kernel.timeout", "queue.nome_secreto")
     failed = [playing(None, Message(key, {}, key)).fields for key in keys]
     assert [each.get("playback.error") for each in failed] == ["kernel.timeout", None]
     idle = playing(None).fields
