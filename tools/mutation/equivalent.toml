@@ -65,24 +65,6 @@ change = "'utf-8' -> *()"
 why = "voices.json holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
 
 [[mutant]]
-file = "src/ritmelli/machine/build.py"
-function = "<module>"
-change = "('test', 'production') -> ('production',)"
-why = "Only the type checker reads the words of the alias: at run time channel_of returns its own."
-
-[[mutant]]
-file = "src/ritmelli/machine/build.py"
-function = "<module>"
-change = "('test', 'production') -> ('test',)"
-why = "Only the type checker reads the words of the alias: at run time channel_of returns its own."
-
-[[mutant]]
-file = "src/ritmelli/machine/build.py"
-function = "build"
-change = "'ascii' -> *()"
-why = "installer/ritmelli.spec writes version.txt and commit.txt in ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
-
-[[mutant]]
 file = "tools/lint/css_literal_repeats_a_token.py"
 function = "<module>"
 change = "'utf-8' -> *()"
