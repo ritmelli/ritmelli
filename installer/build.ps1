@@ -44,12 +44,7 @@ $env:RITMELLI_VERSION = $Version
 Push-Location (Split-Path $PSScriptRoot)
 try {
   Run 'uv sync' { uv sync --locked --group build }
-  # the .pdb come by the environment: a change in compila.bat would change micfx.sources, and the next setup would stop
-  # the sound of each PC to replace the DLL. link reads _LINK_ after its command line, so /OPT turns back on what /DEBUG
-  # turns off. /Zi would leave a vc140.pdb in filter\apo, and /PDBALTPATH keeps the folder of the build out of the DLLs
-  $env:CL = '/Z7'
-  $env:_LINK_ = '/DEBUG /INCREMENTAL:NO /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%'
-  try { Run 'compila.bat' { cmd /c filter\apo\compila.bat $Version } } finally { Remove-Item Env:CL, Env:_LINK_ }
+  Run 'compila.bat' { cmd /c filter\apo\compila.bat $Version }
   Run 'sources digest' { uv run --no-sync python installer\build_info.py sources filter\apo\saida\micfx.sources }
   $ours = Join-Path $PSScriptRoot 'bootloader\bin'
   $venv = Join-Path $env:UV_PROJECT_ENVIRONMENT 'Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel'

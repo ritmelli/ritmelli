@@ -1,0 +1,147 @@
+name: Filter identity proof
+
+on:
+  pull_request:
+    branches: [filter-dll-identity]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tests:
+    name: The tests on Linux
+    if: github.head_ref == 'filter-dll-identity-proof'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f3da4f45a9026b22dbbe6a9e68a3f544bc3668f9
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked --group build
+      - name: Item 1, the tests by name
+        run: |
+          git rev-parse HEAD
+          uv run pytest -v -rs src/ritmelli/machine/dll_identity_test.py installer/build_info_binaries_test.py installer/build_info_test.py
+      - name: Item 1, a DLL cut at every length
+        run: |
+          cat > "$RUNNER_TEMP/cuts.py" <<'PY'
+          import sys
+          from pathlib import Path
+
+          from ritmelli.machine.dll_identity import identity
+          from ritmelli.machine.dll_identity_test import PDB, POGO, dll
+
+          file = Path(sys.argv[1])
+          end = 0x704 + 20
+          failed = False
+          for name, whole in (("PDB", dll(PDB)), ("POGO, PDB", dll(POGO, PDB)), ("PDB in section 4", dll(PDB, section=4, at=0))):
+              file.write_bytes(whole)
+              full = identity(file)
+              given = []
+              for length in range(len(whole)):
+                  file.write_bytes(whole[:length])
+                  given.append(identity(file))
+              needed = max(i for i, one in enumerate(given) if one is None) + 1
+              kept = all(one == full for one in given[needed:])
+              none = all(one is None for one in given[:needed])
+              print(f"{name}: {full}; nothing for each cut under {needed} bytes: {none}; the same identity from there on: {kept}; the debug id ends at {end}")
+              failed |= not (none and kept and needed >= end)
+          sys.exit(failed)
+          PY
+          uv run python "$RUNNER_TEMP/cuts.py" "$RUNNER_TEMP/cut.dll"
+
+  extra:
+    name: One more DLL after the freeze
+    if: github.head_ref == 'filter-dll-identity-proof'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f3da4f45a9026b22dbbe6a9e68a3f544bc3668f9
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - uses: ./.github/actions/inno-setup
+      - name: Freeze, as the Build does
+        run: |
+          git rev-parse HEAD
+          $null = New-Item -ItemType File ui\src\contract.d.ts
+          installer\build.ps1 -Version 0.900.0 -Channel test
+      - name: Item 4, build_info.py with the dist as built, with one more DLL, with one less, and with a voz.dll without a .pdb
+        run: |
+          $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\ritmelli-next-build"
+          $describe = "$env:RUNNER_TEMP\describe.json"
+          $exe = [Diagnostics.Process]::Start((Resolve-Path dist\ritmelli\ritmelli.exe).Path, "--describe $describe")
+          if (-not $exe.WaitForExit(30000) -or $exe.ExitCode -ne 0) { throw '--describe failed' }
+          $script:wrong = 0
+          function BuildInfo($case, $code, $says) {
+            $out = "$env:RUNNER_TEMP\info-$([guid]::NewGuid()).json"
+            $said = (cmd /c "uv run --no-sync python installer\build_info.py $describe $out dist\ritmelli\ritmelli.exe dist\Ritmelli-0.900.0-setup.exe 2>&1") -join ' '
+            $exit = $LASTEXITCODE
+            "${case}: exit $exit, build-info.json written: $(Test-Path $out), said: $said"
+            if ($exit -ne $code -or -not $said.Contains($says) -or (Test-Path $out) -ne ($code -eq 0)) { "WRONG: expected exit $code and '$says'"; $script:wrong++ }
+          }
+          $internal = 'dist\ritmelli\_internal'
+          BuildInfo 'as built' 0 ''
+          Copy-Item "$internal\microfone\voz.dll" "$internal\proof_extra.dll"
+          BuildInfo 'one more DLL' 1 'proof_extra.dll'
+          Remove-Item "$internal\proof_extra.dll"
+          BuildInfo 'without it again' 0 ''
+          Move-Item "$internal\_queue.pyd" "$env:RUNNER_TEMP\_queue.pyd"
+          BuildInfo 'one listed file missing' 1 '_queue.pyd'
+          Move-Item "$env:RUNNER_TEMP\_queue.pyd" "$internal\_queue.pyd"
+          if ($env:CL -or $env:_LINK_) { throw 'a variable is set' }
+          cmd /c filter\apo\compila.bat 0.900.0
+          if ($LASTEXITCODE -ne 0) { throw "compila.bat exited with $LASTEXITCODE" }
+          Copy-Item filter\apo\saida\voz.dll "$internal\microfone\voz.dll" -Force
+          BuildInfo 'voz.dll built without the variables' 1 'voz.dll'
+          if ($script:wrong) { throw "$script:wrong wrong" }
+          $global:LASTEXITCODE = 0
+
+  headers:
+    name: The headers of the two DLLs
+    if: github.head_ref == 'filter-dll-identity-proof'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: symbols-0.900.0
+          run-id: 51847959228
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/symbols
+      - name: Item 2, dumpbin /headers against the filter of build-info.json
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { throw 'no dumpbin' }
+          $filter = (Get-Content "$env:RUNNER_TEMP\symbols\build-info.json" -Raw | ConvertFrom-Json).filter
+          $wrong = 0
+          foreach ($name in 'micfx.dll', 'voz.dll') {
+            $headers = & $dumpbin /nologo /headers "$env:RUNNER_TEMP\symbols\$name"
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin exited with $LASTEXITCODE" }
+            $lines = ($headers | Select-String 'time date stamp', 'size of image', 'Format: RSDS').Line
+            $name; $lines
+            $stamp = [Convert]::ToInt64([regex]::Match($lines[0], '([0-9A-F]+) time date stamp').Groups[1].Value, 16)
+            $size = [Convert]::ToInt64([regex]::Match($lines[1], '([0-9A-F]+) size of image').Groups[1].Value, 16)
+            $pdb = [regex]::Match($lines[2], '\{([0-9A-F-]+)\}, ([0-9a-fA-F]+),')
+            $id = "$($pdb.Groups[1].Value)-$($pdb.Groups[2].Value)".ToLower()
+            $said = $filter.$name
+            "dumpbin:         $stamp $size $id"
+            "build-info.json: $($said.stamp) $($said.size) $($said.debug_id)"
+            if ($stamp -ne $said.stamp -or $size -ne $said.size -or $id -ne $said.debug_id) { 'WRONG'; $wrong++ }
+          }
+          if ($wrong) { throw "$wrong wrong" }
