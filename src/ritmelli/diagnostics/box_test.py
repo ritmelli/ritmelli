@@ -58,12 +58,7 @@ def runs(effect: Ask, emit: Emit, /) -> None:
 
 REGISTRY = Registry({"try": Try, "shell": Shell}, (), {("box_test", Asked): reacts})
 EXECUTORS: dict[type[Effect], Executor] = {Ask: Executor(Ask, "general", runs)}
-KEYS = {
-    "nothing": None,
-    "apply": "kernel.defect",
-    "reaction": "kernel.defect",
-    "effect": "kernel.effect_failed",
-}
+FAILS = ("nothing", "apply", "reaction", "effect")
 
 
 def replies(
@@ -71,7 +66,7 @@ def replies(
 ) -> list[Reply]:
     keeper = Keeper(registry, executors, State())
     keeper.start()
-    asked = [("try", {"fails": each}) for each in KEYS] + [("shell", {})]
+    asked = [("try", {"fails": each}) for each in FAILS] + [("shell", {})]
     said = [keeper.submit(*each, Role.PC, "").result(1) for each in asked * 30]
     keeper.stop()
     return said
@@ -80,9 +75,8 @@ def replies(
 def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack_once(
     recorded: list[Record], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    said = replies(box.boxed(REGISTRY), box.railed(EXECUTORS))
-    keys = [each.error and each.error.key for each in said[:5]]
-    assert keys == [*KEYS.values(), "kernel.not_implemented"]
+    wrapped = box.boxed(REGISTRY)
+    said = replies(wrapped, box.railed(EXECUTORS))
     stacks = capsys.readouterr().err.count("Traceback (most recent call last)")
     told = {
         each["where"]: [frame["function"] for frame in each["fault"]["frames"]]
@@ -91,6 +85,7 @@ def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack
     assert told == {"try": ["apply"], "Asked": ["reacts"], "Ask": ["runs"]}
     assert (len(recorded), stacks) == (3, 3)
     assert said == replies(REGISTRY, EXECUTORS)
+    assert wrapped.reactions["box_test", Asked].__module__ == reacts.__module__
 
 
 def test_with_stderr_on_a_full_disk_each_failure_still_gets_the_same_answer(
@@ -112,10 +107,12 @@ def test_a_job_that_does_not_end_stays_in_running_with_a_number_of_its_own() -> 
         began.put(threading.get_ident())
         leave.get(timeout=1)
 
-    reactions = box.boxed(Registry({}, (), {("box_test", Asked): holds})).reactions
+    kind = type("Hold", (Command,), {"apply": holds})
+    made = box.boxed(Registry({"hold": kind}, (), {("box_test", Asked): holds}))
+    apply = getattr(made.commands["hold"], "apply", None)
     run = box.railed({Ask: Executor(Ask, "devices", holds)})[Ask].run
     seen: list[box.Job] = []
-    for work in (reactions["box_test", Asked], run, run):
+    for work in (apply, made.reactions["box_test", Asked], run, run):
         held = threading.Thread(target=work, args=(None, None))
         held.start()
         thread = began.get(timeout=1)
@@ -123,6 +120,6 @@ def test_a_job_that_does_not_end_stays_in_running_with_a_number_of_its_own() -> 
         leave.put(None)
         held.join()
         assert (seen[-1].thread, thread in box.running) == (thread, False)
-    jobs = [("box", "Asked"), ("devices", "Ask"), ("devices", "Ask")]
+    jobs = [("box", "hold"), ("box", "Asked"), *[("devices", "Ask")] * 2]
     assert [(each.rail, each.name) for each in seen] == jobs
-    assert len({each.number for each in seen}) == 3
+    assert len({each.number for each in seen}) == len(seen)

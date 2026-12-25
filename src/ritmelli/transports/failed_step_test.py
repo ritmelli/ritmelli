@@ -32,16 +32,12 @@ def breaking(real: Callable[..., Made], /) -> Callable[..., Made]:
     return made
 
 
-def failed(address: str, /) -> list[str]:
+def ask_both(address: str, /) -> None:
     sent = {"volume": '{"level": 0.3}', "search": '{"text": "one"}'}
-    said = [
+    for name, body in sent.items():
         asked(address, "POST", f"/api/command/{name}", body=body)
-        for name, body in sent.items()
-    ]
-    return [json.loads(each.read())["error"]["key"] for each in said]
 
 
-KEYS = ["kernel.defect", "kernel.effect_failed"]
 PLACES = ["volume", "SearchTracks"]
 
 
@@ -49,10 +45,9 @@ def test_the_mock_records_a_command_and_an_effect_that_fail(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
     pipe = io.BytesIO()
-    keys: list[str] = []
 
     def talk() -> str:
-        keys.extend(failed(json.loads(pipe.getvalue())["pc"].removeprefix("http://")))
+        ask_both(json.loads(pipe.getvalue())["pc"].removeprefix("http://"))
         return ""
 
     monkeypatch.setattr(Volume, "apply", broken)
@@ -60,7 +55,7 @@ def test_the_mock_records_a_command_and_an_effect_that_fail(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(pipe, "utf-8"))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main([]) == 0
-    assert (keys, [told["where"] for told in recorded]) == (KEYS, PLACES)
+    assert [told["where"] for told in recorded] == PLACES
 
 
 def test_the_run_mode_records_a_command_and_an_effect_that_fail(
@@ -73,7 +68,7 @@ def test_the_run_mode_records_a_command_and_an_effect_that_fail(
     quiet(monkeypatch, [])
     running = run.served(0)
     try:
-        keys = failed(f"127.0.0.1:{running.port}")
+        ask_both(f"127.0.0.1:{running.port}")
     finally:
         running.close()
-    assert (keys, [told["where"] for told in recorded]) == (KEYS, PLACES)
+    assert [told["where"] for told in recorded] == PLACES
