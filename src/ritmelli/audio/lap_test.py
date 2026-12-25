@@ -121,7 +121,9 @@ class Render(Mixer):
 
 class Bench:
     def __init__(
-        self, opener: Opener, chain_of: Callable[[bytes], Chain | str] = no_dll
+        self,
+        opener: Callable[[], tuple[Ring, Callable[[], None]] | None],
+        chain_of: Callable[[bytes], Chain | str] = no_dll,
     ) -> None:
         render, levels, laps = Render(), Levels(0.85), Laps(200)
         headroom, events = Headroom(48000), deque[AudioEvent]()

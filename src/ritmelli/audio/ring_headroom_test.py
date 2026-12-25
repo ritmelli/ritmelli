@@ -1,19 +1,12 @@
 import re
-from collections import deque
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ritmelli.audio.core.meters import Headroom, Laps, Levels
-from ritmelli.audio.lap_test import Render, no_dll
+from ritmelli.audio.lap_test import Bench
 from ritmelli.audio.messages import BLOCK, RATE
-from ritmelli.audio.ring import (
-    RESAMPLER_PHASES,
-    RESAMPLER_TAPS,
-    Lap,
-    held_by_the_filter,
-)
+from ritmelli.audio.ring import RESAMPLER_PHASES, RESAMPLER_TAPS, held_by_the_filter
 from ritmelli.audio.ring_test import NOW, opened
 from ritmelli.audio.ring_test import text as text
 
@@ -51,25 +44,16 @@ def test_a_filter_that_reads_30_ms_at_once_finds_it_whole_and_counts_as_dry(
     text: str, rate: int
 ) -> None:
     ring, record = opened(text)
-    mic, headroom, frames = Filter(record, rate), Headroom(RATE), rate * 3 // 100
-    lap = Lap(
-        lambda: (ring, lambda: None),
-        Render(),
-        Levels(0.85),
-        Laps(200),
-        headroom,
-        deque(),
-        lambda: "playing",
-        no_dll,
-    )
-    lap.run(0.0)
+    mic, frames = Filter(record, rate), rate * 3 // 100
+    bench = Bench(lambda: (ring, lambda: None))
+    bench.lap.run(0.0)
     mic.read(frames)
     reads: list[int] = []
     for turn in range(1, 5):
-        lap.run(turn * 0.03)
+        bench.lap.run(turn * 0.03)
         reads.append(mic.read(frames))
     assert reads == [frames] * 4
-    assert headroom.dry_outs == 4
+    assert bench.headroom.dry_outs == 4
 
 
 def test_what_the_filter_holds_unplayed_follows_the_numbers_of_its_resampler(
