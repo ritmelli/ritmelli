@@ -14,21 +14,21 @@ PDB = 2
 POGO = 13
 
 
-def dll(*kinds: int, stamp: int = STAMP, at: int = 0x10) -> bytes:
+def dll(*kinds: int, stamp: int = STAMP, section: int = 2, at: int = 0x10) -> bytes:
     """A 64-bit DLL of three sections, with a debug entry of each kind from the byte at
-    of the second one on."""
+    of the numbered section on."""
     data = bytearray(0xA00)
     pack_into("<I", data, 0x3C, 0x80)
-    pack_into("<4s2H3I2H", data, 0x80, b"PE", 0x8664, 3, stamp, 0, 0, 0xF0, 0x2022)
+    pack_into("<4s2xHI8xH", data, 0x80, b"PE", 3, stamp, 0xF0)
     pack_into("<I", data, 0x98 + 56, SIZE)
-    for i in range(3):
-        section = 0x188 + 40 * i
-        pack_into("<I4xI", data, section + 12, 0x1000 * (i + 1), 0x400 + 0x200 * i)
+    for i in range(1, 4):
+        pack_into("<I4xI", data, 0x16C + 40 * i, 0x1000 * i, 0x200 + 0x200 * i)
     if kinds:
-        pack_into("<2I", data, 0x98 + 160, 0x2000 + at, 28 * len(kinds))
+        pack_into("<2I", data, 0x98 + 160, 0x1000 * section + at, 28 * len(kinds))
     for i, kind in enumerate(kinds):
-        pack_into("<I8xI", data, 0x600 + at + 28 * i + 12, kind, 0x700)
-    pack_into("<4s16sI", data, 0x700, b"RSDS", UUID(GUID).bytes_le, 0x1A)
+        entry = 0x200 + 0x200 * section + at + 28 * i
+        pack_into("<I8xI", data, entry + 12, kind, 0x700)
+    pack_into("<16sI", data, 0x704, UUID(GUID).bytes_le, 0x1A)
     return bytes(data)
 
 
@@ -36,7 +36,7 @@ def dll(*kinds: int, stamp: int = STAMP, at: int = 0x10) -> bytes:
     ("built", "debug_id"),
     [
         (dll(POGO, PDB), DEBUG_ID),
-        (dll(PDB, at=0), DEBUG_ID),
+        (dll(PDB, section=3, at=0), DEBUG_ID),
         (dll(POGO), None),
         (dll(), None),
     ],
@@ -49,8 +49,10 @@ def test_a_dll_has_a_stamp_a_size_and_the_debug_id_of_its_pdb_if_it_has_one(
     assert identity(file) == Identity(STAMP, SIZE, debug_id)
 
 
-@pytest.mark.parametrize("data", [b"a short text", bytes(0xA00)])
-def test_a_file_that_is_no_dll_has_no_identity(tmp_path: Path, data: bytes) -> None:
+@pytest.mark.parametrize("data", [bytes(0xA00), dll(PDB)[:0x300]])
+def test_a_file_that_is_no_dll_or_is_one_cut_short_has_no_identity(
+    tmp_path: Path, data: bytes
+) -> None:
     file = tmp_path / "micfx.dll"
     file.write_bytes(data)
     assert identity(file) is None

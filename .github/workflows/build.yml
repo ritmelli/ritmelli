@@ -102,7 +102,7 @@ jobs:
           # from the describe.json the exe wrote in the step above
           uv run --no-sync python installer\build_info.py "$env:RUNNER_TEMP\describe.json" dist\build-info.json dist\ritmelli\ritmelli.exe "dist\Ritmelli-$env:VERSION-setup.exe"
           if ($LASTEXITCODE -ne 0) { throw "build_info.py exited with $LASTEXITCODE" }
-          Get-Content dist\build-info.json, dist\ritmelli\_internal\modules.txt
+          Get-Content dist\build-info.json
           $sources = Get-Content dist\ritmelli\_internal\microfone\micfx.sources -Raw
           if ((Get-Content dist\build-info.json -Raw | ConvertFrom-Json).filter_sources -ne $sources) { throw "filter_sources is not the micfx.sources $sources" }
       - name: The contract of the exe is the one of the source
