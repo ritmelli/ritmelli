@@ -1,14 +1,29 @@
+from ritmelli.features.request.on_tracks_found import Requested
 from ritmelli.features.request.request import Request
 from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.sources.effects import FindSongs
+from ritmelli.sources.effects import FindSongs, SearchTracks
 from ritmelli.testing import run
 
+SHORT = "https://youtu.be/abcdefghijk"
+WATCH = "https://www.youtube.com/watch?v=abcdefghijk"
+MOBILE = "http://m.youtube.com/watch?v=abcdefghijk"
+MUSIC = "https://music.youtube.com/watch?v=abcdefghijk"
+PLAYLIST = "https://www.youtube.com/playlist?list=x"
 
-def test_the_reply_waits_on_a_search_of_the_trimmed_text_with_the_mode_as_tag() -> None:
-    searched = FindSongs("one", 3, tag="queue")
-    assert run(State(), Request(" one ", "queue")) == Outcome(
-        State(), reply_on=searched
-    )
+
+def waits(search: FindSongs | SearchTracks) -> Outcome[Requested]:
+    return Outcome(State(), reply_on=search)
+
+
+def test_a_link_searches_its_own_video_and_any_other_trimmed_text_songs() -> None:
+    songs = FindSongs("one", 3, tag="queue")
+    assert run(State(), Request(" one ", "queue")) == waits(songs)
+    video = SearchTracks(SHORT, 1, 0, tag="queue")
+    assert run(State(), Request(f" {SHORT} ", "queue")) == waits(video)
+    named = FindSongs(f"one {WATCH}", 3, tag="now")
+    assert run(State(), Request(f"one {WATCH}")) == waits(named)
+    playlist = FindSongs(PLAYLIST, 3, tag="now")
+    assert run(State(), Request(PLAYLIST)) == waits(playlist)
 
 
 def test_a_text_of_only_spaces_is_refused() -> None:
@@ -16,10 +31,15 @@ def test_a_text_of_only_spaces_is_refused() -> None:
     assert run(State(), Request("  ")) == Outcome(State(), rejected=refused)
 
 
-def test_another_searches_eight_hits_over_exact_title_that_searches_five() -> None:
+def test_another_searches_eight_over_exact_title_five_and_a_link_only_one() -> None:
     both = Request("one", another=True, exact_title=True)
-    other = FindSongs("one", 8, tag="now another")
-    assert run(State(), both) == Outcome(State(), reply_on=other)
-    exact = FindSongs("one", 5, tag="queue exact")
+    assert run(State(), both) == waits(FindSongs("one", 8, tag="now another"))
     only_exact = Request("one", "queue", exact_title=True)
-    assert run(State(), only_exact) == Outcome(State(), reply_on=exact)
+    exact = FindSongs("one", 5, tag="queue exact")
+    assert run(State(), only_exact) == waits(exact)
+    other = SearchTracks(WATCH, 1, 0, tag="now")
+    assert run(State(), Request(WATCH, another=True)) == waits(other)
+    titled = SearchTracks(MOBILE, 1, 0, tag="now")
+    assert run(State(), Request(MOBILE, exact_title=True)) == waits(titled)
+    linked = Request(MUSIC, another=True, exact_title=True)
+    assert run(State(), linked) == waits(SearchTracks(MUSIC, 1, 0, tag="now"))

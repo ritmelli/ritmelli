@@ -1,17 +1,20 @@
 """Request: search songs for the text, and videos when no song comes back; pick one
-hit, and play it now or put it in the queue.
+hit, and play it now or put it in the queue. A text that starts with a YouTube address
+and names a video skips the songs: its hit is that video.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. A new hit over a day is refused;
 any other plays now when the deck is idle or ended. The reply says what happened, with
 the title and the place."""
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
+from ritmelli.features.queue.ops.video_id import LINK
 from ritmelli.features.request.on_tracks_found import Requested
 from ritmelli.kernel import Command, Constant, Outcome, Rejected, Role, State, command
-from ritmelli.sources.effects import FindSongs
+from ritmelli.sources.effects import FindSongs, SearchTracks
 
 HITS = Constant(
     3, "hits", why="The remote searched for three hits and took the first one."
@@ -22,6 +25,7 @@ OTHER_HITS = Constant(
 EXACT_HITS = Constant(
     5, "hits", why="The remote searched for five hits to pass over the versions."
 )
+YOUTUBE = re.compile(r"https?://(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)/")
 
 
 @command(roles={Role.PC, Role.PHONE, Role.REMOTE}, example={"text": "zzz"})
@@ -31,7 +35,8 @@ class Request(Command):
     mode now plays the hit in place of the deck.
     another picks a hit that is not on the deck, in the queue or played, nor another
     version of the song on the deck. Without another, exact_title prefers a hit that
-    is not a live, remix or other version the text does not name."""
+    is not a live, remix or other version the text does not name. The link of a video
+    has one hit, so neither counts with it."""
 
     TIMEOUT = Constant(30.0, "s", why="A request waits on a search, as a search does.")
 
@@ -44,6 +49,8 @@ class Request(Command):
         text = self.text.strip()
         if not text:
             return Outcome(state, rejected=Rejected("request.empty"))
+        if YOUTUBE.match(text) and LINK.search(text):
+            return Outcome(state, reply_on=SearchTracks(text, 1, 0, tag=self.mode))
         choice, hits = (
             ("another", OTHER_HITS)
             if self.another
