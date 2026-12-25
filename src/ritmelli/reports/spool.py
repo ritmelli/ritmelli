@@ -32,10 +32,26 @@ def fitted(report: dict[str, Json], /) -> bytes | None:
     return data if len(data) <= MOST_BYTES else None
 
 
-def oldest_first(folder: Path, /) -> list[tuple[float, Path]]:
-    with suppress(OSError):
-        return sorted((path.stat().st_mtime, path) for path in folder.glob("*.json"))
+def json_files(folder: Path, /) -> list[Path]:
+    with suppress(FileNotFoundError):
+        return [path for path in folder.iterdir() if path.suffix == ".json"]
     return []
+
+
+def oldest_first(files: list[Path], /) -> list[tuple[float, Path]]:
+    timed: list[tuple[float, Path]] = []
+    for path in files:
+        with suppress(OSError):
+            timed.append((path.stat().st_mtime, path))
+    return sorted(timed)
+
+
+def in_the_order_they_left(copies: list[Path], /) -> list[tuple[int, str, Path]]:
+    numbered: list[tuple[int, str, Path]] = []
+    for path in copies:
+        number, _, name = path.stem.partition("-")
+        numbered.append((int(number), name, path))
+    return sorted(numbered)
 
 
 class Spool:
@@ -47,42 +63,55 @@ class Spool:
 
     def put(self, report: dict[str, Json], /) -> bool:
         data = fitted(report)
+        if data is None:
+            return False
         path = self._waiting / f"{report['id']}.json"
         with self._lock:
-            kept = self._kept()
-            automatic = [n for n, each in kept.items() if not each.get("by_person")]
-            over = len(kept) + 1 - int(MOST_WAITING)
-            if data is None or (over > 0 and not automatic):
-                return False
-            files = oldest_first(self._waiting)
-            after = [math.nextafter(at, math.inf) for at, _ in files]
-            now = max([time.time(), *after])
             try:
+                files = json_files(self._waiting)
+                timed = oldest_first(files)
+                kept = self._kept(timed)
+                automatic = [n for n, each in kept.items() if not each.get("by_person")]
+                waiting = [each for each in files if each.stem not in self._left]
+                over = max(0, len(waiting) + 1 - int(MOST_WAITING))
+                if over > len(automatic):
+                    return False
                 disk.write_bytes(path, data)
-                os.utime(path, (now, now))
             except OSError:
                 return False
-            for name in automatic[: max(0, over)]:
+            after = [math.nextafter(at, math.inf) for at, _ in timed]
+            now = max([time.time(), *after])
+            with suppress(OSError):
+                os.utime(path, (now, now))
+            for name in automatic[:over]:
                 self._leave(name)
             return True
 
     def waiting(self) -> list[dict[str, Json]]:
-        with self._lock:
-            return [*self._kept().values()]
+        with self._lock, suppress(OSError):
+            timed = oldest_first(json_files(self._waiting))
+            return [*self._kept(timed).values()]
+        return []
 
     def sent(self, name: str, at: float, /) -> None:
-        path, copy = self._waiting / f"{name}.json", self._sent / f"{name}.json"
+        path = self._waiting / f"{name}.json"
         with self._lock:
             with suppress(OSError):
                 self._sent.mkdir(exist_ok=True)
+                copies = in_the_order_they_left(json_files(self._sent))
+                number = copies[-1][0] + 1 if copies else 1
+                copy = self._sent / f"{number}-{name}.json"
                 try:
                     path.replace(copy)
                 except PermissionError:
                     disk.write_bytes(copy, path.read_bytes())
-                os.utime(copy, (at, at))
-                others = [each for _, each in oldest_first(self._sent) if each != copy]
-                for old in others[: 1 - int(MOST_SENT)]:
-                    old.unlink()
+                with suppress(OSError):
+                    os.utime(copy, (at, at))
+                same = [old for _, each, old in copies if each == name]
+                others = [old for _, each, old in copies if each != name]
+                for old in [*same, *others[: 1 - int(MOST_SENT)]]:
+                    with suppress(OSError):
+                        old.unlink()
             self._leave(name)
 
     def drop(self, name: str, /) -> None:
@@ -90,14 +119,15 @@ class Spool:
             self._leave(name)
 
     def clear(self) -> None:
-        with self._lock:
-            for name, report in self._kept().items():
+        with self._lock, suppress(OSError):
+            timed = oldest_first(json_files(self._waiting))
+            for name, report in self._kept(timed).items():
                 if report.get("installation") is not None:
                     self._leave(name)
 
-    def _kept(self) -> dict[str, dict[str, Json]]:
+    def _kept(self, timed: list[tuple[float, Path]], /) -> dict[str, dict[str, Json]]:
         kept: dict[str, dict[str, Json]] = {}
-        for _, path in oldest_first(self._waiting):
+        for _, path in timed:
             report: Json = None
             with suppress(OSError):
                 with suppress(ValueError):
