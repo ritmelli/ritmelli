@@ -24,6 +24,7 @@ from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
@@ -33,7 +34,7 @@ from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
-from ritmelli.machine import single_instance
+from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
@@ -42,6 +43,7 @@ from ritmelli.ports.voice_changer import run as voice_changer
 from ritmelli.ports.voice_changer import voice_manifest
 from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
+from ritmelli.reports import consent
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -159,6 +161,7 @@ def served(port: int, /) -> Served:
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     loaded, notes = start.load(registry.slices, data_folder)
+    loaded = loaded.put(consent.started(loaded[TelemetryState], setup_choice.refusal()))
     for note in notes:
         print(note, file=sys.stderr)
     download_into(data_folder / folder.LIBRARY)
@@ -215,37 +218,55 @@ def home_address() -> str | None:
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     listening = socket.create_server((address, port))
     site = web.SockSite(runner, listening)
-    await site.start()
+    try:
+        await site.start()
+    except Exception:
+        listening.close()
+        await site.stop()
+        raise
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
 async def at_home(running: Served, /) -> None:
     home: Home | None = None
     failed = False
+    broke = False
     url: str | None = None
     while True:
-        address = home_address()
-        if home and (home.fell() or address != home.address):
-            await home.close()
-            running.hosts.discard(f"{home.address}:{running.port}")
-            home = None
-        if home is None and address:
+        try:
             try:
-                home = await home_site(running.runner, address, running.port)
-            except OSError as error:
-                if not failed:
-                    print(
-                        f"home network: no site on {address}:{running.port}: {error}",
-                        file=sys.stderr,
+                address = home_address()
+                if home and (home.fell() or address != home.address):
+                    await home.close()
+                    running.hosts.discard(f"{home.address}:{running.port}")
+                    home = None
+                if home is None and address:
+                    try:
+                        home = await home_site(running.runner, address, running.port)
+                    except OSError as error:
+                        if not failed:
+                            print(
+                                f"home network: no site on {address}:{running.port}: {error}",
+                                file=sys.stderr,
+                            )
+                        failed = True
+                    else:
+                        failed = False
+                        running.hosts.add(f"{address}:{running.port}")
+            finally:
+                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                if now != url:
+                    url = now
+                    running.post(
+                        HomeUrlChanged(url, socket.gethostname() if url else None)
                     )
-                failed = True
-            else:
-                failed = False
-                running.hosts.add(f"{address}:{running.port}")
-        now = home and f"http://{home.address}:{running.port}{PAGE}"
-        if now != url:
-            url = now
-            running.post(HomeUrlChanged(url, socket.gethostname() if url else None))
+            broke = False
+        except Exception:
+            if not broke:
+                logging.getLogger("home").exception(
+                    "home network: failed, trying again"
+                )
+            broke = True
         await sleep(HOME_EVERY)
 
 

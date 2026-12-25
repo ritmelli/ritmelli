@@ -5,6 +5,7 @@ from ritmelli.kernel.effect import executors
 from ritmelli.ports.analysis import effects as analysis
 from ritmelli.ports.clock import effects as clock
 from ritmelli.ports.http import effects as http
+from ritmelli.ports.reports import effects as reports
 from ritmelli.ports.secret import effects as secret
 from ritmelli.ports.sound_device import effects as sound_device
 from ritmelli.ports.voice_changer import effects as voice_changer
@@ -17,6 +18,9 @@ RAIL_OF = {
     clock.Wait: "general",
     http.Get: "general",
     http.Post: "general",
+    reports.FreezeReport: "general",
+    reports.KeepReport: "general",
+    reports.ReadReports: "general",
     secret.Draw: "general",
     sound_device.CheckDevices: "devices",
     sound_device.OpenDevices: "devices",
@@ -37,6 +41,10 @@ FEATURE_OF = {
     http.GetFailed: None,
     http.Posted: None,
     http.PostFailed: None,
+    reports.ReportFrozen: None,
+    reports.ReportKept: None,
+    reports.ReportRefused: None,
+    reports.ReportsRead: None,
     secret.Drawn: None,
     sound_device.DevicesChecked: None,
     sound_device.DevicesOpened: None,
