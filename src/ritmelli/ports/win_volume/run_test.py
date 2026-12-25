@@ -92,6 +92,7 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
     order = [m.name for m in audio.IPropertyStore._methods_ + audio.IMMDevice._methods_]
     enumerator = fake_enumerator(audio, ENDPOINTS)
     clear = ctypes.windll.ole32.PropVariantClear
+    free = ctypes.windll.ole32.CoTaskMemFree
     log: list[str] = []
 
     def create(clsid: Any, interface: Any) -> Any:
@@ -102,9 +103,14 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
         log.append("clear")
         return clear(value)
 
+    def freed(text: Any) -> None:
+        log.append(f"free {ctypes.wstring_at(text)}")
+        free(text)
+
     monkeypatch.setattr(run, "enter_com", lambda: log.append("enter"))
     monkeypatch.setattr(comtypes, "CoCreateInstance", create)
     monkeypatch.setattr(ctypes.windll.ole32, "PropVariantClear", cleared)
+    monkeypatch.setattr(ctypes.windll.ole32, "CoTaskMemFree", freed)
     assert run.devices() == run.Devices(
         inputs=("IN 2 (2- BEHRINGER UMC 404HD 192k)",),
         outputs=("Speakers (USB)",),
@@ -115,7 +121,8 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
     assert run.capture_names() == {
         "{5d2a-a1}": "IN 2 (2- BEHRINGER UMC 404HD 192k)",
     }
-    assert (log[5:], enumerator.alive()) == (["enter", "create", "clear"], 0)
+    read = ["enter", "create", f"free {ENDPOINTS[0][2]}", "clear"]
+    assert (log[5:], enumerator.alive()) == (read, 0)
     assert order == SDK_ORDER
 
 
