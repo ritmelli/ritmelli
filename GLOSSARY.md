@@ -47,6 +47,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - degrau = glass tier (how high a glass sits: anchored, fixed to the window with no shadow; floating, a panel over the page with a soft shadow; raised, the dock, with the strongest edge and shadow)
 - deixar no ponto = cue (put a deck at a point of its track: a seek, or the next deck going on from a kept block)
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)
+- destino = destination (the Sentry project that takes the reports of a build: one for the test builds, one for the published ones)
 - disco = record (one item of the shelf, with its audio file in the data folder)
 - disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or one that says "not a bot")
 - doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
