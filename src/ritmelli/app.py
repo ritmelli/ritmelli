@@ -90,7 +90,7 @@ def _round() -> int:
     Failed, both SYSTEM tasks go, and only a full setup makes them again. An error
     outside the round, such as a log that does not open, goes in the state, and the exe
     still fails."""
-    from ritmelli.machine import processes, protected_folder, tasks, update_hook
+    from ritmelli.machine import protected_folder, tasks
     from ritmelli.update import client, run_state
 
     if reason := protected_folder.unprotected_reason():
@@ -99,18 +99,25 @@ def _round() -> int:
         return 1
     folder = Path(sys.executable).with_name("atualizacao")
     try:
-        folder.mkdir(exist_ok=True)
-        log = folder / "atualizador.log"
-        with contextlib.suppress(OSError):
-            if log.stat().st_size > LOG_MAX:
-                log.replace(log.with_name("atualizador.anterior.log"))
-        config = client.Config(version(), folder, *update_hook.read())
-        with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
-            client.run_round(config, processes)
+        _logged_round(folder)
     except Exception as error:
         run_state.write(folder, client.failure(error))
         raise
     return 0
+
+
+def _logged_round(folder: Path) -> None:
+    from ritmelli.machine import processes, update_hook
+    from ritmelli.update import client
+
+    folder.mkdir(exist_ok=True)
+    log = folder / "atualizador.log"
+    with contextlib.suppress(OSError):
+        if log.stat().st_size > LOG_MAX:
+            log.replace(log.with_name("atualizador.anterior.log"))
+    config = client.Config(version(), folder, *update_hook.read())
+    with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
+        client.run_round(config, processes)
 
 
 def _create_task() -> int:

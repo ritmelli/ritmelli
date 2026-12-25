@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/update/client_fault_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-25T23:09:16+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/update/client_fault_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-25T23:09:16+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "b71d529bca97397bdfabfbaec2090299ab8176c81d0711e7467398b9a1d95338"
+  "fingerprint": "09ca17c85baa560ab110cecc6b39a80cc62b66c86756566665e41bd078403e9c"
 }
