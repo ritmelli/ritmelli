@@ -15,6 +15,7 @@ STAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d"
 
 def undated(path: Path, /) -> list[str]:
     text = path.read_bytes().decode()
+    assert re.fullmatch(rf"({STAMP} .*{os.linesep})*", text)
     return re.findall(rf"^{STAMP} (.*){os.linesep}", text, re.MULTILINE)
 
 
