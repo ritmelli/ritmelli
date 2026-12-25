@@ -1,3 +1,4 @@
+import faulthandler
 import functools
 import json
 import sys
@@ -39,8 +40,17 @@ LOADED = "import sys, ritmelli.app; print(*sys.modules)"
 WAIT_S = 5
 
 
+@pytest.fixture
+def stacks(recorded: object, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Each time a child mode asked for the stack of a native crash. Faked, since pytest
+    keeps its own. The end of recorded takes away the stderr the mode chose."""
+    asked: list[str] = []
+    monkeypatch.setattr(faulthandler, "enable", lambda: asked.append("on"))
+    return asked
+
+
 def test_each_mode_runs_the_main_of_its_module_with_the_arguments_after_it(
-    monkeypatch: pytest.MonkeyPatch,
+    stacks: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked: list[tuple[str, Sequence[str]]] = []
 
