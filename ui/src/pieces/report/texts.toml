@@ -1,0 +1,39 @@
+["report.open"]
+en = "Something went wrong"
+pt = "Algo deu errado"
+
+["report.title"]
+en = "Tell us what went wrong"
+pt = "Conte o que deu errado"
+
+["report.said"]
+en = "What happened? (optional)"
+pt = "O que aconteceu? (opcional)"
+
+["report.as_is"]
+en = "What you write goes exactly as you write it, so leave out names, links, and personal data."
+pt = "O que você escrever vai exatamente como está: não inclua nomes, links nem dados pessoais."
+
+["report.goes"]
+en = "Along with it go the errors Ritmelli noted, your last steps in the app, the state of the app and of the sound, the Ritmelli and Windows versions, and, with error reports on, a random code for this installation. Song names, searches, links, your voice, device names, and folders never go."
+pt = "Junto vão os erros que o Ritmelli anotou, os seus últimos passos no aplicativo, o estado do aplicativo e do som, as versões do Ritmelli e do Windows e, com os relatórios de erro ligados, um código aleatório desta instalação. Nomes de músicas, buscas, links, a sua voz, nomes de aparelhos e pastas nunca vão."
+
+["report.all"]
+en = "See everything that goes"
+pt = "Ver tudo o que vai"
+
+["report.cancel"]
+en = "Cancel"
+pt = "Cancelar"
+
+["report.send"]
+en = "Send"
+pt = "Enviar"
+
+["report.kept"]
+en = "Thank you. The report leaves as soon as there is internet."
+pt = "Obrigado. O relatório sai assim que houver internet."
+
+["report.no_reply"]
+en = "Ritmelli didn't respond. Close and reopen it, then try again: the report also takes the errors from before."
+pt = "O Ritmelli não respondeu. Feche-o, abra-o novamente e tente outra vez: o relatório também leva os erros de antes."

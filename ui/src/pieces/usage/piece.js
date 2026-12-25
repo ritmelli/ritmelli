@@ -5,7 +5,6 @@ import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 
-const TEXT_VERSION = 2;
 const SAVE_FAILED = "usage.save_failed";
 
 const style = Object.assign(document.createElement("link"), { rel: "stylesheet" });
@@ -50,7 +49,7 @@ export function mount(root, { send, mirror, t }) {
   let asked = false;
   function draw() {
     const { choice, text_version: version } = mirror.state.telemetry ?? {};
-    const older = choice === "on" && Number(version) < TEXT_VERSION;
+    const older = choice === "on" && Number(version) < Number(t("usage.version"));
     if (asked || mirror.rev < 0 || !mirror.online || (choice && !older) || document.querySelector("dialog[open]")) return;
     asked = true;
     openModal(dialog, null);
@@ -63,7 +62,7 @@ export function mount(root, { send, mirror, t }) {
     const answer = dialog.returnValue;
     dialog.returnValue = "";
     if (!answer) return;
-    const reply = await send("telemetry", { on: answer === "yes" });
+    const reply = await send("telemetry", { on: answer === "yes", text: t("usage.version") });
     if (!reply.ok) notice({ key: SAVE_FAILED, params: { reason: reply.error }, text: SAVE_FAILED });
   });
   mirror.subscribe(draw);

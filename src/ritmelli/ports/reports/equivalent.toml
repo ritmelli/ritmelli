@@ -1,0 +1,23 @@
+[[mutant]]
+file = "src/ritmelli/ports/reports/effects.py"
+function = "<module>"
+change = "('limit', 'gone', 'closed', 'unsaved') -> ('gone', 'closed', 'unsaved')"
+why = "Only pyright reads the values of RefusedReason: no code checks reason against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/reports/effects.py"
+function = "<module>"
+change = "('limit', 'gone', 'closed', 'unsaved') -> ('limit', 'closed', 'unsaved')"
+why = "Only pyright reads the values of RefusedReason: no code checks reason against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/reports/effects.py"
+function = "<module>"
+change = "('limit', 'gone', 'closed', 'unsaved') -> ('limit', 'gone', 'unsaved')"
+why = "Only pyright reads the values of RefusedReason: no code checks reason against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/reports/effects.py"
+function = "<module>"
+change = "('limit', 'gone', 'closed', 'unsaved') -> ('limit', 'gone', 'closed')"
+why = "Only pyright reads the values of RefusedReason: no code checks reason against them at run time."

@@ -191,7 +191,7 @@ export function mount(root, { send, mirror, t }) {
       openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), usageSwitch);
       return;
     }
-    answered(await send("telemetry", { on: false }), "", "usage.save_failed");
+    answered(await send("telemetry", { on: false, text: t("usage.version") }), "", "usage.save_failed");
   });
   mirror.subscribe(draw);
   mirror.hear(heard);

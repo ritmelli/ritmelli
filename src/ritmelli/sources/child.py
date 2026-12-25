@@ -16,7 +16,10 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, TextIO
 
+from ritmelli.diagnostics import fault
+
 UNKNOWN = 2
+MISREAD = (LookupError, TypeError, AttributeError)
 Answer = Callable[[Mapping[str, Any], Callable[[float], None]], object]
 Said = Callable[[Exception], tuple[str, bool]]
 
@@ -48,6 +51,7 @@ def _answer(
         _write(out, {"id": request["id"], "result": answers[op](request, progress)})
     except Exception as error:
         text, keep = said(error)
+        fault(error, op, expected=not isinstance(error, MISREAD))
         _write(out, {"id": request["id"], "error": text, "keep": keep})
         return keep
     return True

@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "installer/build_info_test.py", "rule": "local-hides-module-function", "time": "2026-12-25T20:58:03+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "56d08fdd9cb31741a4eb0fb05c1bca8ded0d244f0753c60703cc9e99ce0a2088"
+}
