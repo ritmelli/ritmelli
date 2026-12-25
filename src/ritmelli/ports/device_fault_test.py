@@ -84,7 +84,7 @@ def test_devices_that_do_not_open_are_told_and_a_missing_one_opens_no_report(
 def test_a_check_of_the_devices_that_fails_is_told(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    broken = mock.Mock(side_effect=ValueError(SECRET))
+    broken = mock.Mock(side_effect=Exception(SECRET))
     monkeypatch.setattr(run, "devices_of", broken)
     checked(Apart(monkeypatch, '{"silent": []}'), AFTER_SETUP)
     line = "ports/sound_device/run.py _check_apart"
@@ -98,7 +98,7 @@ def test_a_watch_that_fails_30_laps_in_a_row_is_told_once_and_goes_on(
 
     def read() -> Devices:
         if next(laps) <= 30:
-            raise RuntimeError(SECRET)
+            raise Exception(SECRET)
         return FIRST
 
     monkeypatch.setattr(watch, "WATCH_S", 0)
@@ -112,7 +112,7 @@ def test_a_watch_that_fails_30_laps_in_a_row_is_told_once_and_goes_on(
 def test_a_downbeat_model_that_does_not_open_is_told(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    opened = mock.Mock(side_effect=RuntimeError(SECRET))
+    opened = mock.Mock(side_effect=Exception(SECRET))
     monkeypatch.setattr("ritmelli.ports.onnx.session.on_cpu", opened)
     assert downbeat.open_downbeat(MODEL) is None
     line = "ports/onnx/downbeat.py open_downbeat"

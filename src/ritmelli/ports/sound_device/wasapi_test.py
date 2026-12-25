@@ -53,6 +53,10 @@ class Stream:
         self.state = "closed"
 
 
+class PortAudioError(Exception):
+    pass
+
+
 @dataclass
 class Sd:
     default_input: int
@@ -80,7 +84,7 @@ class Sd:
     def OutputStream(self, **settings: Any) -> Stream:
         if self.refused:
             self.refused -= 1
-            raise OSError(REFUSED)
+            raise PortAudioError(REFUSED)
         return self.InputStream(**settings)
 
 
@@ -143,7 +147,7 @@ def test_headphones_that_do_not_open_close_the_mic_and_a_new_try_opens_both(
 ) -> None:
     no_com(monkeypatch)
     sd = Sd(1, 2, refused=1)
-    with pytest.raises(OSError, match="Invalid device"):
+    with pytest.raises(PortAudioError, match="Invalid device"):
         wasapi.open_devices(sd, HEADSET, HEADSET, 8)
     opened = wasapi.open_devices(sd, HEADSET, HEADSET, 8)
     states = [stream.state for stream in sd.streams]
