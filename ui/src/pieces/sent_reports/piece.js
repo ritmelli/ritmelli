@@ -16,7 +16,7 @@ const ROW = "<summary><b></b><small></small></summary><p><span></span> <code></c
  * The key See what was sent and its dialog: the last reports that left the PC and the ones still waiting to leave, from
  * the newest to the oldest. A row opens to the code of its report, which one click selects whole, and to its whole
  * JSON. While the app has not answered, and when it refuses, a line says so in place of the list, so neither looks like
- * a list with no report.
+ * a list with no report. A late reply to an opening before the last one changes nothing.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -30,6 +30,7 @@ export function mount(root, { send, t }) {
   dialog.setAttribute("aria-labelledby", "sent-reports-title");
   dialog.innerHTML = DIALOG;
   const [title, close, line, list] = dialog.querySelectorAll("h2, button, p, .scroll > div");
+  let openings = 0;
   title.textContent = t("sent_reports.title");
   close.setAttribute("aria-label", t("sent_reports.close"));
   root.append(open, dialog);
@@ -49,10 +50,12 @@ export function mount(root, { send, t }) {
   }
 
   open.addEventListener("click", async () => {
+    const opening = (openings += 1);
     list.replaceChildren();
     line.textContent = t("sent_reports.reading");
     openModal(dialog, open);
     const reply = await send("list_reports", {});
+    if (opening !== openings) return;
     if (!reply.ok) {
       line.textContent = t("sent_reports.failed", { reason: said(reply.error) });
       return;
