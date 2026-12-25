@@ -2,7 +2,8 @@
 it and for the test manifest of the crossing. The modules, the modes and what the
 update trusts come from inside the frozen exe, by its --describe: they are what the
 exe will do, not what the source says. An exe that lost a module of the package or a
-mode of app.py is refused, and so is one whose --contract is not that of the source.
+mode of app.py is refused, and so is one frozen from another commit or whose --contract
+is not that of the source.
 
     build_info.py sources <file>
         writes the sources digest to file, for _internal\\microfone\\micfx.sources
@@ -16,7 +17,6 @@ import configparser
 import hashlib
 import json
 import pkgutil
-import re
 import subprocess
 import sys
 from fnmatch import fnmatchcase
@@ -25,6 +25,7 @@ from typing import Any
 
 import ritmelli
 from ritmelli.app import MODES
+from ritmelli.machine.build import channel_of
 
 ROOT = Path(__file__).resolve().parent.parent
 FORMAT = 1
@@ -79,12 +80,15 @@ def build_info(described: dict[str, Any], artifacts: list[Path]) -> dict[str, An
         )
     if modes != sorted(MODES):
         sys.exit(f"the exe has the modes {modes}, app.py has {sorted(MODES)}")
+    commit = git("rev-parse", "HEAD").strip()
+    if described["commit"] != commit:
+        sys.exit(f"the exe is of the commit {described['commit']}, not {commit}")
     version = described["version"]
     return {
         "format": FORMAT,
         "version": version,
-        "commit": git("rev-parse", "HEAD").strip(),
-        "channel": "test" if re.fullmatch(r"0\.900\.\d+", version) else "production",
+        "commit": commit,
+        "channel": channel_of(version),
         "artifacts": {
             path.name: {"sha256": sha256(path), "size": path.stat().st_size}
             for path in artifacts

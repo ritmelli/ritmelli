@@ -191,7 +191,7 @@ Ritmelli runs on your computer, and your phone talks to it directly on your netw
 
 - search, stream, download and find similar songs on YouTube and YouTube Music (or the site of a link you paste),
   including warming up the connection and opening a public YouTube page in headless Microsoft Edge to obtain a visitor
-  ID for audio streams;
+  ID for audio streams and for a second try when YouTube refuses a download;
 - find and show record covers and album tracks: it searches YouTube Music by title (with the channel name in front when
   the title doesn't include it) and loads covers from YouTube and YouTube Music image servers;
 - check GitHub for new versions and download the installer from

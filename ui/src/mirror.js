@@ -28,7 +28,9 @@
  *
  * Only the connection to /api/events writes the mirror. It comes back after 1, 2 and 4 s, then every 8 s, and at once
  * when the page comes back into view: the old one may have died with no word. The event disconnected reloads the page,
- * and so does a caps with another role than the page shows: the page comes back with the role it has now.
+ * and so does a caps with another role than the page shows: the page comes back with the role it has now. Each caps
+ * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
+ * too, so it never goes on with the code of an app that closed.
  */
 
 /** @import { Commands, State } from "./contract.js" */
@@ -48,6 +50,7 @@ let caps = Object.freeze([]);
 /** @type {State} */
 let state = Object.freeze({});
 let rev = -1;
+let run = "";
 let online = true;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
@@ -74,8 +77,22 @@ export const mirror = Object.freeze({
   hear(fn) { hearers.add(fn); },
 });
 
+/**
+ * Runs each fn. One that throws does not stop the ones after it: its error goes on as an uncaught error of the page.
+ * @param {Set<() => void>} fns
+ */
+function runEach(fns) {
+  for (const fn of fns) {
+    try {
+      fn();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+}
+
 function tell() {
-  for (const fn of listeners) fn();
+  runEach(listeners);
 }
 
 function count() {
@@ -108,7 +125,9 @@ function connect() {
   source.addEventListener("open", reached);
   source.addEventListener("error", lost);
   source.addEventListener("caps", (event) => {
-    ({ role, commands: caps } = JSON.parse(event.data, (_, value) => Object.freeze(value)));
+    const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+    if (run && given.run !== run) location.reload();
+    ({ role, commands: caps, run } = given);
     tell();
   });
   source.addEventListener("state", (event) => {
@@ -117,7 +136,7 @@ function connect() {
   });
   source.addEventListener("meter", (event) => {
     meter = JSON.parse(event.data, (_, value) => Object.freeze(value));
-    for (const fn of hearers) fn();
+    runEach(hearers);
   });
   source.addEventListener("disconnected", () => location.reload());
 }
