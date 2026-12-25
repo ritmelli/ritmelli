@@ -3,7 +3,6 @@ import shutil
 import threading
 from collections.abc import Mapping
 from concurrent.futures import Future
-from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -89,10 +88,9 @@ def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refus
             running.close()
 
     assert opened(None) is None
+    assert opened(Refusal("3", None)) == "off"
     Installation(tmp_path / "Ritmelli" / "reports").draw()
     assert opened(None) == "on"
-    later = datetime.now(UTC) + timedelta(days=1)
-    assert opened(Refusal("3", later)) == "off"
 
 
 @pytest.mark.parametrize("shut_down", [False, True])

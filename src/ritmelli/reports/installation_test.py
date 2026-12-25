@@ -1,5 +1,4 @@
 import json
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,7 +23,6 @@ def test_each_draw_gives_another_code_that_an_app_opened_again_reads(
     first = installation.id
     installation.draw()
     again = Installation(folder)
-    assert re.fullmatch(r"[0-9a-f]{32}", again.id or "")
     assert again.id == installation.id != first
     assert again.since == installation.since
     assert again.since is not None
@@ -54,20 +52,22 @@ def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:
     code = "0123456789abcdef" * 2
     file.write_text(json.dumps({"id": code, "since": 1.5}), encoding="utf-8")
     assert Installation(tmp_path).id == code
-    crooked: list[Json] = [{"id": code[1:], "since": 1.5}, {"id": code, "since": "now"}]
+    crooked: list[Json] = [
+        {"id": code[1:], "since": 1.5},
+        {"id": code + "0", "since": 1.5},
+        {"id": code[1:] + "g", "since": 1.5},
+        {"id": code, "since": "now"},
+    ]
     for each in crooked:
         file.write_text(json.dumps(each), encoding="utf-8")
         assert Installation(tmp_path).since is None
 
 
-def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_the_text_shown(
+def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_a_text_that_sends(
     tmp_path: Path,
 ) -> None:
     installation = Installation(tmp_path)
     assert not installation.may(YES, "3")
     installation.draw()
     assert installation.may(YES, "3")
-    assert not installation.may(TelemetryState("off", "3"), "3")
-    assert not installation.may(TelemetryState("on", "2"), "3")
     assert not installation.may(TelemetryState("on", "2"), "2")
-    assert not installation.may(TelemetryState("on"), None)

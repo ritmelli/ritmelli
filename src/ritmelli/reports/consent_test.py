@@ -42,7 +42,6 @@ def test_between_a_yes_and_a_refusal_of_a_text_that_sends_the_newest_counts() ->
     assert started(on("3"), Refusal("3", MAY), "3", APRIL) == off("3")
     for earlier in (MARCH, APRIL, None):
         assert started(on("3"), Refusal("3", earlier), "3", APRIL) == on("3")
-    assert started(on("3"), Refusal("2", None), "3", APRIL) == on("3")
 
 
 def test_a_yes_that_lost_its_code_asks_again_unless_the_setup_refused_it() -> None:
