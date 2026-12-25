@@ -279,7 +279,7 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
     ]
 
 
-def test_a_child_tells_once_that_it_has_no_edge_or_cannot_use_the_file(
+def test_a_child_that_can_start_none_with_no_edge_or_no_use_of_the_file_tells_it_once(
     monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
     def told_by_two() -> list[tuple[str, dict[str, float]]]:

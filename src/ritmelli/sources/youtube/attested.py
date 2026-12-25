@@ -4,8 +4,8 @@ mouse and a user agent that does not say HeadlessChrome: Edge shows its user age
 then plays with Chrome in place of HeadlessChrome. Every child shares it through one
 file, since a child lives at most an hour. A thread attests, since a child answers one
 request after the other; one a killed child left running starts again past TIMEOUT.
-Each one that ends tells how, and a child tells once that it has no Edge or cannot use
-the file."""
+Each one that ends tells how, and a child that can start none, with no Edge or no use
+of the file, tells that once."""
 
 import contextlib
 import os
