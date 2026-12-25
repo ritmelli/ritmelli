@@ -28,6 +28,7 @@ ONE_NUMBER_OF_EACH = (
     " setup.mic_filter_failed=exit updater.failing=days filter.installed=hosts"
     " filter.no_ring=count"
 )
+DEBUG_ID = "812bb686-c3d7-498e-930a-3ad751eae3e9-1b"
 NEVER = "lufs bpm duration_seconds bytes expected".split()
 SWITCHES = "autoplay auto_level monitor mute voice_monitor repeat shuffle maximize_window telemetry"
 
@@ -47,7 +48,10 @@ def recorded(code: str, numbers: Raw, /) -> Raw:
 
 
 def planted(kind: str, secret: str, /, **fields: Any) -> Raw:
-    names = "at up process where code module job note name of role result ms ago times"
+    names = (
+        "at up process where code module version debug_id job note name of role result"
+        " ms ago times"
+    )
     inside: Raw = {"exit": secret, "on": secret, "step": secret, secret: True}
     fault = {"type": secret, "causes": [secret], "frames": [secret], "numbers": inside}
     raw = dict.fromkeys(names.split(), secret) | {"threads": [{"name": secret}]}
@@ -61,7 +65,13 @@ def test_no_field_lets_a_secret_out() -> None:
             torn = planted(kind, secret, numbers=secret, fault=secret)
             for raw in (planted(kind, secret), torn):
                 assert Kept.of_record(raw).fields == {"kind": kind, "numbers": {}}
-        assert Kept.of_record(planted("crash", secret)).fields == {}
+        assert Kept.of_record(planted("start", secret)).fields == {}
+        crash = planted("crash", secret)
+        after = {"version": f"10.0{secret}", "debug_id": DEBUG_ID + secret}
+        ntdll = crash | after | {"module": "ntdll.dll"}
+        for raw, name in ((crash, "other"), (ntdll, "ntdll.dll")):
+            told = {"kind": "crash", "module": {"name": name}, "numbers": {}}
+            assert Kept.of_record(raw).fields == told
         named = [planted("step", secret, name=name) for name in ("mute", "volume")]
         steps = Kept.of_steps([planted("step", secret, fields=secret), *named])
         assert steps.fields == [{}, {"name": "mute"}, {"name": "volume"}]
@@ -96,7 +106,18 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     assert child == ({"kind": "child", "process": "deno", "numbers": {}}, 1)
     stall = Kept.of_record(journaled("stall", code="stall.box", threads=[], job="Wait"))
     assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
-    assert Kept.of_record({"kind": "crash", "module": "micfx.dll"}) == ({}, 2)
+    assert Kept.of_record({"kind": "start", "pid": 4012}) == ({}, 2)
+    build = {"version": "10.0.26300.1", "debug_id": DEBUG_ID}
+    code = {"exception": 3221225477}
+    whole = {**code, "offset": 6699, "size": 151552}
+    crash = journaled("crash", process="app", **build, numbers={**whole, "pid": 4012})
+    told = {"kind": "crash", "process": "app"}
+    ntdll = {"module": {"name": "ntdll.dll", **build}, "numbers": whole}
+    assert Kept.of_record(crash | {"module": "NTDLL.dll"}) == (told | ntdll, 1)
+    other = {"module": {"name": "other"}, "numbers": code}
+    assert Kept.of_record(crash | {"module": "THXAPO.dll"}) == (told | other, 6)
+    unnamed = journaled("crash", process="app", module="other", numbers=code)
+    assert Kept.of_record(unnamed) == (told | other, 1)
 
 
 def test_a_step_keeps_only_its_listed_fields_and_the_values_they_can_take() -> None:

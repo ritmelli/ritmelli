@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from ritmelli.kernel.codec import Json, decode
+from ritmelli.reports.crash_event import Module
 
 Numbers = Mapping[str, float | bool]
 Fields = dict[str, object]
@@ -58,24 +59,25 @@ class Opened:
     """What opened a report, or what a report the person asked for noted. Only a noted
     one has an hour and, when another build wrote it, that build."""
 
-    kind: Literal["fault", "reason", "health", "stall", "child"]
+    kind: Literal["fault", "reason", "health", "stall", "child", "crash"]
     process: str
     where: str | None = None
     code: str | None = None
     numbers: Numbers | None = None
     fault: Fault | None = None
     stacks: tuple[tuple[Frame, ...], ...] = ()
+    module: Module | None = None
     at: str | None = None
     version: str | None = None
     commit: str | None = None
     windows: str | None = None
 
     def _told(self, *names: str) -> Fields:
-        whole = asdict(self)
-        return _present({name: whole[name] for name in names})
+        whole = asdict(self, dict_factory=lambda pairs: _present(dict(pairs)))
+        return {name: whole[name] for name in names if name in whole}
 
     def facts(self) -> Fields:
-        return self._told("kind", "process", "where", "code", "numbers")
+        return self._told("kind", "process", "where", "code", "module", "numbers")
 
     def noted(self) -> Fields:
         """Each frame in one text: Sentry cuts a context at 8 KB."""
@@ -90,6 +92,9 @@ class Opened:
         return {**self.facts(), **origin, "traces": traces}
 
     def grouping(self) -> list[str]:
+        """A crash has one also when Sentry finds its function and groups by that."""
+        if self.module:
+            return self.module.place(self.numbers)
         if self.fault:
             ours = tuple(each for each in self.fault.frames if each.ours)
             last = (ours or self.fault.frames)[-1:]
@@ -104,14 +109,18 @@ class Opened:
                 return [self.process]
 
     def interfaces(self) -> Fields:
+        if self.module:
+            return self.module.interfaces(self.numbers)
+        grouped: Fields = {"fingerprint": self.grouping()}
         if self.fault:
             chain = self.fault.oldest_first()
             values = [{"type": e.type, **_stacktrace(e.frames)} for e in chain]
-            return {"exception": {"values": values}}
+            return {"exception": {"values": values}, **grouped}
         text = self.code or f"child.{self.process}"
         stacks = enumerate(self.stacks, 1)
         threads = [{"id": number, **_stacktrace(stack)} for number, stack in stacks]
-        return {"logentry": {"formatted": text}, "threads": {"values": threads}}
+        shown = {"logentry": {"formatted": text}, "threads": {"values": threads}}
+        return {**shown, **grouped}
 
 
 @dataclass(frozen=True)
@@ -193,7 +202,8 @@ class Report:
         process = opened.process if opened else None
         tags = {"process": process, "commit": self.commit, "windows": self.windows}
         user = None if self.installation is None else {"id": self.installation}
-        asked: Fields = {"logentry": {"formatted": "report asked by the person"}}
+        text = {"formatted": "report asked by the person"}
+        asked: Fields = {"logentry": text, "fingerprint": [self.id]}
         never = {"settings": {"infer_ip": "never"}}
         return {
             "event_id": self.id,
@@ -204,7 +214,6 @@ class Report:
             "environment": self.channel,
             "sdk": {"name": "ritmelli.python", "version": self.version, **never},
             "tags": _present({**tags, "text": self.text}),
-            "fingerprint": opened.grouping() if opened else [self.id],
             "breadcrumbs": {"values": [each.breadcrumb() for each in self.steps]},
             "contexts": self._contexts(),
             **_present({"user": user}),
