@@ -64,7 +64,8 @@ def test_the_exe_leaves_out_the_tests_of_pytest_ini_and_0_900_builds_are_tests(
 
     monkeypatch.setattr(build_info, "git", git)
     described = {"modules": modules, "modes": sorted(build_info.MODES), "updater": None}
-    built = build_info.build_info(described | {"version": "0.900.12"}, [])
+    rest = {"version": "0.900.12", "commit": ""}
+    built = build_info.build_info(described | rest, [])
     assert built["channel"] == "test"
 
 
