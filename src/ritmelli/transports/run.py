@@ -222,6 +222,7 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
         await site.start()
     except Exception:
         listening.close()
+        await site.stop()
         raise
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 

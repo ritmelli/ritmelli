@@ -22,7 +22,7 @@ def test_an_error_leaves_one_stack_until_a_try_works_and_no_address_while_no_sit
     assert errors == [("home", "no a"), ("home", "no b")]
 
 
-def test_a_site_that_fails_to_start_closes_its_socket_so_the_next_try_can_bind(
+def test_a_site_that_fails_to_start_closes_its_socket_and_leaves_the_runner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     listening = socket.create_server(("127.0.0.1", 0))
@@ -30,16 +30,18 @@ def test_a_site_that_fails_to_start_closes_its_socket_so_the_next_try_can_bind(
     def bound(_address: tuple[str, int], /) -> socket.socket:
         return listening
 
-    async def start(_site: web.SockSite, /) -> None:
+    async def create_server(*_: object, **_named: object) -> None:
         raise Exception("no start")
 
     async def opened() -> None:
         runner = web.AppRunner(web.Application())
         await runner.setup()
-        await run.home_site(runner, "127.0.0.1", 0)
+        before = runner.sites
+        monkeypatch.setattr(asyncio.get_running_loop(), "create_server", create_server)
+        with pytest.raises(Exception, match="no start"):
+            await run.home_site(runner, "127.0.0.1", 0)
+        assert runner.sites == before
 
     monkeypatch.setattr(socket, "create_server", bound)
-    monkeypatch.setattr(web.SockSite, "start", start)
-    with pytest.raises(Exception, match="no start"):
-        asyncio.run(opened())
+    asyncio.run(opened())
     assert listening.fileno() == -1
