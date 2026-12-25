@@ -48,7 +48,7 @@ class Volume(Command):
         elif self.step == "up":
             level = min(1.0, max(now * STEP, now + MIN_STEP_UP))
         elif self.step == "down":
-            level = max(FLOOR, now / STEP)
+            level = min(now, max(FLOOR, now / STEP))
         else:
             return Outcome(state, rejected=Rejected("volume.needs_level_or_step"))
         return Outcome(
