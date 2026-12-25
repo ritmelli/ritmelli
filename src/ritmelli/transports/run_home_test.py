@@ -18,7 +18,7 @@ from ritmelli.transports.run_test import cold, quiet
 LOCAL = {"127.0.0.1:8799", "localhost:8799"}
 
 
-class Ended(Exception):
+class Ended(BaseException):
     pass
 
 
@@ -54,6 +54,9 @@ class Network:
 
         return run.Home(address, lambda: self.round in self.falls, close)
 
+    def name(self) -> str:
+        return "RITMELLI-PC"
+
     async def sleep(self, seconds: float, /) -> None:
         self.waited.append(seconds)
         self.hosts.append(set(self.allowed))
@@ -63,7 +66,7 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
     monkeypatch.setattr(run, "home_address", network.address)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
-    monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
+    monkeypatch.setattr(socket, "gethostname", network.name)
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
