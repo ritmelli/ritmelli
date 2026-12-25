@@ -1,4 +1,5 @@
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 
@@ -8,8 +9,14 @@ from numpy.typing import NDArray
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer, Out
 from ritmelli.audio.device import Memory
-from ritmelli.audio.messages import AudioEvent, DryOut, ReadersChanged, RingFailed
-from ritmelli.audio.ring import Lap, Ring
+from ritmelli.audio.messages import (
+    AudioEvent,
+    DryOut,
+    Preset,
+    ReadersChanged,
+    RingFailed,
+)
+from ritmelli.audio.ring import Chain, Lap, Ring
 
 
 class Fake(Ring):
@@ -113,11 +120,13 @@ class Render(Mixer):
 
 
 class Bench:
-    def __init__(self, opener: Opener) -> None:
+    def __init__(
+        self, opener: Opener, chain_of: Callable[[bytes], Chain | str] = no_dll
+    ) -> None:
         render, levels, laps = Render(), Levels(0.85), Laps(200)
         headroom, events = Headroom(48000), deque[AudioEvent]()
         self.lap = Lap(
-            opener, render, levels, laps, headroom, events, lambda: "playing", no_dll
+            opener, render, levels, laps, headroom, events, lambda: "playing", chain_of
         )
         self.render, self.levels, self.laps = render, levels, laps
         self.headroom, self.events = headroom, events
@@ -159,6 +168,25 @@ def test_a_dry_out_counts_only_for_the_readers_served_the_lap_before() -> None:
     ]
     assert (bench.headroom.dry_outs, bench.headroom.min_ms) == (1, 0.0)
     assert (bench.laps.max_ms, int(bench.laps.counts.sum())) == (250.0, 5)
+
+
+def test_a_dry_out_tells_the_stall_of_its_own_lap_when_it_is_the_longer() -> None:
+    ring, stalls = Fake(5), list[float]()
+
+    def slow(_app: bytes) -> str:
+        began = time.perf_counter()
+        time.sleep(0.04)
+        ring.waiting = 0
+        stalls.append((time.perf_counter() - began) * 1000)
+        return "missing"
+
+    bench = Bench(Opener(ring), slow)
+    bench.lap.run(0.0)
+    bench.render.preset = Preset(token=1, data=b"", app=b"app")
+    bench.lap.run(0.002)
+    [stall] = stalls
+    [lap_ms] = [e.lap_ms for e in bench.events if isinstance(e, DryOut)]
+    assert lap_ms >= stall
 
 
 def test_with_no_reader_the_sound_renders_by_the_clock_and_never_past_0_2_s() -> None:
