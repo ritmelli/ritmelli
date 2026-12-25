@@ -1,0 +1,56 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus this workflow
+        run: |
+          git rev-parse HEAD^
+          git diff --stat HEAD^ HEAD
+      - name: No key of the test before the run
+        run: Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+      - name: The tests of the setup choice
+        run: uv run pytest -v -rs src/ritmelli/machine/setup_choice_test.py
+      - name: The key is gone after the run
+        run: |
+          $left = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          $left
+          if ($left) { throw 'a key of the test stayed in HKCU' }
+      - name: Control, the same Test-Path sees a key that stayed
+        run: |
+          New-Item 'HKCU:\Software\ritmelli-setup-test-control' | Out-Null
+          $seen = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          Remove-Item 'HKCU:\Software\ritmelli-setup-test-control'
+          $seen
+          if (-not $seen) { throw 'Test-Path does not see a key that is there' }
+      - name: Plant, the value 1 taken as an answer
+        run: |
+          $file = 'src/ritmelli/machine/setup_choice.py'
+          (Get-Content $file -Raw).Replace('if choice == 0', 'if choice in (0, 1)') | Set-Content $file -NoNewline
+          git diff -U0 -- $file
+          if (-not (git diff --name-only -- $file)) { throw 'the plant changed nothing' }
+          uv run pytest -q src/ritmelli/machine/setup_choice_test.py
+          $code = $LASTEXITCODE
+          "pytest exit code with the plant: $code"
+          "key left in HKCU: $(Test-Path 'HKCU:\Software\ritmelli-setup-test-*')"
+          git checkout -q -- $file
+          if ($code -ne 1) { throw "the plant was expected to fail the tests, and pytest exited with $code" }
+          exit 0
