@@ -4,9 +4,41 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from ritmelli.sources.youtube import client, ids
+from ritmelli.sources.youtube import address, attested, client, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+
+
+def _refused(error: Exception) -> bool:
+    return "not a bot" in str(error)
+
+
+def _ask(url: str, chosen: dict[str, Any], **more: object) -> tuple[Any, Any]:
+    ydl = client.YoutubeDL(cast(Any, chosen | more))
+    return ydl, ydl.extract_info(url, download=True)
+
+
+def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> tuple[Any, Any]:
+    try:
+        fast = address.stream_options(True)["extractor_args"]
+    except Exception:
+        raise refusal from None
+    try:
+        return _ask(url, chosen, extractor_args=fast)
+    except Exception as error:
+        if _refused(error):
+            [visitor] = fast["youtube"]["visitor_data"]
+            attested.forget(visitor)
+        raise
+
+
+def _save(url: str, chosen: dict[str, Any], temporary: bool) -> tuple[Any, Any]:
+    try:
+        return _ask(url, chosen)
+    except Exception as error:
+        if temporary or not _refused(error):
+            raise
+        return _ask_again(url, chosen, error)
 
 
 def download(
@@ -41,8 +73,7 @@ def download(
     }
     if temporary:
         chosen["nopart"] = True
-    ydl = client.YoutubeDL(cast(Any, chosen))
-    info: Any = ydl.extract_info(url, download=True)
+    ydl, info = _save(url, chosen, temporary)
     if info.get("entries"):
         info = info["entries"][0]
     file = Path(ydl.prepare_filename(info))
