@@ -84,13 +84,13 @@ if (!PR) {
 ${HERE}
 Otherwise write the PR on the branch ${args.branch}. When it does not exist yet, create it from origin/${BASE} with \`git switch -c\`.
 Run \`uv run python tools/check.py\`, and of the proof card only the items that change nothing outside ${args.dir}: no PR, no session, no push. They are not the proof. Make one commit, with \`elevator/caught/<branch>.json\` in it, and no push.
-Count the lines from origin/${BASE}. When the count stops you, make no commit and return the lines the PR needs.
+Count the lines from origin/${BASE}.
 Run \`uv run python tools/check_citations.py HEAD\` with the draft body on its standard input, and fix each citation it prints.
 Return the commit, the files, the lines, the result of the Check, each cut with why, the local proof, each departure from the spec with why, what is pending, and the draft title and body of the PR, with no Round line yet.`,
     { label: `write:${ID}`, phase: 'Write', agentType: 'pr-author', schema: WRITTEN, model: MODEL })
   if (!written) throw new Error(`${ID}: the author returned nothing`)
   if (!written.in_dir) throw new Error(`${ID}: ${AWAY}`)
-  if (written.lines > 400) throw new Error(`${ID}: the PR needs ${written.lines} lines, past the 400 of AGENTS.md, so no PR opened`)
+  if (written.lines > 400) throw new Error(`${ID} needs ${written.lines} lines. No PR opened. The calling session must split the approved work under AGENTS.md without asking the owner again. Files: ${written.files.join(', ')}`)
 }
 
 phase('Round 1')
@@ -133,7 +133,8 @@ Return the number of the PR, its head, the pushes after opening, counted as \`.c
 if (!opened) throw new Error(`review round 1 of ${ID}: the author returned nothing`)
 
 const patterns = [...opened.patterns]
-if (opened.open.length) return { id: ID, pr: opened.pr, head: opened.head, pushes: opened.pushes, rounds: opened.rounds, proof: null, patterns, open: opened.open }
+const pending = state => ({ id: ID, pr: opened.pr, head: state.head, pushes: state.pushes, rounds: opened.rounds, proof: null, patterns, open: state.open })
+if (opened.open.length) return pending(opened)
 
 const CHILD = { pr: opened.pr, dir: args.dir, branch: args.branch, spec: args.spec, section: args.section, model: MODEL }
 let state = opened
@@ -141,6 +142,7 @@ let from = read
 for (let n = 2; n <= opened.rounds; n++) {
   const round = await workflow('pr-round', { ...CHILD, n, from })
   patterns.push(...round.patterns)
+  if (round.open.some(item => item.startsWith('Split required:'))) return pending(round)
   state = round
   from = round.read
 }

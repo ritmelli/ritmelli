@@ -10,7 +10,8 @@ After the first line, the body has up to 15 lines on what changes for the person
 
 ## House rules
 
-- A PR changes at most 400 lines. The paths in .github/uncounted-paths.txt, such as uv.lock, the fixtures and the seven filter sources kept as in v0.7.0, do not count. Bigger: split it.
+- A PR changes at most 400 lines. The paths in .github/uncounted-paths.txt, such as uv.lock, the fixtures and the seven filter sources kept as in v0.7.0, do not count.
+- Over 400 lines, even during a fix, the session running the work splits the approved change into smaller PRs without asking the owner again. Keep the requested behavior, tests and dependencies. When one session both writes the code and runs the work, it handles the split itself.
 - At most 3 pushes after the PR opens. Past that, close it and start again with a smaller plan. A push that only merges the base does not count, keeps the proof and needs no review round, also when it resolves a conflict; a change of the merge outside its conflicts counts as a push. The required checks still apply, the merge queue tests the merged code, and the final review sees the resolution.
 - A PR is written, reviewed in the rounds of review.toml and proved by the workflow `pr` of .claude/workflows/; docs/process.md has the whole cycle.
 - A fix brings the input that failed, as a scenario next to the code.
