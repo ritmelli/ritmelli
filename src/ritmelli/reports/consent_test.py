@@ -56,7 +56,17 @@ def test_the_version_of_the_text_is_what_its_file_says_or_none(tmp_path: Path) -
     assert text(tmp_path) is None
     file = tmp_path / TEXTS
     file.parent.mkdir(parents=True)
-    for crooked in ("usage.version =", '"usage.title" = 3', '"usage.version" = 3'):
+    for crooked in (
+        "usage.version =",
+        '"usage.title" = 3',
+        '"usage.version" = 3',
+        '"usage.version" = {en = "3", pt = "7"}',
+        '"usage.version" = {en = "3", pt = "2"}',
+        '"usage.version" = {en = "2", pt = "3"}',
+        '"usage.version" = {en = "3"}',
+        '"usage.version" = {pt = "3"}',
+        '"usage.version" = {en = 3, pt = 3}',
+    ):
         file.write_text(crooked, encoding="utf-8")
         assert text(tmp_path) is None
     file.write_text('["usage.version"]\nen = "3"\npt = "3"\n', encoding="utf-8")

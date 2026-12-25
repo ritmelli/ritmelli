@@ -14,12 +14,15 @@ TEXTS = Path("src", "pieces", "usage", "texts.toml")
 
 
 def text(page: Path, /) -> str | None:
-    """The version of the usage text that the page in this folder shows, or None when
-    the page does not say it."""
+    """The version of the usage text that the page in this folder shows in both
+    languages, or None when the two do not say the same one."""
     version: str | None = None
-    with suppress(OSError, ValueError, KeyError, TypeError):
-        texts = tomllib.loads((page / TEXTS).read_bytes().decode())
-        version = texts["usage.version"]["en"]
+    with suppress(OSError, ValueError):
+        match tomllib.loads((page / TEXTS).read_bytes().decode()):
+            case {"usage.version": {"en": str(en), "pt": str(pt)}} if en == pt:
+                version = en
+            case _:
+                pass
     return version
 
 
