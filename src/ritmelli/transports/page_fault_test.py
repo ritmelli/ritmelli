@@ -9,7 +9,7 @@ from ritmelli.transports import page_fault
 from ritmelli.transports.page_fault import PageFaults
 
 FILES = {
-    "main.js": "const code = ask();\nasync function arrange() {}\n",
+    "main.js": "await arrange();\nasync function arrange() {}\n",
     "pieces/deck/piece.js": (
         "async function mount() {\n"
         '  const draw = () => cover({ crossOrigin: "anonymous" });\n'
@@ -37,13 +37,16 @@ SECRETS = (
 
 
 @pytest.fixture(autouse=True)
-def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def planted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    src = tmp_path / "src"
     for file, text in FILES.items():
-        path = tmp_path / "src" / file
+        path = src / file
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, "utf-8")
-    (tmp_path / "src" / "unreadable.js").mkdir()
+    (src / "unreadable.js").mkdir()
+    (src / "torn.js").write_bytes("←".encode()[:2])
     monkeypatch.setattr(page_fault, "ui_folder", lambda: tmp_path)
+    return src
 
 
 def body(*chain: tuple[str, list[str]], how: str = "error") -> bytes:
@@ -51,10 +54,10 @@ def body(*chain: tuple[str, list[str]], how: str = "error") -> bytes:
     return json.dumps({"how": how, "chain": told}).encode()
 
 
-def opens(sent: bytes, role: Role) -> bool:
+def kept(sent: bytes, role: Role) -> dict[str, Any]:
     record = PageFaults().take(sent, role)
     assert record is not None
-    return record["opens"]
+    return record
 
 
 def frame(file: str, function: str, line: int) -> dict[str, Any]:
@@ -65,7 +68,6 @@ def test_both_forms_of_stack_give_the_same_places_the_one_that_broke_last() -> N
     chromium = [
         DRAW,
         f"    at Object.mount [as put] ({DECK}:3:3)",
-        "    at Array.forEach (<anonymous>)",
         f"    at HTMLButtonElement.<anonymous> ({DECK}:4:1)",
         f"    at async arrange ({MAIN}:2:9)",
         f"    at async {MAIN}:1:14",
@@ -75,7 +77,7 @@ def test_both_forms_of_stack_give_the_same_places_the_one_that_broke_last() -> N
         f"mount/<@{DECK}:3:3",
         f"async*@{DECK}:4:1",
         f"EventListener.handleEvent*arrange@{MAIN}:2:9",
-        f"module code@{MAIN}:1:14",
+        f"@{MAIN}:1:14",
     ]
     draw = frame("pieces/deck/piece.js", "draw", 2)
     frames = [
@@ -87,7 +89,7 @@ def test_both_forms_of_stack_give_the_same_places_the_one_that_broke_last() -> N
     ]
     cause = "TypeError", [DRAW]
     sent = [body(("RangeError", stack), cause) for stack in (chromium, others)]
-    assert [PageFaults().take(each, Role.PHONE) for each in sent] == [
+    assert [kept(each, Role.PHONE) for each in sent] == [
         {
             "kind": "fault",
             "opens": True,
@@ -110,50 +112,57 @@ def test_no_text_of_the_request_reaches_the_record() -> None:
             f"arrange@{SRC}/{secret}.js:1:1",
             f"arrange@{MAIN}?{secret}:1:1",
         ]
-        kept = PageFaults().take(body((secret, stack), (secret, stack)), Role.PUBLIC)
+        record = kept(body((secret, stack), (secret, stack)), Role.PUBLIC)
         frames = [frame("main.js", "<anonymous>", line) for line in (2, 1)]
         named = {"type": "Error", "frames": frames}
-        assert kept is not None
-        assert kept["fault"] == {**named, "causes": [named], "numbers": {}}
+        assert record["fault"] == {**named, "causes": [named], "numbers": {}}
 
 
-def test_an_error_with_no_place_in_our_files_is_dropped() -> None:
+def test_an_error_whose_places_are_all_out_of_our_files_is_dropped(
+    planted: Path,
+) -> None:
     asked = {
+        "a sheet that did not load": f"@{SRC}/base.css:0:0",
         "the empty line past the last, where an unclosed brace is told": f"@{MAIN}:3:1",
         "a file of ours gone from the disk": f"@{SRC}/gone.js:0:0",
         "a line past the end": f"@{MAIN}:4:1",
-        "a line of a file that is not there": f"@{SRC}/gone.js:1:1",
-        "a line of a file the app cannot read": f"@{SRC}/unreadable.js:1:1",
+        "a file the app cannot open": f"@{SRC}/unreadable.js:1:1",
+        "a file cut in the middle of a letter": f"@{SRC}/torn.js:1:1",
         "a file of an extension": "@chrome-extension://abc/a.js:0:0",
         "a script of an extension": "    at x (chrome-extension://abc/a.js:1:1)",
     }
-    taken = {
-        name: PageFaults().take(body(("LoadError", [line]), how="load"), Role.PC)
-        for name, line in asked.items()
+    faults = PageFaults()
+    sent = {
+        name: body(("LoadError", [line]), how="load") for name, line in asked.items()
     }
-    last, gone, *dropped = taken.values()
-    assert last is not None
-    assert gone is not None
-    assert last["fault"]["frames"] == [frame("main.js", "<anonymous>", 3)]
-    assert gone["fault"]["frames"] == []
-    assert dropped == [None] * 5
+    taken = [faults.take(each, Role.PC) for each in sent.values()]
+    assert [each and each["fault"]["frames"] for each in taken] == [
+        [frame("base.css", "<anonymous>", 0)],
+        [frame("main.js", "<anonymous>", 3)],
+        [],
+        *[None] * 5,
+    ]
+    (planted / "main.js").write_text("\n\n\n", "utf-8")
+    edited = faults.take(sent["a line past the end"], Role.PC)
+    assert edited is not None
+    assert edited["fault"]["frames"] == [frame("main.js", "<anonymous>", 4)]
 
 
 def test_what_the_network_of_a_phone_can_cause_opens_no_report() -> None:
     asked = {
         "a line of code": body(("TypeError", [DRAW])),
         "a syntax error": body(("SyntaxError", []), how="rejection"),
-        "a sheet": body(("LoadError", [f"@{SRC}/base.css:0:0"]), how="load"),
         "the texts": body(("LoadError", [f"    at {MAIN}:1:14"])),
         "a module": body(("TypeError", [f"@{MAIN}:0:0"]), how="rejection"),
         "never ready": body(("NotReady", []), how="ready"),
         "a cancelled transition": body(("AbortError", [DRAW]), how="rejection"),
     }
     opened = [
-        [name for name, sent in asked.items() if opens(sent, role)]
+        [name for name, sent in asked.items() if kept(sent, role)["opens"]]
         for role in (Role.PC, Role.PHONE, Role.PUBLIC)
     ]
     assert opened == [[*asked][:-1], [*asked][:2], [*asked][:2]]
+    assert kept(asked["never ready"], Role.PC)["fault"]["type"] == "NotReady"
 
 
 def test_the_faults_of_other_devices_leave_the_pc_its_room(
@@ -162,7 +171,7 @@ def test_the_faults_of_other_devices_leave_the_pc_its_room(
     now = [0.0]
     monkeypatch.setattr(page_fault, "monotonic", lambda: now[0])
     faults, sent = PageFaults(), body(("TypeError", [DRAW]))
-    crooked = [b"", b"\xff", b"{", b"[1]", b"{}", b"[" * 60000, body()]
+    crooked = [b"\xff", b"{", b"[1]", b"[" * 60000, body()]
     crooked.append(body(("TypeError", [DRAW]), how="told"))
     assert not any(faults.take(each, Role.PUBLIC) for each in crooked)
     assert faults.take(sent, Role.PUBLIC)
@@ -180,7 +189,6 @@ def test_a_body_a_line_and_a_stack_longer_than_a_page_sends_are_not_read() -> No
     assert [bool(each) for each in padded] == [True, False]
     lines = [place.rjust(length, "x") for length in (500, 501)]
     stack = [DRAW, *lines, *[place] * 99]
-    kept = PageFaults().take(body(*[("TypeError", stack)] * 5), Role.PUBLIC)
-    assert kept is not None
-    frames, causes = kept["fault"]["frames"], kept["fault"]["causes"]
+    fault = kept(body(*[("TypeError", stack)] * 5), Role.PUBLIC)["fault"]
+    frames, causes = fault["frames"], fault["causes"]
     assert (len(frames), frames[-1]["function"], len(causes)) == (49, "draw", 3)

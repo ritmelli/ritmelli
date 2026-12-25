@@ -1,9 +1,9 @@
 import json
 import re
 from collections import deque
-from contextlib import suppress
+from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from time import monotonic
 from typing import Any, Literal, NamedTuple
@@ -19,7 +19,7 @@ LONGEST_LINE = 500
 FRAMES = 50
 CAUSES = 3
 TYPES = frozenset(
-    "AbortError AggregateError ConstraintError DataCloneError EncodingError Error"
+    "AbortError AggregateError ConstraintError DataCloneError EncodingError"
     " EvalError HierarchyRequestError IndexSizeError InternalError InvalidAccessError"
     " InvalidCharacterError InvalidNodeTypeError InvalidStateError LoadError"
     " NetworkError NotAllowedError NotFoundError NotReadableError NotReady"
@@ -29,7 +29,7 @@ TYPES = frozenset(
 OURS = rf"http://[^/]+{PAGE}src/"
 PLACE = re.compile(
     r"(?:at (?:async )?(?:(?P<called>.+?)(?: \[as .+\])? \()?"
-    r"|(?:module code|(?P<named>.*))@)"
+    r"|(?P<named>.*)@)"
     rf"{OURS}(?P<file>.+):(?P<line>\d+):\d+\)?"
 )
 NOT_LOADED = re.compile(rf"@{OURS}.+:0:0")
@@ -54,14 +54,20 @@ class Source(NamedTuple):
     words: frozenset[str]
 
 
-@cache
-def _sources(src: Path, /) -> dict[str, Source]:
-    found: dict[str, Source] = {}
-    for path in [*src.rglob("*.js"), *src.rglob("*.css")]:
-        with suppress(OSError):
-            text, file = path.read_text("utf-8"), path.relative_to(src).as_posix()
-            found[file] = Source(text.count("\n") + 1, frozenset(WORD.findall(text)))
-    return found
+Read = Callable[[str], Source | None]
+
+
+def _files(src: Path, /) -> dict[str, Path]:
+    found = [*src.rglob("*.js"), *src.rglob("*.css")]
+    return {path.relative_to(src).as_posix(): path for path in found}
+
+
+def _source(files: dict[str, Path], file: str, /) -> Source | None:
+    try:
+        text = files[file].read_text("utf-8")
+    except (KeyError, OSError, UnicodeDecodeError):
+        return None
+    return Source(text.count("\n") + 1, frozenset(WORD.findall(text)))
 
 
 def _told(body: bytes, /) -> Told | None:
@@ -73,10 +79,10 @@ def _told(body: bytes, /) -> Told | None:
     return told if isinstance(told, Told) and told.chain else None
 
 
-def _frame(line: str, sources: dict[str, Source], /) -> dict[str, Any] | None:
+def _frame(line: str, read: Read, /) -> dict[str, Any] | None:
     if len(line) > LONGEST_LINE or not (place := PLACE.fullmatch(line.strip())):
         return None
-    source, number = sources.get(place["file"]), int(place["line"])
+    source, number = read(place["file"]), int(place["line"])
     if not source or number > source.lines:
         return None
     name = (place["called"] or place["named"] or "").rstrip("/<")
@@ -89,8 +95,8 @@ def _frame(line: str, sources: dict[str, Source], /) -> dict[str, Any] | None:
     }
 
 
-def _checked(thrown: Thrown, sources: dict[str, Source], /) -> dict[str, Any]:
-    frames = [f for line in thrown.stack[:FRAMES] if (f := _frame(line, sources))]
+def _checked(thrown: Thrown, read: Read, /) -> dict[str, Any]:
+    frames = [f for line in thrown.stack[:FRAMES] if (f := _frame(line, read))]
     kind = thrown.type if thrown.type in TYPES else "Error"
     return {"type": kind, "frames": frames[::-1]}
 
@@ -104,8 +110,8 @@ def _opens(role: Role, kind: str, frames: list[dict[str, Any]], /) -> bool:
 
 
 def _record(told: Told, role: Role, /) -> dict[str, Any] | None:
-    sources = _sources(ui_folder() / "src")
-    first, *causes = [_checked(each, sources) for each in told.chain[: CAUSES + 1]]
+    read = cache(partial(_source, _files(ui_folder() / "src")))
+    first, *causes = [_checked(each, read) for each in told.chain[: CAUSES + 1]]
     stack = told.chain[0].stack
     if stack and not first["frames"] and not NOT_LOADED.fullmatch(stack[0]):
         return None

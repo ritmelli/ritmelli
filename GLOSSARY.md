@@ -54,7 +54,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - endereço do áudio = stream (what a source resolves a track to, and the deck opens)
 - endereço rápido = fast stream (the stream asked only of the `visionos` client of YouTube, with no page of the video)
 - entrada ao vivo = live input (the small shared memory ring where another process writes a voice and the app reads it into the mix)
-- erro da página = page fault (an error that nothing caught on a page, as a record: its type, the stack frames in files of `ui/src`, and up to 3 causes, never its message)
+- erro da página = page fault (an error that nothing caught on a page, as a record: its type, its stack frames in files of `ui/src` and its causes, never its message)
 - espelho = mirror (the copy of the state on the page, which only the connection to `/api/events` writes)
 - espera = wait (the effect of `ports/clock/` that comes back after some seconds to the feature that asked)
 - esticar = stretch (playing a track faster or slower and giving its pitch back)
