@@ -124,6 +124,7 @@ def test_a_report_another_program_holds_open_does_not_go_out_twice(
     assert (spool.waiting(), path.exists()) == ([], False)
     copy = tmp_path / "sent" / "held.json"
     assert json.loads(copy.read_bytes()) == report("held")
+    assert copy.stat().st_mtime == START
 
 
 class Turn:
@@ -140,6 +141,8 @@ def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     turn, seen = Turn(), list[bool]()
+    for folder in ("waiting", "sent"):
+        seeded(tmp_path / folder, [report(n, installation="a1") for n in IDS[:20]])
 
     def watched(real: Callable[..., object]) -> Callable[..., object]:
         def call(path: Path, *args: object) -> object:
