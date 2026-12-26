@@ -174,15 +174,20 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
         raise ctypes.WinError(REGDB_E_CLASSNOTREG)
 
     first, second, mute = pc.plug(FIRST, "USB"), pc.plug(SECOND, "USB"), run.MicMute()
-    ole32, entered = ctypes.windll.ole32, list[int]()
-    enter = ole32.CoInitializeEx
+    ole32, log = ctypes.windll.ole32, list[str]()
+    enter, create = ole32.CoInitializeEx, comtypes.CoCreateInstance
 
     def entering(reserved: None, mode: int) -> int:
-        entered.append(mode)
+        log.append("enter")
         return enter(reserved, mode)
+
+    def creating(clsid: Any, asked: Any) -> Any:
+        log.append("create")
+        return create(clsid, asked)
 
     monkeypatch.setattr(com, "_entered", threading.local())
     monkeypatch.setattr(ole32, "CoInitializeEx", entering)
+    monkeypatch.setattr(comtypes, "CoCreateInstance", creating)
     failures: list[tuple[Any, str, Any]] = [
         (ole32, "CoInitializeEx", always(E_UNEXPECTED)),
         (comtypes, "CoCreateInstance", unregistered),
@@ -196,7 +201,7 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
             failed = mute.of(target_of(FIRST))
         looked_up.append((failed, mute.of(target_of(FIRST)) is not None))
     assert (looked_up, pc.alive()) == ([(None, True)] * len(failures), 0)
-    assert entered == [com.MTA]
+    assert log == ["enter", *["create"] * 6]
 
 
 def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
