@@ -71,7 +71,8 @@ def test_the_shot_pages_pass_five_times_in_edge_and_each_swap_fails(
                 code, took, output = ran(FILES[:1])
             finally:
                 TOOL.write_bytes(source)
-            codes.append(1 - code)
             failed = [each for each in output.splitlines() if each.startswith("E  ")]
-            print(f"SHOT-PAGES swap, {name}: exit {code} in {took:.1f} s", failed[:1])
+            seen = "WinError" not in output and "1 failed" in output
+            codes.append(int(code != 1 or not seen))
+            print(f"SHOT-PAGES swap, {name}: exit {code} in {took:.1f} s", failed[:3])
     assert codes == [0] * 13
