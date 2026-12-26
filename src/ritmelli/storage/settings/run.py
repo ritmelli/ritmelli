@@ -98,6 +98,8 @@ def _keep_beside(now: Opened, held: disk.Held, /) -> None:
                 return
             case bytes(there) if there == held:
                 return
+            case disk.Unreadable() if beside.samefile(now.path):
+                return
             case _:
                 pass
 
