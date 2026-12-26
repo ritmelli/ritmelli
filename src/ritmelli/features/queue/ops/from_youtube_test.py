@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import product
 
 from ritmelli.features.library.state import Record, Tempo
 from ritmelli.features.playback.state import Track
@@ -23,6 +24,29 @@ MINE = replace(
     album_artist="B",
     video_thumb="C",
     short_title="D",
+)
+HEARD = replace(
+    MINE,
+    duration=None,
+    last_position=9.0,
+    plays=3,
+    quick=True,
+    lufs=-9.0,
+    cover_looked_up=True,
+    tempo=Tempo(127.46, None),
+    played_at="2026",
+    icon="fire",
+)
+USED = QueueState(
+    history=(Track(VIDEO, "Page"),),
+    shuffle=True,
+    built_order=("q3", "q1"),
+    played=(VIDEO,),
+    stopped_empty=True,
+    next_qid=12,
+    seed=3,
+    retrying=VIDEO,
+    retries=1,
 )
 
 
@@ -65,16 +89,15 @@ def test_each_song_of_the_id_but_a_similar_one_takes_the_name_of_its_record() ->
     shelved = replace(other, qid="q11", ref=f"shelf:{ID}")
     changed = (page, bare, pasted, answered, requested, same)
     items = (page, other, bare, link, similar, *changed[2:], near, pinned, shelved)
-    queue = QueueState(items, (Track(VIDEO, "Page"),), True, ("q3", "q1"), (VIDEO,))
-    queue = replace(queue, stopped_empty=True, next_qid=12, seed=3)
-    queue = replace(queue, retrying=VIDEO, retries=1)
     name = {"title": MINE.title, "channel": MINE.channel, "thumb": MINE.thumb}
     named = tuple(
         replace(each, **name, from_youtube=True) if each in changed else each
         for each in items
     )
-    left = downloaded_from_youtube(State().put(queue), VIDEO, MINE)
-    assert left == State().put(replace(queue, items=named))
+    for queue, record in product((USED, QueueState()), (MINE, HEARD)):
+        state = State().put(replace(queue, items=items))
+        left = downloaded_from_youtube(state, VIDEO, record)
+        assert left == State().put(replace(queue, items=named))
 
 
 def test_no_song_changes_for_an_unsure_record_another_id_or_a_download_by_a_link() -> (
@@ -82,9 +105,10 @@ def test_no_song_changes_for_an_unsure_record_another_id_or_a_download_by_a_link
 ):
     page, link = Entry("q1", VIDEO, "Page"), Entry("q2", LINK, "Page")
     songs = (page, link, replace(page, qid="q3", from_youtube=True))
-    state = State().put(QueueState(items=songs))
-    unsure, another = replace(SURE, from_youtube=False), replace(SURE, id="abcdefghijk")
-    near = replace(SURE, id=ID.lower())
-    cases = ((VIDEO, unsure), (VIDEO, another), (VIDEO, near), (LINK, SURE))
-    left = [downloaded_from_youtube(state, *each) for each in cases]
-    assert left == [state] * 4
+    for queue, sure in product((QueueState(), USED), (SURE, HEARD)):
+        state = State().put(replace(queue, items=songs))
+        unsure = replace(sure, from_youtube=False)
+        another, near = replace(sure, id="abcdefghijk"), replace(sure, id=ID.lower())
+        cases = ((VIDEO, unsure), (VIDEO, another), (VIDEO, near), (LINK, sure))
+        left = [downloaded_from_youtube(state, *each) for each in cases]
+        assert left == [state] * 4

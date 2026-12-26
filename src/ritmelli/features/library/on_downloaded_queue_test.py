@@ -1,13 +1,27 @@
 from dataclasses import replace
+from itertools import product
 
 import pytest
 
+from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.delete_in_use_test import PLAN
 from ritmelli.features.library.on_downloaded import downloaded
-from ritmelli.features.library.state import Download, LibraryState, Record
-from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.features.queue.ops.from_youtube_test import ID, LINK, VIDEO
-from ritmelli.features.queue.state import ChannelWanted, Entry, QueueState
+from ritmelli.features.library.state import (
+    Download,
+    LibraryState,
+    Record,
+    Tempo,
+    VideoLoudness,
+)
+from ritmelli.features.playback.state import (
+    Anchor,
+    PlaybackState,
+    QuickSound,
+    SwapAsked,
+    Track,
+)
+from ritmelli.features.queue.ops.from_youtube_test import HEARD, ID, LINK, USED, VIDEO
+from ritmelli.features.queue.state import ChannelWanted, DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
@@ -23,6 +37,17 @@ MUTE = ("Two", None, None, True)
 KEPT = ("Mine", None, "cover", True)
 OTHER = PlaybackState(Track("mock:one", "One"), "playing")
 SAME = PlaybackState(Track(VIDEO, "Page"), "playing", anchor=Anchor(0, 0.0))
+PAUSED = replace(OTHER, status="paused")
+DECKS = (
+    (OTHER, ()),
+    (PAUSED, ()),
+    (replace(OTHER, status="ended"), ()),
+    (replace(OTHER, status="loading"), ()),
+    (PlaybackState(), ()),
+    (SAME, (SwapAsked,)),
+    (replace(SAME, status="loading"), (DeckAsked,)),
+    (replace(SAME, status="paused", starting=True), (DeckAsked,)),
+)
 MIXES = (
     TransitionState(stage="finding", qid="q1"),
     TransitionState(),
@@ -31,6 +56,47 @@ MIXES = (
     TransitionState(stage="overlap"),
     TransitionState(stage="planning", qid="q1"),
 )
+AWAY = "abcdefghijk"
+TEMPO = Tempo(127.46, None)
+REST = (
+    replace(SURE, qid="q8", ref=f"youtube:{AWAY}", channel=None),
+    replace(SURE, qid="q9", similar=True, kind="song", seed_title="One"),
+)
+
+
+def _library_in_use(library: LibraryState, /) -> LibraryState:
+    shelf, down = library.shelf, library.youtube_down
+    names = [{"title": e.title, "channel": e.channel, "thumb": e.thumb} for e in shelf]
+    mine = (replace(MINE, id=AWAY), *(replace(HEARD, **each) for each in names))
+    used = replace(library, shelf=mine, downloads=(replace(BUSY, id=VIDEO), BUSY))
+    used = replace(used, youtube_down=not down, unread=("a",), channels_asked=(VIDEO,))
+    used = replace(used, listen_ref=VIDEO, listen_from=1.0, listen_left=1.0)
+    loudness = (VideoLoudness(VIDEO, -9.0),)
+    return replace(used, analyzed=(ID,), analyzing=ID, loudness=loudness)
+
+
+def _deck_in_use(deck: PlaybackState, /) -> PlaybackState:
+    told = {"duration": 240.0, "channel": "Its own", "thumb": "its own", "tempo": TEMPO}
+    more = {"video": AWAY, "similar": True, "seed_title": "One", "from_youtube": True}
+    track, on_top = deck.track, (QuickSound("shelf:a", "A", 1),)
+    used = replace(deck, track=track and replace(track, **told, **more), on_top=on_top)
+    used = replace(used, repeat=True, anchor=Anchor(9, 9.0), gain_db=-6.0)
+    return replace(used, load_sent=True, next_play=2)
+
+
+def _in_use(state: State, /) -> State:
+    asked = {"duration": None, "job": VIDEO, "video": ID, "pinned": True}
+    more = {"tempo": TEMPO, "album_title": "Album", "album_artist": "Band"}
+    songs = [replace(each, **asked, **more) for each in state[QueueState].items]
+    autoplay = AutoplayState(on=False, refused=(ID,), left_out_songs=("one",))
+    autoplay = replace(autoplay, found_of=VIDEO, last_similar=AWAY, asking_similar=True)
+    autoplay = replace(autoplay, analyzed=(VideoTempo(VIDEO, TEMPO),), analyzing=ID)
+    autoplay = replace(autoplay, looking_up=(ID,), settled=True, counted=VIDEO)
+    autoplay = replace(autoplay, analyzing_duration=180.0, seed_title="One")
+    mix = replace(state[TransitionState], coming=PLAN, done=PLAN, burst="changed")
+    state = state.put(autoplay).put(mix).put(replace(USED, items=(*songs, *REST)))
+    state = state.put(_library_in_use(state[LibraryState]))
+    return state.put(_deck_in_use(state[PlaybackState]))
 
 
 def _named(song: Entry | Track) -> tuple[str | bool | None, ...]:
@@ -57,35 +123,55 @@ def test_the_record_and_the_ref_asked_decide_for_a_queued_song_whatever_the_deck
     queue = QueueState(items=(SONG, link, sure))
     library = LibraryState(shelf=shelf, downloads=(BUSY,))
     start = State().put(library).put(deck).put(queue).put(MIXES[0])
-    left = downloaded(start, Downloaded(DownloadAudio(asked, asked), "a", HIT, ""))
-    named = [_named(each) for each in left.state[QueueState].items]
-    assert named == [told or _named(SONG), _named(link), told or _named(sure)]
-    assert NextChanged() not in left.events
+    event = Downloaded(DownloadAudio(asked, asked), "a", HIT, "")
+    first = (told or _named(SONG), _named(link), told or _named(sure))
+    for begun in (start, _in_use(start)):
+        left = downloaded(begun, event)
+        named = [_named(each) for each in left.state[QueueState].items]
+        assert named == [*first, *map(_named, begun[QueueState].items[3:])]
+        assert NextChanged() not in left.events
 
 
 def test_the_mix_of_the_first_song_goes_on_and_only_a_channel_it_lost_is_asked() -> (
     None
 ):
     unnamed, link = replace(SURE, channel=None), replace(SONG, ref=LINK, channel=None)
-    paused, ended = replace(OTHER, status="paused"), replace(OTHER, status="ended")
-    blank, wanted = replace(HIT, title="Two - Topic", channel=""), (ChannelWanted(),)
+    pasted = replace(SURE, title=f"https://youtu.be/{ID}")
+    alike = replace(SURE, title="Two", thumb=None)
+    link_only, covered = replace(pasted, channel=None), replace(BARE, thumb="its cover")
+    blank, wanted = replace(HIT, title="Two - Topic", channel=""), (ChannelWanted,)
     cases = (
-        ((SURE,), (), OTHER, HIT, NEW, ()),
-        ((SURE,), (), OTHER, BARE, MUTE, wanted),
-        ((SONG,), (), OTHER, blank, ("Two - Topic", "", None, True), wanted),
-        ((SURE,), (MINE,), paused, HIT, KEPT, wanted),
-        ((unnamed,), (), ended, BARE, MUTE, ()),
-        ((unnamed,), (), OTHER, HIT, NEW, ()),
-        ((link, replace(SURE, qid="q2")), (), OTHER, BARE, MUTE, ()),
+        ((SURE,), (), HIT, NEW, ()),
+        ((SURE,), (), BARE, MUTE, wanted),
+        ((SONG,), (), blank, ("Two - Topic", "", None, True), wanted),
+        ((SURE,), (MINE,), HIT, KEPT, wanted),
+        ((pasted,), (), BARE, MUTE, wanted),
+        ((alike,), (), BARE, MUTE, wanted),
+        ((SURE,), (), covered, ("Two", None, "its cover", True), wanted),
+        ((unnamed,), (), BARE, MUTE, ()),
+        ((unnamed,), (), HIT, NEW, ()),
+        ((replace(alike, channel=None),), (), BARE, MUTE, ()),
+        ((link_only,), (MINE,), covered, KEPT, ()),
+        ((link, replace(SURE, qid="q2")), (), BARE, MUTE, ()),
     )
-    for items, shelf, deck, hit, told, asked in cases:
-        library = LibraryState(shelf=shelf, youtube_down=deck is paused)
+    for case, (deck, first), in_use in product(cases, DECKS, (False, True)):
+        items, shelf, hit, told, asked = case
+        library = LibraryState(shelf=shelf, youtube_down=deck is PAUSED)
         start = State().put(library).put(deck).put(QueueState(items=items))
         event = Downloaded(DownloadAudio(VIDEO, VIDEO), "a", hit, "")
         armed = TransitionState(stage="armed", qid="q1", armed=Armed(items[0], PLAN))
-        mixes, asks = (*MIXES, armed), (*[()] * 5, asked, asked)
-        lefts = [downloaded(start.put(each), event) for each in mixes]
-        kept = [(e.state[TransitionState], e.events, e.effects[1:]) for e in lefts]
+        starts = [start.put(each) for each in (*MIXES, armed)]
+        if in_use:
+            event = replace(event, hit=replace(hit, duration=None), added="2026")
+            starts = [_in_use(each) for each in starts]
+        lefts = [downloaded(each, event) for each in starts]
+        kept = [
+            (e.state[TransitionState], tuple(map(type, e.events)), e.effects[1:])
+            for e in lefts
+        ]
+        asks = (*[first] * 5, *[(*first, *asked)] * 2)
+        mixes = [each[TransitionState] for each in starts]
         assert kept == [(*each, ()) for each in zip(mixes, asks, strict=True)]
-        named = [_named(each.state[QueueState].items[-1]) for each in lefts]
+        last = len(items) - 1
+        named = [_named(each.state[QueueState].items[last]) for each in lefts]
         assert named == [told] * 7

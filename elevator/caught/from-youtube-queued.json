@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T13:51:11+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T13:51:11+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/features/library/on_downloaded_queue_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:10:50+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "2f2d5423630b5bf476c996bc462e86a36188c590c5f599cad9784978a1783522"
+  "fingerprint": "ee722e40972af01a693c96d9604df59da372a62618982ecac9450baa4784de83"
 }
