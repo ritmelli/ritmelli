@@ -1,12 +1,12 @@
 import math
 from collections.abc import Callable
-from threading import Event
+from threading import Event, Thread
 from time import perf_counter
 from typing import NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.gate import Blocked
-from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_POLL_S
+from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_HANG_S, MUTE_POLL_S
 
 ReadMute = Callable[[], bool | None]
 TargetRead = tuple[int, ReadMute]
@@ -42,6 +42,20 @@ class WindowsMute:
         if last.shut is None and (old or self._seen != before):
             return "windows_mute"
         return last.shut
+
+    def listen(self) -> Callable[[], None]:
+        """Starts the thread, and gives what closes it. What a read left registered in
+        Windows goes only when its thread ends, so the close waits for a slow answer.
+        MUTE_HANG_S is for a read that never answers."""
+        closed = Event()
+        hears = Thread(None, self.keep, "hear", (closed,), daemon=True)
+        hears.start()
+
+        def close() -> None:
+            closed.set()
+            hears.join(MUTE_HANG_S)
+
+        return close
 
     def keep(self, closed: Event) -> None:
         held: TargetRead | None = None
