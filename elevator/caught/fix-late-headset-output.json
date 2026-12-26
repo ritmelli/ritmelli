@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/devices/ops/headphones_unopened_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:43:42+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/devices/on_device_list_changed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:44:51+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "a6b872bb751895a8262f042edec0c8e274565b21e4fdee789741e1b57209626e"
+}
