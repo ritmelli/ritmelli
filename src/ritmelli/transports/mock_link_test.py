@@ -2,6 +2,7 @@ import asyncio
 import gc
 import json
 from collections.abc import Awaitable, Callable
+from random import Random
 from typing import Any
 
 import pytest
@@ -105,7 +106,9 @@ async def closed(page: ClientWebSocketResponse) -> object:
     return (await page.receive(5)).data
 
 
-def test_a_good_hello_hears_the_caps_the_status_and_each_state(linked: Linked) -> None:
+def test_a_good_hello_hears_the_caps_the_status_and_each_state(
+    linked: Linked, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         assert [await a_pass(http), await a_pass(http)] == ["mock-1", "mock-2"]
         pages = [await opened(http, hello(f"mock-{n}")) for n in (2, 1)]
@@ -124,6 +127,13 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(linked: Linked) -
         assert [await heard(page, 2) for page in pages] == [each, each]
         late = await opened(http, hello(await a_pass(http)))
         assert (await heard(late, 3))[-1] == each[-1]
+        written: list[object] = []
+        monkeypatch.setattr(mock_link, "encode", written.append)
+        for page in (*pages, late):
+            await page.close()
+        keeper.submit("volume", {"level": 0.3}, Role.PC, "").result(5)
+        await asyncio.sleep(0)
+        assert written == []
 
     linked(talk)
 
@@ -184,13 +194,14 @@ def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> N
     async def talk(http: Client, keeper: Keeper) -> None:
         await (await opened(http)).close()
         gone = await opened(http, hello(await a_pass(http)))
-        await heard(gone, 3)
+        await heard(gone)
         await gone.close()
         silent, page = await opened(http), await opened(http, hello(await a_pass(http)))
         await heard(page, 3)
-        keeper.submit("volume", {"level": 0.5}, Role.PC, "").result(5)
+        keeper.submit("volume", {"level": 0.5}, Role.PC, "")
         await heard(page)
         await http.server.close()
         assert [await closed(silent), await closed(page)] == [1001, 1001]
 
-    linked(talk, EMPTY)
+    long = {**ITEM, "title": Random(0).randbytes(200_000).hex()}
+    linked(talk, EMPTY.put(decode(QueueState, {"items": [long]})))
