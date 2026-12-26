@@ -48,12 +48,13 @@ def test_a_later_page_is_a_slice_of_the_videos_with_headroom(
     ]
 
 
-def test_a_pasted_link_or_id_finds_its_own_video_and_not_its_list(
+def test_a_pasted_link_finds_its_video_not_its_list_and_an_11_letter_word_the_results(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    plant_youtube_dl(monkeypatch, {WATCH: VIDEO})
+    page = "https://www.youtube.com/results?search_query=lumenvalley"
+    plant_youtube_dl(monkeypatch, {WATCH: VIDEO, page: {"entries": [VIDEO]}})
     link = f"{WATCH}&list=PLabcdefghijklmnopqrstuvwxyz012345"
-    assert [search(text, 8, 0) for text in (link, "abcdefghijk")] == [[HIT]] * 2
+    assert [search(text, 8, 0) for text in (link, "lumenvalley")] == [[HIT]] * 2
 
 
 def test_a_pasted_link_has_no_later_page(monkeypatch: pytest.MonkeyPatch) -> None:
