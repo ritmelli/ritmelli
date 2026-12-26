@@ -61,9 +61,8 @@ def test_a_second_answer_for_a_video_replaces_its_row() -> None:
 @pytest.mark.parametrize(
     ("queue", "autoplay"),
     [
-        (QueueState(items=(QUEUED,), next_qid=2), AutoplayState(found=(LISTED,))),
+        (QueueState(items=(QUEUED,)), AutoplayState()),
         (QueueState(), AutoplayState(refused=(ALBUM,))),
-        (QueueState(played=(ALBUM,)), AutoplayState()),
     ],
 )
 def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(

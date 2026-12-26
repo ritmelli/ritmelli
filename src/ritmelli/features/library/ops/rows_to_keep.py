@@ -2,13 +2,12 @@ from collections.abc import Set
 from typing import Protocol
 
 from ritmelli.features.autoplay.ops.left_out import left_out
-from ritmelli.features.autoplay.ops.songs import held_songs, songs
+from ritmelli.features.autoplay.ops.songs import held_items, held_songs, songs
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.ops.tuning import NEWEST_ROWS
 from ritmelli.features.library.ops.video_left import video_left
-from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
@@ -23,7 +22,7 @@ def _ref_and_songs(album: AlbumTrack, /) -> set[str]:
 
 
 def _videos_in_use(state: State, past: Set[str], /) -> set[str]:
-    autoplay, track = state[AutoplayState], state[PlaybackState].track
+    autoplay = state[AutoplayState]
     listed = {each.hit.ref for each in autoplay.found}
     out = left_out(state) | held_songs(state)
     albums = {each.ref: each.track for each in autoplay.looked_up if each.track}
@@ -31,7 +30,7 @@ def _videos_in_use(state: State, past: Set[str], /) -> set[str]:
     old_clips = past & albums.keys()
     stays_out = {clip for clip in old_clips if _ref_and_songs(albums[clip]) & out}
     held = set[str]()
-    for each in (*state[QueueState].items, *((track,) if track else ())):
+    for each in held_items(state):
         ref = video_left(state, each.ref)
         held |= {video_of(state, ref), video_of(state, ref, each.video)}
     return listed | of_list | stays_out | held

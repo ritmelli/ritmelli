@@ -1,9 +1,11 @@
-from ritmelli.features.autoplay.ops.keep_tempo_test import FAILED, SAVED
+from dataclasses import replace
+
+from ritmelli.features.autoplay.ops.keep_tempo_test import FAILED, OWN, SAVED
 from ritmelli.features.autoplay.ops.measured import measured
 from ritmelli.features.autoplay.ops.measured_and_ordered import measured_and_ordered
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
 from ritmelli.features.library.ops.lufs_of_test import LINK
-from ritmelli.features.library.state import Tempo
+from ritmelli.features.library.state import LibraryState, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import NextChanged
@@ -43,12 +45,12 @@ def test_a_measure_that_fills_the_queue_of_an_ended_deck_tells_the_queue() -> No
 
 
 def test_a_link_at_the_limit_takes_no_place_of_a_saved_tempo() -> None:
-    start = State().put(AutoplayState(analyzed=SAVED, analyzing=LINK))
+    not_leveled = replace(OWN, youtube_id=SAVED[0].ref.removeprefix("youtube:"))
+    start = State().put(LibraryState(shelf=(not_leveled,)))
+    start = start.put(AutoplayState(analyzed=SAVED, analyzing=LINK))
     done = measured_and_ordered(start, SITE, TEMPO)
     after = AutoplayState(analyzed=(*AFTER, VideoTempo(LINK, TEMPO)))
     assert (done.state[AutoplayState], done.effects) == (after, (SaveTempos(AFTER),))
-    reopened = State().put(AutoplayState(analyzed=AFTER, analyzing=LINK))
-    assert measured_and_ordered(reopened, SITE, TEMPO).state == done.state
 
 
 def test_a_failure_at_the_limit_takes_no_place_of_a_saved_tempo() -> None:

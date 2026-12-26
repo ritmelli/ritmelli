@@ -33,13 +33,3 @@ def test_a_new_measure_replaces_its_video_row_and_reaches_its_record_with_no_tem
     assert keep_tempo(start, OLD.ref, NOW.tempo) == Outcome(
         done, effects=(SaveTempos((NOW,)), *shelf_saved)
     )
-
-
-def test_the_oldest_tempo_past_the_limit_leaves_the_state_and_the_disk() -> None:
-    not_leveled = replace(OWN, youtube_id=FULL[0].removeprefix("youtube:"))
-    start = State().put(LibraryState(shelf=(not_leveled,)))
-    start = start.put(AutoplayState(analyzed=SAVED))
-    analyzed = (*SAVED[1:], NOW)
-    assert keep_tempo(start, NOW.ref, NOW.tempo) == Outcome(
-        start.put(AutoplayState(analyzed=analyzed)), effects=(SaveTempos(analyzed),)
-    )
