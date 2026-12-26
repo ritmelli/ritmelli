@@ -1,3 +1,4 @@
+from dataclasses import replace
 from itertools import pairwise
 
 from ritmelli.audio.messages import RATE
@@ -27,13 +28,19 @@ def watch(check: Check, /, *seen: tuple[State, float]) -> None:
         episode.see(now, before)
 
 
-def test_it_says_the_kind_of_the_track_and_the_second_its_sound_is_at() -> None:
+def test_it_says_the_kind_of_the_track_and_no_second_that_gives_its_length() -> None:
     link = Track("youtube:https://example.com/Nome Secreto", "fulano")
-    said = {"shelf": False, "youtube": False, "at_seconds": 20.5, "repeat": False}
+    ten_left = Track("shelf:dQw4w9WgXcQ", "Nome Secreto", 30.5)
+    nine_left = Track("youtube:dQw4w9WgXcQ", "fulano", 29.5)
+    next_loads = replace(DECK, status="loading", starting=True)
+    said = {"shelf": False, "youtube": False, "repeat": False}
+    at = {"at_seconds": 20.5}
     for deck, kind in (
-        (PlaybackState(Track("shelf:dQw4w9WgXcQ", "Nome Secreto")), {"shelf": True}),
-        (PlaybackState(Track("youtube:dQw4w9WgXcQ", "fulano")), {"youtube": True}),
+        (DECK, {"youtube": True, **at}),
+        (PlaybackState(ten_left), {"shelf": True, **at}),
+        (PlaybackState(nine_left), {"youtube": True}),
         (PlaybackState(link), {"youtube": False}),
+        (next_loads, {"youtube": True}),
         (PlaybackState(anchor=Anchor(480, 12.0), repeat=True), {"repeat": True}),
     ):
         now = heard(1, State().put(deck), 20.5)

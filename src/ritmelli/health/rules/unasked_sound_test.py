@@ -34,7 +34,8 @@ def test_a_deck_that_sounds_unasked_is_told_until_it_stops_also_when_it_repeats(
     assert recorded == []
     watch(check, *goes_on, (state, 2.5), (state, 2.5))
     of_youtube = state[PlaybackState].track is not None
-    where = {"shelf": False, "youtube": of_youtube, "at_seconds": 2.5, "repeat": False}
+    at = {"at_seconds": 2.5} if of_youtube else {}
+    where = {"shelf": False, "youtube": of_youtube, "repeat": False, **at}
     code = f"playback.sounds_while_{case}"
     assert [(each["code"], each["numbers"]) for each in recorded] == [
         (code, {"over": False, **where}),
