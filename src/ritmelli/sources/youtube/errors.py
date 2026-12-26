@@ -1,14 +1,11 @@
 import re
 
 from ritmelli.kernel import Constant
+from ritmelli.sources.rate_limit import RATE_LIMIT
 
 VIDEO_FAULT = re.compile(
     r"video unavailable|this video is (?:not available|unavailable|private)"
     r"|private video|confirm your age|age[- ]restricted|has been removed|copyright",
-    re.IGNORECASE,
-)
-RATE_LIMIT = re.compile(
-    r"try again later|rate[- ]?limit|not a bot|too many requests|\b429\b",
     re.IGNORECASE,
 )
 TAGS = re.compile(r"^(ERROR:\s*)?(\[[^\]]+\]\s*)*")
