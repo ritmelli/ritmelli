@@ -20,6 +20,7 @@ import { splitTitle } from "../title.js";
 
 const DRAWING_PX = 12;
 const EDGE_SPEED = 8;
+const MOVED_IN_MS = 500;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
@@ -156,8 +157,9 @@ function middle(each) {
  * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
- * chose says that a person chose them, with Clear. When a press of Shuffle hides it, Repeat takes its place, so the
- * second click of a double click there presses nothing.
+ * chose says that a person chose them, with Clear. When Shuffle hides, Repeat moves into its place and takes no press
+ * for MOVED_IN_MS, or the second tap of a double tap on Shuffle would turn it on. An iPhone counts each tap as a single
+ * one, so the time tells them apart and not the click count.
  * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
  * shows no press that the click then refuses.
  * However the box around the list scrolls, a dragged row stays under the pointer. Held past an edge of that box, it
@@ -195,6 +197,7 @@ export function mount(root, { send, mirror, t }) {
   const entries = () => [...list.querySelectorAll("li[data-qid]")];
   let last = "";
   let dragging = false;
+  let shuffleHidAt = -MOVED_IN_MS;
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
   let touched = /** @type {PointerEvent | null} */ (null);
   window.addEventListener("pointerdown", (event) => {
@@ -222,7 +225,9 @@ export function mount(root, { send, mirror, t }) {
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     clear.hidden = !mirror.caps.includes("clear");
+    const shown = !shuffle.hidden;
     shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < (mirror.state.queue?.shuffle ? 1 : 2);
+    if (shown && shuffle.hidden) shuffleHidAt = performance.now();
     drawShuffle();
     drawRepeat?.();
     off.hidden = on !== false || fresh;
@@ -368,11 +373,9 @@ export function mount(root, { send, mirror, t }) {
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
   });
-  let onShuffle = false;
-  root.addEventListener("click", (event) => {
-    if (event.detail < 2) onShuffle = shuffle.contains(/** @type {Node} */ (event.target));
-    else if (onShuffle && shuffle.hidden) event.stopPropagation();
-  }, true);
+  repeat?.addEventListener("click", (event) => {
+    if (event.timeStamp - shuffleHidAt < MOVED_IN_MS) event.stopImmediatePropagation();
+  });
   const drawShuffle = turnKey(shuffle, "shuffle", { send, mirror }, told);
   const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
   search.addEventListener("click", () => document.dispatchEvent(new Event("ritmelli:open-search")));
