@@ -27,6 +27,11 @@ import { open } from "./transport.js";
  *   track does not play or its second is not known.
  * - mirror.hear(fn): fn runs after each new meter, and subscribe does not.
  *
+ * When a layout moves, measures or listens to parts of a piece, mount returns them in an object, as in
+ * const { text, outgoingCover } = hero(places.hero, tools). The layout never looks for a part by a class or an id that
+ * the piece writes in its markup. partOf finds a part and throws when the markup lacks it: a part that mount does not
+ * use itself needs it. What a layout asks about a click is a function the piece exports, such as playsRow of the queue.
+ *
  * Draw once in mount, then again in fn. Read the mirror and never write it: each field is frozen, so a write throws,
  * a nested one too, and tsc refuses an assignment or a push before the page runs.
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
