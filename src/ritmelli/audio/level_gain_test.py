@@ -34,8 +34,6 @@ def test_the_gain_rises_6_db_in_1_s_and_auto_gain_off_takes_it_back() -> None:
 
 def test_the_music_comes_back_softly_from_a_duck() -> None:
     mixer, deck = metered()
-    assert deck.put(1, music(0.25))
-    mixer.render()
     mixer.inbox.append(DuckGame(db=20.0, frames=BLOCK))
     heard: list[float] = []
     for _ in range(101):

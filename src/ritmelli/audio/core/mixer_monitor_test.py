@@ -39,18 +39,20 @@ def test_one_s_own_voice_reaches_the_headphones_at_its_level() -> None:
 
 
 def test_a_duck_lowers_the_music_in_the_headphones_and_not_one_s_voice() -> None:
-    parts = Parts(MusicGain(0.25), MonitorMusic(True, 0.5), MonitorVoice(True, 0.75))
-    parts.inbox.append(Load(1, 0, 1, 0.0))
+    parts = Parts(MusicGain(0.25), MonitorMusic(True, 0.5), Load(1, 0, 1, 0.0))
     parts.mixer.render()
     parts.play(0.5)
     parts.inbox.append(DuckGame(6.0, BLOCK))
+    voice = np.full(BLOCK, 0.25, np.float32)
     heard = list[tuple[float, float]]()
-    for _ in range(32):
+    for block in range(32):
         parts.put(0.5)
-        parts.mixer.voice(np.full(BLOCK, 0.25, np.float32), False)
+        parts.inbox.append(MonitorVoice(block % 2 == 1, 0.75))
+        parts.mixer.voice(voice if block % 4 < 2 else None, False)
         game, headphones = parts.mixer.render()
         assert headphones is not None
-        assert np.allclose(headphones - 0.75 * 0.25, 2 * game, rtol=0, atol=1e-6)
+        own = 0.75 * 0.25 * (block % 4 == 1)
+        assert np.allclose(headphones - own, 2 * game, rtol=0, atol=1e-6)
         heard.append((float(game[-1, 0]), parts.levels.now["track"]))
     ends = [10 ** (min(0.2 * block - 6, 0) / 20) for block in range(32)]
     assert np.allclose(heard, [(0.125 * end, 0.25 * end) for end in ends])
