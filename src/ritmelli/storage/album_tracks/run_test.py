@@ -35,11 +35,11 @@ def test_the_old_and_the_new_file_open_together_and_a_save_writes_the_new_one(
         "cover": "https://c.example/1",
         "duration": 199.0,
     }
-    rows = [{"ref": "youtube:fixture0012", "track": song}]
+    rows = [{"ref": "youtube:fixture0010", "track": song}]
     new = json.dumps({"version": 1, "looked_up": rows})
     written(tmp_path, {"versoes_audio.json": OLD, "album_tracks.json": new})
     state, notes = run.opened(tmp_path, State())
-    found = (OPENED[0], VideoAlbumTrack("youtube:fixture0012", SONG))
+    found = (OPENED[1], VideoAlbumTrack("youtube:fixture0010", SONG))
     assert (state[AutoplayState].looked_up, notes) == (found, ())
 
     later = (*found, VideoAlbumTrack("youtube:fixture0016", None))

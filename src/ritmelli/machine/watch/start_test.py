@@ -1,6 +1,6 @@
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, override
@@ -11,19 +11,32 @@ import pytest
 from ritmelli.audio import run as audio
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.calls import Record, record_with
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.parts_test import scripted
+from ritmelli.machine.watch.start import Clocks
 from ritmelli.reports.allowlist_test import SECRETS
 
-NIGHT = 8 * 3600.0
+
+def asleep(seconds: float, /) -> Clocks:
+    """The app worked before the PC slept, in the same turn."""
+    return Clocks(0.0, seconds, 0.5)
+
+
+NIGHT = asleep(8 * 3600.0)
 SILENCE = meter(0, 0.0)
 STALL = ("stall.sound", {"seconds": 3.0})
+SLEPT = ("app.slept", {"lasted_seconds": 28800.0})
 
 
 def over(lasted: float, /) -> tuple[str, Any]:
     return "stall.sound", {"over": True, "lasted_seconds": lasted}
+
+
+def suspended(lasted: float, /) -> tuple[str, Any]:
+    return "app.suspended", {"lasted_seconds": lasted}
 
 
 def silence(*frames: int | None) -> list[Meter | None]:
@@ -32,34 +45,76 @@ def silence(*frames: int | None) -> list[Meter | None]:
 
 
 class Pc:
-    """A PC on for a NIGHT when the watch starts. Its clock goes on by each wait of the
-    watch, and then by what holds the whole app in that turn."""
+    """A PC that was on and asleep before the watch starts, so its clocks differ. They
+    go on by each wait of the watch, and by what holds the whole app in that turn. That
+    comes right after as many reads of a clock as each of `after` says: 0 is still in
+    the wait, and from 1 to 3 the watch has read some of its clocks and not the rest, or
+    not come back from the last."""
 
-    def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
-        self.recorded, self.patch = recorded, monkeypatch
+    def __init__(
+        self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /, *after: int
+    ) -> None:
+        self.recorded, self.patch, self.after = recorded, monkeypatch, after
         self.loop = Mock(is_running=lambda: False)
 
     def told(
-        self, *held: float, sound: str | Sequence[Meter | None], closed: float = 0.0
+        self,
+        *held: Clocks | float,
+        sound: str | Sequence[Meter | None] = "",
+        starting: Clocks | float = 0.0,
+        closed: Clocks | float = 0.0,
+        writing: Clocks | float = 0.0,
     ) -> list[tuple[str, Any]]:
-        """The code and the numbers of each line. `sound` is the script of the sound, or
-        the meters the one of the app gives: the first as the watch starts, and the last
-        from then on. The app closes `closed` seconds after the last turn."""
-        now, left, ended = NIGHT, iter(held), threading.Event()
+        """The code and the numbers of each line. A number held the app with no work,
+        for so many seconds. `sound` is the script of the sound, or the meters the one
+        of the app gives: the first as the watch starts, and the last from then on.
+        `starting` holds the app in the first read of the clocks, which begins with one
+        more of the time awake. The app closes `closed` after the last turn, and
+        `writing` holds the first line before it is out. The `at` of a line is its
+        second awake."""
+        now, left, ended = Clocks(100.0, 28900.0, 7.0), iter(held), threading.Event()
+
+        def after(by: Clocks | float, /) -> Iterator[Clocks | float]:
+            return iter([by if reads in self.after else 0.0 for reads in range(8)])
+
+        holds, delay = after(starting), iter([writing])
+        next(holds)
+
+        def go_on(by: Clocks | float, /) -> None:
+            nonlocal now
+            by = by if isinstance(by, Clocks) else Clocks(by, by, 0.0)
+            now = Clocks(*map(sum, zip(now, by, strict=True)))
+
+        def clock(name: str, /) -> Callable[[], float]:
+            def read() -> float:
+                seconds = getattr(now, name)
+                go_on(next(holds, 0.0))
+                return seconds
+
+            return read
+
+        def put(record: Record, /) -> None:
+            go_on(next(delay, 0.0))
+            self.recorded.append(record | {"at": now.awake - 100.0})
 
         class Paced(threading.Event):
             @override
             def wait(self, timeout: float | None = None) -> bool:
-                nonlocal now
-                if (seconds := next(left, None)) is None:
-                    now += closed
+                nonlocal holds
+                if (by := next(left, None)) is None:
+                    by = closed
                     ended.set()
-                    return True
-                now += (timeout or 0.0) + seconds
-                return False
+                else:
+                    go_on(timeout or 0.0)
+                holds = after(by)
+                go_on(next(holds))
+                return ended.is_set()
 
+        clocks = {"monotonic": clock("real"), "process_time": clock("worked")}
         self.patch.setattr(start, "Event", Paced)
-        self.patch.setattr(start, "time", SimpleNamespace(monotonic=lambda: now))
+        self.patch.setattr(start, "awake", clock("awake"))
+        self.patch.setattr(start, "time", SimpleNamespace(**clocks))
+        record_with(put)
 
         def watched(loop: Any, began: float, /) -> list[Part]:
             if isinstance(sound, str):
@@ -80,7 +135,7 @@ class Pc:
 
 @pytest.fixture
 def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
-    return Pc(recorded, monkeypatch)
+    return Pc(recorded, monkeypatch, 0)
 
 
 def test_a_sound_that_gives_no_new_frame_is_told_once(pc: Pc) -> None:
@@ -100,19 +155,21 @@ def test_only_a_frame_newer_than_the_one_the_wait_began_with_is_a_sound_that_goe
     first = pc.recorded[0]["threads"][0]
     assert (first["name"], first["stuck"]) == ("ritmelli-sound", True)
     assert pc.told(*[0.0] * 4, sound=silence(7, 7, 7, 7, 8)) == [STALL, over(4.0)]
-    assert pc.told(0.0, NIGHT, 0.0, 0.0, 0.0, sound=silence(1, 2, 50)) == [STALL]
+    woken = pc.told(0.0, NIGHT, 0.0, 0.0, 0.0, sound=silence(1, 2, 50))
+    assert woken == [SLEPT, STALL]
     assert pc.told(0.0, 0.0, 0.0, sound=silence(None)) == [STALL]
 
 
 def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -> None:
-    assert pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, sound="xxxxx") == []
-    assert pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, sound="xxxxxxx") == [STALL]
-    assert pc.told(2.0, sound="x") == []
-    assert pc.told(1.9996, sound="x") == []
+    assert pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, sound="xxxxx") == [SLEPT]
+    again = pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, sound="xxxxxxx")
+    assert again == [SLEPT, STALL]
+    assert pc.told(2.0, sound="x") == [suspended(3.0)]
+    assert pc.told(1.9996, sound="x") == [suspended(3.0)]
     assert pc.told(0.0, 1.5, sound="xxx") == [("stall.sound", {"seconds": 3.5})]
     due = [("stall.sound", {"seconds": 3.99})]
     assert pc.told(1.99, 0.0, sound=silence(7)) == due
-    quiet = [STALL, over(4.0), ("stall.sound", {"seconds": 60.75})]
+    quiet = [STALL, over(4.0), SLEPT, ("stall.sound", {"seconds": 60.75})]
     script = "xxx." + "x" * 62
     assert pc.told(*[0.0] * 4, NIGHT, 0.75, *[0.0] * 59, sound=script) == quiet
 
@@ -120,8 +177,10 @@ def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -
 def test_a_stall_already_told_goes_on_without_the_turn_the_app_was_suspended(
     pc: Pc,
 ) -> None:
-    assert pc.told(0.0, 0.0, 0.0, 9.0, 0.0, sound="xxxx") == [STALL, over(4.0)]
-    assert pc.told(*[0.0] * 8, 90.0, 0.0, sound="x" * 9) == [STALL, over(9.0)]
+    told = pc.told(0.0, 0.0, 0.0, 9.0, 0.0, sound="xxxx")
+    assert told == [STALL, suspended(10.0), over(4.0)]
+    told = pc.told(*[0.0] * 8, 90.0, 0.0, sound="x" * 9)
+    assert told == [STALL, suspended(91.0), over(9.0)]
 
 
 def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
