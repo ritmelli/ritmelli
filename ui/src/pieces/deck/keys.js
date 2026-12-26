@@ -13,11 +13,12 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * any other error on the screen. Space presses instead the button that a Tab gave the focus, as long as the person has
  * done nothing since but press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click
  * left with the focus, since any key turns it on. A held Space belongs to `taker`, the element of its first keydown,
- * until that element loses the focus or the mouse or a finger presses anywhere. From then on it presses and types
- * nothing, also with the focus back on that element. Space keeps the page from scrolling, also held or while the search
- * is open, but not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role
- * that may not send toggle neither key acts on the deck, so a Space meant for something else never pauses the music of
- * everyone. The page still keeps that Space, so it does not press a button that a click left with the focus either.
+ * until that element loses the focus. Its repeats and its release ask again, by `takes`: once a click or another key
+ * came, or what `browserKeeps` saw open has closed, as the queue on Esc, they press nothing. Space keeps the page from
+ * scrolling, also held or while the search is open, but not with a Ctrl, Alt or Windows key held, nor while
+ * `browserKeeps` leaves it to the browser. For a role that may not send toggle neither key acts on the deck, so a Space
+ * meant for something else never pauses the music of everyone. The page still keeps that Space, so it does not press a
+ * button that a click left with the focus either.
  * @param {Tools} tools
  * @param {() => void} toggle
  */
@@ -39,21 +40,21 @@ export function pageKeys({ send, mirror }, toggle) {
     forget();
     tabbing = event.key === "Tab";
   }, true);
-  const release = () => {
+  document.addEventListener("focusout", () => {
     taker = null;
-  };
-  addEventListener("pointerdown", release, true);
-  document.addEventListener("focusout", release);
+  });
   document.addEventListener("focusin", (event) => {
-    tabbed = tabbing ? event.target : null;
+    tabbed = tabbing && event.target instanceof HTMLButtonElement ? event.target : null;
     tabbing = false;
   });
+  /** @param {EventTarget | null} target */
+  const takes = (target) => target === taker && (target === tabbed || browserKeeps(target));
   document.addEventListener("keydown", (event) => {
     const space = event.code === "Space";
     const held = event.ctrlKey || event.metaKey || event.altKey;
-    const presses = space && !held && event.target === tabbed && event.target instanceof HTMLButtonElement;
+    const presses = space && !held && event.target === tabbed;
     if (space && !event.repeat) taker = presses || browserKeeps(event.target) ? event.target : null;
-    if (space && !held && event.target !== taker) event.preventDefault();
+    if (space && !held && !takes(event.target)) event.preventDefault();
     if (presses || !mirror.caps.includes("toggle") || !pageKeyActs(event)) return;
     const deck = mirror.state.playback;
     if (space) toggle();
@@ -66,6 +67,6 @@ export function pageKeys({ send, mirror }, toggle) {
   });
   document.addEventListener("keyup", (event) => {
     if (event.key === "Tab") tabbing = false;
-    if (event.code === "Space" && event.target !== taker) event.preventDefault();
+    if (event.code === "Space" && !takes(event.target)) event.preventDefault();
   });
 }
