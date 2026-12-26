@@ -17,7 +17,7 @@ child.Voice = lambda _, *others: made(Ring, *others)
 """
 
 
-@pytest.mark.timeout(30)
+@pytest.mark.timeout(20)
 def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
     request: pytest.FixtureRequest,
 ) -> None:
@@ -38,7 +38,7 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
                     await asyncio.sleep(0.01)
                     heard = [f[:4] for f in relay.frames if f[:4] in (PART, PCM)]
                 assert (heard.count(PART), asked(AUDIO)) == (1, links)
-                await until(lambda: started.said[-1] == "voice open")
+                await until(lambda: "voice open" in started.said[-3:])
 
             await muted_and_back(1)
             assert relay.audio

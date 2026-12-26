@@ -86,7 +86,7 @@ class Voice:
         turned on, says `voice open` at once, and a reason only when it lasted."""
         try:
             await self._asked.wait()
-            said, why, since = "", self._why(), self._clock.now()
+            said, why, since = "", "closed", self._clock.now()
             async with asyncio.TaskGroup() as group:
                 while not self._over or said != "closed":
                     if why != self._why():
