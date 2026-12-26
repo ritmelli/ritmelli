@@ -21,7 +21,7 @@ let before = [];
 function check(event) {
   if (event.type === "mousedown") {
     if (event.button || event.sourceCapabilities?.firesTouchEvents) return;
-    // A new run of presses forgets the last one here, since with another button held a press has no pointerdown.
+    // A press with count 1 is a new run and always acts, also one that a held button leaves with no pointerdown.
     if (event.detail < 2) before = [];
     const still = mouse && before.find((each) => each instanceof Element && each.isConnected);
     stopped = still instanceof Element && !seen(still);
