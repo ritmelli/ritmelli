@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "filter/bench/raw_voice_open_test.py", "rule": "I001", "time": "2026-12-26T17:33:03+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "ef874f9a7a285ccf3bba5dec3ddcc44962bdd46b55c478dcb62ad037a2915814"
+  "fingerprint": "77a799aab6c256daddb943e160a4ba2bc6612ec84da0ba64d6e684774de0faa0"
 }
