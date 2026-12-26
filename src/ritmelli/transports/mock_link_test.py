@@ -58,7 +58,7 @@ def linked(
     capsys: pytest.CaptureFixture[str],
 ) -> Linked:
     async def serve(keeper: Keeper, talk: Talk) -> None:
-        made = web.Application(handler_args={"handler_cancellation": True})
+        made = web.Application()
         PageLink(keeper).join(made)
         async with TestClient(TestServer(made)) as http:
             await talk(http, keeper)
@@ -120,8 +120,10 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(
             ]
         said["state"] = {**SEEN, "mix": {"volume": 0.5}}
         changes = (("volume", 0.5), ("monitor_volume", 0.1))
+        (loop := asyncio.get_running_loop()).set_debug(True)
         asked = [keeper.submit(n, {"level": to}, Role.PC, "") for n, to in changes]
         each = [{**said, "rev": reply.result(5).rev} for reply in asked]
+        loop.set_debug(False)
         assert [await heard(page, 2) for page in pages] == [each, each]
         late = await opened(http, hello(await a_pass(http)))
         assert (await heard(late, 3))[-1] == each[-1]
