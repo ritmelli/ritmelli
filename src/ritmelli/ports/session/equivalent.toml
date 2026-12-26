@@ -9,3 +9,9 @@ file = "src/ritmelli/ports/session/voice.py"
 function = "Voice"
 change = "self._clock.now() - since > LASTED_S -> self._clock.now() - since >= LASTED_S"
 why = "Only a look exactly LASTED_S after the reason came tells them apart, and the next look says it LOOK_S later."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/lines.py"
+function = "ChildLine.event_of"
+change = "return None -> pass"
+why = "The last case ends the function, which then gives None by itself. pyright asks for that case, and RET503 of ruff for its return."

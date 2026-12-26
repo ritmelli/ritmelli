@@ -69,6 +69,7 @@ class Mic:
     def __init__(self, guid: str, bus: str) -> None:
         self.guid, self.bus, self.id_failure, self.failing = guid, bus, 0, ""
         self.muted = self.unplugged = False
+        self.context = range(1, 17)
         self.called, self.threads = list[str](), set[int]()
         self.listeners, self.meanwhile = list[tuple[Any, Any]](), list[bool]()
 
@@ -85,7 +86,7 @@ class Mic:
         in_a_thread(self.notify)
 
     def notify(self) -> None:
-        context, volumes = (c_ubyte * 16)(*range(1, 17)), (c_float * 1)(0.5)
+        context, volumes = (c_ubyte * 16)(*self.context), (c_float * 1)(0.5)
         told = Notification(context, self.muted, 0.5, 1, volumes)
         for _, listener in self.listeners:
             listener.OnNotify(ctypes.byref(told))

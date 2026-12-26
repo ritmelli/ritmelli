@@ -13,6 +13,7 @@ from ritmelli.audio.ring import Lap, Layout, Ring
 from ritmelli.audio.ring_raw_voice_test import MIC, OTHER
 from ritmelli.audio.ring_test import NOW, Recording, opened
 from ritmelli.audio.ring_test import text as text
+from ritmelli.audio.ring_voice_by_app_test import Doubled
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer
@@ -30,7 +31,7 @@ class Bench:
         _, self.record = opened(text)
         memory, layout = self.record.view(np.uint8), Layout.parse(text)
         laps, self.now = list[Lap](), 0.0
-        self.in_the_lap: Callable[[], None] = lambda: None
+        self.in_the_lap: Callable[[], Any] = lambda: None
 
         def kept(*parts: Any) -> Lap:
             laps.append(Lap(*parts))
@@ -59,8 +60,8 @@ class Bench:
         return self.after()
 
     def reopened(self, inside: int, *effects: Effect) -> int:
-        self.after(SendVoicePreset(bytes(65537), b""))
-        self.after()
+        self.after(SendVoicePreset(bytes(self.record["preset"].size + 1), b""))
+        assert self.writes(self.after) == [("alvo", MIC)]
         self.record["pista_reservado"] = inside
         self.now += 1
         return self.after(*effects)
@@ -81,13 +82,24 @@ def test_each_closing_changes_the_permission_and_it_starts_at_0(bench: Bench) ->
     after, stop = bench.after, ShareRawVoice(False)
     assert [after(), after(UNMUTE), after(SHARE), after(SHARE, UNMUTE)] == [0, 0, 1, 1]
     assert [after(MUTE), after(UNMUTE), after(MUTE, UNMUTE)] == [0, 2, 3]
-    assert [after(stop), after(MUTE, SHARE), after(UNMUTE)] == [0, 0, 4]
+    assert [after(stop, stop), after(MUTE, SHARE), after(UNMUTE)] == [0, 0, 4]
     assert [after(stop, SHARE), after(MUTE, stop, SHARE, UNMUTE)] == [5, 6]
-    assert bench.lap.sharing == (True, False, 7)
+    assert bench.lap.sharing == (True, False, 8)
+
+
+def test_an_effect_in_the_filter_or_the_app_keeps_the_permission(bench: Bench) -> None:
+    bench.in_the_lap = Doubled
+    for error in (0, 1):
+        bench.after(SHARE, SendVoicePreset(b"fx", b"app"))
+        bench.after()
+        bench.record["preset_feito"] = bench.record["preset_seq"]
+        bench.record["preset_erro"] = error
+        assert [bench.after(), bench.after()] == [1, 1]
+        assert int(bench.record["sem_voz"][0]) == error
 
 
 def test_another_microphone_changes_the_permission_and_none_is_0(bench: Bench) -> None:
-    assert [bench.after(SHARE, target=t) for t in (MIC, OTHER, 0, MIC)] == [1, 2, 0, 3]
+    assert [bench.after(SHARE, target=t) for t in (OTHER, MIC, 0, MIC)] == [1, 2, 0, 3]
     assert bench.after_in_the_lap(lambda: bench.sound.use(Nothing(), OTHER)) == 3
     assert (int(bench.record["alvo"][0]), bench.after(target=OTHER)) == (MIC, 4)
 

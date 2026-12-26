@@ -1,6 +1,7 @@
 import re
 from typing import Any
 
+from ritmelli.diagnostics import described
 from ritmelli.reports.allowlist import Kept, ago, rounded
 from ritmelli.reports.crash_event_test import CODE, CRASH, DEBUG_ID
 
@@ -66,6 +67,9 @@ def test_no_field_lets_a_secret_out() -> None:
             for raw in (planted(kind, secret), torn):
                 assert Kept.of_record(raw).fields == {"kind": kind, "numbers": {}}
         assert Kept.of_record(planted("start", secret)).fields == {}
+        fault = described(OSError(13, secret), "session") | {"process": "session"}
+        whole = {"kind": "fault", "where": "session", "process": "session"}
+        assert Kept.of_record(fault) == (whole | {"numbers": {"errno": 13}}, 0)
         crash = planted("crash", secret)
         after = {"version": f"10.0{secret}", "debug_id": DEBUG_ID + secret}
         ntdll = crash | after | {"module": "ntdll.dll"}
@@ -100,12 +104,12 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     numbers = {"errno": 13}
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
     listed = ("pc.error", "health", "_drain", "ritmelli-waveform", "Timer", "pywebview")
-    for place in (*listed, "session", "skip", "DeckStarted", "OpenDevices"):
+    threads = ("stall-watch", "listen")
+    for place in (*listed, *threads, "skip", "DeckStarted", "OpenDevices"):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
-    for process in ("deno", "session"):
-        child = Kept.of_record(journaled("child", process=process, numbers="torn"))
-        assert child == ({"kind": "child", "process": process, "numbers": {}}, 1)
+    child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
+    assert child == ({"kind": "child", "process": "deno", "numbers": {}}, 1)
     stall = Kept.of_record(journaled("stall", code="stall.box", threads=[], job="Wait"))
     assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
     assert Kept.of_record({"kind": "start", "pid": 4012}) == ({}, 2)

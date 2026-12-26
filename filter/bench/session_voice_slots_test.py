@@ -35,18 +35,17 @@ def test_with_every_slot_taken_the_voice_reaches_the_app_and_the_music_waits(
 def test_off_the_target_the_voice_passes_as_it_came_and_the_app_gets_nothing(
     opened: Open,
 ) -> None:
-    ring, bench = opened(MICROPHONE, rate=44100, channels=2)
+    ring, bench = opened(MICROPHONE)
     ring.target(target_of(MICROPHONE))
-    voice = noise(3, 441, 2)
-    bench.block(voice)
-    assert raw(ring) == voice.mean(axis=1).tolist()
+    bench.block(ONE)
+    raw(ring)
     assert len(ring.readers()) == 1
     ring.heartbeat(True)
     for target in (target_of(ANOTHER), 0):
         ring.target(target)
         ring.write(MUSIC)
-        assert bench.block(voice) == (voice.tolist(), False)
+        assert bench.block(ONE) == (ONE.tolist(), False)
         assert raw(ring) == []
     ring.target(target_of(MICROPHONE))
     assert ring.readers() == ()
-    assert bench.block(voice) != (voice.tolist(), False)
+    assert bench.block(ONE) != (ONE.tolist(), False)

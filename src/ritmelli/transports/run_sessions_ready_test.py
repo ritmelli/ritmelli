@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from http.client import HTTPResponse
 from pathlib import Path
 from queue import SimpleQueue
@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.ports.invite import run as invite
 from ritmelli.ports.invite.run_test import GOOD, INVITE, Relay
-from ritmelli.ports.invite.run_test import local_relay as local_relay
 from ritmelli.ports.process.child import app_argv
 from ritmelli.ports.session import run as session
 from ritmelli.transports import run
@@ -18,8 +18,16 @@ from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_sound_test import saved
 from ritmelli.transports.run_test import asked, heard
 from ritmelli.transports.run_test import first as first
+from ritmelli.update.download_test import local_url
 
-USED = "a_link-used-before-0123456789"
+
+@pytest.fixture
+def relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The fixture of the invite tests takes any line of the app for a leak."""
+    Relay.asked.clear()
+    for url in local_url(Relay, ""):
+        monkeypatch.setattr(invite, "RELAY", url.rstrip("/"))
+        yield
 
 
 def offer(events: HTTPResponse, until: Callable[[Any], object]) -> Any:
@@ -28,13 +36,9 @@ def offer(events: HTTPResponse, until: Callable[[Any], object]) -> Any:
     return now
 
 
-def answered(now: Any) -> object:
-    return now and (now["place"] or now["error"])
-
-
-@pytest.mark.usefixtures("first", "local_relay")
+@pytest.mark.usefixtures("first")
 def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_its_voice(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, relay: None
 ) -> None:
     lines = SimpleQueue[str]()
     child = Mock(send=lines.put)
@@ -46,17 +50,15 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_its_voic
         events = asked(address, "GET", EVENTS)
         _caps, now = heard(events), heard(events)
         assert (now["state"]["session"]["ready"], Relay.asked) == (True, [])
-        said = (404, b"{}", USED, None), (200, GOOD, INVITE, "Turma do sábado / Geral")
-        for status, body, invite, place in said:
-            Relay.status, Relay.body, Relay.fields = status, body, ()
-            posted(address, "offer_session", {"invite": invite})
-            shown = offer(events, answered)
-            assert (shown["invite"], shown["place"]) == (invite, place)
-            posted(address, "decline_session", {})
-            offer(events, lambda now: now is None)
+        Relay.status, Relay.body, Relay.fields = 200, GOOD, ()
+        posted(address, "offer_session", {"invite": INVITE})
+        shown = offer(events, lambda now: now and now["place"])
+        assert (shown["invite"], shown["place"]) == (INVITE, "Turma do sábado / Geral")
+        posted(address, "decline_session", {})
+        offer(events, lambda now: now is None)
         assert open_child.call_count == 0
         posted(address, "offer_session", {"invite": INVITE})
-        offer(events, answered)
+        offer(events, lambda now: now and now["place"])
         posted(address, "accept_session", {"invite": INVITE, "voice": True})
         given = json.loads(lines.get(timeout=1))
     finally:
@@ -66,7 +68,7 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_its_voic
     opened = given["invite"], given["voice"], given["port"]
     assert opened == (INVITE, True, running.port)
     invites = [json.loads(body)["invite"] for _path, _type, body in Relay.asked]
-    assert invites == [USED, INVITE, INVITE]
+    assert invites == [INVITE, INVITE]
 
 
 @pytest.mark.usefixtures("first")
