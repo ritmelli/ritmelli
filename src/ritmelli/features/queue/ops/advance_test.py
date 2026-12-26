@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import product
 
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
@@ -95,11 +96,15 @@ def test_a_chosen_clip_takes_only_its_own_video_and_album_track_out_of_the_moved
 ):
     clip, album = "youtube:aBcD234-x_Y", "youtube:eFgH567-z_W"
     track = AlbumTrack(album, "One", None, None, None)
-    known = State().put(AutoplayState(looked_up=(VideoAlbumTrack(clip, track),)))
+    known = AutoplayState(looked_up=(VideoAlbumTrack(clip, track),))
     chosen = Entry("q1", clip, "One")
     same = Entry("q2", clip, "One", similar=True, pinned=True)
     near = (replace(same, ref=clip.lower()), replace(same, ref=album.lower()))
     stay = tuple(replace(each, qid=f"q{n}") for n, each in enumerate(near, 4))
-    items = (chosen, same, *stay, replace(same, qid="q3", ref=album))
-    taken = advance(known.put(QueueState(items=items)))
-    assert taken and taken[0][QueueState].items == stay
+    loose = replace(near[0], qid="q6", pinned=False, video=clip.lower()[8:])
+    items = (chosen, same, *stay, loose, replace(same, qid="q3", ref=album))
+    for on, heard in product((True, False), repeat=2):
+        played = (near[0].ref,) if heard else ()
+        queue = QueueState(items=items, shuffle=heard, played=played)
+        taken = advance(State().put(replace(known, on=on)).put(queue))
+        assert taken and taken[0][QueueState].items == stay

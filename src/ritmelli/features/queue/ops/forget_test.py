@@ -7,6 +7,7 @@ from ritmelli.kernel import State
 
 GONE = Entry("q1", "shelf:r1", "One")
 KEPT = Entry("q2", "shelf:r2", "Two")
+ONE = Track("shelf:r1", "One")
 
 
 def test_the_entries_and_tracks_of_the_ref_leave_the_queue_order_and_history() -> None:
@@ -46,6 +47,6 @@ def test_a_live_link_leaves_the_queue_order_and_history_by_its_video() -> None:
 def test_a_ref_only_in_the_history_leaves_it_and_one_that_starts_as_it_stays() -> None:
     near = (Track("shelf:r10", "Ten"), Track("shelf:R1", "Other"))
     for items in ((), (KEPT, replace(KEPT, qid="q3", ref="shelf:r10"))):
-        queue = QueueState(items=items, history=(Track("shelf:r1", "One"), *near))
+        queue = QueueState(items=items, history=(ONE, *near, ONE))
         left = replace(queue, history=near)
         assert forget(State().put(queue), "shelf:r1") == State().put(left)
