@@ -18,6 +18,7 @@ class Outside:
     def __init__(self, path: Path, patch: pytest.MonkeyPatch, /) -> None:
         self.reads = self.swaps = False
         self.waits: list[float] = []
+        self.now, self.fsync = 0.0, Mock()
         self.at: dict[int, Callable[[], object]] = {}
         self._path, self._read, self._replace = path, Path.read_bytes, os.replace
 
@@ -28,7 +29,8 @@ class Outside:
 
         patch.setattr(Path, "read_bytes", held)
         patch.setattr(os, "replace", self._swapped)
-        patch.setattr(os, "fsync", Mock())
+        patch.setattr(os, "fsync", self.fsync)
+        patch.setattr(disk.time, "monotonic", lambda: self.now)
         patch.setattr(disk.time, "sleep", self._slept)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
@@ -38,6 +40,7 @@ class Outside:
 
     def _slept(self, seconds: float, /) -> None:
         self.waits.append(seconds)
+        self.now += seconds
         self.at.get(len(self.waits), int)()
 
     def holds(self, on: bool, /) -> None:
@@ -66,6 +69,11 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     assert disk.rewrite(path, after) == disk.Unreadable(str(REFUSED))
     outside.reads = False
     assert (path.read_bytes(), len(outside.waits)) == (b"new after none", WAITS)
+    outside.now = 0.0
+    outside.holds(True)
+    with pytest.raises(PermissionError, match="Permission denied"):
+        disk.rewrite(path, after)
+    assert (len(outside.waits), outside.now) == (WAITS + 100, 1.0)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -100,16 +108,19 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     assert (disk.rewrite(path, made), path.read_bytes()) == (b"last", b"new after last")
     assert (seen, len(outside.waits)) == ([b"old", b"theirs", b"last"], 3)
 
-    def chased(held: disk.Held, /) -> tuple[bytes, None]:
-        path.write_bytes(f"after {held!r}"[:200].encode() + bytes(len(outside.waits)))
-        return b"new", None
+    temporaries: list[int] = []
 
-    monkeypatch.setattr(disk, "TRIES", 3)
+    def changed(_: int) -> None:
+        temporaries.append(len([*tmp_path.glob("*.tmp")]))
+        path.write_bytes(bytes(len(temporaries)))
+        outside.now += 0.3
+
+    outside.now, outside.fsync.side_effect = 0.0, changed
     with pytest.raises(
         PermissionError, match=r"^settings\.json changed as it was saved$"
     ):
-        disk.rewrite(path, chased)
-    assert len(outside.waits) == 3 + 2
+        disk.rewrite(path, after)
+    assert (temporaries, outside.now) == ([1] * 4, pytest.approx(1.23))
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 

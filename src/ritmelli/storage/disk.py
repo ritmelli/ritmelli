@@ -5,7 +5,6 @@ import time
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
-from functools import cache, partial
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -25,14 +24,6 @@ class Unreadable:
 
 
 type Held = bytes | Unreadable | None
-
-
-def _patiently[T](act: Callable[[], T], /) -> T:
-    for _ in range(int(TRIES) - 1):
-        with suppress(PermissionError):
-            return act()
-        time.sleep(STEP)
-    return act()
 
 
 def contents(path: Path, /) -> Held:
@@ -103,7 +94,12 @@ def _temporary(path: Path, data: bytes, /) -> Path:
 def write_bytes(path: Path, data: bytes, /) -> None:
     temporary = _temporary(path, data)
     try:
-        _patiently(partial(os.replace, temporary, path))
+        for _ in range(int(TRIES) - 1):
+            with suppress(PermissionError):
+                os.replace(temporary, path)
+                return
+            time.sleep(STEP)
+        os.replace(temporary, path)
     except BaseException:
         temporary.unlink()
         raise
@@ -111,29 +107,31 @@ def write_bytes(path: Path, data: bytes, /) -> None:
 
 def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try reads path, and swaps only if a second read gives the same.
-    A file that refuses both reads and takes the swap is written over unread. A folder
-    that takes no new file fails with no wait."""
-    temporaries: list[Path] = []
-
-    @cache
-    def ready(held: Held) -> tuple[Path, T]:
-        data, result = made(held)
-        temporaries.append(_temporary(path, data))
-        return temporaries[-1], result
-
-    def swap() -> T:
-        held = contents(path)
-        temporary, result = ready(held)
-        if contents(path) != held:
-            raise PermissionError(f"{path.name} changed as it was saved")
-        os.replace(temporary, path)
-        return result
-
+    came with them. Each try swaps only if a second read of path gives the same. When it
+    changed, the temporary file goes before a new one is written. No try starts past the
+    1 s of TRIES and STEP, and the time of the disk counts. A file that refuses both
+    reads and takes the swap is written over unread. A folder that takes no new file
+    fails with no wait."""
+    end = time.monotonic() + TRIES * STEP
+    held = contents(path)
+    data, result = made(held)
+    temporary = _temporary(path, data)
     try:
-        ready(contents(path))
-        return _patiently(swap)
+        while True:
+            try:
+                if contents(path) != held:
+                    raise PermissionError(f"{path.name} changed as it was saved")
+                os.replace(temporary, path)
+                return result
+            except PermissionError:
+                time.sleep(max(0.0, min(STEP, end - time.monotonic())))
+                if time.monotonic() >= end:
+                    raise
+            if (now := contents(path)) != held:
+                with suppress(OSError):
+                    temporary.unlink()
+                held, (data, result) = now, made(now)
+                temporary = _temporary(path, data)
     finally:
-        for each in temporaries:
-            with suppress(OSError):
-                each.unlink()
+        with suppress(OSError):
+            temporary.unlink()
