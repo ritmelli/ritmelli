@@ -41,6 +41,7 @@
   box-shadow: inset 0 1px rgb(255 255 255 / 8%); font-size: 14.5px; text-overflow: ellipsis; color: white;
 }
 #devices select:disabled { color: var(--text-muted); }
+#devices option { background: var(--glass-opaque); }
 @media (hover: hover) {
   #devices > .open:hover, #devices :is(select:enabled, .close):hover { background: rgb(255 255 255 / 20%); }
 }
