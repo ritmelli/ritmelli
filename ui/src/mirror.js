@@ -15,9 +15,10 @@ import { answers, open } from "./transports/local.js";
  *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
+ * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
+ *   so read them at the moment of the act, as send does.
  * - mirror.current: false on a page back in view until its first new state: the one it shows is of before.
  * - mirror.away: true while the page is out of view with no connection, so nothing tells it what is on the deck.
- * - mirror.subscribe(fn): fn runs after each change of any of these.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
@@ -94,7 +95,7 @@ export const mirror = Object.freeze({
   get rev() { return rev; },
   get online() { return online; },
   get current() { return current; },
-  get away() { return document.hidden && rev >= 0 && role !== "pc"; },
+  get away() { return document.hidden && !keeps(); },
   get meter() { return meter; },
   /** @param {() => void} fn */
   subscribe(fn) { listeners.add(fn); },
@@ -161,6 +162,11 @@ function lost() {
   tries += 1;
 }
 
+/** Whether the page keeps its connection out of view. */
+function keeps() {
+  return role === "pc" || rev < 0;
+}
+
 function letGo() {
   clearTimeout(retryTimer);
   closeTransport?.();
@@ -198,8 +204,7 @@ const page = {
 };
 
 function connect() {
-  clearTimeout(retryTimer);
-  closeTransport?.();
+  letGo();
   closeTransport = open(page);
   listen();
 }
@@ -209,7 +214,7 @@ document.addEventListener("visibilitychange", () => {
   listen();
   if (mirror.away) letGo();
   if (document.hidden) return;
-  current = role === "pc" || rev < 0;
+  current = keeps();
   connect();
   if (tries) count();
 });

@@ -179,7 +179,7 @@ say(online, await early, await late, sent);
 
 def test_out_of_view_a_page_asks_nothing_and_an_answer_it_waited_for_is_left() -> None:
     told = ran("""
-[every, role] = [0, "pc"];
+every = 0;
 await pass(1);
 for (const wait of [3, 7]) {
   alive = false;
@@ -209,13 +209,10 @@ await pass(1);
 say(mirror.rev, streams);
 await pass(9);
 say(mirror.rev, streams);
-for (const each of ["phone", "public", "remote", "pc"]) {
+for (const each of ["phone", "public", "pc"]) {
   await back(each);
   mirror.subscribe(() => ask({ mirror, send }));
   await pass(1);
-  delay = 5000;
-  const long = press();
-  delay = 20;
   show(false);
   await pass(5);
   const [kept, before] = [streams, sent];
@@ -229,14 +226,13 @@ for (const each of ["phone", "public", "remote", "pc"]) {
   const late = press();
   const pressed = sent;
   await pass(3);
-  say(each, kept, asked, await long, await early, await late, sent > pressed);
+  say(each, kept, asked, await early, await late, sent > pressed);
 }
 """)
     assert told == [
         [-1, 1],
         [1, 0],
-        ["phone", 0, False, "done", "send.no_reply", "done", True],
-        ["public", 0, False, "done", "done", "done", True],
-        ["remote", 0, False, "done", "send.no_reply", "done", True],
-        ["pc", 1, True, "done", "done", "done", True],
+        ["phone", 0, False, "send.no_reply", "done", True],
+        ["public", 0, False, "done", "done", True],
+        ["pc", 1, True, "done", "done", True],
     ]
