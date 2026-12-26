@@ -74,3 +74,24 @@ def test_only_a_list_change_that_opens_the_devices_ends_the_count() -> None:
     assert usb == Outcome(
         State().put(after), effects=(OpenDevices("default", "default"),)
     )
+
+
+def test_a_turn_opens_nothing_while_the_headphones_play_with_no_mic() -> None:
+    lost = filter_reader_lost(OPEN, FilterReaderLost()).state[DevicesState]
+    mic_gone = replace(
+        lost, chosen_headphones="default", outputs=("Phones", "Speakers")
+    )
+    mic_there = replace(lost, inputs=("Mic",), outputs=("Phones", "Speakers"))
+    both_gone = replace(lost, outputs=("Speakers",))
+    last_turn = replace(mic_gone, reader_reopens=2)
+    lists = (mic_gone, mic_there, both_gone, last_turn)
+    turns = [waited(State().put(listed), ENDED) for listed in lists]
+    default = OpenDevices("default", "default", lane="devices.reader_reopen")
+    assert [turn.effects for turn in turns] == [
+        (AGAIN,),
+        (REOPEN, AGAIN),
+        (default, AGAIN),
+        (),
+    ]
+    counts = [turn.state[DevicesState].reader_reopens for turn in turns]
+    assert counts == [1, 1, 1, 3]

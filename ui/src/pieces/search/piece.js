@@ -4,6 +4,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
+import { LINK } from "../link.js";
 import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
@@ -12,7 +13,7 @@ import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
-import { askRecordMenu } from "../shelf/menu.js";
+import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
 import { tempoText } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
@@ -33,8 +34,6 @@ const PAGE = 20;
 const LAST = 200;
 const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
-const LINK =
-  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
@@ -472,8 +471,8 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * On the phone, what a record of the shelf adds to its row, as the approved prototype draws it, for the sheet to show
-   * those of the open pane: on the Shelf, its tempo after its channel, Saved under them, and ⋯, which opens its menu;
-   * in the pane of the magnifier, which holds no menu, a ✓.
+   * those of the open pane: on the Shelf, its tempo after its channel, Saved under them, and ⋯, which opens its menu,
+   * where HAS_MENU; in the pane of the magnifier, which holds no menu, a ✓.
    * @param {LibraryRecord} record
    * @param {string} name
    * @param {HTMLElement} words
@@ -495,7 +494,7 @@ export function mount(root, { send, mirror, t }) {
     tick.innerHTML = icon("check");
     tick.setAttribute("role", "img");
     tick.setAttribute("aria-label", t("search.saved"));
-    return [options, tick];
+    return HAS_MENU ? [options, tick] : [tick];
   }
 
   const short = lit ? COMPACT : NARROW;
