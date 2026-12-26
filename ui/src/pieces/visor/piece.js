@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, deckStatus, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
@@ -314,10 +314,10 @@ export function mount(root, tools, summary) {
           if (going.seconds > mix.end) break;
           const shape = waveOf(mix.out.ref);
           if (!shape) break;
-          const at = behind(mix.plan, going.seconds - mix.plan.start);
-          const [fall, rise] = gains(mix.plan, at);
-          const old = { shape, seconds: outgoing(mix.plan, at), gain: fall, base: prior[i].gone };
-          if (at >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
+          const mixAt = behind(mix.plan, going.seconds - mix.plan.start);
+          const [fall, rise] = gains(mix.plan, mixAt);
+          const old = { shape, seconds: outgoing(mix.plan, mixAt), gain: fall, base: prior[i].gone };
+          if (mixAt >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
           going = old;
         }
         return [going, going];
@@ -333,10 +333,10 @@ export function mount(root, tools, summary) {
      * @param {boolean} played
      * @param {number} direction
      */
-    const half = ({ shape, seconds, gain, base }, x, played, direction) => {
+    const half = ({ shape, seconds, gain, base: tones }, x, played, direction) => {
       const i = Math.floor(seconds / STEP_S + 1e-6);
       if (!shape || i < 0 || i >= shape.count) return;
-      const colors = palette(base, gain)[played ? 1 : 0];
+      const colors = palette(tones, gain)[played ? 1 : 0];
       const tall = (0.7 + 0.3 * gain) * (axis - ROOM_PX);
       const [low, mid, high] = [0, 1, 2].map((band) => Math.round(shape.height[shape.bytes[3 * i + band]] * tall));
       [Math.max(low, mid, high), mid, high].forEach((size, band) => {
@@ -471,7 +471,7 @@ export function mount(root, tools, summary) {
   function sync() {
     const deck = mirror.state.playback;
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
-    const go = deck?.status === "playing" && !deck.starting;
+    const go = deckStatus(mirror) === "playing" && !deck?.starting;
     const repeat = Boolean(deck?.repeat);
     if (anchored !== mark) {
       clearDrag();
