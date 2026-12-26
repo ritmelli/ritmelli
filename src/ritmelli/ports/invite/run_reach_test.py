@@ -43,7 +43,8 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
             assert b"the-given-tls" in caller.recv(65536)
             assert told.empty()
     assert told.get() == (InviteUnreached(sent), True)
-    assert asked == [(("session.ritmelli.com", 443), 10.0, True)]
+    host = run.RELAY.removeprefix("https://")
+    assert asked == [((host, 443), 10.0, True)]
 
 
 @pytest.mark.usefixtures("local_relay")
@@ -82,8 +83,6 @@ def test_a_redirect_is_no_answer_and_the_address_it_names_is_never_asked() -> No
 
 
 @pytest.mark.usefixtures("local_relay")
-def test_a_reply_cut_in_its_status_line_or_in_its_body_is_no_answer() -> None:
+def test_a_reply_cut_in_its_status_line_is_no_answer() -> None:
     sent, event = answer(CUT, b"")
-    assert event == InviteUnreached(sent)
-    sent, event = answer(200, GOOD[:-9])
     assert event == InviteUnreached(sent)

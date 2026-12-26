@@ -1,7 +1,7 @@
 import http.server
 import json
-import threading
 import urllib.request
+from collections.abc import Iterator
 from queue import SimpleQueue
 from typing import ClassVar
 
@@ -15,6 +15,7 @@ from ritmelli.ports.invite.effects import (
     InviteRefused,
     InviteUnreached,
 )
+from ritmelli.update.download_test import local_url
 
 INVITE = "saturday-0123456789abcdef"
 GOOD = '{"place": "Turma do sábado / Geral", "by": "Ana", "expires_in_s": 540}'.encode()
@@ -46,15 +47,13 @@ class Relay(http.server.BaseHTTPRequestHandler):
         self.wfile.write(GOOD)
 
 
-SERVER = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay)
-threading.Thread(target=SERVER.serve_forever, daemon=True).start()
-
-
 @pytest.fixture
-def local_relay(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(run, "RELAY", f"http://127.0.0.1:{SERVER.server_port}")
+def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(urllib.request, "getproxies", dict)
     Relay.asked.clear()
+    for url in local_url(Relay, ""):
+        monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
+        yield
 
 
 pytestmark = pytest.mark.usefixtures("local_relay")
@@ -75,7 +74,7 @@ def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -
     assert Relay.asked == [("/session/v1/invite", "application/json", body)]
 
 
-def test_each_text_comes_back_on_one_line_of_at_most_100_letters() -> None:
+def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
     said = {"place": f"\0 {'x' * 99} y", "by": f"A\r\n{'n' * 100}"}
     sent, event = answer(200, json.dumps(said).encode())
     assert event == InviteFound(sent, "x" * 99, "A" + "n" * 99)
@@ -105,7 +104,7 @@ def test_a_text_that_is_blank_absent_or_no_text_is_no_answer() -> None:
         assert event == InviteUnreached(sent)
 
 
-def test_a_reply_of_4096_bytes_is_read_whole_and_one_byte_more_is_no_answer() -> None:
+def test_a_reply_at_the_limit_is_read_whole_and_one_byte_more_is_no_answer() -> None:
     said = b'{"place": "Here", "by": "Ana", "later": "%s"}'
     room = 4096 - len(said % b"")
     sent, event = answer(200, said % (b"x" * room))
