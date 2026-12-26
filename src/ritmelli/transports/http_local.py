@@ -1,6 +1,8 @@
 import asyncio
 import json
+import os
 import secrets
+import time
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
@@ -248,7 +250,9 @@ def app(
         reply = await asyncio.wrap_future(asked)
         return _paired(reply) if name == "pair" else _replied(*reply)
 
-    async def served(_: web.Request) -> web.Response:
+    async def served(request: web.Request) -> web.Response:
+        if os.environ.get("PROOF_REQUEST") and "hold" in request.query:
+            time.sleep(30)
         return web.json_response(contract)
 
     async def events(request: web.Request) -> web.StreamResponse:
