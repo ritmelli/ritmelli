@@ -54,9 +54,8 @@ def test_a_start_ends_the_wait_and_a_recommendation_is_then_the_last_similar() -
     loads = State().put(PlaybackState(ONE, "loading"))
     start = DeckStarted(LoadDeck("memory:x", 0.0, False, None), 7, 0.0)
     tried = loads.put(QueueState(waiting=Waiting(ONE, 30.0, entry=NEXT)))
-    played = deck_started(tried, start).state
-    assert played[QueueState] == QueueState()
-    assert played[AutoplayState].last_similar == NEXT.ref
+    on = deck_started(tried, start).state
+    assert (on[QueueState], on[AutoplayState].last_similar) == (QueueState(), NEXT.ref)
     waited = QueueState(retrying=ONE.ref, waiting=Waiting(ONE, 30.0, 1))
     back = deck_started(loads.put(waited), start).state
     assert back[QueueState] == QueueState(retrying=ONE.ref)

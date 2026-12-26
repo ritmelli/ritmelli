@@ -25,10 +25,9 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
             waiting = queue.waiting or Waiting(track, at)
         case _:
             return None
-    entry = waiting.entry
-    if entry and entry.ref != waiting.track.ref:
+    if track.ref != waiting.track.ref:
+        back = _put_back(state, waiting)
         waiting = replace(waiting, entry=None)
-        back = _put_back(state, waiting, entry)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
         return replace(done, events=(DeckChanged(moved=True),))
     waiting = replace(waiting, seconds=at)
@@ -49,9 +48,8 @@ def _in_queue(state: State, entry: Entry | None, /) -> State:
     if entry is None:
         return state
     left = state.put(replace(state[PlaybackState], track=None))
-    if entry.similar and not state[AutoplayState].on:
-        return left
-    return place(left, entry, entry.pinned or not entry.similar)[0]
+    stays = state[AutoplayState].on or not entry.similar
+    return place(left, entry, entry.pinned or not entry.similar)[0] if stays else left
 
 
 def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
@@ -63,17 +61,15 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    deck = state[PlaybackState]
-    first = [each for each in state[QueueState].items[:1] if each.similar]
+    deck, items = state[PlaybackState], state[QueueState].items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
-    tried = went_on(state) if first and not stays else None
-    if tried is None:
+    if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
-    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=first[0]))
+    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=items[0]))
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 
-def _put_back(state: State, waiting: Waiting, entry: Entry, /) -> State:
+def _put_back(state: State, waiting: Waiting, /) -> State:
     queue, deck, track = state[QueueState], state[PlaybackState], waiting.track
     history, played = queue.history, queue.played
     if [each.ref for each in history[-1:]] == [track.ref]:
@@ -81,7 +77,7 @@ def _put_back(state: State, waiting: Waiting, entry: Entry, /) -> State:
     if played[-1:] == (video_of(state, track.ref, track.video),):
         played = played[:-1]
     left = state.put(replace(queue, history=history, played=played))
-    back, _ = load(_in_queue(left, entry), track, waiting.seconds, deck.repeat)
+    back, _ = load(_in_queue(left, waiting.entry), track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))
 
 

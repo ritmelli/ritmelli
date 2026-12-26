@@ -18,8 +18,7 @@ def end_wait(state: State, /) -> State:
     if queue.waiting is None:
         return state
     entry = queue.waiting.entry
-    retrying = None if entry else queue.retrying
-    ended = state.put(replace(queue, retrying=retrying, waiting=None))
+    ended = no_retries(state) if entry else state.put(replace(queue, waiting=None))
     if entry and entry.similar:
         return follow(ended, track_of(state, entry), similar=True)
     return ended
