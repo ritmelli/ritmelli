@@ -29,6 +29,7 @@ from ritmelli.audio.messages import (
     PresetTaken,
     ReadersChanged,
     RingFailed,
+    ToneTaken,
 )
 from ritmelli.audio.tuning import (
     CATCH_UP_S,
@@ -372,6 +373,7 @@ class Lap:
                 self._listen(ring, target, now)
             else:
                 self._answer_alone()
+            self._answer_tones()
             self._fallback(device, now)
             if ring is None:
                 self._by_clock(now, device)
@@ -391,6 +393,7 @@ class Lap:
                 if queued > (HEADROOM_BLOCKS - 1) * BLOCK:
                     break
                 ring.write(self._block(device))
+                self._answer_tones()
                 queued = ring.queued()
             self._served = readers
             self._due = now + BLOCK / RATE
@@ -400,6 +403,10 @@ class Lap:
     @property
     def ring(self) -> bool:
         return self._opened is not None
+
+    @property
+    def began(self) -> float:
+        return -math.inf if self._top is None else self._top
 
     def close(self) -> None:
         live, self._live = self._live, None
@@ -466,6 +473,13 @@ class Lap:
             self._voice_by_app = by_app == "chain"
             self._outbox.append(PresetTaken(asked.token, error, by_app))
 
+    def _answer_tones(self) -> None:
+        tones = self._mixer.tones_taken
+        if tones:
+            count = 0 if self._opened is None else len(self._opened[0].readers())
+            self._outbox.extend(ToneTaken(token, count) for token in tones)
+            tones.clear()
+
     def _listen(self, ring: Ring, target: int, now: float) -> None:
         views, hz = ring.voice()
         fx = ring.voice_fx()
@@ -528,6 +542,7 @@ class Lap:
             self._due = now
         while now >= self._due:
             self._block(device)
+            self._answer_tones()
             self._due += BLOCK / RATE
 
     def _block(self, device: Device) -> NDArray[np.float32]:

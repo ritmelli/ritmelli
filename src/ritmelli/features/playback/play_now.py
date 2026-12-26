@@ -1,7 +1,8 @@
 """Play a video now, from the start and never on top: one on the shelf from its file,
 and another from its stream while the shelf downloads it. A text plays the first hit of
 a search. While the shelf file did not open, the video plays from its stream alone. The
-track that leaves the deck goes to the history. As `server.py:2055-2076` of `v0.7.0`."""
+track that leaves the deck goes to the history. Once the app is closing, nothing plays.
+As `server.py:2055-2076` of `v0.7.0`."""
 
 from dataclasses import dataclass
 
