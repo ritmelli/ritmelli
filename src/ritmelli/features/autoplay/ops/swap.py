@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
+from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -13,6 +14,9 @@ def swap(state: State, video: str, track: AlbumTrack | None, /) -> State:
     similar = (each for each in queue.items if each.similar)
     entry = next((e for e in similar if video_of(state, e.ref) == video), None)
     if track is None or entry is None or track.ref in left_out(state):
+        return state
+    kinds = {each.hit.ref: each.kind for each in state[AutoplayState].found}
+    if kinds.get(video, entry.kind or "song") == "song":
         return state
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items
