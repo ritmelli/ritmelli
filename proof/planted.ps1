@@ -1,5 +1,5 @@
 # Items 2 and 5, and the control of item 3, on the installed app of the head with the plants of plant.py.
-param([Parameter(Mandatory)][string]$Build)
+param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][int]$Item)
 . "$PSScriptRoot\app.ps1"
 $exe = Install-App $Build
 $line = @(Select-String -LiteralPath "$PSScriptRoot\..\src\ritmelli\audio\ring.py" -Pattern '^            time\.sleep\(10\)$')
@@ -19,6 +19,7 @@ function Test-Planted($Told) {
   Test-Whole $Told
 }
 
+if ($Item -eq 2) {
 Write-Host "`n======== item 2: time.sleep(10), once, in Lap.run"
 $draft = "$env:RUNNER_TEMP\draft-lap"
 $app = Open-App $exe $draft @{ PROOF_LAP_AT = '60' }
@@ -40,6 +41,11 @@ Close-App $app
 $told = Read-Journal $draft
 Test-Planted $told
 Check "the stall came after both suspensions: at $((Get-Stalls $told)[0].up) s, and the last one ended about $([math]::Round($resumed)) s after the window was ready" ((Get-Stalls $told)[0].up -gt $resumed)
+
+Remove-TestHook
+Finish 'ITEM 2'
+exit 0
+}
 
 foreach ($each in @(@('window', @{}), @('shutdown', @{}), @('shutdown', @{ PROOF_NO_WATCH = '1' }))) {
   $how, $more = $each
@@ -72,5 +78,5 @@ foreach ($each in @(@('window', @{}), @('shutdown', @{}), @('shutdown', @{ PROOF
   Test-Quiet (Read-Journal $draft)
 }
 Remove-TestHook
-Finish 'ITEMS 2 AND 5'
+Finish 'ITEM 5'
 exit 0
