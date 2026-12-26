@@ -10,6 +10,7 @@ from typing import Any, Protocol, Self
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
@@ -63,8 +64,11 @@ READER: dict[str, DTypeLike] = {
     "lido": "<i8",
     "batida": "<i8",
     "dono": "<u4",
+    "taxa": "<u4",
     "ep": "<u4",
 }
+RESAMPLER_TAPS = 128
+RESAMPLER_PHASES = 1024
 
 
 def laid_out(struct: Any, kinds: dict[str, DTypeLike]) -> np.dtype[np.void]:
@@ -164,13 +168,19 @@ class Ring:
         return tuple(int(self._slots[index]["dono"]) for index in self._alive())
 
     def queued(self) -> int:
-        read = [self._slots[index]["lido"] for index in self._alive()]
-        return int(self._written[0] - min(read)) if read else 0
+        written = self._written[0]
+        played = [
+            slot["lido"] + held_by_the_filter(int(slot["taxa"]))
+            for slot in self._slots[self._alive()]
+        ]
+        return int(written - min([written, *played]))
 
     def write(self, block: NDArray[np.float32]) -> int:
         frames = len(self._data)
-        count = max(0, min(len(block), frames - self.queued()))
-        start = int(self._written[0]) % frames
+        written = int(self._written[0])
+        oldest = min([written, *self._slots[self._alive()]["lido"]])
+        count = max(0, min(len(block), int(oldest) + frames - written))
+        start = written % frames
         first = min(count, frames - start)
         self._data[start : start + first] = block[:first]
         self._data[: count - first] = block[first:count]
@@ -273,6 +283,14 @@ def between(
     head = voice[first : first + end - start]
     tail = voice[: end - start - len(head)]
     return (head, tail) if len(tail) else (head,)
+
+
+def held_by_the_filter(rate: int) -> int:
+    if rate in (0, RATE):
+        return 0
+    if rate // math.gcd(rate, RATE) > RESAMPLER_PHASES:
+        return 1
+    return math.ceil(RESAMPLER_TAPS / min(1.0, rate / RATE) / 4) * 4 - 1
 
 
 def target_of(guid: str) -> int:
@@ -535,7 +553,8 @@ class Lap:
         self._retry_at = now + RING_RETRY_S
         if now >= self._quiet_until:
             self._quiet_until = self._retry_at
-            self._outbox.append(RingFailed(str(error)))
+            fault = diagnostics.described(error, "lap")
+            self._outbox.append(RingFailed(str(error), fault))
 
 
 def loop(lap: Lap, running: Callable[[], bool]) -> None:
