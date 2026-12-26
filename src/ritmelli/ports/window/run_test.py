@@ -99,6 +99,7 @@ class Placement(ctypes.Structure):
 
 class Window:
     workers: tuple[str, ...] = ()
+    failed_at_once: Exception | None = None
 
     def __init__(self, done: list[object]) -> None:
         self.events = SimpleNamespace(
@@ -111,6 +112,7 @@ class Window:
                 Settings=settings, ProcessFailed=Fired(self, True)
             ),
             CoreWebView2InitializationCompleted=Fired(self, True),
+            EnsureCoreWebView2Async=self.start_again,
         )
         self.native = SimpleNamespace(
             SetBounds=self.set_bounds,
@@ -132,6 +134,10 @@ class Window:
         self.events.before_show.set()
         assert self.native.WindowState is maximized
         return self.native.Bounds
+
+    def start_again(self, environment: None, /) -> None:
+        if self.failed_at_once is not None:
+            self.webview2_started(self.failed_at_once)
 
     def webview2_started(self, error: Exception | None = None) -> None:
         webview2 = self.native.browser.webview

@@ -276,9 +276,12 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 
     The title bar comes off before the window shows. Once the WebView2 started, the
     drag region of the page turns on and post tells WindowShown. A WebView2 that
-    takes no drag region, too old or failed to start after the window was made, gets
-    the title bar back first. A control with no start event keeps the title bar and
-    tells nothing.
+    takes no drag region, too old or failed to start, gets the title bar back first.
+    A control with no start event keeps the title bar and tells nothing.
+
+    pywebview asks for the start before started is added, and nobody here heard one
+    that failed at once. Asked again, WebView2 tells that failure again and does not
+    repeat a start that goes on.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
@@ -335,11 +338,15 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _watch_page(webview2, done)
 
     def before_show() -> None:
-        window.native.browser.webview.CoreWebView2InitializationCompleted += started
-        asked = window.native.WindowState
-        view = window.native.browser.webview.Handle.ToInt64()
-        undos.append(take_off_title_bar(window.native.Handle.ToInt64(), view))
+        webview2, asked = window.native.browser.webview, window.native.WindowState
+        webview2.CoreWebView2InitializationCompleted += started
+        undos.append(
+            take_off_title_bar(
+                window.native.Handle.ToInt64(), webview2.Handle.ToInt64()
+            )
+        )
         _restore(window, bounds, asked)
+        webview2.EnsureCoreWebView2Async(None)
 
     window.events.before_show += before_show
     window.events.maximized += tell
