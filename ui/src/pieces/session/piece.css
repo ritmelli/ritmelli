@@ -1,0 +1,37 @@
+/* The alert of a session: a floating glass like the one of the alert of YouTube down, with the place over a line that
+   says how it goes, then its keys at the right, End in ruby. The keys go under the text where the glass is too narrow
+   for one row, but on the phone, where End is alone and a finger needs 44 px. Other people write the place, which can
+   take many lines, so the corners round as those of a dialog, by --radius-dialog, where round ends would cut into the
+   text. While a session is on, the line keeps the height of the two its longest text takes, so connecting and a
+   connection that drops move nothing under the alert. */
+#session {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 10px 10px 10px 15px;
+  border-radius: var(--radius-dialog);
+}
+#session > p { flex: 1 1 300px; }
+#session:has(.mic:not([hidden])) > p { flex-basis: 340px; }
+#session strong {
+  display: block; overflow-wrap: anywhere; font-size: 15px; font-weight: 500; line-height: 19px; letter-spacing: -.012em;
+  color: white;
+}
+#session p > span {
+  --line: 17px;
+  display: block; margin-top: 1px; overflow-wrap: anywhere; font-size: 13.5px; line-height: var(--line);
+  color: rgb(247 248 255 / 85%);
+}
+#session:has(.end:not([hidden])) p > span { min-height: calc(2 * var(--line)); }
+#session .keys { display: flex; gap: 9px; margin-left: auto; }
+#session button {
+  min-height: 36px; padding: 0 14px 2px; border: 1px solid rgb(255 255 255 / 19%); border-radius: 999px;
+  background: linear-gradient(165deg, rgb(255 255 255 / 19%), rgb(255 255 255 / 8%)); color: white;
+  font-size: 13.5px; font-weight: 500; transition: background 140ms ease;
+}
+#session .end { border-color: var(--ruby-edge); background: var(--ruby-fill); }
+#session .close { display: grid; place-items: center; width: 36px; padding: 0; }
+#session .close svg { width: 16px; height: 16px; stroke-width: 2; }
+@media (hover: hover) {
+  #session button:hover { background: rgb(255 255 255 / 21%); }
+  #session .end:hover { background: var(--ruby-edge); }
+}
+[data-role="phone"] #session { flex-wrap: nowrap; }
+[data-role="phone"] #session button { min-height: 44px; }
