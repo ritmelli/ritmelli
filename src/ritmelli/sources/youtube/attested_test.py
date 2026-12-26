@@ -8,6 +8,7 @@ from typing import IO, Any, NoReturn
 
 import pytest
 
+from ritmelli import diagnostics
 from ritmelli.sources.youtube import address, attested
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
@@ -64,6 +65,14 @@ def refused(*_: object) -> NoReturn:
 
 def disk_failed(*_: object, **__: object) -> NoReturn:
     raise OSError(28, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
+
+
+def watched(step: Callable[..., None], folder_there: list[bool]) -> Callable[..., None]:
+    def watching(*args: object, **numbers: object) -> None:
+        folder_there.append(any(attested.place.parent.glob("ritmelli-edge-*")))
+        step(*args, **numbers)
+
+    return watching
 
 
 def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
@@ -256,7 +265,12 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
         attested.attest(PROGRAM)
 
     monkeypatch.setattr(attested.time, "monotonic", lambda: now[0])
-    attest(edge_run([], page, PLAYED))
+    there: list[bool] = []
+    with monkeypatch.context() as watch:
+        watch.setattr(attested.disk, "write", watched(attested.disk.write, there))
+        watch.setattr(diagnostics, "reason", watched(diagnostics.reason, there))
+        attest(edge_run([], page, PLAYED))
+    assert there == [True, True]
     attest(edge_run([], page, PLAYED, "<html></html>"))
     attest(edge_run([], "<html></html>", PLAYED))
     attest(edge_run([], page, b""))
