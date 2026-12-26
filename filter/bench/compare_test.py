@@ -79,7 +79,7 @@ def did(name: str, was: Any, now: Any, sound: Any) -> dict[str, Any]:
 def test_a_sequence_shows_all_the_filters_do(monkeypatch: pytest.MonkeyPatch) -> None:
     def whole(memory: Any) -> dict[str, object]:
         ring = memory.copy()
-        seen(memory)
+        assert seen(memory)["preset"] == ring[FIELDS["preset"]].tobytes()
         assert (memory == ring).all()
         owner = ring[FIELDS["voz_dono"]].view(np.uint32)[0]
         return {"ring": ring.view(LAYOUT.ring)[0], "owner": owner}
