@@ -1,0 +1,69 @@
+[seed.queue]
+next_qid = 6
+items = [
+    {qid = "q0", ref = "youtube:aaaaaaaaaaa", title = "First"},
+    {qid = "q1", ref = "youtube:bbbbbbbbbbb", title = "Second"},
+    {qid = "q2", ref = "mock:one", title = "One", similar = true},
+    {qid = "q3", ref = "youtube:mmmmmmmmmmm", title = "Moved", similar = true},
+    {qid = "q4", ref = "youtube:nnnnnnnnnnn", title = "Moved too", similar = true},
+    {qid = "q5", ref = "youtube:ooooooooooo", title = "Moved last", similar = true},
+]
+
+[[step]]
+role = "phone"
+command = "move"
+args = {qid = "q3", to = 1}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "move"
+args = {qid = "q4", to = 3}
+reply = {ok = true}
+
+[[step]]
+role = "remote"
+command = "move"
+args = {qid = "q5", to = 4}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q0"}, {qid = "q3", pinned = true}, {qid = "q1"}, {qid = "q4", pinned = true}, {qid = "q5", pinned = true}, {qid = "q2", pinned = false}]}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "First"}}
+state = {"queue.items" = [{qid = "q3", pinned = true}, {qid = "q1"}, {qid = "q4", pinned = true}, {qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "First"}, {ref = "mock:two", seed_title = "First"}]}
+
+[[step]]
+role = "phone"
+command = "move"
+args = {qid = "q2", to = 0}
+reply = {ok = false, status = 409, error = {key = "queue.gone"}}
+
+[[step]]
+role = "phone"
+command = "play_queued"
+args = {qid = "q1"}
+reply = {ok = true, data = {title = "Second"}}
+state = {"queue.items" = [{qid = "q3", pinned = true}, {qid = "q4", pinned = true}, {qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "Second"}, {ref = "mock:two", seed_title = "Second"}]}
+
+[[step]]
+role = "pc"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "Moved"}}
+
+[[step]]
+role = "pc"
+command = "play_now"
+args = {youtube_id = "nnnnnnnnnnn", title = "Moved too"}
+reply = {ok = true}
+state = {"playback.track" = {ref = "youtube:nnnnnnnnnnn", similar = false}, "queue.items" = [{qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "Moved too"}, {ref = "mock:two", seed_title = "Moved too"}, {ref = "mock:three", seed_title = "Moved too"}, {ref = "mock:four", seed_title = "Moved too"}]}
+
+[[step]]
+role = "phone"
+command = "autoplay"
+args = {on = false}
+reply = {ok = true}
+state = {"queue.items" = []}

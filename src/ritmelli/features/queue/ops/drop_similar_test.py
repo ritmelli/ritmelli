@@ -1,4 +1,7 @@
-from ritmelli.features.queue.ops.drop_similar import drop_similar
+from dataclasses import replace
+
+from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.queue.ops.drop_similar import drop_similar, drop_unpinned
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 
@@ -16,3 +19,23 @@ def test_every_similar_entry_leaves_the_queue_and_the_built_order() -> None:
     )
     left = QueueState(items=(LATER, MINE), shuffle=True, built_order=("q1", "q2"))
     assert drop_similar(State().put(queue)) == State().put(left)
+
+
+def test_a_moved_similar_entry_stays_put_unless_it_is_the_video_that_plays() -> None:
+    same = Entry("q5", "shelf:r1", "Same", similar=True, pinned=True)
+    record = Record("r1", "Same", None, "aaaaaaaaaaa", None, None, "")
+    shelf = State().put(LibraryState(shelf=(record,)))
+    order = ("q3", "q1", "q4", "q5", "q2")
+    items = (PINNED, LATER, same, MINE, SIMILAR)
+    queue = QueueState(items=items, shuffle=True, built_order=order)
+    kept = (PINNED, LATER, MINE)
+    left = QueueState(items=kept, shuffle=True, built_order=("q1", "q4", "q2"))
+    dropped = drop_unpinned(shelf.put(queue), "youtube:aaaaaaaaaaa")
+    assert dropped == shelf.put(left)
+
+
+def test_a_moved_similar_entry_stops_naming_the_track_of_the_list_before() -> None:
+    moved = replace(PINNED, seed_title="Before")
+    queue = State().put(QueueState(items=(moved,)))
+    dropped = drop_unpinned(queue, "youtube:aaaaaaaaaaa")
+    assert dropped[QueueState].items == (PINNED,)
