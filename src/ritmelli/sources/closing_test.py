@@ -9,7 +9,7 @@ try: import pytest
 except ImportError: pytest = None
 
 AUDIO = Path(tempfile.gettempdir()) / "closing-audio"
-WHICH = "head"
+WHICH = "base"
 BASE = "afeef60c047b3d102b4aeead8d6eff3eb0c1ddc0"
 PY = sys._base_executable  # the interpreter itself: the python.exe of a venv is a launcher with a second process
 SECONDS = {"mix_of_hour": 3600, "song_of_90s": 90, "next_of_90s": 90}
