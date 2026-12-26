@@ -59,7 +59,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     if (each) each.title = t(`deck.${name}`);
   }
   previous.addEventListener("click", () => told(send("previous", {})));
-  next.addEventListener("click", () => toldStart(send("skip", {})));
+  next.addEventListener("click", () => toldStart(send("skip", {}), mirror));
   toggler.addEventListener("click", toggle);
   pressUnderFinger(/** @type {HTMLElement} */ (root.querySelector(".buttons")), "button");
   return { draw, toggle };

@@ -69,7 +69,7 @@ export function mount(root, { send, mirror, t }) {
   let heroGone = false;
   const buttons = transport(root, { send, mirror, t }, () => {
     const first = mirror.state.queue?.items[0];
-    if (first) return { title: t("deck.play"), run: () => toldStart(send("play_queued", { qid: first.qid })) };
+    if (first) return { title: t("deck.play"), run: () => toldStart(send("play_queued", { qid: first.qid }), mirror) };
     if (mirror.state.library?.shelf.length) return null;
     return { title: t("dock.search"), run: () => document.dispatchEvent(new Event("ritmelli:open-search")) };
   });

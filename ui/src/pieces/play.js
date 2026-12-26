@@ -35,11 +35,16 @@ export function turnKey(key, name, { send, mirror }, told) {
 }
 
 /**
- * Waits for the reply of a command that answers once its track starts, and shows its refusal. It says nothing when
- * something newer took the deck before that: the deck already shows what came of it, a track, an error or nothing.
+ * Waits for the reply of a command that answers once its track starts, and shows its refusal. When something newer took
+ * the deck before that, it says nothing, unless the deck gave up and is left with no track: then it shows the error of
+ * the deck, which a scrolled page leaves out of view.
  * @param {Promise<Reply>} sent
+ * @param {Tools["mirror"]} mirror
  */
-export async function toldStart(sent) {
+export async function toldStart(sent, mirror) {
   const reply = await sent;
-  if (!reply.ok && reply.error.key !== "kernel.superseded") notice(reply.error);
+  if (reply.ok) return;
+  const { track, error } = mirror.state.playback ?? {};
+  if (reply.error.key !== "kernel.superseded") notice(reply.error);
+  else if (!track && error) notice(error);
 }

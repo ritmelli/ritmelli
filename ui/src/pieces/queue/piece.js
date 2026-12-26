@@ -247,7 +247,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (playsRow(at)) toldStart(send("play_queued", { qid }));
+    if (playsRow(at)) toldStart(send("play_queued", { qid }), mirror);
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
