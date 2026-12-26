@@ -3,7 +3,6 @@ from typing import NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.features.library.state import LibraryState
-from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.legacy.folder import LIBRARY, NEW, OLD
@@ -48,20 +47,19 @@ def kept(data_folder: Path, /) -> Kept:
     return Kept(records, shelf.imported, unread)
 
 
-@rule("library.shelf_gone", after=0.0)
-def shelf_gone(now: Look, before: Look, /) -> Wrong | None:
-    """The first look has itself as the look before. Only that one reads the files.
-    Only `shelf.json` says which records of the old file were deleted. When it opened
-    for the app and is held now, no record counts as missing."""
-    if now is not before:
-        return None
-    library, old_folder = now.state[LibraryState], now.data_folder.name == OLD
-    here = kept(now.data_folder)
-    other = kept(now.data_folder.with_name(NEW if old_folder else OLD))
+def compared(
+    library: LibraryState, data_folder: Path, /
+) -> tuple[dict[str, int], bool]:
+    """The counts of the opening, and whether the shelf is gone. Only `shelf.json` says
+    which records of the old file were deleted. When it opened for the app and is held
+    now, no record counts as missing."""
+    old_folder = data_folder.name == OLD
+    here = kept(data_folder)
+    other = kept(data_folder.with_name(NEW if old_folder else OLD))
     shown = {each.id for each in library.shelf}
     held = SHELF in here.unread - {*library.unread}
     missing = set[object]() if held else here.records - shown
-    fields = {
+    counts = {
         "shown": len(shown),
         "here": len(here.records),
         "other": len(other.records),
@@ -69,8 +67,20 @@ def shelf_gone(now: Look, before: Look, /) -> Wrong | None:
         "unread": len({*library.unread, *here.unread}) + len(other.unread),
         "old_folder": old_folder,
     }
-    diagnostics.reason("library.opened", **fields)
     none_here = not (shown or here.imported or here.unread)
     elsewhere = none_here and (other.records or other.unread)
-    gone = missing or library.unread or elsewhere
-    return Wrong(None, fields) if gone else None
+    return counts, bool(missing or library.unread or elsewhere)
+
+
+def check(library: LibraryState, data_folder: Path, /) -> None:
+    """Runs once, before the sound starts: with the sound on, the read of a big shelf
+    holds the other threads for long enough to dry it. An error here leaves one fault,
+    and the app still opens."""
+    try:
+        counts, gone = compared(library, data_folder)
+    except Exception as error:
+        diagnostics.fault(error, "health")
+        return
+    diagnostics.reason("library.opened", **counts)
+    if gone:
+        diagnostics.health("library.shelf_gone", opens=False, **counts)
