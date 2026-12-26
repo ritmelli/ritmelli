@@ -12,21 +12,12 @@ from aiohttp import ClientWebSocketResponse, WSMsgType
 
 from ritmelli.kernel import Constant
 
-SEND_EVERY_S = Constant(
-    0.02, "s", why="As long as one frame of the voice, so none waits here for the next."
-)
-SENDS_PER_PING = Constant(
-    50, "sends", why="One second. A stalled send alone queues a minute of voice."
-)
-OPEN_S = Constant(
-    10.0, "s", why="The relay reaches the call first, and a lost answer gives no error."
-)
-CLOSE_S = Constant(
-    1.0, "s", why="The goodbye shows the last part was read. A closing app waits too."
-)
-RELAY_BYTES = Constant(
-    1024, "bytes", why="The relay says only goodbye here. A longer message is not kept."
-)
+SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
+TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.")
+HEARTBEAT_S = Constant(10.0, "s", why="Only an unanswered ping shows a dead network.")
+OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
+CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app waits.")
+RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
 OLD_RESUME = 401
 REFUSED = 4400
 
@@ -58,6 +49,7 @@ class AudioLink:
                     self._address,
                     headers={"Authorization": f"Bearer {resume}"},
                     autoping=False,
+                    heartbeat=HEARTBEAT_S,
                     max_msg_size=int(RELAY_BYTES) + 1,
                 )
             opened()
@@ -95,7 +87,7 @@ async def _send(
             while True:
                 heard.clear()
                 await socket.ping()
-                for _ in range(int(SENDS_PER_PING)):
+                for _ in range(int(TURNS_PER_PING)):
                     if sound := frames.due():
                         await socket.send_bytes(sound)
                     await sleep(SEND_EVERY_S)
