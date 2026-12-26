@@ -14,6 +14,7 @@
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
  *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
+ * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
  * - onWave(fn): fn runs after each waveform kept.
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
@@ -69,6 +70,11 @@ export function loudestOf(bytes, i) {
 /** @param {string} ref */
 export function waveOf(ref) {
   return waves.get(ref) ?? (ref === onDeck ? ofStream : null);
+}
+
+/** @param {string} ref */
+export function isKept(ref) {
+  return waves.has(ref);
 }
 
 /** @param {() => void} fn */

@@ -3,7 +3,7 @@ import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outp
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
-import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
+import { STEP_S, ask, hush, isKept, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -487,7 +487,7 @@ export function mount(root, tools, summary) {
     const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
     // Widening the desk can bring the last beats back into view after the old stream has closed.
-    const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
+    const earlier = mixes.map((mix) => mix.out.ref).filter(isKept);
     if (phone && !live && !coming) hush();
     else ask(tools, queued ?? "", gone ?? "", ...earlier);
     wake();
