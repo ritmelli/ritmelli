@@ -1,7 +1,7 @@
 /* What cover.js puts in a cover: the picture that fills it, or the ball, the ring and the name of a record with no
    picture. The box of each cover, with its size and its corners, is in the sheet of its piece. The name clips at four
-   lines, and keeps room under the last one for its descenders. A line is as tall as the font, plus what the browser
-   can lose as it puts each line on whole pixels: with shorter lines, the top of a fifth one would show in that room. */
+   lines, and keeps room under the last one for its descenders. A line is a little taller than the font, as the browser
+   puts each one on whole pixels: with shorter lines, the top of a fifth one shows in that room at more sizes. */
 .cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cover > :is(.ball, .ring) { position: absolute; border-radius: 50%; }
 .cover > .ring { border: 1.8cqw solid; opacity: .9; }
