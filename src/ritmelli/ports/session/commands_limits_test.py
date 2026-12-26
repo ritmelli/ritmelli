@@ -21,8 +21,8 @@ def test_a_request_past_the_limit_never_runs_later(child: Child) -> None:
 
 
 def test_commands_in_progress_hold_back_no_request(child: Child) -> None:
-    child.held = {"volume"}
-    assert child.each(*["volume"] * 9, "pause") == [MANY] * 2
+    child.held = {"duck", "volume"}
+    assert child.each(*["duck", "volume"] * 4, "volume", "pause") == [MANY] * 2
     assert child.each("request") == [OK]
 
 
@@ -33,7 +33,7 @@ def test_the_pace_is_asked_last_and_what_it_refuses_does_not_run(child: Child) -
 
 
 def test_what_ran_and_what_was_refused_are_kept_apart(child: Child) -> None:
-    child.held, child.answers = {"request"}, {"duck": TimeoutError()}
+    child.held, child.answers = {"request"}, {"duck": Exception()}
     names = ("request", "skip", "duck", "stop")
     sent = [command(name, name, {}) for name in names]
     child.together(*sent)
@@ -44,9 +44,9 @@ def test_what_ran_and_what_was_refused_are_kept_apart(child: Child) -> None:
     assert child.said[-3:] == first
     assert [child.ran().count(name) for name in names] == [1, 1, 1, 0]
     child.each("stop", "pause")
-    child.together(*sent)
-    assert child.said[-1] == reply("stop", refused(NOT_OFFERED, 8))
-    assert [child.ran().count(name) for name in names] == [1, 2, 2, 0]
+    child.together(*reversed(sent))
+    assert child.said[-3] == reply("stop", refused(NOT_OFFERED, 8))
+    assert [child.ran().count(name) for name in names] == [1, 2, 1, 0]
 
 
 def test_only_a_link_that_takes_nothing_stops_the_next_command(child: Child) -> None:
@@ -61,8 +61,8 @@ def test_only_a_link_that_takes_nothing_stops_the_next_command(child: Child) -> 
         with pytest.raises(ConnectionError) as raised:
             child.take(id_, name)
         assert raised.type is Clogged
+        child.set(child.released)
     assert (len(child.tasks), child.paced.count("skip")) == (101, 0)
-    child.set(child.released)
     child.set(child.drains)
     child.linked = False
     child.together(*sent)

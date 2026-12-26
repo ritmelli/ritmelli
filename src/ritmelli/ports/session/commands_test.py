@@ -105,11 +105,11 @@ def child() -> Iterator[Child]:
 
 def test_a_reply_takes_only_the_key_and_the_title_of_an_error(child: Child) -> None:
     data = {"outcome": "playing_now", "title": "Three", "position": None}
-    child.answers = {
-        "request": {"ok": True, "rev": 11, "data": data},
-        "skip": refused("queue.play_failed", 12, title="Four", detail=SECRET),
-        "pause": refused("kernel.effect_failed", 13, detail=SECRET),
-    }
+    done = {"ok": True, "rev": 11, "data": data}
+    failed = refused("queue.play_failed", 12, title="Four", detail=SECRET)
+    broken = refused("kernel.effect_failed", 13, detail=SECRET)
+    failed["error"]["text"] = broken["error"]["text"] = SECRET
+    child.answers = {"request": done, "skip": failed, "pause": broken}
     child.take("a1", "request", text="three", mode="now")
     child.take("a2", "skip")
     child.take("a3", "pause")
@@ -137,7 +137,7 @@ def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
 
 
 def test_a_command_of_another_form_breaks_the_protocol(child: Child) -> None:
-    ids = ("", "../a1", "a?", "a1\n", "a" * 65, 1)
+    ids = ("", "../a1", "aé", "a1\n", "a" * 65, 1)
     bad = [command("a1", None, {}), command("a1", "skip", [])]
     for each in [*bad, *(command(id_, "skip", {}) for id_ in ids)]:
         with pytest.raises(Broken):
@@ -154,12 +154,12 @@ def test_a_command_sent_again_runs_once_and_gets_its_reply(child: Child) -> None
     child.take("a1", "skip")
     child.set(child.released)
     assert child.said[64:] == [reply("a1", DONE)]
-    failed = child.answers["previous"] = refused("queue.play_failed", 12, title="Four")
+    child.answers["previous"] = refused("kernel.not_implemented", 12, name="previous")
     child.linked = False
     child.take("a2", "previous")
     child.linked, child.allowed = True, False
     child.together(*[command("a2", "previous", {})] * 2)
-    assert child.said[65:] == [reply("a2", failed)] * 2
+    assert child.said[65:] == [reply("a2", refused("kernel.not_implemented", 12))] * 2
     assert child.paced == child.ran() == ["skip", *["pause"] * 64, "previous"]
 
 
@@ -168,13 +168,13 @@ def test_a_command_the_app_did_not_answer_is_said_and_told(
 ) -> None:
     child.answers = {
         "pause": ServerDisconnectedError(SECRET),
-        "volume": TimeoutError(SECRET),
+        "volume": OSError(SECRET),
         "duck": {},
     }
     for name in child.answers:
-        child.take(name, name)
+        child.take(f"{name}-1", name)
     away = refused("session.app_away", 7)
-    assert child.said == [reply(name, away) for name in child.answers]
+    assert child.said == [reply(f"{name}-1", away) for name in child.answers]
     told = [(each["where"], each["opens"]) for each in recorded]
     assert told == [("pause", False), ("volume", False), ("duck", True)]
 
@@ -188,5 +188,5 @@ def test_a_close_leaves_no_task_and_nothing_runs_from_then_on(child: Child) -> N
     child.loop.call_soon(child.commands.take, command("a3", "skip", {}))
     child.loop.run_until_complete(closing)
     assert len(child.tasks) == 0
-    child.take("a4", "skip")
+    child.together({}, command("a4", "skip", {}))
     assert (child.ran(), child.said) == (["skip", "pause"], [])

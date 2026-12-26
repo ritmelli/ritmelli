@@ -9,5 +9,5 @@
     {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T06:44:16+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "c5548eedc687ad404aa87ffa4d5c2861f4134beb8a7213125131f5d81294c2a9"
+  "fingerprint": "418f33d603b4e40490d5a5812959984670a6965b6af995a41caa38e082532709"
 }
