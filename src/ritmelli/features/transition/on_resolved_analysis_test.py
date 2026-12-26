@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.queue.state import ChannelWanted
+from ritmelli.features.queue.state import ChannelWanted, Entry, QueueState
 from ritmelli.features.transition.on_resolved import resolved
 from ritmelli.features.transition.on_resolved_test import (
     FINDING,
@@ -12,6 +14,7 @@ from ritmelli.features.transition.on_resolved_test import (
     TWO,
     prepared,
 )
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.analysis.effects import StopAnalysis
 
@@ -30,3 +33,11 @@ def test_the_prepare_stops_the_child_of_the_analysis_in_flight(
         effects=(StopAnalysis(), prepared("memory:two", -9.0)),
         events=(ChannelWanted(),),
     )
+
+
+@pytest.mark.parametrize("first", [(), (replace(QUEUE.items[0], qid="q3"),)])
+def test_a_stream_found_while_its_entry_is_not_first_leaves_the_lookup_due(
+    first: tuple[Entry, ...],
+) -> None:
+    due = State().put(QueueState(items=first)).put(TransitionState(stage="due"))
+    assert resolved(due.put(FINDING), FOUND) == Outcome(due)
