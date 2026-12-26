@@ -1,5 +1,4 @@
 import os
-import sys
 from contextlib import suppress
 from errno import EACCES, ENOSPC
 from pathlib import Path
@@ -35,7 +34,7 @@ def _saved(folder: Path, *names: str) -> None:
     run.save_shelf(SaveShelf(tuple(map(record, names)), files), events.append)
 
 
-def _left_waiting(folder: Path, /) -> Path:
+def left_waiting(folder: Path, /) -> Path:
     audio = folder / "library" / f"{ONE}.webm"
     audio.parent.mkdir()
     _reopened(folder)
@@ -86,7 +85,7 @@ def test_only_the_file_that_was_deleted_goes_and_each_other_one_stays(
 def test_nothing_goes_while_a_shelf_file_does_not_open_and_the_file_still_waits(
     tmp_path: Path,
 ) -> None:
-    audio, shelf_file = _left_waiting(tmp_path), shelf_file_of(tmp_path)
+    audio, shelf_file = left_waiting(tmp_path), shelf_file_of(tmp_path)
     stayed: list[bool] = []
     for name, data in (
         ("library.json", {}),
@@ -111,6 +110,7 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     _reopened(tmp_path)
     _saved(tmp_path, *IDS)
     tried: list[Path] = []
+    steps: list[int] = []
     write, audio = disk.write, tmp_path / "library" / f"{ONE}.webm"
 
     def refused(path: Path, data: Json, /) -> None:
@@ -125,7 +125,8 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     for name in IDS[:2]:
         with suppress(PermissionError):
             run.delete_audio(DeleteAudio(name, in_use=False), events.append)
-    assert (audio.exists(), len(tried)) == (not goes, 3)
+        steps.append(len(tried))
+    assert (audio.exists(), steps) == ((False, [3, 3]) if goes else (True, [2, 3]))
     state, notes = run.opened(tmp_path, State())
 
     left = () if goes else IDS
@@ -165,13 +166,3 @@ def test_a_file_that_is_held_waits_and_the_others_go(
     _, notes = run.opened(tmp_path, State())
     assert not (tmp_path / "library" / f"{ONE}.webm").exists()
     assert notes == ("library/shelf.json is not saved. [Errno 13] held",)
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses this delete")
-def test_a_file_windows_holds_open_goes_at_the_next_start(tmp_path: Path) -> None:
-    audio = _left_waiting(tmp_path)
-    with audio.open("rb"):
-        _, notes = run.opened(tmp_path, State())
-    assert (len(notes), audio.exists()) == (1, True)
-    _reopened(tmp_path)
-    assert not audio.exists()
