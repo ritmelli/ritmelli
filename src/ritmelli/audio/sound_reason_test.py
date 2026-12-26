@@ -34,8 +34,11 @@ def named(tapes: dict[str, Tape]) -> OpenDecoder:
     return lambda stream, _: tapes[stream]
 
 
-def reasons(recorded: Records) -> list[tuple[str, dict[str, float]]]:
-    return [(told["code"], told["numbers"]) for told in recorded]
+def reasons(recorded: Records, *faults: str) -> list[tuple[str, dict[str, float]]]:
+    told = [each for each in recorded if each["kind"] == "reason"]
+    others = [each.get("where") for each in recorded if each["kind"] != "reason"]
+    assert others == [*faults]
+    return [(each["code"], each["numbers"]) for each in told]
 
 
 def test_a_plan_tells_why_it_gave_up_or_left_the_beat_and_nothing_on_the_beat(
@@ -108,7 +111,7 @@ def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
         assert polls.rested(4)
         sound.prepare(next_track(5, "gone.webm"), (None, None), told)
         assert polls.quiet()
-    [_, *ends] = reasons(recorded)
+    [_, *ends] = reasons(recorded, "feeder.open")
     assert ends == [
         ("transition.next_not_ready", {"ready_whole": False, "ready_seconds": seconds})
         for seconds in (5.0, 0.0)
@@ -122,6 +125,7 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
     polls, frozen = Polls(monkeypatch, told), Gate(music(*[0.25] * 400), 50)
     b, c, d = Tape(music(0.25), None), Gate(music(0.25), 1), Tape(music(0.25), None)
     tapes = {"a.webm": a, "b.webm": b, TITLE: c, "frozen.webm": frozen, LINK: d}
+    tapes["stuck.webm"] = Gate(music(0.25), 0)
     with rigged(text, told, named(tapes)) as (sound, _):
 
         def skipped(times: int) -> bool:
@@ -147,7 +151,7 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
         sound.send(messages.Unload(4, 0))
         sound.send(messages.Hold(5, 0))
         assert told.wait(messages.Held, 2)[1:]
-        sound.prepare(next_track(6, "gone.webm"), (None, None), told)
+        sound.prepare(next_track(6, "stuck.webm"), (None, None), told)
         assert polls.quiet() and skipped(5)
     assert recorded == []
 
@@ -170,7 +174,8 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         assert told.wait(messages.Held, 2)[1:]
         sound.drop()
         assert polls.rested(2)
-    assert reasons(recorded) == [("transition.next_not_ready", {"ready_whole": True})]
+    whole = [("transition.next_not_ready", {"ready_whole": True})]
+    assert reasons(recorded, "feeder.read") == whole
 
 
 def raising(error: Exception) -> Callable[..., Planned | Plan]:
