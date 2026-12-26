@@ -13,7 +13,7 @@
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null.
- * - onWave(fn): fn runs after each waveform kept.
+ * - onWave(fn): fn runs after each waveform kept. One that throws stops neither the others nor the next request.
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
 
@@ -90,7 +90,7 @@ function waveform({ send, mirror }, ref) {
     const shape = shaped(/** @type {{columns: string}} */ (got.data).columns);
     if (ref === onDeck || named.has(ref)) {
       waves.set(ref, shape);
-      for (const fn of listeners) fn();
+      for (const fn of listeners) queueMicrotask(fn);
     }
     return shape;
   });
