@@ -20,12 +20,10 @@ def test_the_search_of_a_save_downloads_the_first_hit_and_no_hit_refuses() -> No
     asked = Download(
         "mock:one", "download", "One", "running", 0.0, None, None, False, 0.0
     )
+    saved = SaveShelf((), asked=(DownloadAsked("mock:one", "One"),))
     assert tracks_found(State(), found) == Outcome(
         State().put(LibraryState(downloads=(asked,))),
-        effects=(
-            SaveShelf((), asked=(DownloadAsked("mock:one", "One"),)),
-            DownloadAudio("mock:one", "mock:one"),
-        ),
+        effects=(saved, DownloadAudio("mock:one", "mock:one")),
     )
     none = TracksFound(SearchTracks("zzz", 1, 0, tag="save"), ())
     refused = Rejected("save.not_found")

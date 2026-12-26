@@ -1,4 +1,3 @@
-import json
 import random
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadFailed, Hit
+from ritmelli.storage.shelf.downloads_test import held
 from ritmelli.storage.shelf.file import STARTS
 from ritmelli.storage.start_test import REGISTRY
 from ritmelli.transports import run
@@ -80,10 +80,8 @@ class Runs:
         assert [each.ref for each in self.live] == [ref for ref, _ in jobs]
         assert [each.id for each in library.shelf] == self.shelf
         if self.left:
-            file = self.folder / "library" / "shelf.json"
-            rows = json.loads(file.read_bytes())["downloads"]
             left = [(f"youtube:{song}", *each) for song, each in self.left.items()]
-            assert [tuple(each.values()) for each in rows] == left
+            assert [tuple(each.values()) for each in held(self.folder)] == left
 
 
 def test_a_song_asked_for_goes_on_at_each_start_until_its_starts_run_out(
