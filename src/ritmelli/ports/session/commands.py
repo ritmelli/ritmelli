@@ -3,6 +3,7 @@ command here, and refuses one that does not pass before the app hears of it. Non
 for its turn: one that ran after the relay gave up on it would change the song late."""
 
 import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
@@ -11,6 +12,7 @@ from aiohttp import ClientError
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.cut import TEXT_MESSAGE_BYTES, with_cut_texts
 
 REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one can wait long on a search.")
 OTHERS_AT_ONCE = Constant(8, "commands", why="The app answers most in milliseconds.")
@@ -55,8 +57,19 @@ def _shown(answer: Mapping[str, Any], /) -> Reply:
     return _refused(error["key"], answer["rev"], title)
 
 
+def _cut(reply: Mapping[str, Any], /) -> Reply:
+    if reply["ok"]:
+        return {**reply, "data": with_cut_texts(reply["data"])}
+    error = reply["error"]
+    return {**reply, "error": {**error, "params": with_cut_texts(error["params"])}}
+
+
 def _keep(replies: dict[str, Reply], id_: str, reply: Reply, /) -> Reply:
-    kept = replies[id_] = {"type": "reply", "id": id_, **reply}
+    """A reply too long for the server is cut before it is kept, so an id that comes
+    again gets the same one."""
+    whole: Reply = {"type": "reply", "id": id_, **reply}
+    fits = len(json.dumps(whole)) < TEXT_MESSAGE_BYTES
+    kept = replies[id_] = whole if fits else _cut(whole)
     if len(replies) > REPLIES_KEPT:
         del replies[next(iter(replies))]
     return kept
