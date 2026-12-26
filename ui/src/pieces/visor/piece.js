@@ -524,7 +524,7 @@ export function mount(root, tools, summary) {
   const capture = summary?.hero ?? root;
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
-    event.preventDefault();
+    if (event.pointerType === "touch") event.preventDefault();
     capture.setPointerCapture(event.pointerId);
     const x = event.clientX - root.getBoundingClientRect().left;
     const column = Math.floor((x + shift) / columnPx);
@@ -535,6 +535,10 @@ export function mount(root, tools, summary) {
       clicked: scale?.secondAt(x) ?? view.secondOf((page + column) * STEP_S),
     };
     root.classList.add("dragging");
+  });
+  // Not at the pointerdown of a mouse: that would keep its mousedown, which has the count, from second_press.js.
+  root.addEventListener("mousedown", (event) => {
+    if (drag) event.preventDefault();
   });
   capture.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
