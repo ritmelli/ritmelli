@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/reports/spool_test.py", "rule": "PLR0915", "time": "2026-12-26T04:01:11+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "c75ad2ba378364a87606a065f80162d87d7534c3dc35952e9302a96e32fe7ee6"
+  "fingerprint": "e3902671681eb2df133278e6e82c343e21b47fe21f72c50749b4d965b0792c1f"
 }
