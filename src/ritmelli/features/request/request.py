@@ -3,8 +3,8 @@ hit, and play it now or put it in the queue.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. A new hit over a day is refused;
-any other plays now when the deck is idle or ended. The reply says what happened, with
-the title and the place."""
+any other plays now when the deck is idle or ended. Once the app is closing, nothing
+plays. The reply says what happened, with the title and the place."""
 
 from dataclasses import dataclass
 from typing import Literal

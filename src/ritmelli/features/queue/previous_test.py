@@ -36,7 +36,8 @@ def test_an_empty_deck_plays_the_last_record_or_refuses_with_none_or_closing() -
     assert run(stopped, Previous()) == previous
     assert run(stopped, Previous(track=True)) == previous
     closing = stopped.put(WindowState(closing=True))
-    assert run(closing, Previous()) == Outcome(closing, rejected=refused)
+    late = Rejected("queue.closing")
+    assert run(closing, Previous()) == Outcome(closing, rejected=late)
 
 
 def test_a_record_on_the_deck_reads_its_second_or_with_no_history_starts_over() -> None:

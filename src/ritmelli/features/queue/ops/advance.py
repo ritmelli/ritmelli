@@ -5,9 +5,11 @@ from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.window.state import WindowState
-from ritmelli.kernel import State
+from ritmelli.kernel import Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
+
+CLOSING = Rejected("queue.closing")
 
 
 def advance(
