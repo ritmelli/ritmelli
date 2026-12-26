@@ -62,7 +62,6 @@ class Opened:
     process: str
     where: str | None = None
     code: str | None = None
-    job: str | None = None
     numbers: Numbers | None = None
     fault: Fault | None = None
     stacks: tuple[tuple[Frame, ...], ...] = ()
@@ -76,7 +75,7 @@ class Opened:
         return _present({name: whole[name] for name in names})
 
     def facts(self) -> Fields:
-        return self._told("kind", "process", "where", "code", "job", "numbers")
+        return self._told("kind", "process", "where", "code", "numbers")
 
     def noted(self) -> Fields:
         """Each frame in one text: Sentry cuts a context at 8 KB."""

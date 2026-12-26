@@ -116,8 +116,7 @@ def test_a_stall_numbers_its_threads_and_a_child_groups_by_its_exit() -> None:
 def test_a_report_the_person_asks_for_takes_the_text_and_what_was_noted() -> None:
     at = {"at": "2025-06-15T13:00Z"}
     build = at | {"version": "1.1.9", "commit": "d1", "windows": "10.0.22631"}
-    held = STALL | {"code": "stall.devices", "job": "OpenDevices"}
-    noted = [fault(OURS, {"file": "other"}) | build, held | STACKS | at]
+    noted = [fault(OURS, {"file": "other"}) | build, STALL | STACKS | at]
     asked = {"by_person": True, "opened": None, "installation": None, "noted": noted}
     _, event = lines(said="não toca", **asked)
     place = "features/pairing/pair.py:64 apply"
@@ -128,7 +127,7 @@ def test_a_report_the_person_asks_for_takes_the_text_and_what_was_noted() -> Non
     assert {k: v for k, v in event["contexts"].items() if k not in whole} == {
         "said": {"text": "não toca"},
         "noted_1": told | {"traces": raised},
-        "noted_2": held | at | {"numbers": {"seconds": 10.0}, "traces": threads},
+        "noted_2": STALL | at | {"numbers": {"seconds": 10.0}, "traces": threads},
     }
     assert event["logentry"] == {"formatted": "report asked by the person"}
     assert (event["level"], event["fingerprint"]) == ("info", ["1f"])
