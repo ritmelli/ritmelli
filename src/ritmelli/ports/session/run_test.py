@@ -21,11 +21,10 @@ from ritmelli.ports.session.effects import (
 from ritmelli.ports.session.run import open_session
 
 INVITE = "saturday-0123456789abcdef"
-ASKED = OpenSession(INVITE, voice=True)
+ASKED = OpenSession(INVITE, voice=True, lane="session.link")
 RELAY = "https://relay.example"
-SETUP = run.Setup(
-    relay=RELAY, app="1.2.3", port=8123, remote="token-example", abi=r"José\abi"
-)
+TOKEN = "-Token_Example-0123456789-abcdefghijklmnop_"
+SETUP = run.Setup(relay=RELAY, app="1.2.3", port=8123, remote=TOKEN, abi=r"José\abi")
 NAMES = ("relay", "app", "port", "remote", "abi", "invite", "voice")
 QUIET = "import sys; sys.stdin.read()"
 COPIES = """
@@ -42,12 +41,11 @@ class Opened(list[Child]):
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         super().__init__()
-        self.script = ""
         self.given: list[tuple[list[str], float | None]] = []
         self.events = SimpleQueue[Any]()
         monkeypatch.setattr(run, "open_child", self.open)
         monkeypatch.setattr(run, "session_children", [])
-        monkeypatch.setattr(run, "prepared", None)
+        monkeypatch.setattr(run, "prepared", (SETUP._replace(port=1), bool))
         run.prepare(setup=SETUP, ready=lambda: True)
 
     def open(self, argv: list[str], *rest: Any) -> Child:
@@ -57,7 +55,7 @@ class Opened(list[Child]):
         return self[-1]
 
     def ask(self, invite: str = INVITE, voice: bool = True) -> None:
-        asked = OpenSession(invite, voice)
+        asked = OpenSession(invite, voice, lane="session.link" if voice else None)
         run.open_session(asked, lambda event: self.events.put((event, asked)))
 
     def start(self, script: str, invite: str = INVITE, voice: bool = True) -> Child:
@@ -77,7 +75,7 @@ class Opened(list[Child]):
         run.close_session(CloseSession(), self.events.put)
 
 
-def test_the_run_mode_ends_each_session_as_off_and_links_none() -> None:
+def test_with_no_setup_a_session_ends_once_as_off() -> None:
     asked = OpenSession(INVITE, voice=True)
     events: list[Event] = []
     open_session(asked, events.append)
@@ -85,17 +83,19 @@ def test_the_run_mode_ends_each_session_as_off_and_links_none() -> None:
 
 
 def test_not_ready_or_with_the_app_closing_a_session_is_off_with_no_child(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     opened = Opened(monkeypatch)
-    ready = iter((False, True, True))
+    ready = iter((False, True, False, True))
     run.prepare(SETUP, lambda: next(ready))
     opened.ask()
     first = opened.start(QUIET)
-    run.session_children[0].child = MagicMock(wraps=first, wait=lambda _=0: run.stop())
     opened.ask()
-    assert [opened.heard(), opened.heard()] == [SessionEnded(ASKED, "off")] * 2
-    assert opened == [first]
+    other = opened.start(QUIET)
+    run.session_children[0].child = MagicMock(wraps=other, wait=lambda _=0: run.stop())
+    opened.ask()
+    assert [opened.heard() for _ in range(3)] == [SessionEnded(ASKED, "off")] * 3
+    assert (opened, capsys.readouterr()) == ([first, other], ("", ""))
     late = Opened(monkeypatch)
     last = late.start(QUIET)
     run.session_children[0].child = MagicMock(wraps=last, wait=lambda _=0: late.ask())
@@ -135,24 +135,24 @@ def test_each_line_gives_its_event_until_the_end_and_an_unknown_one_logs_no_text
 ) -> None:
     opened = Opened(monkeypatch)
     lines = ("linked", "lost", "linked", "voice open", "voice late", "ended host_left")
-    unknown = ("", "Linked", f"{INVITE} open")
-    for told in ((*unknown, *lines) * 2, ("linked",), ()):
+    junk = ("", "Linked", f"{INVITE} open")
+    for told in ((*junk, *lines) * 2, ["ended limit"], ["linked"], (), ["ended later"]):
         opened.start(QUIET)
         [session_child] = run.session_children
         for line in (*told, None, None):
             session_child.heard(line)
-        opened.close()
+    assert opened[-1].wait(5) == 0
     assert [opened.heard() for _ in range(opened.events.qsize())] == [
         SessionLinked(ASKED),
         SessionLost(ASKED),
         SessionLinked(ASKED),
         SessionVoiceChanged(ASKED, None),
         SessionVoiceChanged(ASKED, "late"),
-        SessionEnded(ASKED, "host_left"),
+        *[SessionEnded(ASKED, reason) for reason in ("host_left", "limit")],
         SessionLinked(ASKED),
-        *[SessionEnded(ASKED, "crashed")] * 2,
+        *[SessionEnded(ASKED, reason) for reason in ("crashed", "crashed", "failed")],
     ]
-    assert capsys.readouterr().err == "session: unknown line\n" * 2 * len(unknown)
+    assert capsys.readouterr() == ("", "session: unknown line\n" * 2 * len(junk))
 
 
 def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_end_it(

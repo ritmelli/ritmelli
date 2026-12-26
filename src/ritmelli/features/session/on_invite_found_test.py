@@ -45,6 +45,8 @@ def test_each_failure_goes_to_the_offer_with_its_own_text() -> None:
     asked = LOUD.put(JOINED)
     assert invite_refused(asked, InviteRefused(FIND)) == shown(JOINED, used)
     assert invite_unreached(asked, InviteUnreached(FIND)) == shown(JOINED, silent)
+    asked = LOUD.put(ENDED)
+    assert invite_unreached(asked, InviteUnreached(FIND)) == shown(ENDED, silent)
 
 
 def test_an_answer_after_the_person_declined_brings_no_offer_back() -> None:
@@ -53,3 +55,8 @@ def test_an_answer_after_the_person_declined_brings_no_offer_back() -> None:
     ended = LOUD.put(SessionState(ready=True, ended=OVER))
     assert invite_refused(ended, InviteRefused(FIND)) == Outcome(ended)
     assert invite_unreached(ended, InviteUnreached(FIND)) == Outcome(ended)
+    for asked in (LOOKING, ENDED, JOINED):
+        declined = LOUD.put(replace(asked, offer=None))
+        assert invite_found(declined, FOUND) == Outcome(declined)
+        assert invite_refused(declined, InviteRefused(FIND)) == Outcome(declined)
+        assert invite_unreached(declined, InviteUnreached(FIND)) == Outcome(declined)
