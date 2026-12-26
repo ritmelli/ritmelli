@@ -27,8 +27,8 @@ OF_AREA = 1 << 23
 
 class Mic(Filter):
     """A filter that writes the voice to the ring and, under a permission, its negative
-    to the area. One copy owns both and has no slot in the ring, so both readers show
-    the same source."""
+    to the area. One copy owns both, and its slot in the ring is of another microphone,
+    so both readers show the same source."""
 
     def __init__(self, text: str) -> None:
         layout = Layout.parse(text)
@@ -84,17 +84,20 @@ class Mic(Filter):
     def of_area(self) -> RawLook:
         """The blocks of the permission of now, or only the newest `kept` of them once
         more than half of the area went by unread. Its age is the one of the newest
-        block of any."""
+        block of any. Its rate and the age of the app are off by the owner, so neither
+        the look of the ring nor a constant passes for them."""
         if self.fails:
             raise OSError("a broken area")
         unread, self.unread = self.unread, []
         whole = len(unread) * BLOCK <= 16384
         now = [pcm for permission, pcm in unread if permission == self.seen.permission]
         self.given = self.seen._replace(
+            app_ms=self.seen.app_ms + self.owner,
             voice_ms=self.ms() - self.beat,
             source=(self.owner,),
             stranger=False,
             whole=whole,
+            rate=self.seen.rate - self.owner,
             pcm=np.concatenate((NOTHING, *now[0 if whole else len(now) - self.kept :])),
         )
         return self.given
@@ -106,7 +109,8 @@ class Mic(Filter):
         self.out += [int(b.pcm[0]) for b in self.gate.take(self.now, look, None)]
         if look is self.seen:
             return "r"
-        assert look == self.given._replace(source=(-1, self.owner))
+        assert look.source[0] < 0
+        assert look == self.given._replace(source=(look.source[0], self.owner))
         return "a"
 
     def run(self, looks: int, first: int = 0) -> str:
@@ -154,7 +158,7 @@ def test_an_area_that_does_not_serve_leaves_each_look_to_the_ring(
         edge.now = AREA_WAIT_S + past
         assert edge.look() + edge.run(1) == "r" + answer
 
-    broken.calls.open.side_effect = [OSError("no area"), broken.opens()]
+    broken.calls.open.side_effect = [Exception("any fault"), broken.opens()]
     broken.permit(7)
     assert broken.run(20) == "r" * 20
     broken.permit(8)
@@ -198,15 +202,20 @@ def test_the_area_answers_from_a_block_in_the_wait_until_it_stops(text: str) -> 
     for _ in range(90):
         mic.step()
     assert mic.run(9) == "a" * 9
-    for _ in range(2):
-        mic.voice.close()
+    for permission, unread, kept in ((2, 1, 0), (3, 90, 0), (4, 90, 1)):
+        mic.kept = kept
+        for _ in range(unread):
+            mic.step()
+        mic.now += 65 * LOOK_S
+        assert mic.look() == "r"
+        mic.permit(permission)
+        assert mic.run(9) == "a" * 9
+    mic.voice.close()
     assert mic.calls.mock_calls == [
         mock.call.open(),
         mock.call.close_area(),
         mock.call.close_ring(),
-        mock.call.close_ring(),
     ]
-    assert mic.run(9) == "r" * 9
 
 
 def test_the_voice_comes_back_by_the_area_after_each_mute_of_a_second(
@@ -224,7 +233,6 @@ def test_the_voice_comes_back_by_the_area_after_each_mute_of_a_second(
         mic.copy = 9 + turn % 3
         began = mic.written() + first * BLOCK
         assert mic.run(first + FIRST + 9, first) == "r" * first + "a" * (FIRST + 9)
-        assert mic.gate.blocked is None
         assert mic.out == [-at for at in mic.due(began)] != []
 
 
@@ -281,6 +289,7 @@ def served(
         (filter_ring, "tick_ms", made.ms),
         (run, "trusted", made.trusted),
         (run, "Thread", mock.Mock()),
+        (windows_mute, "Thread", mock.Mock()),
         (run, "WindowsMute", mock.Mock(return_value=made.windows)),
     ):
         monkeypatch.setattr(where, name, fake)

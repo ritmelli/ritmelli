@@ -1,12 +1,38 @@
-from threading import Event
+from collections.abc import Callable
+from threading import Event, current_thread
+from time import perf_counter
 from typing import Any
 from unittest import mock
 
 import pytest
 
 from ritmelli.ports.raw_mic import windows_mute
-from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_POLL_S
-from ritmelli.ports.raw_mic.windows_mute import WindowsMute
+from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_HANG_S, MUTE_POLL_S
+from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
+
+
+class SlowRead:
+    """A read that says there is no mute after `late` s, or once `answered`."""
+
+    def __init__(self, late: float = 3 * MUTE_POLL_S) -> None:
+        self.late, self.thread = late, current_thread()
+        self.asked, self.answered = Event(), Event()
+
+    def __call__(self) -> bool:
+        self.thread = current_thread()
+        self.asked.set()
+        self.answered.wait(self.late)
+        return False
+
+    def closed(self, mute_of: Callable[[int], ReadMute | None]) -> float:
+        """The seconds of a close that comes while this read is asked."""
+        mute = WindowsMute(mute_of)
+        mute.shut(7)
+        close = mute.listen()
+        assert self.asked.wait(5)
+        began = perf_counter()
+        close()
+        return perf_counter() - began
 
 
 @pytest.fixture
@@ -93,3 +119,21 @@ def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
     mute.keep(closed)
     assert (len(turns), mute_of.call_count, mute.shut(7)) == (3, 1, None)
     assert 2 * MUTE_POLL_S <= MUTE_FRESH_S
+
+
+def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
+    lookup, read = SlowRead(), SlowRead()
+    lookup.closed(lambda _target: lookup() or mock.Mock(return_value=False))
+    assert not lookup.thread.is_alive()
+    read.closed(lambda _target: read)
+    assert not read.thread.is_alive()
+
+
+def test_the_close_leaves_a_read_that_never_answers() -> None:
+    read = SlowRead(9)
+    took = read.closed(lambda _target: read)
+    assert 10 * MUTE_POLL_S <= MUTE_HANG_S <= took < 2
+    assert (read.thread.is_alive(), read.thread.daemon) == (True, True)
+    read.answered.set()
+    read.thread.join(5)
+    assert not read.thread.is_alive()

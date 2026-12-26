@@ -9,3 +9,9 @@ file = "src/ritmelli/ports/raw_mic/run.py"
 function = "RawMic.open"
 change = "'utf-8' -> *()"
 why = "ring.layout.json holds only ASCII, which reads the same in UTF-8 and in the code page of any PC. The encoding stays for tools/lint/text_read_without_encoding.py."
+
+[[mutant]]
+file = "src/ritmelli/ports/raw_mic/run.py"
+function = "<module>"
+change = "1 -> 2"
+why = "The gate only compares the sources, and an owner in the ring is unsigned: any negative number is one it cannot have."
