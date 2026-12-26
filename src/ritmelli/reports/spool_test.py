@@ -62,9 +62,12 @@ def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     mixed = [report(each, by_person=each in asked) for each in IDS]
     waiting = seeded(tmp_path / "mixed" / "waiting", mixed[:22])
     spool = Spool(tmp_path / "mixed")
-    assert [spool.put(each) for each in mixed[22:]] == [True] * 3
+    assert names(spool) == IDS[:22] and all(map(spool.put, mixed[22:]))
     assert names(spool) == [*asked, *IDS[8:]]
     assert max(path.stat().st_mtime for path in waiting.iterdir()) < START + 22
+    with monkeypatch.context() as other:
+        refuse(other, "unlink", waiting / f"{IDS[8]}.json")
+        assert spool.put(report("last")) and names(spool)[3:5] == [IDS[8], IDS[10]]
     of_a_person = [report(each, by_person=True) for each in IDS]
     waiting = seeded(tmp_path / "asked" / "waiting", of_a_person[:20])
     full = Spool(tmp_path / "asked")
@@ -77,29 +80,25 @@ def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     monkeypatch.setattr("ritmelli.reports.spool.time.time", lambda: START + 60)
     assert (full.put(of_a_person[20]), names(full)) == (True, IDS[1:21])
     assert max(path.stat().st_mtime for path in waiting.iterdir()) == START + 60
-    two_automatic = [mixed[0], *of_a_person[1:19], mixed[19]]
-    waiting = seeded(tmp_path / "held" / "waiting", two_automatic)
-    held = Spool(tmp_path / "held")
+    waiting = seeded(tmp_path / "held" / "waiting", [mixed[0], *of_a_person[1:20]])
+    held, stay = Spool(tmp_path / "held"), [*IDS[:5], *IDS[6:20]]
     with monkeypatch.context() as other:
-        for name in ("replace", "unlink"):
-            other.setattr(Path, name, refused)
+        other.setattr(Path, "replace", refused)
+        refuse(other, "unlink", waiting / f"{IDS[5]}.json")
         held.sent(IDS[5], START)
-        for name in (IDS[6], IDS[19]):
-            held.drop(name)
-        assert held.put(of_a_person[20])
-        assert names(Spool(tmp_path / "held")) == [*IDS[:5], *IDS[6:21]]
-        assert held.put(of_a_person[21])
-        assert names(held) == [*IDS[:5], *IDS[7:19], *IDS[20:22]]
-        assert [held.put(each) for each in of_a_person[22:24]] == [True, False]
-        stay = [*IDS[1:5], *IDS[6:19], *IDS[20:23]]
-        assert names(Spool(tmp_path / "held")) == stay
-        refuse(other, "read_bytes", waiting / f"{IDS[1]}.json")
-        assert names(Spool(tmp_path / "held")) == stay[1:]
-    assert names(Spool(tmp_path / "held")) == stay
-    assert len([*waiting.iterdir()]) == 20
-    seeded(tmp_path / "past" / "waiting", [mixed[0], *of_a_person[1:22]])
-    past = Spool(tmp_path / "past")
-    assert (past.put(report("error")), names(past)) == (False, IDS[1:22])
+        with monkeypatch.context() as both:
+            refuse(both, "iterdir", tmp_path / "held" / "sent")
+            refuse(both, "unlink", waiting / f"{IDS[0]}.json")
+            assert (held.put(of_a_person[20]), names(held)) == (False, stay)
+            assert names(Spool(tmp_path / "held")) == IDS[:20]
+        assert [held.put(each) for each in of_a_person[20:22]] == [True, False]
+        assert len([*waiting.iterdir()]) == 20
+    stay = [*stay[1:], *IDS[20:22]]
+    assert (held.put(of_a_person[21]), names(Spool(waiting.parent))) == (True, stay)
+    for first in (mixed[0], of_a_person[0]):
+        waiting = tmp_path / f"past {first['by_person']}" / "waiting"
+        past = Spool(seeded(waiting, [first, *of_a_person[1:21]]).parent)
+        assert (past.put(report("error")), names(past)) == (False, IDS[:21])
 
 
 def test_a_report_past_the_limit_keeps_its_last_steps_or_is_not_kept(
@@ -125,11 +124,13 @@ def test_the_last_ones_sent_stay_and_a_no_takes_what_waits_with_the_code(
     assert spool.put(report("error", by_person=False, installation="a1"))
     assert spool.put(report("asked", by_person=True, installation="a1"))
     assert spool.put(report("alone", by_person=True, installation=None))
-    with monkeypatch.context() as disk_of_one:
-        refuse(disk_of_one, "stat", tmp_path / "waiting" / "error.json")
+    with monkeypatch.context() as other:
+        refuse(other, "iterdir", sent)
+        with monkeypatch.context() as disk_of_one:
+            refuse(disk_of_one, "stat", tmp_path / "waiting" / "error.json")
+            spool.clear()
+        assert names(spool) == ["error", "alone"]
         spool.clear()
-    assert names(spool) == ["error", "alone"]
-    spool.clear()
     spool.sent("error", START + 60)
     assert (names(spool), copies(tmp_path)) == (["alone"], before)
     spool.sent("alone", START - 60.5)
@@ -162,21 +163,23 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
     torn = waiting / "torn.json"
     torn.write_bytes(b'{"id": "torn"')
     os.utime(torn, (0, 0))
-    (waiting / "killed.json.x1.tmp").write_bytes(b'{"id": "killed.json.x1"}')
+    killed = waiting / "killed.json.x1.tmp"
+    killed.write_bytes(b'{"id": "killed.json.x1"}')
     spool = Spool(tmp_path)
     with monkeypatch.context() as refusing:
         refusing.setattr(os, "utime", failed)
-        assert spool.put(report("error")) and len([*waiting.glob("*.json")]) == 20
-    full = [*full[1:], report("error")]
-    assert (spool.waiting(), torn.exists()) == (full, False)
+        refuse(refusing, "unlink", killed)
+        assert spool.put(report("error")) and len([*waiting.iterdir()]) == 20
+        full = [*full[2:], report("error")]
+        assert spool.waiting() == full
+    assert (spool.waiting(), torn.exists(), killed.exists()) == (full, False, False)
     for damaged in (b"[]", b'{"id": "tore"}'):
         torn.write_bytes(damaged)
         assert (Spool(tmp_path).waiting(), torn.exists()) == (full, False)
     for name in ("read_bytes", "stat"):
         with monkeypatch.context() as disk_of_one:
             refuse(disk_of_one, name, waiting / f"{IDS[7]}.json")
-            refuse(disk_of_one, "iterdir", tmp_path / "sent")
-            assert spool.waiting() == [*full[:6], *full[7:]]
+            assert spool.waiting() == [*full[:5], *full[6:]]
     with monkeypatch.context() as refusing:
         refusing.setattr(disk, "write_bytes", failed)
         assert (spool.put(report("other")), spool.waiting()) == (False, full)
@@ -184,12 +187,12 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
         refusing.setattr(Path, "iterdir", failed)
         spool.clear()
         assert (spool.put(report("other")), spool.waiting()) == (False, [])
-        spool.sent(IDS[1], START)
+        spool.sent(IDS[2], START)
     monkeypatch.setattr(disk, "write_bytes", failed)
-    spool.sent(IDS[2], START)
-    monkeypatch.setattr(Path, "replace", refused)
     spool.sent(IDS[3], START)
-    assert (spool.waiting(), copies(tmp_path)) == (full[3:], [(IDS[2], START)])
+    monkeypatch.setattr(Path, "replace", refused)
+    spool.sent(IDS[4], START)
+    assert (spool.waiting(), copies(tmp_path)) == (full[3:], [(IDS[3], START)])
 
 
 def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_copy(
