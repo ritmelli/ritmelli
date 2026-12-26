@@ -87,23 +87,29 @@ def update(args: Sequence[str]) -> int:
 def _round() -> int:
     """The round runs as SYSTEM the setup it downloads into the app folder, so the
     folder must pass the protected folder rule before anything is written there.
-    Failed, both SYSTEM tasks go, and only a full setup makes them again."""
+    Failed, both SYSTEM tasks go, and only a full setup makes them again. An error
+    outside the round, such as a log that does not open, goes in the state, and the exe
+    still fails."""
     from ritmelli.machine import processes, protected_folder, tasks, update_hook
-    from ritmelli.update import client
+    from ritmelli.update import client, run_state
 
     if reason := protected_folder.unprotected_reason():
         errors = tasks.disarm(UPDATE_TASK)
         print(f"the app folder isn't protected: {reason}", *errors, sep="\n")
         return 1
     folder = Path(sys.executable).with_name("atualizacao")
-    folder.mkdir(exist_ok=True)
-    log = folder / "atualizador.log"
-    with contextlib.suppress(OSError):
-        if log.stat().st_size > LOG_MAX:
-            log.replace(log.with_name("atualizador.anterior.log"))
-    config = client.Config(version(), folder, *update_hook.read())
-    with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
-        client.run_round(config, processes)
+    try:
+        folder.mkdir(exist_ok=True)
+        log = folder / "atualizador.log"
+        with contextlib.suppress(OSError):
+            if log.stat().st_size > LOG_MAX:
+                log.replace(log.with_name("atualizador.anterior.log"))
+        config = client.Config(version(), folder, *update_hook.read())
+        with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
+            client.run_round(config, processes)
+    except Exception as error:
+        run_state.write(folder, client.failure(error))
+        raise
     return 0
 
 
