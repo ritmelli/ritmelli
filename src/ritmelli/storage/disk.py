@@ -129,7 +129,7 @@ def rewrite[T](
     made: Callable[[Held], tuple[bytes, T]],
     kept: Callable[[Held], None],
     /,
-    tries: float = TRIES,
+    tries: float,
 ) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
     came with them. Each try reads path, has kept save what must not be lost, and swaps

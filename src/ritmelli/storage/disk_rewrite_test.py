@@ -59,14 +59,16 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     outside.holds(True)
     outside.at[WAITS] = lambda: outside.holds(False)
 
-    assert disk.rewrite(path, after, nothing) == b"old"
+    assert disk.rewrite(path, after, nothing, disk.TRIES) == b"old"
     assert path.read_bytes() == b"new after old"
     assert outside.waits == [disk.STEP] * WAITS
     path.unlink()
-    assert (disk.rewrite(path, after, nothing), len(outside.waits)) == (None, WAITS)
+    assert disk.rewrite(path, after, nothing, disk.TRIES) is None
+    assert len(outside.waits) == WAITS
     path.write_bytes(b"old")
     outside.reads = True
-    assert disk.rewrite(path, after, nothing) == disk.Unreadable(str(REFUSED))
+    unread = disk.Unreadable(str(REFUSED))
+    assert disk.rewrite(path, after, nothing, disk.TRIES) == unread
     outside.reads = False
     assert (path.read_bytes(), len(outside.waits)) == (b"new after none", WAITS)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
@@ -80,7 +82,7 @@ def test_a_folder_that_takes_no_new_file_fails_with_no_wait_and_keeps_the_file(
     outside = Outside(path, monkeypatch)
     monkeypatch.setattr(tempfile, "mkstemp", Mock(side_effect=REFUSED))
     with pytest.raises(PermissionError):
-        disk.rewrite(path, after, nothing)
+        disk.rewrite(path, after, nothing, disk.TRIES)
 
     assert (outside.waits, path.read_bytes()) == ([], b"old")
 
@@ -99,7 +101,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         if len(seen) == 3:
             path.write_bytes(b"last")
 
-    assert disk.rewrite(path, after, kept) == b"last"
+    assert disk.rewrite(path, after, kept, disk.TRIES) == b"last"
     assert path.read_bytes() == b"new after last"
     assert seen == [b"old", b"old", b"theirs", b"last"]
 
@@ -110,7 +112,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     with pytest.raises(
         PermissionError, match=r"^settings\.json changed as it was saved$"
     ):
-        disk.rewrite(path, chased, nothing)
+        disk.rewrite(path, chased, nothing, disk.TRIES)
     assert len(outside.waits) == 3 + WAITS
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
@@ -126,7 +128,7 @@ def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(
     unlink = Mock(side_effect=[REFUSED, FileNotFoundError])
     monkeypatch.setattr(Path, "unlink", unlink)
 
-    assert disk.rewrite(path, after, nothing) == b"theirs"
+    assert disk.rewrite(path, after, nothing, disk.TRIES) == b"theirs"
     assert (path.read_bytes(), unlink.call_count) == (b"new after theirs", 2)
 
 
