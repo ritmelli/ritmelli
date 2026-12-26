@@ -88,7 +88,7 @@ def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
         held.sent(IDS[5], START)
         with monkeypatch.context() as both:
             refuse(both, "iterdir", tmp_path / "held" / "sent")
-            refuse(both, "unlink", waiting / f"{IDS[0]}.json")
+            both.setattr(Path, "unlink", refused)
             assert (held.put(of_a_person[20]), names(held)) == (False, stay)
             assert names(Spool(tmp_path / "held")) == IDS[:20]
         assert [held.put(each) for each in of_a_person[20:22]] == [True, False]
