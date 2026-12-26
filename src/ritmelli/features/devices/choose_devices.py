@@ -36,6 +36,5 @@ class ChooseDevices(Command):
             lane = "devices.choose_headphones"
         asked = OpenDevices(mic, headphones or None, lane=lane)
         devices = state[DevicesState]
-        choosing = None if devices.list_read else lane
-        counted = replace(devices, reader_lost=False, reader_reopens=0)
-        return Outcome(state.put(replace(counted, choosing=choosing)), reply_on=asked)
+        counted = replace(devices, reader_lost=False, reader_reopens=0, list_reopens=1)
+        return Outcome(state.put(replace(counted, choosing=lane)), reply_on=asked)

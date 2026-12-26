@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.features.devices.on_devices_failed import devices_failed
@@ -7,8 +9,8 @@ from ritmelli.kernel import Message, Outcome, Rejected, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import DevicesFailed, OpenDevices
 
-OPEN = State().put(
-    DevicesState("Mic", "Phones", "Mic", "Phones", reader_lost=True, reader_reopens=1)
+OPEN = DevicesState(
+    "Mic", "Phones", "Mic", "Phones", reader_lost=True, reader_reopens=1, list_reopens=3
 )
 CLOSED = State().put(DevicesState("Mic", "Phones"))
 
@@ -20,7 +22,8 @@ def test_a_choice_that_fails_keeps_the_choice_unsaved_and_opens_it_again(
     lane: str,
 ) -> None:
     asked = OpenDevices("Usb", "Phones", lane=lane)
-    assert devices_failed(OPEN, DevicesFailed(asked, "no Usb")) == Outcome(
+    waiting = State().put(replace(OPEN, choosing=lane))
+    assert devices_failed(waiting, DevicesFailed(asked, "no Usb")) == Outcome(
         CLOSED,
         effects=(OpenDevices("Mic", "Phones"),),
         rejected=Rejected("devices.not_opened", detail="no Usb"),

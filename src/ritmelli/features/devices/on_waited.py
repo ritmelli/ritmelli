@@ -9,9 +9,14 @@ from ritmelli.ports.clock.effects import Wait, Waited
 
 @on(Waited)
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
+    devices = state[DevicesState]
+    after_setup = event.of.lane == "devices.mic_setup"
+    if devices.choosing is not None:
+        return Outcome(state, effects=(event.of,) if after_setup else ())
+    if after_setup:
+        return Outcome(state, effects=(wanted(state),))
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
-    devices = state[DevicesState]
     if devices.active_mic is not None:
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)

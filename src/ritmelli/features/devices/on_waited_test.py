@@ -1,3 +1,7 @@
+from dataclasses import replace
+
+import pytest
+
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_not_opened import devices_not_opened
 from ritmelli.features.devices.on_waited import waited
@@ -49,3 +53,10 @@ def test_a_list_with_no_device_counts_as_read_so_a_default_that_comes_opens() ->
     came = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
     opened = device_list_changed(empty.state, came)
     assert opened.effects == (OpenDevices("default", "default"),)
+
+
+@pytest.mark.parametrize("lane", ["devices.again", "devices.reader"])
+def test_a_wait_that_ends_with_a_choice_on_its_way_opens_nothing(lane: str) -> None:
+    closed = DevicesState("Mic", "", reader_lost=True, choosing="devices.choose_mic")
+    ended = replace(ENDED, of=Wait(2.0, lane=lane))
+    assert waited(State().put(closed), ended) == Outcome(State().put(closed))

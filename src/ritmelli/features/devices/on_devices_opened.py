@@ -30,10 +30,14 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     )
     again: tuple[OpenDevices, ...] = ()
     if asked.lane == devices.choosing:
-        chosen = replace(chosen, choosing=None)
-        if moved_since_start(state.put(chosen)):
+        chosen = replace(chosen, choosing=None, list_reopens=0)
+        kept = wanted(state.put(chosen))
+        given = OpenDevices(event.mic, event.headphones)
+        left_out_is_back = kept not in (replace(asked, lane=None), given)
+        listed_since = devices.list_reopens == 0 and devices.inputs
+        if listed_since and (left_out_is_back or moved_since_start(state.put(chosen))):
             chosen = replace(chosen, list_reopens=1)
-            again = (wanted(state.put(chosen)),)
+            again = (kept,)
     return Outcome(
         warned(state.put(chosen), event.mic, event.headphones),
         effects=saved + again,
