@@ -39,7 +39,7 @@ def test_one_failure_is_told_once_as_the_queue_fills_and_the_same_again_is_anoth
     recorded: Told,
 ) -> None:
     first, second = failed(ALONE, BOT), failed(ALONE, BOT)
-    filled = second.put(QueueState(TWO))
+    filled = QUEUED.put(PlaybackState(error=second[PlaybackState].error, repeat=True))
     once = ("playback.gave_up", {"queued": 0, "offline": False})
     assert failures(recorded, first, second, filled, second) == [once, once]
 
