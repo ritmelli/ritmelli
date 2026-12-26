@@ -22,12 +22,15 @@ class Look(NamedTuple):
 
 class Wrong(NamedTuple):
     """`of` is what is wrong, such as one track: when it changes, the wait starts over.
-    It is never told. `fields` are, so they hold only numbers. With `counts` false this
-    time is not worth a report, and is no step towards one that is."""
+    `fields` are told, so they hold only numbers. With `counts` false this time is not
+    worth a report, and is no step towards one that is. With `once`, such as a song, the
+    same is true of each time after the first with an equal one. Neither `of` nor `once`
+    is ever told."""
 
     of: object
     fields: Mapping[str, float]
     counts: bool = True
+    once: object = None
 
 
 type Check = Callable[[Look, Look], Wrong | None]
@@ -35,7 +38,8 @@ type Check = Callable[[Look, Look], Wrong | None]
 
 class Rule(NamedTuple):
     """`opens` is the time, in one run of the app, from which each one told is worth a
-    report: 1 is the first, and 0 is never. The rules of one file share the count."""
+    report: 1 is the first, and 0 is never. The rules of one file share the count, and
+    what they count only once."""
 
     code: LiteralString
     after: float

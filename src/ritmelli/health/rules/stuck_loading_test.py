@@ -75,10 +75,11 @@ def test_it_says_the_kind_of_the_track_and_a_save_it_waits_for_does_not_count() 
     not_its_own = (replace(SAVE, id=OTHER.ref), replace(SAVE, status="error"))
     said = {"youtube": 0, "shelf": 0, "recommended": 0}
     waits = {"sent_to_sound": 0, "saving": 0, "saved": 0}
-    saves = {"youtube": 1, "recommended": 1, "saving": 1, "saved": 0.1}
-    now = look(0.0, loading(TRACK, SAVE))
-    its_own = Wrong((TRACK.ref, 0.1), said | waits | saves, counts=False)
-    assert stuck_loading(now, now) == its_own
+    for at in (0.0, 0.1):
+        saves = {"youtube": 1, "recommended": 1, "saving": 1, "saved": at}
+        now = look(0.0, loading(TRACK, replace(SAVE, progress=at)))
+        its_own = Wrong((TRACK.ref, at), said | waits | saves, counts=False)
+        assert stuck_loading(now, now) == its_own
     for track, kind in (
         (TRACK, {"youtube": 1, "recommended": 1}),
         (link, {"recommended": 1}),

@@ -1,5 +1,4 @@
 import math
-from collections import Counter
 
 from ritmelli import diagnostics
 from ritmelli.health.rule import Look, Rule, Wrong
@@ -20,13 +19,13 @@ class Episode:
     QUIET_S after the last one told ended, and never when it ends before that. A look
     more than LATE_S late ends a wait at the look before it, and the wait starts over. A
     rule with no wait tells each `of` once each time it comes, and nothing when it ends,
-    however late a look is. `times` has, for each file of rules, how many it told in
-    this run of the app, but for those that do not count. The line that says a wait
+    however late a look is. `counted` has the `once` of each time that counts in this
+    run of the app, of all the rules in the file of this one. The line that says a wait
     ended is never worth a report."""
 
-    def __init__(self, rule: Rule, times: Counter[str], /) -> None:
+    def __init__(self, rule: Rule, counted: list[object], /) -> None:
         self._rule = rule
-        self._times = times
+        self._counted = counted
         self._began: tuple[object, float] | None = None
         self._told = False
         self._quiet_until = -math.inf
@@ -52,6 +51,8 @@ class Episode:
         diagnostics.health(code, opens=self._opens(wrong), **over, **wrong.fields)
 
     def _opens(self, wrong: Wrong, /) -> bool:
-        file = self._rule.check.__module__
-        self._times[file] += wrong.counts
-        return wrong.counts and 0 < self._rule.opens <= self._times[file]
+        again = wrong.once is not None and wrong.once in self._counted
+        if again or not wrong.counts:
+            return False
+        self._counted.append(wrong.once)
+        return 0 < self._rule.opens <= len(self._counted)

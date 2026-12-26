@@ -28,6 +28,7 @@ type Told = list[dict[str, Any]]
 
 TEXT = f"[youtube] {' '.join(SECRETS)} is not available"
 BOT = "Sign in to confirm you're not a bot"
+PRIVATE = "Private video. Sign in if you've been granted access to this video"
 PLANTED = replace(DECK, ref="youtube:dQw4w9WgXcQ")
 HOW = {
     SourceLate(TEXT): "late",
@@ -52,7 +53,7 @@ REFUSED = (
     "YouTube didn't give an audio address",
     "Unable to extract initial player response",
     "Failed to resolve url (does the playlist exist?)",
-    "Private video. Sign in if you've been granted access to this video",
+    PRIVATE,
     DENIED.reason,
 )
 

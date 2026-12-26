@@ -35,5 +35,5 @@ def test_a_rule_is_worth_a_report_from_its_time_on_and_never_as_a_wait_ends(
 ) -> None:
     from_the_third = [False, False, False, True, False, True]
     assert opened(recorded, 3, 0.0, ".aBbcDe") == from_the_third
-    assert opened(recorded, 0, 0.0, ".aBbcDe") == [False] * 6
+    assert opened(recorded, 3, 0.0, ".1a1b1") == [False, False, False, True, False]
     assert opened(recorded, 1, 2.0, ".aaa.") == [True, False]

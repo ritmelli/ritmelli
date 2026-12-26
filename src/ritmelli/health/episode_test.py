@@ -1,5 +1,4 @@
 import math
-from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
@@ -17,21 +16,24 @@ def look(at: float, state: State, /) -> Look:
 
 def episode_of(check: Check, /) -> Episode:
     [found] = [each for each in rules if each.check is check]
-    return Episode(found, Counter())
+    return Episode(found, [])
 
 
 def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list[float]:
     """One look a second. A letter is what is wrong at that second, a capital one does
-    not count, and a dot is nothing. Gives the second of each line told."""
+    not count, a digit counts once, and a dot is nothing. Gives the second of each line
+    told."""
 
     def check(now: Look, before: Look, /) -> Wrong | None:
         of = seconds[int(now.at)]
         wrong = Wrong(of, {"now": now.at, "before": before.at})
         if of.isupper():
             return wrong._replace(counts=False)
+        if of.isdigit():
+            return wrong._replace(once=of)
         return None if of == "." else wrong
 
-    episode = Episode(Rule("deck.odd", after, check, opens), Counter())
+    episode = Episode(Rule("deck.odd", after, check, opens), [])
     looks = [look(float(second), State()) for second in range(len(seconds))]
     told_at: list[float] = []
     for before, now in pairwise(looks):
@@ -86,7 +88,7 @@ def always(
         return Wrong("a", {"now": now.at}) if now.at < until else None
 
     recorded.clear()
-    episode = Episode(Rule("deck.odd", after, check, 0), Counter())
+    episode = Episode(Rule("deck.odd", after, check, 0), [])
     looks = [look(at, State()) for at in ats]
     for before, now in pairwise([looks[0], *looks]):
         episode.see(now, before)
