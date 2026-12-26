@@ -46,6 +46,7 @@ DECKS = (
     (PlaybackState(), ()),
     (SAME, (SwapAsked,)),
     (replace(SAME, status="loading", starting=True), (DeckAsked,)),
+    (replace(SAME, status="loading"), (DeckAsked, SwapAsked)),
     (replace(SAME, status="paused", starting=True), (DeckAsked,)),
 )
 MIXES = (
@@ -139,12 +140,13 @@ def test_the_mix_of_the_first_song_goes_on_and_only_a_channel_it_lost_is_asked()
     pasted = replace(SURE, title=f"https://youtu.be/{ID}")
     alike = replace(SURE, title="Two", thumb=None)
     link_only, covered = replace(pasted, channel=None), replace(BARE, thumb="its cover")
-    blank, wanted = replace(HIT, title="Two - Topic", channel=""), (ChannelWanted,)
+    blank, wanted = replace(HIT, title="Two - Topic", channel=""), (ChannelWanted(),)
     cases = (
         ((SURE,), (), HIT, NEW, ()),
         ((SURE,), (), BARE, MUTE, wanted),
         ((SONG,), (), blank, ("Two - Topic", "", None, True), wanted),
         ((SURE,), (MINE,), HIT, KEPT, wanted),
+        ((SURE,), (MINE, replace(MINE, id=AWAY)), HIT, KEPT, wanted),
         ((pasted,), (), BARE, MUTE, wanted),
         ((alike,), (), BARE, MUTE, wanted),
         ((SURE,), (), covered, ("Two", None, "its cover", True), wanted),
@@ -154,7 +156,7 @@ def test_the_mix_of_the_first_song_goes_on_and_only_a_channel_it_lost_is_asked()
         ((link_only,), (MINE,), covered, KEPT, ()),
         ((link, replace(SURE, qid="q2")), (), BARE, MUTE, ()),
     )
-    for case, (deck, first), in_use in product(cases, DECKS, (False, True)):
+    for case, (deck, files), in_use in product(cases, DECKS, (False, True)):
         items, shelf, hit, told, asked = case
         library = LibraryState(shelf=shelf, youtube_down=deck is PAUSED)
         start = State().put(library).put(deck).put(QueueState(items=items))
@@ -165,11 +167,12 @@ def test_the_mix_of_the_first_song_goes_on_and_only_a_channel_it_lost_is_asked()
             event = replace(event, hit=replace(hit, duration=None), added="2026")
             starts = [_in_use(each) for each in starts]
         lefts = [downloaded(each, event) for each in starts]
+        assert all(isinstance(each.events[0], files) for each in lefts if files)
         kept = [
-            (e.state[TransitionState], tuple(map(type, e.events)), e.effects[1:])
+            (e.state[TransitionState], e.events[bool(files) :], e.effects[1:])
             for e in lefts
         ]
-        asks = (*[first] * 5, *[(*first, *asked)] * 2)
+        asks = (*[()] * 5, asked, asked)
         mixes = [each[TransitionState] for each in starts]
         assert kept == [(*each, ()) for each in zip(mixes, asks, strict=True)]
         last = len(items) - 1

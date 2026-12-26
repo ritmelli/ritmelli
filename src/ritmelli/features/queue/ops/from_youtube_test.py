@@ -25,6 +25,7 @@ MINE = replace(
     video_thumb="C",
     short_title="D",
 )
+PLAIN = replace(MINE, title="My song", channel="Channel", thumb="cover")
 HEARD = replace(
     MINE,
     duration=None,
@@ -75,26 +76,31 @@ def test_a_pasted_link_is_sure_when_it_names_the_video_and_an_id_alone_is_not() 
 def test_each_song_of_the_id_but_a_similar_one_takes_the_name_of_its_record() -> None:
     tempo = Tempo(127.46, None)
     page = Entry("q1", VIDEO, "Page", 200.0, "Page channel", "page", VIDEO, tempo=tempo)
-    other = replace(page, qid="q2", ref="youtube:abcdefghijk", job=None, tempo=None)
-    other = replace(other, title=MINE.title)
     bare = Entry("q3", VIDEO, ID, pinned=True)
     link = Entry("q4", LINK, "Page", video=ID)
     similar = Entry("q5", VIDEO, "Found", similar=True, from_youtube=True)
     pasted = Entry("q6", VIDEO, f"https://youtu.be/{ID}", from_youtube=True)
-    answered = replace(page, qid="q7", from_youtube=True, album_title="Album")
-    requested = Entry("q8", f"youtube:{ID}", MINE.title, video=ID, from_youtube=True)
-    same = Entry("q0", VIDEO, MINE.title, 200.0, MINE.channel, MINE.thumb)
-    near = replace(other, qid="q9", ref=VIDEO.lower(), from_youtube=True)
     pinned = replace(similar, qid="q10", pinned=True, from_youtube=False)
-    shelved = replace(other, qid="q11", ref=f"shelf:{ID}")
-    changed = (page, bare, pasted, answered, requested, same)
-    items = (page, other, bare, link, similar, *changed[2:], near, pinned, shelved)
-    name = {"title": MINE.title, "channel": MINE.channel, "thumb": MINE.thumb}
-    named = tuple(
-        replace(each, **name, from_youtube=True) if each in changed else each
-        for each in items
-    )
-    for queue, record in product((USED, QueueState()), (MINE, HEARD)):
+    records = (PLAIN, MINE, HEARD, replace(PLAIN, thumb=""))
+    for queue, record, more in product((USED, QueueState()), records, (False, True)):
+        title, channel, thumb = record.title, record.channel, record.thumb
+        other = replace(page, qid="q2", ref="youtube:abcdefghijk", job=None, tempo=None)
+        other = replace(other, title=title)
+        answered = replace(page, qid="q7", from_youtube=True)
+        requested = Entry("q8", f"youtube:{ID}", title, video=ID, from_youtube=True)
+        near = replace(other, qid="q9", ref=VIDEO.lower(), from_youtube=True)
+        shelved = replace(other, qid="q11", ref=f"shelf:{ID}")
+        changed = (page, bare, pasted, answered, requested)
+        if more:
+            answered = replace(page, qid="q7", from_youtube=True, album_title="Album")
+            same = Entry("q0", VIDEO, title, 200.0, channel, thumb)
+            changed = (page, bare, pasted, answered, requested, same)
+        items = (page, other, bare, link, similar, *changed[2:], near, pinned, shelved)
+        name = {"title": title, "channel": channel, "thumb": thumb}
+        named = tuple(
+            replace(each, **name, from_youtube=True) if each in changed else each
+            for each in items
+        )
         state = State().put(replace(queue, items=items))
         left = downloaded_from_youtube(state, VIDEO, record)
         assert left == State().put(replace(queue, items=named))
@@ -105,6 +111,7 @@ def test_no_song_changes_for_an_unsure_record_another_id_or_a_download_by_a_link
 ):
     page, link = Entry("q1", VIDEO, "Page"), Entry("q2", LINK, "Page")
     songs = (page, link, replace(page, qid="q3", from_youtube=True))
+    watch = replace(link, ref=f"youtube:https://www.youtube.com/watch?v={ID}")
     for queue, sure in product((QueueState(), USED), (SURE, HEARD)):
         state = State().put(replace(queue, items=songs))
         unsure = replace(sure, from_youtube=False)
@@ -112,3 +119,5 @@ def test_no_song_changes_for_an_unsure_record_another_id_or_a_download_by_a_link
         cases = ((VIDEO, unsure), (VIDEO, another), (VIDEO, near), (LINK, sure))
         left = [downloaded_from_youtube(state, *each) for each in cases]
         assert left == [state] * 4
+        named = State().put(replace(queue, items=(page, watch)))
+        assert downloaded_from_youtube(named, watch.ref, sure) == named
