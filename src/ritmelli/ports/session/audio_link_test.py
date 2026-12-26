@@ -137,7 +137,7 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         await asyncio.wait((running,))
         steps: list[object] = ["opened"]
         for turn, each in enumerate(sent):
-            steps += [WSMsgType.PING] * (turn % TURNS_PER_PING == 0)
+            steps += [b"heard"] * (turn % TURNS_PER_PING == 0)
             steps += [each, "turn"] if each else ["turn"]
             steps += [WSMsgType.PING] * (each == whole)
         assert voice.steps == [*steps, "part", PART, (1000).to_bytes(2)]
@@ -183,7 +183,7 @@ def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
         held = await relay.taken.get()
         await held[0].send_str("later")
         await held[0].send_bytes(SOUND)
-        await held[0].ping()
+        await asyncio.gather(held[0].ping(), held[0].pong())
         await later(12)
         await voice.halted()
         assert 0.5 < sum(waited) < 1.01
