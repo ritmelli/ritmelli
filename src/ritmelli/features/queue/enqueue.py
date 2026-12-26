@@ -2,8 +2,7 @@
 no next, at a random place before them. A video on the shelf goes as its record; one
 off it starts to download now, unless the shelf file did not open. The remote queues
 by request, in mode queue. An idle deck, or one whose track ended, plays the entry now,
-unless the app is closing. So does a deck that waits for the internet, when the entry is
-a record of the shelf.
+unless the app is closing. One that waits for the internet does so for a shelf record.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """

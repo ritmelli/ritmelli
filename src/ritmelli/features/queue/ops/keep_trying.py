@@ -26,7 +26,7 @@ def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
         case _:
             return None
     entry = waiting.entry
-    if entry and waiting.track.ref != track.ref:
+    if entry and entry.ref != waiting.track.ref:
         waiting = replace(waiting, entry=None)
         back = _put_back(state, waiting, entry)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
@@ -69,9 +69,8 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
     tried = went_on(state) if first and not stays else None
     if tried is None:
         return None
-    held = replace(waiting, entry=first[0])
-    left = tried.state.put(replace(tried.state[QueueState], waiting=held))
-    return replace(tried, state=left.put(state[AutoplayState]))
+    left = replace(tried.state[QueueState], waiting=replace(waiting, entry=first[0]))
+    return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
 
 def _put_back(state: State, waiting: Waiting, entry: Entry, /) -> State:

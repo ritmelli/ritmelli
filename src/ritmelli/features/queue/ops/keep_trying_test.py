@@ -35,7 +35,7 @@ def test_the_dropped_song_waits_at_its_second_when_nothing_can_play() -> None:
         ((MINE, SIMILAR), LOADING, False),
         ((SIMILAR,), replace(LOADING, repeat=True), False),
         ((SIMILAR,), LOADING, True),
-        ((SAVED,), PAUSED, False),
+        ((SIMILAR, SAVED), PAUSED, False),
     ):
         start = State().put(WindowState(closing=closing)).put(deck)
         done = keep_trying(start.put(replace(RETRYING, items=items)), DOWN)
@@ -79,8 +79,8 @@ def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> Non
     waiting = QueueState(items=(SIMILAR,), waiting=held)
     assert keep_trying(alone, DOWN) == Outcome(alone.put(waiting), effects=AGAIN)
     both = replace(waiting, items=(OTHER, SAVED))
-    went = keep_trying(alone.put(both), DOWN)
-    assert went is not None and went.state[QueueState].items == (MINE, OTHER)
+    went = keep_trying(alone.put(both).put(AutoplayState(on=False)), DOWN)
+    assert went is not None and went.state[QueueState] == QueueState((MINE, OTHER))
     pinned = replace(SIMILAR, pinned=True)
     tried = Waiting(DROPPED, 200.0, entry=pinned)
     came = replace(left, items=(OTHER, SAVED), waiting=tried)
