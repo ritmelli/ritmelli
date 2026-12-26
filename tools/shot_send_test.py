@@ -32,7 +32,7 @@ print(json.dumps({"pc": "http://127.0.0.1:1", "phone": phone}), flush=True)
 sys.stdin.read()"""
 PHONE = {
     READY: True,
-    FITS: {"width": 390, "height": 844, "past": "", "top": ""},
+    FITS: {"width": 390, "height": 844, "past": "", "top": "", "cut": ""},
     MISSING: NO_MISSING,
 }
 SAID = """PASS browser
