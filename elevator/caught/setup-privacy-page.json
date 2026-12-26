@@ -1,6 +1,8 @@
 {
   "caught": [
-    {"file": "installer/choices_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:07:57+00:00", "tool": "pytest"}
+    {"file": "installer/choices_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:07:57+00:00", "tool": "pytest"},
+    {"file": "installer/choices_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:08:42+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "installer/choices_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T15:12:07+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "e6a8f3ff9a04a57701313d9987e9b9e4f701b624fc26eedabf33afbd4871059c"
+  "fingerprint": "ad5b133df0ba27838033afd64db21e338816b10c7ce7bea54915c33d4abfb889"
 }
