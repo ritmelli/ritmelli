@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Iterator
 
 import pytest
@@ -66,3 +67,23 @@ def test_warm_swaps_a_child_59_s_from_its_end_and_not_one_60_s_from_it(
     now[0] = 3541.0
     children.warm("fake")
     assert asked("echo")[2] == ["warm", "echo"]
+
+
+@pytest.mark.timeout(10)
+def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plant_child(monkeypatch)
+    told: list[object] = []
+    hung, ended = [0.1, 0.1, 0.0, 0.0], [60.0, 60.0, 0.0]
+    for op, left in (("hang", hung), ("late", ended)):
+        before = set(threading.enumerate())
+        children.once(
+            "fake", {"op": op}, lambda left=left: left.pop(0), told.append, told.append
+        )
+        started = set(threading.enumerate()) - before
+        assert all(thread.daemon for thread in started)
+        for thread in started:
+            thread.join(5.0)
+    assert list(map(type, told)) == [children.SourceLate, children.SourceGone]
+    assert (hung, ended) == ([], [0.0])

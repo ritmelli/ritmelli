@@ -1,0 +1,112 @@
+from collections.abc import Callable
+from concurrent.futures import Future, wait
+from pathlib import Path
+from threading import Event
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+
+from ritmelli.audio.growing import Growing
+from ritmelli.audio.messages import BLOCK, RATE
+from ritmelli.audio.tuning import STREAM_AHEAD
+from ritmelli.sources import children, standby
+from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.sources.prepare_test import EARLY
+from ritmelli.sources.run_test import STREAM
+from ritmelli.sources.skip_test import BACKUP, delayed, finish
+from ritmelli.sources.standby_test import DECK, NEXT, REF, prepared
+
+PLAYED = Resolved(DECK, STREAM)
+
+
+@pytest.fixture
+def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    moment = [0.0]
+    monkeypatch.setattr(children, "clock", lambda: moment[0])
+    return moment
+
+
+def end_of(now: list[float], left: Callable[[], float]) -> float:
+    while (seconds := left()) > 0:
+        now[0] += seconds
+    return now[0]
+
+
+@pytest.mark.parametrize("refused", (False, True))
+def test_a_download_the_deck_plays_from_ends_once_the_deck_leaves_it_or_it_hangs(
+    monkeypatch: pytest.MonkeyPatch, now: list[float], refused: bool
+) -> None:
+    calls = delayed(monkeypatch)
+    if refused:
+        assert standby.audio(DECK, REF[8:], lambda: None, lambda: PLAYED) == PLAYED
+    else:
+        standby.prepare(EARLY, lambda: True)
+    [(_, request, left, progress, _)] = calls
+    (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
+    progress(0.1)
+    asked = now[0] = (standby.WAIT if refused else standby.PREPARE) - 1.0
+    hit = prepared(BACKUP if refused else DECK)
+    assert hit and isinstance(hit.stream, Growing)
+    assert end_of(now, left) == asked + standby.WAIT
+    now[0], stopped = asked, Event()
+    blocks = hit.stream.blocks(stopped)
+    assert next(blocks) == b"part"
+    progress(0.2)
+    for part in (0.3, 0.4, 0.5):
+        now[0] += standby.HUNG - 1.0
+        with patch.object(standby, "lock") as guard:
+            assert left() > 0
+        guard.__enter__.assert_called_once()
+        progress(part)
+    heard = now[0]
+    assert left() > 0
+    stopped.set()
+    assert not list(blocks)
+    assert end_of(now, left) == heard + standby.WAIT
+    now[0] -= standby.RECHECK
+    heard, again = now[0], hit.stream.blocks(Event())
+    assert next(again) == b"part"
+    progress(0.6)
+    assert end_of(now, left) == heard + standby.HUNG
+    assert standby.HUNG <= STREAM_AHEAD * BLOCK / RATE
+
+
+@pytest.mark.parametrize(
+    ("asking", "age", "ends"),
+    (
+        (NEXT, standby.PREPARE - 1.0, 2 * standby.PREPARE - 1.0),
+        (DECK, standby.PREPARE - 1.0, standby.PREPARE - 1.0 + standby.WAIT),
+        (DECK, 1.0, standby.PREPARE),
+    ),
+)
+def test_a_download_lasts_as_long_as_the_last_request_waits(
+    monkeypatch: pytest.MonkeyPatch,
+    now: list[float],
+    asking: Resolve,
+    age: float,
+    ends: float,
+) -> None:
+    calls = delayed(monkeypatch)
+    standby.prepare(EARLY, lambda: True)
+    [call] = calls
+    now[0] = age
+    ended: list[float] = []
+
+    def look() -> None:
+        ended.append(end_of(now, call[2]))
+        now[0] = age
+
+    def refuse() -> Resolved:
+        look()
+        raise children.SourceFailed("403")
+
+    def complete(futures: list[Future[Any]], timeout: float) -> Any:
+        look()
+        finish(call)
+        return wait(futures, timeout=timeout)
+
+    monkeypatch.setattr(standby, "wait", complete)
+    stream = refuse if asking == DECK else None
+    assert standby.audio(asking, REF[8:], lambda: None, stream) is not None
+    assert set(ended) == {ends}

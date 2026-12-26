@@ -31,7 +31,7 @@ def test_a_skip_and_a_transition_share_the_early_download(
     run.prepare_audio(EARLY, keeper.post)
     run.prepare_audio(EARLY, keeper.post)
     [call] = calls
-    assert call[1]["target"] == HEAD.ref[8:] and call[2] == standby.PREPARE
+    assert call[1]["target"] == HEAD.ref[8:]
     file = finish(call)
     for request in (NEXT, DECK):
         audio = prepared(request)

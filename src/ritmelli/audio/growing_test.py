@@ -40,11 +40,12 @@ def test_a_reader_waits_at_the_current_end_and_drains_the_last_bytes(
 
     Thread(target=collect, daemon=True).start()
     assert waiting.wait(1)
-    assert blocks == [first, b"b"]
+    assert blocks == [first, b"b"] and stream.has_reader
     with file.open("ab") as writer:
         writer.write(b"c")
     stream.notify(True)
     assert done.wait(1) and blocks == [first, b"b", b"c"]
+    assert not stream.has_reader
 
 
 def test_a_failed_transfer_stays_failed_when_another_reader_stops(

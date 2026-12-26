@@ -93,21 +93,22 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     keeper = Recording(discover(ritmelli.features), {}, FINDING)
     before = keeper.snapshot()
     after = before._replace(state=QUEUE)
+    last = standby.RECHECK / 2
+    end = standby.PREPARE
+    gone = 40 + standby.WAIT - last
+    times = iter([*[0] * 9, end - last, end, *[32] * 6, *[40] * 4, gone])
+    monkeypatch.setattr(children, "clock", lambda: next(times))
     snapshots = [before, before, after, after]
     with patch.object(keeper, "snapshot", side_effect=snapshots):
         with patch.object(standby, "wait", side_effect=[SimpleNamespace(done=False)]):
             run.resolve(NEXT, keeper.post)
     assert keeper.posted == [ResolveFailed(NEXT, "no longer requested")] and not asked
-    last = standby.RECHECK / 2
-    end = standby.PREPARE
-    times = iter([0, 0, 0, end - last, end, 32, 32, 32, 32, 32, 40, 40, 40])
-    monkeypatch.setattr(children, "clock", lambda: next(times))
     pause = SimpleNamespace(done=False)
     with patch.object(standby, "wait", return_value=pause) as poll:
         run.resolve(NEXT, lambda e: keeper.post(e))
     first, short = (c.kwargs["timeout"] for c in poll.call_args_list)
     assert first < 1 and short == last
-    assert calls[0][2] == end < 30.1
+    assert calls[0][2]() == end - 32 and end < 30.1
     assert keeper.posted[-1] == Resolved(NEXT, STREAM)
     assert asked[0][2] == run.RESOLVE_TIMEOUT
     file = Path(calls[0][1]["folder"]) / "late.webm"
@@ -124,6 +125,5 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     with patch.object(standby, "wait") as waiting:
         run.resolve(second, events.append)
     waiting.assert_not_called()
-    assert events == [Resolved(second, STREAM)]
-    assert calls[1][2] == standby.WAIT
+    assert events == [Resolved(second, STREAM)] and calls[1][2]() == last
     assert 3.5 < asked[1][2] == run.RESOLVE_TIMEOUT - standby.WAIT

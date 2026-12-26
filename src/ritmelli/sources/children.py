@@ -194,15 +194,32 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
             live.child.kill()
 
 
+def _left(timeout: float | None) -> Callable[[], float]:
+    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
+    return lambda: late - clock()
+
+
+def _expire(child: Child, left: Callable[[], float]) -> None:
+    while (seconds := left()) > 0:
+        if child.wait(seconds) is not None:
+            return
+    child.kill()
+
+
 def once(
     name: str,
     request: Mapping[str, Any],
-    timeout: float | None,
+    timeout: float | Callable[[], float] | None,
     progress: Callable[[float], None],
     done: Callable[[Any], None],
 ) -> None:
+    """The child ends after `timeout` seconds. A function gives the seconds until it is
+    asked again, and the child ends once it gives none."""
     answering = Lock()
-    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
+    if callable(timeout):
+        fixed, left = None, timeout
+    else:
+        fixed, left = timeout, _left(timeout)
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
@@ -210,7 +227,7 @@ def once(
 
     def heard(line: str | None) -> None:
         if line is None:
-            gone = SourceLate if clock() >= late else SourceGone
+            gone = SourceLate if left() <= 0 else SourceGone
             finish(gone(f"the {name} source quit without an answer"))
             return
         answer: dict[str, Any] = json.loads(line)
@@ -220,7 +237,9 @@ def once(
             failed = "error" in answer
             finish(SourceFailed(answer["error"]) if failed else answer["result"])
 
-    child = _child(name, heard, timeout)
+    child = _child(name, heard, fixed)
+    if left is timeout:
+        Thread(target=_expire, args=(child, left), daemon=True).start()
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:
