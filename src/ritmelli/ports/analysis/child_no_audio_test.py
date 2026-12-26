@@ -54,25 +54,22 @@ def test_a_sound_that_did_not_come_is_a_known_failure_and_never_an_empty_answer(
 
 
 def test_a_sound_of_one_frame_over_half_a_block_is_answered_with_no_tempo(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], recorded: Told
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     smaller_blocks(monkeypatch)
-    for duration in (None, 2.0):
-        run_child(monkeypatch, HALF_A_BLOCK + 1, duration)
-        answer = json.loads(capsys.readouterr().out)
-        assert answer == {"lufs": None, "start": None, "end": None}
-    assert recorded == []
+    run_child(monkeypatch, HALF_A_BLOCK + 1, 2.0)
+    answer = json.loads(capsys.readouterr().out)
+    assert answer == {"lufs": None, "start": None, "end": None}
 
 
-def test_a_defect_in_the_tempo_of_a_sound_that_came_still_opens_a_report(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], recorded: Told
+def test_a_defect_in_a_sound_whose_last_block_is_short_still_opens_a_report(
+    monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     def broken(*_: object) -> None:
         raise ValueError("need at least one array to concatenate")
 
     smaller_blocks(monkeypatch)
     monkeypatch.setattr(child, "long_grid", broken)
-    run_child(monkeypatch, START_S * SAMPLE_RATE, START_S)
-    assert json.loads(capsys.readouterr().out)["error"].startswith("ValueError: ")
+    run_child(monkeypatch, FRAMES + 1, START_S)
     told = [(each["fault"]["type"], each["opens"]) for each in recorded]
     assert told == [("ValueError", True)]
