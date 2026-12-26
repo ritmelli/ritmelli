@@ -10,6 +10,6 @@ CHANNEL_STEP = Constant(
     15.0,
     "s",
     why="A question to YouTube that fails tells nobody, so the next one goes by the"
-    " clock. The step is longer than a question can take, and than the wait and the"
-    " question of the queue for a song that has no channel, which go first.",
+    " clock. The step is longer than a question can take. A song with no channel starts"
+    " it again, and it is longer than the wait and the question of the queue for it.",
 )

@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.tuning import CHANNEL_STEP
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
@@ -96,3 +97,5 @@ def test_the_covers_wait_with_no_record_due_waits_one_more_step() -> None:
     assert waited(start, _ended(COVERS)) == Outcome(
         start, effects=(Wait(2.0, lane="library.covers"),)
     )
+    channels = Wait(CHANNEL_STEP, lane="library.channels")
+    assert waited(start, _ended(channels)) == Outcome(start, effects=(channels,))

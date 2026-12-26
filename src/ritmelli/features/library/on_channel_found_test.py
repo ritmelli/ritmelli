@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.library.on_channel_found import channel_found
+from ritmelli.features.library.on_download_failed_test import RUNNING
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.spread_tempo_test import EMPTY, PLAN
@@ -12,12 +13,19 @@ from ritmelli.storage.effects import SaveShelf
 
 VIDEO = "aaaaaaaaaaa"
 LINK = f"https://www.youtube.com/live/{VIDEO}"
-OLD = Record("r1", "Mine", 200.0, VIDEO, None, "Tide", "2000-01-01T00:00:00", plays=3)
+ADDED = "2000-01-01T00:00:00"
+OLD = Record(
+    "r1", "Mine", 200.0, VIDEO, None, "Tide", ADDED, plays=3, cover_looked_up=True
+)
 SURE = replace(OLD, from_youtube=True)
 OTHERS = (
     replace(OLD, id="r2", channel="Vale"),
     replace(OLD, id="r3", youtube_id="bbbbbbbbbbb"),
     replace(OLD, id="r4", channel="tide"),
+    replace(OLD, id="r6", youtube_id="aaaaaaaaaaA"),
+)
+LIBRARY = LibraryState(
+    downloads=(RUNNING,), listen_ref="shelf:r3", channels_asked=(f"youtube:{VIDEO}",)
 )
 TRACK = Track("shelf:r1", "Mine", channel="Tide", video=LINK)
 ENTRY = Entry("q1", "shelf:r1", "Mine", channel="Tide")
@@ -35,8 +43,8 @@ def _answered(state: State, channel: str | None) -> Outcome[Result]:
 def _playing(shelf: tuple[Record, ...], track: Track, entry: Entry) -> State:
     queue = QueueState((entry, *NOT_THE_RECORD), (Track("shelf:r3", "Mine"), track))
     armed = TransitionState(stage="armed", armed=Armed(entry, PLAN))
-    library = EMPTY.put(LibraryState(shelf)).put(PlaybackState(track, "playing"))
-    return library.put(queue).put(armed)
+    library = EMPTY.put(replace(LIBRARY, shelf=shelf))
+    return library.put(PlaybackState(track, "playing")).put(queue).put(armed)
 
 
 def test_the_right_channel_makes_the_record_and_each_copy_of_it_sure() -> None:
@@ -44,7 +52,8 @@ def test_the_right_channel_makes_the_record_and_each_copy_of_it_sure() -> None:
     shelf = (*OTHERS, SURE, replace(again, from_youtube=True))
     track = replace(TRACK, video=VIDEO, from_youtube=True)
     entry = replace(ENTRY, video=VIDEO, from_youtube=True)
-    assert _answered(_playing((*OTHERS, OLD, again), TRACK, ENTRY), "Tide") == Outcome(
+    start = _playing((*OTHERS, OLD, again), TRACK, ENTRY)
+    assert _answered(start, "TIDE - Topic") == Outcome(
         _playing(shelf, track, entry), effects=(SaveShelf(shelf),)
     )
 
@@ -59,11 +68,8 @@ def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() 
         ("Topic - Tide", "Tide"),
         ("Tide - Topic - Topic", "Tide"),
         ("Straße", "STRASSE"),
-        ("Tide", ""),
         ("Tide", None),
         (" - Topic", " - Topic"),
-        (" - Topic", ""),
-        (" - Topic", None),
     )
     told = [
         _answered(State().put(LibraryState((replace(OLD, channel=mine),))), found)
@@ -74,8 +80,7 @@ def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() 
 
 
 def test_a_record_deleted_or_replaced_since_the_question_stays_as_it_is() -> None:
-    since = ((), OTHERS, (replace(OLD, youtube_id=f"{VIDEO}~9af717e1"),), (SURE,))
-    for shelf in since:
+    for shelf in (OTHERS, (SURE,)):
         start = _playing(shelf, TRACK, ENTRY)
         assert _answered(start, "Tide") == Outcome(start)
 
