@@ -36,7 +36,7 @@ def _album(asked: FindAlbumTrack, cover: str | None) -> AlbumTrackFound:
     ("record", "asked", "downloads", "cover", "looked"),
     [
         (TWO, ASKED, (DONE,), COVER, replace(COVERED, album_title="Two")),
-        (TWO, ASKED, (DONE,), None, replace(TWO, album_title="Two")),
+        (MINE, ASKED, (DONE,), None, replace(MINE, album_title="Mine")),
         (MINE, ASKED, (), COVER, NAMED),
         (MINE, BY_NAME, (DONE,), COVER, NAMED),
     ],
@@ -56,16 +56,21 @@ def test_an_album_track_names_a_record_unless_renamed_and_gives_its_artist_and_c
     )
 
 
-def test_no_album_track_asks_once_more_by_the_name_given_then_marks_it() -> None:
-    start = State().put(LibraryState(shelf=(ONE, MINE)))
+def test_no_album_track_asks_again_only_by_a_name_given_since_the_download() -> None:
+    library = LibraryState(shelf=(ONE, MINE), downloads=(DONE,))
+    start = State().put(library)
     assert album_track_found(start, AlbumTrackFound(ASKED, None)) == Outcome(
         start, effects=(BY_NAME,)
     )
     shelf = (ONE, replace(MINE, cover_looked_up=True))
     for asked in (BY_NAME, replace(ASKED, tag="")):
         assert album_track_found(start, AlbumTrackFound(asked, None)) == Outcome(
-            start.put(LibraryState(shelf=shelf)), effects=(SaveShelf(shelf), STEP)
+            start.put(replace(library, shelf=shelf)), effects=(SaveShelf(shelf), STEP)
         )
+    reopened = State().put(LibraryState(shelf=(ONE, MINE)))
+    assert album_track_found(reopened, AlbumTrackFound(ASKED, None)) == Outcome(
+        reopened.put(LibraryState(shelf=shelf)), effects=(SaveShelf(shelf), STEP)
+    )
 
 
 def test_a_record_that_left_the_shelf_during_the_lookup_stays_out() -> None:

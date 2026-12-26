@@ -18,13 +18,13 @@ def album_track_found(state: State, event: AlbumTrackFound, /) -> Outcome[Result
     if record is None:
         return Outcome(state, effects=(wait,))
     unasked = record.title != hit.title
-    if event.track is None and unasked and event.of.tag == "cover":
+    renamed = record.title != video_title(state, record)
+    if event.track is None and unasked and renamed and event.of.tag == "cover":
         by_name = replace(event.of, hit=replace(hit, title=record.title))
         return Outcome(state, effects=(by_name,))
     looked = replace(record, cover_looked_up=True)
     if (track := event.track) is not None:
-        renamed = unasked or record.title != video_title(state, record)
-        title = record.title if renamed else track.title
+        title = record.title if unasked or renamed else track.title
         looked = replace(looked, album_title=title, album_artist=track.artist)
         if track.cover is not None:
             looked = replace(looked, thumb=track.cover, video_thumb=record.thumb)
