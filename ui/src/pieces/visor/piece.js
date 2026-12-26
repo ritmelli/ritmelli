@@ -538,7 +538,7 @@ export function mount(root, tools, summary) {
   });
   // Not at the pointerdown of a mouse: that would keep its mousedown, which has the count, from second_press.js.
   root.addEventListener("mousedown", (event) => {
-    if (!event.button && length()) event.preventDefault();
+    if (drag) event.preventDefault();
   });
   capture.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
