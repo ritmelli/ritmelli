@@ -88,12 +88,12 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
 ) -> None:
     subnets = ["10.1.1.20/24", "192.168.0.11/25", "192.168.0.200/25"]
     windows = Windows(
-        (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13/24"]),
-        (PPP, UP, ROUTER, ["10.0.0.7/8"]),
-        (MOBILE, UP, ROUTER, ["10.0.0.6/8"]),
+        (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13/24", "192.168.0.14/24"]),
+        (PPP, UP, ROUTER, ["10.0.0.7/8", "172.16.0.1/32"]),
+        (MOBILE, UP, ROUTER, ["10.0.0.6/8", "192.168.255.254/32"]),
         (ETHERNET, UP, ["172.31.0.1"], ["172.31.255.254/16"]),
         (ETHERNET, UP, ZEROTIER, ["10.255.255.254/24"]),
-        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254/16", "11.0.0.1/8"]),
+        (WIFI, UP, [], ["172.15.255.254/16", "11.0.0.1/8", "172.16.0.1/16"]),
         (ETHERNET, UP, ["192.168.255.1"], ["192.168.255.254/24", "192.169.0.1/16"]),
         (WIFI, UP, ROUTER, ["192.168.0.14/255"]),
         (ETHERNET, UP, [*ZEROTIER, *ROUTER], subnets),
@@ -102,13 +102,14 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
     del windows.flags[8]
     monkeypatch.setattr(ctypes, "WinDLL", {"iphlpapi": windows}.get, raising=False)
     assert home_adapters() == [
-        ("172.31.255.254", 3, "172.31.0.1", False, 30),
-        ("10.255.255.254", 4, None, False, 40),
-        ("192.168.255.254", 6, "192.168.255.1", True, 60),
-        ("192.168.0.14", 7, None, True, 70),
-        ("10.1.1.20", 8, None, False, 80),
-        ("192.168.0.11", 8, "192.168.0.1", False, 80),
-        ("192.168.0.200", 8, None, False, 80),
+        ("172.31.255.254", 3, "172.31.0.1", False, 30, False),
+        ("10.255.255.254", 4, None, False, 40, False),
+        ("172.16.0.1", 5, None, True, 50, True),
+        ("192.168.255.254", 6, "192.168.255.1", True, 60, True),
+        ("192.168.0.14", 7, None, True, 70, False),
+        ("10.1.1.20", 8, None, False, 80, False),
+        ("192.168.0.11", 8, "192.168.0.1", False, 80, False),
+        ("192.168.0.200", 8, None, False, 80, False),
     ]
     sizes = [0, 8, ctypes.sizeof(Adapter)]
     assert windows.asked == [(2, 0x80, size) for size in sizes]

@@ -8,7 +8,6 @@ import sys
 import threading
 import webbrowser
 from asyncio import sleep
-from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -34,9 +33,9 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.health import shelf_gone
+from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
-from ritmelli.kernel import Effect, Event, Role
+from ritmelli.kernel import Constant, Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
@@ -44,6 +43,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.network.run import HomeAdapter, home_adapters
 from ritmelli.ports.sound_device import start as sound
@@ -70,6 +70,12 @@ HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
 HOME_EVERY = 3.0
+REPLY_WAIT = Constant(
+    0.1,
+    "s",
+    why="A reply that is ready is written within it as the app closes. aiohttp waits it"
+    " twice for a request that still waits for its answer, and then cuts it.",
+)
 
 
 class Served(NamedTuple):
@@ -198,7 +204,9 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+        ends.heard(boxed(registry)),
+        railed(mixed_executors()),
+        loaded.put(seeded).put(voiced),
     )
     return keeper, setup
 
@@ -212,7 +220,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     visits = Visits(keeper)
     role_of = visits.noting(by_address(keeper, token))
     made = app(keeper, contract(registry), role_of, hosts, online(keeper))
-    runner = web.AppRunner(made, shutdown_timeout=2.0)
+    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -235,6 +243,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:
@@ -243,6 +252,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
         stop_health()
         voice_changer.stop()
         stop_sound()
@@ -265,9 +275,7 @@ def routed_address() -> str | None:
 def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
     """The ones that can have a site while the default route leaves by something else:
     a real card with a gateway, and an address that no other adapter has."""
-    had = Counter(each.address for each in adapters)
-    real = [each for each in adapters if each.hardware and each.gateway]
-    return [each for each in real if had[each.address] == 1]
+    return [e for e in adapters if e.hardware and e.gateway and not e.shared]
 
 
 def home_address(
@@ -347,10 +355,9 @@ class HomeSites:
         for each in wanted - self._open.keys():
             await self._opened(each)
 
-    def url(self, address: str | None, /) -> str | None:
-        """The page at that address, or at another one while it has no site."""
-        shown = address if address in self._open else next(iter(self._open), None)
-        return shown and f"http://{self._host(shown)}{PAGE}"
+    def shown(self, address: str | None, /) -> str | None:
+        """That address, or another one while it has no site."""
+        return address if address in self._open else next(iter(self._open), None)
 
     async def _opened(self, address: str, /) -> None:
         try:
@@ -377,17 +384,18 @@ async def at_home(running: Served, /) -> None:
         try:
             adapters = home_adapters()
             address = home_address(adapters, last)
-            here = (each for each in homes(adapters) if each.address == address)
-            last = next(here, last)
             try:
                 await sites.follow(address, adapters)
             finally:
-                now = sites.url(address)
+                shown = sites.shown(address)
+                now = shown and f"http://{shown}:{running.port}{PAGE}"
                 if now != url:
                     url = now
                     running.post(
                         HomeUrlChanged(url, socket.gethostname() if url else None)
                     )
+            here = (each for each in homes(adapters) if each.address == shown)
+            last = next(here, last)
             broke = False
         except Exception:
             if not broke:

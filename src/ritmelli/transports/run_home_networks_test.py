@@ -5,10 +5,10 @@ from ritmelli.transports import run
 from ritmelli.transports.run_home_test import LOCAL, Network, url, went
 
 VPN = "10.66.0.2"
-WIFI = HomeAdapter("192.168.0.10", 1, "192.168.0.1", hardware=True, metric=45)
-CABLE = HomeAdapter("192.168.0.11", 2, "192.168.0.1", hardware=True, metric=25)
-ZEROTIER = HomeAdapter("10.147.17.5", 3, None, hardware=False, metric=5)
-VIRTUAL = HomeAdapter("10.8.0.2", 4, "10.8.0.1", hardware=False, metric=5)
+WIFI = HomeAdapter("192.168.0.10", 1, "192.168.0.1", True, 45, shared=False)
+CABLE = HomeAdapter("192.168.0.11", 2, "192.168.0.1", True, 25, shared=False)
+ZEROTIER = HomeAdapter("10.147.17.5", 3, None, False, 5, shared=False)
+VIRTUAL = HomeAdapter("10.8.0.2", 4, "10.8.0.1", False, 5, shared=False)
 GUEST = WIFI._replace(gateway="192.168.0.254")
 BARE_WIFI = WIFI._replace(gateway=None)
 WIFI_SITE = f"{WIFI.address}:8799"
@@ -20,17 +20,15 @@ TWO = LOCAL | {CABLE_SITE}
 def test_the_route_gives_way_only_to_a_real_card_with_a_gateway_and_only_to_a_vpn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    slow = CABLE._replace(metric=55)
-    twin = VIRTUAL._replace(address=WIFI.address)
     rounds: list[tuple[str | None, list[HomeAdapter], str | None]] = [
         (VPN, [ZEROTIER, VIRTUAL, WIFI, CABLE], CABLE.address),
-        (VPN, [slow, WIFI], WIFI.address),
+        (VPN, [CABLE._replace(metric=55), WIFI], WIFI.address),
         (ZEROTIER.address, [ZEROTIER, WIFI], WIFI.address),
         (ZEROTIER.address, [ZEROTIER], ZEROTIER.address),
         (VIRTUAL.address, [VIRTUAL, WIFI], VIRTUAL.address),
         (WIFI.address, [BARE_WIFI, CABLE], WIFI.address),
         (VPN, [BARE_WIFI], VPN),
-        (VPN, [WIFI, twin], VPN),
+        (VPN, [WIFI._replace(shared=True)], VPN),
         (None, [ZEROTIER], None),
         (None, [CABLE, WIFI, VIRTUAL], None),
     ]
@@ -40,19 +38,30 @@ def test_the_route_gives_way_only_to_a_real_card_with_a_gateway_and_only_to_a_vp
 
 
 def test_a_vpn_leaves_the_site_on_the_network_that_had_the_route_and_on_no_other_like_it(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     both, moved = [CABLE, WIFI], [CABLE, GUEST]
-    lone = WIFI._replace(adapter=5)
-    routes = [WIFI.address, VPN, VIRTUAL.address, None, VPN, VPN, VPN, WIFI.address]
-    adapters = [both, both, [VIRTUAL, *both], both, both, moved, both, both]
-    routes, adapters = [*routes, VPN], [*adapters, [CABLE, lone]]
-    network = went(monkeypatch, Network(routes, set(), set(), adapters=adapters))
-    wifi, cable = url(WIFI.address), url(CABLE.address)
-    virtual, none = url(VIRTUAL.address), url(None)
-    assert network.posted == [wifi, virtual, none, wifi, cable, wifi, cable]
-    three = LOCAL | {f"{VIRTUAL.address}:8799"}
-    assert network.hosts == [ONE, ONE, three, LOCAL, ONE, TWO, TWO, ONE, TWO]
+    wifi, cable, virtual = WIFI.address, CABLE.address, VIRTUAL.address
+    looks: list[tuple[str | None, list[HomeAdapter], str | None]] = [
+        (wifi, both, None),
+        (VPN, both, cable),
+        (wifi, both, wifi),
+        (VPN, both, wifi),
+        (virtual, [VIRTUAL, *both], virtual),
+        (None, both, None),
+        (VPN, both, wifi),
+        (VPN, moved, cable),
+        (VPN, both, cable),
+        (wifi, both, wifi),
+        (cable, both, None),
+        (VPN, both, wifi),
+        (VPN, [CABLE, WIFI._replace(adapter=5)], cable),
+    ]
+    routes, adapters, served = zip(*looks, strict=True)
+    network = went(monkeypatch, Network(routes, {1, 11}, set(), adapters=adapters))
+    shown = [cable, wifi, virtual, None, wifi, cable, wifi, None, wifi, cable]
+    assert (network.posted, caplog.records) == ([url(each) for each in shown], [])
+    assert network.hosts == [LOCAL | {f"{e}:8799"} if e else LOCAL for e in served]
 
 
 def test_a_vpn_that_takes_the_gateway_off_the_wifi_of_a_phone_gets_no_site(
@@ -105,7 +114,7 @@ def test_another_network_that_gives_the_address_of_the_wifi_does_not_take_it_ove
 def test_a_network_that_had_the_route_for_a_moment_closes_when_the_cable_is_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    far = HomeAdapter("10.20.30.40", 1, "10.20.30.1", hardware=True, metric=45)
+    far = WIFI._replace(address="10.20.30.40", gateway="10.20.30.1")
     near = WIFI._replace(address="192.168.0.1", gateway="192.168.0.254")
     bare = BARE_WIFI._replace(address="192.168.0.12")
     passing = [far, near, GUEST, bare, ZEROTIER, VIRTUAL, None]
