@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/ports/win_volume/run.py"
+function = "core_audio.MuteNotifications.OnNotify"
+change = "1 -> 2"
+why = "_Registration.muted only asks whether the count is another number than at the last read. A mute moves it, by 1 or by 2."
