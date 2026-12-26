@@ -11,6 +11,11 @@ NEAR_END_S = Constant(
 )
 
 
+def far_second(seconds: float, length: float | None, /) -> dict[str, float]:
+    far = length is not None and length - seconds >= NEAR_END_S
+    return {"at_seconds": seconds} if far else {}
+
+
 def wrong_on_deck(now: Look, /) -> Wrong:
     """The deck and its sound disagree now. Another track, a seek, a pause and a resume
     each move the anchor, so the wait starts over after them. The second the sound is at
@@ -19,6 +24,4 @@ def wrong_on_deck(now: Look, /) -> Wrong:
     deck, seconds = now.state[PlaybackState], now.meter.seconds
     fields = {**origin_fields(deck.track), "repeat": deck.repeat}
     length = None if deck.track is None or deck.starting else deck.track.duration
-    if length is not None and length - seconds >= NEAR_END_S:
-        fields["at_seconds"] = seconds
-    return Wrong(deck.anchor, fields)
+    return Wrong(deck.anchor, {**fields, **far_second(seconds, length)})
