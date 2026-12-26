@@ -58,11 +58,6 @@ def link(path: Path, target: Path, /) -> None:
         path.symlink_to(target)
 
 
-def written(base: Path, /) -> dict[Path, tuple[int, bytes]]:
-    files = [each for each in base.rglob("*") if each.is_file()]
-    return {each: (each.stat().st_mtime_ns, each.read_bytes()) for each in files}
-
-
 def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -197,10 +192,10 @@ def test_data_that_is_or_leads_into_the_folder_of_this_pc_exits_with_2_and_says_
     (logs / FILE).write_text("{}\n", "utf-8")
     (draft / "Ritmelli").mkdir(parents=True)
     link(draft / "Ritmelli" / "logs", logs)
-    before = written(local)
+    before = {p: p.is_file() and p.read_bytes() for p in local.rglob("*")}
     monkeypatch.setattr(folder, "base", lambda: local)
     assert [mock.main(["--data", str(base)]) for base in (local, draft)] == [2, 2]
-    assert written(local) == before
+    assert {p: p.is_file() and p.read_bytes() for p in local.rglob("*")} == before
     assert capsys.readouterr().err.splitlines() == [
         f"--data {base}: {base / 'Ritmelli'} is or leads into the data folder of"
         " this PC, which --mock never opens"

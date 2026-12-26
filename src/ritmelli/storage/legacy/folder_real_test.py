@@ -26,10 +26,10 @@ def test_a_folder_is_real_when_it_or_its_library_or_logs_resolve_into_a_real_fol
     local, resolve = tmp_path / "local", Path.resolve
     real, draft, other = local / "Ritmelli", tmp_path / "draft", tmp_path / "other"
     junctions = {
-        draft / "library": tmp_path / "music",
+        draft / "library": tmp_path / "records",
         real / "library": tmp_path / "music",
-        other / "logs": tmp_path / "records",
-        real / "logs": tmp_path / "records",
+        other / "logs": tmp_path / "music",
+        local / "Vitrola" / "logs": tmp_path / "records",
         real / "covers" / "library": tmp_path / "elsewhere",
         real / "covers" / "logs": tmp_path / "elsewhere",
     }
