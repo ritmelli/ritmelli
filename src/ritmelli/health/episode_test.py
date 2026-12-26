@@ -1,4 +1,5 @@
 import math
+from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from ritmelli.audio.mock import meter
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.health.episode import LATE_S, LOOK_S, Episode
-from ritmelli.health.rule import Look, Rule, Wrong
+from ritmelli.health.rule import Check, Look, Rule, Wrong, rules
 from ritmelli.kernel import State
 
 
@@ -14,15 +15,23 @@ def look(at: float, state: State, /) -> Look:
     return Look(at, state, meter(0, 0.0), Path(), None)
 
 
-def watch(recorded: Told, after: float, seconds: str, /) -> list[float]:
-    """One look a second. A letter is what is wrong at that second, a dot is nothing.
-    Gives the second of each line told."""
+def episode_of(check: Check, /) -> Episode:
+    [found] = [each for each in rules if each.check is check]
+    return Episode(found, Counter())
+
+
+def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list[float]:
+    """One look a second. A letter is what is wrong at that second, a capital one does
+    not count, and a dot is nothing. Gives the second of each line told."""
 
     def check(now: Look, before: Look, /) -> Wrong | None:
         of = seconds[int(now.at)]
-        return None if of == "." else Wrong(of, {"now": now.at, "before": before.at})
+        wrong = Wrong(of, {"now": now.at, "before": before.at})
+        if of.isupper():
+            return wrong._replace(counts=False)
+        return None if of == "." else wrong
 
-    episode = Episode(Rule("deck.odd", after, check))
+    episode = Episode(Rule("deck.odd", after, check, opens), Counter())
     looks = [look(float(second), State()) for second in range(len(seconds))]
     told_at: list[float] = []
     for before, now in pairwise(looks):
@@ -77,7 +86,7 @@ def always(
         return Wrong("a", {"now": now.at}) if now.at < until else None
 
     recorded.clear()
-    episode = Episode(Rule("deck.odd", after, check))
+    episode = Episode(Rule("deck.odd", after, check, 0), Counter())
     looks = [look(at, State()) for at in ats]
     for before, now in pairwise([looks[0], *looks]):
         episode.see(now, before)

@@ -10,7 +10,7 @@ SILENT_MIDWAY_S = Constant(
 )
 
 
-@rule("playback.silent_midway", after=SILENT_MIDWAY_S)
+@rule("playback.silent_midway", after=SILENT_MIDWAY_S, opens=1)
 def silent_midway(now: Look, before: Look, /) -> Wrong | None:
     said = {each.state[PlaybackState].status for each in (before, now)}
     if said != {"playing"} or now.meter.frame == before.meter.frame:

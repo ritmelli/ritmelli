@@ -42,7 +42,7 @@ def count(folder: Path, /) -> None:
 
 
 def told(recorded: Told, /) -> list[tuple[str, str, dict[str, int]]]:
-    assert not any(each["opens"] for each in recorded)
+    assert all(each["opens"] == (each["kind"] == "health") for each in recorded)
     lines = [(each["kind"], each["code"], each["numbers"]) for each in recorded]
     recorded.clear()
     return lines

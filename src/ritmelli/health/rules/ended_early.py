@@ -34,6 +34,6 @@ def stream_again(now: Look, _before: Look, /) -> Wrong | None:
     return _early(now, True)
 
 
-@rule("queue.ended_early", after=0.0)
+@rule("queue.ended_early", after=0.0, opens=1)
 def ended_early(now: Look, _before: Look, /) -> Wrong | None:
     return _early(now, False)

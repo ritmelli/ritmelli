@@ -17,14 +17,15 @@ def _failed(now: Look, before: Look, /) -> Wrong | None:
     detail = error.params.get("detail")
     no_internet = isinstance(detail, str) and offline(detail)
     queued = len(now.state[QueueState].items)
-    return Wrong(now.at, {"queued": queued, "offline": no_internet})
+    fields = {"queued": queued, "offline": no_internet}
+    return Wrong(now.at, fields, counts=not no_internet)
 
 
-@rule("playback.gave_up", after=0.0)
+@rule("playback.gave_up", after=0.0, opens=3)
 def gave_up(now: Look, before: Look, /) -> Wrong | None:
     return None if now.state[QueueState].items else _failed(now, before)
 
 
-@rule("queue.stopped", after=0.0)
+@rule("queue.stopped", after=0.0, opens=3)
 def queue_stopped(now: Look, before: Look, /) -> Wrong | None:
     return _failed(now, before) if now.state[QueueState].items else None

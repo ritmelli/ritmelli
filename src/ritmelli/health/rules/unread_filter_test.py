@@ -9,9 +9,8 @@ from ritmelli.features.devices.tuning import (
     READER_LOST_S,
     READER_REOPENS,
 )
-from ritmelli.health.episode import Episode
-from ritmelli.health.episode_test import look
-from ritmelli.health.rule import Check, rules
+from ritmelli.health.episode_test import episode_of, look
+from ritmelli.health.rule import Check
 from ritmelli.health.rules.unread_filter import absent_filter, unread_filter
 from ritmelli.kernel import State
 
@@ -26,8 +25,7 @@ LOST = replace(READY, reader_lost=True, reader_reopens=3)
 
 
 def see(check: Check, *looks: tuple[float, State, Meter]) -> None:
-    [found] = [each for each in rules if each.check is check]
-    episode = Episode(found)
+    episode = episode_of(check)
     for at, state, heard in looks:
         now = look(at, state)._replace(meter=heard)
         episode.see(now, now)

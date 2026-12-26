@@ -12,7 +12,7 @@ STUCK_LOADING_S = Constant(
 )
 
 
-@rule("playback.stuck_loading", after=STUCK_LOADING_S)
+@rule("playback.stuck_loading", after=STUCK_LOADING_S, opens=1)
 def stuck_loading(now: Look, _before: Look, /) -> Wrong | None:
     deck, downloads = now.state[PlaybackState], now.state[LibraryState].downloads
     track = deck.track if deck.status == "loading" else None
@@ -27,4 +27,4 @@ def stuck_loading(now: Look, _before: Look, /) -> Wrong | None:
         "saving": saved is not None,
         "saved": round(saved or 0.0, 2),
     }
-    return Wrong((track.ref, saved), fields)
+    return Wrong((track.ref, saved), fields, counts=saved is None)
