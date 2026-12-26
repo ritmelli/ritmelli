@@ -4,5 +4,7 @@ from ritmelli.kernel import State
 
 
 def loudness_for(state: State, ref: str, lufs: float, /) -> tuple[VideoLoudness, ...]:
-    now = VideoLoudness(ref, round(lufs, 1))
-    return rows_to_keep(state, state[LibraryState].loudness, now)
+    library, now = state[LibraryState], VideoLoudness(ref, round(lufs, 1))
+    shelf = library.shelf
+    not_leveled = {f"youtube:{each.youtube_id}" for each in shelf if each.lufs is None}
+    return rows_to_keep(state, library.loudness, now, not_leveled)

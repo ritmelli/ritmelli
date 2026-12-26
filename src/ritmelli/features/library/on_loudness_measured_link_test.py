@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.audio.effects import AdoptDeck, LoadDeck, LoudnessMeasured
 from ritmelli.features.library.on_loudness_measured import loudness_measured
-from ritmelli.features.library.ops.tuning import NEWEST_ROWS
+from ritmelli.features.library.ops.rows_to_keep_test import FULL
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, State
@@ -43,10 +43,14 @@ def test_a_measure_of_a_link_saved_on_the_shelf_goes_to_its_record() -> None:
 
 
 def test_the_oldest_loudness_past_the_limit_leaves_the_state_and_the_disk() -> None:
-    refs = (f"youtube:{n:011d}" for n in range(int(NEWEST_ROWS)))
-    old = tuple(VideoLoudness(ref, -20.0) for ref in refs)
-    start = State().put(LibraryState(loudness=old)).put(DECK)
-    loudness = (*old[1:], VideoLoudness(LINK, -14.3))
+    oldest = FULL[0].removeprefix("youtube:")
+    leveled = replace(SAVED, id=oldest, youtube_id=oldest, lufs=-20.0)
+    library = LibraryState(shelf=(SAVED, leveled))
+    only_here = VideoLoudness(f"youtube:{SAVED.youtube_id}", -20.0)
+    old = tuple(VideoLoudness(ref, -20.0) for ref in FULL)
+    start = State().put(replace(library, loudness=(only_here, *old))).put(DECK)
+    loudness = (only_here, *old[1:], VideoLoudness(LINK, -14.3))
     assert loudness_measured(start, LoudnessMeasured(AdoptDeck(), -14.26)) == Outcome(
-        start.put(LibraryState(loudness=loudness)), effects=(SaveLoudness(loudness),)
+        start.put(replace(library, loudness=loudness)),
+        effects=(SaveLoudness(loudness),),
     )

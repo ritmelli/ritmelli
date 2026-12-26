@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.features.autoplay.ops.keep_tempo import keep_tempo
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
-from ritmelli.features.library.ops.tuning import NEWEST_ROWS
+from ritmelli.features.library.ops.rows_to_keep_test import FULL
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import SaveShelf, SaveTempos
@@ -35,9 +35,10 @@ def test_a_new_measure_replaces_its_video_row_and_reaches_its_record_with_no_tem
 
 
 def test_the_oldest_tempo_past_the_limit_leaves_the_state_and_the_disk() -> None:
-    refs = (f"youtube:{n:011d}" for n in range(int(NEWEST_ROWS)))
-    old = tuple(VideoTempo(ref, OLD.tempo) for ref in refs)
-    start = State().put(AutoplayState(analyzed=old))
+    not_leveled = replace(OWN, youtube_id=FULL[0].removeprefix("youtube:"))
+    old = tuple(VideoTempo(ref, OLD.tempo) for ref in FULL)
+    start = State().put(LibraryState(shelf=(not_leveled,)))
+    start = start.put(AutoplayState(analyzed=old))
     analyzed = (*old[1:], NOW)
     assert keep_tempo(start, NOW.ref, NOW.tempo) == Outcome(
         start.put(AutoplayState(analyzed=analyzed)), effects=(SaveTempos(analyzed),)
