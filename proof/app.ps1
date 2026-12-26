@@ -103,6 +103,7 @@ function Open-App([string]$Exe, [string]$Draft, [hashtable]$With = @{}) {
   $listener = Wait-Until 90 { Get-Listeners '127.0.0.1' | Select-Object -First 1 }
   if (-not $listener -or $listener.OwningProcess -ne $p.Id) { throw "pid $($p.Id) does not listen on 8799; exited: $($p.HasExited)" }
   $ready = Wait-Until 60 { (Invoke-Tool curl.exe @('-s', '-m', '5', '-o', 'NUL', '-w', '%{http_code}', '-X', 'POST', '-H', 'Content-Type: application/json', '-d', '{}', "$pc/api/command/focus_window")).Out -eq '200' }
+  Say "the PC is on for $([Environment]::TickCount / 1000) s"
   Say "opened as pid $($p.Id), window ready: $([bool]$ready), with $(($With.Keys | ForEach-Object { "$_=$($With[$_])" }) -join ' ')"
   $p
 }
