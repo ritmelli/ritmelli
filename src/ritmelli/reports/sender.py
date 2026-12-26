@@ -1,13 +1,18 @@
-"""The thread that sends the reports that wait in the spool. A failure never reaches the
-person: the journal counts it, and a report the server may still take waits on disk."""
+"""The thread that sends the reports that wait in the spool, and that draws and forgets
+the installation code as the person chooses. A failure never reaches the person: the
+journal counts it, and a report the server may still take waits on disk."""
 
 import math
 from collections.abc import Callable
 from threading import Event, Thread
 from time import monotonic, time
+from typing import NamedTuple
 
 from ritmelli import diagnostics
+from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel import Constant
+from ritmelli.reports.consent import agreed
+from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import Spool
@@ -26,34 +31,70 @@ LONGEST_ASKED = Constant(
 )
 
 
+class LastChoice(NamedTuple):
+    """What the person chose last, and how many times in this run it was not a yes. Each
+    of them still counts after the yes that follows it."""
+
+    made: TelemetryState
+    noes: int
+
+    def then(self, made: TelemetryState, /) -> "LastChoice":
+        return LastChoice(made, self.noes + (made.choice != "on"))
+
+
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
     all that wait, so a choice the person made while the last one was on its way counts.
-    A report that may not leave goes from the disk."""
+    A report that may not leave goes from the disk. shown is the version of the usage
+    text the app shows."""
 
     def __init__(
-        self, spool: Spool, server: Server, may: Callable[[Report], bool], /
+        self,
+        spool: Spool,
+        server: Server,
+        installation: Installation,
+        shown: str | None,
+        may: Callable[[Report], bool],
+        /,
     ) -> None:
         self._spool = spool
         self._server = server
+        self._installation = installation
+        self._shown = shown
         self._may = may
+        self._choice = self._settled = LastChoice(TelemetryState(), 0)
         self._woken = Event()
         self._stopped = False
         self._failures = 0
         self._try_at = 0.0
 
-    def start(self) -> None:
+    def start(self, telemetry: TelemetryState, /) -> None:
+        """telemetry is the choice the app opens with. With no yes in it, the code that
+        another run left goes first, with the reports that carry it."""
+        self._settled = LastChoice(telemetry, 0)
+        self._choice = self._choice.then(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
+    def follow(self, telemetry: TelemetryState, /) -> None:
+        """For each state of the app, on the kernel thread: it only keeps the choice and
+        wakes the thread, which does the rest."""
+        if telemetry != self._choice.made:
+            self._choice = self._choice.then(telemetry)
+            self._woken.set()
+
     def wake(self) -> None:
-        """For a new report or another choice of the person. A wait after a failure
-        stays as long as it was."""
+        """For a new report. A wait after a failure stays as long as it was."""
         self._woken.set()
 
     def stop(self) -> None:
-        """Does not wait for the network: what did not leave stays on disk."""
+        """Does not wait for the network: what did not leave stays on disk. The next run
+        knows only the last choice, so one that the thread, held in a post, did not see
+        takes the code back here. So does a code the disk refused to delete or to write.
+        After a yes, the app then asks the person again."""
         self._stopped = True
         self._woken.set()
+        if self._settled != self._choice or self._installation.id is None:
+            self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -70,15 +111,34 @@ class Sender:
 
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
-        the next turn."""
+        the next turn. A choice made since the turn began starts another one."""
+        choice = self._choice
+        self._settle(choice)
         report = self._oldest()
         if report is None:
             return math.inf
         wait = self._try_at - monotonic()
         if wait > 0:
             return wait
-        self._send(report)
+        if self._choice == choice:
+            self._send(report)
         return 0.0
+
+    def _settle(self, choice: LastChoice, /) -> None:
+        """Each yes of this run draws another code, also one to a newer usage text with
+        no no before it: what happened while that text had no answer comes before the
+        code."""
+        if choice.noes > self._settled.noes:
+            self._take_back()
+        due = self._installation.id is None or choice.made != self._settled.made
+        if due and agreed(choice.made, self._shown):
+            self._installation.draw()
+        self._settled = choice
+
+    def _take_back(self) -> None:
+        """The code goes first: with it gone, no report that carries it may leave."""
+        self._installation.forget()
+        self._spool.clear()
 
     def _oldest(self) -> Report | None:
         leaving: list[Report] = []

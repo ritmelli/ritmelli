@@ -43,10 +43,15 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
         full.setattr(disk, "write", refused)
         installation.draw()
     assert (installation.id, Installation(tmp_path).since) == (None, None)
+    assert not any(tmp_path.iterdir())
     installation.draw()
     monkeypatch.setattr(Path, "unlink", refused)
     installation.forget()
     assert not installation.may(YES, "3")
+    monkeypatch.setattr(disk, "write", refused)
+    installation.draw()
+    assert (installation.id, Installation(tmp_path).id) == (None, None)
+    assert (tmp_path / "installation.json").read_bytes() == b""
 
 
 def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:

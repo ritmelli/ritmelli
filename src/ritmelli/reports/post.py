@@ -47,5 +47,5 @@ class Server:
         try:
             with _opener_with_no_redirect().open(request, timeout=TIMEOUT) as reply:
                 return Answer(reply.status, _wait(reply.headers))
-        except (OSError, http.client.HTTPException):
+        except (OSError, ValueError, http.client.HTTPException):
             return Answer(None, 0.0)
