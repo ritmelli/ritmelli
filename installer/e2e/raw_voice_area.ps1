@@ -3,7 +3,7 @@
 # Without the area it stops there and exits with 1. With it, it goes through seven points, each with its PASS line, for
 # a little over an hour. Then, also when a step fails, it puts the noted version back and compares the PC with what it
 # was. As administrator, in the 64-bit PowerShell of the person who is logged on, with Ritmelli closed, its filter on
-# every microphone and the room quiet. The PC needs uv: Python of this checkout holds the microphone.
+# every microphone and the room quiet. The PC needs uv. Windows may ask before it opens a downloaded -Tested: answer it.
 #   raw_voice_area.ps1 -Tested <setup> -Published <published setup of the installed version>
 # The sound stops for some seconds when the filter DLL changes, there and back. The note is on the disk before the first
 # change, and while it is there a run only puts the PC back, with or without arguments. The exit code is 0 when all
@@ -125,14 +125,14 @@ function Invoke-Setup([string]$File, [string]$Name) {
   if ($checked) { [int]$checked.Matches[0].Groups[1].Value } else { 0 }
 }
 
-# The devices that give no sound now, or do not open. _mudos is older: a device stays in it after its cable was pulled.
+# The devices that give no sound now, and as closed those that do not open. _mudos keeps one after its cable was pulled.
 function Get-SilentDevices {
   $child = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = "$App\ritmelli.exe"; Arguments = '--microfone confere'; UseShellExecute = $false; RedirectStandardOutput = $true })
   $said = $child.StandardOutput.ReadToEndAsync()
   if (-not ($said.Wait(60000) -and $child.WaitForExit(10000))) { $child.Kill(); throw 'the check of the devices by ritmelli.exe did not end in a minute: a driver may hold it' }
   $check = $said.Result | ConvertFrom-Json
   if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
-  @($check.silent) + @($check.failed)
+  @($check.silent) + @($check.failed | ForEach-Object { "closed $_" })
 }
 
 function Get-Sha([string[]]$Lines) {
@@ -140,7 +140,7 @@ function Get-Sha([string[]]$Lines) {
   [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Lines -join "`n")))
 }
 
-# Those the note does not have as silent from before the first change
+# Those the note does not have in the same state, silent or closed, from before the first change
 function Select-NewSilent([string[]]$Names) { $Names | Where-Object { $_ -and $note['silent'] -notmatch (Get-Sha $_) } }
 
 # The part of a state that the note keeps
@@ -379,7 +379,7 @@ try {
       if (-not ($App = Get-App $note)) { throw 'it does not say where the app is' }
       Write-Host "putting $($note['exe']) back, which takes some minutes: do not close this window"
       $bad = @(Restore-Pc)
-    } catch { $bad = @("the note: it is empty, cut short or cannot be read, so nothing was changed: $_") }
+    } catch { $bad = @("the note: it is empty, cut short or cannot be read, so nothing was changed: $("$_".Split('{')[0])") }
     # After a Ctrl+C a line for the pipeline would end this block, so from here on each goes to the console.
     if (-not $bad) { Write-Host "back: $($note['exe']), the filter DLL $($note['dll']), _sources $($note['tree|_sources']) and the hook are as in the note" }
   }
