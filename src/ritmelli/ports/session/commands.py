@@ -4,7 +4,7 @@ for its turn: one that ran after the relay gave up on it would change the song l
 
 import asyncio
 import re
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from typing import Any
 
 from aiohttp import ClientError
@@ -15,23 +15,18 @@ from ritmelli.kernel import Constant
 REQUESTS_AT_ONCE = Constant(4, "requests", why="Each one can wait long on a search.")
 OTHERS_AT_ONCE = Constant(8, "commands", why="The app answers most in milliseconds.")
 REPLIES_KEPT = Constant(500, "replies", why="More than run while the relay resends.")
-REPLIES_WAITING = Constant(100, "replies", why="A link that works keeps few waiting.")
 REQUEST = "request"
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 type Reply = dict[str, object]
 type Post = Callable[[str, Mapping[str, object], str], Awaitable[Mapping[str, object]]]
-type Say = Callable[[Mapping[str, object]], Awaitable[None]]
+type Say = Callable[[Mapping[str, object]], Coroutine[Any, Any, None]]
 type Rev = Callable[[], int]
 type Allows = Callable[[str], bool]
 
 
 class Broken(ValueError):
     """The relay broke the protocol: the link closes with 4400."""
-
-
-class Clogged(ConnectionError):
-    """The link takes no more replies: a drop, after which the relay sends again."""
 
 
 def _read(message: Mapping[str, Any], /) -> tuple[str, str, Mapping[str, object]]:
@@ -74,7 +69,6 @@ class Commands:
         self._ran: dict[str, Reply] = {}
         self._refusals: dict[str, Reply] = {}
         self._tasks: set[asyncio.Task[None]] = set()
-        self._waiting = 0
         self._closed = False
 
     def allow(self, names: Iterable[str]) -> None:
@@ -83,18 +77,16 @@ class Commands:
     def take(self, message: Mapping[str, object]) -> None:
         """The reply goes out by say. The id comes before the limits, or a command sent
         again after a drop would be refused as one too many. The task starts here, not
-        in the next turn of the loop, so only a reply the link does not take waits."""
+        in the next turn of the loop, so the next command finds this one in progress."""
         if self._closed:
             return
         id_, name, args = _read(message)
         if id_ in self._running:
             return
-        if self._waiting >= REPLIES_WAITING:
-            raise Clogged
         reply = self._ran.get(id_, self._refusals.get(id_))
         if reply is None and (key := self._refusal(name)) is not None:
             reply = _keep(self._refusals, id_, _refused(key, self._rev(), {}))
-        work = self._ask(id_, name, args) if reply is None else self._tell(reply)
+        work = self._ask(id_, name, args) if reply is None else self._say(reply)
         task = asyncio.Task(work, loop=asyncio.get_running_loop(), eager_start=True)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -124,11 +116,4 @@ class Commands:
             diagnostics.fault(error, name, expected=away)
             reply = _refused("session.app_away", self._rev(), {})
         del self._running[id_]
-        await self._tell(_keep(self._ran, id_, reply))
-
-    async def _tell(self, reply: Reply) -> None:
-        self._waiting += 1
-        try:
-            await self._say(reply)
-        finally:
-            self._waiting -= 1
+        await self._say(_keep(self._ran, id_, reply))
