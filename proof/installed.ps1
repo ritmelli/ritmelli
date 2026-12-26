@@ -101,7 +101,8 @@ try {
   Check "link, previous: $previous" ($previous -eq 'null closed null')
   $ends = @($told | Where-Object kind -eq 'end' | ForEach-Object { "$($_.cause)/$($_.lost)" }) -join ' '
   Check "link, end lines, cause/lost: $ends" ($ends -eq 'closed/0 closed/0')
-  Check "link, no fault: $(@($told | Where-Object kind -eq 'fault' | ForEach-Object { $_.where }) -join ' ')" (@($told | Where-Object kind -eq 'fault').Count -eq 0)
+  $faults = @($told | Where-Object kind -eq 'fault' | ForEach-Object { "$($_.fault.type)/opens $($_.opens)" } | Sort-Object -Unique) -join ' '
+  Check "link, the only fault is the sound device this runner does not have: $faults" ($faults -eq 'NoDevice/opens False')
   $said = (Get-Content -LiteralPath (Join-Path $draft 'local\Ritmelli\logs\run.err') -Raw -Encoding UTF8)
   Check 'link, run.err has no Traceback' ($said -notmatch 'Traceback')
 
