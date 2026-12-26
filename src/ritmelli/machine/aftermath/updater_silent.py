@@ -6,15 +6,12 @@ import time
 from collections import deque
 from datetime import datetime
 from itertools import pairwise
-from pathlib import Path
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath.readers import Opening, reads
-from ritmelli.machine.aftermath.updater import MOST_BYTES
-from ritmelli.machine.installed import UPDATE_FOLDER
-from ritmelli.update import run_state
+from ritmelli.machine.aftermath.updater import read_state
 
 DAY_S = 86400
 OLD_DAYS = Constant(2.0, "days", why="A PC that is on has several rounds a day.")
@@ -25,14 +22,8 @@ clock = time.time
 _old = deque[tuple[float, datetime]](maxlen=IN_A_ROW)
 
 
-def _last_round(folder: Path, /) -> datetime:
-    """The update task swaps the whole file at once, which Windows refuses while it is
-    open here. So it is measured by what is read, and decoded once it closes."""
-    with (folder / run_state.NAME).open("rb") as file:
-        state = file.read(MOST_BYTES + 1)
-    if len(state) > MOST_BYTES:
-        raise ValueError
-    match json.loads(state):
+def _last_round(opening: Opening, /) -> datetime:
+    match json.loads(read_state(opening)):
         case {"quando": str(written)}:
             return datetime.fromisoformat(written)
         case _:
@@ -50,7 +41,7 @@ def updater_silent(opening: Opening, bookmark: Json, /) -> Json:
     is for the reader `updater` to tell."""
     now = clock()
     try:
-        last = _last_round(opening.app / UPDATE_FOLDER)
+        last = _last_round(opening)
         age_s = now - last.timestamp()
         if age_s <= OLD_DAYS * DAY_S:
             raise ValueError
