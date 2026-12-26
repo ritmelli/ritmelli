@@ -47,7 +47,7 @@ else:
                 say("no time left for", name)
                 continue
             swap(name)
-            took.append((name, run(f"item 3, installed {name}, pair {turn + 1}, {' then '.join(order)}", late, f"installed {name}, pair {turn + 1}", *given, name == "head")))
+            took.append((name, run(f"item 3, installed {name}, pair {turn + 1}, {' then '.join(order)}", late, f"installed {name}, pair {turn + 1}", *given)))
     say("SUMMARY item 3, installed, in the order they ran:", [(name, each and round(each, 1)) for name, each in took])
     clean()
 finish()

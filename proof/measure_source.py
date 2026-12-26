@@ -32,18 +32,18 @@ shape = run("the ordinary run, head", normal_shape, "head", *head) or {}
 run("item 1, head", no_runtime, "head", *head, False, shape)
 run("item 1, base", no_runtime, "base", *base, True, shape, unheard=True)
 with debugged():
-    paired(head, base, 10)
+    paired(head, base, 30)
 for turn in range(5):
     run(f"item 4, head, {turn + 1} of 5", closed_while_it_starts, "item 4, head", *head)
 took = []
 for turn, order in enumerate([("base", "head")] * 3 + [("head", "base")] * 3):
     for name in order:
         given = head if name == "head" else base
-        took.append((name, run(f"item 3, {name}, pair {turn + 1}, {' then '.join(order)}", late, f"{name}, pair {turn + 1}", *given, name == "head")))
+        took.append((name, run(f"item 3, {name}, pair {turn + 1}, {' then '.join(order)}", late, f"{name}, pair {turn + 1}", *given)))
 clean()
 for name in ("head", "base"):
     given = head if name == "head" else base
-    took.append((f"{name} after the ones left were ended", run(f"item 3, {name}, after the ones left were ended", late, f"{name}, after the ones left were ended", *given, name == "head")))
+    took.append((f"{name} after the ones left were ended", run(f"item 3, {name}, after the ones left were ended", late, f"{name}, after the ones left were ended", *given)))
     clean()
 say("SUMMARY item 3, in the order they ran:", [(name, each and round(each, 1)) for name, each in took])
 finish()

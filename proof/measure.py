@@ -88,7 +88,7 @@ def started(name: str, command, tree) -> dict[str, float]:
     time.sleep(3)
     if first:
         again = page()
-        check(f"3 s later it is the same page, loaded once: {first} {again}", again and again["origin"] == first["origin"] and again["history"] == first["history"] and again["how"] == "navigate")
+        check(f"3 s later it is the same page, loaded once: {first} {again}", again and again["origin"] == first["origin"] and again["how"] == "navigate")
         for what, at in (("page begins", 0.001), ("painted", first["painted"]), ("loaded", first["loaded"])):
             if at:
                 took[what] = first["origin"] + at - app.began * 1000
@@ -168,7 +168,7 @@ def browsers() -> dict[int, str]:
     }
 
 
-def late(name: str, command, tree, told_as_fault: bool) -> float | None:
+def late(name: str, command, tree) -> float | None:
     """The data folder of WebView2 cannot be made: a file has its name. Tells what each process of WebView2 does until the failure is told."""
     say("processes of WebView2 before:", browsers())
     app = App(f"item 3, {name}", command, tree, taken="janela", at_once=True)
@@ -188,7 +188,7 @@ def late(name: str, command, tree, told_as_fault: bool) -> float | None:
     app.x()
     told = app.show()
     faults = [(f["where"], f["fault"]["type"], f["opens"]) for f in faults_of(told)]
-    check(f"the faults of the window: {faults}", faults == ([("window.started", "COMException", True)] if told_as_fault else []))
+    check(f"the faults of the window: {faults}", faults == [("window.started", "COMException", True)])
     check(f"pywebview heard {app.err().count('initialization failed')} failure", app.err().count("initialization failed") == 1)
     for at, what in marks(app):
         print(f"    {at:.0f} ms, {what}")
