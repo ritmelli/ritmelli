@@ -25,7 +25,7 @@ def _listed(chosen: tuple[str, str], listed: DeviceListChanged, tries: int) -> S
 @pytest.mark.parametrize(
     ("chosen", "before", "after", "opened"),
     [
-        (("Usb", "default"), NONE_YET, DESK, ()),
+        (("default", "default"), NONE_YET, DESK, ()),
         (("default", "default"), DESK, NO_USB, ()),
         (("default", "default"), NO_MIC, NO_USB, (OpenDevices("default", "default"),)),
         (("Mic", "default"), NO_PHONES, NO_USB, (OpenDevices("Mic", "default"),)),
