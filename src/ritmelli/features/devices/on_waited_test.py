@@ -10,9 +10,10 @@ from ritmelli.ports.sound_device.effects import (
     DevicesNotOpened,
     OpenDevices,
 )
+from ritmelli.ports.sound_device.tuning import WATCH_S
 
 CHOSEN = State().put(DevicesState("Mic", ""))
-ENDED = Waited(Wait(2.0, lane="devices.again"), "2026-01-01T00:00:00+00:00")
+ENDED = Waited(Wait(WATCH_S, lane="devices.again"), "2026-01-01T00:00:00+00:00")
 
 
 def test_a_start_with_no_device_says_so_and_asks_for_the_chosen_ones_after_a_turn() -> (

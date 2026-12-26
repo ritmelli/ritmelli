@@ -21,10 +21,13 @@ def test_a_chosen_microphone_that_comes_after_a_list_with_no_device_is_opened(
     )
 
 
-def test_a_default_output_named_before_it_is_listed_opens_once_the_list_has_it() -> (
-    None
-):
+@pytest.mark.parametrize(
+    ("active", "asked"), [(None, (OpenDevices("Mic", "default"),)), ("Phones", ())]
+)
+def test_a_default_output_listed_after_its_name_opens_unless_it_already_plays(
+    active: str | None, asked: tuple[OpenDevices, ...]
+) -> None:
     listed = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
     named = DevicesState("Mic", **asdict(replace(listed, outputs=())), list_read=True)
-    came = device_list_changed(State().put(named), listed)
-    assert came.effects == (OpenDevices("Mic", "default"),)
+    before = State().put(replace(named, active_mic="Mic", active_headphones=active))
+    assert device_list_changed(before, listed).effects == asked
