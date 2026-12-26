@@ -38,6 +38,7 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.aftermath import start as aftermath
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
@@ -188,16 +189,16 @@ def served(port: int, /) -> Served:
         boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
     hosts: set[str] = set()
-    role_of = by_address(keeper, token)
-    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
+    made = app(
+        keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
+    )
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
     closing: asyncio.Future[None] = loop.create_future()
-    serving = _closed(runner, closing)
     thread = threading.Thread(
-        target=loop.run_until_complete, args=(serving,), daemon=True
+        target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
     )
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
@@ -205,6 +206,7 @@ def served(port: int, /) -> Served:
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()
+    stop_aftermath = aftermath.start()
     keeper.post(CoversDue())
     thread.start()
 
@@ -215,6 +217,7 @@ def served(port: int, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_aftermath()
         voice_changer.stop()
         stop_sound()
         children.close()
