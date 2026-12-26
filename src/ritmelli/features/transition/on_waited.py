@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.transition.ops.find_next import find_next
+from ritmelli.features.transition.ops.possible import possible
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State, on
@@ -11,7 +12,7 @@ from ritmelli.ports.clock.effects import Waited
 def waited(state: State, _event: Waited, /) -> Outcome[Result]:
     transition = state[TransitionState]
     ended = state.put(replace(transition, burst=None))
-    if transition.burst != "changed":
+    if transition.burst != "changed" or possible(state) is None:
         return Outcome(ended)
     if transition.stage == "waiting":
         return Outcome(ended, effects=upcoming(ended))
