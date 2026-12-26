@@ -50,7 +50,7 @@ class PC:
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
 
-    def ran_before(self, start: Record, last_alive: float = T + 9) -> None:
+    def ran_before(self, start: Record, last_alive: float = T) -> None:
         before = diagnostics.Previous(start, last_alive, None, (), ())
         self.patch.setattr(diagnostics, "previous", lambda: before)
 
@@ -97,19 +97,20 @@ def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
         pc.ran_before(start, *last_alive)
         return [pid for _, pid, _ in pc.turn()]
 
-    for pid, at in enumerate((T - 0.5, T, T + 90, T + 90.5)):
+    for pid, at in enumerate((T - 61, T - 0.5, T, T + 90, T + 90.5)):
         pc.crash(f"{pid}", at, "ritmelli.exe")
     assert pc.turn() == []
     start: Record = {"at": BEGAN.isoformat(), "pid": 0}
-    assert [first_turn(start), pc.turn()] == [[1, 2], []]
+    assert [first_turn(start), pc.turn()] == [[2, 3], []]
     no_zone = (BEGAN - timedelta(days=1)).replace(tzinfo=None).isoformat()
     for damaged in ({}, {"at": 5}, {"at": "x"}, {"at": no_zone}):
-        assert first_turn(damaged) == [2], damaged
+        assert first_turn(damaged) == [1, 2, 3], damaged
     for last_alive in (T - DAY, T + DAY):
         pc.log.clear()
-        for pid, at in enumerate((T - 2 * DAY, last_alive + 1, T + 2 * DAY)):
+        died = (last_alive - 1, last_alive + 1)
+        for pid, at in enumerate((T - 2 * DAY, *died, T + 2 * DAY)):
             pc.crash(f"{pid}", at, "ritmelli.exe")
-        assert first_turn(start, last_alive) == [1], last_alive
+        assert first_turn(start, last_alive) == [1, 2], last_alive
 
 
 def test_a_damaged_bookmark_tells_again_only_what_came_since_the_run_before(
