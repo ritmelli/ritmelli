@@ -1,4 +1,5 @@
 import ctypes
+import gc
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -70,7 +71,7 @@ class Mic:
         self.guid, self.bus, self.id_failure, self.failing = guid, bus, 0, ""
         self.muted = self.unplugged = False
         self.context = range(1, 17)
-        self.called, self.threads = list[str](), set[int]()
+        self.called, self.threads, self.held = list[str](), set[int](), list[int]()
         self.listeners, self.meanwhile = list[tuple[Any, Any]](), list[bool]()
 
     def reached(self, method: str) -> None:
@@ -112,6 +113,7 @@ def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
         mic, listener = endpoint.mic, (endpoint, passed)
         if name == UNREGISTER:
+            mic.held.append(len(endpoint._instances_))
             mic.listeners = [each for each in mic.listeners if each != listener]
         mic.reached(name)
         if name == REGISTER:
@@ -197,7 +199,9 @@ def fake_pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
 @pytest.fixture
 def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
     made = fake_pc(monkeypatch)
+    gc.disable()
     yield made
+    gc.enable()
     assert made.alive() == 0
 
 

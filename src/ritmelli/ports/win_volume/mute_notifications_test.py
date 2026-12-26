@@ -21,6 +21,8 @@ from ritmelli.ports.win_volume.mic_mute_test import pc as pc
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
 
+ENDED_ONCE = ["Activate", REGISTER, UNREGISTER]
+
 
 def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
     pc.plug(SECOND, "USB")
@@ -116,11 +118,17 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     del old[-1]
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
     for collect in (gc.collect, partial(in_a_thread, gc.collect)):
+        second.threads.clear()
         cycle: list[Any] = [run.MicMute().of(target_of(SECOND))]
         cycle.append(cycle)
         del cycle
         collect()
+        if collect is not gc.collect:
+            assert (second.called[-2:], pc.alive()) == (ENDED_ONCE[:2], 2)
+            assert [read() for read in old if read] == [None] * 4
         assert (second.called[-1], pc.alive()) == (UNREGISTER, 0), collect
+        assert second.called[-3:] == ENDED_ONCE
+        assert second.threads == {threading.get_ident()}
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -129,6 +137,12 @@ def test_a_thread_that_ends_has_ended_its_notifications(
 ) -> None:
     mics = [pc.plug(guid, "USB") for guid in (SECOND, FIRST)]
     mute, kept, raised = run.MicMute(), list[Any](), list[BaseException | None]()
+    listener = run.core_audio().MuteNotifications
+    told = listener.OnNotify
+
+    def told_as_the_collector_runs(mutes: Any, notification: Any) -> None:
+        gc.collect()
+        told(mutes, notification)
 
     def hook(told: threading.ExceptHookArgs) -> None:
         raised.append(told.exc_value)
@@ -136,16 +150,28 @@ def test_a_thread_that_ends_has_ended_its_notifications(
     def work() -> None:
         kept.append(mute.of(target_of(FIRST)))
         kept.append(kept[0]())
+        cycle: list[Any] = [run.MicMute().of(target_of(SECOND))]
+        cycle.append(cycle)
+        del cycle
+        mics[0].mute(True)
+        kept.append((list(mics[0].called), pc.alive()))
+        unread = [run.MicMute().of(target_of(SECOND))]
+        in_a_thread(unread.clear)
+        kept.append((list(mics[0].called), pc.alive()))
         if fails:
             raise LookupError
 
     monkeypatch.setattr(threading, "excepthook", hook)
+    monkeypatch.setattr(listener, "OnNotify", told_as_the_collector_runs)
     ended = in_a_thread(work)
     assert (mics[1].listeners, pc.alive()) == ([], 0)
     assert mics[1].called == ["Activate", REGISTER, "GetMute", UNREGISTER]
     assert mics[1].threads == {ended}
     assert [type(each) for each in raised] == [LookupError] * fails
     assert (kept[0](), kept[1], mics[1].called[-1]) == (None, False, UNREGISTER)
+    assert kept[2:] == [(ENDED_ONCE[:2], 4), (ENDED_ONCE + ENDED_ONCE[:2], 4)]
+    assert (mics[0].called, mics[0].held) == (ENDED_ONCE * 2, [4, 2])
+    assert mics[0].threads == {ended}
 
 
 def test_a_registration_windows_refuses_gives_no_read_and_ends_nothing(pc: Pc) -> None:

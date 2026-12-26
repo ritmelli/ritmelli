@@ -15,7 +15,7 @@ from functools import cache
 from threading import Event, Thread, local
 from types import SimpleNamespace
 from typing import Any, ClassVar, NamedTuple
-from weakref import finalize
+from weakref import finalize, ref
 
 from ritmelli.audio.ring import target_of
 from ritmelli.kernel import Emit, runs
@@ -271,24 +271,36 @@ def _registered(target: int) -> _Registration | None:
     return _Registration(endpoint, mutes, listener)
 
 
-class _Lookup(local):
-    registration: _Registration | None = None
-
-    def muted(self) -> bool | None:
-        if self.registration is None:
-            return None
-        return _unless_windows_fails(self.registration.muted)
-
-
-class MicMute(local):
+class _Registrations(local):
     def __init__(self) -> None:
-        self._last = _Lookup()
+        self.held = dict[tuple[ref[Any], ref[Any]], _Registration]()
 
+    def end_unread(self, asks: object) -> None:
+        self.held = {
+            (mute, read): registration
+            for (mute, read), registration in self.held.items()
+            if mute() is not asks and (mute() or read())
+        }
+
+
+_this_thread = _Registrations()
+
+
+class MicMute:
     def of(self, target: int) -> Callable[[], bool | None] | None:
-        self._last.registration = None
-        lookup = self._last = _Lookup()
-        lookup.registration = _unless_windows_fails(lambda: _registered(target))
-        return None if lookup.registration is None else lookup.muted
+        _this_thread.end_unread(self)
+        registration = _unless_windows_fails(lambda: _registered(target))
+        if registration is None:
+            return None
+
+        def muted() -> bool | None:
+            _this_thread.end_unread(key)
+            asked = _this_thread.held.get(key)
+            return None if asked is None else _unless_windows_fails(asked.muted)
+
+        key = ref(self, _this_thread.end_unread), ref(muted, _this_thread.end_unread)
+        _this_thread.held[key] = registration
+        return muted
 
 
 def start_volume(
