@@ -35,7 +35,7 @@ def test_each_download_comes_back_in_order_at_each_start_until_its_starts_run_ou
     assert opened(tmp_path) == ()
     for each in ASKED:
         save(each)
-    for starts in range(int(STARTS)):
+    for starts in (0, 1, 2):
         save()
         assert held(tmp_path) == rows(starts, *ASKED)
         assert opened(tmp_path) == ASKED
