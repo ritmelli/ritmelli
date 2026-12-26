@@ -9,7 +9,7 @@ import pytest
 from ritmelli.audio.mock import meter
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch.parts import WINDOW_S, Part, responds
-from ritmelli.machine.watch.start import StallWatch
+from ritmelli.machine.watch.start import Clocks, StallWatch
 from ritmelli.machine.watch.start_test import Pc, silence
 from ritmelli.machine.watch.start_test import pc as pc
 from ritmelli.ports.window import run as window
@@ -50,18 +50,20 @@ def test_a_window_counts_from_the_look_that_first_hears_that_it_does_not_respond
     def told(looks: Iterable[int], hung: Container[int]) -> list[tuple[int, Any]]:
         now, lines = 0, list[tuple[int, Any]]()
         monkeypatch.setattr(window, "hung", lambda: 7 if now in hung else None)
-        watch = StallWatch([Part("stall.window", WINDOW_S, responds(), 0)], 0)
+        part = Part("stall.window", WINDOW_S, responds(), 0)
+        watch = StallWatch([part], Clocks(0, 0, 0))
         for now in looks:
             recorded.clear()
-            watch.turn(now, last=False)
+            watch.turn(Clocks(now, now, 0), last=False)
             lines += [(now, *each["numbers"].values()) for each in recorded]
         return lines
 
     assert told(range(1, 10), range(3, 9)) == [(8, 5), (9, True, 6)]
     slept = [1, 2, *range(12, 21)]
-    assert told(slept, range(13, 20)) == [(18, 5), (20, True, 7)]
-    assert told(slept, range(12, 20)) == [(17, 5), (20, True, 8)]
-    assert told([*range(1, 9), 18, 19], range(1, 19)) == [(6, 5), (19, True, 8)]
+    assert told(slept, range(13, 20)) == [(12, 10), (18, 5), (20, True, 7)]
+    assert told(slept, range(12, 20)) == [(12, 10), (17, 5), (20, True, 8)]
+    long_after = [(6, 5), (18, 10), (19, True, 8)]
+    assert told([*range(1, 9), 18, 19], range(1, 19)) == long_after
     assert told(range(1, 14), [3, 4, 5, 6, *range(8, 14)]) == [(13, 5)]
 
 
