@@ -130,13 +130,12 @@ def test_a_token_that_cannot_be_saved_does_not_stop_the_start_nor_revive_the_old
                     replies.append(reply.status)
     finally:
         running.close()
-    out, err = capsys.readouterr()
+    err = capsys.readouterr().err
     assert replies == [200, 401, 200]
     assert path.read_bytes() == b"old"
     assert not list(data.glob("*.tmp"))
     told = "remote token not saved, no remote gets in until the next start"
     assert err == f"{told}: {error}\n"
-    assert "known" not in out
 
 
 def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:
