@@ -96,6 +96,11 @@ PUMP_HZ = Constant(15.0, "Hz", why="An event of the sound waits 67 ms at most.")
 M1_LOG_BYTES = Constant(
     1048576, "bytes", why="Past this the M1 log starts over and keeps the file before."
 )
+DRIED_WINDOW_S = Constant(
+    60.0,
+    "s",
+    why="The first dry-out is told at once and the others in one line at the end: at most 2 lines for each window, however many come.",
+)
 LATE_PER_HOUR = Constant(
     1,
     "blocks/h",
