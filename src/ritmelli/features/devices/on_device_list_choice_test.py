@@ -15,6 +15,7 @@ from ritmelli.ports.sound_device.effects import (
     DevicesOpened,
     OpenDevices,
 )
+from ritmelli.storage.effects import SaveSettings
 
 MOVED = DeviceListChanged(("Mic", "Usb"), ("Speakers", "Buds"), "Mic", "Speakers")
 DEFAULTS = OpenDevices("default", "default")
@@ -67,8 +68,12 @@ def test_a_list_waits_for_a_choice_and_its_answer_opens_only_what_moved_since(
         list_read=True,
         list_reopens=len(again),
     )
+    saved = (
+        SaveSettings("devices.chosen_mic", asked.mic),
+        SaveSettings("devices.chosen_headphones", asked.headphones or ""),
+    )
     assert waiting.effects == ()
-    assert (done.state[DevicesState], _opens(done.effects)) == (after, again)
+    assert (done.state[DevicesState], done.effects) == (after, (*saved, *again))
 
 
 def _opened(state: State, asked: OpenDevices) -> Outcome[Result]:
