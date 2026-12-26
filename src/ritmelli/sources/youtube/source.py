@@ -1,6 +1,8 @@
 import contextlib
 import importlib
+import os
 import sys
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -27,6 +29,9 @@ def _channel(request: Mapping[str, Any], _: Progress) -> object:
 
 
 def _search(request: Mapping[str, Any], _: Progress) -> object:
+    if os.environ.get("PROOF_SEARCH"):
+        time.sleep(15)
+        return []
     from ritmelli.sources.youtube import search
 
     return search.search(request["text"], request["count"], request["start"])
