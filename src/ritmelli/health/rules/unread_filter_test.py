@@ -76,7 +76,8 @@ def test_a_filter_that_never_loads_is_told_and_a_ring_that_comes_late_is_not(
     late = [(at, READY, NO_RING) for at in (0.0, 59.0)]
     watch(*late, (60.0, READY, READ), (150.0, READY, READ))
     assert recorded == []
-    for devices in (READY, SET_UP):
+    other_set_up = replace(READY, mic_setup_for=("Nome Secreto",))
+    for devices in (other_set_up, SET_UP):
         watch((0.0, devices, NO_RING), (90.0, devices, NO_RING))
     assert told(recorded) == [
         ("devices.filter_absent", {"over": False, "setup_asked": False}),
@@ -99,7 +100,7 @@ def test_a_mic_that_may_have_no_filter_and_no_mic_are_not_told(
 def test_a_set_up_mic_and_a_ready_cable_stay_told_when_the_devices_open_again(
     recorded: Told,
 ) -> None:
-    for devices in (SET_UP, replace(READY, active_mic=CABLE)):
+    for devices in (SET_UP, replace(SET_UP, active_mic=CABLE)):
         lost = replace(devices, reader_lost=True)
         watch((0.0, lost, UNREAD), (90.0, lost, UNREAD), (100.0, devices, UNREAD))
     stopped = {"over": False, "reopens": 0, "read_before": True}

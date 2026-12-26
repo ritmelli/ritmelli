@@ -27,11 +27,11 @@ def unread_filter(now: Look, _before: Look, /) -> Wrong | None:
     devices = _unread(now)
     if devices is None or not now.meter.ring:
         return None
-    since_opened = {
+    fields = {
         "reopens": devices.reader_reopens,
         "read_before": devices.reader_lost,
     }
-    return Wrong(devices.active_mic, since_opened)
+    return Wrong(devices.active_mic, fields)
 
 
 @rule("devices.filter_absent", after=UNREAD_S)
