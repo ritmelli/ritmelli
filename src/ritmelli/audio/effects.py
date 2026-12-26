@@ -188,8 +188,8 @@ class DeckStarved(Event, feature="playback"):
 
 @dataclass(frozen=True)
 class DeckFed(Event, feature="playback"):
-    """The deck in `of` plays again after a DeckStarved. None comes when a
-    DeckHandedOver came first."""
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
 
     of: LoadDeck | AdoptDeck
 

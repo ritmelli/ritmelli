@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/audio/core/mixer_starved_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-26T04:30:04+00:00", "tool": "python tools/check_layout.py"}
+    {"file": "src/ritmelli/audio/core/mixer_starved_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-26T04:30:04+00:00", "tool": "python tools/check_layout.py"},
+    {"file": "src/ritmelli/audio/core/mixer_starved_test.py", "rule": "packed-module-constants", "time": "2026-12-26T12:53:26+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "dd7373b895fa51107af2e29b24ea8a3bceff6ee5cb04c883d1c3460e09fd719f"
+  "fingerprint": "596894fa896e63588c68c677e562da7b9d9cdafbbafb7333c782844c5f41956f"
 }

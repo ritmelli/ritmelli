@@ -64,7 +64,7 @@ class Loaded:
     started: bool = False
     over: bool = False
     paused: bool = False
-    fed: bool = False
+    says_starved: bool = False
     starved: bool = False
     cued: bool = False
     played: int = 0
@@ -327,7 +327,7 @@ class Mixer:
         into = Loaded(
             start.in_token,
             started=True,
-            fed=True,
+            says_starved=True,
             cued=True,
             played=start.in_from_block,
             measure=measure,
@@ -430,7 +430,7 @@ class Mixer:
             return 0.0
         loaded.paused = paused and not loaded.over
         if loaded.starved:
-            loaded.fed = True
+            loaded.says_starved = True
         return self.seconds
 
     def _jump(self, jump: Jump) -> None:
@@ -443,7 +443,8 @@ class Mixer:
         self._limiter.clear()
         self._decks[jump.deck].switch(jump.generation, jump.seconds)
         loaded.over = False
-        loaded.fed = False
+        if not loaded.starved:
+            loaded.says_starved = False
         loaded.jump = jump
         loaded.mark = None
         loaded.played = 0
@@ -480,7 +481,7 @@ class Mixer:
             if loaded.starved:
                 loaded.starved = False
                 self._outbox.append(Fed(loaded.token))
-            loaded.fed = True
+            loaded.says_starved = True
             loaded.played += 1
             self._lift(loaded, block)
             self._reach(deck, loaded)
@@ -490,12 +491,10 @@ class Mixer:
         elif failed is not None or (deck.ended and not self._loop):
             self._measured(deck, loaded)
             self._settle(loaded)
-            loaded.over = True
+            loaded.over, loaded.starved = True, False
             self._outbox.append(Ended(loaded.token, self.frame, deck.seconds))
-        elif deck.ended:
-            loaded.fed = False
-        elif loaded.fed:
-            loaded.fed, loaded.starved = False, True
+        elif loaded.says_starved:
+            loaded.says_starved, loaded.starved = False, True
             self._outbox.append(Starved(loaded.token, self.frame))
 
     def _reach(self, deck: Deck, loaded: Loaded) -> None:
