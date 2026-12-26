@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/session/commands_cut_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T15:08:03+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "cc6a0bf078a65e031d5bf7a937a7771a8aaf7896ef38886f77942eff10e0a397"
+  "fingerprint": "beff4f36a0702633c419d0d10357fe5600122d4d7de47cf949f9baaff1a16544"
 }
