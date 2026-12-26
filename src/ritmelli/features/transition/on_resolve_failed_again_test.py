@@ -1,7 +1,8 @@
 from dataclasses import replace
 
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.on_deck_changed_test import PLAN
+from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Outcome, State
@@ -15,12 +16,13 @@ LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
 REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
-AGAIN = Wait(20.0, lane="transition.again:q20")
+AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
 
 def _finding(first: Entry) -> State:
     queue = QueueState(items=(first, AFTER))
-    return State().put(queue).put(TransitionState(stage="finding", qid="q20"))
+    return ON_AIR.put(queue).put(TransitionState(stage="finding", qid="q20"))
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:

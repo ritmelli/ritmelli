@@ -1,25 +1,28 @@
 from dataclasses import replace
 
-import pytest
-
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
+from ritmelli.features.transition.on_resolve_failed import resolve_failed
 from ritmelli.features.transition.on_resolve_failed_again_test import (
     AFTER,
-    AGAIN,
     CHOSEN,
     LOOKUP,
+    OFFLINE,
+    ON_AIR,
 )
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import TransitionState
-from ritmelli.kernel import Outcome, Result, State
-from ritmelli.ports.clock.effects import Waited
+from ritmelli.kernel import Outcome, Result
+from ritmelli.ports.clock.effects import Wait, Waited
 
+TWO = replace(ONE, ref="mock:two")
+QUEUED = ON_AIR.put(QueueState(items=(CHOSEN, AFTER)))
+FINDING = QUEUED.put(TransitionState(stage="finding", qid="q20"))
+FAILED = resolve_failed(FINDING, OFFLINE)
+PLAYING = FAILED.state
+AGAIN = next(each for each in FAILED.effects if isinstance(each, Wait))
 ENDED = Waited(AGAIN, "2026-01-01T00:00:20+00:00")
-QUEUE = QueueState(items=(CHOSEN, AFTER))
-DUE = State().put(TransitionState(stage="due"))
-PLAYING = DUE.put(PlaybackState(ONE, "playing")).put(QUEUE)
 
 
 def test_the_entry_that_failed_is_looked_up_again() -> None:
@@ -35,18 +38,16 @@ def test_a_paused_or_a_starved_deck_waits_again_and_asks_nothing() -> None:
         assert waited(held, ENDED) == Outcome(held, effects=(AGAIN,))
 
 
-@pytest.mark.parametrize(
-    "state",
-    [
-        PLAYING.put(QueueState(items=(AFTER, CHOSEN))),
+def test_another_song_on_air_or_first_entry_or_a_stopped_deck_asks_nothing() -> None:
+    for state in (
+        PLAYING.put(PlaybackState(TWO, "playing")),
+        PLAYING.put(QueueState(items=(replace(CHOSEN, qid=AFTER.qid),))),
+        PLAYING.put(QueueState(items=(replace(CHOSEN, ref=AFTER.ref),))),
         PLAYING.put(QueueState()),
         PLAYING.put(PlaybackState()),
-    ],
-)
-def test_another_first_entry_or_a_stopped_deck_asks_nothing(
-    state: State,
-) -> None:
-    assert waited(state, ENDED) == Outcome(state)
+        PLAYING.put(PlaybackState(ONE, "ended")),
+    ):
+        assert waited(state, ENDED) == Outcome(state)
 
 
 def test_a_wait_that_ends_in_another_stage_asks_nothing() -> None:
