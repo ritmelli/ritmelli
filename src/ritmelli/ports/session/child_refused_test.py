@@ -8,7 +8,6 @@ from aiohttp.test_utils import RawTestServer
 
 from ritmelli.ports.session.child_test import STOP, Bench, between, until
 from ritmelli.ports.session.link import Link
-from ritmelli.ports.session.link_refused_test import framed
 from ritmelli.ports.session.local_app import NotRemote
 from ritmelli.ports.session.local_app_test import TOKEN
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED, Relay
@@ -20,15 +19,17 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Where the relay lets go, the snapshot fails before the child reads a thing. If
-    not, it fails once the link is over, as a long one does while aiohttp packs it."""
+    not, it fails with a reply, or once the link is over, as one aiohttp still packs."""
     says, reads, broken = Link.say, Link.messages, SHARED["refused_from_server"]
-    ends = FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
-    stop, idle, over = (framed(json.dumps(each)) for each in (STOP, *ends))
-    ways = [(False, framed(each["text"]), False, "refused") for each in broken]
+    good = STOP, FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
+    texts = map(str.encode, [*map(json.dumps, good), *(e["text"] for e in broken)])
+    stop, idle, over, *bad = (b"\x81\x7e" + len(t).to_bytes(2) + t for t in texts)
+    ways = [(False, each, False, "refused") for each in bad]
     ways += [
         (False, b"", True, None),
         (True, stop * 102, False, None),
         (True, stop * 102 + idle, False, "idle"),
+        (True, stop * 102 + bad[0], False, "refused"),
         (False, stop, False, None),
         (False, stop + over, False, "call_ended"),
         (False, stop + over, True, "call_ended"),
