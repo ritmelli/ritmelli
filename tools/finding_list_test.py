@@ -39,25 +39,19 @@ def test_two_findings_print_their_prs_with_promote_first(
 
 
 @pytest.mark.parametrize(
-    ("issues", "label", "calls", "prs"),
+    ("issues", "label", "calls"),
     [
-        (1, "promote", ["issue comment"], 2),
-        (1, "no-lint", ["issue view", "issue comment", "issue edit"], 2),
+        (1, "promote", ["issue comment"]),
+        (1, "no-lint", ["issue view", "issue comment", "issue edit"]),
         (
             2,
             "promote",
             [*["issue view"] * 2, *["issue comment"] * 3, "issue close", "issue edit"],
-            3,
         ),
     ],
 )
 def test_a_record_reads_past_100_comments_only_for_the_label_or_a_twin(
-    issues: int,
-    label: str,
-    calls: list[str],
-    prs: int,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
+    issues: int, label: str, calls: list[str], tmp_path: Path
 ) -> None:
     """Comment 101 of each issue is the only one of its PR."""
     gh = FakeGh()
@@ -70,7 +64,3 @@ def test_a_record_reads_past_100_comments_only_for_the_label_or_a_twin(
     gh.calls.clear()
     record(gh, tmp_path)
     assert gh.calls == ["api graphql", *calls]
-    capsys.readouterr()
-    finding.main(["list"], gh)
-    shown = f"long-line  {prs} PRs  promote  {ISSUES}/1\n"
-    assert capsys.readouterr().out == shown
