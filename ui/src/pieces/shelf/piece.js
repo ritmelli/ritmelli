@@ -170,7 +170,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   /**
    * The menu of a record: its cover, its title and its artist on top, then what it can do. Rename also gives a quick
    * sound its short title for the phone, which an empty field clears, and its icon. An open menu takes its record again
-   * when it changes, with the same items, as one that came or went would move the others under the pointer.
+   * when the cards are drawn again, with the same items, as one that came or went would move the others under the
+   * pointer.
    * @param {LibraryRecord} each
    * @param {HTMLButtonElement} from
    */
@@ -447,7 +448,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * its More button, or a control of another piece, such as the ⋯ of a quick sound, that sends ritmelli:record-menu
    * with the id of the record and keeps its click from toggling the menu. The control then targets the menu, so a press
    * on it leaves the menu open, and its next click closes it. The control takes the focus first, for the browser to give
-   * it back as the menu closes. The menu stays open, at its place, until its record leaves the shelf.
+   * it back as the menu closes.
    * @param {string} id
    * @param {{x: number, y: number}} [point]
    * @param {EventTarget | null} [more]
