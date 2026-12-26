@@ -75,13 +75,15 @@ def test_a_download_updates_a_chosen_seed_or_starts_an_unresolved_live_radio() -
     seed = AutoplayState(found_of=vid, seed_title="Old")
     other = AutoplayState(found_of="youtube:other000001", seed_title="Old")
     tail = QueueState(items=(Entry("q1", "youtube:similar0001", "S", similar=True),))
+    at = Anchor(0, 0.0)
+    loading = PlaybackState(Track(live, "L"), "loading", anchor=at, starting=True)
     cases = (
         (ev, seed, PlaybackState(Track(vid, "u"), "playing")),
         (ev, seed, PlaybackState(Track(vid, "u", similar=True), "playing")),
         (ev, other, PlaybackState(Track(vid, "u"), "playing")),
         (ev, seed, PlaybackState(Track("mock:one", "One"), "playing")),
         (ev, seed, PlaybackState()),
-        (lv, other, PlaybackState(Track(live, "L"), "loading", anchor=Anchor(0, 0.0))),
+        (lv, other, loading),
         (lv, other, PlaybackState(Track(live, "L"), "playing")),
         (lv, other, PlaybackState(Track(live, "L"), "ended")),
         (lv, other, PlaybackState(Track(live, "L", video="bbbbbbbbbbb"), "playing")),
