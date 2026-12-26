@@ -1,5 +1,5 @@
 """The raw voice, as the messages of the audio link of a session. The raw microphone
-says what may leave. A PART ends each generation, and nothing of it leaves after."""
+says what may leave."""
 
 from collections.abc import Callable
 from typing import Protocol
@@ -42,8 +42,8 @@ class Microphone:
         self._now = now
         self._began: float | None = None
         self._turn: float | None = None
-        self._generation: int | None = None
-        self._over = self._spoke = False
+        self._generation = self._ended = None
+        self._spoke = False
         self._index = 0
         self._owed = 0
         self._to24k = To24k()
@@ -56,8 +56,7 @@ class Microphone:
 
     def part(self) -> bytes:
         """Ends the generation: nothing of it leaves after this."""
-        self._over = True
-        self._spoke = False
+        self._ended, self._spoke = self._generation, False
         return PART
 
     def due(self) -> bytes:
@@ -73,10 +72,9 @@ class Microphone:
         if shut or self._owed or newest != self._generation:
             parts = max(self._owed, self._spoke)
             message = self.part() * parts
-            self._over = newest == self._generation
             self._generation, self._owed = newest, 0
         for block in blocks:
-            if block.generation == newest and not self._over:
+            if block.generation == newest != self._ended:
                 message += self._said(block, clock)
         if not self._spoke:
             self._index = max(self._index, clock)
