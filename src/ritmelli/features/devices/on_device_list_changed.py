@@ -2,7 +2,7 @@ from dataclasses import asdict, replace
 
 from ritmelli.features.devices.ops.default_mic import default_mic
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
-from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
+from ritmelli.features.devices.ops.wanted import DEFAULT, is_one_of, wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.sound_device.effects import DeviceListChanged
@@ -17,7 +17,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         return Outcome(state.put(replace(listed, list_reopens=0)))
     asked = wanted(after)
     if before.list_read:
-        chosen_mic_came = asked.mic not in (DEFAULT, *before.inputs)
+        chosen_mic_came = not is_one_of(asked.mic, DEFAULT, *before.inputs)
         mic_moved = default_mic(listed) not in (None, default_mic(before))
         moved = (
             chosen_mic_came

@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/features/devices/on_devices_opened_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:00:44+00:00", "tool": "python tools/lint/run.py"},
     {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:30+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "3917daf74b046725df1f3643dd8e4abae75b4b32a18570a579121e1dc69f3ef1"
+  "fingerprint": "96b5eb2d6e33cccd54282485fbe09187bd47998320bbece71580636d424fee8b"
 }
