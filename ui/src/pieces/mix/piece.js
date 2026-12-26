@@ -5,7 +5,7 @@ import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
-/** @typedef {{level: number, at: number, known: number[]}} Edit */
+/** @typedef {{level: number, at: number, known: number[], gone: boolean}} Edit */
 /** @typedef {Edit & {sent: number}} Kept */
 
 const HOLD_MS = 900;
@@ -150,10 +150,13 @@ export function mount(root, { send, mirror, t }) {
       paint(gain);
     };
     /** @param {Edit} change */
-    const stay = ({ level, at, known }) => {
-      const mine = { level, at, known, rev: Infinity, unanswered: true };
+    const stay = ({ level, at, known, gone }) => {
+      const mine = { level, at, known, gone, rev: Infinity, unanswered: true };
       edit = mine;
-      moved(level, () => known.push(level), (reply) => {
+      moved(level, () => {
+        mine.gone = true;
+        known.push(level);
+      }, (reply) => {
         mine.rev = reply.ok ? reply.rev : -1;
         mine.unanswered = !reply.ok && reply.error.key === NO_REPLY;
         draw();
@@ -163,7 +166,7 @@ export function mount(root, { send, mirror, t }) {
       if (!kept || mirror.rev < 0) return;
       const last = kept;
       kept = edit = null;
-      if (fresh(last) && read() !== last.level && last.known.includes(read())) stay(last);
+      if (fresh(last) && (read() === last.level ? !last.gone : last.known.includes(read()))) stay(last);
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
@@ -187,7 +190,7 @@ export function mount(root, { send, mirror, t }) {
       if (alone()) {
         kept = null;
         const seen = mirror.rev < 0 ? [] : [read()];
-        stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])] });
+        stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])], gone: false });
         return;
       }
       held = true;
@@ -208,7 +211,7 @@ export function mount(root, { send, mirror, t }) {
       if (!alone()) return;
       clearTimeout(later[command]);
       const waiting = edit?.unanswered ? edit : null;
-      keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
+      keep(command, waiting && { ...waiting, sent: sentAt[command] });
     });
     addEventListener("pageshow", ({ persisted }) => {
       if (!persisted || !edit?.unanswered || mirror.rev >= edit.rev) return;
