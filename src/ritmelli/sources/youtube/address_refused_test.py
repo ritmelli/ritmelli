@@ -38,7 +38,7 @@ def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 def youtube(
     monkeypatch: pytest.MonkeyPatch,
-    trusted: str | None = None,
+    *trusted: str,
     usual: Iterator[object] = ANSWERS,
 ) -> list[str]:
     asked: list[str] = []
@@ -49,7 +49,7 @@ def youtube(
             return next(usual)
         [visitor] = fast["youtube"]["visitor_data"]
         asked.append(visitor)
-        return FAST if visitor == trusted else NOT_A_BOT
+        return FAST if visitor in trusted else NOT_A_BOT
 
     plant_youtube_dl(monkeypatch, {WATCH: by_visitor})
     return asked
@@ -64,7 +64,7 @@ def test_a_refusal_holds_in_every_child_until_edge_attests_a_new_visitor(
     now: list[float],
     attested_apart: list[Callable[[], None]],
 ) -> None:
-    asked = youtube(monkeypatch, trusted="attested-1")
+    asked = youtube(monkeypatch, "attested-1")
     assert streams(2) == {USUAL["url"]}
     assert kept()["running"]
     children = [address.breaker, 0]
@@ -125,11 +125,11 @@ def test_where_each_visitor_is_refused_edge_and_the_fast_stream_wait_between_two
 
 
 def test_a_song_refused_on_the_usual_stream_too_asks_the_fast_one_once(
-    monkeypatch: pytest.MonkeyPatch, slept: list[float]
+    monkeypatch: pytest.MonkeyPatch, slept: list[float], now: list[float]
 ) -> None:
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in range(1, 4)))
-    usual = iter([*[NOT_A_BOT] * 3, FORBIDDEN, *[NOT_A_BOT] * 3, USUAL])
-    asked = youtube(monkeypatch, "visitor-2", usual)
+    usual = iter([*[NOT_A_BOT] * 3, FORBIDDEN, *[NOT_A_BOT] * 4, USUAL])
+    asked = youtube(monkeypatch, "visitor-2", "attested-1", usual=usual)
     with pytest.raises(RuntimeError, match="not a bot"):
         streams(1)
     assert (asked, len(slept)) == (["visitor-1"], 2)
@@ -137,7 +137,15 @@ def test_a_song_refused_on_the_usual_stream_too_asks_the_fast_one_once(
     assert len(slept) == 4
     assert streams(1) == {FAST["url"]}
     assert asked == ["visitor-1", "visitor-2", "visitor-2"]
-    asked = youtube(monkeypatch, "visitor-3", chain(usual, repeat(NOT_A_BOT)))
+    plant("attested-1", now[0])
+    assert streams(1) == {FAST["url"]}
+    now[0] += attested.TRUST
+    assert streams(1) == {FAST["url"]}
+    plant("attested-2", now[0])
+    assert streams(1) == {USUAL["url"]}
+    assert asked[3:] == ["attested-1", "visitor-2", "attested-2"]
+    usual = chain([NOT_A_BOT, USUAL], repeat(NOT_A_BOT))
+    asked = youtube(monkeypatch, "visitor-3", usual=usual)
     assert streams(1) == {USUAL["url"]}
     assert streams(1) == {FAST["url"]}
     monkeypatch.setattr(address, "breaker", int(address.TRIP))
