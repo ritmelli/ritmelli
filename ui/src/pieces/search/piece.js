@@ -4,7 +4,6 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
-import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -32,6 +31,8 @@ const FEWEST = 3;
 const PAGE = 20;
 const LAST = 200;
 const DRY = 2;
+/** The next page is asked for this far before the end of the list shows, in the window and in the box that scrolls. */
+const AHEAD = "0px 0px 600px 0px";
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const LINK =
   /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
@@ -123,7 +124,7 @@ export function mount(root, { send, mirror, t }) {
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
     },
-    { rootMargin: "0px 0px 600px 0px" },
+    { rootMargin: AHEAD, scrollMargin: AHEAD },
   );
   /** @type {Looked | null} */
   let looked = null;
@@ -195,10 +196,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (holdsEntry()) {
-      scrollTo({ top: 0, behavior: scrollBehavior() });
-      pushBack("search", close);
-    }
+    if (holdsEntry()) pushBack("search", close);
     if (link) return;
     const first = await ask(text, 0);
     if (looked !== now) return;
