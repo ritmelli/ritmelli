@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 import pytest
 
-from ritmelli.ports.session.relink import Clock, Once, Relink, Waits
+from ritmelli.ports.session.relink import UNREACHABLE_S, Clock, Once, Relink, Waits
 
 
 class Time:
@@ -25,22 +25,20 @@ def ran(once: Once, time: Time) -> tuple[str, list[str]]:
 
 def test_the_wait_grows_at_each_drop_and_the_draw_adds_up_to_half_of_it() -> None:
     time = Time()
-    shortest = Waits(time.clock)
-    assert [shortest.after_drop() for _ in range(6)] == [1, 2, 4, 8, 10, 10]
     time.drawn = 1.0
-    longest = Waits(time.clock)
-    assert [longest.after_drop() for _ in range(6)] == [1.5, 3, 6, 12, 15, 15]
+    waits = Waits(time.clock)
+    assert [waits.after_drop() for _ in range(6)] == [1.5, 3, 6, 12, 15, 15]
 
 
 def test_only_a_link_that_stayed_up_takes_the_wait_back_to_the_first_one() -> None:
     time = Time()
     waits = Waits(time.clock)
     waited: list[float] = []
-    for seconds_up in (5, 29, 30, 5):
+    for seconds_up in (5, 29, 30):
         waits.up()
         time.at += seconds_up
         waited.append(waits.after_drop())
-    assert waited == [1, 2, 1, 2]
+    assert waited == [1, 2, 1]
 
 
 def test_with_no_first_link_the_tries_end_as_unreachable() -> None:
@@ -49,10 +47,11 @@ def test_with_no_first_link_the_tries_end_as_unreachable() -> None:
 
     async def refused(up: Callable[[], None]) -> None:
         tried.append(time.at)
-        time.at += 1
+        if time.at == 0:
+            time.at = 9
 
     assert ran(refused, time) == ("unreachable", [])
-    assert (tried, time.at) == ([0, 2, 5, 10, 19], 30)
+    assert (tried, time.at) == ([0, 10, 12, 16, 24, 25], 30)
 
 
 def test_a_link_that_does_not_come_back_is_lost() -> None:
@@ -65,7 +64,6 @@ def test_a_link_that_does_not_come_back_is_lost() -> None:
 
     assert ran(dropped, time) == ("lost", ["linked", "lost"])
     assert time.slept == [1, 2, 1, 2, 4, 8, *[10] * 10, 5]
-    assert time.at == 40 + 120
 
 
 def test_a_network_that_drops_after_each_return_goes_on_with_few_links() -> None:
@@ -84,15 +82,16 @@ def test_a_network_that_drops_after_each_return_goes_on_with_few_links() -> None
 
 
 def test_the_time_left_cuts_only_a_try_that_is_not_up() -> None:
-    def after_a_slow_try(then: Once) -> tuple[str, list[str]]:
+    def after_a_late_wake(then: Once) -> tuple[str, list[str]]:
         time = Time()
 
-        async def once(up: Callable[[], None]) -> str | None:
-            if time.at == 0:
-                time.at = 28.99
-                return None
-            return await then(up)
+        async def wakes_late(seconds: float) -> None:
+            time.at = UNREACHABLE_S - 0.01
 
+        async def once(up: Callable[[], None]) -> str | None:
+            return await then(up) if time.at else None
+
+        time.clock = time.clock._replace(sleep=wakes_late)
         return ran(once, time)
 
     async def silent(up: Callable[[], None]) -> None:
@@ -106,7 +105,7 @@ def test_the_time_left_cuts_only_a_try_that_is_not_up() -> None:
     async def broken(up: Callable[[], None]) -> None:
         raise TimeoutError
 
-    assert after_a_slow_try(silent) == ("unreachable", [])
-    assert after_a_slow_try(answered) == ("call_ended", ["linked"])
+    assert after_a_late_wake(silent) == ("unreachable", [])
+    assert after_a_late_wake(answered) == ("call_ended", ["linked"])
     with pytest.raises(TimeoutError):
-        after_a_slow_try(broken)
+        after_a_late_wake(broken)

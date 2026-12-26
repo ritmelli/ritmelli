@@ -35,6 +35,12 @@ UNREACHABLE_S = Constant(
 LOST_S = Constant(
     120.0, "s", why="The server keeps the session of a PC that dropped for this long."
 )
+LAST_TRY_S = Constant(
+    5.0,
+    "s",
+    why="The last wait is cut so that a try starts this long before the time is over. A"
+    " network that is back by then counts, and the link has time to come up.",
+)
 
 Once = Callable[[Callable[[], None]], Awaitable[str | None]]
 
@@ -106,9 +112,9 @@ class Relink:
                 linked = False
                 self._say("lost")
                 until, reason = self._clock.now() + LOST_S, "lost"
-            wait = self._waits.after_drop()
             left = until - self._clock.now()
-            if wait >= left:
+            wait = min(self._waits.after_drop(), left - LAST_TRY_S)
+            if wait < FIRST_WAIT_S:
                 await self._clock.sleep(left)
                 return reason
             await self._clock.sleep(wait)
