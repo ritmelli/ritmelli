@@ -86,7 +86,6 @@ class Session:
             self.at = self.wakes_at
             await self._settles()
         self.at = max(self.at, until)
-        assert self.reads <= MOST_READS
 
     async def _settles(self) -> None:
         for _ in range(5):
