@@ -1,6 +1,7 @@
 import json
 import threading
 
+from ritmelli import diagnostics
 from ritmelli.kernel import Emit, runs
 from ritmelli.machine.installed import MIC_MODE, MIC_TASK
 from ritmelli.machine.mic_check import CHECK_MAX_S, recorded
@@ -29,6 +30,7 @@ def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
     try:
         opened, target = reopen(effect.mic, effect.headphones)
     except Exception as error:
+        diagnostics.fault(error, "open_devices")
         emit(DevicesFailed(effect, str(error)))
     else:
         emit(DevicesOpened(effect, opened.mic, opened.headphones))
@@ -54,6 +56,7 @@ def _check_apart(effect: CheckDevices, names: list[str], emit: Emit) -> None:
         found = json.loads(out.splitlines()[-1])["silent"]
         silent = tuple(devices_of(found))
     except Exception as error:
+        diagnostics.fault(error, "check_devices")
         print(f"devices: not checked ({error!a})")
     else:
         if silent:

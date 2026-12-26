@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 import threading
 from collections.abc import Mapping
@@ -18,12 +19,17 @@ from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.setup_choice import Refusal
 from ritmelli.ports.window import run as window
+from ritmelli.reports import consent
+from ritmelli.reports.installation import Installation
 from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import asked, cold, heard, quiet
+from ritmelli.transports.run_test import first as first
 
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
@@ -60,20 +66,34 @@ def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to
     )
 
 
-def test_a_person_who_refused_in_the_setup_opens_with_the_usage_data_already_off(
+def test_a_yes_opens_as_a_question_with_no_code_and_as_a_no_once_the_setup_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(setup_choice, "refusal", lambda: "2")
+    texts, library = tmp_path / consent.TEXTS, tmp_path / "Ritmelli" / "library"
+    texts.parent.mkdir(parents=True)
+    texts.write_text('["usage.version"]\nen = "3"\npt = "3"\n', encoding="utf-8")
+    library.mkdir(parents=True)
+    values = {"telemetry.choice": "on", "telemetry.text_version": "3"}
+    settings = json.dumps({"version": 1, "values": values})
+    (library / "settings.json").write_text(settings, "utf-8")
+    monkeypatch.setattr(run, "ui_folder", lambda: tmp_path)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
-    running = run.served(0)
-    try:
-        events = asked(f"127.0.0.1:{running.port}", "GET", "/api/events")
-        telemetry = (heard(events), heard(events))[1]["state"]["telemetry"]
-    finally:
-        running.close()
-    assert telemetry == {"choice": "off", "text_version": "2"}
+
+    def opened(refused: Refusal | None) -> object:
+        monkeypatch.setattr(setup_choice, "refusal", lambda: refused)
+        running = run.served(0)
+        try:
+            events = asked(f"127.0.0.1:{running.port}", "GET", "/api/events")
+            return (heard(events), heard(events))[1]["state"]["telemetry"]["choice"]
+        finally:
+            running.close()
+
+    assert opened(None) is None
+    assert opened(Refusal("3", None)) == "off"
+    Installation(tmp_path / "Ritmelli" / "reports").draw()
+    assert opened(None) == "on"
 
 
 @pytest.mark.parametrize("shut_down", [False, True])
@@ -178,3 +198,14 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "sound stopped",
         "closed",
     ]
+
+
+def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
+    first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def show(*_: object) -> None:
+        logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
+
+    monkeypatch.setattr(window, "show", show)
+    assert run.main([]) == 0
+    assert [each["where"] for each in told(tmp_path)[1:-1]] == ["aiohttp.server"]

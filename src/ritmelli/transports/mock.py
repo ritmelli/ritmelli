@@ -17,6 +17,7 @@ import ritmelli.features
 from ritmelli.audio import mock as audio_mock
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.voice_changer.latency import latency_ms
+from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.diagnostics.journal import journal
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.voice.ops.options import options
@@ -143,7 +144,9 @@ def main(args: Sequence[str]) -> int:
     begun = State({**state.slices, **seeded.slices})
     voice = begun[VoiceState]
     listed = options() if voice.pedal is None else with_pedal(latency_ms)
-    keeper = Keeper(registry, run, begun.put(replace(voice, effects=listed)))
+    keeper = Keeper(
+        boxed(registry), railed(run), begun.put(replace(voice, effects=listed))
+    )
     logs = None if base is None else folder.found(Path(base)) / "logs"
     with nullcontext() if logs is None else journal(logs, {}):
         keeper.start()

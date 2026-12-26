@@ -11,6 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from ritmelli import diagnostics
 from ritmelli.diagnostics import journal
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.journal_test import lines, sized
@@ -140,3 +141,19 @@ def test_a_disk_that_refuses_is_told_once_and_gets_another_try_later(
         "the journal leaves lines out: no room for a whole line",
         "the journal leaves lines out: No space left on device",
     ]
+
+
+def test_an_error_that_ends_the_app_is_told_before_the_end_and_goes_on(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(KeyError), journal.journal(tmp_path, {}):
+        raise KeyError
+    [_, fault, end] = lines(tmp_path / journal.FILE)
+    assert (fault["where"], fault["fault"]["type"]) == ("main", "KeyError")
+    assert (end["cause"], end["lost"]) == ("fault", 0)
+    with pytest.raises(KeyboardInterrupt), journal.journal(tmp_path, {}):
+        raise KeyboardInterrupt
+    again = diagnostics.described(KeyError(), "main")
+    assert [diagnostics.kept(again), diagnostics.kept(again)] == [True, True]
+    [_, end] = lines(tmp_path / journal.FILE)[3:]
+    assert (end["kind"], end["cause"]) == ("end", "closed")
