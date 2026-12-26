@@ -23,6 +23,7 @@ from ritmelli.ports.reports.effects import (
             "send_report",
             get_args(RefusedReason),
         ),
+        (KeepReport("a1b2", ""), "send_report", get_args(RefusedReason)),
     ],
 )
 def test_each_reason_is_a_refusal_of_its_command_with_a_text_and_nothing_written(

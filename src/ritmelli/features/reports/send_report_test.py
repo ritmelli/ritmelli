@@ -27,6 +27,12 @@ def test_a_text_kept_refused_or_left_empty_changes_nothing_of_the_app() -> None:
     assert run(QUIET, SendReport("C3d4", said)) == Outcome(
         QUIET, reply_on=KeepReport("C3d4", said)
     )
+    assert run(QUIET, SendReport("C3d4", "It\tstopped")) == Outcome(
+        QUIET, reply_on=KeepReport("C3d4", "It\tstopped")
+    )
+    assert run(QUIET, SendReport("C3d4", "   ")) == Outcome(
+        QUIET, reply_on=KeepReport("C3d4", "   ")
+    )
     assert run(QUIET, SendReport("C3d4")) == Outcome(
         QUIET, reply_on=KeepReport("C3d4", "")
     )
