@@ -46,11 +46,11 @@ class NotRequested(SourceFailed): ...
 class SourceQuit(ChildProcessError): ...
 
 
-def how(error: SourceFailed) -> LiteralString:
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
     match error:
         case SourceLate():
             return "late"
-        case SourceGone():
+        case SourceGone() | SourceQuit():
             return "quit"
         case _:
             return "offline" if offline(str(error)) else "refused"
