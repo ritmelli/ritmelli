@@ -450,6 +450,7 @@ def test_an_invite_shows_its_place_until_used_and_a_test_can_pick_an_answer() ->
         ):
             assert await shown(asked) == (404, {})
         mine = f"Bearer {relay.resume}"
+        assert (await pc.get(AUDIO)).status == 401
         audio = await listening(pc, mine)
         for relay.audio_answer in (401, 429):
             await barred(pc, relay.audio_answer, mine, mine)
@@ -496,17 +497,16 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         await barred(pc, 401, "Bearer ")
         await linked(relay, pc)
         assert [each.path for each in relay.requests] == [AUDIO, LINK]
-        mine = f"Bearer {relay.resume}"
-        waits = await welcomed(relay, pc)
-        given = [*relay.live][-1][1]
+        mine, waits = f"Bearer {relay.resume}", await welcomed(relay, pc)
         await barred(
             pc,
             401,
-            *(f"Bearer {each}" for each in (given, AGAIN["resume"], "")),
-            *("", mine[:-1], f"{mine}x", mine.lower()),
+            *(f"Bearer {each}" for each in ([*relay.live][-1][1], AGAIN["resume"], "")),
+            *("", mine[:-1], f"{mine}x", mine.lower(), "Bearer" + mine[6:].swapcase()),
             *(each + relay.resume for each in ("", "bearer ", "Basic ", "Bearer  ")),
         )
         old, audio = [await listening(pc, mine, stamp(at)) for at in (240, 0)]
+        assert all(e.headers.get("Authorization") == mine for e in relay.requests[-2:])
         assert (await old.receive()).data == 1001
         await waits.close()
         assert relay.audio
@@ -548,6 +548,7 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         await link.send_json(CAPS | {"role": "pc"})
         assert (await link.receive_json(), await closed(link)) == (REFUSED, 1000)
         assert relay.audio and not relay.audio[0].closed and len(relay.open) == left + 1
+        await barred(pc, 401, f"Bearer {relay.resume}")
 
     talk(said)
 
