@@ -156,26 +156,30 @@ def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_noth
     assert recorded == []
 
 
-def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
+def test_a_track_cut_in_the_middle_does_not_say_that_the_next_was_not_ready(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
     told, broken = Told(), Growing("broken.webm")
-    a = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
-    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 101)
-    tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
+    cut = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
+    polls, whole = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 101)
+    slow, tapes = Gate(music(*[0.25] * 100), 50), {"a.webm": Tape(music(0.25), None)}
+    tapes |= {"b.webm": Tape(music(0.25), None), LINK: slow, broken: cut, TITLE: whole}
+    turns = (("b.webm", LINK, slow, 50), (broken, TITLE, whole, 101))
     with rigged(text, told, named(tapes)) as (sound, _):
-        sound.feed(0, Feed(3, broken, 60.0, False, False))
-        sound.send(messages.Load(3, 0, 3, 60.0))
-        assert told.wait(messages.Ended) and a.closed.wait(1)
-        sound.prepare(next_track(4, TITLE), (None, None), told)
-        assert b.allow(101) and polls.quiet()
-        sound.send(messages.Load(5, 0, 5, 0.0))
-        sound.send(messages.Hold(6, 0))
-        assert told.wait(messages.Held, 2)[1:]
-        sound.drop()
-        assert polls.rested(2)
-    whole = [("transition.next_not_ready", {"ready_whole": True})]
-    assert reasons(recorded, "feeder.read") == whole
+        for turn, (stream, coming, tape, blocks) in enumerate(turns, 1):
+            on_air = 10 * turn
+            sound.feed(0, Feed(on_air, stream, 60.0, False, False))
+            sound.send(messages.Load(on_air, 0, on_air, 60.0))
+            assert told.wait(messages.Ended, turn)[turn - 1 :]
+            sound.prepare(next_track(on_air + 1, coming), (None, None), told)
+            assert tape.allow(blocks) and polls.quiet()
+            sound.send(messages.Load(on_air + 2, 0, on_air + 2, 0.0))
+            sound.send(messages.Hold(on_air + 3, 0))
+            assert told.wait(messages.Held, turn + 1)[turn:]
+            sound.drop()
+            assert polls.rested(turn + 1)
+    part = {"ready_whole": False, "ready_seconds": 0.5}
+    assert reasons(recorded, "feeder.read") == [("transition.next_not_ready", part)]
 
 
 def raising(error: Exception) -> Callable[..., Planned | Plan]:
