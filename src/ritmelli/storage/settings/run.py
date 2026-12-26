@@ -28,7 +28,7 @@ class Opened(NamedTuple):
     values: dict[str, Json]
     unknown: dict[str, Json]
     known: disk.Held
-    tries: float
+    refused: bool
 
 
 memory: list[Opened] = []
@@ -85,8 +85,8 @@ def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
     if not isinstance(settings, disk.Unreadable):
         values, unknown = {**settings[0], **values}, {**settings[1], **unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    written = now._replace(values=values, unknown=unknown, known=data)
-    return data, written._replace(tries=disk.TRIES)
+    written = now._replace(values=values, unknown=unknown, known=data, refused=False)
+    return data, written
 
 
 def _keep_beside(now: Opened, held: disk.Held, /) -> None:
@@ -155,8 +155,8 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    tries = 1 if isinstance(held, disk.Unreadable) else disk.TRIES
-    memory[:] = [Opened(path, fields, values, unknown, known, tries)]
+    refused = isinstance(held, disk.Unreadable)
+    memory[:] = [Opened(path, fields, values, unknown, known, refused)]
     return state, tuple(notes)
 
 
@@ -174,5 +174,8 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
         )
     _set(State(), now.fields, effect.name, effect.value)
     now.values[effect.name] = effect.value
+    still = disk.contents(now.path)
+    if now.refused and isinstance(still, disk.Unreadable):
+        raise PermissionError(still.reason)
     joined, kept = partial(_joined, now), partial(_keep_beside, now)
-    memory[0] = disk.rewrite(now.path, joined, kept, tries=now.tries)
+    memory[0] = disk.rewrite(now.path, joined, kept)

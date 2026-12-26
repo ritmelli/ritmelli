@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
-from functools import cache, partial
+from functools import partial
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -129,37 +129,44 @@ def rewrite[T](
     made: Callable[[Held], tuple[bytes, T]],
     kept: Callable[[Held], None],
     /,
-    tries: float,
 ) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try reads path, has kept save what must not be lost, and swaps.
-    The last two come only right after a read that gives the same. A folder that takes
-    no new file fails with no wait."""
-    temporaries: list[Path] = []
+    came with them. Each try has kept save what path holds now, and swaps unless the
+    read before it or the one after gives something else: then the temporary file goes
+    before a new one is written. A file that is gone, as one that kept moved, has
+    nothing to lose. No try starts past the 1 s of TRIES and STEP, and the time of the
+    disk counts. A folder that takes no new file fails with no wait."""
+    message = f"{path.name} changed as it was saved"
 
-    @cache
-    def ready(held: Held) -> tuple[Path, T]:
-        data, result = made(held)
-        temporaries.append(_temporary(path, data))
-        return temporaries[-1], result
+    def changed(now: Held) -> bool:
+        return now != held and isinstance(now, bytes)
 
-    def unchanged(held: Held) -> None:
-        if contents(path) != held:
-            raise PermissionError(f"{path.name} changed as it was saved")
-
-    def swap() -> T:
-        held = contents(path)
-        temporary, result = ready(held)
-        unchanged(held)
-        kept(held)
-        unchanged(held)
-        os.replace(temporary, path)
-        return result
-
+    end = time.monotonic() + TRIES * STEP
+    held = contents(path)
+    data, result = made(held)
+    temporary = _temporary(path, data)
     try:
-        ready(contents(path))
-        return _patiently(swap, tries)
+        while True:
+            try:
+                if changed(now := contents(path)):
+                    raise PermissionError(message)
+                try:
+                    kept(now)
+                except FileNotFoundError as gone:
+                    raise PermissionError(message) from gone
+                if contents(path) not in (now, None):
+                    raise PermissionError(message)
+                os.replace(temporary, path)
+                return result
+            except PermissionError:
+                time.sleep(max(0.0, min(STEP, end - time.monotonic())))
+                if time.monotonic() >= end:
+                    raise
+            if changed(now := contents(path)):
+                with suppress(OSError):
+                    temporary.unlink()
+                held, (data, result) = now, made(now)
+                temporary = _temporary(path, data)
     finally:
-        for each in temporaries:
-            with suppress(OSError):
-                each.unlink()
+        with suppress(OSError):
+            temporary.unlink()

@@ -58,7 +58,7 @@ def test_a_save_that_fails_keeps_its_choice_and_the_file_put_there_next_too(
     outside.reads = True
     with pytest.raises(PermissionError):
         save("mix.volume", 0.3)
-    assert len(outside.waits) == WAITS
+    assert len(outside.waits) == int(disk.TRIES)
     outside.reads = False
     assert (path.read_bytes(), beside(path)) == (CUT, {})
     path.write_bytes(WHOLE)

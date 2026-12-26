@@ -1,4 +1,5 @@
 import json
+import tempfile
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -35,7 +36,7 @@ def save(name: str, value: float | bool | str, /) -> None:
 
 
 def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
     theirs: dict[str, Json] = {"mix.volume": 0.9, "autoplay.on": False}
@@ -47,6 +48,21 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
     assert kept.read_bytes() == whole(theirs, later=8, more=[1])
 
     values = {**CHOSEN, "autoplay.on": False, "devices.chosen_mic": "Lamp mic"}
+    assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": [1]}
+    mkstemp = tempfile.mkstemp
+
+    def only_one(prefix: str, suffix: str, dir: Path) -> tuple[int, str]:
+        if [*path.parent.glob("*.tmp")]:
+            raise OSError(28, "No space left on device")
+        return mkstemp(prefix=prefix, suffix=suffix, dir=dir)
+
+    def spaced(_: int) -> None:
+        path.write_bytes(whole(values, later=7, more=[1]))
+
+    Outside(path, monkeypatch).fsync.side_effect = spaced
+    monkeypatch.setattr(tempfile, "mkstemp", only_one)
+    save("mix.volume", 0.35)
+    values["mix.volume"] = 0.35
     assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": [1]}
 
 

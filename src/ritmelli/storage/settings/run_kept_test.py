@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -45,12 +46,23 @@ def test_a_file_no_one_can_read_is_kept_once_and_saved_over_with_no_wait(
     save("mix.volume", 0.3)
     path.write_bytes(b"cut again")
     save("mix.volume", 0.4)
+    path.write_bytes(b"no link")
+    monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
+    clock = outside[-1]
+
+    def slow(_: int) -> None:
+        clock.now += 1.2
+
+    clock.fsync.side_effect = slow
+    save("mix.volume", 0.5)
     for each in outside:
         each.reads = False
 
-    assert [each.waits for each in outside] == [[], []]
-    assert beside(path) == {FIRST: b"cut", "settings.unopened-2.json": b"cut again"}
-    values = {**CHOSEN, "mix.volume": 0.4}
+    assert clock.waits == []
+    names = [f"settings.unopened-{n}.json" for n in range(1, 4)]
+    kept = (b"cut", b"cut again", b"no link")
+    assert beside(path) == dict(zip(names, kept, strict=True))
+    values = {**CHOSEN, "mix.volume": 0.5}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
