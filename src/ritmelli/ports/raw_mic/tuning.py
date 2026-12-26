@@ -7,7 +7,7 @@ MUTE_HANG_S = Constant(
     1.0, "s", why="Far over a slow answer, and half of the 2 s a session has to end."
 )
 MUTE_POLL_S = Constant(
-    0.05, "s", why="Two reads fit in MUTE_FRESH_S, so one slow answer stops no voice."
+    0.05, "s", why="No voice stops while two answers fit in half of MUTE_FRESH_S."
 )
 RAW_LOOK_S = Constant(0.01, "s", why="The filter writes one block this often.")
 RAW_TRY_S = Constant(0.25, "s", why="No ring until a program uses the microphone.")
