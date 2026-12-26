@@ -32,6 +32,7 @@ class Record:
     played_at: str | None = None
     icon: str | None = None
     from_youtube: bool = False
+    source_title: str | None = None
 
 
 @dataclass(frozen=True)
