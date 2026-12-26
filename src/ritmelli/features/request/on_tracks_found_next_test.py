@@ -17,7 +17,9 @@ from ritmelli.features.request.on_tracks_found_test import (
     NEW_TRACK,
     ONE,
     Q1,
+    QUEUED,
     R1,
+    SIMILAR,
     ZERO,
     asked,
     found,
@@ -28,15 +30,12 @@ from ritmelli.sources.effects import FindAlbumTrack, Hit, Similar
 
 LINK = "youtube:https://www.youtube.com/live/abcdefghijk?si=deck"
 STREAMED = Hit("youtube:abcdefghijk", "Set", 200.0, None, None)
-SIMILAR = Entry("q2", "mock:two", "Two", similar=True)
-QUEUED = Entry(
-    "q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video
-)
+PLAYING = State().put(PlaybackState(ZERO, "playing"))
 
 
 def test_a_request_queued_before_the_similar_entries_is_the_new_first() -> None:
     queue = QueueState(items=(SIMILAR,), next_qid=5)
-    start = State().put(queue).put(PlaybackState(ZERO, "playing"))
+    start = PLAYING.put(queue)
     queued = QueueState(items=(QUEUED, SIMILAR), next_qid=6)
     assert found(start, (NEW,), "queue") == Outcome(
         start.put(queued),
@@ -60,8 +59,7 @@ def test_a_request_queued_before_the_similar_entries_orders_them_from_its_end() 
 
 def test_a_request_queued_brings_a_clip_of_the_list_and_asks_its_album_track() -> None:
     clip = Similar(Hit("youtube:clip0000001", "Clip", 200.0, None, None), "video")
-    playing = State().put(PlaybackState(ZERO, "playing"))
-    done = found(playing.put(AutoplayState(found=(clip,))), (NEW,), "queue")
+    done = found(PLAYING.put(AutoplayState(found=(clip,))), (NEW,), "queue")
     assert done.events[-1] == AlbumTracksAsked((FindAlbumTrack(clip.hit, "video"),))
 
 
@@ -92,15 +90,14 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     ahead = replace(drawn, items=(chosen, moved), built_order=("q3", "q2"))
     first = QueueState((replace(asked_for, pinned=True), Q1), next_qid=5)
     swapped, left = replace(first, items=(chosen, Q1)), replace(first, items=(Q1,))
-    playing = State().put(PlaybackState(ZERO, "playing"))
     for queue, after, handed_over, changed in (
         (second, ahead, drawn, NextChanged()),
         (first, swapped, left, NextChanged(swapped=True)),
     ):
-        done = found(playing.put(queue), (NEW,), "queue")
-        assert take(done.state, "q3") == (playing.put(handed_over), NEW_TRACK)
+        done = found(PLAYING.put(queue), (NEW,), "queue")
+        assert take(done.state, "q3") == (PLAYING.put(handed_over), NEW_TRACK)
         assert done == Outcome(
-            playing.put(after),
+            PLAYING.put(after),
             events=(changed, TempoAsked()),
             result=Requested("queued", "New", 1),
         )
@@ -108,7 +105,7 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
         Similar(Hit(f"mock:more{at}", "More", None, None, None), "song")
         for at in range(20)
     )
-    filling = playing.put(AutoplayState(found=more))
+    filling = PLAYING.put(AutoplayState(found=more))
     filled, fresh = (
         found(filling.put(queue), (NEW,), "queue")
         for queue in (first, replace(left, next_qid=4))
@@ -116,6 +113,6 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     assert filled.state[QueueState].items[2:] == fresh.state[QueueState].items[2:]
     plays_now = asked(State().put(alone), NEW_TRACK, "New")
     assert found(State().put(second), (NEW,), "queue") == plays_now
-    twice = playing.put(replace(first, items=(*first.items, replace(QUEUED, qid="q4"))))
+    twice = PLAYING.put(replace(first, items=(*first.items, replace(QUEUED, qid="q4"))))
     already = Requested("already_queued", "New", 3)
     assert found(twice, (NEW,), "queue") == Outcome(twice, result=already)
