@@ -21,6 +21,10 @@ const segmenter = "Segmenter" in Intl ? new Intl.Segmenter() : null;
 /** @type {Map<string, Picture | Set<HTMLImageElement>>} */
 const pictures = new Map();
 
+document.head.append(
+  Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("cover.css", import.meta.url).href }),
+);
+
 /** @param {string} text */
 function hashed(text) {
   let hash = 2166136261;
