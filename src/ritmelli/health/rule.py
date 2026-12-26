@@ -6,14 +6,18 @@ from pathlib import Path
 from typing import LiteralString, NamedTuple
 
 from ritmelli.audio.core.meters import Meter
+from ritmelli.health.ends import DeckEnd
 from ritmelli.kernel import State
 
 
 class Look(NamedTuple):
+    """`end` is a deck end that no look before had. Each look takes one at most."""
+
     at: float
     state: State
     meter: Meter
     data_folder: Path
+    end: DeckEnd | None
 
 
 class Wrong(NamedTuple):

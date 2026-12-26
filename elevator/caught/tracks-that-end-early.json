@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/run_data_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T10:41:12+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "85b6fa31273228461275c7275037257e6acff5e963a70c77b3c65f54c6616ac5"
+}
