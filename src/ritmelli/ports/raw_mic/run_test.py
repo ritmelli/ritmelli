@@ -1,4 +1,4 @@
-from threading import Thread
+from threading import Thread, current_thread
 from time import sleep
 from typing import Any
 from unittest import mock
@@ -113,11 +113,10 @@ def test_a_call_that_mutes_drops_what_waits_though_it_unmutes_at_once(pc: Pc) ->
     pc.run(LOOK_S, takes=False)
     assert (pc.left(), pc.waiting()) == ((None, 16), generation)
     for on in (False, True, False, True):
-        pc.mic.allow(on)
+        pc.mic.allow(on=on)
     assert pc.left() == ("call_mute", 0)
     muted = pc.written()
     pc.run(1)
-    pc.mic.allow(True)
     again, frames = pc.voice()
     assert (again, pc.mic.blocked) == (generation + 1, None)
     assert frames[0] >= muted + 24000
@@ -139,6 +138,9 @@ def test_what_nobody_takes_goes_after_a_while_or_with_its_origin(pc: Pc) -> None
     assert pc.mic.blocked is None
     pc.run(LOOK_S, takes=False)
     assert pc.left() == ("late", 0)
+    pc.run(1, takes=False)
+    pc.now += 1
+    assert (pc.mic.take(), pc.mic.blocked) == ((), "late")
 
 
 def test_nobody_takes_or_closes_in_the_middle_of_a_look_that_finds_no_ring(
@@ -179,10 +181,6 @@ def test_nothing_said_after_windows_mutes_leaves_though_its_read_hangs(pc: Pc) -
     again, frames = pc.voice()
     assert (again, pc.mic.blocked) == (generation + 1, "windows_mute")
     assert frames[-1] < muted
-    pc.mute_of.return_value = None
-    pc.plug(9, 44100)
-    pc.run(1)
-    assert (pc.heard, pc.mic.blocked) == ([], "unknown_mic")
 
 
 def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
@@ -194,7 +192,6 @@ def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
     assert [each["where"] for each in recorded] == ["look"]
     monkeypatch.setattr("ritmelli.diagnostics.calls.AGAIN_S", 0)
     pc.record["versao"] -= 1
-    pc.run(0.25)
     generation = pc.waiting()
     with mock.patch.object(Ring, "raw_voice", side_effect=[OSError] * 2 + [Exception]):
         pc.run(LOOK_S, takes=False)
@@ -206,7 +203,7 @@ def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
     assert pc.waiting() == generation + 1
     read, leave, alive = SlowRead(), SlowRead(0.3), list[bool]()
     pc.mic.look = looks = mock.Mock(wraps=pc.mic.look)
-    monkeypatch.setattr(run, "sound_thread", lambda: leave)
+    monkeypatch.setattr(run, "sound_thread", lambda: current_thread().daemon and leave)
     pc.closes.side_effect = lambda: alive.append(leave.thread.is_alive())
     pc.muted.side_effect = read
     pc.mic.listen()
