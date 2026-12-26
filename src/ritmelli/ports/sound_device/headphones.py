@@ -23,9 +23,12 @@ class Headphones:
     def _open(self) -> Event:
         self._stream.close()
         ended = Event()
-        stream = self._made(finished_callback=ended.set)
-        self._forget_queued()
-        self._stream.enter_context(stream)
+        with contextlib.ExitStack() as opening:
+            stream = self._made(finished_callback=ended.set)
+            opening.push(stream)
+            self._forget_queued()
+            stream.start()
+            self._stream = opening.pop_all()
         return ended
 
     def open_again(self, listed: tuple[str, ...]) -> None:
