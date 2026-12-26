@@ -51,7 +51,8 @@ for server in (PC, PHONE):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 url = "http://127.0.0.1:{}".format
 ports = {"pc": url(PC.server_port), "phone": url(PHONE.server_port), "remote": "t"}
-print(json.dumps({**ports, "hosted": ports["pc"]}), flush=True)
+more = {"public": ports["phone"], "hosted": ports["pc"]}
+print(json.dumps({**ports, **more}), flush=True)
 sys.stdin.read()
 """
 GENERIC = [
@@ -88,6 +89,12 @@ state = {"fake.sent" = [{name = "play"}]}
 reply = {ok = true}
 """
 HOSTED = """
+[[step]]
+role = "public"
+command = "pause"
+args = {}
+reply = {status = 403}
+
 [[step]]
 role = "remote"
 command = "pause"
@@ -155,7 +162,8 @@ def test_a_reply_a_state_or_a_role_that_breaks_a_check_fails_its_line_and_exits_
             f"FAIL broken.proof.toml step 2: {state}",
             "FAIL broken.proof.toml step 3: 'role'",
             "PASS hosted.proof.toml step 1",
-            "FAIL hosted.proof.toml step 2: 'hosted'",
+            "PASS hosted.proof.toml step 2",
+            "FAIL hosted.proof.toml step 3: 'hosted'",
         ]
     )
 
