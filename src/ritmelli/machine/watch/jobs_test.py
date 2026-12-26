@@ -93,7 +93,7 @@ def test_jobs_in_a_row_do_not_add_up_and_the_longest_wait_for_a_track_is_no_stal
         ("stall.devices", None, over(31)),
     ]
     assert told("devices", [("OpenDevices", 31), ("OpenDevices", 31)]) == first
-    assert told("devices", [("OpenDevices", 31), ("", 2), ("OpenDevices", 31)]) == first
+    assert told("devices", [("OpenDevices", 31), ("", 2), ("RunMicSetup", 31)]) == first
     assert told("devices", [("OpenDevices", 31), ("OpenDevices", 70)]) == [
         *first,
         ("stall.devices", "OpenDevices", {"seconds": 60}),
@@ -109,6 +109,8 @@ def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
         ("stall.sources", None, over(80)),
         ("stall.sources", None, over(125)),
     ]
+    every = told("general", *[[("StartVoiceChanger", 31)]] * 6)
+    assert [each[1] for each in every] == [*["StartVoiceChanger"] * 6, *[None] * 6]
 
 
 def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
