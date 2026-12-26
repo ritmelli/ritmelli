@@ -213,8 +213,8 @@ def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) ->
 
 @contextmanager
 def _recorded(where: LiteralString, /) -> Generator[None]:
-    """Wraps what .NET calls. An error that goes back to .NET reaches nothing that the
-    app hears, so it becomes a fault here."""
+    """An error in what it wraps becomes a fault. One that goes back to .NET reaches
+    nothing that the app hears."""
     try:
         yield
     except Exception as error:
@@ -263,8 +263,14 @@ def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
 
 
 def _follow(window: webview.Window, /) -> None:
+    """Called last, so its before_show runs once started is added and the title bar is
+    off. pywebview asks for the start before that, and nobody here heard one that failed
+    at once: asked again, WebView2 tries again. A start that goes on is not repeated."""
+
     def before_show() -> None:
         window.native.FormClosed += _closed
+        with _recorded("window.started"):
+            window.native.browser.webview.EnsureCoreWebView2Async(None)
 
     window.events.before_show += before_show
     window.events.shown += lambda: windows.append(window)
@@ -276,9 +282,8 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 
     The title bar comes off before the window shows. Once the WebView2 started, the
     drag region of the page turns on and post tells WindowShown. A WebView2 that
-    takes no drag region, too old or failed to start after the window was made, gets
-    the title bar back first. A control with no start event keeps the title bar and
-    tells nothing.
+    takes no drag region, too old or failed to start, gets the title bar back first.
+    A control with no start event keeps the title bar and tells nothing.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
