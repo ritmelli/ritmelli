@@ -22,6 +22,7 @@ from ritmelli.machine import windows_log
 from ritmelli.machine.aftermath.readers import Opening, lines, reads
 from ritmelli.machine.protected_folder import SYSTEM
 from ritmelli.machine.windows_log import Logged
+from ritmelli.ports.process.child import PROCESS_OF
 
 SOURCE = "Application Error"
 CRASHED = 1000
@@ -33,7 +34,7 @@ IN_THE_APP: dict[str, LiteralString] = {
     "ffmpeg.exe": "ffmpeg",
     "deno.exe": "deno",
 }
-CHILDREN: tuple[LiteralString, ...] = ("source", "analysis", "voice_changer")
+CHILDREN = tuple(PROCESS_OF.values())
 TICKS_IN_1_S = 10_000_000
 FROM_1601_TO_1970_S = 11_644_473_600
 SLACK_S = Constant(

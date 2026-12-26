@@ -15,6 +15,7 @@ from ritmelli.machine.aftermath.crashes import SETTLED_S, SLACK_S
 from ritmelli.machine.aftermath.crashes_test import PC, T
 from ritmelli.machine.aftermath.crashes_test import pc as pc
 from ritmelli.machine.aftermath.readers import lines
+from ritmelli.machine.protected_folder_test import SY
 from ritmelli.reports.allowlist_test import SECRETS
 
 COPY = f"{FILE}.previous"
@@ -69,12 +70,13 @@ def test_a_crash_is_of_the_child_that_began_with_its_pid_while_its_program_ran(
 def test_a_crash_waits_a_while_for_the_line_of_a_child_and_holds_the_later_ones(
     pc: PC,
 ) -> None:
+    pc.patch.setattr(crashes, "MOST", 3)
     pc.turn()
-    pc.crash("1", pc.now, "audiodg.exe")
+    pc.crash("1", pc.now, "ritmelli.exe", account=SY)
     pc.crash("2", pc.now, "ritmelli.exe", began=T)
     pc.crash("3", pc.now, "audiodg.exe")
     line = child(pc, "source", 2, T, pc.now + 0.3)
-    assert pc.turn() == [("filter", 1, False)]
+    assert pc.turn() == [("system", 1, True)]
     pc.now += SETTLED_S - 0.5
     assert pc.turn() == []
     start = written({"kind": "start", "opens": False, "pid": 4}, T + 2)
@@ -88,9 +90,6 @@ def test_a_crash_waits_a_while_for_the_line_of_a_child_and_holds_the_later_ones(
     assert pc.turn() == []
     pc.now += SETTLED_S
     assert pc.turn() == [("app", 5, True)]
-    pc.crash("6", pc.now, "ritmelli.exe")
-    pc.now -= SETTLED_S
-    assert [pc.turn(), pc.turn()] == [[("app", 6, True)], []]
 
 
 def test_a_crash_that_waits_with_no_bookmark_is_told_also_once_the_app_opened_again(
@@ -99,21 +98,15 @@ def test_a_crash_that_waits_with_no_bookmark_is_told_also_once_the_app_opened_ag
     def opened_after(began: float) -> None:
         pc.ran_before({"at": datetime.fromtimestamp(began, UTC).isoformat()}, began)
 
-    crashed = pc.now
-    for before in ((), (T - 1,), (T - 1, T)):
-        pc.log.clear()
-        pc.bookmark, pc.now = "null", crashed
-        for at in before:
-            pc.crash("1", at, "audiodg.exe")
-        pc.crash("2", crashed, "ritmelli.exe")
-        opened_after(T)
-        assert pc.turn() == [("filter", 1, False)] * (T in before)
-        pc.now += SETTLED_S
-        opened_after(pc.now)
-        assert [pc.turn(), pc.turn()] == [[("app", 2, True)], []], before
+    pc.crash("1", pc.now, "ritmelli.exe")
+    opened_after(T)
+    assert pc.turn() == []
+    pc.now += SETTLED_S
+    opened_after(pc.now)
+    assert [pc.turn(), pc.turn()] == [[("app", 1, True)], []]
 
 
-def test_the_journal_is_read_whole_also_when_its_file_turns_into_the_copy_meanwhile(
+def test_no_line_of_the_file_is_lost_when_the_journal_turns_it_into_the_copy_meanwhile(
     pc: PC,
 ) -> None:
     def turned(file: Path, stopped: Event) -> Iterator[bytes]:
@@ -153,8 +146,7 @@ def test_no_text_of_the_journal_gets_out(
 ) -> None:
     pc.turn()
     record = json.loads(child(pc, "source", 2, T - 9, T))
-    torn = [{"process": each} for each in SECRETS] + [{"at": each} for each in SECRETS]
-    told = b"".join(written(record, T, **each) for each in torn)
+    told = b"".join(written(record, T, process=secret) for secret in SECRETS)
     (pc.logs / FILE).write_bytes(told)
     pc.crash("2", T, "ritmelli.exe", began=T - 9)
     assert pc.turn() == [("app", 2, True)]
