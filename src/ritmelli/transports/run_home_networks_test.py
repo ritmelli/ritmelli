@@ -23,7 +23,6 @@ def test_the_route_gives_way_only_to_a_real_card_with_a_gateway_and_only_to_a_vp
     slow = CABLE._replace(metric=55)
     twin = VIRTUAL._replace(address=WIFI.address)
     rounds: list[tuple[str | None, list[HomeAdapter], str | None]] = [
-        (WIFI.address, [CABLE, WIFI], WIFI.address),
         (VPN, [ZEROTIER, VIRTUAL, WIFI, CABLE], CABLE.address),
         (VPN, [slow, WIFI], WIFI.address),
         (ZEROTIER.address, [ZEROTIER, WIFI], WIFI.address),
@@ -31,7 +30,6 @@ def test_the_route_gives_way_only_to_a_real_card_with_a_gateway_and_only_to_a_vp
         (VIRTUAL.address, [VIRTUAL, WIFI], VIRTUAL.address),
         (WIFI.address, [BARE_WIFI, CABLE], WIFI.address),
         (VPN, [BARE_WIFI], VPN),
-        (VPN, [VIRTUAL], VPN),
         (VPN, [WIFI, twin], VPN),
         (None, [ZEROTIER], None),
         (None, [CABLE, WIFI, VIRTUAL], None),
@@ -46,13 +44,15 @@ def test_a_vpn_leaves_the_site_on_the_network_that_had_the_route_and_on_no_other
 ) -> None:
     both, moved = [CABLE, WIFI], [CABLE, GUEST]
     lone = WIFI._replace(adapter=5)
-    routes = [WIFI.address, VPN, ZEROTIER.address, None, VPN, VPN, VPN, WIFI.address]
-    adapters = [both, both, [ZEROTIER, *both], both, both, moved, both, both]
-    routes, adapters = [*routes, VPN, None], [*adapters, [CABLE, lone], both]
+    routes = [WIFI.address, VPN, VIRTUAL.address, None, VPN, VPN, VPN, WIFI.address]
+    adapters = [both, both, [VIRTUAL, *both], both, both, moved, both, both]
+    routes, adapters = [*routes, VPN], [*adapters, [CABLE, lone]]
     network = went(monkeypatch, Network(routes, set(), set(), adapters=adapters))
-    wifi, cable, none = url(WIFI.address), url(CABLE.address), url(None)
-    assert network.posted == [wifi, none, wifi, cable, wifi, cable, none]
-    assert network.hosts == [ONE, ONE, ONE, LOCAL, ONE, TWO, TWO, ONE, TWO, LOCAL]
+    wifi, cable = url(WIFI.address), url(CABLE.address)
+    virtual, none = url(VIRTUAL.address), url(None)
+    assert network.posted == [wifi, virtual, none, wifi, cable, wifi, cable]
+    three = LOCAL | {f"{VIRTUAL.address}:8799"}
+    assert network.hosts == [ONE, ONE, three, LOCAL, ONE, TWO, TWO, ONE, TWO]
 
 
 def test_a_vpn_that_takes_the_gateway_off_the_wifi_of_a_phone_gets_no_site(

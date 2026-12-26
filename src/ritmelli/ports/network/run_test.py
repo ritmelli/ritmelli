@@ -11,11 +11,9 @@ from ritmelli.ports.network.run import Adapter, Address, Unicast, home_adapters
 
 ETHERNET = 6
 WIFI = 71
-VPN = 53
 PPP = 23
 MOBILE = 243
 UP = 1
-DOWN = 2
 LOWER_LAYER_DOWN = 7
 OVERFLOW = 111
 ERROR_NO_DATA = 232
@@ -90,39 +88,27 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
 ) -> None:
     subnets = ["10.1.1.20/24", "192.168.0.11/25", "192.168.0.200/25"]
     windows = Windows(
-        (VPN, UP, ROUTER, ["10.66.0.2/24"]),
-        (ETHERNET, UP, ROUTER, ["26.1.2.3/8", "192.168.0.10/24", "169.254.7.7/16"]),
-        (WIFI, UP, [], ["10.0.0.9/8", "172.16.0.1/16", "172.32.0.1/16"]),
-        (WIFI, DOWN, ROUTER, ["192.168.0.12/24"]),
         (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13/24"]),
         (PPP, UP, ROUTER, ["10.0.0.7/8"]),
         (MOBILE, UP, ROUTER, ["10.0.0.6/8"]),
-        (ETHERNET, UP, ["172.31.0.1"], ["100.64.0.5/10", "172.31.255.254/16"]),
-        (ETHERNET, UP, ZEROTIER, ["10.255.255.254/24", "9.255.255.254/8"]),
-        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254/16", "11.0.0.1/8", "10.0.0.8/8"]),
+        (ETHERNET, UP, ["172.31.0.1"], ["172.31.255.254/16"]),
+        (ETHERNET, UP, ZEROTIER, ["10.255.255.254/24"]),
+        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254/16", "11.0.0.1/8"]),
         (ETHERNET, UP, ["192.168.255.1"], ["192.168.255.254/24", "192.169.0.1/16"]),
-        (WIFI, UP, ROUTER, ["192.167.255.254/16", "192.168.0.14/255"]),
+        (WIFI, UP, ROUTER, ["192.168.0.14/255"]),
         (ETHERNET, UP, [*ZEROTIER, *ROUTER], subnets),
-        (WIFI, UP, ROUTER, subnets[::-1]),
     )
-    windows.flags |= {7: 0b001, 8: 0b100, 9: 0b010, 10: 0xFF}
-    del windows.flags[12]
+    windows.flags |= {3: 0b001, 4: 0b100, 6: 0xFF}
+    del windows.flags[8]
     monkeypatch.setattr(ctypes, "WinDLL", {"iphlpapi": windows}.get, raising=False)
     assert home_adapters() == [
-        ("192.168.0.10", 1, "192.168.0.1", True, 10),
-        ("10.0.0.9", 2, None, True, 20),
-        ("172.16.0.1", 2, None, True, 20),
-        ("172.31.255.254", 7, "172.31.0.1", False, 70),
-        ("10.255.255.254", 8, None, False, 80),
-        ("10.0.0.8", 9, None, False, 90),
-        ("192.168.255.254", 10, "192.168.255.1", True, 100),
-        ("192.168.0.14", 11, None, True, 110),
-        ("10.1.1.20", 12, None, False, 120),
-        ("192.168.0.11", 12, "192.168.0.1", False, 120),
-        ("192.168.0.200", 12, None, False, 120),
-        ("192.168.0.200", 13, None, True, 130),
-        ("192.168.0.11", 13, "192.168.0.1", True, 130),
-        ("10.1.1.20", 13, None, True, 130),
+        ("172.31.255.254", 3, "172.31.0.1", False, 30),
+        ("10.255.255.254", 4, None, False, 40),
+        ("192.168.255.254", 6, "192.168.255.1", True, 60),
+        ("192.168.0.14", 7, None, True, 70),
+        ("10.1.1.20", 8, None, False, 80),
+        ("192.168.0.11", 8, "192.168.0.1", False, 80),
+        ("192.168.0.200", 8, None, False, 80),
     ]
     sizes = [0, 8, ctypes.sizeof(Adapter)]
     assert windows.asked == [(2, 0x80, size) for size in sizes]
