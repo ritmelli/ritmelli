@@ -78,6 +78,7 @@ class Pc:
         for name, fake in vars(self).items():
             monkeypatch.setattr(start, name, fake)
         monkeypatch.setattr(start, "_opened", None)
+        monkeypatch.delattr(start, "_last_target", raising=False)
         monkeypatch.setattr(run, "_attached", None)
 
 

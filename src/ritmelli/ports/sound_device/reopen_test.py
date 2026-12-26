@@ -9,10 +9,10 @@ import pytest
 
 from ritmelli.audio.device import Device
 from ritmelli.audio.sound import Sound
-from ritmelli.kernel import Event
+from ritmelli.kernel import Emit, Event
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.start import SoundSetup
-from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
+from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
@@ -49,6 +49,8 @@ def started(
     log: list[str],
     outcomes: Iterable[Opened | Exception],
     targets: Iterable[int | Exception],
+    mapping: Mapping | None = None,
+    post: Emit = lambda _event: None,
 ) -> Callable[[], None]:
     left = iter(outcomes)
 
@@ -59,13 +61,13 @@ def started(
             raise outcome
         return outcome
 
-    pc = Pc(monkeypatch, None, voiced(lambda: None), 0)
+    pc = Pc(monkeypatch, mapping, voiced(lambda: None), 0)
     pc.open_devices.side_effect = open_devices
     pc.target_of_mic.side_effect = targets
     monkeypatch.setattr(start, "_sound", None)
     layout = request.config.rootpath / "filter/abi/ring.layout.json"
     setup = SoundSetup("in 1", "out 1", FFMPEG, layout, None, None, None)
-    stop = start.start(list[Event]().append, setup)
+    stop = start.start(post, setup)
     request.addfinalizer(stop)
     return stop
 
@@ -85,12 +87,12 @@ def test_two_reopens_keep_the_sound_threads_and_read_the_list_again_after_each_c
     assert log == [
         "open in 1 out 1",
         "use Wasapi 123",
-        "use Nothing 0",
+        "use Nothing 123",
         "close 1",
         *REREAD,
         "open in 2 out 2",
         "use Wasapi 456",
-        "use Nothing 0",
+        "use Nothing 456",
         "close 2",
         *REREAD,
         "open in 3 None",
@@ -118,12 +120,12 @@ def test_a_reopen_that_fails_raises_its_cause_on_no_device_and_the_next_one_open
     assert log == [
         "open in 1 out 1",
         "use Wasapi 123",
-        "use Nothing 0",
+        "use Nothing 123",
         "close 1",
         *REREAD,
         "open in 2 None",
         *candidate_closed,
-        "use Nothing 0",
+        "use Nothing 123",
         *REREAD,
         "open in 3 None",
         "use Wasapi 456",
