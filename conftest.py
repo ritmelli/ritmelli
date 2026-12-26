@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import types
+import urllib.request
 from collections.abc import Callable, Iterator
 from fnmatch import fnmatchcase
 from itertools import count
@@ -74,6 +75,11 @@ def no_real_effect(
     yield
     if reached:
         pytest.fail(reached[0])
+
+
+@pytest.fixture(autouse=True)
+def no_proxy_of_the_pc(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(urllib.request, "getproxies", dict)
 
 
 @pytest.fixture(autouse=True)

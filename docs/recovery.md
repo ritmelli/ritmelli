@@ -8,7 +8,7 @@ By role. Each role needs what the role above it needs.
 
 | Role | Needs | For |
 |---|---|---|
-| contributor | git (on Windows, Git for Windows, which brings the Git Bash that Claude Code and the proof cards use); uv 0.12.15; gh, logged in; Node 20 or newer, with npm; Claude Code 2.1.332 or newer (the version that runs the workflows of .claude/workflows/ by name), with login | the Check, the findings, the workflows: `tools/workflows_test.py` runs Node, and the ui step of the Check runs npm |
+| contributor | git (on Windows, Git for Windows, which brings the Git Bash that Claude Code and the proof cards use); on Windows, the C++ build tools that `docs/CONTRIBUTING.md` names; uv 0.12.15; gh, logged in; Node 20 or newer, with npm; Claude Code 2.1.332 or newer (the version that runs the workflows of .claude/workflows/ by name), with login | the Check, the findings, the workflows: `tools/workflows_test.py` runs Node, and the ui step of the Check runs npm |
 | maintainer | T3 Code with Claude and Codex signed in, with GPT‑6.3 Astra at xhigh effort in Codex; gh with the scope `workflow` | the final review and the merge queue; the merge of a PR that changes `.github/workflows/` |
 | owner | T3 Code, with its Claude and Codex providers, for Opus and GPT Astra; on Windows, an administrator account | the council of a stage plan; the proofs on the machine |
 
@@ -40,6 +40,8 @@ cd ritmelli
 uv sync --locked
 uv run python tools/check.py
 ```
+
+On Windows, before the last command, run the two builds that `docs/CONTRIBUTING.md` gives: some tests load their DLLs.
 
 On Windows, a worktree of the clone in a deep folder, such as the scratch folder of a review, holds files whose path
 passes 260 characters, and git writes them only with `core.longpaths` on. Elsewhere the setting does nothing.

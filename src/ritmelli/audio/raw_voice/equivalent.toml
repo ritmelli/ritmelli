@@ -1,0 +1,47 @@
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'closed', 'unknown_mic', 'late', 'windows_mute', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'closed', 'app_stopped', 'late', 'windows_mute', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'windows_mute', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'call_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "<module>"
+change = "('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute', 'call_mute') -> ('no_filter', 'closed', 'app_stopped', 'unknown_mic', 'late', 'windows_mute')"
+why = "Only pyright reads the values of Blocked: no code checks blocked against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/audio/raw_voice/gate.py"
+function = "Gate.__init__"
+change = "self._opening: Opening | None = None -> pass"
+why = "The first look always shuts, as late if for no other reason, and shutting sets it before any read. Only pyright asks for the line."

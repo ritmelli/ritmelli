@@ -12,15 +12,14 @@ HEADROOM = Constant(
 
 def search(text: str, count: int, start: int) -> list[dict[str, str | float | None]]:
     chosen = client.options() | {"extract_flat": "in_playlist", "noplaylist": True}
-    try:
-        video = ids.video_id(text)
-    except ValueError:
+    link = ids.LINK.search(text)
+    if link is None:
         chosen["playlistend"] = start + count + int(HEADROOM)
         page = f"https://www.youtube.com/results?search_query={quote(text)}"
         return _hits(_info(chosen, page)["entries"])[start : start + count]
     if start:
         return []
-    return _hits([_info(chosen, ids.target(video))])
+    return _hits([_info(chosen, ids.target(link[1]))])
 
 
 def _info(chosen: Mapping[str, Any], url: str) -> dict[str, Any]:

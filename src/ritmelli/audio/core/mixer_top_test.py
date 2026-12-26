@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from ritmelli.audio.core.mixer import Decoded
@@ -41,17 +43,35 @@ def test_a_quick_sound_plays_over_the_music_once_ready_then_is_done() -> None:
 def test_a_duck_ramps_down_in_a_block_and_back_at_its_frame_with_no_event() -> None:
     parts = Parts(Load(1, 0, 1, 0.0))
     parts.mixer.render()
-    parts.put(1.0, 1.0, 1.0, 1.0)
-    parts.mixer.render()
-    parts.put(1.0)
+    parts.play(1.0)
     parts.inbox.extend([MusicGain(1.0), DuckGame(20.0, 2 * BLOCK)])
     heard = list[tuple[float, float, float]]()
-    for _ in range(4):
+    for _ in range(103):
+        parts.put(1.0)
         game = parts.mixer.render().game
         heard.append((float(game[0, 0]), float(game[-1, 0]), parts.levels.now["track"]))
-    ducked = [(1.0, 0.1, 0.1), (0.1, 0.1, 0.1), (0.1, 1.0, 1.0), (1.0, 1.0, 1.0)]
-    assert np.allclose(heard, ducked)
+    back = [10 ** ((0.2 * block - 20) / 20) for block in range(101)]
+    ends = [0.1, *back, 1.0]
+    starts = [1.0, *ends[:-1]]
+    assert np.allclose(heard, list(zip(starts, ends, ends, strict=True)))
+    assert heard[-1] == (1.0, 1.0, 1.0)
     assert list(parts.outbox) == [Started(1, BLOCK, 0.0)]
+
+
+def test_a_stronger_duck_goes_down_at_once_and_a_weaker_or_a_zero_one_softly() -> None:
+    parts = Parts(MusicGain(0.5), Load(1, 0, 1, 0.0))
+    parts.mixer.render()
+
+    def db(blocks: int, duck: DuckGame) -> list[float]:
+        parts.inbox.append(duck)
+        return [20 * math.log10(4 * parts.play(0.5)[0]) for _ in range(blocks)]
+
+    assert np.allclose(db(3, DuckGame(6.0, BLOCK)), [-6.0, -5.8, -5.6])
+    assert np.allclose(db(2, DuckGame(12.0, 20 * BLOCK)), [-12.0, -12.0])
+    weaker = db(5, DuckGame(11.5, 4 * BLOCK))
+    assert np.allclose(weaker, [-11.8, -11.6, -11.5, -11.5, -11.3])
+    assert np.allclose(db(1, DuckGame(12.0, 9 * BLOCK)), [-12.0])
+    assert np.allclose(db(2, DuckGame(0.0, 0)), [-11.8, -11.6])
 
 
 def test_quiet_stops_every_quick_sound_and_one_not_ready_never_plays() -> None:
@@ -68,10 +88,10 @@ def test_quiet_stops_every_quick_sound_and_one_not_ready_never_plays() -> None:
 
 
 def test_the_tone_never_plays_with_the_voice_cut_nor_its_rest_after() -> None:
-    parts = Parts(CutVoice(True), Tone())
+    parts = Parts(CutVoice(True), Tone(1))
     blocks = [parts.mixer.render().game.copy()]
     for on in (False, None, False, True, False, None):
-        parts.inbox.append(Tone() if on is None else CutVoice(on))
+        parts.inbox.append(Tone(1) if on is None else CutVoice(on))
         blocks.append(parts.mixer.render().game.copy())
     sounded = [bool(block.any()) for block in blocks]
     assert sounded == [False, False, True, True, False, False, True]
@@ -79,6 +99,7 @@ def test_the_tone_never_plays_with_the_voice_cut_nor_its_rest_after() -> None:
 
 
 def test_the_tone_adds_to_the_music_in_float32_as_v0_7_0() -> None:
-    alone, under = Parts(Tone()), Parts(MusicGain(1.0), QuickSoundPlay(1, 1), Tone())
+    alone = Parts(Tone(1))
+    under = Parts(MusicGain(1.0), QuickSoundPlay(1, 1), Tone(1))
     under.slots[1] = sound(BLOCK)
     assert (under.mixer.render().game == 0.5 + alone.mixer.render().game).all()
