@@ -26,6 +26,10 @@ pt = "O download para a prateleira já está em andamento."
 en = "Removed from the shelf."
 pt = "Removido da prateleira."
 
+["save.restored"]
+en = "Back on the shelf."
+pt = "De volta à prateleira."
+
 ["save.undo"]
 en = "Undo"
 pt = "Desfazer"
