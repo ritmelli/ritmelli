@@ -25,7 +25,7 @@ type Run = dict[str, tuple[int, Raw]]
 KINDS = ("reason", "health", "stall", "child", "fault", "crash")
 PROCESSES = (
     "app source analysis voice_changer ffmpeg deno updater mic_setup mic_check screen"
-    " page filter system"
+    " page filter system session"
 ).split()
 PLACES = (
     "main home native lap asyncio aiohttp.server source analyze voice-changer load"
@@ -37,7 +37,7 @@ PLACES = (
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
-    " _check_apart _copy _decode _reserve _tell"
+    " _check_apart _copy _decode _reserve _tell session"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
