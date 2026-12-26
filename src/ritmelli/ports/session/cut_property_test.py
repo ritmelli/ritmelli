@@ -33,9 +33,11 @@ LETTERS = (
     "\u6b4c",
     "\U0001f3b5",
     "7\u0661\u0967",
-    "\"'\\/",
+    "\"'\\/%20",
     "\x00\x1f\x7f",
-    " \t\n\u2028",
+    " \t\r\n\u2028",
+    "".join(map(chr, range(0x250))),
+    "".join(map(chr, (*range(0x2000, 0x2070), 0x3000, 0xFE0F, 0xFEFF, 0xD83C))),
 )
 NUMBERS = (None, 0.0, 128, 128.25, 1 / 3, 1e-7, 1e300)
 
@@ -95,10 +97,11 @@ def beside_the_songs(draw: random.Random) -> Snapshot:
 def snapshot(draw: random.Random) -> Drawn:
     """A snapshot, and limits that keep what the real ones do: too many entries are
     always opened, what is not opened is below the size, and the track fits once cut."""
-    most = draw.choice((2, 3, 5, 10))
-    letters = 600 if draw.random() < 0.12 else draw.randint(1, 30)
-    few = draw.randrange(most)
-    count = draw.choice((0, 1, few, most - 1, most, most + 1, most + 2, most * 3))
+    long = round(10 ** draw.uniform(1, 3))
+    most = long if draw.random() < 0.03 else draw.choice((2, 3, 5, 10))
+    letters = 600 if most <= 10 and draw.random() < 0.12 else draw.randint(1, 30)
+    few, many = draw.randrange(most), draw.randint(most + 3, most * 3)
+    count = draw.choice((0, 1, few, most - 1, most, most + 1, most + 2, many))
     by_type, encode = draws(draw, letters), partial(encoded, beside_the_songs(draw))
     track = song(Track, by_type) if draw.random() < 0.7 else None
     songs = [song(Entry, by_type) for _ in range(draw.choice((1, 2, 5)))]
@@ -135,9 +138,13 @@ def test_any_snapshot_goes_out_by_the_rule(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.setattr(f"{CUT}.TEXT_MESSAGE_BYTES", float(drawn.limits.size))
         monkeypatch.setattr(f"{CUT}.UNOPENED_BYTES", float(drawn.unopened))
         loads.reset_mock()
-        out, opened = Cut.shortened(drawn.raw), loads.called
         which = f"snapshot {n} of seed {SEED}: {drawn.limits}, {drawn.unopened=}"
-        assert opened == (len(drawn.raw) > drawn.unopened), which
-        assert follows_the_rule(drawn.encode, drawn.songs, out, drawn.limits), which
-        steps[last_step(drawn, out) if opened else "not opened"] += 1
+        try:
+            out, opened = Cut.shortened(drawn.raw), loads.called
+            assert opened == (len(drawn.raw) > drawn.unopened)
+            assert follows_the_rule(drawn.encode, drawn.songs, out, drawn.limits)
+            steps[last_step(drawn, out) if opened else "not opened"] += 1
+        except Exception as error:
+            error.add_note(which)
+            raise
     assert len(steps) == 6 and min(steps.values()) >= 100, steps

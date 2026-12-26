@@ -9,13 +9,13 @@ from typing import Any, NoReturn
 
 import pytest
 from aiohttp import web
+from aiohttp.test_utils import BaseTestServer, RawTestServer
 
 from ritmelli.kernel import Role
 from ritmelli.ports.process.child import open_child
 from ritmelli.ports.session import child
 from ritmelli.ports.session.child import Asked
-from ritmelli.ports.session.child_refused_test import gives
-from ritmelli.ports.session.child_test import SKIP, asked_of, until
+from ritmelli.ports.session.child_test import SKIP
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.relay_test import FROM_PC, FROM_SERVER, HELLO, Relay
 from ritmelli.ports.voice_changer.child_test import source as source
@@ -52,6 +52,24 @@ CLOSES_FOREVER = """
 child.LEAVE_S = 0.2
 child.Link.close = lambda *_: asyncio.sleep(60)
 """
+
+
+async def until(seen: Callable[[], object]) -> None:
+    while not seen():
+        await asyncio.sleep(0.001)
+
+
+def gives(events: str) -> RawTestServer:
+    async def stream(_: web.BaseRequest) -> web.Response:
+        return web.Response(text=events)
+
+    return RawTestServer(stream)
+
+
+def asked_of(app: Client | BaseTestServer, relay: Relay) -> Asked:
+    port, address = app.make_url("/").port, str(relay.make_url("/").origin())
+    assert port is not None
+    return Asked(address, HELLO["app"], port, TOKEN, HELLO["invite"])
 
 
 def first_line(asked: Asked, voice: bool = False) -> str:
