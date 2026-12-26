@@ -7,7 +7,7 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$NoDll)
 $ErrorActionPreference = 'Stop'
-& "$PSScriptRoot\..\..\proof\planted.ps1" -Build $Build -Item 5
+& "$PSScriptRoot\..\..\proof\suspended.ps1" -Build $Build
 exit 0
 # Get-Build, Install, the test hook, $Silent and, from crossing_photo.ps1, Wait-Until and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"

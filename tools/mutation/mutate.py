@@ -1,4 +1,8 @@
-raise SystemExit("item 6 ran on the commit before this one")
+import runpy
+import sys
+
+sys.argv = ["laps.py"]
+runpy.run_path("proof/laps.py", run_name="__main__")
 import ast
 import configparser
 import copy
