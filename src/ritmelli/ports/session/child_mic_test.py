@@ -22,6 +22,7 @@ from ritmelli.ports.session.relay_test import (
     LIMITS,
     Relay,
 )
+from ritmelli.ports.shared_memory.filter_ring_test import Filter
 from ritmelli.ports.shared_memory.run import tick_ms
 from ritmelli.ports.voice_changer.child_serve_test import LAYOUT
 from ritmelli.transports.http_local_test import Client, served
@@ -57,28 +58,25 @@ WITH_MUTES = (
 )
 
 
-class Pc:
+class Pc(Filter):
     """Plays the app and the filter of a PC on a test ring."""
 
     def __init__(self, layout: Layout, mic: Mic, permission: int) -> None:
         made = mmap.mmap(-1, layout.size, tagname=layout.map)
-        self.ring = np.frombuffer(made, layout.ring)
-        self.ring["magia"], self.ring["versao"] = layout.magic, layout.version
+        super().__init__(layout, np.frombuffer(made, np.uint8))
         self.mic, self.permission = mic, permission
 
     async def play(self) -> None:
-        ring, before = self.ring, time.perf_counter()
+        ring, before = self.record, time.perf_counter()
         while True:
-            now, reader = time.perf_counter(), ring["leitor"][:, 0]
+            now, start = time.perf_counter(), self.written()
             ring["pista_reservado"] = self.permission
-            ring["alvo"] = reader["ep"] = target_of(self.mic.guid)
-            ring["voz_dono"] = reader["dono"] = ring["alvo"]
-            ring["voz_taxa"] = self.mic.rate
-            start = int(ring["voz_escrito"][0])
+            self.plug(target_of(self.mic.guid), self.mic.rate)
             end = start + round((now - before) * self.mic.rate)
             ring["voz"][0, np.arange(start, end) % ring["voz"].size] = self.mic.level
             ring["voz_escrito"], before = end, now
-            ring["batida_app"] = ring["voz_batida"] = reader["batida"] = tick_ms()
+            ring["batida_app"] = ring["voz_batida"] = tick_ms()
+            ring["leitor"]["batida"][:, 0] = tick_ms()
             await asyncio.sleep(0.01)
 
 
@@ -193,7 +191,7 @@ def test_another_microphone_starts_after_one_part_and_nothing_of_the_old_one(
     async def talk(relay: Relay, child: Child, _: object) -> None:
         await until(lambda: "+" in told(relay))
         child.send("voice off")
-        await until(lambda: relay.audio is not None and relay.audio[0].closed)
+        await until(lambda: relay.audio is None)
         relay.frames.clear()
         child.send("voice on")
         await until(lambda: "+" in told(relay))
