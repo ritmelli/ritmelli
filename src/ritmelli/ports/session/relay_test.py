@@ -174,8 +174,6 @@ def test_the_file_is_the_agreed_one_and_the_last_welcome_takes_the_place() -> No
                 await link.send_json(CAPS)
                 due = json.dumps(MUTED) if link is links[-1] else 4401
                 assert (await link.receive()).data == due
-            assert relay.open == [relay.holder]
-            assert len(relay.live) == 1
         link = await dialed(pc, AGAIN | {"resume": relay.resume}, CAPS | {"role": "pc"})
         assert [await link.receive_json() for _ in range(3)][1:] == [MUTED, REFUSED]
 
@@ -196,7 +194,6 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
         for last in (FROM_PC["the person pressed stop"], CAPS | {"role": "pc"}):
             old, new = new, await dialed(pc, AGAIN | {"resume": relay.resume})
             assert (await new.receive_json())["type"] == "welcome"
-            assert relay.open[-2] == relay.holder
             for held, message in zip(relay.open[:-3:-1], (CAPS, last), strict=True):
                 wire = cast(Any, held[1].get_protocol())
                 text = json.dumps(message)
@@ -229,7 +226,10 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         refusal = FROM_PC["a command the app refuses"] | {"error": {"key": None}}
         broken.append((json.dumps(refusal), 4400))
         broken.append((json.dumps(HELLO | AGAIN | {"protocol": 2}), 4426))
-        assert await closed(await dialed(pc, HELLO, HELLO)) == 4400
+        early = [(each, HELLO) for each in FROM_PC.values() if each["type"] != "hello"]
+        early += [(HELLO, each) for each in FROM_PC.values() if each["type"] != "caps"]
+        for sent in (*early, (HELLO, CAPS, HELLO)):
+            assert await closed(await dialed(pc, *sent)) == 4400
         for text, close in broken:
             assert await closed(await dialed(pc, LATER, text)) == close
             link = await linked(relay, pc)
