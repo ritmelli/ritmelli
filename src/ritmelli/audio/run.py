@@ -570,9 +570,10 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 @runs(SendTestTone, rail="sound")
 def send_test_tone(effect: SendTestTone, emit: Emit, /) -> None:
-    attached = _sound()
-    attached.sound.send(Tone())
-    emit(ToneSent(effect, attached.readers))
+    sound = _sound().sound
+    sound.send(Tone())
+    now = sound.meter()
+    emit(ToneSent(effect, 0 if now is None else now.readers))
 
 
 @runs(PlayQuickSound, rail="sound")

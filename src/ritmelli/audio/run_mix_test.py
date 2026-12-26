@@ -1,5 +1,6 @@
 import threading
 import weakref
+from dataclasses import replace
 
 from ritmelli.audio import run
 from ritmelli.audio.core.mixer import Decoded
@@ -15,16 +16,10 @@ from ritmelli.audio.effects import (
 )
 from ritmelli.audio.feeder_test import music
 from ritmelli.audio.lap_test import no_dll
-from ritmelli.audio.messages import (
-    DuckGame,
-    MonitorMusic,
-    QuickSoundPlay,
-    ReadersChanged,
-    Tone,
-)
+from ritmelli.audio.messages import DuckGame, MonitorMusic, QuickSoundPlay, Tone
 from ritmelli.audio.quick_sound_test import Endless
 from ritmelli.audio.run_deck_cases_test import Bench
-from ritmelli.audio.run_test import attached
+from ritmelli.audio.run_test import NOW, attached
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Realtime, drawer
@@ -90,14 +85,15 @@ def test_a_duck_of_37_ms_lasts_1776_frames_of_the_sound() -> None:
 
 def test_the_test_tone_is_sent_as_a_tone_and_says_how_many_filters_read_it() -> None:
     sound, posted = attached()
-    unread, read = SendTestTone(), SendTestTone()
-    run.send_test_tone(unread, posted.append)
-    run.on_event(ReadersChanged(count=2))
-    run.send_test_tone(read, posted.append)
+    beeps = [SendTestTone() for _ in range(4)]
+    meters = [None, *(replace(NOW, readers=count) for count in range(3))]
+    for beep, meter in zip(beeps, meters, strict=True):
+        sound.now = meter
+        run.send_test_tone(beep, posted.append)
     told = [event for event in posted if isinstance(event, ToneSent)]
-    assert sound.calls == [Tone(), Tone()]
-    assert told == [ToneSent(unread, 0), ToneSent(read, 2)]
-    assert told[0].of is unread
+    assert sound.calls == [Tone()] * 4
+    assert [event.readers for event in told] == [0, 0, 1, 2]
+    assert told[0].of is beeps[0]
 
 
 def test_the_monitor_turns_on_and_off_at_the_level_it_has() -> None:
