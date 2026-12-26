@@ -28,7 +28,7 @@ class DeckEnd(NamedTuple):
     seconds: float
 
 
-class HandedOver(NamedTuple):
+class DeckHandover(NamedTuple):
     """The same for a track that left in a handover, which gives no end, and the second
     its audio was read to."""
 
@@ -37,7 +37,7 @@ class HandedOver(NamedTuple):
     read: float
 
 
-_unseen = deque[DeckEnd | HandedOver](maxlen=int(UNSEEN))
+_unseen = deque[DeckEnd | DeckHandover](maxlen=int(UNSEEN))
 
 
 def heard(registry: Registry, /) -> Registry:
@@ -60,7 +60,7 @@ def heard(registry: Registry, /) -> Registry:
             case Armed(plan=Plan(file_end=float() as read)) if (
                 outcome.state is not state
             ):
-                _unseen.append(HandedOver(state, event.out_seconds, read))
+                _unseen.append(DeckHandover(state, event.out_seconds, read))
             case _:
                 pass
         return outcome
@@ -69,7 +69,7 @@ def heard(registry: Registry, /) -> Registry:
     return registry._replace(reactions={**registry.reactions, **kept})
 
 
-def taken() -> DeckEnd | HandedOver | None:
+def taken() -> DeckEnd | DeckHandover | None:
     """The oldest one not taken yet. When a track got to its end and the app still
     looked for the next one, it leaves a reason: no rule tells it, since nothing is
     wrong with that track."""

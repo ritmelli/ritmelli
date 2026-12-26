@@ -11,7 +11,7 @@ from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_deck_handed_over_test import HANDED, ONE, TWO
 from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.health import ends
-from ritmelli.health.ends import DeckEnd, HandedOver
+from ritmelli.health.ends import DeckEnd, DeckHandover
 from ritmelli.health.wrong_on_deck_test import PLAYING
 from ritmelli.kernel import Emit, Role, State
 from ritmelli.kernel.command import discover
@@ -29,7 +29,7 @@ def ended(state: State, seconds: float, /) -> None:
     HEARD.reactions[END](state, DeckEnded(LOAD, 0, seconds))
 
 
-def left() -> list[DeckEnd | HandedOver]:
+def left() -> list[DeckEnd | DeckHandover]:
     return [*iter(ends.taken, None)]
 
 
@@ -100,5 +100,5 @@ def test_a_handover_counts_only_when_the_deck_takes_it_and_never_as_a_late_next_
     for state in (loading, playing.put(silent), playing):
         assert heard(state, HANDED) == asked(state, HANDED)
     [kept] = left()
-    assert kept == HandedOver(playing, HANDED.out_seconds, 239.9)
+    assert kept == DeckHandover(playing, HANDED.out_seconds, 239.9)
     assert (heard.__module__, recorded) == (asked.__module__, [])

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import LiteralString, NamedTuple
 
 from ritmelli.audio.core.meters import Meter
-from ritmelli.health.ends import DeckEnd, HandedOver
+from ritmelli.health.ends import DeckEnd, DeckHandover
 from ritmelli.kernel import State
 
 
@@ -18,7 +18,7 @@ class Look(NamedTuple):
     state: State
     meter: Meter
     data_folder: Path
-    end: DeckEnd | HandedOver | None
+    end: DeckEnd | DeckHandover | None
 
 
 class Wrong(NamedTuple):

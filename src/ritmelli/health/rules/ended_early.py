@@ -2,13 +2,13 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.near_end import near_end
 from ritmelli.features.queue.ops.retry import retry
 from ritmelli.features.queue.state import QueueState
-from ritmelli.health.ends import DeckEnd, HandedOver
+from ritmelli.health.ends import DeckEnd, DeckHandover
 from ritmelli.health.origin_fields import origin_fields
 from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.health.wrong_on_deck import far_second
 
 
-def _early(at: float, left: DeckEnd | HandedOver, read: float, /) -> Wrong | None:
+def _early(at: float, left: DeckEnd | DeckHandover, read: float, /) -> Wrong | None:
     """How a track left the deck in the look of `at`, when it was read only to its
     second `read` and had more to play. It leaves in one look alone, so the time of the
     look tells two of them apart."""
@@ -51,4 +51,4 @@ def handed_over_early(now: Look, _before: Look, /) -> Wrong | None:
     notes and its silence ask. So what counts is the second the track was read to, and
     not the one it left at."""
     left = now.end
-    return _early(now.at, left, left.read) if isinstance(left, HandedOver) else None
+    return _early(now.at, left, left.read) if isinstance(left, DeckHandover) else None
