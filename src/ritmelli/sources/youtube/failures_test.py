@@ -31,6 +31,14 @@ MIXED = {"entries": [mix_entry("cdefghijkl0", 200.0)]}
 FOUND = [from_mix("cdefghijkl0", 200.0)]
 
 
+class HeldOpen:
+    """yt-dlp with its file held open by another program, such as an antivirus."""
+
+    def find_spec(self, name: str, *_: object) -> None:
+        if name == "yt_dlp":
+            raise PermissionError(13, "Permission denied", name)
+
+
 def fail_everywhere(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
     def fails() -> NoReturn:
         raise error
@@ -131,7 +139,8 @@ def test_a_yt_dlp_that_does_not_load_ends_the_child_at_the_next_request_with_its
         monkeypatch.delitem(sys.modules, f"{youtube.__name__}.{name}")
         monkeypatch.delattr(youtube, name)
     for name in ("yt_dlp", "yt_dlp.version"):
-        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(sys, "meta_path", [HeldOpen(), *sys.meta_path])
     search = {"id": 2, "op": "search", "text": SEARCH, "count": 3, "start": 0}
     warmed, searched = served({"id": 1, "op": "warm"}, search)
     assert warmed == {"id": 1, "result": None}
