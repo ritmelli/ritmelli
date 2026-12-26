@@ -39,7 +39,10 @@ REFUSED = (
     ("--link", ["new", "--version", "1.2.3"]),
     ("--pictures", ["new", *OPTIONS, "--pictures"]),
     *(
-        (f"{bad!r} is not https://FROM/=TO/", ["new", *OPTIONS, "--pictures", bad])
+        (
+            f"{bad!r} is not https://FROM/=TO/, with no space in it and no = in FROM",
+            ["new", *OPTIONS, "--pictures", bad],
+        )
         for bad in (
             "http://i.ytimg.com/=pictures/",
             "https://i.ytimg.com=pictures/",
@@ -48,6 +51,7 @@ REFUSED = (
             "https://i.ytimg.com/=",
             "https://i.ytimg.com/",
             "https://i.ytimg .com/=pictures/",
+            "https://i.ytimg\t.com/=pictures/",
             "https://i.ytimg.com/=my\tpictures/",
             "https://i.ytimg.com/a=b/=pictures/",
         )
@@ -188,10 +192,12 @@ def test_the_pairs_of_the_pictures_reach_the_page_in_the_order_given(ui: Path) -
         "https://i.ytimg.com/=pictures/video/",
         "https://lh3.googleusercontent.com/=pictures/album/",
         "https://a.example/b/=/c=d/",
+        "https://b.example/C1/=D=e2/",
+        "https://c.example/=/",
     )
     given = [word for pair in pairs for word in ("--pictures", pair)]
     page.main([*OPTIONS, *given, "new"])
-    mark = '<meta name="ritmelli-pictures" content="{} {} {}">'.format(*pairs)
+    mark = '<meta name="ritmelli-pictures" content="{} {} {} {} {}">'.format(*pairs)
     assert mark in Path("new/index.html").read_text("utf-8").splitlines()
 
 

@@ -33,7 +33,9 @@ PAIR = re.compile(r"https://[^\s=]+/=\S*/")
 
 def pair(text: str) -> str:
     if not PAIR.fullmatch(text):
-        raise argparse.ArgumentTypeError(f"{text!r} is not https://FROM/=TO/")
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not https://FROM/=TO/, with no space in it and no = in FROM"
+        )
     return text
 
 
