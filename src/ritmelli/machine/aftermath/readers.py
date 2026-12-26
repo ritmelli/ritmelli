@@ -11,7 +11,7 @@ from typing import NamedTuple
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 
-SLICE = Constant(200, "lines", why="Python works on them for about 1 ms.")
+SLICE = Constant(200, "lines", why="Python works on them for less than 1 ms.")
 PAUSE_S = Constant(0.002, "s", why="The thread of the sound takes its turn in it.")
 LONGEST = 64 << 10
 
@@ -33,15 +33,14 @@ Reader = Callable[[Opening, Json], Json]
 readers: dict[str, Reader] = {}
 
 
-def reads(name: str, /) -> Callable[[Reader], Reader]:
+def reads(name: str, /) -> Callable[[Reader], None]:
     """The reader gets the bookmark it gave the last time, also before the app opened
     again, or None, and gives the new one: a place, a time or a digest, and never a text
     of what it read. With None, a log can hold failures of months ago, and a file with
     only the last state holds the one of now."""
 
-    def keep(reader: Reader) -> Reader:
+    def keep(reader: Reader) -> None:
         readers[name] = reader
-        return reader
 
     return keep
 

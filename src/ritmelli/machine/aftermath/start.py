@@ -78,7 +78,7 @@ class Reading:
             self._apart(name, partial(importlib.import_module, module))
         with contextlib.suppress(FileNotFoundError):
             for line in lines(self._file, self._opening.stopped):
-                with contextlib.suppress(ValueError, RecursionError):
+                with contextlib.suppress(ValueError):
                     kept: Json = json.loads(line)
                     self._bookmarks |= kept if isinstance(kept, dict) else {}
         self._loaded = True
