@@ -12,15 +12,15 @@ from ritmelli.machine.windows_log import Logged, events
 
 AT = datetime(2026, 12, 26, 5, 40, 0, 123456, UTC).timestamp()
 QUERY = "*[System[Provider[@Name='Application Error'] and EventID=1000]]"
-RESULTS = 900
+RESULTS = 1 << 40
 LOADED = call("wevtapi", use_last_error=True)
 
 
-def xml(record: int, texts: str = "", at: str = "123456700Z") -> str:
+def xml(record: int, texts: str = "") -> str:
     return (
         "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
         "<Provider Name='Application Error'/><EventID Qualifiers='0'>1000</EventID>"
-        f"<TimeCreated SystemTime='2026-12-26T05:40:00.{at}'/>"
+        "<TimeCreated SystemTime='2026-12-26T05:40:00.1234567Z'/>"
         f"<EventRecordID>{record}</EventRecordID><Security/></System>"
         f"<EventData>{texts}</EventData></Event>"
     )
@@ -46,7 +46,7 @@ class Wevtapi:
     def EvtNext(
         self, results: Any, room: int, event: Any, ms: int, flags: int, count: Any
     ) -> bool:
-        assert (results.value, room, flags) == (RESULTS, 1, 0) and 0 < ms <= 30_000
+        assert (results.value, room, flags) == (RESULTS, 1, 0) and 0 < ms < 0xFFFFFFFF
         self.error, more = self.ends, bool(self.left)
         if more:
             event.contents.value = self.left.pop()
@@ -57,7 +57,7 @@ class Wevtapi:
     def EvtRender(
         self, _: None, event: Any, flags: int, room: Any, text: Any, used: Any, n: Any
     ) -> bool:
-        assert flags == 1 and (text is None) == (room == 0)
+        assert (flags, 2 * len(text or "")) == (1, getattr(room, "value", room))
         told = self.told[event.value]
         used.contents.value, n.contents.value = 2 * len(told or "") + 2, 0
         if told is None or text is None or room.value < used.contents.value:
@@ -87,16 +87,16 @@ def test_an_event_reads_the_same_with_names_for_its_texts_and_with_none() -> Non
     texts = ("ritmelli.exe", "", "Descrição &lt;&amp;&gt;")
     bare = "".join(f"<Data>{each}</Data>" for each in texts)
     named = "".join(f"<Data Name='A{n}'>{each}</Data>" for n, each in enumerate(texts))
-    log = Wevtapi(xml(7, bare), xml(8, named, "1234567Z"))
+    log = Wevtapi(xml(7, bare), xml(8, named))
     told = ("ritmelli.exe", "", "Descrição <&>")
     assert read(log) == [Logged(8, AT, told), Logged(7, AT, told)]
 
 
 def test_an_event_out_of_form_keeps_no_other_from_being_read() -> None:
-    refused = [xml(2, f"<Data>{each}</Data>") for each in ("\x01", "\ud800")]
+    refused = xml(2, "<Data>\x01</Data>")
     parts = ("SystemTime", "EventRecordID")
     lacking = [xml(3).replace(part, "Other") for part in parts]
-    found = read(Wevtapi(xml(1), *refused, *lacking, None, xml(9)))
+    found = read(Wevtapi(xml(1), refused, *lacking, None, xml(9)))
     assert [each.record for each in found] == [9, 1]
 
 

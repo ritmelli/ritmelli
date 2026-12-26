@@ -4,7 +4,6 @@ filter. A child of the app and a task are ritmelli.exe too, and it tells them al
 app. It names no module yet."""
 
 import contextlib
-import time
 from itertools import chain, takewhile
 from typing import LiteralString
 from zlib import crc32
@@ -20,20 +19,10 @@ CRASHED = 1000
 PROGRAMS: dict[str, LiteralString] = {"ritmelli.exe": "app", "audiodg.exe": "filter"}
 
 
-def _bookmark(record: int, at: float, /) -> Json:
-    """The number of the last event read, its time, and a sum of the two, since a
-    damaged number still reads as a number."""
-    return [record, at, crc32(f"{record} {at}".encode())]
-
-
-def _read(bookmark: Json, newest: Logged | None, /) -> tuple[int, float]:
-    """With no good bookmark, only what comes from now on is new. An old event can hold
-    a time still to come, from before the clock of the PC was put back."""
-    match bookmark:
-        case [int(record), float(at), _] if _bookmark(record, at) == bookmark:
-            return record, at
-        case _:
-            return (newest.record, newest.at) if newest else (0, time.time())
+def _bookmark(*last: Json) -> Json:
+    """The number of the event read last and its time, nothing for an empty log, and a
+    sum of them, since a damaged number still reads as a number."""
+    return [*last, crc32(f"{last}".encode())]
 
 
 def _crash(logged: Logged, /) -> tuple[LiteralString, int, int] | None:
@@ -49,14 +38,19 @@ def _crash(logged: Logged, /) -> tuple[LiteralString, int, int] | None:
 
 @reads("crashes")
 def crashes(opening: Opening, bookmark: Json, /) -> Json:
-    """An event is new by its number, also after the clock of the PC goes back, or by
-    its time, also after the numbers of the log begin again. The oldest comes first."""
+    """An event is new until the one read last comes. Its number and its time together
+    tell it, since the clock of the PC can go back and the numbers of the log can begin
+    again. A log that no longer holds it is all new. With no good bookmark, only what
+    comes from now on is new. The oldest comes first."""
     found = windows_log.events(SOURCE, CRASHED, opening.stopped)
     newest = next(found, None)
-    record, at = _read(bookmark, newest)
+    end = (newest.record, newest.at) if newest else ()
+    last: list[Json] = [*end]
+    if isinstance(bookmark, list) and _bookmark(*bookmark[:-1]) == bookmark:
+        last = bookmark[:-1]
     listed = chain((newest,) if newest else (), found)
-    new = takewhile(lambda each: each.record > record or each.at > at, listed)
+    new = takewhile(lambda each: [each.record, each.at] != last, listed)
     for process, exception, pid in reversed([*filter(None, map(_crash, new))]):
         opens = process == "app"
         diagnostics.crash(process, None, opens=opens, exception=exception, pid=pid)
-    return _bookmark(newest.record, newest.at) if newest else _bookmark(record, at)
+    return _bookmark(*end)

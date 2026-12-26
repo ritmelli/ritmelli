@@ -1,6 +1,6 @@
-"""A reader tells the journal what a process with no journal of its own left behind,
-such as the error in the state of the update task. It is a function in a file of this
-folder, and `start` finds it there."""
+"""A reader tells the journal what a process left behind that is not in it, such as the
+error in the state of the update task or the Windows event of a native crash. It is a
+function in a file of this folder, and `start` finds it there."""
 
 from collections.abc import Callable, Iterator
 from functools import partial

@@ -1,5 +1,5 @@
-"""The thread that reads the aftermath: what a process with no journal of its own left
-behind. Each reader runs apart, so one that breaks keeps no other from its turn."""
+"""The thread that reads the aftermath: what a process left behind that the journal does
+not hold. Each reader runs apart, so one that breaks keeps no other from its turn."""
 
 import configparser
 import contextlib
