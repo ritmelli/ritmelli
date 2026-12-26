@@ -34,9 +34,11 @@ def test_the_microphone_goes_only_when_asked_and_when_this_version_can() -> None
     )
 
 
-def test_an_offer_of_another_invite_or_with_no_place_yet_is_refused() -> None:
+def test_with_no_offer_another_invite_or_no_place_yet_it_is_refused() -> None:
     refused = Rejected("session.offer_changed")
     changed = State().put(SessionState(offer=Offer("another-link", "There")))
     assert run(changed, SENT) == Outcome(changed, rejected=refused)
     looking = State().put(SessionState(offer=Offer(SENT.invite)))
     assert run(looking, SENT) == Outcome(looking, rejected=refused)
+    joined = State().put(SessionState(current=Current("Here", "on", voice=False)))
+    assert run(joined, SENT) == Outcome(joined, rejected=refused)

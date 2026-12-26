@@ -1,5 +1,5 @@
 """Join the session on the screen, and leave the one that is on. It refuses when the
-offer on the screen is of another invite, or has no place yet."""
+screen has no offer, or one of another invite or with no place yet."""
 
 from dataclasses import dataclass, replace
 

@@ -19,8 +19,8 @@ OPEN = OpenSession("saturday-0123456789abcdef", voice=True, lane="session.link")
 NEXT = Offer("monday-0123456789abcdef")
 ON = SessionState(offer=NEXT, current=Current("Here", "on", voice=True))
 LOST = SessionState(offer=NEXT, current=Current("Here", "lost", voice=True))
-DUCKED = State().put(MixState(ducked=Duck(9.0, 10000)))
-LOUD = State().put(MixState())
+DUCKED = State().put(MixState(volume=0.25, ducked=Duck(9.0, 10000)))
+LOUD = State().put(MixState(volume=0.25))
 UP = (DuckMusic(0.0, 0),)
 SAID: dict[EndReason, str | None] = {
     "host_ended": None,

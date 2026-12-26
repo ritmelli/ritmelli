@@ -21,3 +21,9 @@ command = "accept_session"
 args = {invite = "saturday-0123456789abcdef", voice = true}
 reply = {ok = true}
 state = {"session.ready" = true, "session.current" = {place = "Saturday crew / General", status = "on", voice = true}}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
