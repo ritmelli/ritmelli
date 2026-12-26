@@ -18,12 +18,10 @@ from ritmelli.audio.ring_test import text as text
 from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer, reading
 from ritmelli.audio.sound_tuning_test import broken
+from ritmelli.audio.sound_waveform_test import FILE, Told
 from ritmelli.audio.tuning import DRIED_WINDOW_S
 
-type Told = list[dict[str, Any]]
-
 BEGAN = 100.0
-SECRET = "C:\\Users\\fulano\\Music\\Nome Secreto.m4a"
 LATE_S = 0.03
 
 
@@ -118,7 +116,7 @@ def test_a_sound_that_stops_within_the_minute_tells_its_others(
     ring = reading(text, 0)[0]
     sound = Sound(ring, slow, tape, drawer(), 12000, Realtime(), heard, None, None)
     sound.start()
-    sound.feed(0, Feed(1, SECRET, 0.0, False, False))
+    sound.feed(0, Feed(1, FILE, 0.0, False, False))
     sound.send(Load(7, 0, 1, 0.0))
     assert heard.wait(Started, 1)
     for stalls in (1, 2):
@@ -137,7 +135,7 @@ def test_a_lap_still_running_as_the_minute_ends_is_in_its_last_line(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ends, ring, rounds = BEGAN + DRIED_WINDOW_S, Fake(5), count(1)
-    now, ring.lost = [ends - 0.05], True
+    now = [ends - 0.05]
     held, let_go, closed = threading.Event(), threading.Event(), threading.Event()
 
     def slow(_app: bytes) -> str:
@@ -145,7 +143,7 @@ def test_a_lap_still_running_as_the_minute_ends_is_in_its_last_line(
         held.set()
         let_go.wait(1)
         now[0] = ends + 0.02
-        ring.lost, ring.waiting = False, 0
+        ring.waiting = 0
         return "missing"
 
     class Watched(Lap):
