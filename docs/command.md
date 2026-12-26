@@ -83,6 +83,9 @@ state = {"queue.items" = [], "playback.status" = "playing"}
 
 ## The Check and the PR
 
+On Windows, some tests load DLLs that have to be built first: "Set up and run the Check" of docs/CONTRIBUTING.md
+gives the two builds.
+
 On a branch, after the last change, run `uv run python tools/check.py` from the root of the clone. It runs each step of
 `.github/workflows/check.yml` that is one `uv` line. When all of them pass, it writes `elevator/caught/<branch>.json`,
 with each `/` of the branch as `-`. Commit that file with the PR: the Caught step of the Budget check fails when the
