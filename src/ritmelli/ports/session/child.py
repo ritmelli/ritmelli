@@ -74,17 +74,15 @@ class Child:
 
     async def _linked(self) -> str | None:
         """What came before a failure is still read: an `end` in it is the reason."""
-        caps = await self._caps.get()
-        code = 1000
+        caps, code = await self._caps.get(), 1000
         try:
             with suppress(OSError):
                 await self._link.open(invite=self._invite, resume=None)
                 try:
-                    works = self._ended(self._commands.take), self._tell(caps)
-                    return await first(*works)
+                    return await first(self._ended(up=True), self._tell(caps))
                 except OSError:
                     async with asyncio.timeout(0):
-                        return await self._ended(lambda _: None)
+                        return await self._ended(up=False)
         except Refused as refused:
             return refused.reason
         except Broken:
@@ -97,12 +95,13 @@ class Child:
             else:
                 await self._link.close(code)
 
-    async def _ended(self, take: Callable[[Mapping[str, object]], None]) -> str:
-        """The reason in the `end` of the relay, after each command before it."""
+    async def _ended(self, *, up: bool) -> str:
+        """The reason in the `end` of the relay. Replies go out between the commands."""
         messages = self._link.messages()
         while (message := await anext(messages))["type"] != "end":
-            if message["type"] == "command":
-                take(message)
+            if up and message["type"] == "command":
+                self._commands.take(message)
+                await asyncio.sleep(0)
         return str(message["reason"])
 
     async def _tell(self, caps: Mapping[str, object]) -> None:
@@ -111,10 +110,13 @@ class Child:
         await self._states.run()
 
     async def _show(self, snapshot: str) -> None:
-        """The app gives its caps again when the child is back to it after a drop."""
+        """The app gives its caps again when the child is back to it after a drop. A
+        long snapshot is still packed after its cancel: a failure there is read here."""
         while not self._caps.empty():
             await self._link.say(self._caps.get_nowait())
-        await self._link.say(snapshot)
+        sent = asyncio.ensure_future(self._link.say(snapshot))
+        sent.add_done_callback(lambda done: done.cancelled() or done.exception())
+        await asyncio.shield(sent)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         with suppress(OSError):
