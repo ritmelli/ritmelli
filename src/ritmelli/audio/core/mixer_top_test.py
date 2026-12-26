@@ -68,9 +68,11 @@ def test_a_stronger_duck_goes_down_at_once_and_a_weaker_or_a_zero_one_softly() -
         return [20 * math.log10(4 * parts.play(0.5)[0]) for _ in range(blocks)]
 
     assert np.allclose(db(3, DuckGame(6.0, BLOCK)), [-6.0, -5.8, -5.6])
-    assert np.allclose(db(2, DuckGame(12.0, 9 * BLOCK)), [-12.0, -12.0])
-    assert np.allclose(db(3, DuckGame(11.5, 9 * BLOCK)), [-11.8, -11.6, -11.5])
-    assert np.allclose(db(2, DuckGame(0.0, 0)), [-11.3, -11.1])
+    assert np.allclose(db(2, DuckGame(12.0, 20 * BLOCK)), [-12.0, -12.0])
+    weaker = db(5, DuckGame(11.5, 4 * BLOCK))
+    assert np.allclose(weaker, [-11.8, -11.6, -11.5, -11.5, -11.3])
+    assert np.allclose(db(1, DuckGame(12.0, 9 * BLOCK)), [-12.0])
+    assert np.allclose(db(2, DuckGame(0.0, 0)), [-11.8, -11.6])
 
 
 def test_quiet_stops_every_quick_sound_and_one_not_ready_never_plays() -> None:
