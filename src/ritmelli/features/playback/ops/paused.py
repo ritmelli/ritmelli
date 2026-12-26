@@ -10,7 +10,6 @@ def paused(state: State, /) -> tuple[State, tuple[Effect, ...]]:
     deck = replace(state[PlaybackState], on_top=())
     if deck.status not in ("playing", "loading"):
         return state.put(deck), (quiet,)
-    stop_old = () if deck.load_sent else (StopDeck(),)
-    stop = (PauseDeck(),) if deck.status == "playing" else stop_old
+    stop = PauseDeck() if deck.status == "playing" or deck.load_sent else StopDeck()
     deck = replace(deck, status="paused")
-    return state.put(deck), (*stop, quiet)
+    return state.put(deck), (stop, quiet)
