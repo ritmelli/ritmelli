@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from ritmelli.ports.session.child_process_test import Started
-from ritmelli.ports.session.child_test import SKIP, asked_of, until
+from ritmelli.ports.session.child_process_test import Started, until
+from ritmelli.ports.session.child_test import SKIP
 from ritmelli.ports.session.local_app_test import by_token, planted
 from ritmelli.ports.session.relay_test import AUDIO, LATER, LINK, MUTED, Relay
 from ritmelli.ports.session.voice_test import tags
@@ -23,7 +23,7 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
 ) -> None:
     async def talk(client: Client) -> None:
         async with (relay := Relay()):
-            started = Started(asked_of(client, relay), WITH_A_MIC, voice=True)
+            started = Started(client.port, relay, WITH_A_MIC, voice=True)
 
             def asked(path: str) -> int:
                 return [each.path for each in relay.requests].count(path)
@@ -50,10 +50,10 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
             for turn, why in ("off", "closed"), ("on", "open"):
                 started.said.clear()
                 started.child.send(f"voice {turn}")
-                await started.until_said(f"voice {why}")
+                await until(lambda line=f"voice {why}": line in started.said)
             await muted_and_back(3)
             await relay.audio[0].close(code=4400)
-            await started.until_said("voice closed")
+            await until(lambda: "voice closed" in started.said)
             started.child.send("voice off")
             started.child.send("voice on")
             await relay.open[-1][0].send_json(SKIP)

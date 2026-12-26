@@ -1,12 +1,12 @@
 import asyncio
 import math
 from collections.abc import Callable
+from functools import reduce
 
 from ritmelli.features.mix.state import MixState
-from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.keeper import Snapshot
-from ritmelli.ports.session.states import States
+from ritmelli.ports.session.states import STATES_PER_SECOND, States
 from ritmelli.transports.http_local import Encoded
 
 TICK = 1 / 1024
@@ -14,9 +14,8 @@ EARLY = 16
 MOST_READS = 20
 
 
-def snapshot(rev: int, volume: float, songs: int) -> str:
-    queue = QueueState(items=(Entry("q1", "mock:one", "One"),) * songs)
-    now = Snapshot(rev, State().put(MixState(volume=volume)).put(queue))
+def snapshot(rev: int, *parts: object) -> str:
+    now = Snapshot(rev, reduce(State.put, parts, State()))
     event = Encoded().state(now, Role.REMOTE).decode()
     return event.removeprefix("event: state\ndata: ").removesuffix("\n\n")
 
@@ -37,6 +36,7 @@ class Session:
         self.at = self.wakes_at = self.reads = 0
         self.cuts = self.cut_takes = self.saying = 0
         self.sent: list[tuple[int, str]] = []
+        self.sleeps: list[float] = []
         self.link_holds = self.link_breaks = False
         self.behind: tuple[int, Callable[[], None]] | None = None
         self.states = States(self._say, self._shortened, self._now, self._sleep)
@@ -67,9 +67,10 @@ class Session:
         return self.at * TICK
 
     async def _sleep(self, seconds: float) -> None:
-        """Wakes up early once, as asyncio does by up to a step of the Windows clock."""
+        """Wakes up early, as asyncio does by up to a step of the Windows clock."""
+        self.sleeps.append(seconds)
         ticks = math.ceil(seconds / TICK)
-        self.wakes_at = self.at + (ticks - EARLY if ticks > EARLY else ticks)
+        self.wakes_at = self.at + max(ticks - EARLY, (ticks + 1) // 2)
         try:
             await asyncio.sleep(0)
             while self.at < self.wakes_at:
@@ -92,7 +93,7 @@ class Session:
 
 def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -> None:
     session = Session()
-    slider = [snapshot(rev, rev / 50, 0) for rev in range(50)]
+    slider = [snapshot(rev, MixState(volume=rev / 50)) for rev in range(50)]
 
     async def slide() -> None:
         running = asyncio.create_task(session.states.run())
@@ -107,3 +108,4 @@ def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -
     assert session.sent == [
         (at, message(slider[rev], n)) for n, (at, rev) in enumerate(slid, 1)
     ]
+    assert session.sleeps[0] == 1 / STATES_PER_SECOND - 16 * TICK
