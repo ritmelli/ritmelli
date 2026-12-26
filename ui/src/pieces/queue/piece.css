@@ -100,8 +100,10 @@
 }
 #queue .first svg { width: 16px; height: 16px; }
 /* On the desk the queue is no taller than the layout lets it, and its list scrolls under its header, as in the
-   approved prototype, with room for the focus ring of what it holds. */
-.desk #queue { display: flex; flex-direction: column; }
+   approved prototype, with room for the focus ring of what it holds. --queue-least is the least height that shows its
+   first row whole: the edges and the padding the layout gives, the heading, a gap, the title of Up next, the row, a gap
+   and the line of the similar tracks off. */
+.desk #queue { --queue-least: calc(31px + 26.4px + 14px + 37px + 74px + 14px + 17.4px); display: flex; flex-direction: column; }
 .desk #queue > ol { min-height: 0; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 /* In the compact window, the rows after Up next, the line over them and the room under the name take less height. */
 @media (max-width: 999.98px) {

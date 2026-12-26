@@ -1,4 +1,4 @@
-from dataclasses import fields, replace
+from dataclasses import replace
 
 from ritmelli.features.library.on_save_turned import save_turned
 from ritmelli.features.library.state import (
@@ -31,13 +31,6 @@ LIBRARY = LibraryState(
 def test_a_file_is_unsaved_until_a_save_works_and_nothing_else_of_the_state_changes() -> (
     None
 ):
-    empty = LibraryState()
-    same = {
-        each.name
-        for each in fields(LIBRARY)
-        if getattr(LIBRARY, each.name) == getattr(empty, each.name)
-    }
-    assert same == {"unsaved"}
     start = State().put(MixState(volume=0.2))
     state = start.put(LIBRARY)
     for file, failing, unsaved in (

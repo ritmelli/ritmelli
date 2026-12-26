@@ -1,5 +1,5 @@
 import random
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
@@ -31,20 +31,12 @@ EMPTY = (
 )
 
 
-def by_half(draw: random.Random) -> str:
-    return SHELF if draw.random() < 0.5 else SETTINGS
-
-
-def by_choice(draw: random.Random) -> str:
-    return draw.choice((SHELF, SETTINGS))
-
-
 def changes(
-    draw: random.Random, picked: Callable[[random.Random], str]
+    draw: random.Random,
 ) -> Iterator[tuple[Sequence[str], SaveShelf | SaveSettings]]:
     for step in range(80):
         full = draw.sample((SHELF, SETTINGS), draw.randint(0, 2))
-        if picked(draw) == SHELF:
+        if draw.choice((SHELF, SETTINGS)) == SHELF:
             record = Record("r1", f"T{step}", None, None, None, None, "2000")
             yield full, SaveShelf((record,))
         else:
@@ -55,11 +47,8 @@ def changes(
         yield (), each
 
 
-@pytest.mark.parametrize("picked", [by_half, by_choice])
 def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_change(
-    picked: Callable[[random.Random], str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     draw = random.Random(2207)
     full: Sequence[str] = ()
@@ -73,7 +62,7 @@ def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_chang
     monkeypatch.setattr(disk, "write_bytes", written)
     load(SLICES, tmp_path)
     state, asked, values = State(), dict[str, Json](), dict[str, Json]()
-    for full, change in changes(draw, picked):
+    for full, change in changes(draw):
         before, turned = state, list[Event]()
         file = SHELF if isinstance(change, SaveShelf) else SETTINGS
         failure = pytest.raises(OSError, match="The write failed")

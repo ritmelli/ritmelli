@@ -81,23 +81,23 @@
    and the next record can be taken from under it. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
+  width: 390px;
+  max-height: max(var(--queue-floor, 0px), 100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
 .desk #queue:not(:popover-open) { display: none; }
 /* Over the alert of changes not saved, the queue keeps the height of its heading, of the line of the similar tracks off
    and of its first row, in a short window out of the gap it leaves for a notice. */
-.desk:has(#unsaved:not([hidden])) #queue[popover] {
-  max-height: max(214px, 100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
-}
+.desk:has(#unsaved:not([hidden])) #queue { --queue-floor: var(--queue-least); }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
 :root:has(#queue:popover-open) #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
 #notice[popover] { top: auto; overflow: visible; }
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
-   or with that text hidden, the alert sits centered above the hero, as in the approved prototype. */
+   or with that text hidden, the alert sits centered above the hero, as in the approved prototype, and so it does in a
+   window up to 780 px high while changes are not saved. */
 .desk > .column { position: relative; }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }

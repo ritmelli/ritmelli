@@ -1,10 +1,8 @@
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
+import { SHELF_FILE } from "../shelf/piece.js";
 
 /** @import { Tools } from "../../main.js" */
-
-const SETTINGS_FILE = "library/settings.json";
-const SHELF_FILE = "library/shelf.json";
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
@@ -26,7 +24,8 @@ export function mount(root, { mirror, t }) {
 
   function draw() {
     const files = mirror.state.library?.unsaved ?? [];
-    const [settings, shelf] = [SETTINGS_FILE, SHELF_FILE].map((file) => files.includes(file));
+    const shelf = files.includes(SHELF_FILE);
+    const settings = files.some((file) => file !== SHELF_FILE);
     const text = t(settings && shelf ? "unsaved.both" : shelf ? "unsaved.shelf" : "unsaved.settings");
     if (line.textContent !== text) line.textContent = text;
     root.hidden = !files.length;
