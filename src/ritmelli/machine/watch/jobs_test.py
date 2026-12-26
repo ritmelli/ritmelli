@@ -9,7 +9,7 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.effect import RAILS
 from ritmelli.machine.watch import jobs
 from ritmelli.machine.watch.start import Clocks, StallWatch
-from ritmelli.machine.watch.start_test import NIGHT, SLEPT, Pc
+from ritmelli.machine.watch.start_test import NIGHT, SLEPT, Pc, suspended
 from ritmelli.sources.run import RESOLVE_TIMEOUT
 from ritmelli.sources.standby import PREPARE
 
@@ -43,18 +43,17 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
 
     def tell(rail: str, *threads: list[tuple[str, int]]) -> list[tuple[Any, ...]]:
         numbers = count()
-        lived: dict[int, list[box.Job]] = {}
+        lived = [list[box.Job]() for _ in threads]
         for thread, effects in enumerate(threads):
-            lived[thread] = []
             for name, seconds in effects:
                 lived[thread] += [box.Job(next(numbers), rail, name, thread)] * seconds
         recorded.clear()
         watched = StallWatch([], Clocks(-2.0, -2.0, 0.0))
         watched.turn(Clocks(-1.0, -1.0, 0.0), last=False)
-        for second in range(max(map(len, lived.values())) + 2):
+        for second in range(max(map(len, lived)) + 2):
             for now in (float(second), second + 0.99):
                 running.clear()
-                current = [made[second] for made in lived.values() if made[second:]]
+                current = [made[second] for made in lived if made[second:]]
                 running.update({each.thread: each for each in current if each.name})
                 watched.turn(Clocks(now, now, 0.0), last=False)
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
@@ -66,39 +65,32 @@ def over(seconds: int) -> dict[str, float]:
     return {"over": True, "lasted_seconds": seconds}
 
 
+def both(code: str, job: str, due: int, lasted: int) -> list[tuple[Any, ...]]:
+    return [(code, job, {"seconds": due}), (code, None, over(lasted))]
+
+
 def test_a_job_is_told_by_its_name_once_it_passes_the_time_of_its_rail(
     told: Tell, recorded: Told
 ) -> None:
     for rail in ("box", *RAILS):
         code, due = TOLD_AT[rail]
         assert told(rail, [("OpenDevices", due - 1)]) == []
-        assert told(rail, [("OpenDevices", due + 1)]) == [
-            (code, "OpenDevices", {"seconds": due}),
-            (code, None, over(due + 1)),
-        ]
+        ended = both(code, "OpenDevices", due, due + 1)
+        assert told(rail, [("OpenDevices", due + 1)]) == ended
         assert [each["opens"] for each in recorded] == [False, False]
 
 
 def test_jobs_in_a_row_do_not_add_up_and_the_longest_wait_for_a_track_is_no_stall(
     told: Tell,
 ) -> None:
-    longest = int(PREPARE + RESOLVE_TIMEOUT)
-    waits = [("Resolve", longest), ("Resolve", longest)]
-    assert told("sources", [*waits, ("SearchTracks", 61)]) == [
-        ("stall.sources", "SearchTracks", {"seconds": 60}),
-        ("stall.sources", None, over(61)),
-    ]
-    first = [
-        ("stall.devices", "OpenDevices", {"seconds": 30}),
-        ("stall.devices", None, over(31)),
-    ]
+    waits = [("Resolve", int(PREPARE + RESOLVE_TIMEOUT))] * 2
+    ended = both("stall.sources", "SearchTracks", 60, 61)
+    assert told("sources", [*waits, ("SearchTracks", 61)]) == ended
+    first = both("stall.devices", "OpenDevices", 30, 31)
     assert told("devices", [("OpenDevices", 31), ("OpenDevices", 31)]) == first
     assert told("devices", [("OpenDevices", 31), ("", 2), ("RunMicSetup", 31)]) == first
-    assert told("devices", [("OpenDevices", 31), ("OpenDevices", 70)]) == [
-        *first,
-        ("stall.devices", "OpenDevices", {"seconds": 60}),
-        ("stall.devices", None, over(70)),
-    ]
+    again = both("stall.devices", "OpenDevices", 60, 70)
+    assert told("devices", [("OpenDevices", 31), ("OpenDevices", 70)]) == first + again
 
 
 def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
@@ -116,9 +108,7 @@ def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
 def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def held(
-        *turns: Clocks | float, closed: Clocks | float = 0.0
-    ) -> list[tuple[str, Any]]:
+    def held(*turns: Clocks | float, closed: Clocks | float = 0.0) -> list[Any]:
         monkeypatch.setitem(box.running, 0, box.Job(0, "box", "skip", 0))
         return Pc(recorded, monkeypatch, 0).told(*turns, closed=closed)
 
@@ -127,3 +117,4 @@ def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_aslee
     assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]
     assert held(*[0.0] * 6, closed=NIGHT) == [stall, ("stall.box", over(5))]
     assert held(NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]
+    assert held(9.0, *[0.0] * 6) == [suspended(10.0), stall, ended]

@@ -42,12 +42,8 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
 ) -> None:
     with waiting(1) as [stuck]:
         assert diagnostics.stall("stall.sound", opens=True, thread=stuck, seconds=30.0)
-        assert diagnostics.stall(
-            "stall.devices", opens=True, thread=stuck, job="OpenDevices", seconds=30.0
-        )
-        assert not diagnostics.stall(
-            "stall.devices", opens=True, thread=stuck, still=lambda: False
-        )
+        assert diagnostics.stall("stall.box", opens=True, thread=stuck, job="skip")
+        assert not diagnostics.stall("stall.box", opens=True, thread=stuck, still=bool)
         diagnostics.stall("stall.interpreter", opens=False, thread=None)
     [known, with_job, unknown] = [told.pop("threads") for told in recorded]
     for told in recorded:
@@ -63,7 +59,7 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
         }
         for opens, code, numbers, job in (
             (True, "stall.sound", {"seconds": 30.0}, {}),
-            (True, "stall.devices", {"seconds": 30.0}, {"job": "OpenDevices"}),
+            (True, "stall.box", {}, {"job": "skip"}),
             (False, "stall.interpreter", {}, {}),
         )
     ]
