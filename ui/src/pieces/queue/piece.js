@@ -14,7 +14,7 @@ import { switchButton } from "../switch.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
-/** @import { QueueEntry, State } from "../../contract.js" */
+/** @import { QueueEntry } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
@@ -92,13 +92,13 @@ function row(entry, upNext, t) {
   remove.append(line("name", t("queue.remove_short")));
   play.append(cover(entry, true), line("title", song), about);
   li.append(play, ready, save, remove, button("handle", t("queue.move", { title }), icon("grip")));
-  /** @param {State} state */
-  const paint = (state) => {
+  /** @param {Pick<Tools["mirror"], "state" | "caps">} mirror */
+  const paint = ({ state, caps }) => {
     const video = videoOn(state, entry.ref, entry.video);
     save.dataset.video = video;
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
-    save.hidden = !showsSave(state, video, entry.similar);
+    save.hidden = !showsSave(state, video, entry.similar) || !caps.includes("save");
     if (!save.hidden) paintSave(save, state, look === "saved" ? () => t("queue.saved_label", { title }) : t, looks);
     save.ariaDisabled = look === "saved" ? "true" : null;
     const { qid, coming } = state.transition ?? {};
@@ -135,6 +135,8 @@ export function playsRow(target) {
  * key that opens the search.
  * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
  * entry is still in the queue.
+ * Shuffle, Clear and Save show only to a role that may send them. When the last entry leaves with the focus in it, the
+ * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
  * chose says that a person chose them, with Clear.
@@ -155,7 +157,8 @@ export function mount(root, { send, mirror, t }) {
   const [shuffle, first, search] = [found(".shuffle"), found(".first"), found(".first button")];
   const desk = Boolean(root.closest(".desk"));
   const phone = mirror.role === "phone";
-  found("h2").textContent = t(phone ? "queue.title" : "queue.heading");
+  const heading = found("h2");
+  heading.textContent = t(phone ? "queue.title" : "queue.heading");
   const repeat = phone ? Object.assign(document.createElement("button"), {
     type: "button", className: "repeat", title: t("queue.repeat"), innerHTML: icon("repeat"),
   }) : null;
@@ -196,7 +199,8 @@ export function mount(root, { send, mirror, t }) {
     upHead.hidden = !chosen;
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
-    shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
+    clear.hidden = !mirror.caps.includes("clear");
+    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < 2;
     drawShuffle();
     drawRepeat?.();
     off.hidden = on !== false || fresh;
@@ -208,7 +212,7 @@ export function mount(root, { send, mirror, t }) {
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
     if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
-    for (const { paint } of rows) paint(mirror.state);
+    for (const { paint } of rows) paint(mirror);
     if (!built) return;
     last = seen;
     const focused = document.activeElement;
@@ -223,7 +227,8 @@ export function mount(root, { send, mirror, t }) {
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
     back?.querySelector("button")?.focus();
-    const again = back?.querySelector(control) ?? back?.querySelector("button") ?? autoplay;
+    const again = back?.querySelector(control) ?? back?.querySelector("button")
+      ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
     if (again instanceof HTMLElement) again.focus();
   };
   const redraw = () => {
