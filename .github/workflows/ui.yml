@@ -44,6 +44,10 @@ jobs:
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
           done
+          # the page of the remote role in a small window
+          for size in 320x180 480x270 180x320; do
+            uv run python tools/shot.py --seed ui/shots/remote.json --role hosted --size "$size" --out "shots/remote-$size.png" || failed=1
+          done
           for size in 1366x768 1920x1080 390x844; do
             uv run python tools/shot.py --seed ui/shots/phone.json --role phone --size "$size" --out "shots/phone-$size.png" || failed=1
           done
