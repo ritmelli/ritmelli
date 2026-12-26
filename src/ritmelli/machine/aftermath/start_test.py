@@ -2,6 +2,8 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import NoReturn
+from unittest import mock
 
 import pytest
 
@@ -70,21 +72,23 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
 ) -> None:
     hung, freed = threading.Event(), threading.Event()
 
-    def hangs(_folder: Path, /) -> dict[str, object]:
+    def hangs(*_: object, **__: object) -> NoReturn:
         hung.set()
         freed.wait(8)
-        return {}
+        raise FileNotFoundError
 
     opened(tmp_path, b"{}")
     monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
-    monkeypatch.setattr(run_state, "read", hangs)
+    monkeypatch.setattr(Path, "open", hangs)
     monkeypatch.setattr(start, "FIRST_S", 0.0)
     stop = start.start()
     thread = reading()
     assert hung.wait(5)
-    asked = time.monotonic()
-    stop()
-    took = time.monotonic() - asked
+    with mock.patch.object(thread, "join", wraps=thread.join) as join:
+        asked = time.monotonic()
+        stop()
+        took = time.monotonic() - asked
+    join.assert_called_once_with(1)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()

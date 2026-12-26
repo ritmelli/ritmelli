@@ -1,17 +1,44 @@
+import io
 import json
+import os
+import socket
 from pathlib import Path
+from unittest import mock
+
+import pytest
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.aftermath.start_test import opened, state
+from ritmelli.machine.aftermath.updater import Updater
 from ritmelli.reports.allowlist_test import SECRETS
+from ritmelli.update import client, run_state
+from ritmelli.update.client_test import Served, publish, run
 
 
 def caused(*types: str) -> bytes:
-    """The state after a round that failed with the first type, caused by the others."""
+    """The state after a round that failed with the first type, caused by the others.
+    Only the download raises an OSError with no type of its own."""
     first, *causes = [{"type": each, "frames": list[object]()} for each in types]
     fault: dict[str, object] = {**first, "causes": causes, "numbers": {}}
-    told = {"kind": "fault", "opens": True, "where": "check", "fault": fault}
+    where = "download" if "OSError" in types else "check"
+    told = {"kind": "fault", "opens": True, "where": where, "fault": fault}
     return json.dumps({"estado": "parado", "erro": "x", "fault": told}).encode()
+
+
+def left(folder: Path, reached: int, *refused: OSError) -> bytes:
+    """What a real round leaves on a PC whose network falls after it reached the server
+    so many times, and that refuses the first swaps of the state."""
+    down = [socket.gaierror(11001, "x")] * 5
+    reaches = mock.Mock(wraps=socket.create_connection)
+    reaches.side_effect = [*[mock.DEFAULT] * reached, *down]
+    swaps = mock.Mock(wraps=os.replace, side_effect=[*refused, *[mock.DEFAULT] * 5])
+    publish()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(socket, "create_connection", reaches)
+        patch.setattr(os, "replace", swaps)
+        patch.setattr(client.time, "sleep", mock.Mock())
+        run(folder)
+    return (folder / run_state.NAME).read_bytes()
 
 
 def test_each_error_of_the_update_task_is_told_once_each_time_the_app_opens(
@@ -20,12 +47,14 @@ def test_each_error_of_the_update_task_is_told_once_each_time_the_app_opens(
     text = " ".join(SECRETS)
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
-    opened(tmp_path, None, first, first, second, well, first, second)
+    offline = caused("URLError", "gaierror")
+    opened(tmp_path, None, first, first, second, well, first, second, offline, offline)
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
-    assert told == [("updater", "round", True), ("updater", "check", True)]
+    once = [("updater", "round", True), ("updater", "check", True)]
+    assert told == [*once, ("updater", "check", False)]
     opened(tmp_path, second)
     types = [each["fault"]["type"] for each in recorded]
-    assert types == ["LookupError", "KeyError", "KeyError"]
+    assert types == ["LookupError", "KeyError", "URLError", "KeyError"]
     assert not [secret for secret in SECRETS if secret in str(recorded)]
 
 
@@ -33,12 +62,78 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     tmp_path: Path, recorded: Told
 ) -> None:
     dropped = "TimeoutError ConnectionResetError ConnectionAbortedError".split()
-    offline = [("URLError", "gaierror"), ("RemoteDisconnected",)]
+    refused = ("URLError", "ConnectionRefusedError")
+    offline = [("URLError", "gaierror"), refused, ("RemoteDisconnected",)]
     offline += [("OSError", each) for each in dropped]
-    others = [("URLError", "SSLCertVerificationError"), ("OSError", "HTTPError")]
+    others = [
+        ("URLError", "SSLCertVerificationError"),
+        ("OSError", "URLError", "SSLCertVerificationError"),
+        ("OSError", "HTTPError"),
+        ("OSError",),
+        ("PermissionError", "OSError", "URLError"),
+    ]
     opened(tmp_path, *(caused(*types) for types in (*offline, *others)))
     opens = [each["opens"] for each in recorded]
     assert opens == [False] * len(offline) + [True] * len(others)
+
+
+def test_an_error_comes_whole_and_is_quiet_only_when_the_network_stopped_the_round(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(Served.files, "/setup.exe")
+    denied = [PermissionError(13, "x") for _ in range(run_state.TRIES)]
+    states = [
+        left(tmp_path / "check", 0),
+        left(tmp_path / "download", 2),
+        left(tmp_path / "denied", 0, *denied),
+        left(tmp_path / "full", 0, OSError(28, "x")),
+        left(tmp_path / "served", 7),
+    ]
+    opened(tmp_path, *states)
+    told = [(each["where"], each["fault"]["type"], each["opens"]) for each in recorded]
+    quiet = [("check", "URLError", False), ("download", "OSError", False)]
+    ours = [("round", "PermissionError", True), ("round", "OSError", True)]
+    assert told == [*quiet, *ours, ("download", "OSError", True)]
+    for each, kept in zip(recorded, states, strict=True):
+        own = {name: each[name] for name in ("at", "up", "opens")}
+        assert each == {**json.loads(kept)["fault"], **own, "process": "updater"}
+    served = recorded[-1]["fault"]
+    assert served["frames"][-1]["function"] == "download"
+    assert served["numbers"] == {"http": 404}
+
+
+def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses the swap of an open file, so it closes before the decoding."""
+    bigger, next_ = tmp_path / "bigger", tmp_path / "next"
+    small, updater = caused("LookupError"), Updater(tmp_path)
+    for file in (tmp_path / run_state.NAME, next_):
+        file.write_bytes(small)
+    bigger.write_bytes(caused("KeyError") + b" " * (256 << 10))
+    swaps, loads, steps = [bigger, next_], json.loads, list[object]()
+
+    class Held(io.FileIO):
+        def close(self) -> None:
+            steps.extend([] if self.closed else [self.tell()])
+            super().close()
+
+    def opens(path: Path, mode: str, **_: object) -> Held:
+        os.replace(swaps.pop(0), path)
+        steps.append(mode)
+        return Held(path)
+
+    def decodes(state: bytes) -> object:
+        steps.append("decoded")
+        return loads(state)
+
+    monkeypatch.setattr(Path, "open", opens)
+    monkeypatch.setattr(json, "loads", decodes)
+    with pytest.raises(ValueError):
+        updater.read()
+    updater.read()
+    assert steps == ["rb", (256 << 10) + 1, "rb", len(small), "decoded"]
+    assert [each["fault"]["type"] for each in recorded] == ["LookupError"]
 
 
 def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it(
@@ -51,6 +146,9 @@ def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it
         opened(tmp_path, damaged)
     opened(tmp_path, full)
     told = [(each["where"], each["fault"]["type"]) for each in recorded]
-    unread = [("aftermath.updater", "ValueError")] * 3
-    assert told == [*unread, ("check", "LookupError")]
+    unread = [("aftermath.updater", each) for each in ("JSONDecodeError", "ValueError")]
+    assert told == [*unread, unread[1], ("check", "LookupError")]
     assert "Secreto" not in str(recorded)
+    (tmp_path / "unreadable" / run_state.NAME).mkdir(parents=True)
+    with pytest.raises(OSError):
+        Updater(tmp_path / "unreadable").read()

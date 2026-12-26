@@ -2,6 +2,7 @@
 its state keeps it as data until the next round. A setup that failed, or that changed
 after its check, leaves only a text there, and nothing here tells it."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -16,9 +17,14 @@ NO_NETWORK = frozenset(
 )
 
 
-def _no_network(fault: Any, /) -> bool:
-    types = {each["type"] for each in (fault, *fault["causes"])}
-    return CERTIFICATE not in types and not types.isdisjoint(NO_NETWORK)
+def _no_network(found: Any, /) -> bool:
+    """Whether the network is what stopped the round. The download raises an error of
+    its own from the one of the network. Any other error that has the network among its
+    causes came later and took its place, such as a state that could not be written."""
+    fault = found["fault"]
+    types = [each["type"] for each in (fault, *fault["causes"])]
+    stopped = types[: 2 if found["where"] == "download" else 1]
+    return CERTIFICATE not in types and not NO_NETWORK.isdisjoint(stopped)
 
 
 class Updater:
@@ -30,19 +36,19 @@ class Updater:
         self._told: list[Any] = []
 
     def read(self) -> None:
-        file = self._folder / run_state.NAME
-        if not file.exists():
+        """The update task swaps the whole file at once, which Windows refuses while it
+        is open here. So it is measured by what is read, and decoded once it closes."""
+        try:
+            with (self._folder / run_state.NAME).open("rb") as file:
+                state = file.read(MOST_BYTES + 1)
+        except FileNotFoundError:
             return
-        state: dict[str, Any] = {}
-        if file.stat().st_size <= MOST_BYTES:
-            state = run_state.read(self._folder)
-        if not state:
+        if len(state) > MOST_BYTES:
             raise ValueError
-        found = state.get("fault")
+        found = json.loads(state).get("fault")
         if found is None or found in self._told:
             return
-        quiet = _no_network(found["fault"])
-        fault = {**found, "opens": False} if quiet else found
+        fault = {**found, "opens": False} if _no_network(found) else found
         if not diagnostics.passed("updater", fault):
             raise ValueError
         self._told.append(found)
