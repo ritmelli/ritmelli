@@ -3,7 +3,9 @@ from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
     DeckEnded,
+    DeckFed,
     DeckStarted,
+    DeckStarved,
     GainAimed,
     LoadDeck,
     LoudnessMeasured,
@@ -11,7 +13,15 @@ from ritmelli.audio.effects import (
     SwapStream,
 )
 from ritmelli.audio.feeder import Feed
-from ritmelli.audio.messages import Ended, Failed, HandedOver, Measured, Started
+from ritmelli.audio.messages import (
+    Ended,
+    Failed,
+    Fed,
+    HandedOver,
+    Measured,
+    Started,
+    Starved,
+)
 from ritmelli.audio.run_test import A, B, attached
 from ritmelli.audio.run_test import detached as detached
 from ritmelli.audio.transition.planner import VOLUME, Planned
@@ -22,12 +32,16 @@ STREAM = LoadDeck("https://a", 0.0, False, None, "youtube:a")
 def test_the_adopted_load_ends_and_is_measured_with_the_adopt_until_a_load() -> None:
     _, posted = attached()
     run.load_deck(A, posted.append)
+    run.on_event(Starved(token=1, frame=480))
     run.adopt_deck(adopt := AdoptDeck(), posted.append)
     run.on_event(Measured(token=1, lufs=-14.0, whole=True))
+    run.on_event(Fed(token=1))
     run.on_event(Ended(token=1, frame=960, seconds=2.0))
     run.load_deck(B, posted.append)
-    run.on_event(Ended(token=1, frame=1440, seconds=3.0))
-    assert posted == [LoudnessMeasured(adopt, -14.0), DeckEnded(adopt, 960, 2.0)]
+    for late in (Fed(1), Starved(1, 1440), Ended(1, 1440, 3.0)):
+        run.on_event(late)
+    measured, ended = LoudnessMeasured(adopt, -14.0), DeckEnded(adopt, 960, 2.0)
+    assert posted == [DeckStarved(A), measured, DeckFed(adopt), ended]
 
 
 def test_the_adopted_load_lets_out_no_start_and_no_failure() -> None:
