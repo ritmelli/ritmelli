@@ -1,3 +1,4 @@
+import io
 import sys
 import threading
 import time
@@ -48,15 +49,19 @@ def reading() -> threading.Thread:
 
 
 def test_a_read_that_breaks_leaves_one_fault_until_one_goes_well(
-    tmp_path: Path, recorded: Told
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     wrong = state(tmp_path, LookupError())
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
-    waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
-    assert waits == [20, 600, 600, 600, 600, 600]
+    torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
+    waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
+    assert waits == [20, *[600] * 8]
+    opens = [mock.DEFAULT, PermissionError(13, "x"), mock.DEFAULT, mock.DEFAULT]
+    monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
+    assert opened(tmp_path, wrong, wrong) == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
-    broken = ("app", "aftermath.updater", True)
-    assert told == [broken, ("updater", "round", True), broken]
+    broken, well = ("app", "aftermath.updater", True), ("updater", "round", True)
+    assert told == [broken, well, broken, broken, well]
 
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
@@ -68,7 +73,7 @@ def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> Non
 
 @pytest.mark.timeout(10)
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hung, freed = threading.Event(), threading.Event()
 
@@ -77,8 +82,6 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
         freed.wait(8)
         raise FileNotFoundError
 
-    opened(tmp_path, b"{}")
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
     monkeypatch.setattr(Path, "open", hangs)
     monkeypatch.setattr(start, "FIRST_S", 0.0)
     stop = start.start()
@@ -88,7 +91,7 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
         asked = time.monotonic()
         stop()
         took = time.monotonic() - asked
-    join.assert_called_once_with(start.STOP_S)
+    join.assert_called_once_with(1)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()
