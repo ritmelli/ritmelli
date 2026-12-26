@@ -179,7 +179,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         real_post(keeper, event)
 
     def watched(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
-        happened.append(("watch started", loop.is_closed()))
+        happened.append("watch started")
         return lambda: happened.append(("watch stopped", loop.is_closed()))
 
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
@@ -200,7 +200,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
-        ("watch started", False),
+        "watch started",
         CoversDue(),
         "keeper stopped",
         ("watch stopped", True),

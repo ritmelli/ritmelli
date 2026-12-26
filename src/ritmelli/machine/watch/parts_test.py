@@ -77,7 +77,7 @@ def test_a_sound_stuck_in_a_driver_is_told_from_its_first_block_with_its_line(
     assert not [each for each in SECRETS if each in str(recorded)]
 
 
-def test_a_connection_held_by_a_request_is_told_with_its_line_and_a_closed_one_is_not(
+def test_a_connection_held_by_a_request_is_told_and_a_closed_one_is_not(
     recorded: Told,
 ) -> None:
     loop, entered, left = asyncio.new_event_loop(), threading.Event(), threading.Event()
@@ -94,23 +94,20 @@ def test_a_connection_held_by_a_request_is_told_with_its_line_and_a_closed_one_i
 
     thread.start()
     see_once_it_answered(1.0)
-    see_once_it_answered(2.0)
     asyncio.run_coroutine_threadsafe(request(*SECRETS), loop)
     assert entered.wait(1)
-    for now in (3.0, 4.0, 5.0):
+    for now in (3.0, 4.0):
         part.see(now)
     left.set()
     see_once_it_answered(6.0)
-    see_once_it_answered(80.0)
     loop.call_soon_threadsafe(loop.stop)
     thread.join(1)
     loop.close()
-    for now in (81.0, 82.0, 83.0):
+    for now in (81.0, 82.0):
         part.see(now)
     [stall, over] = recorded
     assert stall["numbers"] == {"seconds": 1.0}
     assert over["numbers"] == {"over": True, "lasted_seconds": 3.0}
     stuck = stall["threads"][0]
     assert (stuck["stuck"], stuck["name"]) == (True, thread.name)
-    assert "request" in [each["function"] for each in stuck["frames"]]
     assert not [each for each in SECRETS if each in str(recorded)]

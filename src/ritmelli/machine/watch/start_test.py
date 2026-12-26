@@ -25,6 +25,7 @@ class Pc:
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
+        self.loop = Mock(is_closed=lambda: False)
 
     def told(self, *held: float, sound: str | None) -> list[tuple[str, Any]]:
         """The code and the numbers of each line. `sound` is the script of the only part
@@ -51,7 +52,8 @@ class Pc:
 
             self.patch.setattr(start, "parts", only)
         self.recorded.clear()
-        stop = start.start(Mock(is_closed=lambda: False))
+        self.loop.reset_mock()
+        stop = start.start(self.loop)
         assert ended.wait(1)
         stop()
         return [(each["code"], each["numbers"]) for each in self.recorded]
@@ -71,7 +73,9 @@ def test_each_part_is_told_in_its_own_time_and_off_windows_there_is_no_window(
         pc.patch.setattr(audio, "meter", lambda: meter(next(frames), 0.0))
         pc.patch.setattr(window, "hung", lambda: next(hung))
         pc.patch.setattr(sys, "platform", platform)
-        return pc.told(*[0.0] * 9, sound=None)
+        told = pc.told(*[0.0] * 9, sound=None)
+        pc.loop.call_soon_threadsafe.assert_called_once()
+        return told
 
     anywhere = [
         ("stall.sound", {"seconds": 3.0}),

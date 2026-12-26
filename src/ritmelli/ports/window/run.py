@@ -273,8 +273,8 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 
 
 def _listed(window: webview.Window, /) -> None:
-    """Lists the window once it shows, with its handle and its thread for hung(). Only
-    before_show runs on that thread."""
+    """Lists the window once it shows, with its handle and its thread for hung(). Both
+    come from before_show, since shown and closed run on threads of their own."""
 
     def before_show() -> None:
         own = window.native.Handle.ToInt64(), get_ident()
