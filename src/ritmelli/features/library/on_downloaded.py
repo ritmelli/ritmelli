@@ -7,7 +7,10 @@ from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
 from ritmelli.features.queue.ops.follow import follow
-from ritmelli.features.queue.ops.from_youtube import from_youtube
+from ritmelli.features.queue.ops.from_youtube import (
+    downloaded_from_youtube,
+    from_youtube,
+)
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.video_of import video_of
@@ -45,6 +48,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     state = state.put(
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
+    state = downloaded_from_youtube(state, event.of.ref, record)
     saved = SaveShelf(shelf, (AudioFile(video, event.file),))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
