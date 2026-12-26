@@ -144,16 +144,26 @@ def test_a_no_counts_from_the_next_report_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gone: list[str] = []
+    envelope = Report.envelope
 
     def may(report: Report) -> bool:
+        run.sender.wake()
+        if report.id == "b":
+            gone.extend(["a", "b"])
         return report.id not in gone
 
-    run = Run(monkeypatch, tmp_path, TAKEN, OFFLINE, may=may)
-    run.on_post = partial(gone.extend, ["b", "d"])
-    run.put("a", "b", "c", "d")
+    def no_and_close(report: Report, now: float) -> bytes:
+        if report.id == "e":
+            gone.append("e")
+            run.sender.stop()
+        return envelope(report, now)
+
+    monkeypatch.setattr(Report, "envelope", no_and_close)
+    run = Run(monkeypatch, tmp_path, TAKEN, may=may)
+    run.on_post = partial(gone.append, "d")
+    run.put("a", "b", "c", "d", "e", "f")
     run.sender.start()
-    assert [each for _, each in run.posted] == ["a", "c"]
-    assert names(Spool(tmp_path)) == ["c"]
+    assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["f"])
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(

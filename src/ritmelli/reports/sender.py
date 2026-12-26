@@ -28,8 +28,8 @@ LONGEST_ASKED = Constant(
 
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
-    all that wait, so a choice the person made while the last one was on its way counts.
-    A report that may not leave goes from the disk."""
+    all that wait, and right before the post once more about that one, so the choice of
+    that moment counts. A report that may not leave goes from the disk."""
 
     def __init__(
         self, spool: Spool, server: Server, may: Callable[[Report], bool], /
@@ -92,7 +92,11 @@ class Sender:
 
     def _send(self, report: Report, /) -> None:
         now = time()
-        status, asked = self._server.post(report.envelope(now))
+        envelope = report.envelope(now)
+        if not self._may(report):
+            self._spool.drop(report.id)
+            return
+        status, asked = self._server.post(envelope)
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
             self._spool.sent(report.id, now)
