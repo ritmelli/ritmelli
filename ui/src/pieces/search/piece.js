@@ -397,19 +397,29 @@ export function mount(root, { send, mirror, t }) {
     return true;
   }
 
+  /**
+   * A row is on the deck when the deck names its video, or when both are one record of the shelf: the deck can name the
+   * record by its id, or by another link of the same video, and not by the link of the row. The row keeps the ref the
+   * deck gave its song, for when the state stops tying the two, as while the link downloads again.
+   */
   function mark() {
     const deck = mirror.state.playback;
+    const track = deck?.track;
+    const onDeck = track ? videoOn(mirror.state, track.ref, track.video) : "";
+    const { kept: record } = saveLook(mirror.state, onDeck);
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
-      const { look: saveState, percent } = saveLook(mirror.state, video);
+      const { look: saveState, percent, kept } = saveLook(mirror.state, video);
       const named = lit && saveState === "save" ? () => t("search.result.download_label", { title }) : t;
       paintSave(save, mirror.state, named, looks);
       /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const rowStatus =
-        deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
+      const same = track && (track.video === video || track.ref === `youtube:${video}` || onDeck === video ||
+        (kept && kept === record) || li.dataset.deckRef === track.ref);
+      if (same) li.dataset.deckRef = track.ref;
+      const rowStatus = same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
       li.toggleAttribute("data-loading", rowStatus === "loading");
