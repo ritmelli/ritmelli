@@ -1,7 +1,8 @@
 """Enqueue: the entry goes before the similar entries of autoplay; with shuffle on and
 no next, at a random place before them. A video on the shelf goes as its record; one
 off it starts to download now, unless the shelf file did not open. The remote queues
-by request, in mode queue. An idle deck, or one whose track ended, plays the entry now.
+by request, in mode queue. An idle deck, or one whose track ended, plays the entry now,
+unless the app is closing.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """

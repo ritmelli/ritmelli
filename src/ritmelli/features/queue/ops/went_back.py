@@ -9,7 +9,8 @@ from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.transition.state import DeckChanged
-from ritmelli.kernel import Outcome, Result, State
+from ritmelli.features.window.state import WindowState
+from ritmelli.kernel import Outcome, Rejected, Result, State
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,8 @@ class WentBack(Result):
 
 
 def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
+    if state[WindowState].closing:
+        return Outcome(state, rejected=Rejected("queue.no_previous"))
     last = None if restart else back(state)
     if last is None:
         state, seek = rewound(state)
