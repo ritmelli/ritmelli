@@ -44,6 +44,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.session import run as session
@@ -245,6 +246,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         session.stop()
@@ -254,6 +256,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
         stop_health()
         voice_changer.stop()
         stop_sound()
