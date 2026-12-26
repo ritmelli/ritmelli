@@ -10,8 +10,7 @@ KNOWN = ("version", "records", "imported", "waiting")
 
 @dataclass(frozen=True)
 class WaitingFile:
-    """The audio file of a deleted record, still in the folder. Another file that took
-    its name since has another size or another time, and is not it."""
+    """A file of a deleted record. One with another size or time is not it."""
 
     file: str
     size: int
