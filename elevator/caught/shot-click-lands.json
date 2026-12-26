@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/shot_keys_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T14:05:41+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "dc1f289a118fadbdfe428c01c9ac63f6d476173c7a0676011d2d7dd19d5fd222"
+}
