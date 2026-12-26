@@ -72,7 +72,7 @@ def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> N
         done = ask_channel(state)
         assert done.effects == (FindChannel(f"youtube:{video}"), STEP)
         state = done.state
-    assert ask_channel(state).effects == (STEP,)
+    assert ask_channel(state.put(PLAYING)).effects == (STEP,)
 
 
 @pytest.mark.parametrize(
