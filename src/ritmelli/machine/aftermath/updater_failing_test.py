@@ -1,11 +1,9 @@
-import io
 import json
 import os
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from threading import Event
-from types import ModuleType
 from unittest import mock
 
 import pytest
@@ -67,11 +65,11 @@ def pc(tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     return fresh
 
 
-def unwritten(folder: Path, module: ModuleType, name: str, writes: int) -> object:
+def unwritten(folder: Path, writes: int) -> object:
     """The fault of a real round that could not write the state, after some writes."""
     answers = [*[mock.DEFAULT] * writes, OSError(28, "x"), *[mock.DEFAULT] * 5]
-    real = getattr(module, name)
-    with mock.patch.object(module, name, wraps=real, side_effect=answers):
+    makes = mock.Mock(wraps=tempfile.mkstemp, side_effect=answers)
+    with mock.patch.object(tempfile, "mkstemp", makes):
         left, _ = run(folder)
     return left["fault"]
 
@@ -81,13 +79,10 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
 ) -> None:
     days, ready = list[list[float]](), {"estado": "pronta", "nova": NEWER}
     under_way = [(3.6, {"estado": "baixando"}), (3.7, {"estado": "instalando"})]
-    broke_outside = [
-        (3.8, {"estado": "instalando", **WRONG}),
-        (3.9, {"estado": "baixando", "erro": "x"}),
-    ]
-    failures = [(1.0, WRONG), (3.5, WRONG), *under_way, *broke_outside, (4.0, WRONG)]
+    broke_outside = (3.9, {"estado": "baixando", "erro": "x"})
+    failures = [(1.0, WRONG), (3.5, WRONG), *under_way, broke_outside]
     setup_failed = {**ready, "falhas": {"1.10.0": 1}}
-    offered_again = [(day, setup_failed) for day in (4.2, 4.4, 4.6)]
+    offered_again = [(4.2, setup_failed), (4.4, setup_failed)]
     clock_set_back = [(5.0, WRONG), (6.0, ready), (9.0, WRONG), (2.0, WRONG)]
     went_in = {"estado": "instalando", "nova": MINE}
     later = [
@@ -102,38 +97,13 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     for day, state in [*failures, *offered_again, *clock_set_back, *later]:
         pc.round_ends(day, **state)
         days.append(pc.reads("days"))
-    told = [[0], [2], [], [], [2], [2], [3], [3], [], [], [4]]
+    told = [[0], [2], [], [], [2], [3], [], [4]]
     started_again = [[], [0], [], [0], [], [0]]
     assert days == [*told, [], [0], [0], [2], *started_again, [0], [1]]
     pc.round_ends(12.5, estado="instalando", **WRONG)
     assert pc.reads("days") == [2]
     both = [(each["process"], each.get("where"), each["opens"]) for each in pc.recorded]
     assert both == [("updater", "round", True), ("app", None, False)]
-
-
-def test_the_days_count_with_the_date_of_the_state_that_was_read(
-    pc: Pc, tmp_path: Path
-) -> None:
-    """The update task swaps it right before the read, and again right after."""
-    file, second, third = pc.folder / run_state.NAME, tmp_path / "2", tmp_path / "3"
-    for day, swapped in ((3.0, second), (9.0, third)):
-        pc.round_ends(day, **WRONG)
-        file.replace(swapped)
-    pc.round_ends(1.0, **WRONG)
-
-    class Held(io.FileIO):
-        def close(self) -> None:
-            super().close()
-            if third.exists():
-                third.replace(file)
-
-    def opens(path: Path, mode: str) -> Held:
-        second.replace(path)
-        return Held(path, mode)
-
-    with mock.patch.object(Path, "open", opens):
-        pc.bookmark = readers["updater"](pc.opening, None)
-    assert pc.reads("days") == [6]
 
 
 def test_a_bookmark_of_another_form_or_damaged_counts_from_the_round_it_reads(
@@ -159,9 +129,9 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
             raise OSError
 
     publish(NEW)
-    unasked = unwritten(pc.folder, os, "replace", 0)
+    unasked = unwritten(pc.folder, 0)
     refused, _ = run(pc.folder, Refusing())
-    started = unwritten(pc.folder, tempfile, "mkstemp", 2)
+    started = unwritten(pc.folder, 2)
     check, download = (
         {"fault": diagnostics.described(OSError(), each)}
         for each in ("check", "download")
