@@ -1,7 +1,7 @@
 import ctypes
 import socket
 from collections.abc import Iterator
-from ipaddress import IPv4Address, IPv4Network
+from ipaddress import IPv4Address, IPv4Interface, IPv4Network
 from typing import NamedTuple
 
 ERROR_BUFFER_OVERFLOW = 111
@@ -10,18 +10,29 @@ IF_TYPE_ETHERNET_CSMACD = 6
 IF_TYPE_IEEE80211 = 71
 IF_OPER_STATUS_UP = 1
 SIN_ADDR = 4
+MIB_IF_ROW2_SIZE = 1352
+MIB_IF_ROW2_FLAGS = 1152
+HARDWARE_INTERFACE = 0x1
+CONNECTOR_PRESENT = 0x4
+REAL = HARDWARE_INTERFACE | CONNECTOR_PRESENT
 HOME_NETWORKS = tuple(
     IPv4Network(each) for each in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
 
 
 class HomeAdapter(NamedTuple):
-    """One address of a home network. gateway says whether its adapter has a gateway of
-    a home network: ZeroTier says it is Ethernet, and its gateway is 25.255.255.254."""
+    """An address of a home network, and the adapter that has it. gateway is the one in
+    the subnet of that address: ZeroTier says it is Ethernet, and its gateway is
+    25.255.255.254. hardware is False for what Windows does not say is a real card."""
 
     address: str
-    gateway: bool
+    adapter: int
+    gateway: str | None
+    hardware: bool
     metric: int
+
+    def network(self) -> tuple[str, int, str | None]:
+        return self.address, self.adapter, self.gateway
 
 
 class Address(ctypes.Structure):
@@ -31,6 +42,15 @@ class Address(ctypes.Structure):
         ("length_and_flags", ctypes.c_uint32 * 2),
         ("next", ctypes.c_void_p),
         ("sockaddr", ctypes.c_void_p),
+    ]
+
+
+class Unicast(Address):
+    """IP_ADAPTER_UNICAST_ADDRESS_LH, whose prefix is the length of the subnet."""
+
+    _fields_ = [
+        ("sockaddr_length_to_lease", ctypes.c_uint32 * 8),
+        ("prefix", ctypes.c_uint8),
     ]
 
 
@@ -53,6 +73,8 @@ class Adapter(ctypes.Structure):
         ("wins_server", ctypes.c_void_p),
         ("gateway", ctypes.c_void_p),
         ("ipv4_metric", ctypes.c_uint32),
+        ("ipv6_metric", ctypes.c_uint32),
+        ("luid", ctypes.c_uint64),
     ]
 
 
@@ -63,19 +85,27 @@ def _linked[T: ctypes.Structure](kind: type[T], at: int | None, /) -> Iterator[T
         at = each.next
 
 
-def _home_addresses(first: int | None, /) -> list[str]:
-    at_home: list[str] = []
-    for each in _linked(Address, first):
-        address = IPv4Address(ctypes.string_at(each.sockaddr + SIN_ADDR, 4))
-        if any(address in network for network in HOME_NETWORKS):
-            at_home.append(str(address))
-    return at_home
+def _ip(each: Address, /) -> IPv4Address:
+    return IPv4Address(ctypes.string_at(each.sockaddr + SIN_ADDR, 4))
+
+
+def _gateway(adapter: Adapter, unicast: Unicast, /) -> str | None:
+    subnet = IPv4Interface((_ip(unicast), min(unicast.prefix, 32))).network
+    gateways = map(_ip, _linked(Address, adapter.gateway))
+    return next((str(each) for each in gateways if each in subnet), None)
+
+
+def _hardware(windows: ctypes.CDLL, luid: int, /) -> bool:
+    row = (ctypes.c_uint64 * (MIB_IF_ROW2_SIZE // 8))(luid)
+    failed = windows.GetIfEntry2(ctypes.byref(row))
+    return not failed and bytes(row)[MIB_IF_ROW2_FLAGS] & REAL == REAL
 
 
 def home_adapters() -> list[HomeAdapter]:
     """Each address of a home network this PC has now on an Ethernet or Wi-Fi adapter
     that is up. The list is empty when Windows answers with an error."""
-    read = ctypes.WinDLL("iphlpapi").GetAdaptersAddresses
+    windows = ctypes.WinDLL("iphlpapi")
+    read = windows.GetAdaptersAddresses
     size = ctypes.c_uint32()
     table = ctypes.create_string_buffer(0)
     asked = socket.AF_INET, GAA_FLAG_INCLUDE_GATEWAYS, None
@@ -85,10 +115,15 @@ def home_adapters() -> list[HomeAdapter]:
         return []
     return [
         HomeAdapter(
-            address, bool(_home_addresses(adapter.gateway)), adapter.ipv4_metric
+            str(address),
+            adapter.luid,
+            _gateway(adapter, unicast),
+            _hardware(windows, adapter.luid),
+            adapter.ipv4_metric,
         )
         for adapter in _linked(Adapter, ctypes.addressof(table))
         if adapter.type in (IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211)
         and adapter.status == IF_OPER_STATUS_UP
-        for address in _home_addresses(adapter.unicast)
+        for unicast in _linked(Unicast, adapter.unicast)
+        if any((address := _ip(unicast)) in network for network in HOME_NETWORKS)
     ]

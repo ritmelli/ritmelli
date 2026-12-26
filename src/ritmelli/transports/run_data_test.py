@@ -145,7 +145,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)

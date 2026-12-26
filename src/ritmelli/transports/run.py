@@ -8,9 +8,9 @@ import sys
 import threading
 import webbrowser
 from asyncio import sleep
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from operator import attrgetter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -45,7 +45,7 @@ from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
-from ritmelli.ports.network.run import home_adapters
+from ritmelli.ports.network.run import HomeAdapter, home_adapters
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -259,15 +259,26 @@ def routed_address() -> str | None:
     return None if address.startswith(("127.", "169.254.")) else address
 
 
-def home_address() -> str | None:
-    """The address the default route leaves by. While some adapter has a gateway of a
-    home network and that route leaves by none of them, such as with a VPN on, the one
-    of the lowest metric among them."""
+def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
+    """The ones that can have a site while the default route leaves by something else:
+    a real card with a gateway, and an address that no other adapter has."""
+    had = Counter(each.address for each in adapters)
+    real = [each for each in adapters if each.hardware and each.gateway]
+    return [each for each in real if had[each.address] == 1]
+
+
+def home_address(
+    adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
+) -> str | None:
+    """The address the default route leaves by. When that is a VPN, the home network of
+    last, the one before the VPN, or else the one of the lowest metric."""
     routed = routed_address()
-    homes = [each for each in home_adapters() if each.gateway]
-    if not homes or routed in [each.address for each in homes]:
+    by_route = [each for each in adapters if each.address == routed]
+    found = homes(adapters)
+    if routed is None or not found or any(e.hardware or e.gateway for e in by_route):
         return routed
-    return min(homes, key=attrgetter("metric")).address
+    before = last and last.network()
+    return min(found, key=lambda each: (each.network() != before, each.metric)).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
@@ -284,13 +295,17 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
 
 async def at_home(running: Served, /) -> None:
     home: Home | None = None
+    last: HomeAdapter | None = None
     failed = False
     broke = False
     url: str | None = None
     while True:
         try:
             try:
-                address = home_address()
+                adapters = home_adapters()
+                address = home_address(adapters, last)
+                here = (each for each in homes(adapters) if each.address == address)
+                last = next(here, last)
                 if home and (home.fell() or address != home.address):
                     await home.close()
                     running.hosts.discard(f"{home.address}:{running.port}")
