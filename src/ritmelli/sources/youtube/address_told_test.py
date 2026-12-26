@@ -14,8 +14,8 @@ from ritmelli.sources.youtube.address_test import (
 from ritmelli.sources.youtube.address_test import slept as slept
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, plant
 from ritmelli.sources.youtube.failures_test import CARRIED, RELEASE, SECRETS, Told
+from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
-from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
 from ritmelli.sources.youtube.source_test import offline, served
 
 FAST = {"fast": True, "attested": False, "yt_dlp": RELEASE}
@@ -39,15 +39,35 @@ def faults(recorded: Told) -> list[tuple[str, bool, str]]:
     return [(each["where"], each["opens"], each["fault"]["type"]) for each in told]
 
 
-def test_the_fast_stream_is_told_once_with_the_visitor_that_asked(
+def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with_none(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
-    plant_youtube_dl(monkeypatch, {WATCH: INFO})
+    read = attested.visitor
+
+    def dropped_once_read() -> str | None:
+        visitor = read()
+        attested.forget(visitor)
+        return visitor
+
+    monkeypatch.setattr(attested, "visitor", dropped_once_read)
+    made = plant_youtube_dl(monkeypatch, {WATCH: INFO})
     assert address.resolve(VIDEO)["stream"] == STREAM
     plant("attested-1", attested.clock())
     assert address.resolve(VIDEO)["stream"] == STREAM
+    sent = [each.options["extractor_args"]["youtube"]["visitor_data"] for each in made]
+    assert sent == [["visitor-1"], ["attested-1"]]
+    plant_music(monkeypatch, FakeMusic("", {}), FakeMusic("", {}))
+    with pytest.raises(RuntimeError, match="no YouTube Music visitor id"):
+        address.fast_visitor()
+    assert address.resolve(VIDEO)["stream"] == STREAM
+    assert address.breaker == 1
     given = {"tries": 1, "fast_off": False}
-    assert reasons(recorded) == [(GIVEN, FAST | given), (GIVEN, TRUSTED | given)]
+    assert reasons(recorded) == [
+        (GIVEN, FAST | given),
+        (GIVEN, TRUSTED | given),
+        ("youtube.stream_other", FAST | {"times": 1, "recovered": True}),
+        (GIVEN, USUAL | given | {"tries": 2}),
+    ]
 
 
 def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(

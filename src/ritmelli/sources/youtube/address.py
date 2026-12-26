@@ -39,19 +39,25 @@ type Failure = tuple[StreamPath, Exception]
 USUAL = StreamPath(fast=False, attested=False)
 
 
-def stream_options(fast: bool) -> dict[str, Any]:
+def fast_visitor() -> tuple[str, bool]:
+    """The visitor that the fast stream sends, and whether Edge attested it. One read
+    says both: between two, it can expire, or another process can drop it."""
+    asked = attested.visitor()
+    visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
+    if not visitor:
+        raise RuntimeError("no YouTube Music visitor id")
+    return visitor, asked is not None
+
+
+def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
     chosen = client.options() | {
         "noplaylist": True,
         "skip_download": True,
         "format": AUDIO,
     }
     if fast:
-        visitor = attested.visitor() or client.music().headers.get("X-Goog-Visitor-Id")
-        if not visitor:
-            raise RuntimeError("no YouTube Music visitor id")
-        chosen["extractor_args"] = {
-            "youtube": FAST_STREAM | {"visitor_data": [visitor]}
-        }
+        sent = visitor or fast_visitor()[0]
+        chosen["extractor_args"] = {"youtube": FAST_STREAM | {"visitor_data": [sent]}}
     return chosen
 
 
@@ -90,22 +96,22 @@ def _attempt(
     before = breaker
     fast = ""
     if breaker < TRIP:
-        asked = attested.visitor()
-        path = StreamPath(fast=True, attested=bool(asked))
+        visitor, trusted = None, False
         try:
-            found = _stream(target, stream_options(True))
+            visitor, trusted = fast_visitor()
+            found = _stream(target, stream_options(True, visitor))
         except Exception as error:
-            failed.append((path, error))
+            failed.append((StreamPath(fast=True, attested=trusted), error))
             failures.unexplained(error, "resolve")
             fast = str(error)
             if failures.kind(error) == "bot":
                 breaker = int(TRIP)
-                attested.forget(asked)
+                attested.forget(visitor)
             else:
                 breaker += 1
         else:
             breaker = 0
-            return path, found
+            return StreamPath(fast=True, attested=trusted), found
     try:
         return USUAL, _stream(target, stream_options(False) | {"format": audio})
     except Exception as error:
