@@ -79,7 +79,8 @@ def download(
         stalled = 0 if done > before else stalled + 1
         stopped = f"stopped at {done / 2**20:.1f} of {size / 2**20:.1f} MB ({reason})"
         if stalled > len(RETRY_WAITS_S):
-            raise OSError(f"the download {stopped}")
+            cause = reason if isinstance(reason, Exception) else None
+            raise OSError(f"the download {stopped}") from cause
         wait = RETRY_WAITS_S[max(stalled - 1, 0)]
         print(f"update: the download {stopped}; again in {wait:.0f} s", flush=True)
         time.sleep(wait)

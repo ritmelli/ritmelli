@@ -1,3 +1,4 @@
+import contextlib
 import importlib
 import sys
 from collections.abc import Callable, Mapping
@@ -71,6 +72,10 @@ def _warm(_: Mapping[str, Any], __: Progress) -> None:
         warm.warm()
     except Exception as error:
         print(f"warm failed ({errors.message(error)})", file=sys.stderr)
+        with contextlib.suppress(Exception):
+            from ritmelli.sources.youtube import failures
+
+            failures.record(error, "warm")
 
 
 ANSWERS: dict[str, Answer] = {

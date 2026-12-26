@@ -49,9 +49,10 @@ def test_a_known_failure_opens_no_report(recorded: Told) -> None:
     refused = type("Refused", (Exception,), {"expected": True})()
     diagnostics.fault(refused, "load")
     diagnostics.fault(OSError(), "load", expected=True)
+    diagnostics.fault(ConnectionResetError(), "asyncio")
     diagnostics.fault(IncompleteRead(b"", 97), "load")
     diagnostics.health("deck.stuck", opens=False)
-    assert [told["opens"] for told in recorded] == [False, False, True, False]
+    assert [told["opens"] for told in recorded] == [False, False, False, True, False]
 
 
 def test_a_place_that_keeps_failing_is_told_once_in_a_while_with_how_many_it_left_out(

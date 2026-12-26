@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/session/offer_session.py", "rule": "W505", "time": "2026-12-25T22:55:38+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "f88165ec950fa4227fc384781d2532867bd48a5fce0fc0a607b2b554537fb7b5"
+}
