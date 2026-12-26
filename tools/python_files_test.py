@@ -26,6 +26,7 @@ PLACES = (
     "lint/action_no_caller_runs.py",
     "lint/child_process_with_no_time_limit.py",
     "lint/command_scenarios_across_files.py",
+    "lint/table_column_with_one_value.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -35,6 +36,7 @@ SIZE = "def size(n=1):\n    return n\n"
 NAMED = 'TASK = "Planted task"\n'
 FOUR_COPIES = "def test_it():\n    assert X == 1\n" * 4
 WAITS = "subprocess.run([])\n"
+ROWS = "for a, b in ((1, 2), (1, 3)): ...\n"
 PLAY = "class Play(Command): ...\n"
 FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
 COPIED = (
@@ -96,6 +98,7 @@ FOUND = {
     "command_scenarios_across_files": [
         (1, "4 scenarios of Play across 1 test files, over 3. Cut a repeated one.")
     ],
+    "table_column_with_one_value": ["src/b/size_check.py"],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
         " Name the file *_check.py, or rename the function."
@@ -147,6 +150,7 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         uncalled,
         waiting,
         commands,
+        columns,
     ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
@@ -186,6 +190,9 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         "command_scenarios_across_files": commands["check"](
             Path("src/ritmelli/features/deck/play.py"), ast.parse(PLAY), ""
         ),
+        "table_column_with_one_value": [
+            p for p in tests if columns["check"](Path(p), ast.parse(ROWS), "")
+        ],
         "check_layout": laid_out,
     } == FOUND
 
