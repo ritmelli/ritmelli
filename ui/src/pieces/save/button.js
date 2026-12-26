@@ -4,8 +4,8 @@
  * The video is the resolved video of the track, or its ref without "youtube:": an id, or a pasted link. A link the
  * download brought to the shelf is found by the record_id of its download.
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
- * on the ✓ sends delete, with Undo in the notice, but in the queue, whose ✓ takes no press. A click while it downloads
- * says that it is already downloading.
+ * on the ✓ sends delete, with Undo in the notice, which sends restore, but in the queue, whose ✓ takes no press. A click
+ * while it downloads says that it is already downloading.
  * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
@@ -18,6 +18,7 @@ import { notice, noticeDone } from "../../notice.js";
 
 /** @import { LibraryRecord, State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { Reply } from "../../send.js" */
 
 const SAVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
 stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 8v8M8 12h8"/></svg>`;
@@ -126,21 +127,21 @@ export function paintTrackSave(button, state, t) {
  * @param {Tools} tools
  */
 export function pressSave(button, { send, mirror, t }) {
-  const args = saveArgs(button);
-  const keep = () =>
-    send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
+  /** @type {(done: string) => (reply: Reply) => void} */
+  const said = (done) => (reply) => (reply.ok ? noticeDone(t(done)) : notice(reply.error));
   const { look, kept } = saveLook(mirror.state, button.dataset.video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
   }
   if (!kept) {
-    keep();
+    send("save", saveArgs(button)).then(said("save.started"));
     return;
   }
+  const undo = () => send("restore", { id: kept.id }).then(said("save.restored"));
   send("delete", { id: kept.id }).then((reply) => {
     if (!reply.ok) notice(reply.error);
-    else noticeDone(t("save.removed"), { label: t("save.undo"), run: keep });
+    else noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
   });
 }
 

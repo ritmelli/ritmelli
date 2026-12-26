@@ -7,8 +7,9 @@ from ritmelli.features.library.ops.analysis_if_due import (
     ask_or_wait,
     deck_analysis_if_due,
 )
+from ritmelli.features.library.ops.let_go import let_go
 from ritmelli.features.library.ops.played import played
-from ritmelli.features.library.state import LibraryState
+from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.library.tuning import COVER_STEP
 from ritmelli.features.playback.ops.plays import plays
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -23,6 +24,9 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "library.covers":
         return _next_cover(state)
     library, deck = state[LibraryState], state[PlaybackState]
+    for each in library.removed:
+        if event.of.lane == f"library.removed:{each.record.id}":
+            return _let_go_once_no_download_runs(state, each, event.of)
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
     )
@@ -56,6 +60,17 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     again = replace(library, shelf=shelf, listen_from=point % lap, listen_left=lap)
     wait = Wait(lap, lane="library.listen")
     return analysis_if_due(state.put(again), record, (SaveShelf(shelf), wait))
+
+
+def _let_go_once_no_download_runs(
+    state: State, gone: Removed, wait: Wait, /
+) -> Outcome[Result]:
+    library = state[LibraryState]
+    if any(each.status == "running" for each in library.downloads):
+        return Outcome(state, effects=(wait,))
+    removed = tuple(each for each in library.removed if each is not gone)
+    left = state.put(replace(library, removed=removed))
+    return Outcome(left, effects=let_go(left, gone.record.id))
 
 
 def _look_again(state: State, record: str, /) -> Outcome[Result]:

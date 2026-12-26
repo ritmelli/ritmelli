@@ -2,13 +2,14 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import LoadDeck
 from ritmelli.features.library.delete import Delete
+from ritmelli.features.library.delete_test import held
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
-from ritmelli.storage.effects import DeleteAudio, SaveLoudness, SaveShelf
+from ritmelli.storage.effects import SaveLoudness, SaveShelf
 from ritmelli.testing import run
 
 ADDED = "2000-01-01T00:00:00"
@@ -29,12 +30,12 @@ def test_the_video_of_a_deleted_record_loads_with_its_rounded_loudness() -> None
     told = deck.put(replace(loading, load_sent=True))
     assert play_stream(deck, STREAM) == Outcome(told, reply_on=load_deck)
     loudness = SaveLoudness((OTHER, VideoLoudness(VIDEO, -9.5)))
-    assert deleted.effects == (SaveShelf((ONE,)), DeleteAudio("r2", False), loudness)
+    assert deleted.effects == (SaveShelf((ONE,)), held("r2"), loudness)
 
 
 def test_a_record_with_no_youtube_video_leaves_no_loudness() -> None:
     deleted = run(START, Delete("r1"))
-    assert deleted.effects == (SaveShelf((TWO,)), DeleteAudio("r1", False))
+    assert deleted.effects == (SaveShelf((TWO,)), held("r1"))
 
 
 def test_a_deleted_record_takes_its_video_out_of_the_queue_and_the_history() -> None:
