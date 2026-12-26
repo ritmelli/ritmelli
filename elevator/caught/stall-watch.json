@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/machine/watch/start.py", "rule": "W505", "time": "2026-12-26T06:20:58+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/machine/watch/start.py", "rule": "W505", "time": "2026-12-26T06:20:58+00:00", "tool": "ruff check"},
+    {"file": "", "rule": "Only ritmelli.transports imports ritmelli.health", "time": "2026-12-26T15:56:38+00:00", "tool": "lint-imports"}
   ],
-  "fingerprint": "925e0005cdfd0f7d79833f62fc1e641e75ed2624c4c1cc7afbfa9d045acddecd"
+  "fingerprint": "8c4104495c40dd7f622098c8229b91c5fa7405b04c5c8acbf0a1ed885a5a64fd"
 }

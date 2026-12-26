@@ -180,8 +180,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         real_post(keeper, event)
 
     def stall_watched() -> Callable[[], None]:
-        happened.append("stall watch started")
-        return lambda: None
+        threads = str(threading.enumerate())
+        happened.append(("stall watch started", "run_until_complete" in threads))
+        return lambda: happened.append("stall watch stopped")
 
     def watched(
         snapshot: object, read: object, data_folder: Path, /
@@ -218,9 +219,10 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         VoiceSoundStarted(),
         "keeper started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
-        "stall watch started",
         CoversDue(),
+        ("stall watch started", True),
         "keeper stopped",
+        "stall watch stopped",
         "watch stopped",
         "sound stopped",
         "closed",

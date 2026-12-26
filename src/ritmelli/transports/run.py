@@ -191,13 +191,11 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
         print(note, file=sys.stderr)
     download_into(data_folder / folder.LIBRARY)
     children.warm("youtube")
+    seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
+    voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry),
-        railed(mixed_executors()),
-        loaded.put(replace(loaded[QueueState], seed=secrets.randbits(63))).put(
-            offered(loaded[VoiceState], setup.layout)
-        ),
+        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
     return keeper, setup
 
@@ -230,11 +228,11 @@ def served(port: int, invite: str | None = None, /) -> Served:
     keeper.start()
     gc.freeze()
     stop_health = health.start(keeper.snapshot, meter, data_folder)
-    stop_stall_watch = stall_watch.start()
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:

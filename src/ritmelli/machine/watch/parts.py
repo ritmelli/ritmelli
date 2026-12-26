@@ -7,8 +7,7 @@ from typing import LiteralString
 
 from ritmelli import diagnostics
 from ritmelli.audio import run as audio
-from ritmelli.health.episode import QUIET_S
-from ritmelli.machine.watch.tuning import SOUND_S
+from ritmelli.machine.watch.tuning import QUIET_S, SOUND_S
 
 SOUND_THREAD = "ritmelli-sound"
 
@@ -27,40 +26,44 @@ class Part:
         self._code: LiteralString = code
         self._after, self._ask = after, ask
         self._went_on = self._quiet_until = now
-        self._told = False
+        self.told = False
 
     def see(self, now: float, /) -> None:
         went_on, thread = self._ask()
         lasted = now - self._went_on
         if went_on:
             self._went_on = now
-            if self._told:
-                self._told, self._quiet_until = False, now + QUIET_S
+            if self.told:
+                self.told, self._quiet_until = False, now + QUIET_S
                 diagnostics.health(
                     self._code, opens=False, over=True, lasted_seconds=lasted
                 )
-        elif not self._told and lasted >= self._after and now >= self._quiet_until:
-            self._told = True
+        elif not self.told and lasted >= self._after and now >= self._quiet_until:
+            self.told = True
             diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
 
     def skip(self, now: float, turn: float, /) -> None:
         """The whole app stood still in this turn, so the wait of a part starts over. A
-        stall already told goes on, without this turn."""
-        self._went_on = self._went_on + turn if self._told else now
+        stall already told, and the quiet after one, go on without this turn."""
+        self._went_on = self._went_on + turn if self.told else now
+        self._quiet_until += turn
 
 
 def sound() -> Ask:
     """The frame goes on with no device too. With no frame yet, the sound has not begun
-    to go on."""
+    to go on. The first ask, here, only takes the frame there is already."""
     frame: int | None = None
 
     def ask() -> tuple[bool, int | None]:
         nonlocal frame
         before, meter = frame, audio.meter()
         frame = None if meter is None else meter.frame
+        if frame != before:
+            return True, None
         threads = {each.name: each.ident for each in threading.enumerate()}
-        return frame != before, threads.get(SOUND_THREAD)
+        return False, threads.get(SOUND_THREAD)
 
+    ask()
     return ask
 
 
