@@ -93,14 +93,14 @@ def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_at
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
     assert (len(attested_apart), kept()["running"]) == (1, True)
     plant("attested-1", attested.clock())
-    monkeypatch.setattr(address, "breaker", 0)
     assert address.resolve(VIDEO)["stream"] == FAST["url"]
     fast = made[-1].options["extractor_args"]["youtube"]
     assert fast["visitor_data"] == ["attested-1"]
     trusted.clear()
-    monkeypatch.setattr(address, "breaker", 0)
+    monkeypatch.setattr(attested, "clock", lambda: 5000.0)
     assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert kept() == {"visitor": None, "at": 0.0, "running": False}
+    dropped = {"visitor": None, "at": 0.0, "running": False}
+    assert kept() == dropped | {"refused": 5000.0}
 
 
 def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestation(
@@ -129,14 +129,16 @@ def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestat
         plant(before, 0.0 if before is None else at)
         monkeypatch.setattr(attested, "run", edge_run(asked, page, log))
         attested.attest(PROGRAM)
-        assert kept() == {"visitor": after, "at": at, "running": False}
+        written = {"visitor": after, "at": at, "running": False}
+        assert kept() == written | ({} if before else {"refused": 0.0})
     left = ["other-old", "ritmelli-edge-60", "ritmelli-edge-file", "visitor.json"]
     assert sorted(path.name for path in root.iterdir()) == left
     for failed in (late, edge_run([], PAGE, PLAYED, "<html></html>")):
         plant(None, 0.0)
         monkeypatch.setattr(attested, "run", failed)
         attested.attest(PROGRAM)
-        assert kept() == {"visitor": None, "at": now, "running": False}
+        failure = {"visitor": None, "at": now, "running": False}
+        assert kept() == failure | {"refused": 0.0}
     folder = Path(asked[0][4].partition("=")[2])
     edge = [str(PROGRAM), "--headless=new", "--no-first-run", "--dump-dom"]
     edge.append(f"--user-data-dir={folder}")
@@ -182,6 +184,8 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
     monkeypatch.setattr(attested, "start", START)
     monkeypatch.setattr(attested.threading, "Thread", thread)
     attested.refresh()
+    first = {"visitor": None, "at": 1000.0, "running": True, "refused": 0.0}
+    assert kept() == first
     for wait, page in ((60.0, "<html></html>"), (600.0, PAGE), (2400.0, PAGE)):
         now[0] += wait - 1
         attested.refresh()

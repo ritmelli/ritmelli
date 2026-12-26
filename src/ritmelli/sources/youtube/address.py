@@ -29,6 +29,10 @@ sleep = time.sleep
 breaker = 0
 
 
+def fast_off() -> bool:
+    return breaker >= TRIP or attested.refusal_stands()
+
+
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
     says both: between two, it can expire, or another process can drop it."""
@@ -98,7 +102,7 @@ def _attempt(
     global breaker
     before = breaker
     fast = ""
-    if breaker < TRIP:
+    if not fast_off():
         visitor, trusted = None, False
         try:
             visitor, trusted = fast_visitor()
@@ -108,8 +112,8 @@ def _attempt(
             failures.unexplained(error, "resolve")
             fast = str(error)
             if failures.kind(error) == "bot":
-                breaker = int(TRIP)
-                attested.forget(visitor)
+                if not attested.forget(visitor):
+                    breaker = int(TRIP)
             else:
                 breaker += 1
         else:
@@ -143,7 +147,7 @@ def resolve(text: str) -> dict[str, str | float | None]:
     refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
     attested.refresh()
-    fast_off = breaker >= TRIP
+    off = fast_off()
     failed: list[Failure] = []
     for audio in ATTEMPTS:
         if failed:
@@ -163,7 +167,7 @@ def resolve(text: str) -> dict[str, str | float | None]:
                 fast=path.fast,
                 attested=path.attested,
                 tries=len(failed) + 1,
-                fast_off=fast_off,
+                fast_off=off,
                 yt_dlp=failures.VERSION,
             )
             return found

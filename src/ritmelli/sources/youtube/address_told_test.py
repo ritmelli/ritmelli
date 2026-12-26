@@ -56,6 +56,7 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
     assert address.resolve(VIDEO)["stream"] == STREAM
     sent = [each.options["extractor_args"]["youtube"]["visitor_data"] for each in made]
     assert sent == [["visitor-1"], ["attested-1"]]
+    plant(None, attested.clock())
     plant_music(monkeypatch, FakeMusic("", {}), FakeMusic("", {}))
     with pytest.raises(RuntimeError, match="no YouTube Music visitor id"):
         address.fast_visitor()
