@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 
 from ritmelli.audio.raw_voice.gate import RawBlock
-from ritmelli.audio.raw_voice.gate_test import DISCARD, HOLD, LOOK_S
+from ritmelli.audio.raw_voice.gate_test import HOLD, LOOK_S
 from ritmelli.audio.ring import Layout, Ring
 from ritmelli.audio.ring_test import text as text
 from ritmelli.ports.raw_mic import run, windows_mute
-from ritmelli.ports.raw_mic.tuning import RAW_KEEP_S, RAW_LOOK_S, RAW_TRY_S
+from ritmelli.ports.raw_mic.tuning import RAW_LOOK_S
 from ritmelli.ports.raw_mic.windows_mute import TargetRead, WindowsMute
 from ritmelli.ports.raw_mic.windows_mute_test import SlowRead
 from ritmelli.ports.shared_memory.filter_ring_test import TARGET, Filter
@@ -43,7 +43,7 @@ class Pc(Filter):
     def run(
         self, seconds: float, *, every: int = 1, hears: bool = True, takes: bool = True
     ) -> None:
-        for _ in range(int(np.ceil(seconds / LOOK_S))):
+        for _ in range(round(seconds / LOOK_S)):
             self.now, self.turn = self.now + LOOK_S, self.turn + 1
             self.record["batida_app"] = self.ms()
             if self.turn % every == 0:
@@ -100,7 +100,7 @@ def test_the_voice_of_each_microphone_comes_out_whole_once_it_was_held(pc: Pc) -
         block = pc.heard[0][1]
         generation, frames = pc.voice()
         assert (generation, block.start, block.rate) == (turn + 1, 0, rate)
-        assert plugged + DISCARD * LOOK_S * rate <= frames[0] < frames[-1] - 2 * rate
+        assert plugged + rate // 2 <= frames[0] < frames[-1] - 2 * rate
     assert pc.mute_of.call_args_list == [mock.call(TARGET), mock.call(9)]
 
 
@@ -120,7 +120,7 @@ def test_a_call_that_mutes_drops_what_waits_though_it_unmutes_at_once(pc: Pc) ->
     pc.mic.allow(True)
     again, frames = pc.voice()
     assert (again, pc.mic.blocked) == (generation + 1, None)
-    assert frames[0] >= muted + DISCARD * LOOK_S * 48000
+    assert frames[0] >= muted + 24000
     pc.mic.allow(False)
     pc.run(1)
     assert (pc.heard, pc.mic.blocked) == ([], "call_mute")
@@ -135,18 +135,18 @@ def test_what_nobody_takes_goes_after_a_while_or_with_its_origin(pc: Pc) -> None
         assert pc.left() == (None, 0)
     pc.waiting()
     whole([*pc.mic.take()])
-    until = pc.now + LOOK_S + RAW_KEEP_S
-    while pc.mic.blocked is None and pc.now <= until:
-        pc.run(LOOK_S, takes=False)
-    assert (pc.now > until, *pc.left()) == (True, "late", 0)
-    assert RAW_TRY_S < RAW_KEEP_S < 2
+    pc.run(1 + LOOK_S, takes=False)
+    assert pc.mic.blocked is None
+    pc.run(LOOK_S, takes=False)
+    assert pc.left() == ("late", 0)
 
 
 def test_nobody_takes_or_closes_in_the_middle_of_a_look_that_finds_no_ring(
     pc: Pc, recorded: list[dict[str, Any]]
 ) -> None:
-    calls, waited = (pc.mic.take, pc.mic.close, lambda: pc.mic.blocked), list[bool]()
+    calls = pc.mic.take, pc.mic.close, pc.mic.look, lambda: pc.mic.blocked
     threads = [Thread(target=call) for call in (*calls, lambda: pc.mic.allow(True))]
+    waited = list[bool]()
 
     def opens() -> None:
         pc.opens.side_effect = [None]
@@ -160,7 +160,7 @@ def test_nobody_takes_or_closes_in_the_middle_of_a_look_that_finds_no_ring(
     for each in threads:
         each.join()
     pc.mic.allow(False)
-    assert (waited, pc.mic.blocked, recorded) == ([True] * 4, "no_filter", [])
+    assert (waited, pc.mic.blocked, recorded) == ([True] * 5, "no_filter", [])
 
 
 def test_nothing_said_after_windows_mutes_leaves_though_its_read_hangs(pc: Pc) -> None:
@@ -189,20 +189,20 @@ def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
     pc: Pc, recorded: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pc.record["versao"] += 1
-    pc.run(4 * (RAW_TRY_S + LOOK_S))
+    pc.run(1 + LOOK_S)
     assert (pc.mic.blocked, pc.opens.call_count) == ("no_filter", 5)
     assert [each["where"] for each in recorded] == ["look"]
+    monkeypatch.setattr("ritmelli.diagnostics.calls.AGAIN_S", 0)
     pc.record["versao"] -= 1
-    pc.run(RAW_TRY_S)
+    pc.run(0.25)
     generation = pc.waiting()
-    with mock.patch.object(Ring, "raw_voice", side_effect=Exception("a broken ring")):
+    with mock.patch.object(Ring, "raw_voice", side_effect=[OSError] * 2 + [Exception]):
         pc.run(LOOK_S, takes=False)
         assert pc.left() == ("no_filter", 0)
         asked = pc.muted.call_count
-        pc.run(2 * RAW_TRY_S)
+        pc.run(0.5)
         assert pc.muted.call_count == asked
-    assert (pc.opens.call_count, pc.closes.call_count, len(recorded)) == (8, 3, 2)
-    pc.run(RAW_TRY_S)
+    assert (pc.opens.call_count, pc.closes.call_count, len(recorded)) == (8, 3, 4)
     assert pc.waiting() == generation + 1
     read, leave, alive = SlowRead(), SlowRead(0.3), list[bool]()
     pc.mic.look = looks = mock.Mock(wraps=pc.mic.look)
