@@ -284,10 +284,10 @@ export function mount(root, tools) {
   });
   const { pill } = search(places.search, tools);
   lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
-  const { unread, files, records } = shelf(places.shelf, tools);
+  const { warning, lines, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
-  column.prepend(unread);
+  column.prepend(warning);
   const held = [places.hero];
   /** @type {Map<HTMLElement, number>} */
   let depths = new Map();
@@ -301,16 +301,16 @@ export function mount(root, tools) {
     const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
     const was = seen ? from(seen) : 0;
     const taken = alertWithHeroText();
-    unread.toggleAttribute("data-over-hero", !taken);
-    const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
-    unread.toggleAttribute("data-over-hero", over);
-    places.hero.toggleAttribute("data-alert", over && !unread.hidden);
+    warning.toggleAttribute("data-over-hero", !taken);
+    const over = !taken && getComputedStyle(warning).position === "absolute" && lines.scrollHeight <= lines.clientHeight;
+    warning.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && !warning.hidden);
     if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
     depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
-    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread].map((place) => place.offsetTop + place.offsetHeight))}px`);
+    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, warning].map((place) => place.offsetTop + place.offsetHeight))}px`);
   };
   const resized = new ResizeObserver(lay);
-  for (const each of [unread, places.hero, alert]) resized.observe(each);
+  for (const each of [warning, places.hero, alert]) resized.observe(each);
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);

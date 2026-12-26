@@ -55,6 +55,11 @@ function show(text, refused, action) {
   }, refused ? REFUSED_MS : action ? ACTION_MS : DONE_MS);
 }
 
+/** Whether the notice on the page has to stay until it leaves by itself: a refusal, or one with a key, such as Undo. */
+export function noticeStays() {
+  return !box.hidden && !(lamp.hidden && act.hidden);
+}
+
 /** @param {Message} error */
 export function notice(error) {
   show(said(error), true);

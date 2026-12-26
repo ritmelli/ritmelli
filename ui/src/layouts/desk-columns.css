@@ -54,7 +54,7 @@
    above its text, less a gap that keeps it off that text. There it takes no room in the column, and the hero keeps its
    place. layouts/desk.js lays it there while its whole text fits and the alert of YouTube down does not lie there,
    and else at the top of the column. */
-.desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
+.desk > .column:has(.hero-normal:not([hidden])) > #shelf-warning[data-over-hero] {
   position: absolute; top: calc(var(--room) + var(--hero-cover-top));
   left: calc(var(--room) + var(--hero-text-left)); right: var(--room);
   max-width: none; max-height: calc(var(--hero-alert-room) - 10px);

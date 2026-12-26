@@ -28,7 +28,7 @@ def test_a_file_is_told_once_as_unsaved_while_it_lacks_the_last_change(
 
     def written(path: Path, data: bytes, /) -> None:
         if path.relative_to(tmp_path).as_posix() in full:
-            raise OSError(28, "No space left on device")
+            raise OSError(draw.choice((5, 13, 28)), "The write failed")
         write_bytes(path, data)
 
     monkeypatch.setattr(disk, "write_bytes", written)

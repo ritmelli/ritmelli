@@ -111,8 +111,16 @@ en = "The file {file} in the Ritmelli data folder didn't open. The records only 
 pt = "O arquivo {file} da pasta de dados do Ritmelli não abriu. Os discos que só ele guarda não estão na prateleira, e a prateleira não pode mudar enquanto o Ritmelli estiver aberto. O Ritmelli mantém o arquivo como está."
 
 ["shelf.unsaved"]
-en = "Your last changes couldn't be saved and will be lost when Ritmelli closes. The computer's disk may be full: free up some space and make the change again."
-pt = "Suas últimas alterações não foram salvas e serão perdidas quando o Ritmelli fechar. O disco do computador pode estar cheio: libere espaço e faça a alteração de novo."
+en = "Your last changes couldn't be saved and will be lost when Ritmelli closes. The computer's disk may be full: free up some space."
+pt = "Suas últimas alterações não foram salvas e serão perdidas quando o Ritmelli fechar. O disco do computador pode estar cheio: libere espaço."
+
+["shelf.unsaved_settings"]
+en = "Then change the volume to save the settings."
+pt = "Depois, mude o volume para salvar as configurações."
+
+["shelf.unsaved_shelf"]
+en = "Then add or rename a song to save the shelf."
+pt = "Depois, adicione ou renomeie uma música para salvar a prateleira."
 
 ["shelf.unsaved_notice"]
 en = "Your last changes couldn't be saved."

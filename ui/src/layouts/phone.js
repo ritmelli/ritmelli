@@ -116,7 +116,8 @@ export function mount(root, tools) {
   queue(places.queue, tools);
   quick(places.quick, tools);
   const { field } = search(places.search, tools);
-  shelf(places.shelf, tools);
+  const { warning } = shelf(places.shelf, tools);
+  if (!CSS.supports("overflow-anchor: auto")) keepUnder(warning, places.shelf, panes.shelf);
   crossing.append(places.visor);
   visor(places.visor, tools);
   pressUnderFinger(places.devices, "button", false, (key) => key === devicesKey);
@@ -209,6 +210,25 @@ export function mount(root, tools) {
   });
   tools.mirror.subscribe(drawMute);
   drawMute();
+}
+
+/**
+ * Keeps the records where they show as the warning at the head of the shelf comes, changes or leaves over them, in a
+ * browser that does not anchor its scroll by itself, as Safari does not. The pane is watched too, for a warning that
+ * came or left while another pane was open.
+ * @param {HTMLElement} warning
+ * @param {HTMLElement} place
+ * @param {HTMLElement} pane
+ */
+function keepUnder(warning, place, pane) {
+  let room = 0;
+  const resized = new ResizeObserver(() => {
+    if (pane.hidden) return;
+    const before = room;
+    room = warning.hidden ? 0 : warning.offsetHeight + parseFloat(getComputedStyle(place).rowGap);
+    if (place.getBoundingClientRect().top < pane.getBoundingClientRect().top) pane.scrollTop += room - before;
+  });
+  for (const each of [warning, pane]) resized.observe(each);
 }
 
 /** A button of the button row: a circle of glass that holds its icon, and its name under it. */

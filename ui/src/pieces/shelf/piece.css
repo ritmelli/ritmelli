@@ -5,24 +5,24 @@
    on the phone, a paragraph for each file and one for the changes, at most as wide as the prototype lays that alert on
    the wide desk and in the compact window. Where the glass refracts, its layer takes a coral tint, as the lens of that
    alert takes its amber one; elsewhere the glass keeps the plain fill of its tier. */
-#shelf-unread {
+#shelf-warning {
   position: relative; display: flex; align-items: center; gap: 10px; max-width: 498px; margin-inline: auto;
   padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;
 }
-#shelf-unread > .refraction {
+#shelf-warning > .refraction {
   background: linear-gradient(135deg, color-mix(in srgb, var(--coral) 10%, transparent), rgb(255 255 255 / 4%) 45%,
     rgb(10 8 18 / 15%));
   box-shadow: 0 9px 25px -10px rgb(0 0 0 / 44%);
 }
-#shelf-unread > svg { flex: none; width: 25px; height: 25px; color: var(--coral); }
-#shelf-unread .files { display: grid; gap: 6px; }
-@media (max-width: 999.98px) { #shelf-unread { max-width: 522px; } }
+#shelf-warning > svg { flex: none; width: 25px; height: 25px; color: var(--coral); }
+#shelf-warning .lines { display: grid; gap: 6px; }
+@media (max-width: 999.98px) { #shelf-warning { max-width: 522px; } }
 /* Over the hero, where the desk layout tries it and keeps it while its text shows whole there, the warning is no taller
    than the room the layout gives it, with a thinner padding so that two lines fit the room of the big hero: its files
    take the height left inside that padding and clip what passes it, which the layout measures to lay the warning in
    the column instead. */
-#shelf-unread[data-over-hero] { padding-block: 9px; }
-#shelf-unread[data-over-hero] .files { align-self: stretch; align-content: center; overflow: hidden; }
+#shelf-warning[data-over-hero] { padding-block: 9px; }
+#shelf-warning[data-over-hero] .lines { align-self: stretch; align-content: center; overflow: hidden; }
 /* The order sits to the right of the heading, or below it on a narrow row. A light pill marks the selection. */
 #shelf > .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 #shelf > .head > h2 { font-size: 25px; font-weight: 400; line-height: 1.2; letter-spacing: -.015em; color: var(--text); }
