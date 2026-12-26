@@ -23,7 +23,6 @@ const NO_DEVICES = {
   outputs: [],
   default_input: null,
   default_output: null,
-  list_read: false,
 };
 const MARKUP = `
 <button class="open" type="button">${icon("headset")}<span class="dot" aria-hidden="true"></span><span data-text="devices.button"></span></button>
