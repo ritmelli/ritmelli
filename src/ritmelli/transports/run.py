@@ -164,7 +164,7 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
-def served(port: int, /) -> Served:
+def served(port: int, invite: str | None = None, /) -> Served:
     registry = discover(ritmelli.features)
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
@@ -207,6 +207,8 @@ def served(port: int, /) -> Served:
     gc.freeze()
     stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
+    if invite is not None:
+        keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
 
     def close() -> None:
@@ -289,15 +291,21 @@ async def at_home(running: Served, /) -> None:
         await sleep(HOME_EVERY)
 
 
-@uncaught.heard()
 def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
         return UNKNOWN
+    return opened(None)
+
+
+@uncaught.heard()
+def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
-        if not single_instance.bring_forward(PORT):
+        taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
+        if taken and not single_instance.bring_forward(PORT):
             webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
-        return 0
+        if taken is not None:
+            return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
@@ -306,7 +314,7 @@ def main(args: Sequence[str]) -> int:
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
         flush=True,
     )
-    running = served(PORT)
+    running = served(PORT, invite)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
         page = f"http://{HOST}:{running.port}{PAGE}"
