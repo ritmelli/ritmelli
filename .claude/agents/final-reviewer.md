@@ -37,6 +37,11 @@ main, such as `pyproject.toml` in a `youtube`, `port` or `source` PR, and the ch
 the dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than the task
 needs.
 
+A body with a line `No open findings, besides #<n>, ...`: for each issue it names, read the `Round <n>` line that left
+it open and what the issue holds on this PR, which can sit in a comment
+(`gh issue view <issue> --json body,comments --jq '.body, .comments[].body | select(contains("occurrence pr=<pr> "))'`).
+Decide whether it holds the PR. HOLD when it is not one that `.claude/rules.md` lets stay open after the third push.
+
 MERGE when no real problem is left. Taste does not hold a PR. A small point that does not make the repository worse is
 a note. HOLD with at least one real problem, with its file:line.
 

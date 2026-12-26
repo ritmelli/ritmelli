@@ -3,6 +3,7 @@ import sys
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import pytest
 
@@ -47,12 +48,22 @@ ENHANCEMENTS_OFF = {
 class Stream:
     settings: dict[str, Any]
     state: str = "made"
+    failure: Exception | None = None
+
+    def start(self) -> None:
+        if self.failure is not None:
+            raise self.failure
+        self.state = "open"
 
     def __enter__(self) -> None:
-        self.state = "open"
+        self.start()
 
     def __exit__(self, *_: object) -> None:
         self.state = "closed"
+        self.end()
+
+    def end(self) -> None:
+        self.settings.get("finished_callback", lambda: None)()
 
 
 class PortAudioError(Exception):
@@ -67,6 +78,7 @@ class Sd:
     refused: int = 0
     streams: list[Stream] = field(default_factory=list[Stream])
     WasapiSettings: type = SimpleNamespace
+    PortAudioError: type[Exception] = PortAudioError
 
     def query_hostapis(self) -> list[dict[str, Any]]:
         defaults = {
@@ -160,7 +172,7 @@ def test_headphones_that_do_not_open_close_the_mic_and_a_new_try_opens_both(
     assert [stream.state for stream in sd.streams] == ["closed"] * 3
     assert [stream.settings for stream in sd.streams[1:]] == [
         opening(3, 1, opened.device.from_mic),
-        opening(2, 2, opened.device.to_headphones),
+        opening(2, 2, opened.device.to_headphones) | {"finished_callback": mock.ANY},
     ]
 
 
