@@ -52,6 +52,11 @@ ${icon("search")}</button><button class="clear" type="button">
 <div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
 <div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
 const SHELF_HITS = 5;
+/** The time Windows gives a double click unless the person changes it. */
+const PAIR_MS = 500;
+const PAIR_PX = 24;
+/** Past the longest time Windows lets a person set for a double click, 900 ms. */
+const COUNTED_MS = 1000;
 
 /** @param {string} text */
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -78,6 +83,51 @@ function made(tag, name, text = "") {
  */
 function told(reply) {
   if (!reply.ok) notice(reply.error);
+}
+
+/**
+ * Stops the second press of a double click or a double tap on a row: the first one closes the search, so the second
+ * would act on what lay under it. It is the press at the point of the first that the browser counts as the second, or
+ * that comes within PAIR_MS of it by the clock of the events, which a busy page does not move. It stops at the
+ * pointerdown, where the live waveform takes the press it seeks with on release, and which has no count, so only the
+ * time tells there; at the mousedown, the first event with the count of the browser; and at the touchstart, which moves
+ * a range input and whose tap then sends no click. The click of a mouse stops after them. The next pointerdown ends the
+ * guard, since a busy page runs the timer of the release late.
+ * A click of the keyboard, with detail 0, has no second press and is never stopped.
+ * @param {MouseEvent} first the click on the row
+ */
+function stopSecondPress(first) {
+  if (!first.detail) return;
+  const guard = new AbortController();
+  const caught = { capture: true, passive: false, signal: guard.signal };
+  const late = setTimeout(() => guard.abort(), COUNTED_MS);
+  const stop = (/** @type {Event} */ event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const stopClick = (/** @type {MouseEvent} */ event) => {
+    if (event.detail) stop(event);
+  };
+  const endAfterClick = () => setTimeout(() => guard.abort());
+  let stopped = false;
+  const press = (/** @type {MouseEvent | TouchEvent} */ event) => {
+    if (stopped && event.type === "pointerdown") {
+      guard.abort();
+      return;
+    }
+    const { clientX: x, clientY: y } = "changedTouches" in event ? event.changedTouches[0] : event;
+    const near = Math.hypot(x - first.clientX, y - first.clientY) <= PAIR_PX;
+    if (!near || (event.detail < 2 && event.timeStamp - first.timeStamp > PAIR_MS)) return;
+    stop(event);
+    stopped = true;
+    clearTimeout(late);
+    addEventListener("click", stopClick, caught);
+    addEventListener("pointerup", endAfterClick, caught);
+    addEventListener("pointercancel", endAfterClick, caught);
+  };
+  addEventListener("pointerdown", press, caught);
+  addEventListener("mousedown", press, caught);
+  addEventListener("touchstart", press, caught);
 }
 
 /**
@@ -399,8 +449,9 @@ export function mount(root, { send, mirror, t }) {
     queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
     queue.dataset.ref = ref;
     if (id) line.setAttribute("aria-label", t("search.result.play", { title: name }));
-    line.addEventListener("click", () => {
+    line.addEventListener("click", (event) => {
       (id ? send("play", { id }) : send("play_now", about)).then(told);
+      stopSecondPress(event);
       if (lit) shut();
       else close();
     });
