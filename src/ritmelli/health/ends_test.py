@@ -74,13 +74,12 @@ def test_a_track_that_ends_before_the_app_finds_the_next_one_leaves_a_reason(
     recorded: Told,
 ) -> None:
     finding = TransitionState(stage="finding")
-    due, planning = TransitionState(stage="due"), TransitionState(stage="planning")
     left()
-    ended(PLAYING.put(finding), 100.0)
-    ended(PLAYING.put(due), 157.0)
-    ended(PLAYING.put(planning), 157.0)
+    for stage in ("idle", "waiting", "due", "planning", "armed"):
+        ended(PLAYING.put(TransitionState(stage=stage)), 157.0)
+    ended(PLAYING.put(finding), 150.0)
     ended(State().put(finding), 157.0)
-    assert (len(left()), recorded) == (4, [])
+    assert (len(left()), recorded) == (7, [])
     ended(PLAYING.put(finding), 157.0)
     assert len(left()) == 1
     [told] = recorded

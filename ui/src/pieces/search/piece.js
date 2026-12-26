@@ -94,6 +94,22 @@ function pasted(link) {
 }
 
 /**
+ * Whether a click on `target` plays the line of a result: a line that can play is a button.
+ * @param {EventTarget | null} target
+ */
+export function playsLine(target) {
+  return target instanceof Element && Boolean(target.closest("button.line"));
+}
+
+/**
+ * Whether a click on `target` is on Cancel.
+ * @param {EventTarget | null} target
+ */
+export function cancels(target) {
+  return target instanceof Element && Boolean(target.closest(".cancel"));
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -635,4 +651,5 @@ export function mount(root, { send, mirror, t }) {
     else if (turned || drawShelf()) draw();
     else mark();
   });
+  return { pill, field: input };
 }

@@ -5,14 +5,14 @@ from ritmelli.sources.offline import offline
 
 
 def _failed(now: Look, before: Look, /) -> Wrong | None:
-    """A track that failed since the look before and left the deck empty. Its error
-    stays there until something plays, so only the first look with it counts. An error
-    of a device goes to the deck too, and is not one of the queue."""
+    """A track that failed since the look before, or before any look, and left the deck
+    empty. Its error stays there until something plays, so only the first look with it
+    counts. An error of a device goes to the deck too, and is not one of the queue."""
     deck = now.state[PlaybackState]
     error = deck.error
     if deck.status != "idle" or error is None or not error.key.startswith("queue."):
         return None
-    if error is before.state[PlaybackState].error:
+    if before is not now and error is before.state[PlaybackState].error:
         return None
     detail = error.params.get("detail")
     no_internet = isinstance(detail, str) and offline(detail)
