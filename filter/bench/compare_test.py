@@ -33,8 +33,7 @@ def copied(tmp_path: Path) -> Path:
 
 
 def did(name: str, was: Any, now: Any, sound: Any) -> dict[str, Any]:
-    """What an instance did in the block of that name, from the ring before and after it
-    and from the sound that came out."""
+    """What an instance did in that block, from the ring around it and what came out."""
     rate, effect = int(name.split()[0]), name.split(", ")[4]
     old, new, heard = was["ring"], now["ring"], sound.any()
     before, after = old["leitor"], new["leitor"]
@@ -56,6 +55,7 @@ def did(name: str, was: Any, now: Any, sound: Any) -> dict[str, Any]:
     rings = held and heard and not (voice or mixed)
     return {
         effect: held and (effect == "none" or changed),
+        "swell": held and abs(sound[[0, -1]]).max() < abs(sound[rate // 2]).max() / 9,
         "echo": effect == "eco" and rings,
         "beep": effect == "radio-policia" and rings and abs(sound[-1]).max() < 1e-5,
         "raw voice": wrote,
@@ -129,9 +129,8 @@ def test_a_build_and_its_copy_agree_with_owners_of_other_numbers(copied: Path) -
 
 @pytest.fixture
 def said(copied: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
-    """What `difference` says around the name of that block, to which the build and its
-    copy give these answers. The copy also turns that part of the ring. Both leave a
-    sample of each block before it unwritten."""
+    """What `difference` says around the name of that block, if the two builds answer so
+    and the copy turns that part of the ring. Each block before it has a NaN sample."""
 
     def asked(*answers: object, part: slice = slice(0), turn: int = 2) -> list[str]:
         blocks, closed = list[int](), set[Path]()
@@ -189,6 +188,10 @@ def test_a_call_that_one_build_refuses_differs_and_one_that_both_refuse_stops(
         said(refused, refused)
     monkeypatch.setattr(compare, "open_existing", Mock(return_value=None))
     with pytest.raises(OSError, match=r"^no ring$"):
+        difference(BUILT.get(), copied, 0)
+    uneven = Mock(side_effect=[(("open", {}) for _ in range(n)) for n in (1, 2)])
+    monkeypatch.setattr(compare, "answers", uneven)
+    with pytest.raises(ValueError, match="longer"):
         difference(BUILT.get(), copied, 0)
     assert dll().bench_alive() == 0
 
