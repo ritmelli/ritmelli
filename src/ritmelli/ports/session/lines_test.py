@@ -104,6 +104,7 @@ def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None
         "Ended host_left",
         "end host_left",
         'fault {"type": "OSError"}',
+        "Traceback (most recent call last):",
     )
     events = {line: ChildLine.event_of(SESSION, line) for line in unknown}
     assert events == dict.fromkeys(unknown)
