@@ -236,7 +236,7 @@ class Sound:
 
     def stop(self) -> None:
         for feeder in self._feeders:
-            feeder.close_current()
+            feeder.halt()
         with self._asking:
             self._stopped.set()
             waiting = [*self._asked.values()]
