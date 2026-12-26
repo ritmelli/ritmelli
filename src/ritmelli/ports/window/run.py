@@ -1,4 +1,8 @@
 import ctypes
+import json
+import os
+import threading
+import time
 import webbrowser
 from collections.abc import Callable
 from ctypes import wintypes
@@ -272,12 +276,25 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     )
 
 
+def activated(_sender: object, _args: object) -> None:
+    """Holds the thread of the window once, in the activation that finds the file."""
+    armed = os.environ.get("PROOF_WINDOW")
+    if armed and os.path.exists(armed):
+        os.remove(armed)
+        began = time.monotonic()
+        time.sleep(30)
+        said = {"thread": threading.get_native_id(), "listed": len(handle_threads)}
+        said["held"] = time.monotonic() - began
+        Path(armed + ".ran").write_text(json.dumps(said), "utf-8")
+
+
 def _listed(window: webview.Window, /) -> None:
     """Lists the window once it shows, with its handle and its thread for hung(). Both
     come from before_show, since shown and closed run on threads of their own."""
 
     def before_show() -> None:
         own = window.native.Handle.ToInt64(), get_ident()
+        window.native.Activated += activated
         window.events.shown += lambda: handle_threads.append(own)
 
     window.events.before_show += before_show
