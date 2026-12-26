@@ -43,8 +43,12 @@ def now() -> list[int]:
 
 
 @pytest.fixture
-def opened(layout: Layout, now: list[int]) -> Iterator[Open]:
-    name = rf"Local\RitmelliTest{uuid.uuid4().hex}"
+def name() -> str:
+    return rf"Local\RitmelliTest{uuid.uuid4().hex}"
+
+
+@pytest.fixture
+def opened(name: str, layout: Layout, now: list[int]) -> Iterator[Open]:
     closes = ExitStack()
 
     def on_a_test_ring(
