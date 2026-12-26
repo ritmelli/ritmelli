@@ -40,5 +40,5 @@ class Autoplay(Command):
         saved = SaveSettings("autoplay.on", self.on)
         looked = look_again(asked.state)
         effects = (saved, *asked.effects, *filled.effects, *looked.effects)
-        events = (*next_changed(state, kept), *filled.events)
+        events = (*next_changed(state, kept), *filled.events, *looked.events)
         return Outcome(looked.state, effects=effects, events=events)

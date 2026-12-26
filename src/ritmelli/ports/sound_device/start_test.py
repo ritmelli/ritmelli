@@ -18,6 +18,7 @@ from ritmelli.audio.run_waveform_test import encoded
 from ritmelli.audio.sound_test import drawer
 from ritmelli.audio.waveform import columns
 from ritmelli.kernel import Event
+from ritmelli.ports.shared_memory import run as shared_memory
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
@@ -66,7 +67,6 @@ class Pc:
                 mapping if mapping is not None and name == mapping.layout.map else None
             )
 
-        self.open_existing = mock.Mock(side_effect=open_map)
         self.decoder = mock.Mock(return_value=opener(Tape(music(0.5), None)))
         self.waveform_decoder = mock.Mock(return_value=drawer(Tape(music(0.5), None)))
         self.open_devices = mock.Mock(side_effect=[opened])
@@ -77,6 +77,8 @@ class Pc:
         self.FileLoudness = mock.Mock()
         for name, fake in vars(self).items():
             monkeypatch.setattr(start, name, fake)
+        self.open_existing = mock.Mock(side_effect=open_map)
+        monkeypatch.setattr(shared_memory, "open_existing", self.open_existing)
         monkeypatch.setattr(start, "_opened", None)
         monkeypatch.setattr(run, "_attached", None)
 
@@ -89,7 +91,7 @@ def layout(pytestconfig: pytest.Config) -> Path:
 def voiced(close: Callable[[], None]) -> Opened:
     device = Wasapi(8)
     device.from_mic(np.ones((BLOCK, 1), np.float32))
-    return Opened(device, UMC, None, close)
+    return Opened(device, UMC, close, None)
 
 
 def until(done: Callable[[], bool]) -> bool:
@@ -124,7 +126,7 @@ def test_a_load_plays_at_the_target_of_the_mic_and_stop_closes_it_after_the_soun
     assert until(lambda: bool(drawn))
     target, voice = int(mapping.record["alvo"][0]), opened.device.voice()
     [(active_mic, post)] = [each.args for each in pc.start_volume.call_args_list]
-    [(read, told)] = [each.args for each in pc.watch.call_args_list]
+    [(read, told, _)] = [each.args for each in pc.watch.call_args_list]
     active, used = active_mic(), list(pc.analysis.mock_calls)
     stop()
     with pytest.raises(RuntimeError, match=r"^the sound is not started$"):
