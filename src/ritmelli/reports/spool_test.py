@@ -225,7 +225,7 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
 ) -> None:
     turn, seen = Lock(), list[tuple[str, bool]]()
     full = [report(each, installation="a1") for each in IDS[:20]]
-    seeded(tmp_path / "waiting", full)
+    waiting = seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
 
     def watch(owner: object, name: str) -> None:
@@ -244,9 +244,13 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
         watch(owner, name)
     spool = Spool(tmp_path)
     put, sent = partial(spool.put, report("one")), partial(spool.sent, "one", START)
-    for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
+    calls = (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear)
+    for n, call in enumerate(calls):
+        for side in ("left", "right"):
+            (waiting / f"torn {n} {side}.json").write_bytes(b"[]")
         seen.clear()
         call()
         assert seen and all(locked for _, locked in seen)
         read = [name for name, _ in seen if name in ("read_bytes", "sleep")]
         assert ("read_bytes", "read_bytes") not in pairwise(read)
+    assert spool.waiting() == []

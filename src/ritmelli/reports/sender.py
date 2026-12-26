@@ -32,8 +32,8 @@ LONGEST_ASKED = Constant(
 
 
 class Choice(NamedTuple):
-    """What the person chose last, and how many times this run saw a no. A no still
-    counts after the yes that follows it."""
+    """What the person chose last, and how many times in this run it was not a yes. Each
+    of them still counts after the yes that follows it."""
 
     made: TelemetryState
     noes: int
@@ -62,8 +62,7 @@ class Sender:
         self._installation = installation
         self._shown = shown
         self._may = may
-        self._choice = Choice(TelemetryState(), 0)
-        self._taken_back = 0
+        self._choice = self._settled = Choice(TelemetryState(), 0)
         self._woken = Event()
         self._stopped = False
         self._failures = 0
@@ -72,6 +71,7 @@ class Sender:
     def start(self, telemetry: TelemetryState, /) -> None:
         """telemetry is the choice the app opens with. With no yes in it, the code that
         another run left goes first, with the reports that carry it."""
+        self._settled = Choice(telemetry, 0)
         self._choice = self._choice.then(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
@@ -87,12 +87,14 @@ class Sender:
         self._woken.set()
 
     def stop(self) -> None:
-        """Does not wait for the network: what did not leave stays on disk. A no that
-        the thread, held in a post, did not see counts here: the next run may open with
-        the yes that came after it."""
+        """Does not wait for the network: what did not leave stays on disk. The next run
+        knows only the last choice, so one that the thread, held in a post, did not see
+        takes the code back here. So does a code the disk refused to delete or to write.
+        After a yes, the app then asks the person again."""
         self._stopped = True
         self._woken.set()
-        self._take_back(self._choice.noes)
+        if self._settled != self._choice or self._installation.id is None:
+            self._take_back()
 
     def _run(self) -> None:
         """Never sleeps past the last of RETRIES: a report whose file the disk refused
@@ -111,9 +113,7 @@ class Sender:
         """Sends one report, if there is one and its time came, and gives the seconds to
         the next turn. A choice made since the turn began starts another one."""
         choice = self._choice
-        self._take_back(choice.noes)
-        if agreed(choice.made, self._shown) and self._installation.id is None:
-            self._installation.draw()
+        self._settle(choice)
         report = self._oldest()
         if report is None:
             return math.inf
@@ -124,12 +124,21 @@ class Sender:
             self._send(report)
         return 0.0
 
-    def _take_back(self, noes: int, /) -> None:
+    def _settle(self, choice: Choice, /) -> None:
+        """Each yes of this run draws another code, also one to a newer usage text with
+        no no before it: what happened while that text had no answer comes before the
+        code."""
+        if choice.noes > self._settled.noes:
+            self._take_back()
+        due = self._installation.id is None or choice.made != self._settled.made
+        if due and agreed(choice.made, self._shown):
+            self._installation.draw()
+        self._settled = choice
+
+    def _take_back(self) -> None:
         """The code goes first: with it gone, no report that carries it may leave."""
-        if noes > self._taken_back:
-            self._installation.forget()
-            self._spool.clear()
-            self._taken_back = noes
+        self._installation.forget()
+        self._spool.clear()
 
     def _oldest(self) -> Report | None:
         leaving: list[Report] = []

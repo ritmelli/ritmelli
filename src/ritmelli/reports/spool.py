@@ -15,7 +15,7 @@ MOST_WAITING = Constant(20, "reports", why="Days with no network fit, and no mor
 MOST_SENT = Constant(20, "reports", why="As many as can wait, for a person to read.")
 MOST_BYTES = Constant(64 * 1024, "bytes", why="Both folders stay under 3 MB.")
 LAST_STEPS = Constant(10, "steps", why="The steps right before an error say the most.")
-PAUSE = Constant(0.001, "s", why="The sound runs after each file, not after all 20.")
+PAUSE = Constant(0.001, "s", why="The sound runs between one file and the next.")
 
 
 def fitted(report: dict[str, Json], /) -> bytes | None:

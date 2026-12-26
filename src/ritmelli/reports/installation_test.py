@@ -43,6 +43,7 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
         full.setattr(disk, "write", refused)
         installation.draw()
     assert (installation.id, Installation(tmp_path).since) == (None, None)
+    assert not any(tmp_path.iterdir())
     installation.draw()
     monkeypatch.setattr(Path, "unlink", refused)
     installation.forget()
