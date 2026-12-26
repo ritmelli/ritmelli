@@ -206,9 +206,11 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
-    able = SessionState(ready=True, voice_ready=True)
-    opens = loaded.put(seeded).put(voiced).put(able)
-    keeper = Keeper(ends.heard(boxed(registry)), railed(mixed_executors()), opens)
+    keeper = Keeper(
+        ends.heard(boxed(registry)),
+        railed(mixed_executors()),
+        loaded.put(seeded).put(voiced).put(SessionState(ready=True, voice_ready=True)),
+    )
     return keeper, setup
 
 
