@@ -193,10 +193,15 @@ def _unlink(now: Opened, path: Path, /) -> None:
 
 
 def _delete(now: Opened, path: Path, /) -> None:
+    """The list on the disk loses the file at the next write: one more write for each
+    delete dries the sound."""
     _catch_up(now)
+    full = now.saved is not now.shelf
     _unlink(now, path)
-    left = (each for each in now.shelf.waiting if each.file != path.name)
-    _write(now, left)
+    left = tuple(each for each in now.shelf.waiting if each.file != path.name)
+    now.shelf = replace(now.shelf, waiting=left)
+    if full:
+        _write(now, left)
 
 
 def delete_waiting() -> tuple[str, ...]:

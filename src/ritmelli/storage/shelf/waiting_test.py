@@ -125,13 +125,13 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     for name in IDS[:2]:
         with suppress(PermissionError):
             run.delete_audio(DeleteAudio(name, in_use=False), events.append)
-    assert (audio.exists(), len(tried)) == ((False, 4) if goes else (True, 3))
+    assert (audio.exists(), len(tried)) == (not goes, 3)
     state, notes = run.opened(tmp_path, State())
 
     left = () if goes else IDS
     assert tuple(each.id for each in state[LibraryState].shelf) == left
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
-    assert (notes, len(tried)) == ((), 5 if goes else 3)
+    assert (notes, len(tried)) == ((), 4 if goes else 3)
 
 
 def test_a_file_that_is_held_waits_and_the_others_go(

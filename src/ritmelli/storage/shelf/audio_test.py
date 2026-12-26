@@ -123,6 +123,7 @@ def test_the_file_of_a_record_back_on_the_shelf_stays(tmp_path: Path) -> None:
     run.save_shelf(SaveShelf((), deleted=("fixture0001",)), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=False), events.append)
     assert not audio.exists()
+    run.save_shelf(SaveShelf(()), events.append)
     assert "waiting" not in audio.with_name("shelf.json").read_text("utf-8")
 
 
