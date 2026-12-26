@@ -1,8 +1,8 @@
 /* The alert of a session: a floating glass like the one of the alert of YouTube down, with the place over a line that
    says how it goes, then its keys at the right, End in ruby. The keys go under the text where the glass is too narrow
    for one row, but on the phone, where End is alone and a finger needs 44 px. Other people write the place, which can
-   take many lines, so the corners round as those of a dialog, by --radius-dialog, where round ends would cut into the
-   text. While a session is on, the line keeps the height of the two its longest text takes, so connecting and a
+   take many lines, so the corners round as those of a compact dialog, by --radius-dialog, where round ends would cut
+   into the text. While a session is on, the line keeps the height of the two its longest text takes, so connecting and a
    connection that drops move nothing under the alert. */
 #session {
   position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 10px 10px 10px 15px;
