@@ -27,6 +27,7 @@ PAUSE = Constant(
 clock = time.time
 sleep = time.sleep
 breaker = 0
+taken: str | None = None
 
 
 def fast_off() -> bool:
@@ -35,9 +36,11 @@ def fast_off() -> bool:
 
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
-    says both: between two, it can expire, or another process can drop it."""
+    says both: between two, it can expire, or another process can drop it. With none
+    attested, one of YouTube Music that the fast stream just took comes before a new
+    one."""
     asked = attested.visitor()
-    visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
+    visitor = asked or taken or client.music().headers.get("X-Goog-Visitor-Id")
     if not visitor:
         raise RuntimeError("no YouTube Music visitor id")
     return visitor, asked is not None
@@ -106,7 +109,7 @@ def _usual_refused_too(failed: list[Failure]) -> bool:
 def _attempt(
     target: str, audio: str, failed: list[Failure]
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
-    global breaker
+    global breaker, taken
     before = breaker
     fast = ""
     if not fast_off() or _usual_refused_too(failed):
@@ -115,6 +118,7 @@ def _attempt(
             visitor, trusted = fast_visitor()
             found = _stream(target, stream_options(True, visitor))
         except Exception as error:
+            taken = None
             failed.append((StreamPath(fast=True, attested=trusted), error))
             failures.unexplained(error, "resolve")
             fast = str(error)
@@ -125,6 +129,7 @@ def _attempt(
                 breaker += 1
         else:
             breaker = 0
+            taken = None if trusted else visitor
             return StreamPath(fast=True, attested=trusted), found
     try:
         return USUAL, _stream(target, stream_options(False) | {"format": audio})

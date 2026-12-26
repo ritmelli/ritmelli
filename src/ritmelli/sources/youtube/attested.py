@@ -184,10 +184,10 @@ def refresh() -> None:
 
 def forget(asked: str | None) -> bool:
     """Drops a visitor YouTube refused and keeps the moment, or nothing when a newer one
-    came. False says that the file does not know of the refusal. The next attestation
-    starts at once, but waits RETRY when the visitor lasted less than that and came less
-    than REFUSAL after another refusal: where YouTube refuses each one, Edge runs once
-    in RETRY."""
+    came. False says that the file does not know of the refusal. After it drops one, the
+    next attestation starts at once, but waits RETRY when the visitor lasted less than
+    that and came less than REFUSAL after another refusal: where YouTube refuses each
+    one, Edge runs once in RETRY."""
     global refused_here
     refused_here = now = clock()
     kept = _read()

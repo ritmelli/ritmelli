@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from itertools import repeat
+from itertools import chain, repeat
 from typing import Any
 
 import pytest
@@ -128,18 +128,22 @@ def test_a_song_refused_on_the_usual_stream_too_asks_the_fast_one_once(
     monkeypatch: pytest.MonkeyPatch, slept: list[float]
 ) -> None:
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in range(1, 4)))
-    usual = iter([*[NOT_A_BOT] * 4, FORBIDDEN, USUAL, *[NOT_A_BOT] * 3])
+    usual = iter([*[NOT_A_BOT] * 3, FORBIDDEN, *[NOT_A_BOT] * 3, USUAL])
     asked = youtube(monkeypatch, "visitor-2", usual)
     with pytest.raises(RuntimeError, match="not a bot"):
         streams(1)
     assert (asked, len(slept)) == (["visitor-1"], 2)
     assert streams(1) == {FAST["url"]}
-    assert len(slept) == 3
+    assert len(slept) == 4
+    assert streams(1) == {FAST["url"]}
+    assert asked == ["visitor-1", "visitor-2", "visitor-2"]
+    asked = youtube(monkeypatch, "visitor-3", chain(usual, repeat(NOT_A_BOT)))
     assert streams(1) == {USUAL["url"]}
+    assert streams(1) == {FAST["url"]}
     monkeypatch.setattr(address, "breaker", int(address.TRIP))
     with pytest.raises(RuntimeError, match="not a bot"):
         streams(1)
-    assert asked == ["visitor-1", "visitor-2"]
+    assert asked == ["visitor-2", "visitor-3"]
 
 
 def test_with_no_new_visitor_the_fast_stream_is_asked_once_more_an_hour_later(
@@ -164,7 +168,7 @@ def test_a_child_refused_with_the_file_broken_or_held_does_not_ask_twice(
     asked = youtube(monkeypatch)
     assert streams(1) == {USUAL["url"]}
     attested.place.write_text("{", encoding="utf-8")
-    now[0] += 3599
+    now[0] += attested.REFUSAL - 1
     assert streams(1) == {USUAL["url"]}
     assert asked == ["visitor-1"]
     now[0] += 1

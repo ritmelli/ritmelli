@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import attested, client
+from ritmelli.sources.youtube import address, attested, client
 
 
 class FakeResponse:
@@ -111,6 +111,7 @@ def attested_apart(
     monkeypatch.setattr(attested, "run", no_edge)
     monkeypatch.setattr(attested, "told", set[str]())
     monkeypatch.setattr(attested, "refused_here", attested.refused_here)
+    monkeypatch.setattr(address, "taken", None)
     return started
 
 

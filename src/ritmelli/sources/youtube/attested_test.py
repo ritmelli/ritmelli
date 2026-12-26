@@ -198,9 +198,10 @@ def test_a_visitor_that_lasted_or_the_first_one_refused_is_replaced_at_once(
         assert attested.forget("v")
         return kept()["at"]
 
-    assert next_attestation(lasted=attested.RETRY - 1, after=3599) == now
-    assert next_attestation(lasted=attested.RETRY, after=3599) == 0.0
-    assert next_attestation(lasted=attested.RETRY - 1, after=3600) == 0.0
+    short, hour = attested.RETRY - 1, attested.REFUSAL
+    assert next_attestation(lasted=short, after=hour - 1) == now
+    assert next_attestation(lasted=attested.RETRY, after=hour - 1) == 0.0
+    assert next_attestation(lasted=short, after=hour) == 0.0
 
 
 def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file(
