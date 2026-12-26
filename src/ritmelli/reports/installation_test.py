@@ -7,6 +7,8 @@ import pytest
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.codec import Json
 from ritmelli.reports.installation import Installation
+from ritmelli.reports.report import Report
+from ritmelli.reports.report_test import REPORT
 from ritmelli.storage import disk
 
 YES = TelemetryState("on", "3")
@@ -41,10 +43,15 @@ def test_a_no_leaves_no_code_and_neither_does_a_draw_the_disk_refuses(
         full.setattr(disk, "write", refused)
         installation.draw()
     assert (installation.id, Installation(tmp_path).since) == (None, None)
+    assert not any(tmp_path.iterdir())
     installation.draw()
     monkeypatch.setattr(Path, "unlink", refused)
     installation.forget()
     assert not installation.may(YES, "3")
+    monkeypatch.setattr(disk, "write", refused)
+    installation.draw()
+    assert (installation.id, Installation(tmp_path).id) == (None, None)
+    assert (tmp_path / "installation.json").read_bytes() == b""
 
 
 def test_a_crooked_file_reads_as_no_code(tmp_path: Path) -> None:
@@ -78,3 +85,28 @@ def test_a_report_leaves_unasked_only_with_a_code_and_a_yes_to_a_text_that_sends
     assert not installation.may(YES, "4")
     assert not installation.may(YES, None)
     assert not installation.may(TelemetryState("on", "2"), "2")
+
+
+def test_a_report_with_a_code_leaves_only_while_that_code_is_the_one_of_now(
+    tmp_path: Path,
+) -> None:
+    installation = Installation(tmp_path)
+    no, older = TelemetryState("off", "3"), TelemetryState("on", "2")
+
+    def leave(code: str | None, choice: TelemetryState, shown: str) -> list[bool]:
+        """An automatic report and one a person asked for."""
+        told = REPORT | {"installation": code}
+        both = [Report.read(told | {"by_person": each}) for each in (False, True)]
+        return [installation.may_leave(each, choice, shown) for each in both if each]
+
+    assert leave(None, YES, "3") == [False, True]
+    installation.draw()
+    before = installation.id
+    installation.draw()
+    assert leave(installation.id, YES, "3") == [True, True]
+    assert leave(before, YES, "3") == [False, False]
+    assert leave(installation.id, no, "3") == [False, False]
+    assert leave(installation.id, older, "2") == [False, False]
+    assert leave(installation.id, YES, "4") == [False, True]
+    assert leave(None, no, "3") == [False, True]
+    assert leave(None, older, "2") == [False, False]
