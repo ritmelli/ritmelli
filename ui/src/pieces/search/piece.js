@@ -507,7 +507,8 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * The key that puts a record of the shelf in the quick sounds, or takes it out.
+   * The key that puts a record of the shelf in the quick sounds, or takes it out. Its notice says what the press did,
+   * unless a state newer than the reply already says otherwise, as when a reply comes late, after another press.
    * @param {string} id
    * @param {string} name
    */
@@ -519,8 +520,11 @@ export function mount(root, { send, mirror, t }) {
     key.addEventListener("click", async () => {
       const add = key.getAttribute("aria-pressed") === "false";
       const reply = await send("edit", { id, quick: add });
-      if (reply.ok) noticeDone(t(add ? "shelf.quick_added" : "shelf.quick_removed"));
-      else notice(reply.error);
+      const record = mirror.state.library?.shelf.find((each) => each.id === id);
+      if (!reply.ok) notice(reply.error);
+      else if (mirror.rev <= reply.rev || record?.quick === add) {
+        noticeDone(t(add ? "shelf.quick_added" : "shelf.quick_removed"));
+      }
     });
     return key;
   }
