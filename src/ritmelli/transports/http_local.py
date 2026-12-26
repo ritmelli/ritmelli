@@ -1,6 +1,7 @@
 import asyncio
 import json
 import secrets
+import socket
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
@@ -13,7 +14,7 @@ from aiohttp.typedefs import Handler, Middleware
 
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.run import meter
-from ritmelli.kernel import Role
+from ritmelli.kernel import Constant, Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 from ritmelli.kernel.message import Message, message
@@ -26,6 +27,12 @@ REQUEST_ID = "X-Ritmelli-Id"
 COOKIE = "ritmelli_celular"
 CHROME_KEEPS_A_COOKIE = 400 * 86400
 TICK = 1 / 15
+UNSENT = Constant(
+    16 * 1024,
+    "bytes",
+    why="Left alone, the system queues megabytes of old states for a slow network, and"
+    " the files of the page wait behind them.",
+)
 METERED = (Role.PC, Role.PHONE)
 READS = ("GET", "HEAD", "OPTIONS")
 STATUS = {
@@ -180,6 +187,8 @@ async def _stream(
 ) -> None:
     role = request[ROLE]
     written: Snapshot | None = None
+    queue = request.get_extra_info("socket")
+    queue.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, int(UNSENT))
     while now := await newest.take():
         if role_of(request) is not role:
             await response.write(_event("disconnected", encode({})))
@@ -189,6 +198,13 @@ async def _stream(
             await response.write(encoded.state(now, role))
         if (fresh := newest.sampled()) is not None:
             await response.write(_event("meter", encode(fresh)))
+
+
+def _end(newest: Newest, request: web.Request, /) -> None:
+    newest.end()
+    transport = request.transport
+    if request.protocol.writing_paused and transport is not None:
+        transport.abort()
 
 
 async def _ticks(newest: Newest, /) -> None:
@@ -232,7 +248,7 @@ def app(
     sampled: MeterOf | None = None,
     /,
 ) -> web.Application:
-    readers: weakref.WeakSet[Newest] = weakref.WeakSet()
+    readers = weakref.WeakKeyDictionary[Newest, web.Request]()
     encoded = Encoded()
     run = secrets.token_hex()
 
@@ -253,7 +269,7 @@ def app(
 
     async def events(request: web.Request) -> web.StreamResponse:
         role, newest = request[ROLE], Newest(asyncio.get_running_loop(), sampled)
-        readers.add(newest)
+        readers[newest] = request
         cancel = keeper.subscribe(newest.put)
         newest.put(keeper.snapshot())
         response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
@@ -276,8 +292,8 @@ def app(
         return response
 
     async def stopped(_: web.Application) -> None:
-        for each in readers:
-            each.end()
+        for each, request in readers.items():
+            _end(each, request)
 
     made = web.Application(
         middlewares=[_guard(keeper, role_of, hosts)],
