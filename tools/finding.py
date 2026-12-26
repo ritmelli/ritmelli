@@ -213,10 +213,10 @@ def listed(gh: Callable[..., str]) -> list[dict[str, Any]]:
     return sorted(items, key=lambda item: item["number"])
 
 
-def read(gh: Callable[..., str], item: dict[str, Any]) -> Issue:
+def read(gh: Callable[..., str], item: dict[str, Any], whole: bool = True) -> Issue:
     number, title, url = str(item["number"]), item["title"], item["url"]
     comments = item.get("comments")
-    if not comments or comments["pageInfo"]["hasNextPage"]:
+    if not comments or (whole and comments["pageInfo"]["hasNextPage"]):
         item |= json.loads(gh("issue", "view", number, "--json", "body,comments"))
         comments = {"nodes": item["comments"]}
     texts = [text["body"] for text in (item, *comments["nodes"])]
@@ -240,6 +240,9 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
+
+    A record needs every comment only to decide the label promote or to copy from a
+    twin. A finding that has the label and no twin keeps the comments the search gave.
     """
     title = f"finding: {name}"
     terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
@@ -253,7 +256,9 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
         for item in items
         if item["title"] == title and {"name": "finding"} in item["labels"]["nodes"]
     }
-    return repository, [read(gh, same[number]) for number in sorted(same)]
+    promoted = [{"name": "promote"} in i["labels"]["nodes"] for i in same.values()]
+    whole = promoted != [True]
+    return repository, [read(gh, same[number], whole) for number in sorted(same)]
 
 
 def table(gh: Callable[..., str]) -> list[str]:
