@@ -421,7 +421,7 @@ class Sound:
         self._told_missing = feed.generation
         diagnostics.health(
             "playback.no_waveform",
-            opens=False,
+            opens=True,
             played_seconds=played,
             streaming=streaming(feed.stream),
             kept=self._waves.count(),
