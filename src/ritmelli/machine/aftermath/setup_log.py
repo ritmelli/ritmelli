@@ -1,7 +1,6 @@
-"""A setup that the update task starts shows no window, and only its log says what went
-wrong. The state of the task names the log of the last one. A line can hold a folder or
-the name of the user, so all that leaves the log is which line of ours it has, and the
-exit code of the setup."""
+"""Only the log of a setup that the update task started says what went wrong, and the
+state of the task names it. A line can hold a folder or the name of the user, so all
+that leaves the log is which line of ours it has, and the exit code of the setup."""
 
 import hashlib
 import re
@@ -44,7 +43,8 @@ def setup_log(opening: Opening, bookmark: Json, /) -> Json:
     file = _named(opening.app / UPDATE_FOLDER)
     if file is None or not file.exists():
         return bookmark
-    first = next(lines(file, opening.stopped), b"")
+    if not (first := next(lines(file, opening.stopped), b"")):
+        return bookmark
     began, place = hashlib.sha256(first).hexdigest(), len(first)
     match bookmark:
         case [kept, int(read)] if kept == began:
@@ -52,15 +52,11 @@ def setup_log(opening: Opening, bookmark: Json, /) -> Json:
         case _:
             pass
     found = dict[LiteralString, dict[str, int]]()
-    end = place
     for line in lines(file, opening.stopped, place):
-        end += len(line)
-        if line.endswith(b"\n"):
-            place = end
-            for code, shape in OURS.items():
-                if ours := shape.match(line):
-                    numbers = ours.groupdict().items()
-                    found[code] = {name: int(number) for name, number in numbers}
+        place += len(line)
+        for code, shape in OURS.items():
+            if ours := shape.match(line):
+                found[code] = {name: int(n) for name, n in ours.groupdict().items()}
     for code, numbers in found.items():
         diagnostics.reason(code, **numbers)
     return [began, place]

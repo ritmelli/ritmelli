@@ -9,7 +9,7 @@ from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath.readers import Opening, changed, reads
-from ritmelli.machine.mic_setup import RESULT
+from ritmelli.machine.mic_setup import FOLDER, RESULT
 
 LONGEST_S = Constant(300.0, "s", why="Windows ends the mic task that runs past it.")
 
@@ -18,7 +18,7 @@ def _told(result: Any, /) -> bool:
     """False, with nothing told, for a mic setup that may still run. An `at` that far in
     the future is of a clock set back since, which tells no age."""
     match result:
-        case {"ended": False, "at": str(at), "by_task": bool(by_task)}:
+        case {"ended": False, "at": at, "by_task": bool(by_task)}:
             age = datetime.now(UTC) - datetime.fromisoformat(at)
             if abs(age.total_seconds()) < LONGEST_S:
                 return False
@@ -27,7 +27,7 @@ def _told(result: Any, /) -> bool:
             "ok": bool(ok),
             "by_task": bool(by_task),
             "failed_microphones": int(failed),
-            "faults": [*faults],
+            "faults": faults,
         }:
             whole = [diagnostics.passed("mic_check", each) for each in faults]
             if not ok:
@@ -45,8 +45,8 @@ def _told(result: Any, /) -> bool:
 def mic_setup(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark is a digest of the whole result, which holds the time it began. One
     that is not whole tells its error once too: the next mic setup can be months away.
-    Only one too large to read tells it each time the app opens."""
-    new = changed(opening.app / "microfone" / RESULT, bookmark)
+    Only one that cannot be read, such as one too large, tells it at each opening."""
+    new = changed(opening.app / FOLDER / RESULT, bookmark)
     if new is None:
         return bookmark
     digest, told = new

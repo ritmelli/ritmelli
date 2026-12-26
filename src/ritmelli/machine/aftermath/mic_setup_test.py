@@ -1,9 +1,9 @@
 import json
 import re
 from collections.abc import Callable
-from datetime import datetime, timedelta, tzinfo
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import NoReturn, Self, override
+from unittest import mock
 
 import pytest
 
@@ -27,9 +27,8 @@ def result(kept: Callable[[], Record], tmp_path: Path) -> Path:
 
 
 def told(app: Path, recorded: Told, state: bytes | None = None) -> list[object]:
-    """The app opens twice and reads what is there twice each time, with that state of
-    the update task. Gives the process and the place of each fault, and the code and the
-    numbers of each reason. No secret is in them or in the bookmarks."""
+    """The app opens twice and reads twice each time, with that state of the update
+    task. Gives where each fault is and what each reason holds, with no secret."""
     recorded.clear()
     for _ in range(2):
         opened(app, state, state)
@@ -45,13 +44,11 @@ def test_a_mic_setup_that_failed_tells_its_error_and_who_started_it_once(
     result: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(filter_dll, "place", no_dll)
-    by_the_setup = ["--saida", str(tmp_path / "microfone.json")]
-    for arguments, by_task in ((by_the_setup, False), ([], True)):
-        assert mic_setup.main(["instala-todos", *arguments]) == 1
-        failed = ("mic_setup.failed", {"by_task": by_task, "microphones": 0})
+    for by_the_setup in (["--saida", str(tmp_path / "microfone.json")], []):
+        assert mic_setup.main(["instala-todos", *by_the_setup]) == 1
+        failed = ("mic_setup.failed", {"by_task": not by_the_setup, "microphones": 0})
         assert told(tmp_path, recorded) == [("mic_setup", "mic_setup"), failed]
-        fault = recorded[0]
-        assert (fault["opens"], fault["fault"]["type"]) == (True, MISSING)
+        assert (recorded[0]["opens"], recorded[0]["fault"]["type"]) == (True, MISSING)
 
 
 def test_each_error_of_the_check_is_told_also_when_the_mic_setup_went_well(
@@ -71,26 +68,17 @@ def test_a_mic_setup_with_no_end_is_told_once_its_time_is_over(
 ) -> None:
     """The same file is read again later, or by a clock set back since."""
     [minutes] = re.findall("<ExecutionTimeLimit>PT(.+)M<", tasks.MIC_XML)
-    longest, age = timedelta(minutes=int(minutes)), timedelta()
-
-    class Clock(datetime):
-        @classmethod
-        @override
-        def now(cls, tz: tzinfo | None = None) -> Self:
-            return cls.fromisoformat(json.loads(result.read_bytes())["at"]) + age
-
-    def killed(*_: object) -> NoReturn:
-        raise SystemExit
-
-    monkeypatch.setattr(reader, "datetime", Clock)
-    monkeypatch.setattr(filter_dll, "place", killed)
+    longest, clock = timedelta(minutes=int(minutes)), mock.Mock(wraps=datetime)
+    monkeypatch.setattr(reader, "datetime", clock)
+    monkeypatch.setattr(filter_dll, "place", mock.Mock(side_effect=SystemExit))
     soon = longest - timedelta(milliseconds=1)
-    unended = ("mic_setup.did_not_end", {"by_task": True})
-    for late in (longest, -longest):
+    for late, by_the_setup in ((longest, []), (-longest, ["--saida", "x"])):
         with pytest.raises(SystemExit):
-            mic_setup.main(["instala-todos"])
-        for each, want in ((soon, []), (-soon, []), (late, [unended])):
-            age = each
+            mic_setup.main(["instala-todos", *by_the_setup])
+        began = datetime.fromisoformat(json.loads(result.read_bytes())["at"])
+        unended = ("mic_setup.did_not_end", {"by_task": not by_the_setup})
+        for age, want in ((soon, []), (-soon, []), (late, [unended])):
+            clock.now.return_value = began + age
             assert told(tmp_path, recorded) == want
 
 
@@ -98,11 +86,12 @@ def test_a_damaged_result_tells_one_error_of_the_read_and_what_is_still_whole(
     result: Path, tmp_path: Path, recorded: Told
 ) -> None:
     broken, whole = ("app", "aftermath.mic_setup"), json.loads(result.read_bytes())
-    unended = {"ended": False, "by_task": True}
-    damaged = [unended | {"at": at} for at in (TEXT, "2026-12-26T13:31:00", 5)]
+    unended = {"ended": False, "at": "2026-12-26T13:31:00Z", "by_task": True}
+    wrong = ({"at": TEXT}, {"at": "2026-12-26T13:31:00"}, {"at": 5}, {"by_task": TEXT})
+    damaged = [unended | each for each in wrong]
     names = ("by_task", "ok", "faults", "failed_microphones")
     damaged += [whole | {name: TEXT} for name in names]
-    texts = [json.dumps(left) for left in (*damaged, unended, [TEXT])]
+    texts = [json.dumps(left) for left in (*damaged, [TEXT])]
     for each in (*texts, texts[-1][:-9]):
         result.write_text(each, "ascii")
         assert (told(tmp_path, recorded), each) == ([broken], each)

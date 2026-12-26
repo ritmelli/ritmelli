@@ -1,7 +1,6 @@
 """The update task runs as SYSTEM and has no journal. When an exception stops a round,
 its state keeps it as data until the next round. A setup that failed, or that changed
-after its check, leaves only a text there, and nothing here tells it. `setup_log` reads
-the log of the one that failed."""
+after its check, leaves only a text there, and nothing here tells it."""
 
 import json
 from typing import Any

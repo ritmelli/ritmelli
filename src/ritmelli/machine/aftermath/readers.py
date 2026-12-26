@@ -60,12 +60,14 @@ def changed(file: Path, bookmark: Json, /) -> tuple[str, bytes] | None:
 
 
 def lines(file: Path, stopped: Event, place: int = 0, /) -> Iterator[bytes]:
-    """The lines of a file of any size from a place on, with a pause after each SLICE of
-    them, so the sound goes on. One past LONGEST comes in pieces."""
+    """The lines of a file from a place on, with a pause for the sound after each SLICE.
+    One past LONGEST comes in pieces, and one that has no end yet is left out."""
     with file.open("rb") as opened:
         opened.seek(place)
         pieces = iter(partial(opened.readline, LONGEST), b"")
         for count, line in enumerate(pieces, 1):
+            if len(line) < LONGEST and not line.endswith(b"\n"):
+                return
             yield line
             if not count % SLICE and stopped.wait(PAUSE_S):
                 raise Stopped
