@@ -51,15 +51,13 @@ def test_its_album_track_takes_the_place_of_a_saved_clip_but_not_of_a_song() -> 
     back = replace(back, album_artist="Me")
     state = SAVED.put(QueueState(items=(CASED, back)))
     album = AlbumTrack("youtube:album000001", "Album", "Artist", None, 238.0)
-    swapped = Entry(
-        "q1", album.ref, "Album", 238.0, "Artist", similar=True, kind="song"
-    )
+    placed = Entry("q1", album.ref, "Album", 238.0, "Artist", similar=True, kind="song")
     clip = Similar(Hit(CLIP, "Clip", 200.0, None, None), "video")
     cover = AlbumTrackFound(FindAlbumTrack(clip.hit, None, tag="cover"), album)
     listed = state.put(AutoplayState(found=(clip,)))
     known = SAVED.put(QueueState(items=(CASED, replace(back, kind="video"))))
     for start, tag in ((listed, "cover"), (known, "cover"), (state, "")):
-        assert swap(start, CLIP, album, tag)[QueueState].items == (CASED, swapped)
+        assert swap(start, CLIP, album, tag)[QueueState].items == (CASED, placed)
     for found in ((replace(clip, kind="song"),), ()):
         song = state.put(AutoplayState(found=found))
         after = swap_for_album_track(song, cover).state
