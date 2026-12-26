@@ -129,7 +129,7 @@ def test_a_file_held_only_while_the_new_one_is_written_is_kept_as_it_was_read(
         outside.holds(held == b"old")
         return after(held)
 
-    assert disk.rewrite(path, made, seen.append) == b"old"
+    assert disk.rewrite(path, made, seen.append, disk.TRIES) == b"old"
     assert (path.read_bytes(), seen) == (b"new after old", [b"old"])
 
 
