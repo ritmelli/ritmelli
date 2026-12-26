@@ -10,7 +10,7 @@
  *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
  *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
- *   next ask. So does a request whose turn comes with the page away.
+ *   next ask. So does a request whose turn comes with the page away, or back in view before its first new state.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
  *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
  * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
@@ -92,7 +92,7 @@ function waveform({ send, mirror }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
   const reply = asking.then(() => {
-    if (!mirror.away) return send("waveform", { ref });
+    if (!mirror.away && mirror.current) return send("waveform", { ref });
     hush();
     return noReply();
   });

@@ -221,21 +221,22 @@ for (const each of ["phone", "public", "remote", "pc"]) {
   const [kept, before] = [streams, sent];
   await pass(30);
   const asked = sent - before > 9;
-  slow = 2000;
+  slow = 15000;
   show(true);
   await pass(1);
   const early = press();
-  await pass(2);
+  await pass(15);
   const late = press();
-  await pass(1);
-  say(each, kept, asked, await long, await early, await late);
+  const pressed = sent;
+  await pass(3);
+  say(each, kept, asked, await long, await early, await late, sent > pressed);
 }
 """)
     assert told == [
         [-1, 1],
         [1, 0],
-        ["phone", 0, False, "done", "send.no_reply", "done"],
-        ["public", 0, False, "done", "done", "done"],
-        ["remote", 0, False, "done", "send.no_reply", "done"],
-        ["pc", 1, True, "done", "done", "done"],
+        ["phone", 0, False, "done", "send.no_reply", "done", True],
+        ["public", 0, False, "done", "done", "done", True],
+        ["remote", 0, False, "done", "send.no_reply", "done", True],
+        ["pc", 1, True, "done", "done", "done", True],
     ]
