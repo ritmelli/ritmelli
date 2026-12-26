@@ -1,4 +1,5 @@
 import math
+import threading
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -9,10 +10,12 @@ import pytest
 from ritmelli.audio.dried import Dried
 from ritmelli.audio.feeder import Feed
 from ritmelli.audio.feeder_test import Tape, opener
-from ritmelli.audio.messages import BLOCK, DryOut, Load, Preset, Started
+from ritmelli.audio.lap_test import no_dll
+from ritmelli.audio.messages import BLOCK, DryOut, Load, MicRate, Preset, Started
 from ritmelli.audio.ring_test import text as text
-from ritmelli.audio.sound import Sound
+from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer, reading
+from ritmelli.audio.sound_tuning_test import broken
 from ritmelli.audio.tuning import DRIED_WINDOW_S
 
 type Told = list[dict[str, Any]]
@@ -26,6 +29,11 @@ def dry(
     second: float, lap_ms: float, state: str = "playing", readers: int = 1
 ) -> DryOut:
     return DryOut(BEGAN + second, lap_ms, state, readers, -20.0)
+
+
+def laps_told(recorded: Told) -> list[tuple[float, float | None]]:
+    numbers = [each["numbers"] for each in recorded]
+    return [(each["lap_seconds"], each.get("more")) for each in numbers]
 
 
 def test_only_a_lap_past_20_ms_with_music_playing_is_told(recorded: Told) -> None:
@@ -71,10 +79,19 @@ def test_30_dry_outs_and_silence_end_the_minute_and_a_later_one_starts_another(
         dried.tell(BEGAN + second)
         lines.append(len(recorded))
     assert (lines.index(1), lines.index(2), lines[-1]) == (0, 60, 2)
-    dried.add(dry(2 * DRIED_WINDOW_S, 21.0))
+    later = 2 * DRIED_WINDOW_S
+    dried.add(dry(later, 35.0))
+    dried.add(dry(later + 9.0, 45.0))
+    dried.tell(BEGAN + later + 59.98)
+    dried.add(dry(later + 60.01, 70.0))
     dried.tell(math.inf)
-    more = [each["numbers"].get("more") for each in recorded]
-    assert more == [None, 29, None]
+    assert laps_told(recorded) == [
+        (0.021, None),
+        (0.021, 29),
+        (0.035, None),
+        (0.045, 1),
+        (0.07, None),
+    ]
 
 
 @pytest.mark.parametrize("stops", [False, True])
@@ -118,3 +135,33 @@ def test_the_pump_tells_the_others_when_the_minute_ends_or_the_sound_stops(
     names = ["lap_seconds", "readers", "in_a_transition", "over", "more"]
     assert [*others] == names and others["lap_seconds"] >= LATE_S
     assert "Secreto" not in str(recorded)
+
+
+def test_a_dry_out_queued_after_the_pump_ended_is_in_the_last_line(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mixers, heard = list[Metered](), Heard()
+
+    def metered(*parts: Any) -> Metered:
+        mixers.append(Metered(*parts))
+        return mixers[0]
+
+    def last_lap(*_: object) -> None:
+        assert heard.wait(DryOut, 1)
+        for thread in threading.enumerate():
+            if thread.name == "ritmelli-pump":
+                thread.join(1)
+        mixers[0].outbox.extend([MicRate(48000), dry(9.0, 50.0)])
+
+    clock = SimpleNamespace(perf_counter=lambda: BEGAN)
+    monkeypatch.setattr("ritmelli.audio.sound.time", clock)
+    monkeypatch.setattr("ritmelli.audio.sound.Metered", metered)
+    monkeypatch.setattr("ritmelli.audio.sound.loop", last_lap)
+    ports = broken, no_dll, opener(), drawer(), 12000, Realtime()
+    sound = Sound(*ports, heard, None, None)
+    sound.start()
+    mixers[0].outbox.append(dry(0.0, 32.0))
+    assert heard.wait(DryOut, 1)
+    sound.stop()
+    assert laps_told(recorded) == [(0.032, None), (0.05, 1)]
+    assert [event for event, _ in heard] == [dry(0.0, 32.0)]

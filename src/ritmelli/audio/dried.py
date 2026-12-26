@@ -33,6 +33,7 @@ class Dried:
     def add(self, dry_out: DryOut) -> None:
         if not late_blocks(dry_out):
             return
+        self.tell(dry_out.at)
         if self._until is None:
             self._until = dry_out.at + DRIED_WINDOW_S
             record(dry_out)

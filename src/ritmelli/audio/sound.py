@@ -253,6 +253,11 @@ class Sound:
             thread.join(1.0)
         for slot in [*self.bank.slots]:
             self.bank.release(slot)
+        with contextlib.suppress(IndexError):
+            for event in iter(self._outbox.popleft, None):
+                if isinstance(event, DryOut):
+                    self._dried.add(event)
+        self._dried.tell(math.inf)
 
     def send(self, command: AudioCommand) -> None:
         self._mixer.inbox.append(command)
@@ -570,7 +575,6 @@ class Sound:
             hour = self._hour.ended(self._mixer.blocks_played)
             if hour is not None and self._m1_log is not None:
                 self._log(self._m1_log, hour)
-        self._dried.tell(math.inf)
 
     def _log(self, path: Path, line: dict[str, object]) -> None:
         try:

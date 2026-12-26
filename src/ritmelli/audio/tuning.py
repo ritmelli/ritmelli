@@ -99,7 +99,7 @@ M1_LOG_BYTES = Constant(
 DRIED_WINDOW_S = Constant(
     60.0,
     "s",
-    why="The first dry-out is told at once and the others in one line at the end: at most 120 lines an hour, however many come.",
+    why="The first dry-out is told at once and the others in one line at the end: at most 2 lines for each window, however many come.",
 )
 LATE_PER_HOUR = Constant(
     1,
