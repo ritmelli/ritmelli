@@ -120,12 +120,13 @@ def home_adapters() -> list[HomeAdapter]:
             str(address),
             adapter.luid,
             _gateway(adapter, unicast),
-            _hardware(windows, adapter.luid),
+            hardware,
             adapter.ipv4_metric,
         )
         for adapter in _linked(Adapter, ctypes.addressof(table))
         if adapter.type in (IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211)
         and adapter.status == IF_OPER_STATUS_UP
+        for hardware in [_hardware(windows, adapter.luid)]
         for unicast in _linked(Unicast, adapter.unicast)
         if _home(address := _ip(unicast))
     ]
