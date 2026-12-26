@@ -19,7 +19,9 @@ def test_a_beat_plan_that_raises_crosses_by_volume_and_says_it_failed(
 
     monkeypatch.setattr("ritmelli.audio.transition.planner.on_beat", raises)
     planned = plan(HARD, 0.0, B, 0.0, Splice(25), GENERATION)
-    assert planned == Planned(6975, 6945, 75, 0.75, 0.0, hard(99.75, 0.5, "failed"))
+    assert planned == Planned(
+        6975, 6945, 75, 0.75, 0.0, hard(99.75, 0.5, "failed"), 100.01
+    )
     assert "ArithmeticError: the beat plan fell" in capsys.readouterr().err
 
 
