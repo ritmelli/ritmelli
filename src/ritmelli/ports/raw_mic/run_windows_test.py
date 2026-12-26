@@ -13,6 +13,7 @@ from ritmelli.audio.ring import Layout
 from ritmelli.audio.ring_test import text as text
 from ritmelli.ports.raw_mic.run import RawMic
 from ritmelli.ports.raw_mic.run_test import whole
+from ritmelli.ports.raw_mic.windows_mute_test import SlowRead
 from ritmelli.ports.shared_memory.filter_ring_test import Filter
 from ritmelli.ports.shared_memory.run import open_existing, tick_ms
 
@@ -20,20 +21,14 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows shared 
 
 
 @pytest.mark.timeout(25)
-def test_the_threads_hear_a_ring_made_after_them_and_the_close_waits_no_hung_read(
+def test_the_threads_hear_a_ring_made_after_them_and_the_close_leaves_a_hung_read(
     tmp_path: Path, text: str
 ) -> None:
-    hangs, answered = threading.Event(), threading.Event()
-
-    def muted() -> bool:
-        if hangs.is_set():
-            answered.wait(15)
-        return False
-
     named = json.loads(text) | {"map": rf"Local\RitmelliTest{uuid4().hex}"}
     layout, heard = Layout.parse(json.dumps(named)), list[RawBlock]()
     (tmp_path / "ring.layout.json").write_text(json.dumps(named), "utf-8")
-    mic = RawMic.open(tmp_path, lambda _target: muted)
+    read = SlowRead(0)
+    mic = RawMic.open(tmp_path, lambda _target: read)
     threads = [each for each in threading.enumerate() if each.name in ("look", "hear")]
     assert [each.daemon for each in threads] == [True, True]
     mic.allow(True)
@@ -55,15 +50,14 @@ def test_the_threads_hear_a_ring_made_after_them_and_the_close_waits_no_hung_rea
     assert mic.blocked == "app_stopped"
     with mmap(-1, layout.size, tagname=layout.map) as again:
         assert int.from_bytes(again[:4], "little") == layout.magic
-        hangs.set()
+        read.late = 15
         sleep(0.3)
         assert mic.blocked == "windows_mute"
         mic.close()
         alive = [each.name for each in threads if each.is_alive()]
         assert (alive, mic.blocked) == (["hear"], "no_filter")
     assert open_existing(layout.map, layout.size) is None
-    answered.set()
-    for each in threads:
-        each.join(5)
-        assert not each.is_alive()
+    read.answered.set()
+    read.thread.join(5)
+    assert not read.thread.is_alive()
     whole([each for each in heard if each.generation == heard[-1].generation])

@@ -9,7 +9,7 @@ from typing import Self
 from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, Look, RawBlock
 from ritmelli.audio.ring import Layout
-from ritmelli.ports.raw_mic.tuning import MUTE_POLL_S, RAW_KEEP_S, RAW_LOOK_S, RAW_TRY_S
+from ritmelli.ports.raw_mic.tuning import RAW_KEEP_S, RAW_LOOK_S, RAW_TRY_S
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.realtime.run import sound_thread
 from ritmelli.ports.shared_memory.filter_ring import OpenedRing, opened_ring
@@ -33,7 +33,7 @@ class RawMic:
         self._origin: tuple[object, ...] | None = None
         self._ready = deque[tuple[float, RawBlock]]()
         self._lock, self._closed = Lock(), Event()
-        self._threads: list[tuple[Thread, float | None]] = []
+        self._ends: list[Callable[[], None]] = []
 
     @classmethod
     def open(cls, abi: Path, mute_of: Callable[[int], ReadMute | None]) -> Self:
@@ -42,10 +42,8 @@ class RawMic:
 
     def listen(self) -> Self:
         looks = Thread(None, self._keep_looking, "look", daemon=True)
-        hears = Thread(None, self._windows.keep, "hear", (self._closed,), daemon=True)
-        self._threads = [(looks, None), (hears, MUTE_POLL_S)]
-        for thread, _ in self._threads:
-            thread.start()
+        looks.start()
+        self._ends = [looks.join, self._windows.listen()]
         return self
 
     @property
@@ -67,11 +65,11 @@ class RawMic:
         return ready
 
     def close(self) -> None:
-        """Waits only MUTE_POLL_S for a read of the mute that hangs: its thread touches
-        no ring, and ends once Windows answers."""
+        """Waits for both threads to end. One whose read of the mute never answers is
+        left after MUTE_HANG_S: it touches no ring, and ends once Windows answers."""
         self._closed.set()
-        for thread, most in self._threads:
-            thread.join(most)
+        for end in self._ends:
+            end()
         with self._lock:
             self._let_go()
 
