@@ -156,8 +156,6 @@ export function mount(root, { send, mirror, t }) {
   let tailDrawn = "";
   let pane = document.body.dataset.pane;
   let youtubeDown = false;
-  /** @type {Map<string, string>} */
-  const deckRefs = new Map();
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
@@ -400,28 +398,34 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * A row is on the deck when the deck names its video, or when both are one record of the shelf: the deck can name the
-   * record by its id, or by another link of the same video, and not by the link of the row. The ref the deck gave the
-   * song of a row is kept, for when the state stops tying the two, as while the link downloads again.
+   * The id of the record the download of a video brought to the shelf, also after the record is deleted, else the video
+   * itself: the id of a video and each link of it that was downloaded give one text.
+   * @param {string} video
+   */
+  function broughtBy(video) {
+    const download = mirror.state.library?.downloads.find((each) => each.id === `youtube:${video}`);
+    return download?.record_id ?? video;
+  }
+
+  /**
+   * A row is on the deck when the deck names its video, or when its video brought the record that the deck names, by its
+   * video or by its ref.
    */
   function mark() {
     const deck = mirror.state.playback;
     const track = deck?.track;
-    const onDeck = track ? videoOn(mirror.state, track.ref, track.video) : "";
-    const { kept: record } = saveLook(mirror.state, onDeck);
+    const onDeck = track ? [track.video, broughtBy(videoOn(mirror.state, track.ref))] : [];
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
-      const { look: saveState, percent, kept } = saveLook(mirror.state, video);
+      const { look: saveState, percent } = saveLook(mirror.state, video);
       const named = lit && saveState === "save" ? () => t("search.result.download_label", { title }) : t;
       paintSave(save, mirror.state, named, looks);
       /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const same = track && (track.video === video || track.ref === `youtube:${video}` || onDeck === video ||
-        (kept && kept === record) || deckRefs.get(video) === track.ref);
-      if (same) deckRefs.set(video, track.ref);
-      const rowStatus = same ? deck.status : "ended";
+      const same = track?.video === video || onDeck.includes(broughtBy(video));
+      const rowStatus = deck && same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
       li.toggleAttribute("data-loading", rowStatus === "loading");
@@ -438,9 +442,9 @@ export function mount(root, { send, mirror, t }) {
     const items = mirror.state.queue?.items ?? [];
     for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
       const { ref = "", title = "" } = queue.dataset;
-      const video = videoOn(mirror.state, ref);
+      const video = broughtBy(videoOn(mirror.state, ref));
       const same = (/** @type {(typeof items)[number]} */ each) =>
-        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+        each.ref === ref || (video !== "" && broughtBy(videoOn(mirror.state, each.ref, each.video)) === video);
       const queued = items.some(same);
       queue.toggleAttribute("data-queued", queued);
       queue.setAttribute("aria-label", t(queued ? "search.result.queued_label" : "search.result.queue", { title }));
