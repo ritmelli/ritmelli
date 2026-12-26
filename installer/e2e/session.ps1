@@ -128,7 +128,7 @@ function Test-Session {
   Open-App
   $null = Send-Offer
   $null = Send-Command $pc 'decline_session'
-  $null = Wait-For 'the offer leaves the screen' 15 { (Get-PcState 1).session | Where-Object { -not $_.offer } }
+  $null = Wait-For 'the app shows no offer and no session' 15 { (Get-PcState 1).session | Where-Object { -not $_.offer -and -not $_.current } }
   Start-Sleep 10
   $asked = (Invoke-Relay 'seen').paths | Select-Object -Skip $paths.Count
   if ("$asked" -cne '/session/v1/invite' -or (Get-SessionChild)) { throw "a declined offer asked the relay for '$asked' (one look-up expected) and $(@(Get-SessionChild).Count) session children run (0 expected)" }
