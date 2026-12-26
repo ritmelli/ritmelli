@@ -1,0 +1,14 @@
+[seed.queue]
+items = [
+    {qid = "q1", ref = "youtube:one:broken", title = "One", video = "aaaaaaaaaaa", similar = true},
+    {qid = "q2", ref = "youtube:two:broken", title = "Two", video = "bbbbbbbbbbb", similar = true},
+    {qid = "q3", ref = "youtube:three:broken", title = "Three", video = "ccccccccccc", similar = true},
+    {qid = "q4", ref = "youtube:four:broken", title = "Four", video = "ddddddddddd", similar = true},
+]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = false, status = 409, error = {key = "queue.play_failed", params = {title = "One"}}}
+state = {"playback.status" = "idle", "playback.error" = {key = "queue.play_failed", params = {title = "Three"}}, "queue.items" = [{title = "Four"}], "queue.history" = []}

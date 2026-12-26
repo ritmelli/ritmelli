@@ -17,12 +17,13 @@ from aiohttp import web
 
 import ritmelli.features
 from ritmelli import diagnostics
+from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -31,8 +32,10 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
+from ritmelli.health import shelf_gone
+from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
-from ritmelli.kernel.command import discover
+from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
@@ -158,15 +161,21 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
 
 def remote_token(data_folder: Path, /) -> str:
     token = secrets.token_urlsafe(32)
-    disk.write_bytes(data_folder / "remote-token", token.encode())
+    try:
+        disk.write_bytes(data_folder / "remote-token", token.encode())
+    except OSError as error:
+        print(
+            f"remote token not saved, no remote gets in until the next start: {error}",
+            file=sys.stderr,
+        )
     return token
 
 
-def served(port: int, invite: str | None = None, /) -> Served:
-    registry = discover(ritmelli.features)
-    data_folder = folder.found(folder.base())
-    token = remote_token(data_folder)
+def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
+    """Starts the sources, and gives the keeper with the state the app opens with and
+    the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
+    shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
         consent.started(
             loaded[TelemetryState],
@@ -185,6 +194,14 @@ def served(port: int, invite: str | None = None, /) -> Served:
     keeper = Keeper(
         boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
+    return keeper, setup
+
+
+def served(port: int, invite: str | None = None, /) -> Served:
+    registry = discover(ritmelli.features)
+    data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
+    keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
@@ -200,9 +217,14 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
     keeper.post(VoiceSoundStarted())
-    print("sound started at music level", loaded[MixState].volume, flush=True)
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
     keeper.start()
     gc.freeze()
+    stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
@@ -215,6 +237,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()

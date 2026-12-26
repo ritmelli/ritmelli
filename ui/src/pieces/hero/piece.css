@@ -86,7 +86,7 @@
 #hero .hero-wave:has(.live-visor) .waves { opacity: var(--overview, 0); }
 #hero .hero-wave .live-visor canvas { opacity: calc(1 - var(--overview, 0)); border-radius: 0; }
 #hero .hero-wave #visor::after {
-  content: ""; position: absolute; pointer-events: none; box-sizing: border-box;
+  content: ""; position: absolute; pointer-events: none;
   width: var(--pin-width); left: 0; top: 0; translate: -50% 0; height: 100%; opacity: calc(1 - var(--overview, 1));
   transform: var(--pin-place); transform-origin: top center; will-change: transform;
   border-block: 2px solid white; border-radius: 2px;
@@ -180,11 +180,6 @@
   display: inline-flex; align-items: center; gap: 13px; min-width: 228px; max-width: 43%; padding: 8px 14px 8px 9px;
   border-radius: 24px; text-align: left; font-size: 14px;
   transition: background 150ms ease, border-color 150ms ease;
-}
-@media (min-width: 1000px) {
-  /* The mask hides the page from the lens, whose light would turn an empty backdrop black. Override its inline
-     filter with the plain blur of the anchored glass while the mask is on. */
-  .desk > .column[data-scrolled] #hero .continue > .refraction { backdrop-filter: var(--glass-anchored) !important; }
 }
 @media (hover: hover) {
   #hero .continue:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 36%); }
