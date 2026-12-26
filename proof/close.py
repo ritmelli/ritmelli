@@ -6,18 +6,20 @@ import os
 import random
 import subprocess
 import sys
+import socket
 import tempfile
+import threading
 import time
 import traceback
 from collections import Counter
 from ctypes import wintypes
 from pathlib import Path
 
-SHARD = 2
+SHARD = 3
 MAIN = "bc9a0bc456821b10f77ad282c350b667176bdf16"
 OURS = "943793147b8972952dd162f75622b1b53c24b126"
-WAITS = (0.2, 0.6, 1.0, 2.0)
-TIMES = 20
+WAITS = (1.0,)
+TIMES = 15
 RUN = "src/ritmelli/transports/run.py"
 FIX = (
     ("async def _closed(", '''def _late_page(loop: asyncio.AbstractEventLoop, broke: dict[str, object], /) -> None:
@@ -75,7 +77,19 @@ def tree(name: str, commit: str, *swaps: tuple[str, str]) -> Path:
     return where
 
 
-def once(where: Path, wait: float) -> dict:
+def knock(stop: threading.Event) -> None:
+    """Another page of the same PC that connects without a pause, as the one of the app does while it loads."""
+    while not stop.is_set():
+        with socket.socket() as one:
+            one.settimeout(0.2)
+            try:
+                one.connect(("127.0.0.1", 8799))
+                one.sendall(b"GET /api/contract HTTP/1.1\r\nHost: 127.0.0.1:8799\r\n\r\n")
+            except OSError:
+                pass
+
+
+def once(where: Path, wait: float, knocked: bool = False) -> dict:
     """One open and one close. up is the seconds since the app started, as the journal counts them."""
     draft = Path(tempfile.mkdtemp(prefix="draft-", dir=temp))
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"PYTHONPATH": str(where / "src")}
@@ -91,6 +105,10 @@ def once(where: Path, wait: float) -> dict:
         time.sleep(0.005)
     shown = time.monotonic() - began
     time.sleep(wait)
+    stop = threading.Event()
+    clients = [threading.Thread(target=knock, args=(stop,), daemon=True) for _ in range(4 if knocked else 0)]
+    for each in clients:
+        each.start()
     user32.PostMessageW(found[0], WM_SYSCOMMAND, SC_CLOSE, 0)
     asked = time.monotonic()
     try:
@@ -99,6 +117,9 @@ def once(where: Path, wait: float) -> dict:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(opened.pid)], capture_output=True)
         code = None
     took = time.monotonic() - asked
+    stop.set()
+    for each in clients:
+        each.join()
     logs = draft / "local" / "Ritmelli" / "logs"
     told = [json.loads(line) for line in (logs / "diagnostics.jsonl").read_text("utf-8").splitlines()]
     err = (logs / "run.err").read_text("utf-8", "replace") if (logs / "run.err").exists() else ""
@@ -113,9 +134,9 @@ if __name__ == "__main__":
     say(f"part {SHARD}: python {sys.version}")
     git("fetch", "-q", "--depth=1", "origin", MAIN, OURS)
     arms = {"main": tree("main", MAIN), "ours": tree("ours", OURS)}
-    fixed = tree("fixed", MAIN, *FIX)
+    fixed = arms["main with the candidate"] = tree("fixed", MAIN, *FIX)
     race = str(Path(__file__).with_name("race.py").resolve())
-    for name, where in (("main", arms["main"]), ("ours", arms["ours"]), ("main with the candidate", fixed)) if SHARD == 1 else ():
+    for name, where in (("main", arms["main"]), ("ours", arms["ours"]), ("main with the candidate", fixed)):
         say(f"---- the race forced, {name}")
         done = subprocess.run([sys.executable, race], env=os.environ | {"PYTHONPATH": str(where / "src")}, cwd=where, capture_output=True, encoding="utf-8", errors="replace", timeout=600)
         print(done.stdout[-6000:], done.stderr[-3000:] if done.returncode else "", f"exit {done.returncode}", flush=True)
@@ -128,7 +149,7 @@ if __name__ == "__main__":
     counts: Counter[tuple[str, float, str]] = Counter()
     for turn, (name, wait) in enumerate(turns, 1):
         try:
-            got = once(arms[name], wait)
+            got = once(arms[name], wait, knocked=True)
         except Exception:
             traceback.print_exc(file=sys.stdout)
             counts[name, wait, "broke"] += 1

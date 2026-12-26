@@ -12,7 +12,7 @@ from aiohttp import web
 
 from ritmelli.transports import run
 
-ROUNDS = 150
+ROUNDS = 100
 seen: Counter[str] = Counter()
 stacks: dict[str, str] = {}
 
@@ -60,7 +60,7 @@ def one_round() -> bool:
 
     def close() -> None:
         closing.set_result(None)
-        loop.call_later(0.02, broken)
+        loop.call_soon(broken)
 
     loop.call_later(random.uniform(0.02, 0.06), close)
     loop.run_until_complete(run._closed(runner, closing))
