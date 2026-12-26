@@ -5,27 +5,29 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 
 
-def after_chosen(queue: QueueState, qids: tuple[str, ...], /) -> int:
-    similar = {item.qid for item in queue.items if item.similar}
-    moved = {item.qid for item in queue.items if item.pinned}
-    chosen = (at for at, qid in enumerate(qids, 1) if qid not in similar)
-    at = max(chosen, default=0)
-    while at < len(qids) and qids[at] in moved:
+def _after(order: tuple[str, ...], ahead: tuple[Entry, ...], /) -> int:
+    chosen = {item.qid for item in ahead if not item.similar}
+    moved = {item.qid for item in ahead if item.pinned}
+    at = max((at for at, qid in enumerate(order, 1) if qid in chosen), default=0)
+    while at < len(order) and order[at] in moved:
         at += 1
     return at
 
 
+def after_chosen(queue: QueueState, /) -> int:
+    return _after(tuple(item.qid for item in queue.items), queue.items)
+
+
 def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
     queue = state[QueueState]
-    qids = tuple(item.qid for item in queue.items)
-    at = 0 if first else after_chosen(queue, qids)
+    at = end = 0 if first else after_chosen(queue)
     seed = queue.seed
     if queue.shuffle and not first:
-        at, seed = draw(seed, at + 1)
+        at, seed = draw(seed, end + 1)
     items = (*queue.items[:at], entry, *queue.items[at:])
     order = queue.built_order
     if queue.shuffle:
-        end = 0 if first else after_chosen(queue, order)
-        order = (*order[:end], entry.qid, *order[end:])
+        built = _after(order, queue.items[:end])
+        order = (*order[:built], entry.qid, *order[built:])
     left = replace(queue, items=items, built_order=order, seed=seed)
     return state.put(left), at
