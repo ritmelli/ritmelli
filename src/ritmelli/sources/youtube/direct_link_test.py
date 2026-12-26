@@ -75,7 +75,7 @@ def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
     def answer(self: Any, url: str) -> dict[str, str]:
         video = self._match_id(url)
         sound = f"{site}{self.ie_key()}/{video[:9] * 300}"
-        return {"id": video, "title": self.ie_key(), "url": sound, "ext": "mp4"}
+        return {"id": video, "title": self.ie_key(), "url": sound, "ext": "webm"}
 
     monkeypatch.setattr(client, "kept_ydls", {})
     for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
@@ -99,13 +99,13 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     monkeypatch.setattr(os, "replace", at_one_time)
     left: list[tuple[str, Files]] = [
         (ID, {}),
-        (ID, {f"{ID}~BitChute.mp4": OLD, "bcdefghijkl.mp4.part": OLD[:9]}),
-        (f"{ID}~2", {f"{ID}.mp4": OLD}),
-        (f"{ID}~2", {f"{ID}.mp4": bytes(len(WHOLE["Youtube"]))}),
-        (f"{ID}~2", {f"{ID}.mp4": b"", f"{ID}~3.mp4": OLD}),
-        (f"{ID}~2", {f"{ID}.mp4.part": OLD[:900]}),
-        (f"{ID}~2", {f"{ID}.mp4.ytdl": b"{}", f"{ID}.mp4.part-Frag1": OLD}),
-        (f"{ID}~3", {f"{ID}.webm": OLD * 2, f"{ID}~2.mp4.part": OLD[:9]}),
+        (ID, {f"{ID}~BitChute.webm": OLD, "bcdefghijkl.webm.part": OLD[:9]}),
+        (f"{ID}~2", {f"{ID}.webm": OLD}),
+        (f"{ID}~2", {f"{ID}.webm": bytes(len(WHOLE["Youtube"]))}),
+        (f"{ID}~2", {f"{ID}.webm": b"", f"{ID}~3.webm": OLD}),
+        (f"{ID}~2", {f"{ID}.webm.part": OLD[:900]}),
+        (f"{ID}~2", {f"{ID}.webm.ytdl": b"{}", f"{ID}.webm.part-Frag1": OLD}),
+        (f"{ID}~3", {f"{ID}.mp4": OLD * 2, f"{ID}~2.webm.part": OLD[:9]}),
     ]
     for number, (name, files) in enumerate(left):
         folder = tmp_path / str(number) / "library"
@@ -115,9 +115,9 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
             (folder / old).write_bytes(data)
             os.utime(folder / old, (1, 1))
         saved = download(ID, folder, lambda _: None)
-        assert saved["file"] == f"{name}.mp4"
+        assert saved["file"] == f"{name}.webm"
         assert saved["hit"] == client.hit(ID, "Youtube", None, None)
-        assert kept(folder) == files | {f"{name}.mp4": WHOLE["Youtube"]}
+        assert kept(folder) == files | {f"{name}.webm": WHOLE["Youtube"]}
 
 
 @pytest.mark.timeout(10)
@@ -138,9 +138,9 @@ def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_fi
         saved = download(link, folder, lambda _: None)
         title = "Youtube" if link == ID else "BitChute"
         hit = client.hit(name, title, None, None)
-        assert saved == {"file": f"{name}.mp4", "hit": hit}
-        assert (folder / f"{name}.mp4").read_bytes() == WHOLE[title]
-    assert set(kept(folder)) == {f"{name}.mp4" for _, name in asked}
+        assert saved == {"file": f"{name}.webm", "hit": hit}
+        assert (folder / f"{name}.webm").read_bytes() == WHOLE[title]
+    assert set(kept(folder)) == {f"{name}.webm" for _, name in asked}
 
 
 def closed(_: float) -> None:
@@ -148,27 +148,28 @@ def closed(_: float) -> None:
 
 
 @pytest.mark.timeout(10)
-def test_a_cut_download_of_youtube_leaves_no_file_and_the_next_one_starts_again(
+def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
     one_id: None, tmp_path: Path
 ) -> None:
     link = f"https://www.bitchute.com/video/{ID}/"
-    old, part = {f"{ID}.mp4": OLD}, {f"{ID}~BitChute.mp4.part": OLD[:1024]}
-    cases: list[tuple[str, str, Files, Files]] = [
-        (ID, "Youtube", old, old),
-        (link, "BitChute", {}, part),
+    old, start = {f"{ID}.webm": OLD}, WHOLE["Youtube"][:1024]
+    cases: list[tuple[str, str, bool, Files, Files]] = [
+        (ID, "Youtube", False, old, old),
+        (ID, "Youtube", True, {}, {f"{ID}.webm": start}),
+        (link, "BitChute", False, {}, {f"{ID}~BitChute.webm.part": OLD[:1024]}),
     ]
-    for target, name, before, left in cases:
-        folder = tmp_path / name
+    for number, (target, name, temporary, before, left) in enumerate(cases):
+        folder = tmp_path / str(number)
         folder.mkdir()
         for file, data in before.items():
             (folder / file).write_bytes(data)
         with pytest.raises(UnavailableVideoError, match="the app closed"):
-            download(target, folder, closed)
+            download(target, folder, closed, temporary=temporary)
         assert kept(folder) == left
         done: list[float] = []
-        saved = str(download(target, folder, done.append)["file"])
-        assert (done[0] > 0.5) is (target == link)
-        assert kept(folder) == before | {saved: WHOLE[name]}
+        saved = download(target, folder, done.append, temporary=temporary)
+        assert (done[0] > 0.5) is (left != before)
+        assert kept(folder) == before | {str(saved["file"]): WHOLE[name]}
 
 
 @pytest.mark.timeout(10)
@@ -180,6 +181,6 @@ def test_a_file_windows_does_not_let_go_of_loses_no_error_and_no_download(
 
     download(ID, tmp_path, lambda _: None)
     monkeypatch.setattr(Path, "unlink", held)
-    assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.mp4"
+    assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.webm"
     with pytest.raises(UnavailableVideoError, match="the app closed"):
         download(ID, tmp_path, closed)

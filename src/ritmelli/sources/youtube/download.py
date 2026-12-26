@@ -27,7 +27,8 @@ def _free(folder: Path, video: str) -> Path:
 class NamingPP(PostProcessor):
     """Gives the video its id before yt-dlp names the file by it. yt-dlp goes on with
     any whole file or .part of that name, and nothing in one tells its site. So a video
-    of YouTube gets a name that no file of the folder has."""
+    of YouTube gets a name that no file of the folder has. A temporary download, which
+    has nopart, has a folder of its own and keeps the name its reader waits for."""
 
     fresh: Path | None = None
 
@@ -38,7 +39,7 @@ class NamingPP(PostProcessor):
     def run(self, information: Any) -> tuple[list[str], Any]:
         extractor = information.get("extractor_key")
         named = ids.id_of(information["id"], extractor, self.link)
-        if extractor == ids.YOUTUBE:
+        if extractor == ids.YOUTUBE and not self.get_param("nopart"):
             template = self.get_param("outtmpl")
             self.fresh = _free(Path(template["default"]).parent, named)
             template["default"] = f"{self.fresh}.%(ext)s"
