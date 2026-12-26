@@ -14,10 +14,19 @@ from ritmelli.features.queue.ops.from_youtube import (
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import DeckAsked
+from ritmelli.features.queue.state import ChannelWanted, DeckAsked, QueueState
+from ritmelli.features.transition.ops.prepared import prepared
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import Downloaded
 from ritmelli.storage.effects import AudioFile, SaveShelf
+
+
+def _channel_lost(before: State, after: State, /) -> tuple[ChannelWanted, ...]:
+    had, has = (
+        any(each.channel for each in state[QueueState].items[:1])
+        for state in (before, after)
+    )
+    return (ChannelWanted(),) if had and not has and prepared(after) else ()
 
 
 @on(Downloaded)
@@ -48,10 +57,11 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     state = state.put(
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
-    state = downloaded_from_youtube(state, event.of.ref, record)
     saved = SaveShelf(shelf, (AudioFile(video, event.file),))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
+    state = downloaded_from_youtube(state, event.of.ref, record)
+    wanted = _channel_lost(before, state)
     if deck is not None and deck.ref == track.ref and not record.from_youtube:
         unsure = replace(deck, from_youtube=False)
         state = state.put(replace(state[PlaybackState], track=unsure))
@@ -60,7 +70,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             state = state.put(replace(autoplay, seed_title=record.title))
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
-    changed = next_changed(before, state)
+    changed = (*wanted, *next_changed(before, state))
     on_air = positioned(state)
     if on_air is not None and on_air.ref == event.of.ref:
         return Outcome(state, effects=(saved,), events=(SwapAsked(video), *changed))

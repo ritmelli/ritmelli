@@ -15,7 +15,14 @@ VIDEO = f"youtube:{ID}"
 LINK = f"youtube:https://www.youtube.com/live/{ID}"
 SURE = Record(ID, "My song", 180.0, ID, "cover", "Channel", "", from_youtube=True)
 MINE = replace(
-    SURE, album_title="A", album_artist="B", video_thumb="C", short_title="D"
+    SURE,
+    title="My band - Own  SONG (live) ",
+    channel=" MyBand  VEVO - Topic",
+    thumb=f"https://i.ytimg.com/vi/{ID}/mqdefault.jpg",
+    album_title="A",
+    album_artist="B",
+    video_thumb="C",
+    short_title="D",
 )
 
 
@@ -44,22 +51,24 @@ def test_a_pasted_link_is_sure_when_it_names_the_video_and_an_id_alone_is_not() 
 def test_each_song_of_the_id_but_a_similar_one_takes_the_name_of_its_record() -> None:
     tempo = Tempo(127.46, None)
     page = Entry("q1", VIDEO, "Page", 200.0, "Page channel", "page", VIDEO, tempo=tempo)
-    other = Entry("q2", "youtube:abcdefghijk", "My song", 200.0, "Page channel", "page")
+    other = replace(page, qid="q2", ref="youtube:abcdefghijk", job=None, tempo=None)
+    other = replace(other, title=MINE.title)
     bare = Entry("q3", VIDEO, ID, pinned=True)
     link = Entry("q4", LINK, "Page", video=ID)
     similar = Entry("q5", VIDEO, "Found", similar=True, from_youtube=True)
     pasted = Entry("q6", VIDEO, f"https://youtu.be/{ID}", from_youtube=True)
-    answered = replace(page, qid="q7", from_youtube=True)
-    requested = Entry("q8", f"youtube:{ID}", "My song", video=ID, from_youtube=True)
+    answered = replace(page, qid="q7", from_youtube=True, album_title="Album")
+    requested = Entry("q8", f"youtube:{ID}", MINE.title, video=ID, from_youtube=True)
+    same = Entry("q0", VIDEO, MINE.title, 200.0, MINE.channel, MINE.thumb)
     near = replace(other, qid="q9", ref=VIDEO.lower(), from_youtube=True)
     pinned = replace(similar, qid="q10", pinned=True, from_youtube=False)
     shelved = replace(other, qid="q11", ref=f"shelf:{ID}")
-    changed = (page, bare, pasted, answered, requested)
+    changed = (page, bare, pasted, answered, requested, same)
     items = (page, other, bare, link, similar, *changed[2:], near, pinned, shelved)
     queue = QueueState(items, (Track(VIDEO, "Page"),), True, ("q3", "q1"), (VIDEO,))
     queue = replace(queue, stopped_empty=True, next_qid=12, seed=3)
     queue = replace(queue, retrying=VIDEO, retries=1)
-    name = {"title": "My song", "channel": "Channel", "thumb": "cover"}
+    name = {"title": MINE.title, "channel": MINE.channel, "thumb": MINE.thumb}
     named = tuple(
         replace(each, **name, from_youtube=True) if each in changed else each
         for each in items
