@@ -108,17 +108,17 @@ def test_a_reply_cut_short_is_asked_again_and_no_json_fails_with_no_token() -> N
         async with RawTestServer(broken) as server:
             app, _ = linked(server)
             with pytest.raises(RuntimeError) as failed:
-                await app.post("skip", {"by": 2}, "one")
+                await app.post("volume", {"by": 2}, "one")
             await app.close()
         return failed.value
 
     error = asyncio.run(talk())
-    assert str(error) == "the app answered skip with no JSON (status 500)"
+    assert str(error) == "the app answered volume with no JSON (status 500)"
     assert isinstance(error.__context__, aiohttp.ClientPayloadError)
-    assert asked == [("/api/command/skip", {"by": 2})] * 2
+    assert asked == [("/api/command/volume", {"by": 2})] * 2
 
 
-def test_a_redirect_takes_the_token_to_no_other_address(
+def test_no_redirect_and_no_proxy_takes_the_token_to_another_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked: list[str] = []
@@ -142,6 +142,8 @@ def test_a_redirect_takes_the_token_to_no_other_address(
             await app.close()
             await following
 
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:0")
+    monkeypatch.setenv("no_proxy", "")
     monkeypatch.setattr(local_app, "sleep", until_closed)
     asyncio.run(talk())
     assert asked == ["/api/command/skip", "/api/events"]

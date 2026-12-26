@@ -1,7 +1,6 @@
 import asyncio
 import json
 
-import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.http_exceptions import LineTooLong
@@ -48,22 +47,25 @@ def ended_by[E: Exception](error: type[E], *events: Event) -> tuple[E, list[Even
 def test_the_remote_hears_its_caps_then_each_state_past_the_time_of_a_request(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    given = planted(request)
+    given, clock = planted(request), [0]
+
+    def a_day_later(sent: web.Request, /) -> Role:
+        clock.append(86_400)
+        return by_token(sent)
 
     async def talk(client: Client) -> list[Event]:
+        monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: sum(clock))
         app, told = linked(client)
         following = asyncio.create_task(app.follow())
         first = [await told.get(), await told.get()]
-        await asyncio.sleep(0.2)
+        clock.append(86_400)
         given[0].submit("skip", {}, Role.REMOTE, "one")
         after = await told.get()
         await app.close()
         await following
         return [*first, after]
 
-    short = aiohttp.ClientTimeout(total=0.1)
-    monkeypatch.setattr("aiohttp.client.DEFAULT_TIMEOUT", short)
-    (event, raw), *states = served(given, by_token, talk)
+    (event, raw), *states = served(given, a_day_later, talk)
     caps = json.loads(raw)
     assert (event, caps["role"], caps["commands"]) == ("caps", "remote", ["skip"])
     assert states == [state(0), state(1)]
@@ -97,8 +99,9 @@ def test_a_dropped_stream_opens_again_and_a_token_refused_there_ends_the_follow(
         heard += [await told.get() for _ in range(2)]
         roles.append(Role.PC)
         given[0].submit("skip", {}, Role.REMOTE, "one")
-        with pytest.raises(NotRemote, match="refused the remote token"):
+        with pytest.raises(NotRemote, match=r"^the app refused the remote token$"):
             await following
+        assert "kernel.bad_token" in str(await app.post("skip", {}, "two"))
         await app.close()
         assert told.empty()
         return [event for event, _ in heard]
@@ -109,21 +112,19 @@ def test_a_dropped_stream_opens_again_and_a_token_refused_there_ends_the_follow(
     assert {each.headers.get(REMOTE) for each in asked} == {TOKEN}
 
 
-def test_caps_of_another_role_end_the_follow_before_anything_is_heard() -> None:
+def test_caps_of_another_role_or_with_no_json_end_the_follow_unheard() -> None:
     error, told = ended_by(NotRemote, ("caps", '{"role": "pc"}'), state(0))
-    assert str(error) == "the app gave the role pc"
-    assert told == []
+    assert (str(error), told) == ("the app gave the role pc", [])
+    assert ended_by(json.JSONDecodeError, ("caps", "{"))[1] == []
 
 
 def test_a_state_near_the_limit_is_heard_and_one_past_it_ends_the_follow() -> None:
-    long, too_long = (state(1, f'"{"x" * n}"') for n in (4_194_000, 4_195_000))
+    long, too_long = (state(1, f' "{"x" * n}"') for n in (4_194_000, 4_195_000))
     _, told = ended_by(LineTooLong, long, too_long)
     assert told == [long]
 
 
-def test_a_follow_cancelled_by_its_caller_stays_cancelled(
-    request: pytest.FixtureRequest,
-) -> None:
+def test_a_cancelled_follow_stays_cancelled(request: pytest.FixtureRequest) -> None:
     async def talk(client: Client) -> None:
         app, told = linked(client)
         following = asyncio.create_task(app.follow())
