@@ -267,7 +267,7 @@ def audio(
     refused = None
     found = None
     try:
-        download = _pending(effect, target, limit, retrying, start=start)
+        download = _pending(effect, target, limit, retrying, start=start or wanted)
         if download is None:
             return None
         download.answer.add_done_callback(partial(_drop_failed, effect))

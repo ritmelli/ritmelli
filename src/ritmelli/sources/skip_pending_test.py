@@ -48,7 +48,7 @@ def test_a_stop_leaves_the_download_for_a_later_refusal(
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     events: list[Event] = []
-    assert standby.audio(requesting, "abcdefghijk", stopped, pytest.fail) is None
+    assert not standby.audio(requesting, REF[8:], stopped, pytest.fail, lambda: None)
     save_on_wait(monkeypatch, calls)
     run.resolve(BACKUP, events.append)
     [ready] = events

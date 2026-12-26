@@ -89,7 +89,8 @@ def test_a_song_asked_again_fails_with_the_download_that_still_runs(
 ) -> None:
     calls = delayed(monkeypatch)
     keeper = Recording(discover(ritmelli.features), {}, REQUESTED)
-    assert standby.audio(CHOSEN, HEAD.ref[8:], stopped) is None
+    assert not standby.audio(CHOSEN, HEAD.ref[8:], stopped) and not calls
+    assert not standby.audio(CHOSEN, HEAD.ref[8:], stopped, start=lambda: None)
 
     def fail(futures: list[Future[Any]], timeout: float) -> Any:
         calls[0][-1](children.SourceFailed("silent"))
@@ -108,11 +109,11 @@ def test_a_chosen_song_and_its_recommendation_share_no_failed_download(
     calls = delayed(monkeypatch)
     for requests in ((DECK,), (CHOSEN, DECK), (DECK,)):
         for request in requests:
-            assert standby.audio(request, HEAD.ref[8:], stopped) is None
+            assert not standby.audio(request, HEAD.ref[8:], stopped, start=lambda: None)
         calls[-1][-1](children.SourceFailed("403"))
     folders = [Path(call[1]["folder"]) for call in calls]
     assert [folder.exists() for folder in folders] == [False, False, True]
-    assert standby.audio(CHOSEN, HEAD.ref[8:], stopped) is None
+    assert not standby.audio(CHOSEN, HEAD.ref[8:], stopped, start=lambda: None)
     standby.kept.clear()
     standby.prepare(EARLY, lambda: True)
     with patch.object(standby, "lock") as guard:

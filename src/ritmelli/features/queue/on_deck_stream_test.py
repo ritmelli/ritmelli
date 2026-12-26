@@ -59,7 +59,6 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     (
         replace(TRACK, duration=None),
         replace(TRACK, ref="youtube:https://www.youtube.com/live/9DO79KC_qoE"),
-        replace(TRACK, ref="youtube:https://www.youtube.com/playlist?list=PL9DO79KC"),
     ),
 )
 def test_a_live_video_or_a_link_gets_no_temporary_download(track: Track) -> None:

@@ -55,6 +55,16 @@ def test_a_refused_address_of_a_video_that_still_downloads_waits_for_its_file() 
     )
 
 
+def test_a_backup_given_up_for_a_finished_save_leaves_the_song_to_its_file() -> None:
+    given_up = replace(FAILED, of=replace(FAILED.of, stream_error="403"))
+    saved = State().put(LOADING)
+    result = NowPlaying(DROPPED.ref, "Dropped")
+    assert resolve_failed(saved, given_up) == Outcome(saved, result=result)
+    swapped = replace(LOADING, track=replace(DROPPED, ref="shelf:aaaaaaaaaaa"))
+    for deck in (swapped, replace(LOADING, backup=(given_up.of,))):
+        assert resolve_failed(saved.put(deck), given_up).rejected is not None
+
+
 def test_a_new_stream_that_fails_moves_the_queue_on_and_the_error_stays() -> None:
     refused = Message("queue.play_failed", {"title": "Two"}, "Could not play Two.")
     queue = replace(RETRYING, items=(Q1,))

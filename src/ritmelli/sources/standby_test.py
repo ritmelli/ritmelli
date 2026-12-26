@@ -86,7 +86,7 @@ def test_a_pending_download_releases_its_folder_after_eviction(
     for letter in "abcda":
         target = letter * 11
         effect = replace(NEXT, ref=f"youtube:{target}")
-        assert standby.audio(effect, target, removed) is None
+        assert standby.audio(effect, target, removed, start=lambda: None) is None
     folder = Path(calls[1][1]["folder"])
     assert len(calls) == 4 and folder.is_dir()
     with patch.object(standby, "lock") as guard:
@@ -101,7 +101,7 @@ def test_a_pending_download_releases_its_folder_after_eviction(
         old.answer.set_result(children.SourceFailed("gone"))
         old.folder.cleanup()
 
-    assert standby.audio(NEXT, REF[8:], evict) is None
+    assert standby.audio(NEXT, REF[8:], evict, start=lambda: None) is None
 
 
 @pytest.mark.parametrize("early", [False, True])
