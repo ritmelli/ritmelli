@@ -1,7 +1,7 @@
 """What the app tells about itself when something goes wrong. A call never raises: it
 hands a record to the destination the process chose, and with none it tells nothing. No
-record takes a text from outside: a code and a `where` are names of the source, and the
-rest are numbers. `opens` says whether the record, alone, is worth a report."""
+call here takes a text from outside: a code and a `where` are names of the source, and
+the rest are numbers. `opens` says whether the record, alone, is worth a report."""
 
 import contextlib
 import json
@@ -12,7 +12,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, LiteralString
 
-from ritmelli.diagnostics.trace import traced
+from ritmelli.diagnostics.trace import by_the_other_side, traced
 
 type Record = dict[str, Any]
 
@@ -52,8 +52,8 @@ def tell(record: Record, /) -> None:
 
 def described(error: BaseException, where: str, /) -> Record:
     """The record of a fault, not told yet."""
-    opens = getattr(error, "expected", False) is not True
-    return {"kind": "fault", "opens": opens, "where": where, "fault": traced(error)}
+    known = getattr(error, "expected", False) is True or by_the_other_side(error)
+    return {"kind": "fault", "opens": not known, "where": where, "fault": traced(error)}
 
 
 def kept(record: Record, /) -> bool:
