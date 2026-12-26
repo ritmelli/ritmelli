@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -22,7 +23,8 @@ class LoadDeck(Effect):
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a recommendation
-    arrives as a complete file."""
+    arrives as a complete file. With `paused`, the deck plays nothing until a
+    ResumeDeck."""
 
     stream: str
     start: float
@@ -30,6 +32,7 @@ class LoadDeck(Effect):
     lufs: float | None
     tag: str | None = None
     keep_waveform: bool = False
+    paused: bool = False
 
     @property
     def streaming(self) -> bool:
@@ -39,7 +42,7 @@ class LoadDeck(Effect):
 @dataclass(frozen=True)
 class DeckStarted(Event):
     """The deck began to play at `frame` of the sound, at second `seconds` of the
-    track."""
+    track. A paused deck says it once its first block is there, and plays none of it."""
 
     of: LoadDeck
     frame: int
@@ -239,13 +242,26 @@ class FilterReaderBack(Event, feature="devices"):
 
 
 @dataclass(frozen=True)
+class AwaitWaveform(Effect):
+    """The command that asks for a waveform waits `wait` seconds from now, while `find`
+    looks for its file. The DrawWaveform of that file names the same `find`."""
+
+    find: Effect
+    wait: float
+
+
+@dataclass(frozen=True)
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
     For a recommendation it can complete the cached columns from the finished
-    file on the deck."""
+    file on the deck. `wait` is how many seconds from now the command that asks waits.
+    With `find`, the effect that found the file, the wait is the one its AwaitWaveform
+    started. A file whose turn comes later than that is not opened."""
 
     stream: str
     kept: bool = False
+    wait: float = math.inf
+    find: Effect | None = None
 
 
 @dataclass(frozen=True)
@@ -336,6 +352,15 @@ class SendTestTone(Effect):
     the game hears, not through the gain or the duck of the music. A new one starts it
     over. With the voice muted, nothing plays; muting the voice during the beep cuts
     the rest, which does not play when the voice comes back."""
+
+
+@dataclass(frozen=True)
+class ToneSent(Event):
+    """`readers` counts the filters that read the ring when the sound took the request
+    in `of`. The event comes even when a mute got there first, and no beep plays."""
+
+    of: SendTestTone
+    readers: int
 
 
 @dataclass(frozen=True)

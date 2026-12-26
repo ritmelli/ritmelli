@@ -3,6 +3,7 @@ from pathlib import Path
 
 import finding
 import pytest
+from finding_calls_test import OCCURRENCE, create
 from finding_test import ISSUES, FakeGh, record
 
 
@@ -15,7 +16,7 @@ def test_no_issue_prints_no_findings_yet(
         command: list[str], timeout: float, **_: object
     ) -> subprocess.CompletedProcess[str]:
         asked.append((command[:2], timeout))
-        return subprocess.CompletedProcess(command, 0, "")
+        return subprocess.CompletedProcess(command, 0, FakeGh()(*command[1:]))
 
     monkeypatch.setattr(subprocess, "run", run)
     assert finding.main(["list"]) == 0
@@ -35,3 +36,31 @@ def test_two_findings_print_their_prs_with_promote_first(
     assert capsys.readouterr().out == (
         f"long-line  2 PRs  promote  {ISSUES}/2\ndead-branch  1 PR  {ISSUES}/1\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("issues", "label", "calls"),
+    [
+        (1, "promote", ["issue comment"]),
+        (1, "no-lint", ["issue view", "issue comment", "issue edit"]),
+        (
+            2,
+            "promote",
+            [*["issue view"] * 2, *["issue comment"] * 3, "issue close", "issue edit"],
+        ),
+    ],
+)
+def test_a_record_reads_past_100_comments_only_for_the_label_or_a_twin(
+    issues: int, label: str, calls: list[str], tmp_path: Path
+) -> None:
+    """Comment 101 of each issue is the only one of its PR."""
+    gh = FakeGh()
+    create(gh, *["long-line"] * issues)
+    for last, issue in enumerate(gh.issues, 8):
+        issue["labels"].append(label)
+        issue["comments"] = [
+            {"body": OCCURRENCE.format(pr)} for pr in [*[7] * 100, last]
+        ]
+    gh.calls.clear()
+    record(gh, tmp_path)
+    assert gh.calls == ["api graphql", *calls]

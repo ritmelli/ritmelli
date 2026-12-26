@@ -7,6 +7,7 @@ from ritmelli.ports.clock import effects as clock
 from ritmelli.ports.http import effects as http
 from ritmelli.ports.reports import effects as reports
 from ritmelli.ports.secret import effects as secret
+from ritmelli.ports.session import effects as session
 from ritmelli.ports.sound_device import effects as sound_device
 from ritmelli.ports.voice_changer import effects as voice_changer
 from ritmelli.ports.win_volume import effects as win_volume
@@ -22,6 +23,9 @@ RAIL_OF = {
     reports.KeepReport: "general",
     reports.ReadReports: "general",
     secret.Draw: "general",
+    session.CloseSession: "general",
+    session.OpenSession: "general",
+    session.SetSessionVoice: "general",
     sound_device.CheckDevices: "devices",
     sound_device.OpenDevices: "devices",
     sound_device.RunMicSetup: "devices",
@@ -46,6 +50,10 @@ FEATURE_OF = {
     reports.ReportRefused: None,
     reports.ReportsRead: None,
     secret.Drawn: None,
+    session.SessionEnded: "session",
+    session.SessionLinked: "session",
+    session.SessionLost: "session",
+    session.SessionVoiceChanged: "session",
     sound_device.DevicesChecked: None,
     sound_device.DevicesOpened: None,
     sound_device.DevicesFailed: None,
