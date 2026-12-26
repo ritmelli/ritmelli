@@ -97,13 +97,3 @@ def recorded() -> Iterator[list[dict[str, Any]]]:
     calls.record_with(told.append)
     yield told
     calls.record_with(None)
-
-
-def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
-    import os
-
-    if sys.platform == "win32" and os.environ.get("GITHUB_JOB") == "pytest":
-        measure = [sys.executable, "proof/hole_measure.py"]
-        done = subprocess.run(measure, capture_output=True, encoding="utf-8")
-        terminalreporter.write_line(f"{done.stdout}{done.stderr}")
-        terminalreporter.write_line(f"THE MEASURE exited with {done.returncode}")
