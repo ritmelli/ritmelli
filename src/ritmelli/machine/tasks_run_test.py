@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Sequence
 from itertools import count
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -8,6 +9,11 @@ from ritmelli.machine import tasks
 
 MIC = tasks.MIC_TASK
 STATUS = ("WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile", "-Command")
+FIELDS = (
+    "$($task.State)",
+    "$($info.LastRunTime.Ticks)",
+    "$($info.LastTaskResult)",
+)
 MISSING = "Get-ScheduledTask : No MSFT_ScheduledTask objects found.\r\n"
 
 
@@ -41,13 +47,21 @@ class Pc:
         status = next(self.statuses)
         if isinstance(status, TimeoutError):
             raise status
-        return (status, MISSING) if isinstance(status, int) else (0, f"{status}\r\n")
+        if isinstance(status, int):
+            cmdlets = argv[3].split(";")[:2]
+            stops = all("-ErrorAction Stop" in cmdlet for cmdlet in cmdlets)
+            return status if stops else 0, MISSING
+        shown = argv[3].split('"')[1]
+        for field, value in zip(FIELDS, status.split("|"), strict=True):
+            shown = shown.replace(field, value)
+        return 0, f"{shown}\r\n"
 
 
 def test_a_run_waits_for_the_task_to_start_and_then_to_end(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
-    statuses = ["Ready|5", "Ready|5", "Running|6", "Ready|6"]
+    refused = "Running|6|2147946720"
+    statuses = ["Ready|5|1", "Ready|5|1", "Ready|6|267009", refused, "Ready|6|0"]
     pc = Pc(monkeypatch, statuses, 0, count())
     assert tasks.run_to_end(MIC) is None
     assert "-TaskPath '\\Ritmelli\\' -TaskName 'Microfone'" in pc.reads[0]
@@ -59,6 +73,19 @@ def test_a_run_waits_for_the_task_to_start_and_then_to_end(
         (*STATUS, 89),
         ("sleep", 0.5),
         (*STATUS, 87),
+        ("sleep", 0.5),
+        (*STATUS, 85),
+    ]
+    assert recorded == []
+
+
+def test_a_task_that_failed_leaves_its_exit_code(
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+) -> None:
+    Pc(monkeypatch, ["Ready|5|0", "Ready|6|70"], 0, count())
+    assert tasks.run_to_end(MIC) is None
+    assert [(told["kind"], told["code"], told["numbers"]) for told in recorded] == [
+        ("reason", "mic_setup.task_failed", {"exit": 70})
     ]
 
 
@@ -66,7 +93,7 @@ def test_a_run_waits_for_the_task_to_start_and_then_to_end(
     ("statuses", "run_code", "error"),
     [
         ([1], 0, f"the task {MIC} can't be read (1): {MISSING.strip()}"),
-        (["Ready|5"], 1, "schtasks /run failed (1): ERROR: Access is denied."),
+        (["Ready|5|0"], 1, "schtasks /run failed (1): ERROR: Access is denied."),
     ],
 )
 def test_a_task_that_cannot_run_says_why(
@@ -81,13 +108,16 @@ def test_a_task_that_cannot_run_says_why(
 
 @pytest.mark.parametrize(
     ("late", "slept"),
-    [("Running|6", [("sleep", 0.25)]), (TimeoutError("powershell.exe ran past"), [])],
+    [
+        ("Running|6|267009", [("sleep", 0.25)]),
+        (TimeoutError("powershell.exe ran past"), []),
+    ],
 )
 def test_a_task_still_running_at_the_deadline_gets_only_the_time_left(
     monkeypatch: pytest.MonkeyPatch,
     late: str | TimeoutError,
     slept: list[tuple[object, ...]],
 ) -> None:
-    pc = Pc(monkeypatch, ["Ready|5", late], 0, [0.0, 91.0, 91.75, 92.0])
+    pc = Pc(monkeypatch, ["Ready|5|0", late], 0, [0.0, 91.0, 91.75, 92.0])
     assert tasks.run_to_end(MIC) == "the task ran past 92 s"
     assert pc.log[2:] == [(*STATUS, 1.0), *slept]

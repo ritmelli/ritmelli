@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ritmelli.kernel import Constant
-from ritmelli.sources.youtube import attested, client, errors, ids
+from ritmelli.sources.youtube import attested, client, errors, failures, ids
 
 AUDIO = "bestaudio[protocol^=http]/bestaudio/best"
 ANY_AUDIO = "bestaudio/best"
@@ -81,7 +81,7 @@ def _attempt(target: str, audio: str) -> dict[str, str | float | None]:
             found = _stream(target, stream_options(True))
         except Exception as error:
             fast = str(error)
-            if "not a bot" in fast:
+            if failures.kind(error) == "bot":
                 breaker = int(TRIP)
                 attested.forget(asked)
             else:
