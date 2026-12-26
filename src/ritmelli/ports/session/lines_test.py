@@ -1,8 +1,10 @@
 from dataclasses import replace
 from itertools import product
+from typing import get_args
 
 import pytest
 
+from ritmelli.audio.raw_voice.gate import Blocked
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.session.effects import (
     OpenSession,
@@ -68,7 +70,7 @@ def test_each_reason_of_an_end_or_a_word_other_than_open_comes_as_it_was_told() 
     session = OpenSession("friday-fedcba9876543210", voice=False)
     ends = [ChildLine.event_of(session, f"ended {reason}") for reason in REASONS]
     assert ends == [SessionEnded(of=session, reason=reason) for reason in REASONS]
-    blocks = ("closed", "muted", "Open", "open.")
+    blocks = (*get_args(Blocked), "muted", "Open", "open.")
     voices = [ChildLine.event_of(session, f"voice {blocked}") for blocked in blocks]
     assert voices == [SessionVoiceChanged(of=session, blocked=each) for each in blocks]
 
