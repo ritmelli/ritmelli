@@ -8,7 +8,7 @@ from typing import Any
 from yt_dlp import YoutubeDL
 from ytmusicapi import YTMusic
 
-from ritmelli.sources.youtube import ids
+from ritmelli.sources.youtube import failures, ids
 
 FIELDS = ("id", "title", "duration", "channel", "uploader")
 
@@ -137,7 +137,8 @@ def music() -> Music:
 def channel_of(video: str) -> str | None:
     try:
         song = music().get_song(video)
-    except Exception:
+    except Exception as error:
+        failures.record(error, "channel")
         return None
     details: dict[str, Any] = song.get("videoDetails") or {}
     return details.get("author")

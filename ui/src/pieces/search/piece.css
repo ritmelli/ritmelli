@@ -126,8 +126,12 @@
 #search .queue:is(:active, .down) { background: rgba(255, 240, 220, .12); }
 #search .more {
   display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 44px; padding-bottom: 4px; font-size: .875rem; text-align: center;
+  min-height: var(--kept, 44px); padding-bottom: 4px; font-size: .875rem; text-align: center;
 }
+/* Where the line of a page that failed and Try again do not fit in one row, the words of the line wrap beside it: under
+   them it would land past the end of the screen of the phone. */
+#search .more .retry { flex: none; }
+#search:not(.desk *) .more .retry { min-height: 44px; }
 @media (min-width: 900px) { #search .roll { max-height: 60vh; overflow-y: auto; } }
 @media (max-width: 720px) {
   #search .line { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; gap: 12px; }

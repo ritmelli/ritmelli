@@ -1,3 +1,4 @@
+from ritmelli.features.queue.ops.video_id import LINK
 from ritmelli.kernel import Emit, runs
 from ritmelli.sources.effects import (
     AlbumTrack,
@@ -67,7 +68,8 @@ def search_tracks(effect: SearchTracks, emit: Emit, /) -> None:
     elif effect.text == "mock:quit":
         emit(SearchFailed(effect, "mock quit", case="quit"))
     else:
-        found = holding(effect.text)
+        link = LINK.search(effect.text)
+        found = (track(link[1]),) if link else holding(effect.text)
         emit(TracksFound(effect, found[effect.start : effect.start + effect.count]))
 
 
@@ -76,7 +78,8 @@ def find_songs(effect: FindSongs, emit: Emit, /) -> None:
     if effect.text == "mock:fail":
         emit(SongsFailed(effect, "mock failed"))
     else:
-        emit(SongsFound(effect, holding(effect.text)[: effect.count]))
+        found = TRACKS[:1] if LINK.search(effect.text) else holding(effect.text)
+        emit(SongsFound(effect, found[: effect.count]))
 
 
 @runs(FindSimilar, rail="sources")
