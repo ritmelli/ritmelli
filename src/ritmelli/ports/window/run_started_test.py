@@ -17,6 +17,7 @@ class COMError(Exception):
 
 
 NO_ACCESS = COMError(-0x7FFF0001)
+NULL_POINTER = COMError(-0x7FFFBFFD)
 ABORTED = COMError(-0x7FFFBFFC)
 FAILED = {"opens": True, "where": "window.started", "fault": traced(NO_ACCESS)}
 
@@ -45,6 +46,7 @@ def too_old_for_the_drag_region(window: Window) -> None:
     ("life", "told"),
     [
         (partial(failed_to_start, NO_ACCESS), [FAILED]),
+        (partial(failed_to_start, NULL_POINTER), [FAILED]),
         (partial(failed_to_start, ABORTED), []),
         (too_old_for_the_drag_region, [{"kind": "child", "process": "page"}]),
     ],

@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/diagnostics/journal_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T11:50:43+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/window/run_started_test.py", "rule": "packed-module-constants", "time": "2026-12-26T11:51:04+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a25c2f7643fddf6796bd89342e0877872312f4a3e1643350a3cd791a413b8f2c"
+  "fingerprint": "6f8d5db0f7d5cc2f44eee93836ad740bc71f6c35736bdc5c4f611ef028624c13"
 }
