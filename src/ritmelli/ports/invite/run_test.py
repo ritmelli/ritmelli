@@ -15,6 +15,7 @@ from ritmelli.ports.invite.effects import (
     InviteRefused,
     InviteUnreached,
 )
+from ritmelli.ports.invite.mock_test import LANE
 from ritmelli.update.download_test import local_url
 
 INVITE = "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"
@@ -55,16 +56,19 @@ class Relay(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def local_relay(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> Iterator[None]:
+    caplog.set_level(0)
     no_roots = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     monkeypatch.setattr(run, "tls", lambda: no_roots)
     Relay.asked.clear()
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
         yield
-    printed, logged = capsys.readouterr()
-    assert printed == "" and INVITE not in logged
+    printed, errors = capfd.readouterr()
+    assert (printed, caplog.get_records("call")) == ("", []) and INVITE not in errors
 
 
 pytestmark = pytest.mark.usefixtures("local_relay")
@@ -72,7 +76,7 @@ pytestmark = pytest.mark.usefixtures("local_relay")
 
 def answer(status: int, body: bytes, *fields: int | str) -> tuple[FindInvite, Event]:
     Relay.status, Relay.body, Relay.fields = status, body, fields
-    sent = FindInvite(INVITE)
+    sent = FindInvite(INVITE, lane=LANE)
     told: SimpleQueue[Event] = SimpleQueue()
     run.find_invite(sent, told.put)
     event = told.get()
