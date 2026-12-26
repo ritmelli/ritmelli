@@ -1,3 +1,10 @@
+import subprocess
+import sys
+from pathlib import Path
+
+shard = Path("proof/shard.txt").read_text("utf-8").strip()
+print(f"======== shard {shard}", flush=True)
+sys.exit(subprocess.run(["uv", "run", "python", "proof/near.py", shard, "11"]).returncode)
 import ast
 import configparser
 import copy
