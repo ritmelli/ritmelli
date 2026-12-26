@@ -7,7 +7,9 @@ from ritmelli.ports.sound_device.effects import OpenDevices
 from ritmelli.testing import run, sent
 
 SENT = sent(ChooseDevices)
-DESK = DevicesState("Mic", "Phones", inputs=("Mic", "Usb"), outputs=("Phones",))
+DESK = DevicesState(
+    "Mic", "Phones", inputs=("Mic", "Usb"), outputs=("Phones",), list_read=True
+)
 
 
 def test_empty_headphones_open_no_headphones_with_the_mic_left_out() -> None:

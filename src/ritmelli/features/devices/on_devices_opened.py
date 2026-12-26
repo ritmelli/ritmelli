@@ -1,9 +1,11 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.moved_since_start import moved_since_start
+from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.ops.warned import warned
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
-from ritmelli.ports.sound_device.effects import DevicesOpened
+from ritmelli.ports.sound_device.effects import DevicesOpened, OpenDevices
 from ritmelli.storage.effects import SaveSettings
 
 
@@ -26,6 +28,13 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
         SaveSettings("devices.chosen_mic", mic),
         SaveSettings("devices.chosen_headphones", headphones),
     )
+    again: tuple[OpenDevices, ...] = ()
+    if asked.lane == devices.choosing:
+        chosen = replace(chosen, choosing=None)
+        if moved_since_start(state.put(chosen)):
+            chosen = replace(chosen, list_reopens=1)
+            again = (wanted(state.put(chosen)),)
     return Outcome(
-        warned(state.put(chosen), event.mic, event.headphones), effects=saved
+        warned(state.put(chosen), event.mic, event.headphones),
+        effects=saved + again,
     )
