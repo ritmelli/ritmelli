@@ -140,7 +140,6 @@ def test_a_bend_from_the_block_the_feeder_puts_waits_for_that_put(
 
     deck, played = Raced(meanwhile), list[float]()
     with read_to_its_end(polls, deck) as feeder:
-        assert polls.until(partial(drained, deck, played))
-        assert lock.until("bent")
+        assert polls.until(lambda: drained(deck, played) and bool(bent))
     old = list(range(8))
     assert played == ([*old[:4], 20, 21, 22] if bent == [True] else old)
