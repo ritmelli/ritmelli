@@ -96,20 +96,22 @@ def test_a_round_that_breaks_before_it_starts_fails_and_the_state_says_where(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app, "version", lambda: "0.900.1")
-    read = Mock(side_effect=[HOOK, ValueError("a damaged hook")])
-    monkeypatch.setattr(update_hook, "read", read)
+    damaged = ValueError("a damaged hook")
+    monkeypatch.setattr(update_hook, "read", Mock(side_effect=[HOOK, damaged]))
     folder = tmp_path / "atualizacao"
     run_state.write(folder, {"estado": "instalando"})
-    (folder / "atualizador.log").mkdir()
-    for broke in (OSError, ValueError):
-        with pytest.raises(broke) as raised:
-            app.main([UPDATE_MODE])
+    log = folder / "atualizador.log"
+    log.mkdir()
+    with pytest.raises(OSError, match=log.name) as refused:
+        log.read_bytes()
+    for broke in (refused.value, damaged):
+        assert app.main([UPDATE_MODE]) == 70
         state: dict[str, Any] = run_state.read(folder)
         where, fault = state["fault"]["where"], state["fault"]["fault"]
         ours = [each["function"] for each in fault["frames"] if each["ours"]]
         assert (state["estado"], where, ours) == ("instalando", "round", ["_round"])
-        assert fault["type"] == raised.type.__name__
-        assert state["erro"] == f"{raised.type.__name__}: {raised.value}"
+        assert fault["type"] == type(broke).__name__
+        assert state["erro"] == f"{type(broke).__name__}: {broke}"
 
 
 @pytest.mark.timeout(2 * WAIT_S)

@@ -198,7 +198,8 @@ def _unattended(name: str, args: Sequence[str]) -> int:
     """The exe opens a dialog for an exception nobody caught, and ends only once someone
     closes it. The app waits on a child, and no one sees the dialog of a SYSTEM task, so
     both end with an exit code instead. A child tells the fault too. A SYSTEM task has
-    no destination for it."""
+    no destination for it: the update round keeps it in its state, and the mic setup
+    does not."""
     if name in CHILD_MODES:
         _tell_on_stderr()
     try:
