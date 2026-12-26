@@ -15,12 +15,15 @@ from ritmelli.ports.shared_memory.filter_ring_test import Filter
 BLOCK = 480
 WAIT_OVER = int(AREA_WAIT_S / LOOK_S) + 1
 NEVER = 999
+ONE_AREA = [mock.call.open(), mock.call.close_area(), mock.call.close_ring()]
 
 
 class Mic(Filter):
     """A filter that writes the voice to the ring and, under a permission, its negative
     to the area. Until `copy` changes, one copy writes both, and its slot in the ring is
-    of another microphone, so a block of the area comes with the source of the ring."""
+    of another microphone, so a block of the area comes with the source of the ring.
+    In `between`, the permission and the target that the app writes after a look at the
+    ring and before the one at the area, a pair for each look."""
 
     def __init__(self, text: str, own: bool) -> None:
         layout = Layout.parse(text)
@@ -31,6 +34,7 @@ class Mic(Filter):
         self.now, self.beat, self.fails = 0.0, -1000, False
         self.unread = list[tuple[int, NDArray[np.float32]]]()
         self.there, self.stopped_ms, self.kept, self.own = True, 500, 0, own
+        self.between = list[tuple[int, int]]()
         self.ring = Ring(memory, layout, self.ms)
         self.seen = self.given = self.ring.raw_voice()
         self.gate, self.out, self.calls = Gate(), list[int](), mock.Mock()
@@ -81,6 +85,11 @@ class Mic(Filter):
         constant passes for them."""
         if self.fails:
             raise OSError("a broken area")
+        if self.between:
+            permission, target = self.between.pop(0)
+            self.permit(permission)
+            self.ring.target(target)
+            self.of_ring()
         unread, self.unread = self.unread, []
         whole = len(unread) * BLOCK <= 16384
         now = [pcm for permission, pcm in unread if permission == self.seen.permission]
@@ -121,6 +130,35 @@ class Mic(Filter):
         return [*range(began + (DISCARD + 1) * BLOCK, end, BLOCK)]
 
 
+def a_stop_or_a_wait_that_ends(silent: Mic, late: Mic, text: str, own: bool) -> None:
+    silent.stopped_ms = 125
+    silent.permit(8)
+    assert silent.run(20) + silent.run(20, NEVER) == "r" + "a" * 35 + "r" * 4
+    silent.now += 3600
+    assert silent.run(9) == "r" * 9
+    silent.permit(9)
+    assert silent.run(20) == "a" * 20
+    silent.permit(10)
+    assert silent.run(20, NEVER) + silent.run(20) == "r" * 40
+    silent.permit(11)
+    silent.step()
+    silent.now += 65 * LOOK_S
+    assert silent.look() == "r"
+    silent.voice.close()
+    assert silent.calls.mock_calls == ONE_AREA
+    assert late.run(1) == "a"
+    late.between = [(4, 8), (0, 8)]
+    assert late.run(9, 1) == "aa" + "r" * 7
+    for began in (0.0, LOOK_S):
+        for past, answer in ((0.0, "a"), (0.001, "r"), (np.spacing(AREA_WAIT_S), "r")):
+            edge = Mic(text, own)
+            edge.now = began
+            edge.permit(7)
+            assert edge.look() == "r"
+            edge.now = began + AREA_WAIT_S + past
+            assert edge.look() + edge.run(1) == "r" + answer
+
+
 def test_an_area_that_does_not_serve_leaves_each_look_to_the_ring(
     text: str, recorded: list[dict[str, Any]]
 ) -> None:
@@ -137,23 +175,11 @@ def test_an_area_that_does_not_serve_leaves_each_look_to_the_ring(
         ]
         late.there = True
         assert late.run(20) == "r" * 20
+        late.now += 3600
+        assert late.run(9) == "r" * 9
         late.permit(4)
         assert late.run(20) == "r" + "a" * 19
-
-        silent.stopped_ms = 125
-        silent.permit(8)
-        assert silent.run(20) + silent.run(20, NEVER) == "r" + "a" * 35 + "r" * 4
-        silent.permit(9)
-        assert silent.run(20) == "a" * 20
-        silent.permit(10)
-        assert silent.run(20, NEVER) + silent.run(20) == "r" * 40
-        assert late.run(1) == "a"
-        for past, answer in ((0.0, "a"), (0.001, "r")):
-            edge = Mic(text, own)
-            edge.permit(7)
-            assert edge.look() == "r"
-            edge.now = AREA_WAIT_S + past
-            assert edge.look() + edge.run(1) == "r" + answer
+        a_stop_or_a_wait_that_ends(silent, late, text, own)
 
         broken.calls.open.side_effect = [error, broken.opens()]
         broken.permit(7)
@@ -166,7 +192,17 @@ def test_an_area_that_does_not_serve_leaves_each_look_to_the_ring(
         assert broken.run(20) == "r" * 20
         broken.permit(9)
         assert broken.run(20) == "a" * 20
+        broken.now += 3600
+        assert broken.run(9) + broken.run(65, NEVER) == "a" * 73 + "r"
+
+        again = Mic(text, own)
+        again.calls.open.side_effect = [error, error, again.opens()]
+        for permission, answer in ((7, "r"), (0, "r"), (8, "r"), (9, "r"), (100, "a")):
+            again.permit(permission)
+            again.fails = permission in (8, 9)
+            assert again.run(9) == answer * 9
     assert [each["where"] for each in recorded] == ["look"] * 3
+    assert [each["opens"] for each in recorded] == [True] * 3
 
 
 def test_the_area_answers_from_a_block_in_the_wait_until_it_stops(text: str) -> None:
@@ -237,6 +273,8 @@ def test_each_new_permission_tries_the_area_for_its_whole_wait(
         for before, permission, first, answer in (
             (0, 0xFFFF0000, WAIT_OVER, "a"),
             (0xFFFF0001, 0xFFFF0002, WAIT_OVER + 1, "r"),
+            (0xFFFF0003, 0xFFFF0004, WAIT_OVER, "a"),
+            (0, 0xFFFF0005, WAIT_OVER + 1, "r"),
         ):
             mic.permit(before)
             assert mic.run(5, NEVER) == "r" * 5
@@ -260,3 +298,5 @@ def test_each_new_permission_tries_the_area_for_its_whole_wait(
         assert mic.run(9) == "r" * 9
         mic.permit(6)
         assert mic.run(9, 1) == "r" + "a" * 8
+        mic.voice.close()
+        assert mic.calls.mock_calls == ONE_AREA
