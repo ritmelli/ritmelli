@@ -124,7 +124,8 @@ export function playsRow(target) {
 /**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
- * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
+ * click on a row plays it, outside its other buttons. The second click of a double click plays nothing: the first one
+ * may have put another row under the pointer. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
  * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
@@ -247,7 +248,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (playsRow(at)) told(send("play_queued", { qid }));
+    if (event.detail < 2 && playsRow(at)) told(send("play_queued", { qid }));
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
