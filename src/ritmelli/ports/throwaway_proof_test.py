@@ -9,10 +9,7 @@ from pathlib import Path
 import pytest
 
 SHA = "19599c3a177e6420c061a473b5aa63d1bc73c925"
-MEASURES = (
-    [sys.executable, "proof/headphones_measure.py"],
-    [sys.executable, "proof/reopen_measure.py"],
-)
+MEASURES = ([sys.executable, "proof/headphones_measure.py"],)
 HELPERS = f"https://codeload.github.com/LABSN/sound-ci-helpers/zip/{SHA}"
 
 

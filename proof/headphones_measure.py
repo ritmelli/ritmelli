@@ -3,6 +3,7 @@ headphones, on a virtual cable. What plays in its "Speakers" is heard in "CABLE 
 reads tells when the headphones really play. About a minute and a half in all.
 
 Usage: python headphones_measure.py   (needs reopen_measure.py next to it, for the other program that takes the card)"""
+import ctypes
 import subprocess
 import sys
 import threading
@@ -49,12 +50,33 @@ def play(opened, stop, heard):
         time.sleep(max(0.0, due - time.perf_counter()))
 
 
+def shown(on):
+    """What the sound panel of Windows does to turn a device off and on: its streams end, and it leaves the list."""
+    from comtypes import GUID, STDMETHOD, CoCreateInstance, IUnknown
+
+    class PolicyConfig(IUnknown):
+        _iid_ = GUID("{f8679f50-850a-41cf-9c72-430f290290c8}")
+        _methods_ = [STDMETHOD(ctypes.HRESULT, f"Other{n}") for n in range(11)] + [
+            STDMETHOD(ctypes.HRESULT, "SetEndpointVisibility", [ctypes.c_wchar_p, ctypes.c_int])
+        ]
+
+    policy = CoCreateInstance(GUID("{870af99c-171d-4f9e-af0d-e63df40c2bc9}"), PolicyConfig)
+    policy.SetEndpointVisibility(RENDER.split("\\")[-1], int(on))
+
+
 def endpoint(seconds):
-    say(f"the headphones are disabled {shell(f'Disable-PnpDevice -InstanceId "{RENDER}" -Confirm:$false; Start-Sleep -Milliseconds {int(seconds * 1000)}; Enable-PnpDevice -InstanceId "{RENDER}" -Confirm:$false')}")
+    shown(False)
+    say(f"the headphones are off, list {devices().outputs}")
+    time.sleep(seconds)
+    shown(True)
+    say(f"the headphones are on, list {devices().outputs}")
 
 
 def card(seconds):
-    say(f"the whole card is disabled {shell(f'Disable-PnpDevice -InstanceId "{CARD}" -Confirm:$false; Start-Sleep -Milliseconds {int(seconds * 1000)}; Enable-PnpDevice -InstanceId "{CARD}" -Confirm:$false')}")
+    for action in ("disable", "enable"):
+        done = subprocess.run(["pnputil", f"/{action}-device", CARD], capture_output=True, text=True)
+        say(f"{action} the card: {' '.join(done.stdout.split())[-160:]}, list {devices()[:2]}")
+        time.sleep(seconds)
 
 
 def taken(seconds):
@@ -101,10 +123,11 @@ def measure(act, seconds):
 
 
 for name, act, seconds in (
-    ("only the headphones leave, for less than a look", endpoint, 0),
-    ("only the headphones leave, for 5 s", endpoint, 5),
+    ("the headphones leave for less than a look", endpoint, 0.3),
+    ("the same again", endpoint, 0.3),
+    ("the headphones leave for 5 s", endpoint, 5),
     ("another program takes them for 7 s", taken, 7),
-    ("the whole card leaves, for less than a look", card, 0),
+    ("the whole card leaves", card, 0.3),
 ):
     print(f"\n## {name}", flush=True)
     BEGAN = time.monotonic()
