@@ -166,12 +166,12 @@ extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
 }
 
 // The instances of bench_raw_make, which go with the bench
-static std::list<RawVoiceInstance> g_raw;
+static std::list<RawVoiceMapped> g_raw;
 
-// Gives in `made` an instance of the filter with this id, as the raw voice area sees one, open on `area`, plain memory
-// of the test
+// Gives in `made` an instance of the filter with this id, as the raw voice area sees one. It is closed, or open on
+// `area`, plain memory of the test
 extern "C" __declspec(dllexport) void bench_raw_make(unsigned id, RawVoiceArea* area, RawVoiceInstance** made) {
-    g_raw.push_back({id, area});
+    g_raw.push_back({{id, area}});
     *made = &g_raw.back();
 }
 
@@ -185,4 +185,20 @@ extern "C" __declspec(dllexport) void bench_raw_write(RawVoiceInstance* raw, con
 // What a block with a permission of 0 calls in place of Write
 extern "C" __declspec(dllexport) void bench_raw_free(RawVoiceInstance* raw, LONGLONG now) {
     raw->Free(now);
+}
+
+// Who may write and who may read the area, as an instance makes it
+extern "C" __declspec(dllexport) const wchar_t* bench_raw_access() {
+    return RAW_VOICE_ACCESS;
+}
+
+// Opens the area of this name, as an instance does. Leaves in `area` where it is, null when it stays closed
+extern "C" __declspec(dllexport) void bench_raw_open(RawVoiceInstance* raw, const wchar_t* name, const wchar_t* access,
+                                                     RawVoiceArea** area) {
+    static_cast<RawVoiceMapped*>(raw)->Open(name, access);
+    *area = raw->area;
+}
+
+extern "C" __declspec(dllexport) void bench_raw_close(RawVoiceInstance* raw, LONGLONG now) {
+    static_cast<RawVoiceMapped*>(raw)->Close(now);
 }

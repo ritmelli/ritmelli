@@ -124,3 +124,64 @@ struct RawVoiceInstance {
         }
     }
 };
+
+#ifdef _WIN32
+// The shell: the area as a map of Windows
+#include <windows.h>
+#include <sddl.h>
+
+// Only the system and the local service, which runs audiodg.exe, write. The person logged on reads. Nobody else has a
+// right here, not even an administrator
+static const wchar_t RAW_VOICE_ACCESS[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GR;;;IU)";
+
+// An instance and its map
+struct RawVoiceMapped : RawVoiceInstance {
+    HANDLE map = nullptr;
+
+    // Never in real time, and only while closed. On any failure the area stays closed, and the sound goes on
+    void Open(const wchar_t* name, const wchar_t* access) {
+        SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, FALSE};
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(access, SDDL_REVISION_1,
+                                                                  &security.lpSecurityDescriptor, nullptr)) {
+            return;
+        }
+        map = CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(RawVoiceArea), name);
+        const bool found = GetLastError() == ERROR_ALREADY_EXISTS;
+        LocalFree(security.lpSecurityDescriptor);
+        if (map && (!found || MadeByAService(map))) {
+            area = static_cast<RawVoiceArea*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(RawVoiceArea)));
+        }
+        if (area) {
+            area->version = RAW_VOICE_VERSION;
+            RawVoiceShared(area->magic).store(RAW_VOICE_MAGIC);  // last, and with a barrier
+        } else {
+            Close(0);
+        }
+    }
+
+    // Never in real time. It gives the place back as Free does at `now`: in the wait, it only beats. A second close
+    // does nothing
+    void Close(int64_t now) {
+        Free(now);
+        if (area) {
+            UnmapViewOfFile(area);
+        }
+        if (map) {
+            CloseHandle(map);
+        }
+        area = nullptr;
+        map = nullptr;
+    }
+
+    // Another program may have made a map of this name first, with an access of its own
+    static bool MadeByAService(HANDLE found) {
+        alignas(SECURITY_DESCRIPTOR) BYTE security[SECURITY_DESCRIPTOR_MIN_LENGTH + SECURITY_MAX_SID_SIZE];
+        DWORD size = 0;
+        PSID owner = nullptr;
+        BOOL defaulted = FALSE;
+        return GetKernelObjectSecurity(found, OWNER_SECURITY_INFORMATION, security, sizeof(security), &size) &&
+               GetSecurityDescriptorOwner(security, &owner, &defaulted) && owner &&
+               (IsWellKnownSid(owner, WinLocalSystemSid) || IsWellKnownSid(owner, WinLocalServiceSid));
+    }
+};
+#endif
