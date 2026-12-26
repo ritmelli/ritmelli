@@ -10,6 +10,7 @@ import pytest
 import ritmelli
 from ritmelli import app
 from ritmelli.app_modes_test import stacks as stacks
+from ritmelli.diagnostics import calls
 from ritmelli.machine.installed import MIC_MODE, UPDATE_MODE
 from ritmelli.ports.process.child import app_argv, open_child
 from ritmelli.reports.allowlist_test import SECRETS
@@ -83,18 +84,24 @@ def test_a_child_with_no_stderr_runs_all_the_same(
     assert (app.main(["--analyze", "x", "y", "z"]), stacks) == (3, [])
 
 
+@pytest.mark.usefixtures("recorded")
 @pytest.mark.timeout(2 * WAIT_S)
 def test_the_source_child_names_the_line_of_a_request_that_failed_and_of_a_broken_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(Path(ritmelli.__file__).parents[1]))
-    said = SimpleQueue[str]()
-    source = open_child(app_argv("--source", "youtube"), print, said.put, None)
+    told = SimpleQueue[calls.Record]()
+    calls.record_with(told.put)
+    source = open_child(app_argv("--source", "youtube"), print, print, None)
     source.send(json.dumps({"id": 1, "op": "resolve", "target": SECRETS[0]}))
     source.send("x")
     code = source.wait(WAIT_S)
     source.kill()
-    failed, broken = [fault_of(said.get(timeout=WAIT_S)) for _ in range(2)]
+    records = [told.get(timeout=WAIT_S) for _ in range(3)]
+    failed, broken = [each for each in records if each["kind"] == "fault"]
+    [ended] = [each for each in records if each["kind"] == "child"]
+    assert {each["process"] for each in records} == {"source"}
+    assert (ended["opens"], ended["numbers"]["exit"]) == (True, 70)
     refused = failed["fault"]["frames"][-1]["file"]
     assert (failed["where"], failed["opens"], refused) == (
         "resolve",
