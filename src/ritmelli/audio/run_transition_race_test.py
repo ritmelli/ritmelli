@@ -115,7 +115,7 @@ def test_the_end_and_the_measure_of_b_before_the_adopt_come_out_with_it(
     loaded: bool,
 ) -> None:
     _, posted, _ = armed_with(B)
-    dry = (Starved(3, 95040), Fed(3, 95520))
+    dry = (Starved(3, 95040), Fed(3))
     for event in (HANDED, Measured(3, -11.0, True), *dry, Ended(3, 96000, 20.0)):
         run.on_event(event)
     if loaded:

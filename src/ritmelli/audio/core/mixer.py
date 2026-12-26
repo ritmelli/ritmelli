@@ -426,8 +426,8 @@ class Mixer:
         if loaded is None:
             return 0.0
         loaded.paused = paused and not loaded.over
-        if loaded.starved and not paused:
-            loaded.starved, loaded.fed = False, True
+        if loaded.starved:
+            loaded.fed = True
         return self.seconds
 
     def _jump(self, jump: Jump) -> None:
@@ -474,7 +474,7 @@ class Mixer:
             self._settle(loaded)
             if loaded.starved:
                 loaded.starved = False
-                self._outbox.append(Fed(loaded.token, self.frame))
+                self._outbox.append(Fed(loaded.token))
             loaded.fed = True
             loaded.played += 1
             self._lift(loaded, block)

@@ -91,4 +91,4 @@ def test_a_playing_deck_says_starved_once_per_lack_and_fed_at_its_next_block() -
     assert parts.play(0.5, 0.5) == [0.5, 0.5]
     parts.mixer.render()
     starved, again = Starved(1, 2 * BLOCK), Starved(1, 6 * BLOCK)
-    assert list(parts.outbox)[1:] == [starved, Fed(1, 4 * BLOCK), again]
+    assert list(parts.outbox)[1:] == [starved, Fed(1), again]

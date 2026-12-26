@@ -23,7 +23,7 @@ def test_with_no_second_to_read_the_sound_stops_and_then_the_window_closes() -> 
     assert run(window, Shutdown()) == Outcome(closed, effects=LAST)
     ended = State().put(window).put(PlaybackState(one, "ended"))
     assert run(ended, Shutdown()) == Outcome(closed, effects=LAST)
-    loading = State().put(window).put(PlaybackState(one, "loading"))
+    loading = State().put(window).put(PlaybackState(one, "loading", starting=True))
     assert run(loading, Shutdown()) == Outcome(closed, effects=LAST)
 
 

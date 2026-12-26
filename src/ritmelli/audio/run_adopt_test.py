@@ -35,10 +35,10 @@ def test_the_adopted_load_ends_and_is_measured_with_the_adopt_until_a_load() -> 
     run.on_event(Starved(token=1, frame=480))
     run.adopt_deck(adopt := AdoptDeck(), posted.append)
     run.on_event(Measured(token=1, lufs=-14.0, whole=True))
-    run.on_event(Fed(token=1, frame=960))
+    run.on_event(Fed(token=1))
     run.on_event(Ended(token=1, frame=960, seconds=2.0))
     run.load_deck(B, posted.append)
-    for late in (Fed(1, 1440), Starved(1, 1440), Ended(1, 1440, 3.0)):
+    for late in (Fed(1), Starved(1, 1440), Ended(1, 1440, 3.0)):
         run.on_event(late)
     measured, ended = LoudnessMeasured(adopt, -14.0), DeckEnded(adopt, 960, 2.0)
     assert posted == [DeckStarved(A), measured, DeckFed(adopt), ended]

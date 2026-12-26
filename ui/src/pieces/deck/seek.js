@@ -13,7 +13,7 @@ const KEY_ROOM_S = 0.5;
 /**
  * The bar of the time of the deck and the clock of its elapsed time. The bar follows the second of the deck. A drag
  * moves the clock at once and seeks on release, a key moves it and seeks at once, and both hold the bar until the
- * track, its status, its starting flag or its anchor changes, or SETTLE_MS after the seek. A touch takes the thumb
+ * track, its deckStatus, its starting flag or its anchor changes, or SETTLE_MS after the seek. A touch takes the thumb
  * only within FINGER_PX of its middle, and the input of a touch elsewhere ends a hold and puts the bar and the clock
  * back on the second of the deck. Call it before the caller subscribes its own draw, and call tick from that draw once
  * the bar has its max.
