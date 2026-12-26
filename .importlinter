@@ -69,12 +69,11 @@ allow_indirect_imports = True
 broken_contract_guidance = An apply and a reaction only compute. The port, the source or the sound that failed tells it.
 
 [importlinter:contract:health-callers]
-name = Only ritmelli.transports imports ritmelli.health and itself
+name = Only ritmelli.transports imports ritmelli.health
 type = protected
 protected_modules =
     ritmelli.health
 allowed_importers =
-    ritmelli.health
     ritmelli.transports
 broken_contract_guidance = A health rule looks at the app from outside. Put what it needs to see in the state or in the meter.
 

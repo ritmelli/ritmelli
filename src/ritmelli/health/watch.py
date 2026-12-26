@@ -29,7 +29,7 @@ def shipped() -> list[Rule]:
     """Loads each rule of the folder, and none of the tests next to them. The installed
     app carries no test, and no pytest.ini."""
     pytest_ini = configparser.ConfigParser()
-    pytest_ini.read(PYTEST_INI, encoding="utf-8")
+    pytest_ini.read(PYTEST_INI)
     tests = pytest_ini.get("pytest", "python_files", fallback="").split()
     for each in pkgutil.iter_modules(folder.__path__):
         if not any(fnmatchcase(f"{each.name}.py", test) for test in tests):
@@ -52,7 +52,7 @@ class Watch:
                 each.see(now, before)
             except Exception as error:
                 self._episodes.remove(each)
-                diagnostics.fault(error, "watch")
+                diagnostics.fault(error, "health")
 
 
 def start(
@@ -74,7 +74,7 @@ def start(
             if stopped.wait(LOOK_S):
                 return
 
-    thread = Thread(target=watch, daemon=True)
+    thread = Thread(target=watch, name="health", daemon=True)
     thread.start()
 
     def stop() -> None:

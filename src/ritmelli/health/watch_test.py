@@ -1,4 +1,3 @@
-import sys
 import threading
 import time
 from collections.abc import Callable
@@ -8,7 +7,9 @@ import pytest
 
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.calls_test import Told
+from ritmelli.diagnostics.uncaught_test import outside_pytest
 from ritmelli.health import rule, rules, watch
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
@@ -17,6 +18,7 @@ from ritmelli.kernel.keeper import Snapshot
 
 NOW = Snapshot(7, State())
 FOLDER = Path("data")
+ODD = 'from ritmelli.health.rule import rule\nrule("deck.odd", after=0.0)(min)\n'
 
 
 def paced(monkeypatch: pytest.MonkeyPatch, laps: int, /) -> list[float | None]:
@@ -50,40 +52,43 @@ def test_it_looks_once_a_second_when_there_is_a_meter_and_the_first_look_has_non
 ) -> None:
     pairs: list[tuple[Look, Look]] = []
     only(monkeypatch, lambda now, before: pairs.append((now, before)))
-    heard = [None, meter(0, 0.0), None, meter(960, 0.02)]
+    heard = [None, meter(0, 0.0), None, meter(960, 0.02), meter(1920, 0.04)]
     waits, began = paced(monkeypatch, len(heard)), time.monotonic()
     watch.start(lambda: NOW, iter(heard).__next__, FOLDER)()
-    [(first, itself), (second, before)] = pairs
-    assert (first is itself, first is before) == (True, True)
+    [(first, itself), (second, before), (_, last)] = pairs
+    assert (first is itself, first is before, second is last) == (True, True, True)
     assert first[1:] == (NOW.state, heard[1], FOLDER)
     assert second[1:] == (NOW.state, heard[3], FOLDER)
     assert began <= first.at <= second.at <= time.monotonic()
-    assert waits == [1.0] * len(heard)
+    assert waits == [watch.LOOK_S] * len(heard)
 
 
-@pytest.mark.parametrize("installed", [False, True])
 def test_it_opens_with_a_line_that_counts_each_rule_and_it_loads_no_test_of_the_repo(
-    installed: bool, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if installed:
-        monkeypatch.setattr(watch, "PYTEST_INI", tmp_path / "pytest.ini")
+    (tmp_path / "odd.py").write_text(ODD, "utf-8")
+    (tmp_path / "odd_test.py").write_text("raise LookupError", "utf-8")
+    monkeypatch.setattr(rules, "__path__", [str(tmp_path)])
     found: list[Rule] = []
-    inside = f"{rules.__name__}."
     for module in (rule, watch):
         monkeypatch.setattr(module, "rules", found)
-    for name in [each for each in sys.modules if each.startswith(inside)]:
-        monkeypatch.delitem(sys.modules, name)
     paced(monkeypatch, 1)
     watch.start(lambda: NOW, lambda: None, FOLDER)()
-    files = Path(rules.__path__[0]).glob("*.py")
-    counts = {each.stem: each.read_text("utf-8").count("\n@rule(") for each in files}
-    written = sum(counts.values())
     [told] = recorded
     assert (told["kind"], told["code"]) == ("health", "health.watching")
-    assert (told["opens"], told["numbers"]) == (False, {"rules": written})
-    assert len(found) == written > 0
-    loaded = {each.removeprefix(inside) for each in sys.modules if inside in each}
-    assert installed or loaded == {name for name, count in counts.items() if count}
+    assert (told["opens"], told["numbers"]) == (False, {"rules": 1})
+
+
+def test_a_rule_the_installed_app_cannot_load_leaves_one_fault_and_the_app_goes_on(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "broken.py").write_text("raise LookupError", "utf-8")
+    monkeypatch.setattr(rules, "__path__", [str(tmp_path)])
+    monkeypatch.setattr(watch, "PYTEST_INI", tmp_path / "pytest.ini")
+    with outside_pytest(), uncaught.heard():
+        watch.start(lambda: NOW, lambda: None, FOLDER)()
+    [fault] = recorded
+    assert (fault["where"], fault["fault"]["type"]) == ("health", "LookupError")
 
 
 def test_a_rule_that_raises_leaves_one_fault_and_the_others_go_on(
@@ -102,7 +107,7 @@ def test_a_rule_that_raises_leaves_one_fault_and_the_others_go_on(
     for second in range(5):
         seen.see(look(float(second), State()))
     [fault, told] = recorded
-    assert (fault["where"], fault["fault"]["type"]) == ("watch", "LookupError")
+    assert (fault["where"], fault["fault"]["type"]) == ("health", "LookupError")
     assert told["code"] == "deck.odd"
     assert told["numbers"] == {"over": False, "seconds": 3.0}
     assert (ran, "ecret" in str(recorded)) == ([0.0], False)

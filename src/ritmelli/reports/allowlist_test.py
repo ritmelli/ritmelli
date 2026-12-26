@@ -89,7 +89,7 @@ def test_each_code_lets_out_its_own_numbers_and_no_measure_of_a_track() -> None:
 def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() -> None:
     numbers = {"errno": 13}
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
-    listed = ("pc.error", "_drain", "ritmelli-waveform", "Timer", "pywebview")
+    listed = ("pc.error", "health", "_drain", "ritmelli-waveform", "Timer", "pywebview")
     for place in (*listed, "skip", "DeckStarted", "OpenDevices"):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
