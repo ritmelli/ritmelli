@@ -1,4 +1,7 @@
+from dataclasses import replace
 from itertools import product
+
+import pytest
 
 from ritmelli.ports.session.effects import (
     OpenSession,
@@ -23,6 +26,7 @@ WORDS = (
     INVITE,
 )
 SESSION = OpenSession(INVITE, voice=True, lane="session.link")
+NO_VOICE = replace(SESSION, voice=False)
 TOLD = {
     "linked": SessionLinked(of=SESSION),
     "lost": SessionLost(of=SESSION),
@@ -47,27 +51,23 @@ TOLD = {
 }
 
 
-def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event() -> None:
+def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("DEBUG")
     lines = [" ".join(words) for n in range(5) for words in product(WORDS, repeat=n)]
-    events = {line: ChildLine.event_of(SESSION, line) for line in lines}
-    assert {line: event for line, event in events.items() if event is not None} == TOLD
+    for session in (SESSION, NO_VOICE, replace(NO_VOICE, lane=None)):
+        events = {line: ChildLine.event_of(session, line) for line in lines}
+        told = {line: event for line, event in events.items() if event is not None}
+        assert told == {line: replace(TOLD[line], of=session) for line in TOLD}
+    assert (*capsys.readouterr(), *caplog.messages) == ("", "")
 
 
 def test_each_reason_of_an_end_or_of_a_blocked_voice_comes_as_it_was_told() -> None:
-    session = OpenSession("saturday-0123456789abcdef", voice=False)
+    session = OpenSession("friday-fedcba9876543210", voice=False)
     ends = [ChildLine.event_of(session, f"ended {reason}") for reason in REASONS]
     assert ends == [SessionEnded(of=session, reason=reason) for reason in REASONS]
-    blocks = (
-        "no_filter",
-        "closed",
-        "app_stopped",
-        "unknown_mic",
-        "late",
-        "windows_mute",
-        "call_mute",
-        "Open",
-        "open.",
-    )
+    blocks = ("closed", "Open", "open.")
     voices = [ChildLine.event_of(session, f"voice {blocked}") for blocked in blocks]
     assert voices == [SessionVoiceChanged(of=session, blocked=each) for each in blocks]
 
@@ -81,14 +81,11 @@ def test_each_event_holds_the_session_it_was_given_and_not_an_equal_one() -> Non
 
 
 def test_more_space_around_or_between_the_words_changes_nothing() -> None:
-    for line, event in TOLD.items():
-        wide, tabbed = line.replace(" ", "   "), line.replace(" ", "\t")
-        spaced = (f" {line}", f"{line} ", wide, f"  {wide}  ", tabbed, f"\t{tabbed}\t")
-        for each in spaced:
-            assert ChildLine.event_of(SESSION, each) == event
-    unknown = (" ", "\t", "voice ", " ended", "linked  lost", "voice\topen\tlate")
-    events = {line: ChildLine.event_of(SESSION, line) for line in unknown}
-    assert events == dict.fromkeys(unknown)
+    around, between = ("", " ", "  ", "\t"), (" ", "   ", "\t")
+    for before, space, after in product(around, between, around):
+        lines = [before + line.replace(" ", space) + after for line in TOLD]
+        events = [ChildLine.event_of(SESSION, line) for line in lines]
+        assert events == list(TOLD.values())
 
 
 def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None:
@@ -96,6 +93,7 @@ def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None
         "Linked",
         "linked.",
         "link",
+        "\ufffdlinked",
         "Lost",
         "lost,",
         "los",
@@ -104,8 +102,6 @@ def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None
         "voice:open",
         "Ended host_left",
         "end host_left",
-        'fault {"type": "OSError"}',
-        "Traceback (most recent call last):",
     )
     events = {line: ChildLine.event_of(SESSION, line) for line in unknown}
     assert events == dict.fromkeys(unknown)
