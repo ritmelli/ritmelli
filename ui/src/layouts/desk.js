@@ -220,7 +220,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * column and clamp its scroll first, and show or hide the title row of the shelf. Any other measure starts from where
  * they show now, which the anchoring has kept already, so it puts back only what it moves itself and adds nothing to
  * the anchoring. Then the measure writes --alert-bottom, the bottom of the lowest of the warning and the two alerts, so
- * the open queue leaves the same room under each.
+ * the open queue leaves the same room under it.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -269,7 +269,7 @@ export function mount(root, tools) {
   }
   mix(places.mix, tools);
   mute(places.mute, tools);
-  offer(places.offer, tools);
+  offer(places.offer, tools, (before, joined) => refocus(before, joined));
   offline(places.offline, tools);
   pairing(places.pairing, tools);
   queue(places.queue, tools);
@@ -292,7 +292,7 @@ export function mount(root, tools) {
   });
   const { pill } = search(places.search, tools);
   lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
-  session(places.session, tools);
+  const { refocus } = session(places.session, tools, () => pill);
   const { unread, files, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
