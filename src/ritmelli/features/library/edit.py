@@ -3,7 +3,8 @@ quick sounds, or put it in the quick sounds by hand or take it out. The deck, th
 and the history take its new name at once. A record that left the shelf refuses.
 While the shelf file did not open, the shelf is read only, and an edit refuses. The
 title and the quick sounds are as the PATCH /api/library/{iid} in
-`server.py:2078-2088` of `v0.7.0`, which had no short title and no icon."""
+`server.py:2078-2088` of `v0.7.0`, which had no short title and no icon, and left the
+album title of a renamed record as it was."""
 
 from dataclasses import dataclass, replace
 
@@ -20,7 +21,8 @@ from ritmelli.storage.effects import SaveShelf
 @dataclass(frozen=True)
 class Edit(Command):
     """id is the record.
-    title is its new name; a blank one keeps the name it has.
+    title is its new name, and takes the place of its album title too, when it has one:
+    the screen shows the album title first. A blank one keeps the name it has.
     quick puts the record in the quick sounds, or takes it out. A record up to 15 s is
     there anyway.
     icon is the name of the icon the record shows as a quick sound: None keeps it, an
@@ -46,11 +48,14 @@ class Edit(Command):
         if isinstance(picked, Rejected):
             return Outcome(state, rejected=picked)
         given = self.title or ""
-        title = given if given.strip() else record.title
+        named = bool(given.strip())
+        title = given if named else record.title
+        album_title = title if named and record.album_title else record.album_title
         quick = record.quick if self.quick is None else self.quick
         edited = replace(
             record,
             title=title,
+            album_title=album_title,
             quick=quick,
             short_title=short_title(self.short_title, record.short_title),
             icon=picked,

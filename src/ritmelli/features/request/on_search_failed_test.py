@@ -9,5 +9,5 @@ def test_a_search_that_failed_is_refused_with_the_reason() -> None:
     assert search_failed(State(), failed) == Outcome(State(), rejected=refused)
     assert message(search_failed.__module__, refused.key, **refused.params).text == (
         "The search for the song failed (it broke)."
-        " Check your internet connection and try again."
+        " Check the link, if you sent one, and your internet connection, and try again."
     )
