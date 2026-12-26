@@ -94,11 +94,14 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
         )
     more = tuple(
         Similar(Hit(f"mock:more{at}", "More", None, None, None), "song")
-        for at in range(5)
+        for at in range(20)
     )
-    filling = playing.put(first).put(AutoplayState(found=more))
-    filled = found(filling, (NEW,), "queue").state[QueueState].items
-    assert [each.similar for each in filled] == [False, False, *[True] * 5]
+    filling = playing.put(AutoplayState(found=more))
+    filled, fresh = (
+        found(filling.put(replace(first, items=items)), (NEW,), "queue")
+        for items in (first.items, (Q1,))
+    )
+    assert filled.state[QueueState].items[2:] == fresh.state[QueueState].items[2:]
     left = State().put(replace(second, items=(SIMILAR,)))
     assert found(State().put(second), (NEW,), "queue") == asked(left, NEW_TRACK, "New")
     twice = playing.put(replace(first, items=(*first.items, replace(QUEUED, qid="q4"))))
