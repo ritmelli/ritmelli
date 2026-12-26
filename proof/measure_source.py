@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from drive import closed_while_it_starts, finish, no_runtime, normal_shape, run, say
-from measure import clean, debugged, late, paired, titles
+from drive import early_as_it_opens, finish, run, say
+from measure import clean, late, titles
 
 HEAD = "e0d8d35d6100795a07487f41c381e84847123a58"
 BASE = "33631db2426f15b3824f7bd9de3e28e1c49fc912"
@@ -28,20 +28,13 @@ def tree(name: str, commit: str) -> Path:
 
 git("fetch", "-q", "--depth=1", "origin", HEAD, BASE)
 head, base = (ordered, tree("head", HEAD)), (ordered, tree("base", BASE))
-shape = run("the ordinary run, head", normal_shape, "head", *head) or {}
-run("item 1, head", no_runtime, "head", *head, False, shape)
-run("item 1, base", no_runtime, "base", *base, True, shape, unheard=True)
 plant = ordered, tree("plant", HEAD)
 port, call = plant[1] / "src/ritmelli/ports/window/run.py", b"        webview2.EnsureCoreWebView2Async(None)\n"
 text = port.read_bytes().replace(b"\r\n", b"\n")
 assert text.count(call) == 1
 port.write_bytes(text.replace(call, b""))
 say("the plant:", git("diff", "--ignore-space-at-eol", cwd=plant[1]))
-run("item 5, the second call taken out: item 1 gives no title bar and no fault", no_runtime, "plant", *plant, True, shape, unheard=True)
-with debugged():
-    paired(head, base, 20)
-for turn in range(5):
-    run(f"item 4, head, {turn + 1} of 5", closed_while_it_starts, "item 4, head", *head)
+shape = run("items 1 and 5, as the window opens", early_as_it_opens, head, base, plant=plant)
 took = []
 for turn, order in enumerate([("base", "head")] * 3 + [("head", "base")] * 3):
     for name in order:

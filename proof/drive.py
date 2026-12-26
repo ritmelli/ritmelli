@@ -222,6 +222,60 @@ class App:
         self.gone("SC_CLOSE")
 
 
+def window_state() -> dict | None:
+    """What the state of the app says of its window: the first state event of the page's own stream."""
+    with contextlib.suppress(OSError), urllib.request.urlopen(f"{SITE}/api/events", timeout=5) as stream:
+        name = ""
+        for line in stream:
+            text = line.decode("utf-8").rstrip()
+            if text.startswith("event: "):
+                name = text[7:]
+            elif text.startswith("data: ") and name == "state":
+                window = json.loads(text[6:])["state"]["window"]
+                return {each: window[each] for each in ("chromeless", "maximized")}
+    return None
+
+
+def as_it_opens(name: str, command, tree, broken: bool = False) -> tuple[dict[str, int], dict | None]:
+    """The window as Windows shows it first: no command goes to the app, since focus_window restores a maximized window."""
+    more = {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": tempfile.mkdtemp(prefix="empty-", dir=os.environ["RUNNER_TEMP"])} if broken else {}
+    app = App(f"{name}, as it opens", command, tree, more, at_once=True)
+    time.sleep(6)
+    shape, state = app.shape(), window_state()
+    say("SHAPE", name, shape, "the state says", state, "the screen is", (user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)))
+    app.x()
+    say("faults of the window:", [(f["where"], f["fault"]["type"]) for f in faults_of(app.journal())])
+    return shape, state
+
+
+def barred(shape: dict[str, int], normal: dict[str, int]) -> bool:
+    return shape["page_under_top"] - normal["page_under_top"] >= shape["caption"] - 2 and shape["maximized"] == normal["maximized"]
+
+
+def early_as_it_opens(head, base, before=lambda name: None, plant=None) -> dict[str, int]:
+    """Item 1 again, with the window as it opens, and the state that the app keeps of it."""
+    before("head")
+    normal, state = as_it_opens("head, a WebView2 that starts", *head)
+    check(f"with a WebView2 that starts there is no title bar and the state says so: {state}", state == {"chromeless": True, "maximized": bool(normal["maximized"])})
+    before("base")
+    check("the base opens the same", as_it_opens("base, a WebView2 that starts", *base) == (normal, state))
+    before("head")
+    shape, state = as_it_opens("item 1, head", *head, broken=True)
+    check(f"item 1, head: the title bar is there, and the state says {state}", barred(shape, normal) and state == {"chromeless": False, "maximized": bool(shape["maximized"])})
+    before("base")
+    shape, state = as_it_opens("item 1, base", *base, broken=True)
+    check(f"item 1, base: no title bar, and the state says {state}", not barred(shape, normal))
+    if plant:
+        shape, state = as_it_opens("item 5, the second call taken out", *plant, broken=True)
+        check(f"item 5: no title bar, and the state says {state}", not barred(shape, normal))
+    return normal
+
+
+def left_open() -> list[str]:
+    """The processes of the app that are there when none should be, each with what it was asked to do."""
+    return [f"{p['ProcessId']} under {p['ParentProcessId']}: {(p['CommandLine'] or '?')[-120:]}" for p in processes().values() if p["Name"].lower() == "ritmelli.exe"]
+
+
 def kill(pid: int, code: int) -> bool:
     handle = kernel32.OpenProcess(1, False, pid)
     if not handle:

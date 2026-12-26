@@ -10,7 +10,7 @@ import winreg
 from ctypes import wintypes
 from statistics import median, quantiles
 
-from drive import EACH, PORT, SITE, App, cause, check, children, faults_of, kill, kind_of, processes, run, say, until, user32
+from drive import EACH, PORT, SITE, App, barred, cause, check, children, faults_of, kill, kind_of, processes, run, say, until, user32
 
 POLICY = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
 iphlpapi = ctypes.WinDLL("iphlpapi")
@@ -146,7 +146,7 @@ def titles(normal: dict[str, int]) -> None:
     """Each window of item 3 against the one of a WebView2 that starts."""
     say("the window of a WebView2 that starts:", normal)
     for name, shape in shapes:
-        check(f"the title bar is there, {name}: {shape}", shape["page_under_top"] - normal["page_under_top"] >= shape["caption"] - 2 and shape["maximized"] == normal["maximized"])
+        check(f"the title bar is there, {name}: {shape}", barred(shape, normal))
 
 
 def dialogs(pids: set[int]) -> list[str]:
