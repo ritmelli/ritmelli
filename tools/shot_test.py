@@ -246,8 +246,9 @@ def test_a_browser_that_exits_before_its_address_ends_the_mock_and_exits_with_1(
     assert (made[0][1].returncode, (tmp_path / "shot.png").exists()) == (0, False)
 
 
+@pytest.mark.timeout(10)
 def test_only_a_public_page_below_the_desk_width_fits_when_it_scrolls_down(
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     page = {"width": 900, "height": 602, "past": "main", "top": "", "cut": "a"}
     whole = page | {"cut": ""}
@@ -267,6 +268,10 @@ def test_only_a_public_page_below_the_desk_width_fits_when_it_scrolls_down(
         ok = shot.fit(seen, role, width, 600)
         said = f"{'FAIL' if wrong else 'PASS'} fits {width}x600{wrong}\n"
         assert (ok, capsys.readouterr().out) == (not wrong, said)
+    answers = {READY: True, FITS: whole, MISSING: NO_MISSING}
+    code, _, _ = shoot(monkeypatch, answers, options(tmp_path, "900x600"), None)
+    said = "PASS ready\nFAIL fits 900x600: main goes past the screen\nPASS texts\n"
+    assert (code, capsys.readouterr().out) == (1, f"PASS browser\n{said}")
 
 
 @pytest.mark.timeout(5)

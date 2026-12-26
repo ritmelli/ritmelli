@@ -32,9 +32,16 @@ document.body.textContent = `${before} then ${localStorage.getItem("shot")}`;
 document.body.dataset.ready = "1";
 </script>"""
 STYLE = """<style>
-body, p { margin: 0; } p { position: absolute; top: 0; } .strip { overflow: auto hidden; }
+body, p, input, dialog { margin: 0; } p { position: absolute; top: 0; }
+.column { overflow-y: auto; } .reel { overflow-y: scroll; } #Pane { overflow: hidden scroll; }
+.strip { overflow: auto hidden; } .belt { overflow: scroll hidden; }
+.shut { overflow: hidden; } .clip { overflow: clip; }
+.unseen { visibility: hidden; } .faint { opacity: 0; }
 @keyframes slide { from { translate: 14px; } } .slides { animation: slide 100s 2; }
+@keyframes nudge { from { translate: 5px; } } .nudges { animation: nudge 500ms paused; }
 @keyframes settle { to { translate: -14px; } } .settles { animation: settle 100s forwards; }
+.rises { transition: translate 100s; @starting-style { translate: 14px; } }
+.spins { animation: slide 1s infinite; }
 </style>"""
 INSTALLED = shutil.which("google-chrome") or Path(shot.EDGE).exists()
 
@@ -76,15 +83,13 @@ def at(left: float, right: float, tag: str = "button", style: str = "") -> str:
     return f'<{tag} style="{place}; {look}"></{tag.split()[0]}>'
 
 
-def held(overflow: str, inside: str, tag: str = "div") -> str:
-    return f'<{tag} style="overflow: {overflow}">{inside}</div>'
+def held(kind: str, inside: str) -> str:
+    return f"<div class={kind}>{inside}</div>"
 
 
-def roll(overflow: str, room: int, holds: int, tag: str = "div") -> str:
-    look = f"overflow: {overflow}; width: {room}px; border: 3px solid"
-    return (
-        f'<{tag} style="{look}"><div style="width: {holds}px; height: 9px"></div></div>'
-    )
+def roll(names: str, room: int, holds: int) -> str:
+    inside = f'<div style="width: {holds}px; height: 9px"></div>'
+    return f'<div {names} style="width: {room}px; border: 3px solid">{inside}</div>'
 
 
 @pytest.mark.timeout(10)
@@ -181,28 +186,29 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
     whole = [
         sized(391, 845),
         at(0, 390, "button class=slides"),
-        '<p style="animation: slide 1s infinite"></p>',
+        at(0, 390, "button class=nudges"),
+        "<p class=spins></p>",
+        at(0, 390, "button class=rises"),
         at(14, 404, "button class=settles"),
         at(-1, 391, "button", "top: 900px"),
         f'<div style="width: 9px">{at(20, 100, "button", "top: -50px")}</div>',
-        at(0, 392, "button", "visibility: hidden"),
+        at(0, 392, "button class=unseen"),
         at(0, 392, "div"),
         at(0, 392, "a"),
-        f'<div style="visibility: hidden">{roll("auto", 300, 350)}</div>',
-        f"<div class=strip>{held('auto', at(-318, -200))}</div>",
-        held("scroll hidden", at(380, 500)),
-        roll("auto", 376, 377),
-        roll("auto hidden", 300, 350),
-        roll("visible", 300, 350),
+        held("strip", held("column", at(-318, -200))),
+        held("belt", at(380, 500)),
+        roll("class=column", 376, 377),
+        roll('class="column unseen"', 300, 350),
+        roll("class=strip", 300, 350),
+        roll("", 300, 350),
     ]
-    level = f'<div style="opacity: 0">{at(-1.25, 99, "input id=Level")}</div>'
-    pane = 'div id=Pane class="Pill Lit On"'
-    rolls = roll("hidden scroll", 250, 252, pane) + roll("auto", 250, 260)
+    level = held("faint", at(-1.25, 99, "input id=Level type=range"))
+    pane = roll('id=Pane class="Pill Lit On"', 250, 252)
     wide = '<div style="width: 321px; height: 9px"></div>'
     mute = at(50, 321.25, "button id=Mute class=Key") + at(-9, 9, "input")
     low = at(9, 99, "div id=Low", "top: 900px")
-    link = at(-2, 9, 'a href="#"', "overflow: auto hidden")
-    ask = at(-2, 9, "dialog id=Ask open", "margin: 0")
+    link = at(-2, 9, 'a class=strip href="#"')
+    ask = at(-2, 9, "dialog id=Ask open")
     past, narrow = "goes past the screen", "is narrower than what it holds"
     shots = [
         ("phone", "390x844", "".join(whole), ""),
@@ -210,25 +216,41 @@ def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
         ("public", "390x844", sized(390, 846), ""),
         ("phone", "390x844", low + sized(392, 844), f"p#Page {past}"),
         ("phone", "390x844", sized(391, 844) + level, f"input#Level {past}"),
-        ("pc", "320x640", held("auto hidden", rolls), f"div#Pane.Pill.Lit.On {narrow}"),
+        (
+            "pc",
+            "320x640",
+            held("strip", pane + roll("class=column", 250, 260)),
+            f"div#Pane.Pill.Lit.On {narrow}",
+        ),
         (
             "public",
             "320x640",
-            wide + roll("auto", 200, 202) + mute,
-            f"button#Mute.Key {past}, div {narrow}",
+            wide + roll('class="column faint"', 200, 202) + mute,
+            f"button#Mute.Key {past}, div.column.faint {narrow}",
         ),
-        ("pc", "390x844", held("auto", at(9, 392, "select")), f"select {past}"),
+        (
+            "pc",
+            "390x844",
+            held("column", at(9, 392, "select disabled")),
+            f"select {past}",
+        ),
         ("pc", "390x844", at(9, 391.25, "textarea"), f"textarea {past}"),
-        ("pc", "390x844", held("auto", f"<div>{link}</div>"), f"a {past}"),
-        ("pc", "390x844", at(-2, 9, "div tabindex=0"), f"div {past}"),
+        ("pc", "390x844", held("reel", f"<div>{link}</div>"), f"a.strip {past}"),
+        ("pc", "390x844", held("clip", at(-2, 9, "div tabindex=0")), f"div {past}"),
+        (
+            "pc",
+            "390x844",
+            held("shut", at(-2, 9, 'div class="Pill Lit" tabindex=-1')),
+            f"div.Pill.Lit {past}",
+        ),
         ("pc", "390x844", ask + at(9, 392), f"dialog#Ask {past}"),
     ]
     with opened() as (site, address):
         for role, size, html, wrong in shots:
             ports = dict.fromkeys(["pc", "phone", "public"], "about:") | {role: site}
             (tmp_path / "seed.json").write_text(json.dumps(ports), "utf-8")
-            argv = [*options(tmp_path, size), "--role", role, "--browser", address]
-            code = asyncio.run(shot.shoot([*argv, "--page", html]))
+            argv = [*options(tmp_path, size)[:-2], "--role", role, "--browser", address]
+            code = asyncio.run(shot.shoot([*argv, "--touch", "--page", html]))
             fits = f"FAIL fits {size}: {wrong}" if wrong else f"PASS fits {size}"
             said = capsys.readouterr().out.splitlines()[-2]
             assert (code, said) == (int(bool(wrong)), fits)
