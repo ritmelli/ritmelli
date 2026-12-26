@@ -4,10 +4,24 @@ report is kept, not that it left."""
 
 from dataclasses import dataclass
 
-from ritmelli.kernel import Command, Role, command
+from ritmelli.kernel import (
+    Command,
+    Constant,
+    Outcome,
+    Rejected,
+    Result,
+    Role,
+    State,
+    command,
+)
+from ritmelli.ports.reports.effects import KeepReport
+
+LONGEST = Constant(
+    1000, "characters", why="Room to say what went wrong in a report that stays small."
+)
 
 
-@command(roles={Role.PC}, example=None)
+@command(roles={Role.PC}, example={"id": "a1b2", "said": "The music stopped."})
 @dataclass(frozen=True)
 class SendReport(Command):
     """id is the one draft_report gave.
@@ -15,3 +29,8 @@ class SendReport(Command):
 
     id: str
     said: str = ""
+
+    def apply(self, state: State, /) -> Outcome[Result]:
+        if len(self.said) > LONGEST:
+            return Outcome(state, rejected=Rejected("send_report.too_long"))
+        return Outcome(state, reply_on=KeepReport(self.id, self.said))
