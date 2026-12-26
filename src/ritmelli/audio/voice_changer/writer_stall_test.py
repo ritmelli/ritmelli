@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from ritmelli.audio.voice_changer.tuning import BATCH
+from ritmelli.audio.voice_changer.tuning import BATCH, STALL_S
 from ritmelli.audio.voice_changer.writer_test import (
     CUSHION_FRAMES,
     EMPTY,
@@ -16,19 +16,29 @@ from ritmelli.audio.voice_changer.writer_test import (
     ramp,
     run,
 )
+from ritmelli.diagnostics.calls_test import Told
 
 STUCK = 10**6
 pytestmark = pytest.mark.timeout(5)
 
 
-def test_a_converter_stuck_on_the_second_batch_turns_the_track_off_after_1_s() -> None:
+def test_a_converter_stuck_on_the_second_batch_turns_the_track_off_and_tells_where(
+    recorded: Told,
+) -> None:
     track = FakeVoiceTrack(chunks(ramp(30 * int(BATCH)), READ), 48000, reader=True)
     converter = Paced(track, {1: STUCK})
     writer, _ = run(track, converter, 400)
     second_batch = math.ceil(2 * BATCH / READ)
+    stall_ticks = round(STALL_S * TICKS_PER_S)
     assert writer.error == "stalled"
-    assert track.switched[-1] == (second_batch + TICKS_PER_S, False)
+    assert track.switched[-1] == (second_batch + stall_ticks, False)
     assert converter.in_daemon
+    [told] = recorded
+    assert (told["code"], told["opens"]) == ("stall.convert", False)
+    assert told["numbers"] == {"seconds": STALL_S}
+    stuck = told["threads"][0]
+    assert stuck["stuck"]
+    assert "convert" in [each["function"] for each in stuck["frames"]]
 
 
 def test_a_raw_voice_at_rate_0_goes_in_as_48_khz() -> None:
