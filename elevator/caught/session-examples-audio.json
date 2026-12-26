@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/session/relay_test.py", "rule": "C901", "time": "2026-12-26T21:54:48+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "ccd7421a5c4ea4d1196443b837b85b6e91430190790961aa5d8c3da63bddc78a"
+  "fingerprint": "55b14fb44ea55cbf8163fd0e2b11721505d48997b69bba414e0c64f0448c9712"
 }
