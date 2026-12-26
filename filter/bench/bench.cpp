@@ -5,8 +5,11 @@
 #include <list>
 #include <memory>
 #include <string>
+#include "raw_voice.h"  // of the folder of sources that build.ps1 takes, or of ../apo when that folder has none
 
 static const wchar_t* g_ring = L"";
+static const wchar_t* g_area = L"";
+static const wchar_t* g_area_access = RAW_VOICE_ACCESS;
 static volatile LONGLONG g_clock = -1;
 
 static ULONGLONG BenchTickCount64() {
@@ -30,13 +33,16 @@ static LONG BenchCompareExchange(volatile LONG* at, LONG value, LONG expected) {
 #define GetTickCount64 BenchTickCount64
 #undef InterlockedCompareExchange
 #define InterlockedCompareExchange BenchCompareExchange
+#undef RAW_VOICE_MAP
+#define RAW_VOICE_MAP g_area
+#define RAW_VOICE_ACCESS g_area_access
 #include "micfx.cpp"  // in the folder of sources that build.ps1 takes
+#undef RAW_VOICE_ACCESS
 
 #include <audiomediatype.h>
 #include <ksmedia.h>
 #include <propsys.h>
 #include <wrl/client.h>
-#include "../raw_voice/raw_voice.h"
 #include "host.cpp"
 
 using Microsoft::WRL::ComPtr;
@@ -48,6 +54,8 @@ struct Bench {
     ComPtr<IAudioProcessingObject> filter;
     ComPtr<IAudioProcessingObjectConfiguration> configuration;
     ComPtr<IAudioProcessingObjectRT> realtime;
+    std::wstring area;
+    std::wstring area_access;
 };
 
 // A program opens the microphone: the instance opens the ring by its name, and takes a place in it when the app picked
@@ -59,6 +67,8 @@ extern "C" __declspec(dllexport) HRESULT bench_lock(Bench* bench) {
     APO_CONNECTION_DESCRIPTOR* ins = &in;
     APO_CONNECTION_DESCRIPTOR* outs = &out;
     g_ring = bench->ring.c_str();
+    g_area = bench->area.c_str();
+    g_area_access = bench->area_access.c_str();
     return bench->configuration->LockForProcess(1, &ins, 1, &outs);
 }
 
@@ -67,18 +77,23 @@ extern "C" __declspec(dllexport) void bench_unlock(Bench* bench) {
     bench->configuration->UnlockForProcess();
 }
 
+// The instance goes with its microphone still open, and leaves the ring and the area by itself
+extern "C" __declspec(dllexport) void bench_drop(Bench* bench) {
+    delete bench;
+}
+
 extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
     bench->configuration->UnlockForProcess();
-    delete bench;
+    bench_drop(bench);
 }
 
 // Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
 // refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
 // `microphone`, the GUID as "{...}", the instance does not know which one it is on. With `host`, it is the host, with a
-// fake vendor effect inside
+// fake vendor effect inside. It opens the raw voice area by the name `area`, with `access`, or the one of the header
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
                                                     unsigned max_frames, const wchar_t* microphone, int host,
-                                                    Bench** made) {
+                                                    const wchar_t* area, const wchar_t* access, Bench** made) {
     WAVEFORMATEXTENSIBLE wave = {};
     wave.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     wave.Format.nChannels = (WORD)channels;
@@ -116,6 +131,8 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
         return started;
     }
     auto bench = std::make_unique<Bench>(Bench{ring, max_frames, format, filter});
+    bench->area = area;
+    bench->area_access = access ? access : RAW_VOICE_ACCESS;
     filter.As(&bench->configuration);
     filter.As(&bench->realtime);
     const HRESULT opened = bench_lock(bench.get());

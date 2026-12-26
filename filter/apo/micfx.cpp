@@ -656,7 +656,7 @@ public:
         InterlockedIncrement(&g_objetos);
     }
     virtual ~CMicFx() {
-        m_area.Close();
+        m_area.Close((int64_t)GetTickCount64());
         SoltaAnel();
         InterlockedDecrement(&g_objetos);
     }
@@ -792,7 +792,7 @@ public:
         PreparaEfeito();
         PegaAnel();
         if (m_ep != 0) {  // a copy that does not know its microphone never writes in the raw voice area
-            m_area.Open();
+            m_area.Open(RAW_VOICE_MAP, RAW_VOICE_ACCESS);
         }
         if (m_anel && (m_so_voz || !NoAlvo())) {
             SoltaVaga();  // nao e o alvo agora (ou a musica vai pelo hospedeiro): o anel fica aberto, sem vaga
@@ -805,7 +805,7 @@ public:
     }
 
     STDMETHODIMP UnlockForProcess() override {
-        m_area.Close();
+        m_area.Close((int64_t)GetTickCount64());
         SoltaAnel();
         return CBaseAudioProcessingObject::UnlockForProcess();
     }
@@ -845,30 +845,33 @@ private:
         if (!a || a->magia != MICFX_MAGIA) {
             return false;
         }
-        const uint32_t alvo = a->alvo;
-        // the voice permission of this whole block: read once, for the app changes it at any time
+        // one voice permission for the whole block, read before the target because the app writes it after the target
         const uint32_t permission = static_cast<const volatile uint32_t&>(a->pista_reservado);
+        const uint32_t alvo = a->alvo;
+        const int64_t agora = (int64_t)GetTickCount64();
         if (alvo == 0 || (m_ep != 0 && alvo != m_ep)) {  // microfone sem o hash (m_ep 0): age como o alvo
             if (m_pista && m_anel && m_vaga >= 0) {
                 m_anel->pista_lido[m_vaga] = -1;
             }
             SoltaVaga();
             SoltaPosses();
-            m_area.Release(m_id);  // the microphone the app picked now writes in its next block
+            m_area.Free(agora);  // in each block, for in its wait an instance only beats, and frees the place after it
             EsqueceEfeito();
             m_pista = false;
             return false;
         }
-        const int64_t agora = (int64_t)GetTickCount64();
         // o efeito e o corte so com o app vivo: o Ritmelli que cai devolve a voz crua
         const bool app_vivo = agora - a->batida_app < (int64_t)MICFX_APP_MS;
         if (Pega(&a->voz_dono, &a->voz_batida, agora)) {  // duas cadeias no mesmo microfone: uma escreve (#70)
             EscreveVoz(a, destino, quadros);
         }
-        // beside the if of voz_dono, never inside: a copy that does not know its microphone may hold voz_dono for as long
-        // as it is open, and the voice of the picked microphone still has to reach the area
-        if (permission != 0 && alvo == m_ep) {
-            WriteArea(destino, quadros, permission, agora);
+        // beside the if of voz_dono, never inside: a copy that does not know its microphone may hold voz_dono for as
+        // long as it is open, and the voice of the picked microphone still has to reach the area
+        if (permission == 0) {
+            m_area.Free(agora);  // or another instance would take this one, muted for 500 ms, for one that stopped
+        } else {
+            m_area.Write(agora, [] { return GetTickCount64(); }, permission, m_ep, (uint32_t)m_taxa, destino, quadros,
+                         m_canais);
         }
         if (m_so_voz) {
             // o efeito e a musica entram no hospedeiro, depois do fabricante, que apagava partes do efeito como ruido
@@ -903,27 +906,9 @@ private:
         a->voz_escrito = w + quadros;
     }
 
-    // The raw voice for the area, mono as in EscreveVoz. m_mono is free until the effect runs, later in the block
-    void WriteArea(const float* x, UINT32 frames, uint32_t permission, int64_t now) {
-        const UINT32 channels = m_canais ? m_canais : 1;
-        const float k = 1.0f / (float)channels;
-        UINT32 n = 0;
-        for (UINT32 i = 0; m_mono && i < frames; i++) {
-            float v = 0.0f;
-            for (UINT32 j = 0; j < channels; j++) {
-                v += x[i * channels + j];
-            }
-            m_mono[n++] = Finito(v * k);
-            if (n == voz::MAX_BLOCO || i + 1 == frames) {
-                m_area.Write(m_id, now, permission, m_ep, (uint32_t)m_taxa, m_mono, n);
-                n = 0;
-            }
-        }
-    }
-
     volatile LONG m_refs = 1;
     IUnknown* m_externo = nullptr;
-    raw_voice::Area m_area;
+    RawVoiceMapped m_area{{m_id}};  // the raw voice area, one for all the openings: a wait goes on from one to the next
     UINT32 m_canais = 1;
     // o microfone tem o hospedeiro do MFX (Initialize): a musica e o efeito vao por ele, aqui so a voz crua
     bool m_so_voz = false;

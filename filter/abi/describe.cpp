@@ -1,4 +1,4 @@
-// Writes the layouts of the ring (../apo/anel.h) and of the raw voice area (../raw_voice/raw_voice.h) as this compiler
+// Writes the layouts of the ring (../apo/anel.h) and of the raw voice area (../apo/raw_voice.h) as this compiler
 // lays them out. The check compares them with ring.layout.json and raw_voice.layout.json byte for byte, under g++ and
 // under the cl that builds the filter.
 // A field added to one of the headers is listed here too: the listed sizes must add up to sizeof, or describe fails.
@@ -7,7 +7,7 @@
 #include <iterator>
 
 #include "../apo/anel.h"
-#include "../raw_voice/raw_voice.h"
+#include "../apo/raw_voice.h"
 
 struct Constant {
     const char* name;

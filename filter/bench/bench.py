@@ -35,7 +35,7 @@ def clock(ms: int) -> None:
     dll().bench_clock(ctypes.c_int64(ms))
 
 
-def meanwhile(first: Callable[[], None], second: Callable[[], None]) -> None:
+def meanwhile(first: Callable[[], object], second: Callable[[], object]) -> None:
     """Run `first`, and `second` in the middle of it: right after the filter takes its
     place in the ring, as when two programs open a microphone at once."""
     step = ctypes.CFUNCTYPE(None)(second)
@@ -47,7 +47,8 @@ class Bench:
     """An instance of the filter, open on the ring of that name, as Windows makes one
     for each program that opens a microphone. With None for `microphone`, its GUID, the
     instance does not know which one it is on. With `host`, it is the host, with a fake
-    vendor effect inside that turns each sample whose size is under 0.25 into zero."""
+    vendor effect inside that turns each sample whose size is under 0.25 into zero.
+    It makes its raw voice area, named `area`, with that `access` or the real one."""
 
     def __init__(
         self,
@@ -56,12 +57,15 @@ class Bench:
         rate: int = RATE,
         channels: int = 1,
         host: bool = False,
+        access: str | None = None,
     ) -> None:
+        self.ring, self.area = ring, f"{ring}Area"
         self._rate = rate
         self._handle = ctypes.c_void_p()
         made = ctypes.byref(self._handle)
         hz = ctypes.c_float(rate)
-        dll().bench_make(ring, hz, channels, rate, microphone, host, made)
+        area = self.area, access
+        dll().bench_make(ring, hz, channels, rate, microphone, host, *area, made)
 
     def block(
         self, voice: NDArray[np.float32], silent: bool = False
@@ -104,6 +108,11 @@ class Bench:
         if self._handle:
             dll().bench_free(self._handle)
             self._handle.value = None
+
+    def drop(self) -> None:
+        """Free the instance with its microphone still open."""
+        dll().bench_drop(self._instance())
+        self._handle.value = None
 
     def _instance(self) -> ctypes.c_void_p:
         if not self._handle:

@@ -156,7 +156,7 @@ def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
 
 
 def test_two_filters_that_open_at_once_take_a_place_each_and_miss_no_music(
-    opened: Open, layout: Layout
+    opened: Open, layout: Layout, now: list[int]
 ) -> None:
     ring, first, second, *gone = opened(*[MICROPHONE] * 4, channels=2)
     ring.target(target_of(MICROPHONE))
@@ -164,11 +164,16 @@ def test_two_filters_that_open_at_once_take_a_place_each_and_miss_no_music(
     music = noise(4, BLOCK, 2).clip(-0.5, 0.5)
     for each in gone:
         each.block(silence)
+    clock(NOW + 300)
+    first.unlock()
+    first.lock()
     for turn in (1, 2):
         first.unlock()
         second.unlock()
-        clock(NOW + turn * (layout.constants["MICFX_BATIDA_MS"] + 1))
+        now[0] = NOW + turn * (layout.constants["MICFX_BATIDA_MS"] + 1)
+        clock(now[0])
         meanwhile(first.lock, second.lock)
+        assert len(ring.readers()) == 2
         ring.write(music)
         assert first.block(silence) == (music.tolist(), False)
         assert second.block(silence) == (music.tolist(), False)
