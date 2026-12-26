@@ -23,7 +23,7 @@ CHANGES: dict[str, tuple[Any, ...]] = {
     "passes": (True, True, False),
     "rev": (0, 101, 102),
 }
-KINDS = (*["take"] * 9, *["end"] * 3, "torn", *CHANGES)
+KINDS = (*["take"] * 9, *["end"] * 3, *["torn"] * 2, *CHANGES)
 HOURS = iter(range(0, 10**12, 3600)).__next__
 
 
@@ -96,10 +96,10 @@ class Session:
         args = dict(draw.sample(ARGS, draw.randrange(9)))
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
-            field, own = draw.choice((("id", "{}"), ("name", True), ("args", "{}")))
-            del message[field]
-            values: Any = (None, 0, 7, [], [id_], own)
-            message |= draw.choice([{}, *({field: v} for v in values)])
+            field, *own = draw.choice((("id", "{}"), ("name",), ("args", "{}")))
+            fits = type(message.pop(field))
+            wrong = [v for v in (*VALUES, 7, 0.0, [], [id_]) if type(v) is not fits]
+            message |= draw.choice([{}, *({field: v} for v in (*wrong, *own))])
         requests = [*self.running.values()].count("request")
         full = requests >= 2 if name == "request" else len(self.running) - requests >= 3
         kept = [*self.ran[::-1][: self.kept], *self.refused[::-1][: self.kept]]

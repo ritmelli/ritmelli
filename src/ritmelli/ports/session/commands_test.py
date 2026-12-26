@@ -19,7 +19,7 @@ DONE: dict[str, Any] = {"ok": True, "rev": 9000, "data": {}, "later": 1}
 FOLDER = "C:\\Users\\someone\\Music"
 FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
 TEXTS = ("", "now", " três É ", "três É\n" * 144)
-VALUES: Any = (None, False, True, 0, 0.43, 9000, -2 / 3, *TEXTS, [{}, 1], {"a": []})
+VALUES: Any = (None, False, True, 0, 0.43, 9000, -2 / 3, *TEXTS, [{}, 1], {}, {"a": []})
 FOUND = {"outcome": "playing_now", "title": "Three", "position": None}
 
 
