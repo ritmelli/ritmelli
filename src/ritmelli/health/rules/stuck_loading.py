@@ -1,6 +1,6 @@
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.playback.ops.origin_of import origin_of
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.health.origin_fields import origin_fields
 from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.kernel import Constant
 
@@ -20,10 +20,8 @@ def stuck_loading(now: Look, _before: Look, /) -> Wrong | None:
         return None
     running = (each for each in downloads if each.status == "running")
     saved = next((each.progress for each in running if each.id == track.ref), None)
-    origin = origin_of(track)
     fields = {
-        "shelf": origin == "shelf",
-        "youtube": origin == "youtube",
+        **origin_fields(track),
         "recommended": track.similar,
         "sent_to_sound": deck.load_sent,
         "saving": saved is not None,

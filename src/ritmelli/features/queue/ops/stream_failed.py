@@ -1,16 +1,20 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import using_save
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.failed_in_a_row import failed_in_a_row
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.queue.tuning import FAILURES_BEFORE_WAIT, NEXT_TRY_AFTER
 from ritmelli.kernel import Message, Outcome, Result, State
+from ritmelli.ports.clock.effects import Wait
 
 
 def saving(state: State, ref: str, /) -> bool:
@@ -32,16 +36,28 @@ def stream_failed(
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))
         case PlaybackState(track=Track(similar=True), status="loading") if not retrying:
-            if advanced := went_on(state):
-                queue = replace(
-                    advanced.state[QueueState], history=state[QueueState].history
-                )
-                refused = play_failed(state, "queue.play_failed", detail=reason)
-                return replace(
-                    advanced, state=advanced.state.put(queue), rejected=refused.rejected
-                )
+            return _similar_failed(state, reason)
         case _:
             if retrying:
                 state, _ = retire(state)
                 state = no_retries(state)
     return play_failed(state, "queue.play_failed", detail=reason)
+
+
+def _similar_failed(state: State, reason: str, /) -> Outcome[Result]:
+    history = state[QueueState].history
+    retired, _ = retire(state)
+    left = retired.put(replace(retired[QueueState], history=history))
+    refused = play_failed(left, "queue.play_failed", detail=reason)
+    few = failed_in_a_row(left) < FAILURES_BEFORE_WAIT
+    if few and (advanced := went_on(state)):
+        queue = replace(advanced.state[QueueState], history=history)
+        return replace(
+            advanced, state=advanced.state.put(queue), rejected=refused.rejected
+        )
+    again = Wait(NEXT_TRY_AFTER, lane="queue.again")
+    return replace(
+        refused,
+        effects=(*refused.effects, again),
+        events=(*refused.events, SimilarAsked()),
+    )

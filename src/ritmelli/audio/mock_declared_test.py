@@ -17,7 +17,7 @@ def test_the_mock_runs_each_effect_the_sound_declares_on_its_rail() -> None:
     found = executors("mock", EFFECT_PACKAGES)
     assert (found[SendVoicePreset], found[DrawWaveform]) == (
         Executor(SendVoicePreset, "sound", send_voice_preset),
-        Executor(DrawWaveform, "general", draw_waveform),
+        Executor(DrawWaveform, "sound", draw_waveform),
     )
 
 
