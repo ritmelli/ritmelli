@@ -1,23 +1,14 @@
-"""The page link of --mock: what a hosted page and the app say to each other, through
-link/. Every port answers it, and a pass from one port opens a socket on any of them.
-POST link/pass gives {"pass": "mock-1"}, then mock-2 and so on. Each opens one socket.
-GET link/live is a WebSocket with one JSON object in each message. The page says
-{"type": "hello", "protocol": 1, "pass": "mock-1"} first, and then hears, in this order:
-- {"type": "caps", "role": "remote", "commands": []}, once: it takes no command.
-- {"type": "status", "is": "on"}, once.
-- {"type": "state", "rev": 3, "state": {...}, "age": null}, and one more at each change
-  of the app, also when nothing the page sees changed. age is always null.
+"""The page link of --mock: what a hosted page and the app say to each other. On any
+port, POST link/pass gives {"pass": "mock-1"}, which opens one link/live, a WebSocket
+with one JSON object in each message. The page says {"type": "hello", "protocol": 1,
+"pass": "mock-1"} within HELLO. It hears CAPS, {"type": "status", "is": "on"} and the
+state, and one more state at each change of the app, also when nothing it sees changed.
+The track holds only TRACK, and an item of the queue only ENTRY. Unlike the server of a
+hosted page, it hides no track that may not be from YouTube and no address in a ref.
 
-The state holds only playback.track, playback.status, playback.anchor, queue.items and
-mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
-similar, and an item of the queue also qid, album_title and album_artist. The server of
-a hosted page sends a track that may not be from YouTube with the title Link, a digest
-for its ref and no channel, thumb, video or album, and puts a digest in place of any
-other ref with an address. This link does neither.
-
-The socket closes with 4400 on a hello that is not valid, on a message over 4 KiB and on
-any message after the hello, with 4401 on a pass that is wrong or used or when no hello
-comes in 5 s, with 4426 on another protocol, and with 1001 when the app stops.
+The socket closes with 4400 on a hello that is not valid, a message over MAX_BYTES or
+one after the hello, with 4401 on a wrong or used pass or no hello in time, with 4426 on
+another protocol, and with 1001 when the app stops, or 1006 when a state was on its way.
 """
 
 import asyncio
@@ -135,11 +126,12 @@ class PageLink:
         outbox.put_nowait(encode(CAPS))
         outbox.put_nowait(encode({"type": "status", "is": "on"}))
         outbox.put_nowait(_state(self._now))
-        self._senders[outbox] = asyncio.create_task(self._sent(socket, outbox))
+        self._senders[outbox] = sender = asyncio.create_task(self._sent(socket, outbox))
         try:
             await socket.receive()
         finally:
             outbox.put_nowait("")
+        await asyncio.wait([sender])
         return INVALID
 
     async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:

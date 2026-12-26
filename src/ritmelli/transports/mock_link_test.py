@@ -42,6 +42,7 @@ EMPTY = State().put(MixState(volume=0.2, monitor_volume=0.2))
 STATE = EMPTY.put(decode(PlaybackState, {**DECK, "track": {**SONG, **UNSEEN}})).put(
     decode(QueueState, {"items": [UNSEEN_ITEM]})
 )
+LONG: dict[str, Json] = {"items": [{**ITEM, "title": Random(0).randbytes(2**18).hex()}]}
 SEEN = {
     "playback": {**DECK, "track": SONG},
     "queue": {"items": [ITEM]},
@@ -128,11 +129,14 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(
         assert [await heard(page, 2) for page in pages] == [each, each]
         late = await opened(http, hello(await a_pass(http)))
         assert (await heard(late, 3))[-1] == each[-1]
+        await late.close()
+        keeper.submit("volume", {"level": 0.3}, Role.PC, "")
+        for page in pages:
+            await heard(page)
+            await page.close()
         written: list[object] = []
         monkeypatch.setattr(mock_link, "encode", written.append)
-        for page in (*pages, late):
-            await page.close()
-        keeper.submit("volume", {"level": 0.3}, Role.PC, "").result(5)
+        keeper.submit("volume", {"level": 0.4}, Role.PC, "").result(5)
         await asyncio.sleep(0)
         assert written == []
 
@@ -150,12 +154,15 @@ def test_a_socket_closes_with_the_code_of_its_reason(
             ("hello", 4400),
             (hello(good, protocol=2), 4426),
             (hello(good, protocol=2, type="later"), 4400),
+            (hello(good, protocol=0), 4426),
+            (hello(good, protocol=1.0), 4400),
             (hello(good, protocol=True), 4400),
             (hello(good, protocol="1"), 4400),
             (hello(good, **{"pass": 1}), 4400),
             (hello(good, type="later"), 4400),
             (hello(good).replace("protocol", "version"), 4400),
             (hello(good, later=float("nan")), 4400),
+            *((hello(each), 4401) for each in (good[:-1], good.upper(), f"{good} ")),
             (most, 4401),
             (f"{most} ", 4400),
             (most + " " * 2**22, 4400),
@@ -164,21 +171,20 @@ def test_a_socket_closes_with_the_code_of_its_reason(
         binary = await opened(http)
         await binary.send_bytes(hello(good).encode())
         assert await closed(binary) == 4400
-        used = await opened(http, hello(good))
+        used = await opened(http, hello(good), '{"type": "command", "name": "skip"}')
         await heard(used, 3)
         assert await closed(await opened(http, hello(good))) == 4401
-        await used.send_json({"type": "command", "id": "1", "name": "skip", "args": {}})
         assert await closed(used) == 4400
         monkeypatch.setattr(mock_link, "MAX_BYTES", 2**20)
         assert await closed(await opened(http, "[" * 200_000)) == 4400
 
-    linked(talk)
+    linked(talk, EMPTY.put(decode(QueueState, LONG)))
 
 
 def test_a_page_that_says_no_hello_in_time_is_closed(
     linked: Linked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def talk(http: Client, _keeper: Keeper) -> None:
+    async def talk(http: Client, keeper: Keeper) -> None:
         late, silent = await opened(http), await opened(http)
         hop(monkeypatch, 4.5)
         await silent.ping()
@@ -187,6 +193,9 @@ def test_a_page_that_says_no_hello_in_time_is_closed(
         hop(monkeypatch, 1)
         await silent.send_str(hello(await a_pass(http)))
         assert await closed(silent) == 4401
+        hop(monkeypatch, 60)
+        keeper.submit("volume", {"level": 0.5}, Role.PC, "")
+        await heard(late)
 
     linked(talk)
 
@@ -210,8 +219,7 @@ def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> N
         await http.server.close()
         assert [await closed(silent), await closed(page)] == [1001, 1001]
 
-    long = {**ITEM, "title": Random(0).randbytes(200_000).hex()}
-    linked(talk, EMPTY.put(decode(QueueState, {"items": [long]})))
+    linked(talk, EMPTY.put(decode(QueueState, LONG)))
 
 
 def test_the_app_stops_only_when_its_last_change_is_told(
