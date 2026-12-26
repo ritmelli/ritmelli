@@ -71,8 +71,16 @@ def test_a_file_that_does_not_open_is_marked_kept_beside_and_saved_over(
     save("mix.volume", 0.3)
     save("autoplay.on", False)
 
-    assert beside(path) == {"settings.unopened-1.json": damaged}
+    first = {"settings.unopened-1.json": damaged}
+    assert beside(path) == first
     assert opened(tmp_path) == ((), 0.3, False)
+    path.write_bytes(damaged)
+    opened(tmp_path)
+    path.write_bytes(WHOLE)
+    save("mix.volume", 0.4)
+
+    assert beside(path) == {**first, "settings.unopened-2.json": WHOLE}
+    assert opened(tmp_path) == ((), 0.4, False)
 
 
 def test_a_copy_that_fails_leaves_the_file_and_the_next_save_brings_both_choices(
@@ -93,20 +101,6 @@ def test_a_copy_that_fails_leaves_the_file_and_the_next_save_brings_both_choices
 
     assert beside(path) == {"settings.unopened-1.json": CUT}
     assert opened(tmp_path) == ((), 0.3, False)
-
-
-def test_a_file_that_opens_again_by_the_first_save_joins_the_run_and_is_kept_beside(
-    tmp_path: Path,
-) -> None:
-    path = planted(tmp_path, CUT)
-    opened(tmp_path)
-    path.write_bytes(WHOLE)
-    save("mix.volume", 0.3)
-    save("mix.volume", 0.4)
-
-    assert beside(path) == {"settings.unopened-1.json": WHOLE}
-    values = {"mix.volume": 0.4, "autoplay.on": False}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
 def test_no_order_of_damage_holds_saves_failed_writes_and_restarts_loses_a_file(
