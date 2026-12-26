@@ -9,6 +9,10 @@
    shares its name with the one of the mini header, for the morph from one to the other when a pane of the phone opens
    or closes. */
 #player { display: flex; flex-direction: column; color: var(--text); }
+/* The height of the player with a title of one line, for a layout that gives its column no more: the sum, rounded up,
+   of the cover, the title, the artist, the time and the keys of the rules below, with their margins, where --player-gap
+   is 4px: 262 + 26.55 + 34 + 39 + 52. */
+:root { --player-height: 414px; }
 #player > * { margin-inline: 16px; }
 #player .art { flex: 0 1 244px; min-height: 49px; margin-block: 2px 16px; container-type: size; }
 #player .cover {
@@ -149,14 +153,15 @@
    low one, or one narrower than on a phone 320 px wide, the title ends after as many lines as always fit between the
    small square of the cover and the transport, the artist after two, and the cover may shrink past that square, to
    leave room for the second line of the artist and the focus ring of the transport. The pixel under the title shows the
-   descenders of its last line. Under 200 px the artist and the time leave their room to the title. In a column too
-   narrow for the transport, it takes the margins at its sides, the tempo leaves its room to the artist, and the bar no
-   longer keeps the width a browser gives a range.
+   descenders of its last line, and takes no room. Under 200 px the artist and the time leave their room to the title,
+   which keeps off the focus ring of the transport, then right under it. In a column too narrow for the transport, it
+   takes the margins at its sides, the tempo leaves its room to the artist, and the bar no longer keeps the width a
+   browser gives a range.
    The numbers add up sizes of the rules above, in px: 18 the margins of the cover, 49 its small square, 26.55 a line of
    the title, 34 the artist or 54 on two lines, 39 the time, 48 the transport and 5 its focus ring. 27 is a line of the
    title, rounded up, and 166 is 18 + 54 + 39 + 48 + 5, with 2 to spare. The heights from 241 to 401 are 49 + 18 + 34 +
-   39 + 48 and two to eight lines of the title, to the pixel. 168, with no artist and no time, is 49 + 18 + 48 and two
-   lines. 250 is three keys of 48, two gaps of 37 and two margins of 16. */
+   39 + 48 and two to eight lines of the title, to the pixel. 173, with no artist and no time, is 49 + 18 + 48 + 5
+   and two lines. 250 is three keys of 48, two gaps of 37 and two margins of 16. */
 @container fitted-player (height < 348px) or (width < 288px) {
   #player { --title-lines: 8; }
   #player .art { min-height: min(49px, 100cqh - 166px - 27px * var(--title-lines)); }
@@ -176,8 +181,9 @@
 @container fitted-player (height < 200px) {
   #player { --title-lines: 2; }
   #player :is(.sub, .time) { display: none; }
+  #player > .title { margin-block: -1px 5px; }
 }
-@container fitted-player (height < 168px) { #player { --title-lines: 1; } }
+@container fitted-player (height < 173px) { #player { --title-lines: 1; } }
 @container fitted-player (width < 250px) {
   #player .bpm { display: none; }
   #player .bar { min-width: 0; }

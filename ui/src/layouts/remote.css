@@ -16,13 +16,13 @@
 /* Outside the small window below, a notice lies over the cover, so it covers no key of a page that is not scrolled.
    Over a key, it lets the press through: no notice of this role has a key of its own. */
 [data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); pointer-events: none; }
-/* The parts of the player stack in the column of the pane, up to 460px tall: the sum, rounded up, of the cover, 244px
-   tall, a title of one line, the artist, the time, the keys, the volume and their margins. A longer title shrinks the
-   cover down to its small square, so the keys stay under the hand that presses Next again. Then the pane scrolls. Under
-   the name fitted-player, a low or narrow pane makes the player give up more before that. */
+/* The parts of the player stack in the column of the pane, no taller than the player with a title of one line and the
+   volume, which takes the 46px. A longer title shrinks the cover down to its small square, so the keys stay under the
+   hand that presses Next again. Then the pane scrolls. Under the name fitted-player, a low or narrow pane makes the
+   player give up more before that. */
 #pane-player {
-  display: flex; flex-direction: column; width: 100%; max-width: 480px; max-height: 460px; margin-inline: auto;
-  overflow-y: auto; container: player fitted-player / size; --player-gap: 4px;
+  display: flex; flex-direction: column; width: 100%; max-width: 480px; max-height: calc(var(--player-height) + 46px);
+  margin-inline: auto; overflow-y: auto; container: player fitted-player / size; --player-gap: 4px;
 }
 #pane-player > #player { display: contents; }
 #pane-player > #mix { margin-inline: 16px; }
@@ -39,26 +39,33 @@
   #pane-player { height: calc(100dvh - var(--top) - var(--home-bar)); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
-/* A small window, too low or too narrow for more, holds the player alone. Its pane, up to the same sum without the
-   volume, clips nothing, so the focus ring of the transport, at its edge there, shows whole. A notice has small
-   letters, since a long one reaches the transport. The keyboard of a phone on its side may make the window this low
-   too, so while a finger types a request, or presses anything beside the field, the field and the queue take the place
-   of the player, and a notice goes to their foot, off the field: a field that hides loses the focus and the keyboard
-   closes, and a key that hides under the finger sends nothing. The focus a press leaves on a key does not keep them
-   there: it would hold the queue in place of the player in a window made small later. The player comes back under the
-   finger, so it takes no press for the time of a double tap, whose second tap would skip or pause the song the first
-   one played. Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested
-   rule. */
+/* A small window, too low or too narrow for more, holds the player alone. Its pane, with no volume to hold, clips
+   nothing, so the focus ring of the transport, at its edge there, shows whole. A notice has small letters, since a long
+   one reaches the transport. The keyboard of a phone on its side may make the window this low too, so while a finger
+   types a request, the field and the queue take the place of the player, and a notice goes to their foot, off the
+   field: a field that hides loses the focus and the keyboard closes. A press beside the field takes the focus from it
+   before the click, and a browser may drop :active before the click too, so the queue stays for the time of a double
+   tap after that: a key that hides under the finger sends nothing, and the second tap, on the player, would skip or
+   pause the song the first one played. The clip-path of the two panes waits only from one inset to the other, and
+   changes at once from or to the none of a larger window: the queue never lies over the player of a window made small,
+   and the player is back at once as the window grows. Unseen, the queue clips what it holds, which is wider than the
+   narrowest windows. Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no
+   nested rule. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
   [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
   [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
-  #pane-player { max-height: 414px; overflow-y: visible; }
+  #pane-player { max-height: var(--player-height); overflow-y: visible; }
   #mix, #pane-queue { display: none; }
   @media (pointer: coarse) {
-    #pane-player { animation: finger-off 500ms; }
-    #app:has(#pane-queue :is(input:focus, :active)) > #pane-player { display: none; }
-    #app:has(#pane-queue :is(input:focus, :active)) > #pane-queue { display: flex; }
-    #app:has(#pane-queue :is(input:focus, :active)) ~ #notice { top: auto; bottom: var(--bottom); }
+    #pane-player, #pane-queue { grid-area: 1 / 1; clip-path: inset(-99px); transition: clip-path 0s 500ms; }
+    #pane-queue {
+      display: flex; visibility: hidden; overflow: clip; clip-path: inset(50%);
+      transition-property: clip-path, visibility;
+    }
+    #app:has(#pane-queue input:focus) > #pane-player { visibility: hidden; clip-path: inset(50%); transition: none; }
+    #app:has(#pane-queue input:focus) > #pane-queue {
+      visibility: visible; overflow: visible; clip-path: inset(-99px); transition: none;
+    }
+    #app:has(#pane-queue input:focus) ~ #notice { top: auto; bottom: var(--bottom); }
   }
 }
-@keyframes finger-off { from, to { pointer-events: none; } }
