@@ -1,8 +1,7 @@
 /**
- * The waveforms of the page, kept by ref. A newer waveform request drops the one still waiting, so the page sends one at
- * a time, and it never sends a second request for a waveform still on the way. A waveform kept for one of the refs a
- * piece names serves the deck when that track goes on air. Each request names the layout of the page, phone or desk,
- * so the app answers the phone and the pc on lanes of their own.
+ * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
+ * request for a waveform still on the way. A waveform kept for one of the refs a piece names serves the deck when that
+ * track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -78,11 +77,10 @@ export function onWave(fn) {
  * @param {Tools} tools
  * @param {string} ref
  */
-function waveform({ send, mirror }, ref) {
+function waveform({ send }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  const layout = mirror.role === "phone" ? "phone" : "desk";
-  const reply = asking.then(() => send("waveform", { ref, layout }));
+  const reply = asking.then(() => send("waveform", { ref }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);

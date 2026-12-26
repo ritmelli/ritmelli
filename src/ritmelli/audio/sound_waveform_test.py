@@ -74,7 +74,7 @@ class Rig:
 
     def asked(self, stream: str, kept: bool) -> SimpleQueue[str]:
         answers = SimpleQueue[str]()
-        self.sound.waveform(stream, lambda _, why: answers.put(why), kept, None)
+        self.sound.waveform(stream, lambda _, why: answers.put(why), kept)
         return answers
 
     def ask(self, stream: str, kept: bool = True) -> str:
@@ -134,15 +134,21 @@ def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
 ) -> None:
     monkeypatch.setattr("ritmelli.audio.sound.WAVE_LATE_S", 1.0)
     before, on_air = Tape(noise(0.1, 1), None), Tape(noise(1.0, 2), None)
-    held, files = Frozen(), drawer(Tape(noise(0.1, 3), None), Tape(music(0.5), None))
+    held, slow = Frozen(), Frozen()
+    files = drawer(Tape(noise(0.1, 3), None), slow, Tape(music(0.5), None))
     rig = Rig(request, monkeypatch, opener(before, held, on_air), files)
     rig.load(0, Feed(1, STREAM, 0.0, False, False, REF), before)
     rig.sound.feed(1, Feed(2, FILE, 0.0, False, False, PICKED, keep_waveform=True))
     assert held.reading.wait(1)
-    drawn = [rig.ask(REF), rig.ask(PICKED), rig.ask(FILE, kept=False)]
+    drawn = [rig.ask(REF), rig.ask(PICKED)]
+    asks = [rig.asked(FILE, kept=False)]
+    assert slow.reading.wait(1)
+    asks += [rig.asked(FILE, kept=False) for _ in range(2)]
+    slow.close()
+    drawn += [answers.get(timeout=1) for answers in asks]
     rig.hand_over(Feed(3, FILE, 0.0, False, False, NEXT), on_air)
     rig.play(100)
-    assert (drawn, rig.ask(NEXT)) == (["", "", ""], REFUSED)
+    assert (drawn, rig.ask(NEXT)) == ([""] * 5, REFUSED)
     assert [told["numbers"] for told in recorded] == [
         {
             "played_seconds": 1.0,
@@ -150,7 +156,7 @@ def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
             "kept": 2,
             "kept_under_stream": False,
             "drawn_streams": 1,
-            "drawn_files": 2,
+            "drawn_files": 4,
         }
     ]
     assert not names_the_track(recorded)
