@@ -6,7 +6,6 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from contextlib import suppress
 from pathlib import Path
-from queue import SimpleQueue
 from typing import Any
 
 import pytest
@@ -113,11 +112,11 @@ def test_only_a_refusal_that_no_apply_gave_is_a_step_of_its_own_and_none_has_a_t
 def test_a_caller_that_leaves_before_the_deadline_leaves_no_step_and_no_reason(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, recorded: list[Any]
 ) -> None:
-    sent, gone = SimpleQueue[str](), threading.Event()
+    sent, gone = threading.Event(), threading.Event()
     replies = list[Future[Reply]]()
 
-    def holds(effect: Resolve, _emit: Emit, /) -> None:
-        sent.put(effect.ref)
+    def holds(_effect: Resolve, _emit: Emit, /) -> None:
+        sent.set()
         gone.wait(1)
 
     keeper = started(request, kept(SLOW, "sound", holds))
@@ -129,7 +128,7 @@ def test_a_caller_that_leaves_before_the_deadline_leaves_no_step_and_no_reason(
 
     async def talk(client: Client) -> Reply:
         asked = asyncio.create_task(said(client, "POST", "/api/command/slow"))
-        await asyncio.to_thread(sent.get, timeout=1)
+        assert await asyncio.to_thread(sent.wait, 1)
         asked.cancel()
         with suppress(asyncio.CancelledError):
             await asked

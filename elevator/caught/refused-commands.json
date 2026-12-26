@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/transports/refused_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T11:25:53+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/transports/refused_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-26T11:25:53+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "6e77c9c51d62cd3e37a514e51a0bd57d2e832d44477bd85e1b9a3f25e564161b"
+  "fingerprint": "48576bf2fc9d73f5cc73c2a518d33e6f8db7bdfc4d978ddcd02da025a7183abd"
 }
