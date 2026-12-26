@@ -42,6 +42,7 @@ class Load(AudioCommand):
     deck: int
     generation: int
     seconds: float
+    paused: bool = False
 
 
 @dataclass(frozen=True)

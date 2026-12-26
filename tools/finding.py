@@ -5,6 +5,7 @@ A second PR adds the label promote, unless the issue is archived.
 
 import argparse
 import ctypes
+import getpass
 import json
 import re
 import subprocess
@@ -27,11 +28,23 @@ LABELS = {
     "promote": ("0e8a16", "In two PRs: waits for the owner's triage"),
     "rule-missed": ("b60205", "Its lint rule let it through"),
 }
-ISSUES = "repos/{owner}/{repo}/issues?labels=finding&state=all&per_page=100"
-SHAPE = (
-    ".[] | {number, title, state, reason: .state_reason, url: .html_url,"
-    " labels: [.labels[].name]}"
-)
+FIELDS = "number title url state stateReason labels(first: 100) {nodes {name}}"
+TEXTS = "body comments(first: 100) {pageInfo {hasNextPage} nodes {body}}"
+PAGE = 'labels: ["finding"], first: 100, orderBy: {field: CREATED_AT, direction: DESC}'
+FIND = f"""query($owner: String!, $repo: String!, $search: String!) {{
+  search(query: $search, type: ISSUE, first: 100) {{
+    pageInfo {{hasNextPage}} nodes {{... on Issue {{{FIELDS} {TEXTS}}}}}
+  }}
+  repository(owner: $owner, name: $repo, followRenames: false) {{
+    viewerPermission issues({PAGE}) {{nodes {{{FIELDS}}}}}
+  }}
+}}"""
+LIST = f"""query($owner: String!, $repo: String!, $after: String) {{
+  repository(owner: $owner, name: $repo) {{issues({PAGE}, after: $after) {{
+    pageInfo {{hasNextPage endCursor}} nodes {{{FIELDS} {TEXTS}}}
+  }}}}
+}}"""
+WRITERS = {"ADMIN", "MAINTAIN", "WRITE"}
 NAME = "[a-z][a-z0-9-]{2,60}"
 CYCLE = "round-[1-9][0-9]*|proof|final-review"
 OCCURRENCE = re.compile(
@@ -101,12 +114,15 @@ def short(folder: str) -> str:
 def machine_folders() -> dict[str, str]:
     """The folders of this machine, each with the text a note shows in its place. The
     clone shows as nothing before a separator, so a path inside it reads from the root
-    of the clone, and as . alone. On Windows, each folder also comes in its 8.3 form."""
+    of the clone, and as . alone. The folder pytest names after the user comes by that
+    name alone, as pytest resolves the links of the temp folder before it. On Windows,
+    each folder also comes in its 8.3 form."""
     folders = {
         f"{ROOT}/": "",
         str(ROOT): ".",
         tempfile.gettempdir(): "<tmp>",
         str(Path.home()): "~",
+        f"pytest-of-{getpass.getuser()}": "pytest",
     }
     if sys.platform == "win32":
         folders |= {short(folder): shown for folder, shown in folders.items()}
@@ -175,43 +191,74 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 def note(args: argparse.Namespace) -> str:
     text = cleaned(args.ran, args.output)
+    file = with_stand_ins(args.file, machine_folders())
     fence = "`" * max([3, *(len(run) + 1 for run in re.findall("`+", text))])
-    machine = f"pr={args.pr} file={args.file} line={args.line} kind={args.kind}"
+    machine = f"pr={args.pr} file={file} line={args.line} kind={args.kind}"
     found = f"#{args.pr}"
     if args.found_in:
         machine += f" found={args.found_in}"
         found = f"{args.found_in.replace('-', ' ')} of {found}"
-    where = f"Found in {found} at `{args.file}:{args.line}` ({args.kind}):"
+    where = f"Found in {found} at `{file}:{args.line}` ({args.kind}):"
     return f"<!-- occurrence {machine} -->\n{where}\n\n{fence}\n{text}\n{fence}\n"
 
 
+def ask(gh: Callable[..., str], query: str, variable: str) -> dict[str, Any]:
+    repo = ("-F", "owner={owner}", "-F", "repo={repo}")
+    found = gh("api", "graphql", "-f", f"query={query}", *repo, "-F", variable)
+    return json.loads(found)["data"]
+
+
 def listed(gh: Callable[..., str]) -> list[dict[str, Any]]:
-    found = gh("api", ISSUES, "--paginate", "--jq", SHAPE)
-    items = [json.loads(line) for line in found.splitlines()]
+    items: list[dict[str, Any]] = []
+    page = {"hasNextPage": True, "endCursor": "null"}
+    while page["hasNextPage"]:
+        found = ask(gh, LIST, f"after={page['endCursor']}")["repository"]["issues"]
+        items += found["nodes"]
+        page = found["pageInfo"]
     return sorted(items, key=lambda item: item["number"])
 
 
 def read(gh: Callable[..., str], item: dict[str, Any]) -> Issue:
     number, title, url = str(item["number"]), item["title"], item["url"]
-    view = json.loads(gh("issue", "view", number, "--json", "body,comments"))
-    texts = [view["body"], *(comment["body"] for comment in view["comments"])]
+    comments = item.get("comments")
+    if not comments or comments["pageInfo"]["hasNextPage"]:
+        item |= json.loads(gh("issue", "view", number, "--json", "body,comments"))
+        comments = {"nodes": item["comments"]}
+    texts = [text["body"] for text in (item, *comments["nodes"])]
     prs = frozenset(int(pr) for text in texts for pr, _ in OCCURRENCE.findall(text))
     found = tuple(text[m.start() :] for text in texts if (m := OCCURRENCE.search(text)))
-    labels = frozenset(item["labels"])
-    archived = item["state"] == "closed" and item["reason"] != "completed"
+    labels = frozenset(label["name"] for label in item["labels"]["nodes"])
+    archived = item["state"] == "CLOSED" and item["stateReason"] != "COMPLETED"
     return Issue(
-        number, title, url, item["state"] == "open", archived, labels, prs, found
+        number, title, url, item["state"] == "OPEN", archived, labels, prs, found
     )
 
 
-def find(gh: Callable[..., str], name: str) -> list[Issue]:
-    """The issues with the title, lowest number first.
+def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]]:
+    """The repository, with its newest findings and what the account may do in it, and
+    the issues with the title, lowest number first.
+
+    The search sees a new issue, or a label that left, only a while later: the newest
+    findings come in the same call, and the labels an issue has now count. A search with
+    more results than it gave can leave the title out, so then the whole list is read.
+    Under an old name of the repository the search is empty, so there the call fails.
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
     """
     title = f"finding: {name}"
-    return [read(gh, item) for item in listed(gh) if item["title"] == title]
+    terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
+    data = ask(gh, FIND, f"search={terms}")
+    repository, search = data["repository"], data["search"]
+    capped = search["pageInfo"]["hasNextPage"]
+    newest = repository["issues"]["nodes"]
+    items = listed(gh) if capped else [*newest, *search["nodes"]]
+    same = {
+        item["number"]: item
+        for item in items
+        if item["title"] == title and {"name": "finding"} in item["labels"]["nodes"]
+    }
+    return repository, [read(gh, same[number]) for number in sorted(same)]
 
 
 def table(gh: Callable[..., str]) -> list[str]:
@@ -285,13 +332,18 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
         print(*table(gh), sep="\n")
         return 0
     occurrence = note(args)
-    steps = plan(args.name, args.pr, occurrence, find(gh, args.name))
+    repository, issues = find(gh, args.name)
+    steps = plan(args.name, args.pr, occurrence, issues)
+    role = repository["viewerPermission"]
+    labels = LABELS if role is None or not repository["issues"]["nodes"] else {}
     if args.dry_run:
-        would = [f"would ensure labels {', '.join(LABELS)}"]
+        would = [f"would ensure labels {', '.join(labels)}"] if labels else []
         would += [f"would {text}" for text, _ in steps]
         sys.stdout.buffer.write("\n".join([*would, occurrence]).encode())
         return 0
-    for label, (color, about) in LABELS.items():
+    if role not in {None, *WRITERS}:
+        raise SystemExit("this account cannot write to the repository: not recorded")
+    for label, (color, about) in labels.items():
         gh("label", "create", label, "--force", "-c", color, "-d", about)
     for text, step in steps:
         print(text, gh(*step).strip())
