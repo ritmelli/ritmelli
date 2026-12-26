@@ -29,16 +29,6 @@ sleep = time.sleep
 breaker = 0
 
 
-class StreamPath(NamedTuple):
-    fast: bool
-    attested: bool
-
-
-type Failure = tuple[StreamPath, Exception]
-
-USUAL = StreamPath(fast=False, attested=False)
-
-
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
     says both: between two, it can expire, or another process can drop it."""
@@ -88,6 +78,16 @@ def _found(info: Mapping[str, Any]) -> dict[str, str | float | None]:
         "channel": info.get("channel") or info.get("uploader"),
         "thumb": ids.thumb(video) if ids.VIDEO_ID.match(video) else None,
     }
+
+
+class StreamPath(NamedTuple):
+    fast: bool
+    attested: bool
+
+
+type Failure = tuple[StreamPath, Exception]
+
+USUAL = StreamPath(fast=False, attested=False)
 
 
 def _attempt(
