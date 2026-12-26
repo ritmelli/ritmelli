@@ -6,8 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from drive import early_as_it_opens, finish, run, say
-from measure import clean, late, titles
+from drive import finish, kept_maximized, run, say
 
 HEAD = "e0d8d35d6100795a07487f41c381e84847123a58"
 BASE = "33631db2426f15b3824f7bd9de3e28e1c49fc912"
@@ -34,17 +33,13 @@ text = port.read_bytes().replace(b"\r\n", b"\n")
 assert text.count(call) == 1
 port.write_bytes(text.replace(call, b""))
 say("the plant:", git("diff", "--ignore-space-at-eol", cwd=plant[1]))
-shape = run("items 1 and 5, as the window opens", early_as_it_opens, head, base, plant=plant)
-took = []
-for turn, order in enumerate([("base", "head")] * 3 + [("head", "base")] * 3):
-    for name in order:
-        given = head if name == "head" else base
-        took.append((name, run(f"item 3, {name}, pair {turn + 1}, {' then '.join(order)}", late, f"{name}, pair {turn + 1}", *given)))
-clean()
-for name in ("head", "base"):
-    given = head if name == "head" else base
-    took.append((f"{name} after the ones left were ended", run(f"item 3, {name}, after the ones left were ended", late, f"{name}, after the ones left were ended", *given)))
-    clean()
-say("SUMMARY item 3, in the order they ran:", [(name, each and round(each, 1)) for name, each in took])
-titles(shape)
+earlier = ordered, tree("earlier", HEAD)
+port = earlier[1] / "src/ritmelli/ports/window/run.py"
+text, restore = port.read_bytes().replace(b"\r\n", b"\n"), b"        _restore(window, bounds, asked)\n"
+assert text.count(restore + call) == 1
+port.write_bytes(text.replace(restore + call, call + restore))
+say("the second call one line earlier:", git("diff", "--ignore-space-at-eol", cwd=earlier[1]))
+for saved in (False, True):
+    for name, given in (("base", base), ("head", head), ("one line earlier", earlier), ("base again", base), ("head again", head), ("one line earlier again", earlier)):
+        run(f"{name}, {saved}", kept_maximized, name, *given, saved)
 finish()

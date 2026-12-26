@@ -124,7 +124,7 @@ def answers() -> bool:
 
 
 class App:
-    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None, at_once: bool = False) -> None:
+    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None, at_once: bool = False, place: dict | None = None) -> None:
         say(f"---- {name}")
         faulthandler.dump_traceback_later(STUCK_S, exit=True, file=sys.stdout)
         self.draft = Path(tempfile.mkdtemp(prefix="draft-", dir=os.environ["RUNNER_TEMP"]))
@@ -135,6 +135,9 @@ class App:
         if taken:
             (self.draft / "local" / "Ritmelli").mkdir()
             (self.draft / "local" / "Ritmelli" / taken).write_text("a file")
+        if place:
+            (self.draft / "local" / "Ritmelli").mkdir(exist_ok=True)
+            (self.draft / "local" / "Ritmelli" / "janela.json").write_text(json.dumps(place), "utf-8")
         if tree:
             env["PYTHONPATH"] = str(tree / "src")
         env |= more or {}
@@ -246,6 +249,22 @@ def as_it_opens(name: str, command, tree, broken: bool = False) -> tuple[dict[st
     app.x()
     say("faults of the window:", [(f["where"], f["fault"]["type"]) for f in faults_of(app.journal())])
     return shape, state
+
+
+SAVED = {"largura": 900, "altura": 600, "x": 60, "y": 60, "maximizada": True}
+
+
+def kept_maximized(name: str, command, tree, saved: bool) -> None:
+    """Item 1 with a window that should open maximized: as it opens, and what the app saves of it when it closes. Only the runtime is missing."""
+    empty = tempfile.mkdtemp(prefix="empty-", dir=os.environ["RUNNER_TEMP"])
+    app = App(f"{name}, {'saved maximized' if saved else 'the first start'}", command, tree, {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": empty}, at_once=True, place=SAVED if saved else None)
+    time.sleep(6)
+    shape = app.shape()
+    box = wintypes.RECT()
+    user32.GetWindowRect(app.hwnd, ctypes.byref(box))
+    app.x()
+    file = app.draft / "local" / "Ritmelli" / "janela.json"
+    say("KEPT", name, "saved maximized" if saved else "the first start", "| opens", shape, (box.left, box.top, box.right, box.bottom), "| saves", file.read_text("utf-8") if file.exists() else None, "| faults", [f["fault"]["type"] for f in faults_of(app.journal())])
 
 
 def barred(shape: dict[str, int], normal: dict[str, int]) -> bool:
