@@ -7,7 +7,8 @@ none that played, none on the deck or in the queue, and no video an album track 
 in this session. With none left, the radio of the last similar track that started
 becomes the list, unless the list is that radio already. One radio is asked at a time,
 and after a failed one the queue can run out. On fills the room the same way; off takes
-the similar entries out. It is saved, and a new install starts with it on.
+the similar entries out, and the one a skip waits for no longer plays by itself. It is
+saved, and a new install starts with it on.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

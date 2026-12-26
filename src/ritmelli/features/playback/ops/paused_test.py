@@ -42,3 +42,5 @@ def test_a_pause_with_nothing_playing_ends_the_wait_to_try_the_next_track() -> N
     assert paused(idle) == (left, (QUIET,))
     waiting = idle.put(QueueState(stopped_empty=True))
     assert paused(waiting) == (left.put(QueueState()), (QUIET,))
+    waiting = State().put(PlaybackState()).put(QueueState(stopped_empty=True))
+    assert paused(waiting) == (waiting.put(QueueState()), (QUIET,))

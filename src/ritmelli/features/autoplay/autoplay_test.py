@@ -21,8 +21,7 @@ ASKED = FindSimilar(VIDEO, 50, 60.0, 600.0, lane="autoplay.similar")
 
 
 def test_off_takes_the_similar_entries_out_and_saves_it_off() -> None:
-    waiting = replace(QUEUE, stopped_empty=True)
-    start = State().put(waiting).put(AutoplayState(refused=("mock:gone",)))
+    start = State().put(QUEUE).put(AutoplayState(refused=("mock:gone",)))
     assert run(start, Autoplay(on=False)) == Outcome(
         State()
         .put(QueueState(items=(MINE,)))
@@ -30,6 +29,15 @@ def test_off_takes_the_similar_entries_out_and_saves_it_off() -> None:
         effects=(SaveSettings("autoplay.on", False),),
         events=(NextChanged(),),
     )
+    left = Similar(Hit(VIDEO, "Left", 200.0, "Left", None), "video")
+    asking = AutoplayState(found=(left,), last_similar=VIDEO, asking_similar=True)
+    waiting = State().put(PlaybackState()).put(asking)
+    waiting = waiting.put(QueueState(shuffle=True, stopped_empty=True))
+    done = run(waiting, Autoplay(on=False))
+    assert done.state == waiting.put(replace(asking, on=False)).put(
+        QueueState(shuffle=True)
+    )
+    assert done.events == ()
 
 
 def test_on_keeps_the_queue_saves_it_on_and_measures_a_track_past_its_wait() -> None:

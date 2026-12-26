@@ -14,14 +14,15 @@ def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -
     refused = Message("queue.play_failed", {}, "Could not play Two.")
     one = Track("mock:one", "One", 200.0)
     before = PlaybackState(error=refused, gain_db=9.0, load_sent=True)
-    start = State().put(before).put(QueueState(stopped_empty=True))
-    state, effect = load(start, one, 500.0, True)
-    assert state[QueueState] == QueueState()
+    state, effect = load(State().put(before), one, 500.0, True)
     cut = Anchor(0, 199.95)
     assert state[PlaybackState] == PlaybackState(
         one, "loading", repeat=True, anchor=cut, starting=True
     )
     assert effect == Resolve("mock:one", lane="deck.load")
+    waiting = State().put(before).put(QueueState(stopped_empty=True))
+    loaded = load(waiting, one, 500.0, True)
+    assert loaded == (state.put(QueueState()), effect)
 
 
 def test_a_recommendation_prepares_audio_before_loading() -> None:

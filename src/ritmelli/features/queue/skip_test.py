@@ -17,6 +17,7 @@ from ritmelli.features.library.state import (
     VideoLoudness,
 )
 from ritmelli.features.playback.ops.paused import paused
+from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
 from ritmelli.features.queue.on_audio_found import audio_found
@@ -24,6 +25,7 @@ from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_started import deck_started
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolved import resolved
+from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.skip import Skip, Stopped
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import Armed, DeckChanged, TransitionState
@@ -123,11 +125,15 @@ def _held(state: State, /) -> State:
     return paused(state)[0]
 
 
+def _stopped_by_a_skip(state: State, /) -> State:
+    return stopped(retire(state)[0])[0]
+
+
 def _only_stops_with_autoplay_off(state: State, /) -> bool:
     off = state.put(replace(state[AutoplayState], on=False))
     done = run(off, Skip())
-    waits = done.state[QueueState].stopped_empty
-    return done.result == Stopped(stopped=True) and not waits and done.events == MOVED
+    ends = done.result == Stopped(stopped=True) and done.events == MOVED
+    return ends and done.state == _stopped_by_a_skip(off)
 
 
 def _keeps(state: State, /) -> bool:
@@ -136,11 +142,22 @@ def _keeps(state: State, /) -> bool:
 
 
 def _waits(state: State, /) -> bool:
-    done = run(state, Skip())
-    asked = done.events == (*MOVED, SimilarAsked())
-    waits = done.state[QueueState].stopped_empty and asked
-    stops = done.result == Stopped(stopped=True)
-    return stops and waits and _only_stops_with_autoplay_off(state)
+    done, still = run(state, Skip()), _stopped_by_a_skip(state)
+    waits = still.put(replace(still[QueueState], stopped_empty=True))
+    assert done.events == (*MOVED, SimilarAsked())
+    assert (done.state, done.result) == (waits, Stopped(stopped=True))
+    asked = ask_similar(order_by_tempo(waits).state).state
+    assert asked[AutoplayState].asking_similar
+    assert run(asked, Skip()) == Outcome(asked, result=Stopped(stopped=True))
+    horn = QuickSound("shelf:r1", "Horn", 0)
+    loud = asked.put(PlaybackState(error=FAILED, on_top=(horn,), next_play=1))
+    loud = loud.put(replace(loud[QueueState], history=()))
+    assert run(loud, Skip()) == Outcome(loud, result=Stopped(stopped=True))
+    failed = asked.put(replace(asked[AutoplayState], asking_similar=False))
+    assert run(failed, Skip()) == Outcome(failed, rejected=Rejected("queue.empty"))
+    over = asked.put(replace(asked[QueueState], stopped_empty=False))
+    assert stopped(asked)[0] == paused(asked)[0] == over
+    return _only_stops_with_autoplay_off(state)
 
 
 def test_the_first_entry_loads_with_repeat_off_and_the_track_goes_to_history() -> None:
