@@ -3,17 +3,19 @@ import select
 from collections.abc import Iterator
 from concurrent.futures import Future
 from http.client import HTTPConnection
+from pathlib import Path
 from typing import Any
 
 import pytest
 from aiohttp import web
 
-from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.uncaught_test import outside_pytest
 from ritmelli.kernel import Role
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import single_instance
 from ritmelli.ports.window import run as window
 from ritmelli.transports import link, run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import first as first
 
 INVITE = "saturday-0123"
@@ -102,12 +104,14 @@ def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
 
 
 @pytest.mark.usefixtures("first")
-def test_an_error_nobody_caught_in_the_app_that_a_link_opened_is_a_fault(
-    recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+@outside_pytest()
+def test_an_error_nobody_caught_in_the_app_a_link_opened_is_a_fault_and_is_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def show(*_: object) -> None:
         logging.getLogger("home").error("no site", exc_info=KeyError())
 
     monkeypatch.setattr(window, "show", show)
     assert link.main([f"ritmelli://session/{INVITE}"]) == 0
-    assert [told["where"] for told in recorded] == ["home"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
+    assert (faults, capsys.readouterr().err) == (["home"], "no site\nKeyError\n")

@@ -8,7 +8,7 @@
  */
 export function resumable(state) {
   const kept = (state.library?.shelf ?? []).filter((each) => each.last_position > 0);
-  const last = state.queue?.history.at(-1)?.ref;
+  const last = state.queue?.history?.at(-1)?.ref;
   const none = /** @type {LibraryRecord | null} */ (null);
   const newer = kept.reduce((best, each) => ((each.played_at ?? "") > (best?.played_at ?? "") ? each : best), none);
   return kept.find((each) => `shelf:${each.id}` === last) ?? newer;

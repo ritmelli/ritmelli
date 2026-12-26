@@ -17,12 +17,14 @@ from aiohttp import web
 
 import ritmelli.features
 from ritmelli import diagnostics
+from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -31,12 +33,15 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
+from ritmelli.health import shelf_gone
+from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
-from ritmelli.kernel.command import discover
+from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
@@ -158,15 +163,21 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
 
 def remote_token(data_folder: Path, /) -> str:
     token = secrets.token_urlsafe(32)
-    disk.write_bytes(data_folder / "remote-token", token.encode())
+    try:
+        disk.write_bytes(data_folder / "remote-token", token.encode())
+    except OSError as error:
+        print(
+            f"remote token not saved, no remote gets in until the next start: {error}",
+            file=sys.stderr,
+        )
     return token
 
 
-def served(port: int, invite: str | None = None, /) -> Served:
-    registry = discover(ritmelli.features)
-    data_folder = folder.found(folder.base())
-    token = remote_token(data_folder)
+def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
+    """Starts the sources, and gives the keeper with the state the app opens with and
+    the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
+    shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
         consent.started(
             loaded[TelemetryState],
@@ -185,6 +196,14 @@ def served(port: int, invite: str | None = None, /) -> Served:
     keeper = Keeper(
         boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
+    return keeper, setup
+
+
+def served(port: int, invite: str | None = None, /) -> Served:
+    registry = discover(ritmelli.features)
+    data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
+    keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
@@ -200,9 +219,14 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
     keeper.post(VoiceSoundStarted())
-    print("sound started at music level", loaded[MixState].volume, flush=True)
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
     keeper.start()
     gc.freeze()
+    stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
@@ -215,6 +239,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()
@@ -294,7 +319,6 @@ def main(args: Sequence[str]) -> int:
     return opened(None)
 
 
-@uncaught.heard()
 def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
@@ -305,6 +329,25 @@ def opened(invite: str | None, /) -> int:
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
+    built, unread = _built()
+    with journal(data_folder / "logs", built):
+        if unread:
+            diagnostics.fault(unread, "build")
+        _shown_until_closed(data_folder, invite)
+    return 0
+
+
+def _built() -> tuple[dict[str, str], Exception | None]:
+    """Nothing from the source. The error, when a file of the build cannot be read."""
+    try:
+        made = build()
+    except (OSError, ValueError) as error:
+        return {}, error
+    return made._asdict() if made else {}, None
+
+
+@uncaught.heard()
+def _shown_until_closed(data_folder: Path, invite: str | None, /) -> None:
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
@@ -318,4 +361,3 @@ def opened(invite: str | None, /) -> int:
     finally:
         watch.cancel()
         running.close()
-    return 0

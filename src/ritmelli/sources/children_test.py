@@ -173,5 +173,5 @@ def test_once_whose_timeout_ends_kills_its_child(ended: threading.Event) -> None
     children.once("fake", {"op": "hang"}, 0.3, told.append, told.append)
     assert ended.wait(1.0)
     assert list(map(repr, told)) == [
-        "SourceFailed('the fake source quit without an answer')"
+        "SourceLate('the fake source quit without an answer')"
     ]

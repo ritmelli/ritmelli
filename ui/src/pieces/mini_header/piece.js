@@ -1,13 +1,12 @@
 import { told } from "../../notice.js";
 import { cover } from "../cover.js";
-import { position } from "../deck/air.js";
+import { deckStatus, position } from "../deck/air.js";
 import { icon } from "../icons.js";
-import { playKey } from "../play.js";
+import { busy, playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { tempoText } from "../tempo.js";
 import { splitTrack } from "../title.js";
 
-/** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const TICK_MS = 500;
@@ -26,11 +25,6 @@ document.head.append(sheet);
 await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
-
-/** @param {State["playback"]} playback */
-function busy(playback) {
-  return playback?.status === "playing" || playback?.status === "loading";
-}
 
 /**
  * The mini header of the phone, pinned on top of the panes as the approved prototype draws it: the cover of the track
@@ -60,7 +54,7 @@ export function mount(root, { send, mirror, t }) {
   function time() {
     const playback = mirror.state.playback;
     const shows = root.getClientRects().length > 0;
-    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && shows;
+    const runs = deckStatus(mirror) === "playing" && playback?.track?.duration && !document.hidden && shows;
     clearInterval(ticking);
     ticking = runs ? setInterval(drawTime, TICK_MS) : 0;
     drawTime();
@@ -69,7 +63,7 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const { playback, library, queue } = mirror.state;
     const track = playback?.track;
-    const status = playback?.status;
+    const status = deckStatus(mirror);
     const over = Boolean(playback?.on_top.length);
     const failed = playback?.error && status !== "playing";
     const named = track ? splitTrack(track, library) : null;
@@ -93,10 +87,11 @@ export function mount(root, { send, mirror, t }) {
     time();
   }
 
-  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
+  play.addEventListener("click", () => told(send(playKey(mirror), {})));
   pressUnderFinger(root, "button");
   document.addEventListener("visibilitychange", time);
   new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
+  return { open };
 }

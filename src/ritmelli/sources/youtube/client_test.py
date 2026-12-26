@@ -119,7 +119,7 @@ def test_a_hit_a_duration_and_the_artists_of_a_track() -> None:
     assert client.artists({"artists": None}) is None
 
 
-def test_the_suggestions_give_each_artist_once_and_only_the_songs_if_any() -> None:
+def test_both_shapes_give_the_same_suggestions_past_what_is_unknown() -> None:
     by = {"text": "Lumen Vale", **link(LUMEN, "ARTIST")}
     album = {"text": "Paper Moons", **link("MPREb_paper", "ALBUM")}
     song = {
@@ -130,29 +130,57 @@ def test_the_suggestions_give_each_artist_once_and_only_the_songs_if_any() -> No
             column(album),
         ],
     }
-    video: dict[str, Any] = {
+    video = {
+        "playlistItemData": {"videoId": "cdefghijklm"},
         "flexColumns": [
             column({"text": "Glass Tide"}),
-            column({"text": "Video"}),
-            {"musicResponsiveListItemFlexColumnRenderer": {}},
+            column({"text": "Video • 58M views"}),
         ],
     }
-    artist = link("UCkipash", "ARTIST") | {
+    artist = link("UCkipash", "ARTIST") | {"flexColumns": [column({"text": "Kip Ash"})]}
+    about = column({"text": "Song • Kip Ash"})
+    watched = {
+        "navigationEndpoint": {"watchEndpoint": {"videoId": "bcdefghijkl"}},
+        "flexColumns": [column({"text": "Tide Song"}), about],
+    }
+    nameless = link(LUMEN, "ARTIST") | {
         "flexColumns": [
-            column({"text": "Kip Ash"}),
+            column({"bold": True}),
             column({"text": "4M monthly audience"}),
         ]
     }
-    rows = [{"musicResponsiveListItemRenderer": row} for row in (artist, song, video)]
+    kind_alone = [column({"text": "Lost Tide"}), column({"text": "Song"})]
+    lacking: list[dict[str, Any]] = [
+        {},
+        {"flexColumns": [{}]},
+        nameless,
+        song | {"flexColumns": kind_alone},
+        {"flexColumns": watched["flexColumns"]},
+    ]
+    rows = [
+        {"musicResponsiveListItemRenderer": row}
+        for row in (*lacking, artist, song, video, watched)
+    ]
     typed = {"searchSuggestionRenderer": {"suggestion": {"runs": [{"text": "paper"}]}}}
-    sections = [{"contents": [typed]}, {"contents": rows}]
-    answer = {
-        "contents": [{"searchSuggestionsSectionRenderer": each} for each in sections]
-    }
-    music = Suggesting(answer)
-    assert music.suggestions("paper") == (
+    unknown: dict[str, Any] = {"itemSectionRenderer": {}}
+    sections = [{}, {"contents": [typed]}, {"contents": rows}]
+    known = [{"searchSuggestionsSectionRenderer": each} for each in sections]
+    shelf = {"musicShelfRenderer": {"contents": [typed, *rows]}}
+    listed = {"sectionListRenderer": {"contents": [shelf]}}
+    shapes = [
+        Suggesting({"contents": [unknown, *known]}),
+        Suggesting({"contents": [listed]}),
+    ]
+    expected = (
         [("Kip Ash", "UCkipash"), ("Lumen Vale", LUMEN)],
-        [client.hit("abcdefghijk", "Paper Moons", None, "Lumen Vale")],
+        [
+            client.hit("abcdefghijk", "Paper Moons", None, "Lumen Vale"),
+            client.hit("bcdefghijkl", "Tide Song", None, "Kip Ash"),
+        ],
     )
-    assert music.asked == [("music/get_search_suggestions", {"input": "paper"})]
+    assert [shape.suggestions("paper") for shape in shapes] == [expected, expected]
+    assert shapes[0].asked == [("music/get_search_suggestions", {"input": "paper"})]
     assert Suggesting({"trackingParams": "abc"}).suggestions("paper") == ([], [])
+    listed_unknown = {"sectionListRenderer": {"contents": [unknown]}}
+    with pytest.raises(KeyError, match="no known section: itemSectionRenderer"):
+        Suggesting({"contents": [listed_unknown]}).suggestions("paper")

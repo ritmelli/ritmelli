@@ -5,6 +5,7 @@ A second PR adds the label promote, unless the issue is archived.
 
 import argparse
 import ctypes
+import getpass
 import json
 import re
 import subprocess
@@ -113,12 +114,15 @@ def short(folder: str) -> str:
 def machine_folders() -> dict[str, str]:
     """The folders of this machine, each with the text a note shows in its place. The
     clone shows as nothing before a separator, so a path inside it reads from the root
-    of the clone, and as . alone. On Windows, each folder also comes in its 8.3 form."""
+    of the clone, and as . alone. The folder pytest names after the user comes by that
+    name alone, as pytest resolves the links of the temp folder before it. On Windows,
+    each folder also comes in its 8.3 form."""
     folders = {
         f"{ROOT}/": "",
         str(ROOT): ".",
         tempfile.gettempdir(): "<tmp>",
         str(Path.home()): "~",
+        f"pytest-of-{getpass.getuser()}": "pytest",
     }
     if sys.platform == "win32":
         folders |= {short(folder): shown for folder, shown in folders.items()}
@@ -187,13 +191,14 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 def note(args: argparse.Namespace) -> str:
     text = cleaned(args.ran, args.output)
+    file = with_stand_ins(args.file, machine_folders())
     fence = "`" * max([3, *(len(run) + 1 for run in re.findall("`+", text))])
-    machine = f"pr={args.pr} file={args.file} line={args.line} kind={args.kind}"
+    machine = f"pr={args.pr} file={file} line={args.line} kind={args.kind}"
     found = f"#{args.pr}"
     if args.found_in:
         machine += f" found={args.found_in}"
         found = f"{args.found_in.replace('-', ' ')} of {found}"
-    where = f"Found in {found} at `{args.file}:{args.line}` ({args.kind}):"
+    where = f"Found in {found} at `{file}:{args.line}` ({args.kind}):"
     return f"<!-- occurrence {machine} -->\n{where}\n\n{fence}\n{text}\n{fence}\n"
 
 
@@ -213,10 +218,10 @@ def listed(gh: Callable[..., str]) -> list[dict[str, Any]]:
     return sorted(items, key=lambda item: item["number"])
 
 
-def read(gh: Callable[..., str], item: dict[str, Any]) -> Issue:
+def read(gh: Callable[..., str], item: dict[str, Any], whole: bool = True) -> Issue:
     number, title, url = str(item["number"]), item["title"], item["url"]
     comments = item.get("comments")
-    if not comments or comments["pageInfo"]["hasNextPage"]:
+    if not comments or (whole and comments["pageInfo"]["hasNextPage"]):
         item |= json.loads(gh("issue", "view", number, "--json", "body,comments"))
         comments = {"nodes": item["comments"]}
     texts = [text["body"] for text in (item, *comments["nodes"])]
@@ -240,6 +245,9 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
+
+    A record needs every comment only to decide the label promote or to copy from a
+    twin. A finding that has the label and no twin keeps the comments the search gave.
     """
     title = f"finding: {name}"
     terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
@@ -253,7 +261,9 @@ def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]
         for item in items
         if item["title"] == title and {"name": "finding"} in item["labels"]["nodes"]
     }
-    return repository, [read(gh, same[number]) for number in sorted(same)]
+    promoted = [{"name": "promote"} in i["labels"]["nodes"] for i in same.values()]
+    whole = promoted != [True]
+    return repository, [read(gh, same[number], whole) for number in sorted(same)]
 
 
 def table(gh: Callable[..., str]) -> list[str]:
