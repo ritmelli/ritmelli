@@ -77,6 +77,7 @@ FOCUSED = """(selector) => {
   return Boolean(field);
 }"""
 FITS = """() => {
+  for (const each of document.getAnimations()) if (each.effect.getComputedTiming().endTime !== Infinity) each.finish();
   const all = [...document.querySelectorAll("body, body *")].map((each) => [each, each.getBoundingClientRect()]);
   const [past] = all.find(([, box]) => box.right + scrollX > innerWidth + 1) ?? all.find(([, box]) => box.bottom + scrollY > innerHeight + 1) ?? [];
   const top = [...document.querySelectorAll("dialog[open], :popover-open")].find((each) => {
@@ -84,8 +85,15 @@ FITS = """() => {
     return box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
   });
   const name = (each) => each ? each.localName + (each.id && "#" + each.id) : "";
+  const shown = (each) => each.checkVisibility({ visibilityProperty: true });
+  const scrolls = (each, axis) => ["auto", "scroll"].includes(getComputedStyle(each)[axis]);
+  const sideways = (each) => each && ((scrolls(each, "overflowX") && !scrolls(each, "overflowY")) || sideways(each.parentElement));
+  const lost = all.find(([each, box]) => (box.left < -1 || box.right > innerWidth + 1) && each.matches("button, input, select, textarea, a[href], [tabindex]") && shown(each) && !sideways(each.parentElement));
+  const tight = all.find(([each]) => each.scrollWidth > each.clientWidth + 1 && scrolls(each, "overflowY") && shown(each));
+  const named = ([each]) => [name(each), ...each.classList].join(".");
+  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`].filter(Boolean);
   const page = document.documentElement;
-  return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top) };
+  return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top), cut };
 }"""
 MISSING_TEXTS = 'globalThis[Symbol.for("ritmelli.missingTexts")]'
 TRACK = f"{MISSING_TEXTS} = new Set()"
@@ -116,11 +124,13 @@ def said(ok: bool, what: str, /) -> bool:
     return ok
 
 
-def fit(seen: dict[str, Any], width: int, height: int, /) -> bool:
-    page = seen["width"] <= width + 1 and (width < DESK or seen["height"] <= height + 1)
-    ok = page and not seen["top"]
-    past = "" if ok else f": {seen['top'] or seen['past']} goes past the screen"
-    return said(ok, f"fits {width}x{height}{past}")
+def fit(seen: dict[str, Any], role: str, width: int, height: int, /) -> bool:
+    scrolls = role == "public" and width < DESK
+    page = seen["width"] <= width + 1 and (scrolls or seen["height"] <= height + 1)
+    past = f"{seen['top'] or seen['past']} goes past the screen"
+    wrong = seen["cut"] if page and not seen["top"] else [past]
+    why = f": {', '.join(wrong)}" if wrong else ""
+    return said(not wrong, f"fits {width}x{height}{why}")
 
 
 def texts(missing: list[str] | None, /) -> bool:
@@ -256,11 +266,12 @@ class Tab:
             said(await STEPS[word](self, *values), " ".join([word, *values]))
             for word, values in steps
         ]
-        passed.append(fit(await self.value(called(FITS)), width, height))
-        passed.append(texts(await self.value(called(MISSING))))
         if "--out" in given:
             shot = await self.call("Page.captureScreenshot", {"format": "png"})
             Path(given["--out"]).write_bytes(base64.b64decode(shot["data"]))
+        seen = await self.value(called(FITS))
+        passed.append(fit(seen, given["--role"], width, height))
+        passed.append(texts(await self.value(called(MISSING))))
         return int(not all(passed))
 
     async def isolated(

@@ -9,6 +9,7 @@ import shot_test
 from shot_test import (
     FITS,
     MISSING,
+    NO_CUT,
     NO_MISSING,
     READY,
     evaluated,
@@ -32,7 +33,7 @@ print(json.dumps({"pc": "http://127.0.0.1:1", "phone": phone}), flush=True)
 sys.stdin.read()"""
 PHONE = {
     READY: True,
-    FITS: {"width": 390, "height": 844, "past": "", "top": ""},
+    FITS: {"width": 390, "height": 844, "past": "", "top": "", "cut": NO_CUT},
     MISSING: NO_MISSING,
 }
 SAID = """PASS browser

@@ -34,6 +34,7 @@ READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
 MISSING = shot.called(shot.MISSING)
 NO_MISSING: list[str] = []
+NO_CUT: list[str] = []
 STEPS = ["--click", "#deck .bar", "--type", "#search [name=q]=a=b", "--wait", "1500"]
 SAID = """PASS browser
 PASS ready
@@ -69,13 +70,25 @@ const found = {
   "#stage #effects": element("div", "effects", "invisible", [element("button", "", "invisible", ["Echo"])]),
   "#effects": element("div", "effects", false, [element("div", "", true, ["Echo"])]),
 };
+const within = ([style, ...outer]) => style ? { style, parentElement: within(outer) } : null;
+const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, holds = 390, style = {}, inside = [] }) => {
+  const box = { left, right, bottom: 844 };
+  const slide = { effect: { getComputedTiming: () => ({ endTime: 200 }) }, finish: () => { box.right -= slid; } };
+  return Object.assign(element(kind.split("[")[0] || "div", id, shown, [], box), {
+    slide, style, scrollWidth: holds, clientWidth: 390, classList: ["pill", "lit"], parentElement: within(inside),
+    matches: (selector) => selector.split(", ").includes(kind),
+  });
+};
+const lamp = { effect: { getComputedTiming: () => ({ endTime: Infinity }) }, finish: () => { throw new Error("no end"); } };
 const dialog = ([id, left, top, right, bottom]) => element("dialog", id, true, [], { left, top, right, bottom });
 let layer = [];
-Object.assign(globalThis, { innerWidth: 390, innerHeight: 844 });
+let boxes = [];
+Object.assign(globalThis, { innerWidth: 390, innerHeight: 844, scrollX: 0, scrollY: 0, getComputedStyle: (each) => each.style });
 globalThis.document = {
   documentElement: { scrollWidth: 390, scrollHeight: 844 },
+  getAnimations: () => [lamp, ...boxes.map((each) => each.slide)],
   querySelector: (selector) => found[selector] ?? null,
-  querySelectorAll: (selector) => ({ "body, body *": [], "dialog[open], :popover-open": layer.map(dialog) })[selector],
+  querySelectorAll: (selector) => ({ "body, body *": boxes, "dialog[open], :popover-open": layer.map(dialog) })[selector],
 };
 for (const code of process.argv.slice(1)) {
   let value;
@@ -143,6 +156,12 @@ def shoot(
     return *asyncio.run(run()), asked
 
 
+def in_page(codes: list[str]) -> list[Any]:
+    node = ["node", "-e", DOM, *codes]
+    ran = subprocess.run(node, capture_output=True, encoding="utf-8", check=True)
+    return [json.loads(line) for line in ran.stdout.splitlines()]
+
+
 def options(folder: Path, size: str) -> list[str]:
     seed, out = str(folder / "seed.json"), str(folder / "shot.png")
     return ["--seed", seed, "--role", "pc", "--size", size, "--out", out]
@@ -168,7 +187,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
     flat = {
-        FITS: {"width": 1367, "height": 769, "past": "", "top": ""},
+        FITS: {"width": 1367, "height": 769, "past": "", "top": "", "cut": NO_CUT},
         MISSING: NO_MISSING,
     }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
@@ -189,8 +208,9 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
         evaluated(typed),
         ("Input.insertText", {"text": "a=b"}, "s"),
         evaluated("new Promise((done) => setTimeout(done, 1500))"),
-        *map(evaluated, [*seen, FITS, MISSING]),
+        *map(evaluated, seen),
         ("Page.captureScreenshot", {"format": "png"}, "s"),
+        *map(evaluated, [FITS, MISSING]),
     ]
     (mock, first), (browser, _) = made
     flags = "--headless=new --remote-debugging-port=0 --lang=en-US --hide-scrollbars"
@@ -207,7 +227,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     clock = iter([0.0, 0.0, 0.0, 4.9, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="cp1252")
-    page = {"width": 3000, "height": 844, "past": "body", "top": ""}
+    page = {"width": 3000, "height": 844, "past": "body", "top": "", "cut": ["a"]}
     wide = {READY: True, FITS: page, MISSING: NO_MISSING}
     steps = ["--click", "#gone", "--type", "#gone=曲", "--expect", "#gone"]
     argv = options(tmp_path, "390x844") + steps
@@ -243,11 +263,44 @@ def test_a_browser_that_exits_before_its_address_ends_the_mock_and_exits_with_1(
     assert (made[0][1].returncode, (tmp_path / "shot.png").exists()) == (0, False)
 
 
-def test_a_page_that_scrolls_down_fits_only_below_the_desk_width() -> None:
-    page = {"width": 900, "height": 602, "past": "main", "top": ""}
+@pytest.mark.timeout(5)
+def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    strip, column, rolls = [
+        {"overflowX": x, "overflowY": y}
+        for x, y in [("auto", "hidden"), ("auto", "auto"), ("hidden", "scroll")]
+    ]
+    whole: list[dict[str, Any]] = [
+        {"left": -1, "right": 391},
+        {"right": 392, "shown": "invisible"},
+        {"right": 392, "kind": "div"},
+        {"left": -318, "inside": [column, strip]},
+        {"right": 404, "slid": 14},
+        {"kind": "div", "holds": 391, "style": column},
+        {"kind": "div", "holds": 392, "style": strip},
+        {"kind": "div", "holds": 392, "style": column, "shown": "invisible"},
+    ]
+    controls = ["button", "input", "select", "textarea", "a[href]", "[tabindex]"]
+    lost = [{"kind": kind, "left": -2, "inside": [column]} for kind in controls]
+    tight = [{"kind": "div", "holds": 392, "style": each} for each in (column, rolls)]
+    both = [{"id": "pane", **tight[0]}, {"id": "mute", "right": 392}]
+    pages = [whole, *([each] for each in lost + tight), both]
+    codes = [f"(boxes = {json.dumps(each)}.map(boxed), {FITS})" for each in pages]
+    *found, last = in_page(codes)
+    tags = ["button", "input", "select", "textarea", "a", "div"]
+    past = [[f"{tag}.pill.lit goes past the screen"] for tag in tags]
+    narrow = ["div.pill.lit is narrower than what it holds"]
+    assert [each["cut"] for each in found] == [[], *past, narrow, narrow]
+    page = {"width": 390, "height": 602, "past": "main", "top": "", "cut": NO_CUT}
     wide = page | {"width": 901, "height": 600}
-    ok = [shot.fit(page, 900, 600), shot.fit(page, 899, 600), shot.fit(wide, 899, 600)]
-    assert ok == [False, True, False]
+    sizes = [("phone", 390), ("pc", 899), ("public", 899), ("public", 900)]
+    ok = [shot.fit(page, role, width, 600) for role, width in sizes]
+    ok += [shot.fit(wide, "public", 899, 600), shot.fit(last, "phone", 390, 844)]
+    assert ok == [False, False, True, False, False, False]
+    said = "button#mute.pill.lit goes past the screen, div#pane.pill.lit is narrower"
+    end = f"FAIL fits 390x844: {said} than what it holds\n"
+    assert capsys.readouterr().out.endswith(f"main goes past the screen\n{end}")
 
 
 @pytest.mark.timeout(5)
@@ -272,13 +325,12 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     ]
     codes = [shot.called(shot.SEEN, *pair) for pair in seen]
     codes += [f"(layer = {json.dumps(each)}, {FITS})" for each in layers]
-    node = ["node", "-e", DOM, *codes]
-    ran = subprocess.run(node, capture_output=True, encoding="utf-8", check=True)
-    *found, bottom = [json.loads(line) for line in ran.stdout.splitlines()]
-    page = {"width": 390, "height": 844, "past": ""}
+    *found, bottom = in_page(codes)
+    page = {"width": 390, "height": 844, "past": "", "cut": NO_CUT}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
     shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
-    assert [shot.fit(bottom, 390, 844), shot.fit(bottom, 1366, 900)] == [False, False]
+    sizes = [("phone", 390, 844), ("pc", 1366, 900)]
+    assert [shot.fit(bottom, *each) for each in sizes] == [False, False]
     said = "FAIL fits {}: dialog#bottom goes past the screen\n"
     assert capsys.readouterr().out == said.format("390x844") + said.format("1366x900")
