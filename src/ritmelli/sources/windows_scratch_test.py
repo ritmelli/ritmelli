@@ -1,19 +1,11 @@
 """A measure on Windows, on a scratch branch that is closed with no merge."""
 
-import hashlib
-import os
-import shutil
 import subprocess
 import sys
-import urllib.request
-import zipfile
 from pathlib import Path
 
 import pytest
 
-FFMPEG = "https://raw.githubusercontent.com/ritmelli/ritmelli/v0.7.0/instalador/ffmpeg/bin/ffmpeg.exe"
-SHA = "ff8374f4d9830ac757ad478fb268c2cb051578ef2d69ffca005667ef1b5c728a"
-HOSTS = "DNS:*.youtube.com,DNS:youtube.com,DNS:youtu.be,DNS:*.bitchute.com,DNS:*.googlevideo.com"
 FILES = {
     'server.py': r'''"""Answers every host on one local port, over TLS: BitChute, SoundCloud and YouTube for the
 real yt-dlp. The bytes of a site are its own letter, B, S or Y, so a file tells where it came
@@ -375,6 +367,70 @@ right = None not in found and len(set(found)) == 1
 print("PASS: the files are equal" if right else "FAIL: a file differs, does not decode, is no .webm or did not come")
 sys.exit(not right)
 ''',
+    'windows_run.py': r'''"""On Windows, from the root of a clone: python windows_run.py <base> <head>, two commits. It
+puts both trees and a third one, the base with overwrites and no resume, in a new folder, starts
+the scratch server and runs windows.py, and then real_youtube.py against the same server."""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+import certifi
+
+kit, (base, head) = Path(__file__).resolve().parent, sys.argv[1:]
+FFMPEG = "https://raw.githubusercontent.com/ritmelli/ritmelli/v0.7.0/instalador/ffmpeg/bin/ffmpeg.exe"
+SHA = "ff8374f4d9830ac757ad478fb268c2cb051578ef2d69ffca005667ef1b5c728a"
+HOSTS = "DNS:*.youtube.com,DNS:youtube.com,DNS:youtu.be,DNS:*.bitchute.com,DNS:*.googlevideo.com"
+OLD, MORE = '        "noplaylist": True,\n', '        "overwrites": True,\n        "continuedl": False,\n'
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made:
+    place = Path(made)
+
+    def tree(name, commit):
+        subprocess.run(["git", "archive", "--format=zip", "-o", str(place / f"{name}.zip"), commit, "src"], check=True)
+        zipfile.ZipFile(place / f"{name}.zip").extractall(place / name)
+        return place / name
+
+    def run(*args):
+        print("\n$ python", *(str(arg).replace(made, "<folder>").replace(str(kit), "$K") for arg in args), flush=True)
+        done = subprocess.run([sys.executable, *map(str, args)], env=env, capture_output=True, text=True, encoding="utf-8")
+        print((done.stdout + done.stderr[-3000:]).replace(made, "<folder>"), "exit", done.returncode, flush=True)
+        return done.stdout
+
+    before, after, options = tree("base", base), tree("head", head), tree("options", base)
+    code = options / "src/ritmelli/sources/youtube/download.py"
+    assert code.read_text("utf-8").count(OLD) == 1
+    code.write_text(code.read_text("utf-8").replace(OLD, OLD + MORE), "utf-8")
+    ffmpeg = place / "ffmpeg.exe"
+    ffmpeg.write_bytes(urllib.request.urlopen(FFMPEG, timeout=60).read())
+    assert hashlib.sha256(ffmpeg.read_bytes()).hexdigest() == SHA
+    key, cert, bundle = place / "k.pem", place / "c.pem", place / "bundle.pem"
+    asked = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(cert)]
+    asked += ["-days", "2", "-subj", "/CN=scratch", "-addext", f"subjectAltName={HOSTS}"]
+    of_git = Path(shutil.which("git")).parents[1] / "usr/bin/openssl.exe"
+    for program in ("openssl", str(of_git)):
+        if shutil.which(program) and not cert.exists():
+            subprocess.run([program, *asked], capture_output=True)
+    bundle.write_bytes(Path(certifi.where()).read_bytes() + b"\n" + cert.read_bytes())
+    env = os.environ | {"SCRATCH_WAVE": "1", "PYTHONUTF8": "1", "XDG_CACHE_HOME": str(place / "cache")}
+    log = (place / "seen.txt").open("w")
+    server = subprocess.Popen([sys.executable, str(kit / "server.py"), str(cert), str(key)], stdout=subprocess.PIPE, stderr=log, env=env, text=True)
+    env |= {"SCRATCH_PORT": server.stdout.readline().strip(), "SCRATCH_BUNDLE": str(bundle), "PYTHONPATH": str(kit / "site")}
+    try:
+        print(sys.getwindowsversion(), sys.version)
+        run(kit / "windows.py", ffmpeg, before, after, f"{before}={after}", options)
+        digest = run(kit / "real_youtube.py", after, ffmpeg, "webm0000001", "--pause", "0").partition("sha256 ")[2][:64]
+        run(kit / "real_youtube.py", before, ffmpeg, "webm0000001", "--pause", "0", "--only-part", digest)
+    finally:
+        server.kill()
+        server.wait()
+        log.close()
+''',
     'site/sitecustomize.py': r'''"""Every host that is not this machine is the scratch server, and its certificate is trusted.
 So the real yt-dlp runs with no other network."""
 import os
@@ -402,47 +458,5 @@ def test_measure(tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> None:
     for name, text in FILES.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_text(text, "utf-8")
-    for tree, commit in (("base", "HEAD^1"), ("head", "HEAD")):
-        subprocess.run(["git", "archive", "--format=zip", "-o", str(tmp_path / f"{tree}.zip"), commit, "src"], check=True)
-        zipfile.ZipFile(tmp_path / f"{tree}.zip").extractall(tmp_path / tree)
-    shutil.copytree(tmp_path / "base", tmp_path / "options")
-    code = tmp_path / "options/src/ritmelli/sources/youtube/download.py"
-    old = '        "noplaylist": True,\n'
-    assert code.read_text("utf-8").count(old) == 1
-    code.write_text(code.read_text("utf-8").replace(old, old + '        "overwrites": True,\n        "continuedl": False,\n'), "utf-8")
-    ffmpeg = tmp_path / "ffmpeg.exe"
-    ffmpeg.write_bytes(urllib.request.urlopen(FFMPEG, timeout=60).read())
-    assert hashlib.sha256(ffmpeg.read_bytes()).hexdigest() == SHA
-    key, cert = tmp_path / "k.pem", tmp_path / "c.pem"
-    asked = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(cert)]
-    asked += ["-days", "2", "-subj", "/CN=scratch", "-addext", f"subjectAltName={HOSTS}"]
-    git = Path(shutil.which("git") or "").parents[1] / "usr/bin/openssl.exe"
-    tried = [subprocess.run([program, *asked], capture_output=True, text=True) for program in ("openssl", str(git)) if shutil.which(program) and not cert.exists()]
-    assert cert.exists(), [each.stderr for each in tried]
-    import certifi
-
-    bundle = tmp_path / "bundle.pem"
-    bundle.write_bytes(Path(certifi.where()).read_bytes() + b"\n" + cert.read_bytes())
-    env = os.environ | {"SCRATCH_WAVE": "1", "PYTHONUTF8": "1", "XDG_CACHE_HOME": str(tmp_path / "cache")}
-    log = (tmp_path / "seen.txt").open("w")
-    server = subprocess.Popen([sys.executable, str(tmp_path / "server.py"), str(cert), str(key)], stdout=subprocess.PIPE, stderr=log, env=env, text=True)
-    assert server.stdout
-    env |= {"SCRATCH_PORT": server.stdout.readline().strip(), "SCRATCH_BUNDLE": str(bundle), "PYTHONPATH": str(tmp_path / "site")}
-
-    def run(*args: object) -> str:
-        print("\n$ python", *(str(arg).replace(str(tmp_path), "<folder>") for arg in args), flush=True)
-        done = subprocess.run([sys.executable, *map(str, args)], env=env, capture_output=True, text=True, encoding="utf-8")
-        print((done.stdout + done.stderr[-3000:]).replace(str(tmp_path), "<folder>"), "exit", done.returncode, flush=True)
-        return done.stdout
-
-    base, head = tmp_path / "base", tmp_path / "head"
     with capfd.disabled():
-        try:
-            print("\n", sys.getwindowsversion(), sys.version)
-            run(tmp_path / "windows.py", ffmpeg, base, head, f"{base}={head}", tmp_path / "options")
-            real = [tmp_path / "real_youtube.py", head, ffmpeg, "webm0000001", "--pause", "0"]
-            digest = run(*real).partition("sha256 ")[2][:64]
-            real[1] = base
-            run(*real, "--only-part", digest)
-        finally:
-            server.kill()
+        subprocess.run([sys.executable, str(tmp_path / "windows_run.py"), "HEAD^1", "HEAD"], check=True)

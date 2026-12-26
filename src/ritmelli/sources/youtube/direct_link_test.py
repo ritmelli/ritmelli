@@ -124,7 +124,7 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
 def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_file(
     one_id: None, tmp_path: Path
 ) -> None:
-    page = "https://www.bitchute.com"
+    folder, page = tmp_path / "library", "https://www.bitchute.com"
     asked = [
         (f"{page}/video/{ID}/", f"{ID}~BitChute"),
         (ID, ID),
@@ -135,12 +135,12 @@ def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_fi
     ]
     for link, name in asked:
         assert address.resolve(link)["id"] == name
-        saved = download(link, tmp_path, lambda _: None)
+        saved = download(link, folder, lambda _: None)
         title = "Youtube" if link == ID else "BitChute"
         hit = client.hit(name, title, None, None)
         assert saved == {"file": f"{name}.mp4", "hit": hit}
-        assert (tmp_path / f"{name}.mp4").read_bytes() == WHOLE[title]
-    assert set(kept(tmp_path)) == {f"{name}.mp4" for _, name in asked}
+        assert (folder / f"{name}.mp4").read_bytes() == WHOLE[title]
+    assert set(kept(folder)) == {f"{name}.mp4" for _, name in asked}
 
 
 def closed(_: float) -> None:
