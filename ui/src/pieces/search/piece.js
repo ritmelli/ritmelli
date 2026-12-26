@@ -94,12 +94,13 @@ function told(reply) {
  * Stops the second press of a double click or a double tap on a row: the first one closes the search, so the second
  * would act on what lay under it. It is the press at the point of the first that the browser counts as the second, or
  * that comes within PAIR_MS of it by the clock of the events, which a busy page does not move. It stops at the
- * pointerdown, where the live waveform takes the press it seeks with on release, and which has no count, so only the
- * time tells there; at the mousedown, the first event with the count of the browser; and at the touchstart, which moves
- * a range input and whose tap then sends no click. The click of a mouse stops after them, and ends the guard: a busy
- * phone sends the release of the second tap before the click of the first. The next pointerdown ends it too, since a
- * busy page runs the timer of the release late. So does a mousedown that is not the second press: the browser counts
- * from it, and the next one is the second of another double click.
+ * pointerdown, where the live waveform takes the press it seeks with on release; at the mousedown, the first event with
+ * the count of the browser; and at the touchstart, which moves a range input and whose tap then sends no click. Past
+ * PAIR_MS only the count tells, so the pointerdown of a mouse waits for its mousedown, and goes on to its target when
+ * that is not the second press. The click of a mouse stops after them, and ends the guard: a busy phone sends the
+ * release of the second tap before the click of the first. The next pointerdown ends it too, since a busy page runs the
+ * timer of the release late. So does a mousedown that is not the second press: the browser counts from it, and the next
+ * one is the second of another double click.
  * A click of the keyboard, with detail 0, has no second press and is never stopped.
  * @param {MouseEvent} first the click on the row
  */
@@ -119,6 +120,8 @@ function stopSecondPress(first) {
   };
   const endAfterClick = () => setTimeout(() => guard.abort());
   let stopped = false;
+  /** @type {PointerEvent | null} */
+  let waiting = null;
   const press = (/** @type {MouseEvent | TouchEvent} */ event) => {
     if (stopped && event.type === "pointerdown") {
       guard.abort();
@@ -127,7 +130,13 @@ function stopSecondPress(first) {
     const { clientX: x, clientY: y } = "changedTouches" in event ? event.changedTouches[0] : event;
     const near = Math.hypot(x - first.clientX, y - first.clientY) <= PAIR_PX;
     if (!near || (event.detail < 2 && event.timeStamp - first.timeStamp > PAIR_MS)) {
-      if (event.type === "mousedown") guard.abort();
+      if (event.type === "mousedown") {
+        guard.abort();
+        if (waiting?.target?.dispatchEvent(new PointerEvent("pointerdown", waiting)) === false) stop(event);
+      } else {
+        waiting = near && event instanceof PointerEvent && event.pointerType === "mouse" ? event : null;
+        if (waiting) event.stopImmediatePropagation();
+      }
       return;
     }
     stop(event);
