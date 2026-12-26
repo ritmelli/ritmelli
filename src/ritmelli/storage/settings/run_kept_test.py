@@ -1,4 +1,5 @@
 import os
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -84,3 +85,37 @@ def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_se
     Outside(path.with_name(FIRST), monkeypatch).swaps = True
     save("mix.volume", 0.7)
     assert beside(path) == {FIRST: b"cut"}
+
+
+def test_a_slow_disk_or_a_refused_read_loses_no_choice_and_what_changed_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = opened(tmp_path)
+    outside = Outside(path, monkeypatch)
+    theirs = whole({"mix.volume": 0.9})
+    rows = (
+        (0.3, 80, False, b""),
+        (0.98, 5, False, b""),
+        (1.2, 5, False, b""),
+        (0.1, 0, True, b""),
+        (1.2, 0, True, b""),
+        (1.2, 0, False, theirs),
+    )
+
+    def written(cost: float, waits: int, data: bytes, _: int) -> None:
+        outside.now += cost
+        outside.holds(waits > 0)
+        if data:
+            path.write_bytes(data)
+
+    for n, (cost, waits, refused, data) in enumerate(rows):
+        assert beside(path) == {}
+        outside.now, outside.reads = 0.0, refused
+        outside.at[len(outside.waits) + waits] = lambda: outside.holds(False)
+        outside.fsync.side_effect = partial(written, cost, waits, data)
+        save("mix.volume", n / 10)
+        values = {**CHOSEN, "mix.volume": n / 10}
+        assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+        assert outside.now == pytest.approx(cost + waits * disk.STEP)
+
+    assert (beside(path), outside.fsync.call_count) == ({FIRST: theirs}, len(rows))
