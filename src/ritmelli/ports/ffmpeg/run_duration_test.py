@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
-from ritmelli.ports.ffmpeg.run_test import FFMPEG, exited, of_ffmpeg, told
+from ritmelli.ports.ffmpeg.run_test import FFMPEG, FORBIDDEN, exited, of_ffmpeg, told
 from ritmelli.ports.process.child import Cause, Child
 
 STREAM = "https://example.com/videoplayback"
@@ -61,10 +61,10 @@ def test_a_measure_of_the_duration_that_failed_is_told_and_code_1_alone_is_no_fa
 ) -> None:
     refused = "[in#0] Error opening input: Server returned 403 Forbidden\n{}"
     measure = {"streaming": True, "measures_duration": 1}
-    probed(monkeypatch, "00:00:05.00")
+    probed(monkeypatch, "00:00:05.00", code=8)
     probed(monkeypatch, "N/A")
     assert told(recorded) == []
-    probed(monkeypatch, "", refused, 0xCCCFCB08)
-    assert told(recorded) == [of_ffmpeg(exit=0xCCCFCB08, http=403, **measure)]
+    probed(monkeypatch, "", refused, FORBIDDEN)
+    assert told(recorded) == [of_ffmpeg(exit=FORBIDDEN, http=403, **measure)]
     probed(monkeypatch, "", "", 1, "late")
     assert told(recorded) == [of_ffmpeg(exit=1, late=1, **measure)]

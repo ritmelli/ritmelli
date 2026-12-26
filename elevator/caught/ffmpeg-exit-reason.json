@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/ffmpeg/progressive_test.py", "rule": "PLR0915", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/ffmpeg/run.py", "rule": "W505", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "70a7f8355a4b47c813385cd0e0e8ea760976b5e339354ae6faa3edd306a19dba"
+  "fingerprint": "155239784b5a0cf87a15ad3f25fa496f6f1521d4ec2058563ea862bc65624095"
 }

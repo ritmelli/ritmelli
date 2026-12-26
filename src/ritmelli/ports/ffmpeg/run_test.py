@@ -17,6 +17,7 @@ from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.process import child as process
 
 FFMPEG = Path("bin", "ffmpeg.exe")
+FORBIDDEN = 3436169992
 WRITE = """
 import array, sys
 frames, tail, code = map(int, sys.argv[1:])

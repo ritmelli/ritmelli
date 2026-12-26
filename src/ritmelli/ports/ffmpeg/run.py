@@ -36,8 +36,9 @@ class FfmpegFailed(RuntimeError):
 
 
 def coded(code: int | None) -> dict[str, float]:
-    """The exit code as numbers, with the HTTP code of a refused stream, which ffmpeg
-    keeps in it. Linux gives only the last byte of an exit code, and no HTTP code."""
+    """The exit code as numbers. ffmpeg keeps in it the HTTP code of a stream refused
+    with 400, 401, 403, 404 or 429, and of no other. Linux gives only the last byte of
+    an exit code, and no HTTP code."""
     if code is None:
         return {}
     refused = REFUSED.fullmatch((-code & 0xFFFFFFFF).to_bytes(4, "little"))
@@ -180,9 +181,9 @@ class ProgressiveDecoder(StreamDecoder):
             self._child.close()
 
     def close(self) -> None:
+        super().close()
         self._stopped.set()
         self._stream.notify()
-        super().close()
         self._writer.join()
 
 
@@ -203,7 +204,7 @@ def duration_of(ffmpeg: Path, stream: str, limit: float) -> float | None:
     child = spawn_below_normal_with_stderr(argv, limit)
     found = DURATION.search(child.stdout.read())
     if found is None:
-        exit_of(child, (1,), streaming=over_http(stream), measures_duration=1)
+        exit_of(child, (1,), streaming=True, measures_duration=1)
         return None
     hours, minutes, seconds = map(float, found.groups())
     return hours * 3600 + minutes * 60 + seconds

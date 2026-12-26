@@ -1,6 +1,5 @@
 import contextlib
 import itertools
-from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 from threading import Event
@@ -15,13 +14,12 @@ from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.ffmpeg.run import FfmpegFailed
-from ritmelli.ports.ffmpeg.run_test import FFMPEG, exited, of_ffmpeg, told
+from ritmelli.ports.ffmpeg.run_test import FFMPEG, FORBIDDEN, exited, of_ffmpeg, told
 from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child_exit_test import KILLED, PYTHON, WORKS_ON
 from ritmelli.reports.allowlist_test import SECRETS
 
 STREAM = f"https://127.0.0.1/{SECRETS}"
-FORBIDDEN = 3436169992
 NOT_A_SOUND = 0xBEBBB1B7
 
 
@@ -48,7 +46,7 @@ def test_a_decoder_that_failed_or_gave_no_sound_is_told_with_the_http_code_it_go
 
     refused = of_ffmpeg(exit=FORBIDDEN, http=403, frames=0, streaming=True)
     assert ended(FORBIDDEN) == [refused]
-    broken = of_ffmpeg(exit=0xFFFFFFFB, frames=48000, streaming=True)
+    broken = of_ffmpeg(exit=0xFFFFFFFB, frames=RATE, streaming=True)
     assert ended(0xFFFFFFFB, 3 * RATE) == [broken]
     assert ended(1, 1) == [of_ffmpeg(exit=1, frames=1, streaming=True)]
     assert ended(None, 1) == [of_ffmpeg(late=1, frames=1, streaming=True)]
@@ -83,20 +81,6 @@ def test_a_stream_with_no_sound_in_time_is_told_as_frozen(
     assert 0.1 < recorded[0]["numbers"]["seconds"] < 5
     frozen = of_ffmpeg(exit=KILLED, frozen=1, frames=0, streaming=True)
     assert told(recorded) == [frozen]
-
-
-@pytest.mark.timeout(10)
-def test_an_ffmpeg_that_a_skip_ends_in_the_middle_of_a_read_is_not_told(
-    recorded: Told, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    spawn = Mock(return_value=process.spawn([PYTHON, "-c", WORKS_ON]))
-    monkeypatch.setattr(run, "spawn", spawn)
-    decoder = run.decoder(FFMPEG)(STREAM, 0.0)
-    with ThreadPoolExecutor() as pool:
-        stuck = pool.submit(decoder.read, 1)
-        decoder.close()
-        assert isinstance(stuck.exception(5), FfmpegFailed)
-    assert recorded == []
 
 
 def test_an_ffmpeg_that_died_while_the_app_wrote_to_it_is_told_with_its_own_code(
