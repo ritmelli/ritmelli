@@ -28,6 +28,7 @@ def turned(
     for size in sizes:
         pcm = voice.pcm[done : done + size]
         out.append(to24k(voice._replace(start=done, pcm=pcm)))
+        assert out[-1].dtype == np.int16
         done += size
         if done >= len(voice.pcm):
             break
@@ -113,9 +114,19 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
         voice = RawBlock(3, 0, rate, noise(9600))
         whole = To24k()(voice)
         assert whole.size == 9600 * 24000 // rate // 480 * 480
+        assert whole.dtype == np.int16
         for sizes in ((480,), (7, 1, 1300, 2, 441)):
             pieces = np.concatenate(turned(To24k(), voice, sizes * 20))
             assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
+
+
+def test_a_voice_of_a_minute_with_no_cut_stays_right_to_its_end() -> None:
+    for rate in EVERY_RATE:
+        minute = RawBlock(3, 0, rate, np.tile(noise(rate), 60))
+        out = np.concatenate(turned(To24k(), minute, repeat(rate // 25)))
+        seconds = out.reshape(60, 24000)
+        assert np.array_equal(seconds[1, 480:], seconds[0, 480:])
+        assert np.array_equal(seconds[2:], seconds[1:-1])
 
 
 def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
