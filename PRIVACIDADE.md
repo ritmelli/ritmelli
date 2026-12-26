@@ -88,9 +88,8 @@ corrigir ou apagar, use o canal de **Controlador dos dados**, abaixo.
 
 Behling Informática Ltda., que publica o Ritmelli. Para tirar dúvidas sobre privacidade ou solicitar a exclusão de dados
 enviados por versões anteriores da linha 0.x (informando o código da instalação em
-`%LOCALAPPDATA%\Ritmelli\metricas.json`, se o arquivo existir),
-[abra uma issue](https://github.com/ritmelli/ritmelli/issues) sem incluir dados pessoais; a resposta será dada na
-própria issue.
+`%LOCALAPPDATA%\Ritmelli\metricas.json`, se o arquivo existir), escreva para
+[christianbehlingaraujo@gmail.com](mailto:christianbehlingaraujo@gmail.com).
 
 ---
 
@@ -183,5 +182,4 @@ about you, use the contact under **Data controller**, below.
 
 Behling Informática Ltda., the publisher of Ritmelli. For questions about privacy, or to request the deletion of data
 sent by earlier 0.x versions (please include the installation ID from `%LOCALAPPDATA%\Ritmelli\metricas.json`, if that
-file exists), [open an issue](https://github.com/ritmelli/ritmelli/issues) without including any personal data; we will
-reply there.
+file exists), write to [christianbehlingaraujo@gmail.com](mailto:christianbehlingaraujo@gmail.com).
