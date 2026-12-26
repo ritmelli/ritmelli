@@ -234,4 +234,6 @@ def main(argv: Sequence[str]) -> int:
 
 
 if __name__ == "__main__":
+    from ritmelli import proof_plants as proof_plants
+
     sys.exit(main(sys.argv[1:]))
