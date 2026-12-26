@@ -36,6 +36,23 @@ def open_existing(name: str, size: int) -> Mapped | None:
     return Mapped(handle, view, size)
 
 
+def open_read_only(name: str, size: int) -> Mapped | None:
+    import _winapi
+
+    try:
+        handle = _winapi.OpenFileMapping(_winapi.GENERIC_READ, False, name)
+    except OSError:
+        return None
+    try:
+        view = _winapi.MapViewOfFile(handle, _winapi.FILE_MAP_READ, 0, 0, size)
+    except OSError:
+        _winapi.CloseHandle(handle)
+        return None
+    mapped = Mapped(handle, view, size)
+    mapped.memory.flags.writeable = False
+    return mapped
+
+
 @cache
 def _get_tick_count64() -> Callable[[], int]:
     kernel = ctypes.WinDLL("kernel32")
