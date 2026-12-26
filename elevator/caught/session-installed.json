@@ -1,0 +1,17 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/app.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app.py", "rule": "reportUnknownMemberType", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app_modes_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app_modes_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app_modes_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T14:24:59+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/app_child_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:26:14+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/app_modes_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:26:14+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/app_voice_changer_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:26:14+00:00", "tool": "pytest"},
+    {"file": "installer/e2e/session_relay_test.py", "rule": "RUF043", "time": "2026-12-26T18:04:40+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/allowlist_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T19:40:14+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/child_test.py", "rule": "uv run pytest", "time": "2026-12-26T19:42:56+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "47731da27d9c75077c08621970148b9a0f481fff368ce4a8e917fc2a9d72211a"
+}
