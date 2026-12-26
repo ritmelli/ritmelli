@@ -1,4 +1,4 @@
-"""Decides when the microphone goes to a session."""
+"""Decides when the microphone goes to a session, and says why when it does not."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -6,36 +6,48 @@ from typing import Literal
 
 from ritmelli.kernel import Constant
 from ritmelli.ports.session.microphone import Microphone, RawVoice
-from ritmelli.ports.session.relink import Clock
+from ritmelli.ports.session.relink import Clock, Waits
 
 LOOK_S = Constant(
     0.02,
     "s",
-    why="How soon an audio link opens once it may. It is not felt next to the time that"
-    " the link itself takes.",
+    why="How soon an audio link opens once it may, and the voice that is back is said."
+    " It is not felt next to the time that the link itself takes.",
+)
+LASTED_S = Constant(
+    1.0,
+    "s",
+    why="A stop up to this long, such as the start of an audio link, is over before"
+    " the person can act on its reason.",
 )
 
 After = Literal["again", "next_link", "never"]
 
 
 class Voice:
-    """The audio link is up while the text link lives and the person has the voice on. A
-    mute shuts only the voice gate: the server counts the links that a session opens."""
+    """The audio link is up only while the text link lives and the person has the voice
+    on. A mute shuts only the voice gate: the server counts the links of a session."""
 
     def __init__(
         self,
         open_mic: Callable[[], RawVoice | None],
         link: Callable[[str, Microphone, Callable[[], None]], Awaitable[After]],
+        say: Callable[[str], None],
         clock: Clock,
     ) -> None:
         self._open_mic = open_mic
         self._link = link
+        self._say = say
         self._clock = clock
+        self._waits = Waits(clock)
+        self._asked = asyncio.Event()
+        self._over = False
         self._mic: RawVoice | None = None
         self._resume: str | None = None
         self._call: bool | None = None
         self._tries: asyncio.Task[None] | None = None
         self._microphone: Microphone | None = None
+        self._heard: RawVoice | None = None
 
     def linked(self, resume: str) -> None:
         """A text link is up. Its audio link waits for the first `mic` of the server,
@@ -63,20 +75,34 @@ class Voice:
         if not on:
             self._shut()
             self._hang_up()
-        elif self._mic is None:
+        elif self._mic is None and not self._over:
+            self._asked.set()
             self._mic = self._open_mic()
             if self._mic is not None:
                 self._mic.allow(self._call is True)
 
     async def run(self) -> None:
-        """Goes on for the whole session, until it is cancelled."""
+        """Goes on until it is cancelled, or until the server closed the voice for good.
+        Once the person turned the voice on, says `voice open` at once, and a reason
+        only when it lasted."""
         try:
+            await self._asked.wait()
+            said, why, since = "", self._why(), self._clock.now()
             async with asyncio.TaskGroup() as group:
-                while True:
+                while not self._over or said != "closed":
+                    if why != self._why():
+                        why, since = self._why(), self._clock.now()
+                    lasted = self._clock.now() - since > LASTED_S
+                    if why != said and (why == "open" or lasted):
+                        said = why
+                        self._say(f"voice {why}")
                     self._dial(group)
                     await self._clock.sleep(LOOK_S)
         finally:
             self._shut()
+
+    def _why(self) -> str:
+        return "closed" if self._heard is None else self._heard.blocked or "open"
 
     def _shut(self) -> None:
         if self._mic is not None:
@@ -85,6 +111,7 @@ class Voice:
 
     def _hang_up(self) -> None:
         """Cancels once: a second cancel would cut the last message of the link."""
+        self._heard = None
         if self._tries is not None and not self._tries.cancelling():
             self._tries.cancel()
 
@@ -96,9 +123,27 @@ class Voice:
         self._tries = group.create_task(self._try(self._resume, self._mic))
 
     async def _try(self, resume: str, mic: RawVoice) -> None:
-        """Whatever ends the audio link, the next one waits for the next text link. That
-        one may be up already, when the audio link takes long to hang up."""
-        self._microphone = Microphone(mic, self._clock.now)
-        await self._link(resume, self._microphone, lambda: None)
-        if self._resume == resume:
+        """Goes on until it is hung up, also when the audio link then answers instead of
+        ending as cancelled. A refused resume waits for the next text link, which may be
+        up already when the audio link takes long to hang up. After a link the server
+        closed for good, nothing reads the microphone."""
+
+        def opened() -> None:
+            self._waits.up()
+            self._heard = mic
+
+        while True:
+            self._microphone = Microphone(mic, self._clock.now)
+            try:
+                after = await self._link(resume, self._microphone, opened)
+            finally:
+                self._heard = None
+                wait = self._waits.after_drop()
+            if after != "again" or self._tries is None or self._tries.cancelling():
+                break
+            await self._clock.sleep(wait)
+        if after == "next_link" and self._resume == resume:
             self._resume = None
+        if after == "never":
+            self._over = True
+            self._shut()
