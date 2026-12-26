@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/reports/allowlist_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T22:37:08+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "90f3934981c9766e75858f2b3465be1ac186dfc15b5adb68eeac3ae5bbcd8b72"
+  "fingerprint": "e0ad78bdace66e8203b1ca75ae224303720a88e0fd9a30de5702a0e94effe591"
 }

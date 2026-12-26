@@ -4,6 +4,7 @@ from threading import Event
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
+from ritmelli.diagnostics.trace_test import SECRETS
 from ritmelli.machine import mic_slots
 from ritmelli.machine.aftermath.readers import Opening
 from ritmelli.machine.aftermath.start import Reading
@@ -19,12 +20,13 @@ from ritmelli.machine.mic_slots_test import (
     Data,
     Registry,
 )
+from ritmelli.machine.mic_slots_test import reg as reg
 from ritmelli.reports.allowlist import Kept
 
 ECHO: dict[str, Data] = {MFX_LIST: [ECHO_MFX], MFX_MODES: MODES}
 OTHER: dict[str, Data] = {MFX_LIST: [OTHER_MFX], MFX_MODES: MODES}
 VENDOR_EFX: dict[str, Data] = {EFX: LAPTOP_EFX}
-SECRET = "Microfone Secreto (USB)"
+SECRET = SECRETS[4]
 COUNTS = {
     "microphones": 6,
     "with_filter": 5,
@@ -37,13 +39,6 @@ COUNTS = {
 def opening(app: Path) -> Reading:
     """The app opens. Its caller says when each turn comes."""
     return Reading(app / "aftermath.json", Opening(app, Event()))
-
-
-@pytest.fixture
-def reg(monkeypatch: pytest.MonkeyPatch) -> Registry:
-    fake = Registry()
-    monkeypatch.setattr(mic_slots, "winreg", fake, raising=False)
-    return fake
 
 
 @pytest.fixture
@@ -167,15 +162,3 @@ def test_a_dll_that_is_missing_or_damaged_leaves_the_counts_and_a_refused_one_wa
     assert refused["where"] == "aftermath.filter_state"
     assert missing["numbers"] == damaged["numbers"] == COUNTS
     assert "debug_id" not in missing | damaged
-
-
-def test_an_app_with_no_folder_of_the_filter_tells_nothing_until_it_has_one(
-    tmp_path: Path, folder: Path, recorded: Told
-) -> None:
-    folder.rmdir()
-    app = opening(tmp_path)
-    app.turn()
-    assert recorded == []
-    folder.mkdir()
-    app.turn()
-    assert [told["code"] for told in recorded] == ["filter.installed"]

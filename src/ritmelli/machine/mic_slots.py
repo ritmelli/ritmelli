@@ -103,16 +103,10 @@ def has_filter(endpoint: str) -> bool:
         return False
 
 
-def _value(key: winreg.HKEYType, name: str) -> str | int | bytes | list[str] | None:
-    """None only when it is not there. It raises when Windows refuses to say."""
-    with contextlib.suppress(FileNotFoundError):
-        return winreg.QueryValueEx(key, name)[0]
-
-
 def _vendor(fx: winreg.HKEYType, single: str, listed: str) -> bool:
     """Only a text on the slot and a list of texts on the list are effects. A host is
     there in the place of the vendor MFX it runs, so it counts as one."""
-    one, several = _value(fx, single), _value(fx, listed)
+    one, several = _get(fx, single, None), _get(fx, listed, None)
     clsids = [one] if isinstance(one, str) else []
     clsids += several if isinstance(several, list) else []
     return any(clsid.upper() not in ("", FILTER_CLSID) for clsid in clsids)
@@ -218,7 +212,7 @@ def hosts_in_use() -> int:
     """How many hosts run a vendor MFX. It raises when Windows refuses to say."""
     try:
         with _open(SAVED_KEY, winreg.KEY_READ) as root:
-            hosted = [_value(root, f"{HOSTED}{n}") for n in range(len(HOST_CLSIDS))]
+            hosted = [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
     except FileNotFoundError:
         return 0
     return len(HOST_CLSIDS) - hosted.count(None)

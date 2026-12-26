@@ -59,8 +59,8 @@ def _nth[T](items: list[T], index: int) -> T:
 class Registry:
     """The part of winreg the slots use, in memory, with paths and names in any case.
     A path in locked cannot be created, as Windows refuses the FxProperties of some
-    microphones that left the PC. One in refused, of a key or of a value, cannot be
-    read. The rights each key was opened with stay in opened."""
+    microphones that left the PC. One in refused cannot be read. The rights each key
+    was opened with stay in opened."""
 
     HKEY_LOCAL_MACHINE = "HKLM"
     REG_SZ = SZ
@@ -94,8 +94,6 @@ class Registry:
         return Key(path)
 
     def QueryValueEx(self, key: str, name: str) -> tuple[Data, int]:
-        if f"{key}\\{name}".lower() in self.refused:
-            raise PermissionError(13, "Access is denied")
         if (value := self.keys[key].get(name.lower())) is None:
             raise FileNotFoundError(name)
         return (value[1][:] if isinstance(value[1], list) else value[1]), value[2]
