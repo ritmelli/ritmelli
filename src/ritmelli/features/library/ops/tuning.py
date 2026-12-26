@@ -21,8 +21,8 @@ NEWEST_ROWS = Constant(
     why="The tempos, the album tracks and the loudness kept by video each keep this"
     " many of their newest rows, and the older ones in use. A long night adds about 87"
     " tempos, so this is about a week of evenings; a video with no row is measured or"
-    " looked up again, once. Each new order of the queue walks the tempos, and each"
-    " change of the state sends the three lists to the page: with 500 rows a press"
-    " costs 3 ms of CPU more than with none, and with 5000 it costs 33 ms more. v0.7.0"
-    " kept every row.",
+    " looked up again. Each new order of the queue walks the tempos, and each change of"
+    " the state sends the three lists to the page: with 500 rows a press costs 3 ms of"
+    " CPU more than with none, and with 5000 it costs 33 ms more. v0.7.0 kept every"
+    " row.",
 )
