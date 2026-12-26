@@ -9,9 +9,10 @@ const missing = recorded instanceof Set ? recorded : null;
 const lang = navigator.languages
   .map((code) => code.slice(0, 2).toLowerCase())
   .find((code) => LANGS.includes(code)) ?? "en";
-const reply = await fetch(new URL(`../texts/${lang}.json`, import.meta.url));
 /** @type {Readonly<Record<string, string>>} */
-const texts = await reply.json();
+const texts = await fetch(new URL(`../texts/${lang}.json`, import.meta.url)).then((reply) => reply.json()).catch((cause) => {
+  throw Object.assign(new Error("the texts did not load", { cause }), { name: "LoadError" });
+});
 document.documentElement.lang = lang;
 
 /**

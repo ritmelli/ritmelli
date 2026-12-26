@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.kernel import Event, Message, Role, shown, slice_
+from ritmelli.kernel import Event, Message, Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,7 @@ class Record:
     played_at: str | None = None
     icon: str | None = None
     from_youtube: bool = False
+    source_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,20 +55,28 @@ class VideoLoudness:
     lufs: float
 
 
+@dataclass(frozen=True)
+class Removed:
+    record: Record
+    before: tuple[str, ...]
+
+
 @slice_
 @dataclass(frozen=True)
 class LibraryState:
     shelf: tuple[Record, ...] = shown((), to={Role.PHONE})
     downloads: tuple[Download, ...] = shown((), to={Role.PHONE})
     unread: tuple[str, ...] = shown((), to={Role.PHONE})
+    unsaved: tuple[str, ...] = shown((), to={Role.PHONE})
     listen_ref: str | None = None
     listen_from: float = 0.0
     listen_left: float = 0.0
-    analyzed: tuple[str, ...] = ()
+    analyzed: tuple[str, ...] = unseen(())
     analyzing: str | None = None
-    loudness: tuple[VideoLoudness, ...] = ()
+    loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
     channels_asked: tuple[str, ...] = ()
+    removed: tuple[Removed, ...] = unseen(())
 
 
 @dataclass(frozen=True)
