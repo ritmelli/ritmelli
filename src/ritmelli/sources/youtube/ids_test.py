@@ -29,3 +29,23 @@ def test_the_video_id_of_an_id_and_of_a_link() -> None:
     assert [ids.video_id(text) for text in given] == ["abcdefghijk"] * 3
     with pytest.raises(ValueError, match="not a YouTube video id"):
         ids.video_id("https://example.com/a.mp3")
+
+
+def test_a_direct_link_adds_its_hash_to_the_id_and_the_id_of_a_site_stays() -> None:
+    link = "http://example.com/a.mp3"
+    given = {
+        key: ids.id_of("abcdefghijk", key, link)
+        for key in ("Generic", "Youtube", "Soundcloud")
+    }
+    assert given == {
+        "Generic": "abcdefghijk~561a78dd",
+        "Youtube": "abcdefghijk",
+        "Soundcloud": "abcdefghijk",
+    }
+
+
+def test_the_id_of_a_direct_link_is_no_video_id_whatever_the_name_of_its_file() -> None:
+    for name in ("v=", *("a" * length for length in range(12))):
+        direct = ids.id_of(name, "Generic", "http://example.com/a.mp3")
+        with pytest.raises(ValueError, match="not a YouTube video id"):
+            ids.video_id(direct)

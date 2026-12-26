@@ -53,7 +53,8 @@ def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
 
 
 def _stream(target: str, chosen: Mapping[str, Any]) -> dict[str, str | float | None]:
-    return _found(client.ydl(chosen).extract_info(target, download=False))
+    info = client.ydl(chosen).extract_info(target, download=False)
+    return _found(info, target)
 
 
 def _wait_until_it_opens(info: Mapping[str, Any]) -> None:
@@ -63,13 +64,13 @@ def _wait_until_it_opens(info: Mapping[str, Any]) -> None:
         sleep(opens - now)
 
 
-def _found(info: Mapping[str, Any]) -> dict[str, str | float | None]:
+def _found(info: Mapping[str, Any], link: str) -> dict[str, str | float | None]:
     if info.get("entries"):
         info = info["entries"][0]
     if not info.get("url"):
         raise RuntimeError("YouTube didn't give an audio address")
     _wait_until_it_opens(info)
-    video = info["id"]
+    video = ids.id_of(info["id"], info.get("extractor_key"), link)
     return {
         "stream": info["url"],
         "id": video,
