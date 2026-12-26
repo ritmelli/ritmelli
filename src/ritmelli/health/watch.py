@@ -1,11 +1,13 @@
 """The thread that runs the health rules while the app is open. It reads the state and
-the meter, takes each deck end, and changes nothing in the app. It loads the rules
-too: when one does not load, none runs and a fault says so, but the app still opens."""
+the meter, takes each deck end and each handover, and changes nothing in the app. It
+loads the rules too: when one does not load, none runs and a fault says so, but the
+app still opens."""
 
 import configparser
 import importlib
 import pkgutil
 import time
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -43,7 +45,10 @@ class Watch:
     own look before. A rule that raises leaves one fault and is not run again."""
 
     def __init__(self, found: Iterable[Rule], /) -> None:
-        self._episodes = [Episode(each) for each in found]
+        counted = defaultdict[str, list[object]](list)
+        self._episodes = [
+            Episode(each, counted[each.check.__module__]) for each in found
+        ]
         self._before: Look | None = None
 
     def see(self, now: Look, /) -> None:
