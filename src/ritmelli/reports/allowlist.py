@@ -2,7 +2,6 @@
 number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
-import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
@@ -10,6 +9,7 @@ from functools import cache
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
 import ritmelli.features
+from ritmelli.diagnostics.outside import CODE
 from ritmelli.kernel import Command, Effect, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.command import discover
@@ -36,7 +36,6 @@ PLACES = (
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
     " _check_apart _copy _decode _reserve _tell"
 ).split()
-CODE = re.compile(r"[a-z_]+\.[a-z_]+")
 NUMBERS = {
     "fault": "errno winerror http exit verify_code",
     "child.ffmpeg": "exit seconds late http frames streaming frozen measures_loudness measures_duration draws_waveform",

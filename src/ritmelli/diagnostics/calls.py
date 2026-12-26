@@ -1,7 +1,7 @@
 """What the app tells about itself when something goes wrong. A call never raises: it
 hands a record to the destination the process chose, and with none it tells nothing. No
-record takes a text from outside: a code and a `where` are names of the source, and the
-rest are numbers. `opens` says whether the record, alone, is worth a report."""
+call here takes a text from outside: a code and a `where` are names of the source, and
+the rest are numbers. `opens` says whether the record, alone, is worth a report."""
 
 import contextlib
 import json
