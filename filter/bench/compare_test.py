@@ -14,13 +14,13 @@ import numpy as np
 import pytest
 from bench import BUILT, Bench, clock, dll
 from compare import FIELDS, LAYOUT, answers, difference, seen
-from filter_test import ANOTHER, MICROPHONE
-from filter_test import pytestmark as pytestmark
+from filter_test import ANOTHER, MICROPHONE, pytestmark
 
 from ritmelli.audio.ring import target_of
 from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.preset_of import preset_of
 
+pytestmark = [pytestmark, pytest.mark.timeout(60)]
 HEARD = [[0.0]], False
 BLOCKS = 1328
 expected = cache(preset_of)
