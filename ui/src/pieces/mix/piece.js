@@ -1,10 +1,11 @@
 import { notice } from "../../notice.js";
+import { NO_REPLY } from "../../send.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
-/** @typedef {{level: number, at: number, known: number[]}} Edit */
+/** @typedef {{level: number, at: number, known: number[], gone: boolean}} Edit */
 /** @typedef {Edit & {sent: number}} Kept */
 
 const HOLD_MS = 900;
@@ -66,6 +67,11 @@ function takeKept(name) {
   }
 }
 
+/** @param {Edit} edit */
+function fresh({ at }) {
+  return Math.abs(Date.now() - at) < KEPT_MS;
+}
+
 /**
  * @param {HTMLElement} root
  * @param {Tools} tools
@@ -119,7 +125,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {"volume" | "monitor_volume" | "mic_volume"} command
    * @param {boolean} cubed
    * @param {() => number} read
-   * @param {(gain: number, replied?: (reply: Reply) => void) => void} moved
+   * @param {(gain: number, going?: () => void, replied?: (reply: Reply) => void) => void} moved
    */
   function fader(command, cubed, read, moved) {
     const row = /** @type {HTMLElement} */ (root.querySelector(`.${command.replace("_", "-")}`));
@@ -128,7 +134,7 @@ export function mount(root, { send, mirror, t }) {
     let held = false;
     let release = 0;
     let offThumb = false;
-    /** @type {(Edit & {rev: number}) | null} */
+    /** @type {(Edit & {rev: number, unanswered: boolean}) | null} */
     let edit = null;
     /** @type {Kept | null} */
     let kept = null;
@@ -139,16 +145,20 @@ export function mount(root, { send, mirror, t }) {
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
-      const gain = edit?.level ?? read();
+      const gain = edit && mirror.rev < edit.rev ? edit.level : read();
       range.value = String(Math.round((cubed ? Math.cbrt(gain) : gain) * 100));
       paint(gain);
     };
     /** @param {Edit} change */
-    const stay = ({ level, at, known }) => {
-      const mine = { level, at, known, rev: Infinity };
+    const stay = ({ level, at, known, gone }) => {
+      const mine = { level, at, known, gone, rev: Infinity, unanswered: true };
       edit = mine;
-      moved(level, (reply) => {
+      moved(level, () => {
+        mine.gone = true;
+        known.push(level);
+      }, (reply) => {
         mine.rev = reply.ok ? reply.rev : -1;
+        mine.unanswered = !reply.ok && reply.error.key === NO_REPLY;
         draw();
       });
     };
@@ -156,8 +166,7 @@ export function mount(root, { send, mirror, t }) {
       if (!kept || mirror.rev < 0) return;
       const last = kept;
       kept = edit = null;
-      const fresh = Math.abs(Date.now() - last.at) < KEPT_MS;
-      if (fresh && read() !== last.level && last.known.includes(read())) stay(last);
+      if (fresh(last) && (read() === last.level ? !last.gone : last.known.includes(read()))) stay(last);
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
@@ -180,8 +189,8 @@ export function mount(root, { send, mirror, t }) {
       paint(gain);
       if (alone()) {
         kept = null;
-        const seen = mirror.rev < 0 ? [gain] : [read(), gain];
-        stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])] });
+        const seen = mirror.rev < 0 ? [] : [read()];
+        stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])], gone: false });
         return;
       }
       held = true;
@@ -195,18 +204,25 @@ export function mount(root, { send, mirror, t }) {
     faders.push(() => {
       row.hidden = !mirror.caps.includes(command);
       settleKept();
-      if (edit && mirror.rev >= edit.rev) edit = null;
-      if (!row.hidden && !held) fromState();
+      if (edit && !edit.unanswered && mirror.rev >= edit.rev) edit = null;
+      if (!held) fromState();
     });
-    if (!alone()) return;
     addEventListener("pagehide", () => {
-      const waiting = edit?.rev === Infinity ? edit : null;
-      keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
+      if (!alone()) return;
+      clearTimeout(later[command]);
+      const last = edit?.unanswered ? edit : null;
+      keep(command, last && { level: last.level, at: last.at, known: last.known, gone: last.gone, sent: sentAt[command] });
+    });
+    addEventListener("pageshow", ({ persisted }) => {
+      if (!persisted || !edit?.unanswered || mirror.rev >= edit.rev) return;
+      if (fresh(edit)) return location.reload();
+      edit = null;
+      draw();
     });
     kept = takeKept(command);
     if (!kept) return;
     sentAt[command] = kept.sent;
-    edit = { ...kept, rev: Infinity };
+    edit = { ...kept, rev: Infinity, unanswered: true };
   }
 
   function draw() {
@@ -215,8 +231,11 @@ export function mount(root, { send, mirror, t }) {
     for (const each of faders) each();
   }
 
-  fader("volume", true, () => now().mix.volume, (level, replied) => {
-    soon("volume", () => send("volume", { level }), replied);
+  fader("volume", true, () => now().mix.volume, (level, going, replied) => {
+    soon("volume", () => {
+      going?.();
+      return send("volume", { level });
+    }, replied);
   });
   fader(
     "monitor_volume",
