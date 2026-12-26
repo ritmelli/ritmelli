@@ -103,9 +103,10 @@ def test_a_file_refused_as_the_app_opens_is_waited_for_once_and_goes_only_once_r
     assert len(outside.waits) == 248
 
     values = {**CHOSEN, "mix.volume": 0.3, "devices.chosen_headphones": "default"}
-    written: Json = {"version": 1, "values": values, "later": 7}
-    second = {"settings.unopened-2.json": disk.encoded(written)}
-    assert beside(path) == {FIRST: WHOLE, **second}
+    kept = beside(path)
+    assert (len(kept), kept[FIRST]) == (2, WHOLE)
+    second = disk.parsed(kept["settings.unopened-2.json"])
+    assert second == {"version": 1, "values": values, "later": 7}
 
 
 def test_no_order_of_damage_restarts_and_failed_saves_loses_a_file_or_a_choice(
