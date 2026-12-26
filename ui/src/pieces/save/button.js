@@ -35,8 +35,9 @@ const offShelf = new Set();
 /** @type {Map<string, string>} */
 const onDeck = new Map();
 /**
- * The removed records that Undo brings back, by the video of the click, each until it is on the shelf again or its
- * download brought another record. rev is the revision of the delete: a mirror behind it still shows the removed record.
+ * The removed records that Undo brings back, by the video of the click, each until it is on the shelf again, its
+ * download brought another record, or the button removes it again. rev is the revision of the delete: a mirror behind it
+ * still shows the removed record.
  * @type {Map<string, {kept: LibraryRecord, rev: number, send: Tools["send"], mirror: Tools["mirror"]}>}
  */
 const undone = new Map();
@@ -128,9 +129,9 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
- * Gives each record that Undo brought back what the person had given it, in one edit, once. It sends nothing unless
- * that is surely the removed record as its download brought it: the same id, and still the title of the download. A
- * value goes only where the record has none, and the title only when the screen showed it, not the album title.
+ * Gives each record that Undo brought back what the person had given it, in one edit, once. It sends nothing unless the
+ * record has the id of the removed one and still the title its download brought. A value goes only where the record has
+ * none, and the title only when the screen showed it, not the album title.
  */
 function giveBack() {
   for (const [video, { kept, rev, send, mirror }] of undone) {

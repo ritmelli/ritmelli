@@ -86,7 +86,7 @@ def test_a_paused_deck_or_another_record_counts_nothing(
 def test_the_covers_wait_asks_the_album_track_of_the_first_record_due() -> None:
     renamed = LibraryState(shelf=(*NOT_DUE, replace(DUE, title="My five")))
     three = Download("youtube:c", "download", "Three", "done", 1, None, "r3", False, 0)
-    five = replace(three, id="youtube:eeeeeeeeeee", label="Five", record_id="r5")
+    five = replace(three, label="Five", record_id="r5")
     start = State().put(replace(renamed, downloads=(three, five)))
     hit = Hit("youtube:eeeeeeeeeee", "Five", 190.0, "Band", THUMB)
     assert waited(start, _ended(COVERS)) == Outcome(

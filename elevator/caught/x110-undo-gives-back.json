@@ -1,5 +1,8 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:24:54+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T11:28:40+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T11:29:18+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "7404c1877fba8a264272470cefb4294be8c4eed33352f7f74d68ee8bac9f5460"
+  "fingerprint": "832c7a3849de2adc445a8e52b60eb94879f36e9b3c8865798873643fcf4e25ea"
 }

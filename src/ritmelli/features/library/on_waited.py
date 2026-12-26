@@ -8,6 +8,7 @@ from ritmelli.features.library.ops.analysis_if_due import (
     deck_analysis_if_due,
 )
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.video_title import video_title
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.library.tuning import COVER_STEP
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -63,11 +64,10 @@ def _look_again(state: State, record: str, /) -> Outcome[Result]:
 
 
 def _next_cover(state: State, /) -> Outcome[Result]:
-    library = state[LibraryState]
     record = next(
         (
             each
-            for each in library.shelf
+            for each in state[LibraryState].shelf
             if not each.cover_looked_up and each.duration and each.youtube_id
         ),
         None,
@@ -75,7 +75,6 @@ def _next_cover(state: State, /) -> Outcome[Result]:
     if record is None:
         return Outcome(state, effects=(Wait(COVER_STEP, lane="library.covers"),))
     ref = f"youtube:{record.youtube_id}"
-    labels = (each.label for each in library.downloads if each.record_id == record.id)
-    title = next(labels, record.title)
+    title = video_title(state, record)
     hit = Hit(ref, title, record.duration, record.channel, record.thumb)
     return Outcome(state, effects=(FindAlbumTrack(hit, None, tag="cover"),))
