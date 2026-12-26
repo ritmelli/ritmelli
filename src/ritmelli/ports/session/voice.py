@@ -50,14 +50,18 @@ class Voice:
             self._microphone.owe_part()
 
     def turn(self, on: bool) -> None:
-        """The person's choice. Off closes the microphone, and no more sound leaves."""
-        if not on:
-            self._turn_off()
-        elif self._mic is None:
+        """The person turns the voice on or off, and `run` turns it off at its end. Off
+        closes the microphone, and no more sound leaves."""
+        if on and self._mic is None:
             self._mic = self._open_mic()
             if self._mic is not None:
                 self._mic.allow(self._call is True)
                 self._told.set()
+        elif not on:
+            if self._mic is not None:
+                self._mic.close()
+            self._mic = None
+            self._hang_up()
 
     async def run(self) -> None:
         """Cancelled, it waits for the link to hang up and leaves the voice off."""
@@ -72,16 +76,10 @@ class Voice:
                     else:
                         await self._told.wait()
             finally:
-                self._turn_off()
+                self.turn(False)
                 if self._tries is not None:
                     await asyncio.wait([self._tries])
-                self._turn_off()
-
-    def _turn_off(self) -> None:
-        if self._mic is not None:
-            self._mic.close()
-        self._mic = None
-        self._hang_up()
+                self.turn(False)
 
     def _hang_up(self) -> None:
         """Cancels once: a second cancel would cut the last message of the link."""

@@ -167,8 +167,10 @@ class Session:
         return self.microphone.part()
 
     def due(self) -> bytes:
+        """An ask counts as failed until it holds: a cancelled one raises unread."""
         now, raw, self.failed = self.now(), self.raws[-1], self.failed + 1
         if self.audio == "over":
+            self.seen["late ask"] += 1
             self.audio, message = "closing", self.microphone.due()
             self.failed -= b"PCM " not in message or (self.reads and self.call is True)
             return message
@@ -247,7 +249,7 @@ async def test_any_order_of_steps_keeps_each_rule(session: Session) -> None:
         await session.wait(draw.choice([0.02, 0.03, 0.1] * 8 + [2.5] * 4 + [6]))
     if relay.audio:
         relay.audio[1].resume_reading()
-    assert (len(session.seen), min(session.seen.values()) >= 5) == (25, True)
+    assert (len(session.seen), min(session.seen.values()) >= 5) == (26, True)
 
 
 @lived
