@@ -74,6 +74,7 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     assert ours["frames"][-1]["file"] == PAIR["file"]
     assert Trace.of(fault, "app", True) == (fault, 0)
     assert verify.Refused.__name__ in TYPES_OF_A_CHILD
+    assert "NotRemote" in TYPES_OF_A_CHILD
     monkeypatch.delitem(sys.modules, "json.tool")
     monkeypatch.setitem(sys.modules, "clr", ModuleType("clr"))
     compiled = HttpRequestParser.__module__
