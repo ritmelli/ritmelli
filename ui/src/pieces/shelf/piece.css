@@ -332,10 +332,10 @@
 #shelf fieldset svg { width: 20px; height: 20px; }
 #shelf form p:last-child { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
-/* Dragging a record from the shelf onto the dock of the desk, at any width, as v0.7.0 dragged it onto a deck of its
-   two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf dims, and
-   dropping outside returns it to the shelf. The cover is a popover, to show over the open queue, with none of the look
-   the browser gives one. */
+/* Dragging a record from the shelf onto the dock of the desk or its open queue, at any width, as v0.7.0 dragged it onto
+   a deck of its two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf
+   dims, and dropping outside returns it to the shelf. The cover is a popover, to show over the open queue, with none of
+   the look the browser gives one. */
 .desk #shelf li.lifted { opacity: .35; }
 body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
 body > .flying-record {
@@ -347,15 +347,16 @@ body > .flying-record > .cover {
   border: 2px solid #0E0703; box-shadow: 6px 6px 0 rgba(12, 2, 0, .45);
   transform: rotate(-4deg) scale(1.06); animation: lift-record .12s ease-out;
 }
-/* Over the dock, the label of what the drop does sits above the lifted cover, clear of its tilted corner: v0.7.0 put it
-   on the top edge of its deck because the cover hid it in the middle, and the dock is lower than the cover. Near an
-   edge of the window the drag moves it in by --label-shift. A notice shows just above the dock or the open queue, and
-   the desk puts it back on top of the top layer each time it changes, over the cover: it hides while a record is in
-   flight, so one that comes meanwhile cannot cover the label. */
+/* Over the dock or the open queue, the label of what the drop does sits above the lifted cover, clear of its tilted
+   corner: v0.7.0 put it on the top edge of its deck because the cover hid it in the middle, and the dock is lower than
+   the cover. Near a side of the window the drag moves it in by --label-shift, and near the top it lowers it by
+   --label-lower, onto the cover. A notice shows just above the dock or the open queue, and the desk puts it back on top
+   of the top layer each time it changes, over the cover: it hides while a record is in flight, so one that comes
+   meanwhile cannot cover the label. */
 body.dragging-record #notice { visibility: hidden; }
 body > .flying-record > .drop-label {
   position: absolute; left: calc(50% + var(--label-shift, 0px));
-  bottom: calc(100% + 18px); translate: -50%;
+  bottom: calc(100% + 18px); translate: -50% var(--label-lower, 0px);
   padding: 8px 14px 9px; white-space: nowrap; border-radius: 999px;
   font-size: clamp(20px, min(1.125vw, 2vh), 25px); font-weight: 700; line-height: 1;
 }
