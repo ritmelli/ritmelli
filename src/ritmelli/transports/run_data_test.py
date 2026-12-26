@@ -22,6 +22,7 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.setup_choice import Refusal
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
@@ -178,6 +179,11 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def stall_watched() -> Callable[[], None]:
+        threads = str(threading.enumerate())
+        happened.append(("stall watch started", "run_until_complete" in threads))
+        return lambda: happened.append("stall watch stopped")
+
     def watched(
         snapshot: object, read: object, data_folder: Path, /
     ) -> Callable[[], None]:
@@ -200,6 +206,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
     shown = LibraryState(unread=("library/library.json",))
@@ -213,7 +220,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "keeper started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
+        ("stall watch started", True),
         "keeper stopped",
+        "stall watch stopped",
         "watch stopped",
         "sound stopped",
         "closed",
