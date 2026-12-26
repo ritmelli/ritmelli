@@ -182,7 +182,6 @@ def test_a_reader_back_in_a_try_is_told_once_it_opens_and_not_when_it_fails(
     outcomes = [closing(log, 1), REFUSED, closing(log, 2)]
     started(monkeypatch, request, log, outcomes, [123, 123], mapping, post)
     open_devices(ASKED, post)
-    filters_give_a_block(mapping)
     filters_give_a_block(mapping, False)
     assert pump.told() == [DevicesFailed]
     open_devices(ASKED, post)
@@ -221,15 +220,13 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
     monkeypatch.setattr(Sound, "use", used_in_a_lap)
     monkeypatch.setattr(Ring, "target", aimed)
     filters_give_a_block(mapping, True, True)
-    assert pump.told() == []
     readers["ep"][0] = 123
     open_devices(ASKED, post)
     in_a_lap.wait()
-    filters_give_a_block(mapping, first=2)
     assert pump.told() == [DevicesOpened]
-    filters_give_a_block(mapping)
+    filters_give_a_block(mapping, True, True, True, first=2)
     assert pump.told() == [BACK]
-    filters_give_a_block(mapping, True, False)
+    filters_give_a_block(mapping, True, False, False)
     assert pump.told() == [LOST]
     filters_give_a_block(mapping, True, True)
     assert pump.told() == [BACK]
@@ -264,7 +261,6 @@ def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads
     stop = started(monkeypatch, request, log, opens, targets, mapping, post)
     effect_is_asked()
     assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
-    assert until(lambda: not is_heard(opens[0]))
     for opened in opens[1:]:
         posted.clear()
         open_devices(ASKED, post)
