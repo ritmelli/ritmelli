@@ -55,7 +55,7 @@ why = "They part only on a read where the one copy of the last block the deck go
 [[mutant]]
 file = "src/ritmelli/audio/run.py"
 function = "Attached.__init__"
-change = "self.held: list[Ended | Measured] | None = None -> pass"
+change = "self.held: list[Ended | Measured | Starved | Fed] | None = None -> pass"
 why = "_of_load and adopt_deck read held only after load_deck, stop_deck or a handover set it: loads holds no token before load_deck or the handover, and the feature sends AdoptDeck only on a DeckHandedOver. The line is there for reportUninitializedInstanceVariable of pyright."
 
 [[mutant]]
