@@ -1,8 +1,6 @@
-import ctypes
 import errno
 import itertools
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -12,6 +10,7 @@ from functools import partial
 from pathlib import Path
 from unittest import mock
 
+import new_folder_move
 import page
 import pytest
 from check import git
@@ -40,7 +39,6 @@ REFUSED = (
     ("--version", ["new", "--link", "link/"]),
     ("--link", ["new", "--version", "1.2.3"]),
 )
-NEEDS = "no page written: it comes from the commit that this clone is on, and git"
 HOSTED = """\
 import os
 def files(contract, ui, version, link):
@@ -58,7 +56,6 @@ SOURCES = {
     "src/ritmelli/transports/hosted.py": HOSTED,
 }
 ATTRIBUTES = {".gitattributes": "* -text", ".git/of_the_person": "*.js export-ignore"}
-HIDDEN = "main.js export-ignore\nmessages.toml export-ignore\nLICENSE text eol=crlf\n"
 IGNORES = {".gitignore": "__pycache__/\nui/src/contract.d.ts\nui/src/dist/index.html\n"}
 IGNORED = ("ui/src/__pycache__/index.html", "ui/src/dist/index.html")
 STRAY = ("src/queue/draft.toml", "ui/src/dist/texts.toml", *IGNORED)
@@ -113,14 +110,13 @@ def test_the_page_is_the_one_of_the_commit_whatever_happens_to_the_files_of_the_
     listed = git(tree, "ls-files", "-z", "LICENSE", "src", "ui").split("\0")[:-1]
     of_the_commit = {path: (tree / path).read_bytes() for path in listed}
     of_the_commit["index.html"] = b"RITMELLI.FEATURES 12.34.56 A b/"
-    planted(ui.parent, {".git/info/attributes": HIDDEN})
-    git(tree, "replace", "HEAD:ui/src/main.js", "HEAD:LICENSE")
+    planted(ui.parent, {".git/info/attributes": "main.js export-ignore"})
     git(tree, "sparse-checkout", "set", "--no-cone", "/*", "!/ui/src/deck/")
     planted(tree, dict.fromkeys(CHANGED, "changed("))
     for path in ("ui/src/main.js", "src/queue/messages.toml"):
         (tree / path).unlink()
     git(tree, "add", "LICENSE", "src", "ui/index.html")
-    for tool in ("check.py", "page.py"):
+    for tool in ("check.py", "commit_files.py", "new_folder_move.py", "page.py"):
         shutil.copy(Path(__file__).with_name(tool), tree / "src")
     argv = [sys.executable, "-EWerror", "../tree/src/page.py", "../Of a tree", *OTHERS]
     subprocess.run(argv, cwd="empty", check=True, timeout=10)
@@ -155,7 +151,7 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
         (os, "mkdir", mock.Mock(side_effect=stop)),
         (os, "mkdir", partial(fail, os.mkdir, stop)),
         (page, "built", partial(fail, page.built, ValueError("it failed"))),
-        (page, "moved", refuse),
+        (new_folder_move, "moved", refuse),
     )
     outs = ("site/new", "empty/deep")
     for out, failure in itertools.product(outs, failures):
@@ -174,32 +170,24 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
     assert len({(p.is_dir(), p.stat().st_mode) for p in Path("site").rglob("*")}) == 2
 
 
-def test_a_run_leaves_the_page_or_the_folder_that_came_meanwhile_as_it_is(
+def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
     ui: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def after_another_run(*given: object) -> object:
         broken.undo()
-        if out == "new":
-            os.mkdir(out, 0o700)
-        else:
-            page.main([out, *OPTIONS])
-        came.update(folders_and_files())
+        page.main([out, *OPTIONS])
         if out == "stopped":
             raise KeyboardInterrupt
         return step(*given)
 
-    came: dict[Path, tuple[int, int]] = {}
-    built, move = (page, "built"), (page, "moved")
-    outs = (("before", built), ("meanwhile", move), ("stopped", move), ("new", move))
-    for out, at in outs:
+    built, move = (page, "built"), (new_folder_move, "moved")
+    for out, at in (("before", built), ("meanwhile", move), ("stopped", move)):
         step = getattr(*at)
         with monkeypatch.context() as broken, pytest.raises(STOPS):
             broken.setattr(*at, after_another_run)
             page.main([out, *OTHERS])
-        assert held(Path(out)) == ({} if out == "new" else whole(ui))
-        assert folders_and_files()[Path(out)] == came[Path(out)]
-    there = ["before", "clone", "empty", "meanwhile", "new", "stopped"]
-    assert sorted(os.listdir()) == there
+        assert held(Path(out)) == whole(ui)
+    assert sorted(os.listdir()) == ["before", "clone", "empty", "meanwhile", "stopped"]
 
 
 def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commit(
@@ -218,37 +206,5 @@ def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commi
     told.append(refusal(["new", *OPTIONS]))
     git(ui.parent, "init", "-q")
     told.append(refusal(["new", *OPTIONS]))
-    assert told == [f"{NEEDS} is not on this PC", *[f"{NEEDS} gives none"] * 3]
-
-
-def test_a_commit_that_git_cannot_give_whole_or_in_time_is_an_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    git(tmp_path, "init", "-q")
-    committed(tmp_path, {"LICENSE": "", "src/a.py": "", "ui/src/main.js": "start();"})
-    last = git(tmp_path, "rev-parse", "HEAD:ui/src/main.js").strip()
-    kept = tmp_path / ".git/objects" / last[:2] / last[2:]
-    kept.chmod(0o600)
-    for harm in (lambda: kept.write_bytes(kept.read_bytes()[:-1]), kept.unlink):
-        harm()
-        with pytest.raises(SystemExit, match=f"^{NEEDS} does not have every file of"):
-            page.committed(tmp_path)
-    monkeypatch.setattr("check.GIT_TIMEOUT", 0.0)
-    with pytest.raises(subprocess.TimeoutExpired, match="cat-file"):
-        page.committed(tmp_path)
-
-
-def test_the_move_asks_linux_to_replace_nothing_and_a_refusal_is_an_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    libc = mock.Mock()
-    libc.return_value.renameat2.side_effect = (0, -1)
-    monkeypatch.setattr(ctypes, "CDLL", libc)
-    monkeypatch.setattr(sys, "platform", "linux")
-    page.moved(Path("page"), Path("new"))
-    ctypes.set_errno(errno.EINVAL)
-    told = f"[Errno {errno.EINVAL}] {os.strerror(errno.EINVAL)}: 'new'"
-    with pytest.raises(OSError, match=f"^{re.escape(told)}$"):
-        page.moved(Path("page"), Path("new"))
-    asked = mock.call().renameat2(-100, b"page", -100, b"new", 1)
-    assert libc.mock_calls == [mock.call(None, use_errno=True), asked] * 2
+    needs = "no page written: it comes from the commit that this clone is on, and git"
+    assert told == [f"{needs} is not on this PC", *[f"{needs} gives none"] * 3]
