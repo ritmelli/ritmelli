@@ -41,8 +41,8 @@ USAGE = "--session reads the json of relay, app, port, remote, invite, voice and
 LEAVE_S = Constant(
     1.5,
     "s",
-    why="The app kills a child that takes 2 s to leave, but nobody kills one whose app"
-    " died, and the goodbye to a relay that reads nothing takes longer than this.",
+    why="A session that is over leaves in under 2 s. The goodbye to a relay that reads"
+    " nothing can take longer, and nobody kills a child whose app died.",
 )
 
 
