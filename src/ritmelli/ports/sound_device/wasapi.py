@@ -18,6 +18,10 @@ CABLE = "cable"
 Listed = list[tuple[int, Any]]
 
 
+class NoDevice(LookupError):
+    expected = True
+
+
 class Wasapi:
     def __init__(self, voice_blocks: int) -> None:
         self._queued = np.zeros((voice_blocks, BLOCK, CHANNELS), np.float32)
@@ -66,9 +70,7 @@ def _find(listed: Listed, name: str, kind: str) -> tuple[int, Any]:
     for index, device in listed:
         if name.lower() in device["name"].lower() and device[channels] > 0:
             return index, device
-    raise LookupError(
-        f"Couldn't find the device \"{name}\". Check that it's connected."
-    )
+    raise NoDevice(f"Couldn't find the device \"{name}\". Check that it's connected.")
 
 
 def open_devices(
@@ -80,7 +82,7 @@ def open_devices(
     listed = [(i, d) for i, d in enumerate(sd.query_devices()) if d["hostapi"] == api]
     mic_name = _chosen(mic, listed, apis[api], "input")
     if mic_name is None:
-        raise LookupError("Windows has no microphone that is not a virtual cable.")
+        raise NoDevice("Windows has no microphone that is not a virtual cable.")
     mic_at, mic_device = _find(listed, mic_name, "input")
     out_name = _chosen(headphones, listed, apis[api], "output")
     out = None if out_name is None else _find(listed, out_name, "output")

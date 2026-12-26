@@ -78,6 +78,11 @@ WAVE_TOP_HZ = Constant(
 WAVE_FLOOR_DB = Constant(
     -60, "dB", why="The quietest band a column shows; 0 dB is the loudest."
 )
+WAVE_LATE_S = Constant(
+    2.0,
+    "s",
+    why="The first columns come once 1 s of the track is read, and the read runs ahead of the sound.",
+)
 WAVE_CACHE = Constant(
     8,
     "waveforms",

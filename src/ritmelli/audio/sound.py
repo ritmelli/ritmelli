@@ -4,7 +4,7 @@ import math
 import sys
 import time
 import traceback
-from collections import OrderedDict, deque
+from collections import Counter, OrderedDict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from functools import partial
@@ -14,6 +14,7 @@ from threading import Condition, Event, Lock, Thread
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.meters import Headroom, Laps, Levels, Meter
@@ -76,8 +77,9 @@ from ritmelli.audio.tuning import (
     TONE_HZ,
     TONE_RAMP_S,
     TONE_S,
+    WAVE_LATE_S,
 )
-from ritmelli.audio.waveform import Done, Waveforms, columns
+from ritmelli.audio.waveform import Done, NoWaveform, Waveforms, columns
 
 BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
 
@@ -210,6 +212,7 @@ class Sound:
         self._asked = OrderedDict[str | None, tuple[str, bool, Done]]()
         self._asking = Condition()
         self._drawing: Decoder | None = None
+        self._drawn, self._told_missing = Counter[bool](), 0
         self._planning = Condition()
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
@@ -233,7 +236,7 @@ class Sound:
 
     def stop(self) -> None:
         for feeder in self._feeders:
-            feeder.close_current()
+            feeder.halt()
         with self._asking:
             self._stopped.set()
             waiting = [*self._asked.values()]
@@ -360,8 +363,12 @@ class Sound:
     def _answer(self, stream: str, kept: bool, done: Done) -> None:
         try:
             found, reason = self._found(stream, kept), ""
+            of_a_stream = kept and not self._waves.whole(stream)
+            self._drawn[of_a_stream] += 1
         except Exception as error:
             found, reason = None, str(error)
+            if self._running() and not isinstance(error, NoWaveform):
+                diagnostics.fault(error, "waveform")
         if not self._running():
             found, reason = None, "stopped"
         done(found, reason)
@@ -380,7 +387,31 @@ class Sound:
         wave = self._waves.get(stream)
         if wave is not None:
             return wave
-        raise LookupError("no waveform of the stream was kept")
+        self._tell_missing(stream)
+        raise NoWaveform("no waveform of the stream was kept")
+
+    def _tell_missing(self, key: str) -> None:
+        feed = self._on_deck[self._mixer.on_air]
+        if feed is None or feed.tag != key or feed.generation == self._told_missing:
+            return
+        before, over = self._generation_on_air(), self._mixer.state() == "silent"
+        played, after = self._mixer.seconds - feed.seconds, self._generation_on_air()
+        if not before == after == feed.generation or over or played < WAVE_LATE_S:
+            return
+        self._told_missing = feed.generation
+        diagnostics.health(
+            "playback.no_waveform",
+            opens=False,
+            played_seconds=played,
+            streaming=streaming(feed.stream),
+            kept=self._waves.count(),
+            kept_under_stream=self._waves.get(feed.stream) is not None,
+            drawn_streams=self._drawn[True],
+            drawn_files=self._drawn[False],
+        )
+
+    def _generation_on_air(self) -> int:
+        return self._decks[self._mixer.on_air].generation
 
     def _decoded(self, stream: str) -> NDArray[np.uint8]:
         rate = self._waveform_rate
@@ -525,10 +556,12 @@ class Sound:
                 if isinstance(event, DryOut):
                     self._dried.add(event)
                     self._hour.add(event)
+                if isinstance(event, RingFailed):
+                    diagnostics.kept(event.fault | {"opens": False})
                 if self._m1_log is not None and isinstance(event, DryOut | RingFailed):
-                    self._log(
-                        self._m1_log, {"event": type(event).__name__, **asdict(event)}
-                    )
+                    said = asdict(event)
+                    said.pop("fault", None)
+                    self._log(self._m1_log, {"event": type(event).__name__, **said})
                 self._on_event(event)
                 self._follow(event)
             for released in self._claims.released():

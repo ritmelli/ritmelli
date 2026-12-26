@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/youtube/failures_test.py", "rule": "parameter-only-tests-pass", "time": "2026-12-25T23:56:55+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "097a7513f7248e4bb5f70926120828ac3584f1df0efc8a8f9945e80bb67ddd91"
+}

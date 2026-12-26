@@ -2,7 +2,8 @@
 
 The next round, the screen and the reopen script of v0.7.0 read it. So the keys and the
 values on disk stay in Portuguese, as v0.7.0 writes them, and a key this code does not
-know stays as it is.
+know stays as it is. The one key v0.7.0 does not write is fault: the error as data, as
+ritmelli.diagnostics describes it.
 """
 
 import contextlib
@@ -32,7 +33,9 @@ def write(folder: Path, changes: Mapping[str, object]) -> None:
 
     Each write drops the error of the one before and stamps the time, as v0.7.0 does.
     """
-    state = {key: value for key, value in read(folder).items() if key != "erro"}
+    state = read(folder)
+    for key in ("erro", "fault"):
+        state.pop(key, None)
     state.update(changes)
     state["quando"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     folder.mkdir(parents=True, exist_ok=True)

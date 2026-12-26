@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from ritmelli.update import run_state
+from ritmelli.update import client, run_state
 from ritmelli.update.client_test import (
     NEW,
     NEXT,
@@ -23,10 +23,14 @@ def test_a_manifest_another_key_signed_is_refused(tmp_path: Path) -> None:
     assert "/setup.exe" not in Served.asked and not machine.started
 
 
-def test_a_setup_with_another_hash_is_not_kept(tmp_path: Path) -> None:
+def test_a_setup_with_another_hash_is_not_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(client, "PROGRESS_EVERY_S", 0.0)
     publish(sha256="0" * 64)
     state, machine = run(tmp_path)
-    assert state["estado"] == "parado" and "doesn't match" in str(state["erro"])
+    assert (state["estado"], state["progresso"]) == ("parado", 0.0)
+    assert "doesn't match" in str(state["erro"])
     assert not list(tmp_path.glob("Ritmelli-*")) and not machine.started
 
 
