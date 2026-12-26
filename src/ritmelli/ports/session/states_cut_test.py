@@ -46,6 +46,18 @@ def test_a_queue_one_entry_too_long_goes_out_without_its_last() -> None:
     entries = [Entry(f"q{n}", f"mock:{n}", f"Track {n}") for n in range(1001)]
     assert sent(queued(*entries)) == message(queued(*entries[:1000]))
 
+    def playing(now: int, first: int, *others: Entry) -> str:
+        song = Entry("q0", "mock:0", LETTER * first, album_title=LETTER * first)
+        track = Track("mock:now", LETTER * now, seed_title=LETTER * now)
+        return queued(song, *others, now=track)
+
+    kept = entries[1:1000]
+    huge_last = playing(1001, 1001, *kept, Entry("last", "mock:1000", LETTER * 175_000))
+    assert len(message(huge_last)) >= MIB
+    assert sent(huge_last) == message(playing(1001, 1001, *kept))
+    huge_track = playing(175_000, 1001, *entries[1:])
+    assert sent(huge_track) == message(playing(1000, 1000, *kept))
+
 
 def test_entries_with_huge_titles_go_out_as_many_as_fit() -> None:
     entries = [Entry(f"q{n}", f"mock:{n}", HUGE) for n in range(1000)]
@@ -71,15 +83,15 @@ def test_only_a_message_too_long_has_the_texts_of_its_songs_cut() -> None:
 
 
 def test_at_the_limit_long_texts_are_cut_and_then_the_last_entry_goes() -> None:
-    longest = padded(MIB - 1, ONE)
+    title = LETTER + "x" * 1000
+    long, short = Track("mock:now", title), Track("mock:now", title[:1000])
+    longest = padded(MIB - 1, ONE, now=long)
     assert sent(longest) == message(longest)
     cut = Entry("last", "mock:last", LETTER * 1000)
-    assert sent(padded(MIB, ONE)) == message(queued(ONE, cut))
+    assert sent(padded(MIB, ONE, now=long)) == message(queued(ONE, cut, now=short))
 
     huge = Entry("huge", "mock:huge", HUGE)
     entries = [huge] * (MIB // (len(queued(ONE, huge)) - len(queued(ONE))) - 1)
-    title = LETTER + "x" * 1000
-    long, short = Track("mock:now", title), Track("mock:now", title[:1000])
     fits = message(padded(MIB - 1, *entries, now=short))
     assert sent(padded(MIB, *entries, now=long)) == fits
     lost_one = message(queued(*entries, now=short))
