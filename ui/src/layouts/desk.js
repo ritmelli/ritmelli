@@ -99,8 +99,8 @@ const below = (/** @type {HTMLElement} */ place, /** @type {HTMLElement} */ colu
  */
 function tabsIn(column, place, panel, places, { mirror, t }) {
   const strip = Object.assign(document.createElement("div"), { className: "tabs" });
-  strip.innerHTML = `<div class="tab-row"><div class="tab-list glass-anchored" role="tablist"><span class="tab-pill"></span>
-${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></button>`).join("")}</div></div>
+  strip.innerHTML = `<div class="tab-row"><div class="tab-list glass-anchored"><span class="tab-pill"></span>
+${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join("")}</div></div>
 <div id="shelf-order"></div>`;
   const row = /** @type {HTMLElement} */ (strip.firstElementChild);
   const list = /** @type {HTMLElement} */ (row.firstElementChild);
@@ -121,7 +121,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
   };
   const lay = () => {
     for (const [name, part] of Object.entries(parts)) part.hidden = name !== (COMPACT.matches ? open : "shelf");
-    for (const button of buttons) button.setAttribute("aria-selected", String(button.dataset.tab === open));
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.tab === open));
   };
   const move = () => {
     const compact = COMPACT.matches;
@@ -203,7 +203,7 @@ ${TABS.map((name) => `<button type="button" role="tab" data-tab="${name}"></butt
  * does not clamp its scroll between them. Its observer of a size is made before the one of the alert, and those run in
  * the order they were made, so the alert then measures the text of the hero without data-alert. The warning or the
  * alert moving into or out of the column, the trial of the warning out of the column and the hero changing height move
- * what the column shows. The browser's anchoring keeps it at the first layout after the change, as on main, but not on
+ * what the column shows. The browser's anchoring keeps it at the first layout after the change, but not on
  * the hero, which it leaves out, nor where a shorter column clamped its scroll. With the column scrolled, a measure
  * finds the place of the tabs while the shelf showed above the dock, else the hero while its top showed, else the place
  * of the tabs, and puts it back where it showed, the place of the tabs lower by as far as the records moved down in the
