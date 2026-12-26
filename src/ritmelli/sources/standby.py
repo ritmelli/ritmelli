@@ -13,6 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Any
+from weakref import WeakSet
 
 from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
@@ -43,6 +44,7 @@ class Pending:
 
 kept: OrderedDict[str, Pending] = OrderedDict()
 evicted: dict[str, Pending] = {}
+told: WeakSet[Growing] = WeakSet()
 lock = Lock()
 
 
@@ -218,20 +220,17 @@ def _wait(
 
 
 def _watch(
-    target: str,
-    pending: Pending,
-    playing: Growing,
-    wanted: Callable[[], None],
-    subject: str,
+    pending: Pending, playing: Growing, wanted: Callable[[], None], subject: str
 ) -> None:
     def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
-        if playing.finished:
+        if playing.finished or playing in told:
             return
         answer = done.result()
         with contextlib.suppress(children.NotRequested):
             wanted()
+            told.add(playing)
             known = isinstance(answer, children.SourceFailed)
-            _report(target, answer if known else KeyError(), subject)
+            _report(Path(playing).stem, answer if known else KeyError(), subject)
 
     pending.answer.add_done_callback(ended)
 
@@ -248,7 +247,7 @@ def audio(
     recommended = PREPARE if effect.lane == "transition.next" else WAIT
     timeout = recommended if effect.similar else left
     subject = "autoplay" if effect.similar else "backup"
-    before = None if effect.similar else kept.get(effect.ref)
+    before = None if effect.similar else kept.get(effect.ref) or evicted.get(effect.ref)
     pending = None
     refused = None
     found = None
@@ -272,7 +271,7 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            _watch(target, pending, growing, wanted, subject)
+            _watch(pending, growing, wanted, subject)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):

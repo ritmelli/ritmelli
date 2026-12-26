@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T07:48:45+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:50:19+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "14665163e8fa09c68cc25c018c6fc194cb2d126fa01672da9ee640a821326cfe"
+  "fingerprint": "dce164c6479e3168a8e4b213d53c63cc17764b1d147d5d8c5de612dbb764b227"
 }

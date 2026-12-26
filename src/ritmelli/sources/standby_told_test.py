@@ -70,14 +70,15 @@ def plant(monkeypatch: pytest.MonkeyPatch, error: SourceFailed) -> None:
 
 
 def play_what_came(
-    monkeypatch: pytest.MonkeyPatch, emit: Emit, effect: Resolve = DECK
+    monkeypatch: pytest.MonkeyPatch, emit: Emit, *effects: Resolve
 ) -> Callable[..., None]:
     calls = delayed(monkeypatch)
     standby.prepare(EARLY, lambda: True)
     [(_, request, _, progress, done)] = calls
     (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
     progress(0.3)
-    run.resolve(effect, emit)
+    for effect in effects or (DECK,):
+        run.resolve(effect, emit)
     return done
 
 
@@ -151,8 +152,8 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
     assert codes(recorded) == ["standby.late", "standby.malformed"]
     assert capsys.readouterr().err.split()[1::4] == ["SourceLate", "KeyError"]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
-    play_what_came(monkeypatch, lambda _: None, CHOSEN)(SourceLate(TEXT))
-    assert capsys.readouterr().err.startswith("backup: SourceLate preparing")
+    play_what_came(monkeypatch, lambda _: None, CHOSEN, CHOSEN)(SourceLate(TEXT))
+    assert capsys.readouterr().err == "backup: SourceLate preparing abcdefghijk\n"
     assert not caplog.records
 
 

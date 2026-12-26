@@ -82,9 +82,9 @@ def test_a_launch_failure_leaves_no_reply_or_stale_file(
     assert not keeper.posted and not standby.kept
 
 
-@pytest.mark.parametrize("arrives", (True, False))
+@pytest.mark.parametrize(("arrives", "evicted"), ((True, True), (False, False)))
 def test_a_song_asked_again_gets_one_download_after_the_silent_one_fails(
-    monkeypatch: pytest.MonkeyPatch, arrives: bool
+    monkeypatch: pytest.MonkeyPatch, arrives: bool, evicted: bool
 ) -> None:
     calls = delayed(monkeypatch)
     polls: list[float] = []
@@ -108,9 +108,9 @@ def test_a_song_asked_again_gets_one_download_after_the_silent_one_fails(
         return wait(futures, timeout=0)
 
     monkeypatch.setattr(standby, "wait", polled)
-    first, again = (
-        standby.audio(CHOSEN, HEAD.ref[8:], lambda: None, retrying=True)
-        for _ in range(2)
-    )
+    first = standby.audio(CHOSEN, HEAD.ref[8:], lambda: None, retrying=True)
+    if evicted:
+        standby.evicted[HEAD.ref] = standby.kept.pop(HEAD.ref)
+    again = standby.audio(CHOSEN, HEAD.ref[8:], lambda: None, retrying=True)
     assert first is None and (again is not None) == arrives and len(calls) == 2
     assert polls == pytest.approx([standby.RECHECK, standby.RECHECK, 0.1, 0.1])
