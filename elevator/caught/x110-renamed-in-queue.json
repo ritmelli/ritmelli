@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T03:01:22+00:00", "tool": "python tools/proof/prove.py"}
+  ],
+  "fingerprint": "b26c992ebd464a25837a1a99c1981e555bee8691acbd3754acadd620b18593b7"
+}
