@@ -37,8 +37,8 @@ class DevicesOpenedAtStart(Event, feature="devices"):
 
 @dataclass(frozen=True)
 class DevicesNotOpened(Event, feature="devices"):
-    """No device opened at the start, or the stream of the headphones in use ended by
-    itself. The sound has no headphones until an OpenDevices opens them."""
+    """The sound started with no device open, and runs on no device until an
+    OpenDevices opens them."""
 
     reason: str
 

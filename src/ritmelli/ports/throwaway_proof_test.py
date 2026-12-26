@@ -22,7 +22,7 @@ def test_the_measure_on_a_virtual_cable(tmp_path: Path) -> None:
     root = Path(__file__).parents[3]
     env = os.environ | {"PYTHONUTF8": "1", "PYTHONPATH": str(root / "src")}
     said: list[str] = []
-    for argv in ([*shell, str(setup)], [sys.executable, "proof/reopen_measure.py"]):
+    for argv in ([*shell, str(setup)], [sys.executable, "proof/headphones_measure.py"]):
         done = subprocess.run(
             argv,
             cwd=root,

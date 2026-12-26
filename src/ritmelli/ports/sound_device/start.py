@@ -48,6 +48,7 @@ class SoundSetup(NamedTuple):
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
 one_mic_setup = threading.Lock()
+_one_open = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
 
@@ -88,14 +89,16 @@ def report_filter(post: Emit, mic: str, target: int) -> None:
     post(MicChecked(mic, filtered))
 
 
-def _report_ended(post: Emit, listed: Devices) -> None:
-    opened = _opened
-    if opened is None or not opened.device.headphones_ended.is_set():
-        return
-    both_listed = opened.mic in listed.inputs and opened.headphones in listed.outputs
-    if both_listed and not one_mic_setup.locked():
-        opened.device.headphones_ended.clear()
-        post(DevicesNotOpened("the headphones stopped playing"))
+def _open_headphones_again(listed: Devices) -> None:
+    with _one_open:
+        opened = _opened
+        if opened is None or opened.output is None or one_mic_setup.locked():
+            return
+        if opened.headphones in listed.outputs:
+            try:
+                opened.output.open_again()
+            except Exception as error:
+                diagnostics.fault(error, "headphones_again", expected=True)
 
 
 def chain_of() -> Callable[[bytes], Chain | str]:
@@ -154,7 +157,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     stop_watch = watch(
         devices,
         lambda listed: post(DeviceListChanged(*listed)),
-        lambda listed: _report_ended(post, listed),
+        _open_headphones_again,
     )
 
     def stop() -> None:
@@ -179,14 +182,15 @@ def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), 0)
-    old, _opened = _opened, None
-    if old is not None:
-        old.close()
-    import sounddevice as sd
+    with _one_open:
+        _sound.use(Nothing(), 0)
+        old, _opened = _opened, None
+        if old is not None:
+            old.close()
+        import sounddevice as sd
 
-    rescan(sd)
-    opened, target = _open(sd, mic, headphones)
-    _opened = opened
-    _sound.use(opened.device, target)
-    return opened, target
+        rescan(sd)
+        opened, target = _open(sd, mic, headphones)
+        _opened = opened
+        _sound.use(opened.device, target)
+        return opened, target

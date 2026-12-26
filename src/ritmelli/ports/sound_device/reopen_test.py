@@ -2,6 +2,7 @@ import sys
 import threading
 import types
 from collections.abc import Callable, Iterable
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -11,8 +12,8 @@ import pytest
 from ritmelli.audio.device import Device
 from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
-from ritmelli.ports.sound_device import start, wasapi, watch
-from ritmelli.ports.sound_device.effects import DeviceListChanged, DevicesNotOpened
+from ritmelli.ports.sound_device import headphones, start, wasapi, watch
+from ritmelli.ports.sound_device.effects import DeviceListChanged
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
@@ -163,13 +164,13 @@ def test_the_sound_takes_the_journal_folder_of_the_setup(
     assert made.call_args.args[-1] == tmp_path
 
 
-def test_headphones_that_ended_are_told_once_on_an_equal_list_with_both_devices_open(
+def test_headphones_that_ended_open_again_alone_on_an_equal_list_that_has_them(
     monkeypatch: pytest.MonkeyPatch,
     request: pytest.FixtureRequest,
     recorded: list[dict[str, Any]],
 ) -> None:
-    sd, told, over = Sd(1, 2), [list[Event]()], threading.Event()
-    ended = DevicesNotOpened("the headphones stopped playing")
+    sd, posted, over = Sd(1, 2), list[Event](), threading.Event()
+    mic, out = 3, 2
 
     def nothing() -> None:
         pass
@@ -188,31 +189,31 @@ def test_headphones_that_ended_are_told_once_on_an_equal_list_with_both_devices_
         with pytest.raises(PortAudioError):
             reopened()
 
-    laps: list[tuple[Callable[[], object], Devices, list[Event]]] = [
-        (nothing, BOTH, [DeviceListChanged(*BOTH)]),
-        (mic_ends, BOTH, []),
-        (headphones_end, NO_HEADPHONES, [DeviceListChanged(*NO_HEADPHONES)]),
-        (nothing, NO_HEADPHONES, []),
-        (nothing, NO_MIC, [DeviceListChanged(*NO_MIC)]),
-        (nothing, NO_MIC, []),
-        (nothing, BOTH, [DeviceListChanged(*BOTH)]),
-        (nothing, BOTH, [ended]),
+    laps: list[tuple[Callable[[], object], Devices, list[int]]] = [
         (nothing, BOTH, []),
-        (reopened, BOTH, []),
+        (mic_ends, BOTH, []),
+        (headphones_end, NO_HEADPHONES, []),
+        (nothing, NO_HEADPHONES, []),
+        (nothing, NO_MIC, []),
+        (nothing, NO_MIC, [out]),
+        (nothing, BOTH, []),
+        (nothing, BOTH, []),
+        (reopened, BOTH, [mic, out]),
         (start.one_mic_setup.acquire, BOTH, []),
         (headphones_end, BOTH, []),
-        (start.one_mic_setup.release, BOTH, [ended]),
-        (refused, BOTH, []),
+        (start.one_mic_setup.release, BOTH, [out]),
+        (refused, BOTH, [mic]),
+        (nothing, BOTH, []),
     ]
-    left = iter(laps)
+    left, before_each = iter(laps), list[int]()
 
     def read() -> Devices:
+        before_each.append(len(sd.streams))
         if (lap := next(left, None)) is None:
             over.set()
             return BOTH
         before, listed, _ = lap
         before()
-        told.append([])
         return listed
 
     Pc(monkeypatch, None, voiced(lambda: None), 0)
@@ -229,11 +230,18 @@ def test_headphones_that_ended_are_told_once_on_an_equal_list_with_both_devices_
         monkeypatch.setattr(start, name, fake)
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
     monkeypatch.setattr(watch, "WATCH_S", 0)
+    monkeypatch.setattr(headphones, "HEADPHONES_AGAIN_S", 0)
     layout = request.config.rootpath / "filter/abi/ring.layout.json"
     setup = SoundSetup("default", "default", FFMPEG, layout, None, None, None)
-    stop = start.start(lambda event: told[-1].append(event), setup)
+    stop = start.start(posted.append, setup)
     ran_every_lap = over.wait(1)
     stop()
     assert ran_every_lap
-    assert told[1:] == [expected for *_, expected in laps]
+    opened = [
+        [stream.settings["device"] for stream in sd.streams[a:b]]
+        for a, b in pairwise(before_each[: len(laps) + 1])
+    ]
+    assert opened == [expected for *_, expected in laps]
+    changed = [BOTH, NO_HEADPHONES, NO_MIC, BOTH]
+    assert posted[2:] == [DeviceListChanged(*listed) for listed in changed]
     assert recorded == []
