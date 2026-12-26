@@ -220,7 +220,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
 export function mount(root, tools) {
   const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
-  const pick = (/** @type {string[]} */ ids) => ids.map((id) => places[id]);
+  const pick = (/** @type {string[]} */ wanted) => wanted.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
     const made = Object.assign(document.createElement("div"), { className });
     made.append(...inside);

@@ -146,7 +146,7 @@ def _asked(
     except queue.Empty:
         live.missed += 1
         if live.missed >= MISSES:
-            place.pop(name).child.kill()
+            place.pop(name).child.kill("late")
         raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
@@ -191,7 +191,7 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
         return _asked(place, name, request, timeout, math.inf)
     finally:
         for live in place.values():
-            live.child.kill()
+            live.child.kill("late" if live.missed else "app")
 
 
 def once(

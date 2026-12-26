@@ -81,7 +81,7 @@
 }
 #dock .right span { text-box: trim-both cap alphabetic; }
 #dock .right .autoplay { padding-inline: 14px; }
-#dock .autoplay[aria-pressed="false"] { color: rgb(235 242 255 / 56%); }
+#dock .autoplay[aria-pressed="false"] { color: rgb(235 242 255 / 84%); }
 #dock .queue svg { width: 16px; height: 16px; opacity: .9; }
 @media (hover: hover) {
   #dock .buttons button:hover:not(:disabled) { background: rgb(255 255 255 / 14%); }
