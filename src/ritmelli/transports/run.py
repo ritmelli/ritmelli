@@ -308,7 +308,7 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
 def stayed(known: HomeAdapter, adapters: Sequence[HomeAdapter], /) -> bool:
     """The PC is still on that network: only its card has the address, with the same
     gateway, or with none, which a VPN may have taken off."""
-    now = [each for each in adapters if each.address == known.address]
+    now = [e for e in adapters if e.address == known.address and not e.shared]
     found = [(each.adapter, each.gateway or known.gateway) for each in now]
     return found == [(known.adapter, known.gateway)]
 

@@ -98,7 +98,7 @@ def test_another_network_that_gives_the_address_of_the_wifi_does_not_take_it_ove
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     twin = VIRTUAL._replace(address=WIFI.address)
-    taken = [[GUEST], [WIFI._replace(adapter=5)], [twin], [WIFI, twin]]
+    taken = [[GUEST], [WIFI._replace(adapter=5)], [twin], [WIFI._replace(shared=True)]]
     both, phones = [CABLE, WIFI], [WIFI.address]
     for moved in ([CABLE, *each] for each in taken):
         for routed in (False, True):
