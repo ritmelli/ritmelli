@@ -5,7 +5,7 @@ export default [
   js.configs.recommended,
   {
     languageOptions: { globals: globals.browser },
-    rules: { eqeqeq: "error" },
+    rules: { eqeqeq: "error", "no-shadow": "error" },
   },
   {
     files: ["src/layouts/*.js"],
