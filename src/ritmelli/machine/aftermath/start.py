@@ -105,8 +105,9 @@ def _turns(stopped: Event, turn: Callable[[], None], /) -> None:
 def start(data_folder: Path, /) -> Callable[[], None]:
     """Gives what stops it."""
     stopped = Event()
-    opening = Opening(Path(sys.executable).parent, stopped)
-    reading = Reading(data_folder / "logs" / FILE, opening)
+    logs = data_folder / "logs"
+    opening = Opening(Path(sys.executable).parent, logs, stopped)
+    reading = Reading(logs / FILE, opening)
     thread = Thread(
         target=_turns, args=(stopped, reading.turn), name="aftermath", daemon=True
     )

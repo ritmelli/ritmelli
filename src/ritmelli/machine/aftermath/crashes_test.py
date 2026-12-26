@@ -22,16 +22,18 @@ T = 1_798_000_000.0
 NOW = T + PULSE_S + 30
 BEGAN = datetime.fromtimestamp(T, UTC)
 DAY = 86_400.0
+TICKS_FROM = datetime(1601, 1, 1, tzinfo=UTC)
 
 
 class PC:
-    """Its clock at NOW, its event log, the oldest event first, each with one more text
-    after the path than the one before, and what the reader told."""
+    """Its clock, at NOW first, its event log, the oldest event first, each with one
+    more text after the path than the one before, the folder of its journal, and what
+    the reader told."""
 
-    def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
+    def __init__(self, logs: Path, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
-        self.patch = patch
-        patch.setattr(crashes.time, "time", lambda: NOW)
+        self.logs, self.patch, self.now = logs, patch, NOW
+        patch.setattr(crashes.time, "time", lambda: self.now)
         patch.setattr(crashes.windows_log, "events", self.events)
 
     def events(self, source: str, number: int, stopped: Event) -> Iterator[Logged]:
@@ -47,8 +49,11 @@ class PC:
         *,
         folder: str = APP,
         account: str | None = ME,
+        began: float = T - DAY,
     ) -> None:
-        about = (others, pid, others, rf"{folder}\{name}", *[others] * len(self.log))
+        lived = datetime.fromtimestamp(began, UTC) - TICKS_FROM
+        ticks = f"0x{lived // timedelta(microseconds=1) * 10:x}"
+        about = (others, pid, ticks, rf"{folder}\{name}", *[others] * len(self.log))
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
 
@@ -59,15 +64,15 @@ class PC:
     def turn(self) -> list[tuple[str, int, bool]]:
         """The app opens and the reader has one turn. Gives the crashes it told."""
         self.recorded.clear()
-        opening = Opening(Path(APP), Event())
+        opening = Opening(Path(APP), self.logs, Event())
         kept = readers["crashes"](opening, json.loads(self.bookmark))
         self.bookmark = json.dumps(kept)
         return [(r["process"], r["numbers"]["pid"], r["opens"]) for r in self.recorded]
 
 
 @pytest.fixture
-def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
-    return PC(recorded, monkeypatch)
+def pc(tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
+    return PC(tmp_path, recorded, monkeypatch)
 
 
 def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new_log(
@@ -100,7 +105,7 @@ def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
         return [pid for _, pid, _ in pc.turn()]
 
     for pid, at in enumerate((T - PULSE_S - 1, T - 0.5, T, NOW, NOW + 0.5)):
-        pc.crash(f"{pid}", at, "ritmelli.exe")
+        pc.crash(f"{pid}", at, "audiodg.exe")
     assert pc.turn() == []
     start: Record = {"at": BEGAN.isoformat(), "pid": 0}
     assert [first_turn(start), pc.turn()] == [[2, 3], []]

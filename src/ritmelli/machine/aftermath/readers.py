@@ -17,9 +17,11 @@ LONGEST = 64 << 10
 
 
 class Opening(NamedTuple):
-    """The folder of the app that is open, and what is set once it closes."""
+    """The folder of the app that is open, the one of its journal, and what is set once
+    it closes."""
 
     app: Path
+    logs: Path
     stopped: Event
 
 

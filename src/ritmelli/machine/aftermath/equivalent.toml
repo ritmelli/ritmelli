@@ -9,3 +9,21 @@ file = "src/ritmelli/machine/aftermath/crashes.py"
 function = "<module>"
 change = "200 -> 201"
 why = "The limit only parts a long list between reads: with one crash more in a read, none is lost or told twice."
+
+[[mutant]]
+file = "src/ritmelli/machine/aftermath/crashes.py"
+function = "_lives"
+change = """b'"pid"' in line and (life := _life(line)) -> (life := _life(line))"""
+why = "A line with no pid names no process either way: to parse it only takes longer beside the sound."
+
+[[mutant]]
+file = "src/ritmelli/machine/aftermath/crashes.py"
+function = "<module>"
+change = "1.0 -> 2.0"
+why = "SLACK_S only has to outlast the milliseconds the count back is off by. Windows does not give the pid of a child that crashed to another child so soon."
+
+[[mutant]]
+file = "src/ritmelli/machine/aftermath/crashes.py"
+function = "<module>"
+change = "60.0 -> 61.0"
+why = "SETTLED_S only has to outlast the moment between the event of a crash and the line of its child: a second more tells the same crashes."

@@ -92,7 +92,7 @@ def test_a_reader_goes_on_from_its_bookmark_when_the_disk_refuses_it_or_the_app_
     """The installed app carries no test, and no pytest.ini."""
     monkeypatch.setattr(start, "PYTEST_INI", tmp_path / "pytest.ini")
     monkeypatch.setattr(aftermath, "__path__", [])
-    given, write, written = list[tuple[Path, Json]](), disk.write_bytes, list[bytes]()
+    given, write, written = list[tuple[object, ...]](), disk.write_bytes, list[bytes]()
 
     def refuses(path: Path, data: bytes, /) -> None:
         if len(given) in (3, 4):
@@ -101,7 +101,7 @@ def test_a_reader_goes_on_from_its_bookmark_when_the_disk_refuses_it_or_the_app_
         written.append(data)
 
     def odd(opening: Opening, bookmark: Json, /) -> Json:
-        given.append((opening.app, bookmark))
+        given.append((opening.app, opening.logs, bookmark))
         return min(len(given), 3)
 
     monkeypatch.setattr(start, "readers", {"odd": odd})
@@ -109,7 +109,8 @@ def test_a_reader_goes_on_from_its_bookmark_when_the_disk_refuses_it_or_the_app_
     opened(tmp_path, *[None] * 6)
     assert written == [b'{"odd": %d}\n' % each for each in (1, 2, 3)]
     opened(tmp_path, None)
-    assert given == [(tmp_path, each) for each in (None, 1, 2, 3, 3, 3, 3)]
+    folders = (tmp_path, tmp_path / "data/logs")
+    assert given == [(*folders, each) for each in (None, 1, 2, 3, 3, 3, 3)]
     assert [each["where"] for each in recorded] == ["aftermath.bookmarks"]
 
 
