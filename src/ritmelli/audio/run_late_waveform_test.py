@@ -1,0 +1,122 @@
+import weakref
+from concurrent.futures import Future
+from queue import SimpleQueue
+
+import pytest
+
+import ritmelli.features
+from ritmelli.audio import run
+from ritmelli.audio.effects import DrawWaveform
+from ritmelli.audio.feeder import Decoder
+from ritmelli.audio.feeder_test import Frozen, Tape, music, opener
+from ritmelli.audio.run_test import detached as detached
+from ritmelli.audio.run_waveform_test import attached
+from ritmelli.features.playback.waveform import Waveform
+from ritmelli.kernel import Emit, Role, State
+from ritmelli.kernel.command import discover
+from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
+from ritmelli.kernel.keeper import Keeper, Reply
+from ritmelli.storage.effects import FindAudio
+from ritmelli.storage.mock import find_audio
+
+type Search = tuple[FindAudio, Emit]
+
+WAIT = float(Waveform.TIMEOUT)
+NO_WAVEFORM = "playback.no_waveform"
+
+
+class App:
+    def __init__(
+        self, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self.now, self.first, self.opened = 0.0, Frozen(), list[str]()
+        self.searches, self._begun = list[Search](), SimpleQueue[Search]()
+        self._queued = SimpleQueue[str]()
+        monkeypatch.setattr("ritmelli.audio.sound.time.monotonic", lambda: self.now)
+        found = executors("mock", EFFECT_PACKAGES)
+        found |= executors("run", ("ritmelli.audio",))
+        found[DrawWaveform] = found[DrawWaveform]._replace(run=self._draw)
+        found[FindAudio] = found[FindAudio]._replace(run=self._find)
+        self._keeper = Keeper(discover(ritmelli.features), found, State())
+        sound = attached(request, opener(), self._open, self._keeper.post)
+        sound.start()
+        self._keeper.start()
+        request.addfinalizer(self._keeper.stop)
+
+    def ask(self, record: str, at: float) -> Future[Reply]:
+        self.now = at
+        args = {"ref": f"shelf:{record}"}
+        reply = self._keeper.submit("waveform", args, Role.PC, "")
+        self.searches.append(self._begun.get(timeout=1))
+        return reply
+
+    def find(self, at: float) -> None:
+        self.now = at
+        find_audio(*self.searches.pop(0))
+        self._queued.get(timeout=1)
+
+    def _find(self, effect: FindAudio, emit: Emit) -> None:
+        self._begun.put((effect, emit))
+
+    def _draw(self, effect: DrawWaveform, emit: Emit) -> None:
+        run.draw_waveform(effect, emit)
+        self._queued.put(effect.stream)
+
+    def _open(self, stream: str) -> Decoder:
+        self.opened.append(stream.removeprefix("memory:shelf:"))
+        return self.first if len(self.opened) == 1 else Tape(music(0.5), None)
+
+
+def refusal(reply: Future[Reply]) -> str | None:
+    error = reply.result(1).error
+    return error and error.key
+
+
+@pytest.fixture
+def app(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> App:
+    return App(request, monkeypatch)
+
+
+@pytest.mark.parametrize("second", ["other", "mix"])
+def test_an_ask_past_its_wait_opens_no_file_when_its_search_ended_late(
+    app: App, second: str
+) -> None:
+    app.ask("mix", 0.0)
+    app.find(0.0)
+    assert app.first.reading.wait(1)
+    late = app.ask(second, WAIT)
+    app.find(WAIT + 0.75)
+    song = app.ask("song", 2 * WAIT)
+    app.find(2 * WAIT)
+    app.now = 2 * WAIT + 0.4
+    app.first.close()
+    assert (song.result(1).error, app.opened) == (None, ["mix", "song"])
+    assert refusal(late) == NO_WAVEFORM
+
+
+def test_a_file_is_drawn_for_all_while_one_of_its_callers_still_waits(app: App) -> None:
+    app.ask("mix", 0.0)
+    app.find(0.0)
+    assert app.first.reading.wait(1)
+    pages = [app.ask("other", WAIT), app.ask("other", WAIT + 0.5)]
+    for _ in pages:
+        app.find(WAIT + 0.75)
+    app.now = 2 * WAIT + 0.4
+    app.first.close()
+    assert [page.result(1).error for page in pages] == [None, None]
+    assert app.opened == ["mix", "other"]
+
+
+def test_a_wait_is_forgotten_once_it_ends_and_not_before(app: App) -> None:
+    missing = app.ask("mock:missing", 0.0)
+    left = weakref.ref(app.searches[0][0])
+    find_audio(*app.searches.pop())
+    assert refusal(missing) == "playback.no_audio_file"
+    times = {"late": 0.0, "song": WAIT / 2, "other": WAIT}
+    late, *others = [app.ask(record, at) for record, at in times.items()]
+    assert left() is None
+    for _ in times:
+        app.find(WAIT)
+    app.first.close()
+    assert [page.result(1).error for page in others] == [None, None]
+    assert (refusal(late), app.opened) == (NO_WAVEFORM, ["song", "other"])
