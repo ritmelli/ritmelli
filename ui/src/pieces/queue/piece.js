@@ -18,6 +18,7 @@ import { splitTitle } from "../title.js";
 /** @import { Reply } from "../../send.js" */
 
 const DRAWING_PX = 12;
+const EDGE_SPEED = 8;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
@@ -122,6 +123,22 @@ export function playsRow(target) {
 }
 
 /**
+ * The box that scrolls an element: the element itself, or the nearest one around it that does.
+ * @param {HTMLElement} each
+ * @returns {HTMLElement}
+ */
+function scrollBox(each) {
+  const around = each.parentElement;
+  return !around || /auto|scroll/.test(getComputedStyle(each).overflowY) ? each : scrollBox(around);
+}
+
+/** @param {Element} each */
+function middle(each) {
+  const { top, height } = each.getBoundingClientRect();
+  return top + height / 2;
+}
+
+/**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
  * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
@@ -136,6 +153,10 @@ export function playsRow(target) {
  * chose says that a person chose them, with Clear.
  * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
  * shows no press that the click then refuses.
+ * However the box around the list scrolls, a dragged row stays under the pointer. Held past an edge of that box, it
+ * scrolls the box EDGE_SPEED px a second for each px past it; a row that was past the edge when it was pressed counts
+ * from there, so a press with no move scrolls nothing. A queue that hides during a drag keeps the row at its place, and
+ * one row at a time is dragged.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -263,27 +284,55 @@ export function mount(root, { send, mirror, t }) {
   list.addEventListener("pointerdown", (event) => {
     const handle = event.target instanceof Element ? event.target.closest(".handle") : null;
     const li = handle?.closest("li");
-    if (!(handle instanceof HTMLElement) || !li || event.button > 0) return;
+    if (!(handle instanceof HTMLElement) || !li || dragging || event.button > 0) return;
     const from = entries().indexOf(li);
     const picked = new Set((mirror.state.queue?.items ?? []).filter((entry) => !entry.similar).map((entry) => entry.qid));
     const done = new AbortController();
-    let start = event.clientY;
+    const [box, pressed] = [scrollBox(list), li.getBoundingClientRect()];
+    let [moved, owed, scrolling] = [0, 0, false];
+    const past = () => {
+      const { top, bottom } = box.getBoundingClientRect();
+      const up = Math.max(pressed.top + moved - top, moved);
+      const down = Math.min(pressed.bottom + moved - bottom, moved);
+      return Math.min(0, up) + Math.max(0, down);
+    };
+    const beside = (/** @type {number} */ step) => entries()[entries().indexOf(li) + step];
+    const follow = () => {
+      if (!box.clientHeight) return;
+      li.style.transform = "";
+      for (let each = beside(-1); each && pressed.top + moved < middle(each); each = beside(-1)) li.after(each);
+      for (let each = beside(1); each && pressed.bottom + moved > middle(each); each = beside(1)) li.before(each);
+      const lastChosen = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
+      lastChosen.after(similarHead);
+      showSimilarHead();
+      li.style.transform = `translateY(${pressed.top + moved - li.getBoundingClientRect().top}px)`;
+    };
+    const scrollOn = (/** @type {number} */ now, last = now) => {
+      if (done.signal.aborted) return;
+      const [by, from] = [past(), box.scrollTop];
+      owed += by * EDGE_SPEED * (now - last) / 1000;
+      const step = Math.trunc(owed);
+      owed -= step;
+      li.style.transform = "";
+      box.scrollTop += step;
+      follow();
+      scrolling = by !== 0 && (!step || box.scrollTop !== from);
+      if (scrolling) requestAnimationFrame((next) => scrollOn(next, now));
+    };
+    const held = () => {
+      follow();
+      if (scrolling || !past()) return;
+      scrolling = true;
+      requestAnimationFrame((now) => scrollOn(now));
+    };
     handle.setPointerCapture(event.pointerId);
     dragging = true;
     li.classList.add("dragged");
     handle.addEventListener("pointermove", (moving) => {
-      const all = /** @type {HTMLElement[]} */ (entries());
-      const [before, after] = [all[all.indexOf(li) - 1], all[all.indexOf(li) + 1]];
-      const [top, delta] = [li.offsetTop, moving.clientY - start];
-      const middle = (/** @type {HTMLElement} */ each) => each.offsetTop + each.offsetHeight / 2;
-      if (before && top + delta < middle(before)) li.after(before);
-      else if (after && top + li.offsetHeight + delta > middle(after)) li.before(after);
-      const lastChosen = entries().filter((each) => picked.has(each.getAttribute("data-qid") ?? "")).at(-1) ?? upHead;
-      lastChosen.after(similarHead);
-      showSimilarHead();
-      start += li.offsetTop - top;
-      li.style.transform = `translateY(${moving.clientY - start}px)`;
+      moved = moving.clientY - event.clientY;
+      held();
     }, { signal: done.signal });
+    box.addEventListener("scroll", held, { signal: done.signal });
     const dropped = () => {
       done.abort();
       dragging = false;
