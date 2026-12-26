@@ -27,7 +27,8 @@
    * Once for each place that fails, and up to MOST places. It is no command, so it gets in with the kernel stuck too.
    * Firefox and Safari fail the files as a reload starts, and Safari on an iPhone has no beforeunload to know it by. So
    * what a file that stops can cause waits for LEAVING_MS, and a page that leaves in that time never sends it. Nor does
-   * one where Chromium fails the texts only as the new page takes its place, which can be long after.
+   * one where Chromium fails the texts only as the new page takes its place, which can be long after. A SyntaxError
+   * does not wait: it takes a file that came whole, and Chromium gives it no line.
    * @param {string} how
    * @param {Link[]} chain
    */
@@ -36,7 +37,8 @@
     const place = [type, stack[0]].join(" ");
     if (performance.now() - leftAt < LEAVING_MS || told.has(place) || told.size >= MOST) return;
     told.add(place);
-    const stopped = type === "LoadError" || (how === "rejection" && !stack.some((line) => LINE.test(line)));
+    const lineless = how === "rejection" && !stack.some((line) => LINE.test(line));
+    const stopped = type === "LoadError" || (lineless && type !== "SyntaxError");
     setTimeout(() => navigator.sendBeacon("/api/fault", JSON.stringify({ how, chain })), stopped ? LEAVING_MS : 0);
   };
 
