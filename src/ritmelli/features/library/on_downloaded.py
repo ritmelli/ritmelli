@@ -30,6 +30,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
         hit.thumb,
         hit.channel,
         event.added,
+        source_title=hit.title,
         from_youtube=event.of.ref == hit.ref and from_youtube(hit.ref),
     )
     shelf = library.shelf
