@@ -19,10 +19,12 @@ def test_a_missed_transition_lets_the_track_end_and_goes_idle() -> None:
 
 
 def test_a_missed_transition_after_the_stage_moved_on_only_clears_the_arm() -> None:
+    state = State().put(TransitionState(stage="finding", qid="q3", armed=TWO))
     finding = TransitionState(stage="finding", qid="q3")
-    for left in (finding, replace(finding, burst="changed")):
-        state = State().put(replace(left, armed=TWO))
-        assert transition_missed(state, MISSED) == Outcome(state.put(left))
+    assert transition_missed(state, MISSED) == Outcome(state.put(finding))
+    changed = replace(finding, burst="changed")
+    held = state.put(replace(changed, armed=TWO))
+    assert transition_missed(held, MISSED) == Outcome(state.put(changed))
 
 
 def test_a_missed_transition_of_another_arm_does_nothing() -> None:

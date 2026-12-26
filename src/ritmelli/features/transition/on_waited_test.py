@@ -1,11 +1,9 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import DropTransition, PositionRead, ReadPosition
-from ritmelli.features.playback.on_deck_moved_test import MOVED as JUMPED
+from ritmelli.audio.effects import DeckMoved, DropTransition
 from ritmelli.features.playback.ops.cued import cued
-from ritmelli.features.playback.seek import Seek
+from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.on_position_read import position_read
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
 from ritmelli.features.transition.on_deck_changed_off_air_test import LOADING
@@ -27,6 +25,7 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.storage.effects import FindAudio
 
 WAITED = Waited(WAIT, "2026-01-01T00:00:01+00:00")
+OTHER = Waited(replace(WAIT, lane="transition.again:q3"), WAITED.at)
 CHANGED = TransitionState(stage="finding", qid="q2", burst="changed")
 ON_AIR = PLAYING[PlaybackState]
 PAUSED = PlaybackState(replace(ONE, duration=100.0), "paused")
@@ -39,6 +38,7 @@ FILE = FindAudio("r5", lane="transition.next")
 def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now() -> None:
     for deck in (ON_AIR, PAUSED, STARVED):
         state = NOW_FIRST.put(CHANGED).put(deck)
+        assert waited(state, OTHER) == Outcome(state)
         ended = waited(state, WAITED)
         after = TransitionState(stage="finding", qid="q3")
         assert ended == Outcome(state.put(after), effects=(LOOKUP,))
@@ -67,6 +67,7 @@ def test_the_end_of_a_wait_with_nothing_left_to_ask_asks_nothing() -> None:
     ):
         ended = replace(state[TransitionState], burst=None)
         assert waited(state, WAITED) == Outcome(state.put(ended))
+        assert waited(state, OTHER) == Outcome(state)
 
 
 def test_the_first_change_and_the_end_of_the_wait_ask_for_the_first_entry() -> None:
@@ -87,16 +88,17 @@ def test_the_first_change_and_the_end_of_the_wait_ask_for_the_first_entry() -> N
 
 
 def test_a_jump_in_a_burst_leaves_one_request_to_the_mark_after_it() -> None:
-    read = PositionRead(ReadPosition(ONE.ref), 30.0)
+    still = NOW_FIRST.put(ON_AIR)
+    assert rewound(still)[0] == still
+    assert rewound(still.put(replace(ARMED, burst="asked")))[0] == still.put(ARMED)
     for burst in ("asked", "changed"):
-        state = NOW_FIRST.put(ON_AIR).put(replace(CHANGED, burst=burst))
-        for jumped in (Seek(30.0).apply(state), position_read(state, read)):
-            for each in (jumped.state, cued(jumped.state, JUMPED).state):
-                assert waited(each, WAITED) == Outcome(each)
-                assert next_changed(each, NextChanged()).effects == (LOOKUP, WAIT)
-                changed = deck_changed(each, MOVED)
-                assert changed.effects == (MARKED.of,)
-                assert deck_marked(changed.state, MARKED).effects == (LOOKUP,)
+        jumped, seek = rewound(still.put(replace(CHANGED, burst=burst)))
+        for each in (jumped, cued(jumped, DeckMoved(seek, 9, 0.0)).state):
+            assert waited(each, WAITED) == Outcome(each)
+            assert next_changed(each, NextChanged()).effects == (LOOKUP, WAIT)
+            changed = deck_changed(each, MOVED)
+            assert changed.effects == (MARKED.of,)
+            assert deck_marked(changed.state, MARKED).effects == (LOOKUP,)
 
 
 def test_a_song_back_in_a_burst_is_asked_twice_in_all_and_its_mix_is_armed() -> None:
@@ -106,11 +108,12 @@ def test_a_song_back_in_a_burst_is_asked_twice_in_all_and_its_mix_is_armed() -> 
     other = first.state.put(QueueState(items=queue.items[::-1]))
     away = next_changed(other, NextChanged())
     back = next_changed(away.state.put(queue), NextChanged())
-    jumped = Seek(30.0).apply(back.state)
-    assert jumped.state == state
-    for each in (back.state, jumped.state):
-        late = ResolveFailed(LOOKUP, "quit", tried)
-        assert resolve_failed(each, late) == Outcome(each)
+    jumped = rewound(back.state)[0]
+    assert jumped == state
+    for each in (back.state, jumped):
+        for again in (tried, None):
+            late = ResolveFailed(LOOKUP, "quit", again)
+            assert resolve_failed(each, late) == Outcome(each)
     ended = waited(back.state, WAITED)
     sent = (*first.effects, *away.effects, *back.effects, *ended.effects)
     assert sent == (LOOKUP, WAIT, WAIT, WAIT, LOOKUP)

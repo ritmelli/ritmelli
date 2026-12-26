@@ -54,11 +54,14 @@ def test_out_of_the_overlap_only_the_armed_transition_leaves(
     deck: PlaybackState, stage: Literal["waiting", "idle"], event: TransitionEnded
 ) -> None:
     left = TransitionState(done=PLAN, stage=stage, armed=TWO_ARMED)
-    for each in (left, replace(left, stage="finding", qid="q3", burst="changed")):
-        state = State().put(deck).put(each)
-        assert transition_ended(state, event) == Outcome(
-            state.put(replace(each, armed=None))
-        )
+    state = State().put(deck).put(left)
+    assert transition_ended(state, event) == Outcome(
+        state.put(replace(left, armed=None))
+    )
+    changed = replace(left, stage="finding", qid="q3", burst="changed")
+    assert transition_ended(state.put(changed), event) == Outcome(
+        state.put(replace(changed, armed=None))
+    )
 
 
 def test_with_repeat_on_in_the_overlap_the_end_anchors_and_leaves_it_idle() -> None:

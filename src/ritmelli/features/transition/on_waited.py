@@ -8,7 +8,9 @@ from ritmelli.ports.clock.effects import Waited
 
 
 @on(Waited)
-def waited(state: State, _event: Waited, /) -> Outcome[Result]:
+def waited(state: State, event: Waited, /) -> Outcome[Result]:
+    if event.of.lane != "transition.burst":
+        return Outcome(state)
     transition = state[TransitionState]
     ended = state.put(replace(transition, burst=None))
     if transition.burst != "changed" or possible(state) is None:
