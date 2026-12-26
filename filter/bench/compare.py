@@ -7,7 +7,7 @@ from collections.abc import Generator
 from contextlib import ExitStack, closing
 from contextvars import copy_context
 from functools import cache
-from itertools import cycle, product
+from itertools import cycle, product, zip_longest
 from pathlib import Path
 from uuid import uuid4
 
@@ -71,7 +71,7 @@ def play(seed: int) -> Steps:
     voice and one of silence. The voice only filter feeds the host. A block marked as
     silence holds other samples. A voice goes quiet, loud, quiet, for the noise gate."""
     draw, now = np.random.default_rng(seed), [LAYOUT.constants["MICFX_APP_MS"]]
-    plan = [(draw.choice(CHANGES), size) for size in draw.permutation(range(1, 961))]
+    plan = [*zip_longest(draw.choice(CHANGES, 960), draw.permutation(range(1, 961)))]
     held = cycle(draw.permutation(EFFECTS))
     for turn, (rate, channels, who) in enumerate(SCENES):
         name, on, effect = rf"Local\RitmelliTest{uuid4().hex}", set[str](), "none"
