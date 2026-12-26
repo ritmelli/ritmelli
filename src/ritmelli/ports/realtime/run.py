@@ -1,4 +1,6 @@
 import ctypes
+import sys
+import time
 from collections.abc import Callable
 
 PROCESS_POWER_THROTTLING = 4
@@ -41,6 +43,16 @@ def high_priority() -> None:
     )
     size = ctypes.sizeof(eco_qos_off)
     kernel.SetProcessInformation(process, PROCESS_POWER_THROTTLING, eco_qos_off, size)
+
+
+def awake() -> float:
+    """The seconds the PC has been awake. In Windows, time.monotonic counts its sleep
+    too."""
+    if sys.platform != "win32":
+        return time.monotonic()
+    ticks = ctypes.c_ulonglong()
+    ctypes.windll.kernel32.QueryUnbiasedInterruptTime(ctypes.byref(ticks))
+    return ticks.value / 10_000_000
 
 
 def trim_memory() -> None:
