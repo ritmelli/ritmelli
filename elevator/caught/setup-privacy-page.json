@@ -4,5 +4,5 @@
     {"file": "installer/choices_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:08:42+00:00", "tool": "python tools/lint/run.py"},
     {"file": "installer/choices_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T15:12:07+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "ad5b133df0ba27838033afd64db21e338816b10c7ce7bea54915c33d4abfb889"
+  "fingerprint": "9bc05b660d5aef07117d87083d53799b26a0d3c33c0f7e3bc4b362edadb34d04"
 }

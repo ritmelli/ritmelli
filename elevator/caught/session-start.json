@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "I001", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "a2db34c802e34281cabd0b0463ae9fa489ec6b4bdcbb18d2a776b5f11b678c1a"
+  "fingerprint": "bd33c9504d5e96f1a8a69fd6286777cddfbe8f65f7762712c32d5e4ae652c7ff"
 }

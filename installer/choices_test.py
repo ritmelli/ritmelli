@@ -42,10 +42,12 @@ def test_the_page_says_the_whole_policy(language: str) -> None:
 
 
 @pytest.mark.parametrize("language", CONTACT)
-def test_the_policy_names_the_devices_dialog_as_the_app_does(language: str) -> None:
-    texts = ROOT / "ui" / "src" / "pieces" / "devices" / "texts.toml"
-    name = tomllib.loads(texts.read_text(encoding="utf-8"))["devices.button"][language]
-    assert f"**{name}**" in " ".join(POLICY[language].split())
+def test_the_policy_names_what_the_app_shows(language: str) -> None:
+    policy = " ".join(POLICY[language].split())
+    for name in ("devices.button", "shelf.open_youtube"):
+        texts = ROOT / "ui" / "src" / "pieces" / name.split(".")[0] / "texts.toml"
+        shown = tomllib.loads(texts.read_text(encoding="utf-8"))[name][language]
+        assert f"**{shown}**" in policy
 
 
 def test_the_page_holds_no_e_mail() -> None:
