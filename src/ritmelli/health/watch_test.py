@@ -2,6 +2,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +11,7 @@ from ritmelli.audio.mock import meter
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.diagnostics.uncaught_test import outside_pytest
+from ritmelli.features.mix.state import MixState
 from ritmelli.health import rule, rules, watch
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
@@ -47,19 +49,22 @@ def started(
     return thread, stop
 
 
-def test_it_looks_once_a_second_when_there_is_a_meter_and_the_first_look_has_none_before(
+def test_it_looks_at_a_steady_pace_when_there_is_a_meter_and_the_first_look_has_none_before(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pairs: list[tuple[Look, Look]] = []
     only(monkeypatch, lambda now, before: pairs.append((now, before)))
     heard = [None, meter(0, 0.0), None, meter(960, 0.02), meter(1920, 0.04)]
-    waits, began = paced(monkeypatch, len(heard)), time.monotonic()
-    watch.start(lambda: NOW, iter(heard).__next__, FOLDER)()
+    waits = paced(monkeypatch, len(heard))
+    clock = SimpleNamespace(monotonic=iter([1.0, 2.0, 3.0]).__next__)
+    monkeypatch.setattr(watch, "time", clock)
+    states = [State().put(MixState(volume=each)) for each in (0.1, 0.2, 0.3)]
+    shown = iter([Snapshot(7, each) for each in states])
+    watch.start(shown.__next__, iter(heard).__next__, FOLDER)()
     [(first, itself), (second, before), (_, last)] = pairs
     assert (first is itself, first is before, second is last) == (True, True, True)
-    assert first[1:] == (NOW.state, heard[1], FOLDER)
-    assert second[1:] == (NOW.state, heard[3], FOLDER)
-    assert began <= first.at <= second.at <= time.monotonic()
+    assert first == (1.0, states[0], heard[1], FOLDER)
+    assert second == (2.0, states[1], heard[3], FOLDER)
     assert waits == [watch.LOOK_S] * len(heard)
 
 
@@ -117,12 +122,12 @@ def test_stop_ends_the_thread_in_the_middle_of_its_wait() -> None:
     thread, stop = started(lambda: None)
     began = time.monotonic()
     stop()
-    assert time.monotonic() - began < 1
+    assert time.monotonic() - began < watch.LOOK_S
     assert (thread.daemon, thread.is_alive()) == (True, False)
 
 
 @pytest.mark.timeout(10)
-def test_stop_waits_a_second_at_most_for_a_rule_that_hangs(
+def test_stop_gives_up_on_a_rule_that_hangs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hung, freed = threading.Event(), threading.Event()
@@ -140,4 +145,5 @@ def test_stop_waits_a_second_at_most_for_a_rule_that_hangs(
     took = time.monotonic() - began
     freed.set()
     thread.join(5)
-    assert (0.9 < took < 2, thread.is_alive()) == (True, False)
+    in_time = watch.STOP_S - 0.1 < took < 2
+    assert (in_time, thread.is_alive()) == (True, False)

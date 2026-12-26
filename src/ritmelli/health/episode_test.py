@@ -4,7 +4,7 @@ from pathlib import Path
 from ritmelli.audio.mock import meter
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.health.episode import Episode
+from ritmelli.health.episode import LATE_S, LOOK_S, Episode
 from ritmelli.health.rule import Look, Rule, Wrong
 from ritmelli.kernel import State
 
@@ -81,15 +81,14 @@ def always(recorded: Told, after: float, *ats: float) -> list[Record]:
 
 
 def test_a_night_asleep_is_no_part_of_a_wait_and_starts_it_over(recorded: Told) -> None:
-    night = 8 * 3600.0
-    told = {"over": False, "now": 10.0}
-    assert always(recorded, 10.0, 0.0, 5.0, night, night + 9) == []
-    assert always(recorded, 10.0, 0.0, 5.0, 10.0, night, night + 5) == [
-        told,
-        {"over": True, "lasted_seconds": 10.0},
+    night, late = 8 * 3600.0, LOOK_S + LATE_S
+    assert always(recorded, LATE_S, 0.0, LATE_S, night, night + LATE_S) == [
+        {"over": False, "now": LATE_S},
+        {"over": True, "lasted_seconds": LATE_S},
+        {"over": False, "now": night + LATE_S},
     ]
-    assert always(recorded, 10.0, 0.0, 4.0, 10.0) == [told]
-    assert always(recorded, 10.0, 0.0, 3.5, 10.0) == []
+    assert always(recorded, late, 0.0, late) == [{"over": False, "now": late}]
+    assert always(recorded, 7.0, 0.0, 7.0, night) == []
 
 
 def test_a_night_asleep_does_not_tell_again_what_has_no_wait(recorded: Told) -> None:

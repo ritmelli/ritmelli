@@ -178,8 +178,11 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
-    def watched(_: object, read: object, data_folder: Path, /) -> Callable[[], None]:
-        happened.append(("watch started", read, data_folder))
+    def watched(
+        snapshot: object, read: object, data_folder: Path, /
+    ) -> Callable[[], None]:
+        kept = getattr(snapshot, "__func__", None)
+        happened.append(("watch started", kept, read, data_folder))
         return lambda: happened.append("watch stopped")
 
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
@@ -200,7 +203,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
-        ("watch started", meter, tmp_path / "Ritmelli"),
+        ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
         "keeper stopped",
         "watch stopped",

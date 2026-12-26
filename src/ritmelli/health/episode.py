@@ -32,9 +32,10 @@ class Episode:
         wrong = check(now, before)
         slept = after and now.at - before.at > LOOK_S + LATE_S
         if self._began and (slept or wrong is None or wrong.of != self._began[0]):
-            lasted = (before if slept else now).at - self._began[1]
+            ended = (before if slept else now).at
             if self._told and after:
-                self._quiet_until = now.at + QUIET_S
+                lasted = ended - self._began[1]
+                self._quiet_until = ended + QUIET_S
                 diagnostics.health(code, opens=False, over=True, lasted_seconds=lasted)
             self._began, self._told = None, False
         if wrong is None or self._told:
