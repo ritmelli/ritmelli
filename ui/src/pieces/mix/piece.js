@@ -127,7 +127,7 @@ export function mount(root, { send, mirror, t }) {
       release = setTimeout(() => {
         held = false;
         draw();
-      }, HOLD_MS);
+      }, HOLD_MS + (alone() ? ALONE_EVERY_MS : 0));
       const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
       paint(gain);
       moved(gain);
