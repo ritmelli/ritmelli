@@ -1,6 +1,6 @@
 import { told } from "../../notice.js";
 import { cover } from "../cover.js";
-import { position } from "../deck/air.js";
+import { deckStatus, position } from "../deck/air.js";
 import { icon } from "../icons.js";
 import { busy, playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
@@ -54,7 +54,7 @@ export function mount(root, { send, mirror, t }) {
   function time() {
     const playback = mirror.state.playback;
     const shows = root.getClientRects().length > 0;
-    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && shows;
+    const runs = deckStatus(mirror) === "playing" && playback?.track?.duration && !document.hidden && shows;
     clearInterval(ticking);
     ticking = runs ? setInterval(drawTime, TICK_MS) : 0;
     drawTime();
@@ -63,7 +63,7 @@ export function mount(root, { send, mirror, t }) {
   function draw() {
     const { playback, library, queue } = mirror.state;
     const track = playback?.track;
-    const status = playback?.status;
+    const status = deckStatus(mirror);
     const over = Boolean(playback?.on_top.length);
     const failed = playback?.error && status !== "playing";
     const named = track ? splitTrack(track, library) : null;
@@ -93,4 +93,5 @@ export function mount(root, { send, mirror, t }) {
   new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
+  return { open };
 }

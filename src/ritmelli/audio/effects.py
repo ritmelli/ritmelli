@@ -177,6 +177,24 @@ class DeckEnded(Event, feature="queue"):
 
 
 @dataclass(frozen=True)
+class DeckStarved(Event, feature="playback"):
+    """The deck played the last block it had of the track that the LoadDeck in `of` put
+    on it, and is silent until more of its stream comes. A ResumeDeck that finds the
+    deck still with no block sends it again. After an AdoptDeck, `of` is the
+    AdoptDeck."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
+class DeckFed(Event, feature="playback"):
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
 class MarkDeck(Effect):
     """DeckMarked comes once, at the block in which the deck plays second `seconds` of
     its track, or at its next block when it is already past it. A paused deck waits. A
@@ -338,9 +356,10 @@ class SilenceQuickSounds(Effect):
 
 @dataclass(frozen=True)
 class DuckMusic(Effect):
-    """The music in the game goes down `db` decibels for `ms` milliseconds, then back
-    by itself, on a ramp of one block each way; the headphones stay as they are. A new
-    one replaces the one before, and zero in either ends it."""
+    """The music goes down `db` decibels for `ms` milliseconds, in the game and in the
+    headphones, then back by itself: down in one block, back at 20 dB a second. One's
+    own voice in the headphones stays as it is. A new one replaces the one before, and
+    zero in either ends it."""
 
     db: float
     ms: int
@@ -507,13 +526,16 @@ class ArmTransition(Effect):
 class DeckHandedOver(Event, feature="transition"):
     """The next track went on air at `frame` of the sound, at its second `seconds`, with
     the track going out at second `out_seconds`. The one going out plays on under it
-    to the end of the transition, and gives no DeckEnded. It comes also after a
-    DropTransition that reached the sound too late."""
+    to the end of the transition, and gives no DeckEnded. Its audio was read to its
+    second `file_end`, which is before its length when the stream was given up; None
+    when nothing says it. It comes also after a DropTransition that reached the sound
+    too late."""
 
     of: ArmTransition
     frame: int
     seconds: float
     out_seconds: float
+    file_end: float | None = None
 
 
 @dataclass(frozen=True)

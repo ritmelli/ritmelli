@@ -17,10 +17,15 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
         return Outcome(after)
     asked = wanted(after)
     if before.list_read:
+        chosen_mic_came = asked.mic not in (DEFAULT, *before.inputs)
         mic_moved = default_mic(listed) not in (None, default_mic(before))
-        moved = (asked.mic == DEFAULT and mic_moved) or (
-            asked.headphones == DEFAULT
-            and event.default_output != before.default_output
+        moved = (
+            chosen_mic_came
+            or (asked.mic == DEFAULT and mic_moved)
+            or (
+                asked.headphones == DEFAULT
+                and event.default_output != before.default_output
+            )
         )
     else:
         moved = moved_since_start(after)

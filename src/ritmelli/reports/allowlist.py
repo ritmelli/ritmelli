@@ -37,7 +37,7 @@ PLACES = (
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
-    " _check_apart _copy _decode _reserve _tell ritmelli-reports"
+    " _check_apart _copy _decode _reserve _tell stall-watch ritmelli-reports"
 ).split()
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
@@ -58,7 +58,7 @@ NUMBERS = {
     "playback.stuck_loading": "shelf youtube recommended sent_to_sound saving saved over lasted_seconds",
     "playback.silent_midway playback.sounds_while_*": "shelf youtube at_seconds repeat over",
     "playback.gave_up queue.stopped": "queued offline",
-    "queue.stream_again queue.ended_early": "shelf youtube retries at_seconds lost_most queued",
+    "queue.stream_again queue.ended_early transition.ended_early": "shelf youtube retries at_seconds lost_most queued",
     "transition.*": "ready_seconds ready_whole near_end",
     "sound.dried": "lap_seconds readers in_a_transition over more",
     "youtube.attested youtube.attest_*": "took_seconds",

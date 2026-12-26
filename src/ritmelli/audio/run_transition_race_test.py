@@ -10,8 +10,10 @@ from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
     DeckEnded,
+    DeckFed,
     DeckHandedOver,
     DeckStarted,
+    DeckStarved,
     GainAimed,
     LoudnessMeasured,
     MarkDeck,
@@ -21,11 +23,13 @@ from ritmelli.audio.effects import (
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
     Ended,
+    Fed,
     Load,
     Measured,
     NotifyAt,
     SpliceDone,
     Started,
+    Starved,
     TransitionLate,
 )
 from ritmelli.audio.run_test import detached as detached
@@ -91,11 +95,15 @@ def test_a_load_while_the_tick_takes_the_handover_waits_and_goes_to_the_deck_on_
         lock.step("loaded")
 
     def meanwhile(
-        arm: ArmTransition, frame: int, seconds: float, out_seconds: float
+        arm: ArmTransition,
+        frame: int,
+        seconds: float,
+        out_seconds: float,
+        file_end: float,
     ) -> DeckHandedOver:
         threading.Thread(target=person).start()
         assert lock.until("waits")
-        return DeckHandedOver(arm, frame, seconds, out_seconds)
+        return DeckHandedOver(arm, frame, seconds, out_seconds, file_end)
 
     monkeypatch.setattr("ritmelli.audio.run.DeckHandedOver", meanwhile)
     run.on_event(HANDED)
@@ -111,7 +119,8 @@ def test_the_end_and_the_measure_of_b_before_the_adopt_come_out_with_it(
     loaded: bool,
 ) -> None:
     _, posted, _ = armed_with(B)
-    for event in (HANDED, Measured(3, -11.0, True), Ended(3, 96000, 20.0)):
+    dry = (Starved(3, 95040), Fed(3))
+    for event in (HANDED, Measured(3, -11.0, True), *dry, Ended(3, 96000, 20.0)):
         run.on_event(event)
     if loaded:
         run.load_deck(C, posted.append)
@@ -120,6 +129,8 @@ def test_the_end_and_the_measure_of_b_before_the_adopt_come_out_with_it(
     adopted = [
         LoudnessMeasured(adopt, -11.0),
         GainAimed(adopt, gain_db(-11.0)),
+        DeckStarved(adopt),
+        DeckFed(adopt),
         DeckEnded(adopt, 96000, 20.0),
         LoudnessMeasured(adopt, -12.0),
         GainAimed(adopt, gain_db(-12.0)),

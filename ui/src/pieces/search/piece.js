@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { notice, noticeDone } from "../../notice.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -8,6 +8,7 @@ import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
+import { quick, short as shortSound } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
 import { seen } from "../seen.js";
@@ -94,6 +95,22 @@ function pasted(link) {
 }
 
 /**
+ * Whether a click on `target` plays the line of a result: a line that can play is a button.
+ * @param {EventTarget | null} target
+ */
+export function playsLine(target) {
+  return target instanceof Element && Boolean(target.closest("button.line"));
+}
+
+/**
+ * Whether a click on `target` is on Cancel.
+ * @param {EventTarget | null} target
+ */
+export function cancels(target) {
+  return target instanceof Element && Boolean(target.closest(".cancel"));
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -123,9 +140,9 @@ export function mount(root, { send, mirror, t }) {
    * click one.
    */
   const watchers = [false, true].map((early) => new IntersectionObserver(
-    (seen) => {
+    (entries) => {
       if (early && lit && !shelf.hidden) return;
-      if (seen.some((each) => each.isIntersecting)) next();
+      if (entries.some((each) => each.isIntersecting)) next();
     },
     { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
   ));
@@ -219,8 +236,8 @@ export function mount(root, { send, mirror, t }) {
     if (looked !== now) return;
     Object.assign(now, { more: false, stuck: "key" in page });
     if (!("key" in page)) {
-      const seen = new Set(now.hits.map((hit) => hit.ref));
-      const added = page.filter((hit) => !seen.has(hit.ref));
+      const refs = new Set(now.hits.map((hit) => hit.ref));
+      const added = page.filter((hit) => !refs.has(hit.ref));
       now.asked += PAGE;
       now.dry = added.length ? 0 : now.dry + 1;
       now.hits = added.length ? [...now.hits, ...added] : now.hits;
@@ -385,24 +402,40 @@ export function mount(root, { send, mirror, t }) {
     const deck = mirror.state.playback;
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
-      const { look, percent } = saveLook(mirror.state, video);
-      const named = lit && look === "save" ? () => t("search.result.download_label", { title }) : t;
+      const { look: saveState, percent } = saveLook(mirror.state, video);
+      const named = lit && saveState === "save" ? () => t("search.result.download_label", { title }) : t;
       paintSave(save, mirror.state, named, looks);
       /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const status =
+      const rowStatus =
         deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
-      const failed = look === "retry";
-      li.toggleAttribute("data-on-deck", status !== "ended");
-      li.toggleAttribute("data-loading", status === "loading");
+      const failed = saveState === "retry";
+      li.toggleAttribute("data-on-deck", rowStatus !== "ended");
+      li.toggleAttribute("data-loading", rowStatus === "loading");
       from.classList.toggle("failed", failed);
       from.textContent = failed ? t("search.result.download_failed") : (li.dataset.from ?? "");
-      const play = status === "ended" ? "search.result.play" : "search.result.play_on_deck";
+      const play = rowStatus === "ended" ? "search.result.play" : "search.result.play_on_deck";
       line.setAttribute("aria-label", t(play, { title }));
     }
     if (lit) markQueued();
+    markQuick();
+  }
+
+  /**
+   * On the desk, the key of a record is pressed while it is a quick sound, and says under the mouse what a press does. A
+   * record short enough to be one by itself keeps it pressed and disabled, as nothing takes it out.
+   */
+  function markQuick() {
+    for (const key of /** @type {NodeListOf<HTMLButtonElement>} */ (shelfList.querySelectorAll(".quick-sounds"))) {
+      const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
+      if (!record) continue;
+      const on = quick(record);
+      key.disabled = shortSound(record);
+      key.setAttribute("aria-pressed", String(on));
+      key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
+    }
   }
 
   /** On the desk, + Queue of a row reads Queued, in its name too, while the queue holds its video or its record. */
@@ -469,8 +502,32 @@ export function mount(root, { send, mirror, t }) {
       li.append(save);
     }
     if (record && !lit) li.append(...shelved(record, name, words, sub));
+    else if (record) li.append(quickKey(record.id, name));
     li.append(queue);
     return li;
+  }
+
+  /**
+   * The key that puts a record of the shelf in the quick sounds, or takes it out. Its notice says what the press did,
+   * unless a state newer than the reply already says otherwise, as when a reply comes late, after another press.
+   * @param {string} id
+   * @param {string} name
+   */
+  function quickKey(id, name) {
+    const key = made("button", "quick-sounds");
+    key.innerHTML = icon("bolt");
+    key.dataset.id = id;
+    key.setAttribute("aria-label", `${t("quick.title")}: ${name}`);
+    key.addEventListener("click", async () => {
+      const add = key.getAttribute("aria-pressed") === "false";
+      const reply = await send("edit", { id, quick: add });
+      const record = mirror.state.library?.shelf.find((each) => each.id === id);
+      if (!reply.ok) notice(reply.error);
+      else if (mirror.rev <= reply.rev || record?.quick === add) {
+        noticeDone(t(add ? "shelf.quick_added" : "shelf.quick_removed"));
+      }
+    });
+    return key;
   }
 
   /**
@@ -635,4 +692,5 @@ export function mount(root, { send, mirror, t }) {
     else if (turned || drawShelf()) draw();
     else mark();
   });
+  return { pill, field: input };
 }
