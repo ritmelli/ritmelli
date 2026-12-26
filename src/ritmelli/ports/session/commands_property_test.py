@@ -98,7 +98,7 @@ class Session:
         if torn:
             field, own = draw.choice((("id", "{}"), ("name", True), ("args", "{}")))
             del message[field]
-            values = (None, 0, 7, [], [id_], own)
+            values: Any = (None, 0, 7, [], [id_], own)
             message |= draw.choice([{}, *({field: v} for v in values)])
         requests = [*self.running.values()].count("request")
         full = requests >= 2 if name == "request" else len(self.running) - requests >= 3
