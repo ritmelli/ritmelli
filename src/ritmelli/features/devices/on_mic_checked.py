@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.left import left
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
@@ -10,6 +11,8 @@ from ritmelli.ports.sound_device.effects import CheckDevices, MicChecked, RunMic
 @on(MicChecked)
 def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
     devices, error = state[DevicesState], state[PlaybackState].error
+    if left(devices, event.mic):
+        return Outcome(state)
     if event.filtered:
         warned = error is not None and error.key.startswith("devices.mic_")
         ready = errored(state, None) if warned else state
