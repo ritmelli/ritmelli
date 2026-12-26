@@ -16,7 +16,6 @@ from aiohttp.test_utils import RawTestServer
 from ritmelli.kernel import Role
 from ritmelli.ports.process.child import open_child
 from ritmelli.ports.session import child
-from ritmelli.ports.session.child import Asked
 from ritmelli.ports.session.child_test import SKIP
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.relay_test import FROM_PC, FROM_SERVER, HELLO, Relay
@@ -27,7 +26,7 @@ type How = Callable[[Started, Relay], Awaitable[None]]
 
 STARTS_S = 20
 RUN = """
-import asyncio, random, socket, sys, time
+import asyncio, random, socket, sys, threading, time
 from ritmelli.ports.session import child, local_app
 {}
 sys.exit(child.main([]))
@@ -42,7 +41,9 @@ child.Outbound = checked
 child.Clock = lambda *of: print([*of] == timed, flush=True) or clock(*of)
 """
 LOOKS_FOREVER = """
-child.LEAVE_S = 60
+child.LEAVE_S, local_app.RECONNECT_S = 60, 0
+sys.stdin.reconfigure(encoding="ascii", errors="strict")
+threading.excepthook = lambda _: None
 def looks(*_, **__):
     print("looks", flush=True)
     time.sleep(60)
@@ -52,7 +53,7 @@ CLOSES_FOREVER = """
 child.LEAVE_S = 0.2
 child.Link.close = lambda *_: asyncio.sleep(60)
 """
-ASKED = Asked("https://relay.invalid", HELLO["app"], 1, TOKEN, HELLO["invite"])
+ASKED = child.Asked("https://relay.invalid", HELLO["app"], 1, TOKEN, HELLO["invite"])
 LINE: dict[str, Any] = ASKED._asdict() | {"voice": False, "abi": ""}
 CAPS = 'event: caps\ndata: {"role": "remote", "commands": []}\n\n'
 
@@ -139,10 +140,8 @@ def test_a_child_that_something_holds_says_the_same_reason_and_is_gone(
     monkeypatch.setattr(child, "sleep", did.append)
     monkeypatch.setattr(child, "say", stops)
     monkeypatch.setattr(os, "_exit", partial(stops, error=SystemExit))
-    for lines, reason in (
-        (["voice on\n", "stop\n"], "host_ended"),
-        (["unstoppable\n"], "host_left"),
-    ):
+    ways = (["voice on\n", "stop\n"], "host_ended"), (["unstoppable\n"], "host_left")
+    for lines, reason in ways:
         did.clear()
         with pytest.raises(SystemExit):
             child.listen(lines, did.append)
@@ -224,8 +223,7 @@ def test_a_redirect_of_the_relay_to_the_app_asks_it_nothing(
             started = Started(client.port, relay, CHECKED)
             await until(lambda: relay.requests[1:])
             started.child.close()
-            said = ["True", "True", "ended host_left"]
-            assert await started.ended() == (0, said, [])
+            assert await started.ended() == (0, ["True", "True", "ended host_left"], [])
             assert {*roles} == {Role.REMOTE}
 
     served(planted(request), role_of, talk)
@@ -235,7 +233,7 @@ def test_a_redirect_of_the_relay_to_the_app_asks_it_nothing(
 def test_nothing_that_hangs_holds_a_child_once_its_session_is_over(
     request: pytest.FixtureRequest,
 ) -> None:
-    streams, refuses = list[web.Request](), asyncio.Event()
+    streams, refuses = list[Any](), asyncio.Event()
 
     def role_of(sent: web.Request, /) -> Role:
         streams.append(sent)
@@ -243,13 +241,15 @@ def test_nothing_that_hangs_holds_a_child_once_its_session_is_over(
 
     async def talk(client: Client) -> None:
         async with (relay := Relay()):
-            at_once = f"{LOOKS_FOREVER}local_app.RECONNECT_S = 0"
-            failed = Started(client.port, None, at_once)
+            failed = Started(client.port, None, LOOKS_FOREVER)
             await until(lambda: "looks" in failed.said)
+            failed.child.write(f"{HELLO['invite']} \u00e9\n".encode())
+            await until(lambda: failed.told)
+            assert HELLO["invite"] not in failed.told[0]
             refuses.set()
-            assert streams[0].transport is not None
             streams[0].transport.close()
-            assert await failed.ended(STARTS_S) == (1, ["looks"], [("session", True)])
+            faults = [("listen", True), ("session", True)]
+            assert await failed.ended(STARTS_S) == (1, ["looks"], faults)
             refuses.clear()
             closed = Started(client.port, None, LOOKS_FOREVER)
             await until(lambda: "looks" in closed.said)

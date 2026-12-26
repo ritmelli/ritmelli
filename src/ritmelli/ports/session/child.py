@@ -1,7 +1,6 @@
-"""One session, in a process of its own: it follows the app on this PC as the `remote`
-role, and only then links to the relay, again after each drop. Its input is the json
-that USAGE names, and then `stop`, from the person, or the end, as the app closes. Its
-output has a line for each fact: `linked`, `lost` and, as the last, `ended <reason>`."""
+"""One session, in a process: it links to the relay only after the app gives the
+`remote` role. In come the json that USAGE names and `stop`, from the person, or the
+end, as the app closes. Out go `linked`, `lost` and, as the last, `ended <reason>`."""
 
 import asyncio
 import json
@@ -19,6 +18,7 @@ from typing import Any, NamedTuple, NoReturn
 from aiohttp import ClientSession
 
 from ritmelli import diagnostics
+from ritmelli.diagnostics import uncaught
 from ritmelli.kernel import Constant
 from ritmelli.ports.http.run import tls
 from ritmelli.ports.process.stdout import say
@@ -210,4 +210,5 @@ def main(args: Sequence[str]) -> int:
             print(USAGE, file=sys.stderr)
             return CANNOT_RUN
     diagnostics.to_stderr()
-    return asyncio.run(session(asked, lines))
+    with uncaught.heard():
+        return asyncio.run(session(asked, lines))

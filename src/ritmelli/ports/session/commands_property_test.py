@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import random
 from collections import Counter
 from collections.abc import Callable
@@ -49,6 +50,7 @@ class Session:
         self.ran: list[dict[str, Any]] = []
         self.refused: list[dict[str, Any]] = []
         self.expected: list[Any] = []
+        self.owed: list[str] = []
         self.ended = WeakSet[Any]()
 
     async def until(self, free: Callable[[], bool]) -> None:
@@ -74,15 +76,17 @@ class Session:
         return answer
 
     async def say(self, reply: object) -> None:
-        """The link ends one reply alone when `one` says how, or all those it holds."""
+        """The link ends one reply alone when `one` says how, or all those it holds.
+        asyncio owes an error from the next turn on, when no close reads its task."""
         self.got.said(reply)
         self.waiting.append(one := asyncio.Future[Any]())
         await self.until(lambda: one.done() or self.now["link"] != "holds")
         self.waiting.remove(one)
-        if one.done() and one.result():
-            raise one.result()
-        if not one.done() and self.now["link"] == "drops":
-            raise ConnectionResetError
+        drop = ConnectionResetError if self.now["link"] == "drops" else None
+        if how := one.result() if one.done() else drop:
+            if how is not asyncio.CancelledError:
+                asyncio.get_running_loop().call_soon(self.owed.append, repr(how()))
+            raise how
         self.ended.add(asyncio.current_task())
 
     def step(self) -> tuple[str, object]:
@@ -148,15 +152,12 @@ class Session:
 
 
 async def sequence(
-    seed: int, kept: int, most: int, alone: int, answers: list[Any]
-) -> list[str]:
+    seed: int, kept: int, most: int, alone: int, answers: list[Any], told: list[str]
+) -> tuple[list[str], list[str]]:
     """An hour goes by in each turn of the loop. An even seed closes with none alive.
-    It gives the kind of each step, and the errors of replies that asyncio told."""
+    It gives the kind of each step, and the errors of replies that asyncio owes."""
     loop, idle = asyncio.get_running_loop(), seed % 2 == 0
-    ways = (ConnectionResetError, *(GONE if alone else ()))
-    gone = {repr(way()) for way in ways if way is not asyncio.CancelledError}
-    broke = list[str]()
-    loop.set_exception_handler(lambda _, why: broke.append(repr(why.get("exception"))))
+    loop.set_exception_handler(lambda _, why: told.append(repr(why.get("exception"))))
     session = Session(seed, kept, most, alone, answers)
     steps = list[tuple[str, object]]()
     while len(steps) < 150 or {not session.running, not session.waiting} != {idle}:
@@ -170,14 +171,14 @@ async def sequence(
         session.got.reset_mock()
         session.expected.clear()
     session.ending |= dict.fromkeys(session.running, answers[0])
+    owed = [*session.owed]
     closing = asyncio.Task(session.commands.close(), loop=loop, eager_start=True)
     session.commands.take({"id": "late", "name": "skip", "args": {}})
     await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
     session.commands.take({})
     left = [*session.got.mock_calls, *session.ended, *asyncio.all_tasks()]
     assert left == [asyncio.current_task()], f"seed {seed}, closed"
-    assert {*broke} <= gone, f"seed {seed}, closed"
-    return [*(kind for kind, _ in steps), *broke]
+    return [kind for kind, _ in steps], owed
 
 
 @pytest.mark.parametrize(("most", "alone", "kinds"), [(1000, 0, 13), (3, 4, 19)])
@@ -186,11 +187,16 @@ async def sequence(
 def test_commands_in_any_order_bring_what_the_rules_say(
     heard: list[Any], most: int, alone: int, kinds: int
 ) -> None:
-    """No sequence of the first ones fills the link. The others fill it many times."""
-    decided = Counter[str]()
+    """No sequence of the first ones fills the link. The others fill it many times.
+    Some tasks end in a cycle, and asyncio tells their errors once it is collected."""
+    decided, owed, told = Counter[str](), Counter[str](), list[str]()
     for seed, kept in zip(range(SEED, SEED + 40), [0, 5, 5, 5, 5] * 8, strict=True):
         with patch.multiple(
             "ritmelli.ports.session.commands", REPLIES_KEPT=kept, REPLIES_WAITING=most
         ):
-            decided.update(asyncio.run(sequence(seed, kept, most, alone, heard)))
+            ran = asyncio.run(sequence(seed, kept, most, alone, heard, told))
+        decided.update(ran[0] + ran[1])
+        owed.update(ran[1])
+    gc.collect()
+    assert Counter(told) == owed
     assert [n > 50 for n in decided.values()] == [True] * kinds, decided
