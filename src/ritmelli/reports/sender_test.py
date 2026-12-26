@@ -130,7 +130,7 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
 
 def test_a_no_counts_from_the_next_report_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
     gone, asked, envelope = list[str](), list[str](), Report.envelope
 
@@ -153,7 +153,7 @@ def test_a_no_counts_from_the_next_report_on(
     run.put("a", "b", "c", "d", "e", "f", "g")
     run.sender.start()
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
-    assert asked.count("a") == 2
+    assert (asked.count("a"), asked.count("f"), recorded) == (2, 5, [])
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
