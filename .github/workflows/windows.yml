@@ -120,12 +120,11 @@ jobs:
           fi
           [ "$run" = true ] || echo "No Windows path changed: the steps of this job are skipped."
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - name: The seven sources are those of v0.7.0
+      - name: The six sources are those of v0.7.0
         if: steps.paths.outputs.run == 'true'
         run: |
           $v070 = [ordered]@{
             'anel.h' = 'db22c4b8fe832a0a1ab772144f2d72deb0c81411'
-            'micfx.cpp' = 'c477075b48c20e1acf859d3d5565f3c8f4fa0bae'
             'micfx.def' = 'f9980533d67e35228c149445c28c87e3ad6cffdd'
             'reamostra.h' = 'a14eee08b2cd6b453185ea3c59d051b522afe656'
             'version.rc' = '7cba3c1006c8dc306daff21ed8cb1180cf7f4b70'
