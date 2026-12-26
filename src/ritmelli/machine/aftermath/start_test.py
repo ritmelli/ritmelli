@@ -3,6 +3,8 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NoReturn
+from unittest import mock
 
 import pytest
 
@@ -81,10 +83,10 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
     waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
     assert (waits, turns) == ([20, 600, 600, 600, 600, 600], [None] * 5)
-    told = [(each["process"], each["where"]) for each in recorded]
-    first = {("app", f"aftermath.{name}") for name in ("broken", "odd", "updater")}
-    assert {*told[:3]} == first
-    assert told[3:] == [("updater", "round"), ("app", "aftermath.updater")]
+    told = [(each["process"], each["where"], each["opens"]) for each in recorded]
+    broken = [("app", f"aftermath.{n}", True) for n in ("broken", "odd", "updater")]
+    assert {*told[:3]} == {*broken}
+    assert told[3:] == [("updater", "round", True), broken[2]]
     assert "Secreto" not in str(recorded)
 
 
