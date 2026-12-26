@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed import deck_changed
@@ -46,5 +47,7 @@ def test_only_a_youtube_recommendation_at_the_front_is_prepared_while_waiting() 
     for items in ((), (TWO, SIMILAR), (local, SIMILAR)):
         state = waiting.put(QueueState(items=items))
         assert not next_changed(state, NextChanged()).effects
-    for state in (PLAYING, FIRST.put(WAITING)):
+    four = Record("r4", "Four", 180.0, "ccccccccccc", None, None, "2026-01-01")
+    saved = waiting.put(LibraryState(shelf=(four,)))
+    for state in (PLAYING, FIRST.put(WAITING), saved):
         assert not next_changed(state, NextChanged()).effects
