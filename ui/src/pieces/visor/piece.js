@@ -485,7 +485,7 @@ export function mount(root, tools, summary) {
     const live = liveNow();
     const next = mirror.state.queue?.items[0]?.ref ?? "";
     // A jump drops the plan until it is made again. A record of the shelf, drawn whole from its file, stays kept.
-    const queued = coming || (next.startsWith("shelf:") && waveOf(next)) ? next : "";
+    const queued = coming || (next.startsWith("shelf:") && isKept(next)) ? next : "";
     const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
     // Widening the desk can bring the last beats back into view after the old stream has closed.
