@@ -8,9 +8,9 @@ exist, and the folder it goes in must. It appears whole, in one move, or not at 
 of two runs to one FOLDER the last to end stops with an error. A run that fails, or that
 a Ctrl+C stops, leaves nothing else there. One that is killed, or whose cleanup the
 system refuses, can leave a folder named ritmelli-page-... beside FOLDER, and the next
-one works. The version is the one of the tag that this clone is on, which SOURCE.txt
-points to. The link is the address, from that of the page, under which the page will
-reach the app, so it ends in /."""
+one works. No run saves bytecode: a full disk cuts it, and Python stops at a cut file.
+The version is the one of the tag of that commit, which SOURCE.txt points to. The link
+is the address of the app from that of the page, so it ends in /."""
 
 import argparse
 import re
@@ -39,12 +39,9 @@ def committed() -> bytes:
     return done.stdout
 
 
-def built(archive: bytes, source: Path, version: str, link: str) -> dict[str, bytes]:
-    """The page by the code of the commit. Python saves no bytecode meanwhile: on a full
-    disk it would leave cut .pyc files in the environment, which stop the next run."""
-    with tarfile.open(fileobj=BytesIO(archive)) as tar:
+def built(source: Path, version: str, link: str) -> dict[str, bytes]:
+    with tarfile.open(fileobj=BytesIO(committed())) as tar:
         tar.extractall(source, filter="data")
-    sys.dont_write_bytecode = True
     sys.path.insert(0, str(source / "src"))
     import ritmelli.features
     from ritmelli.kernel.command import discover
@@ -69,12 +66,10 @@ def main(argv: list[str], /) -> None:
         parser.error(f"version {given.version!r} is not three numbers")
     if not given.link.endswith("/"):
         parser.error(f"link {given.link!r} does not end in /")
-    archive = committed()
     beside = folder.with_name(f"ritmelli-page-{uuid4().hex}")
     try:
         try:
-            beside.mkdir()
-            page = built(archive, beside / "source", given.version, given.link)
+            page = built(beside / "source", given.version, given.link)
             for path, content in page.items():
                 file = beside / "page" / path
                 file.parent.mkdir(parents=True, exist_ok=True)
@@ -87,4 +82,5 @@ def main(argv: list[str], /) -> None:
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     main(sys.argv[1:])
