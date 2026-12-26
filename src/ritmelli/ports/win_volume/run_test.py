@@ -18,6 +18,14 @@ DEFAULTS = {(1, 1): "Line In (USB)"}
 NAME_READ = ("{A45C254E-DF1C-4EFD-8020-67D146A850E0}", 14, 24)
 SDK_ORDER = ["GetCount", "GetAt", "GetValue", "Activate", "OpenPropertyStore", "GetId"]
 E_NOTFOUND = 0x80070490 - (1 << 32)
+VT_LPWSTR = 31
+
+
+def give_text(text: str, value: Any) -> int:
+    failure: int = ctypes.windll.shlwapi.SHStrDupW(text, ctypes.byref(value[0], 8))
+    if not failure:
+        value[0].head = VT_LPWSTR
+    return failure
 
 
 def fake_device(audio: Any) -> Any:
@@ -43,7 +51,7 @@ def fake_device(audio: Any) -> Any:
             read = (str(key[0].fmtid), key[0].pid, ctypes.sizeof(value[0]))
             if read != NAME_READ or self.name is None:
                 return 0
-            return duplicate(self.name, ctypes.byref(value[0], 8))
+            return give_text(self.name, value)
 
     return Device
 
@@ -84,6 +92,23 @@ def fake_enumerator(
     return Enumerator
 
 
+def log_releases(monkeypatch: pytest.MonkeyPatch, log: list[str]) -> None:
+    ole32, read = ctypes.windll.ole32, ctypes.wstring_at
+    clear, free = ole32.PropVariantClear, ole32.CoTaskMemFree
+
+    def cleared(value: Any) -> int:
+        kind = ctypes.cast(value, ctypes.POINTER(ctypes.c_ushort))[0]
+        log.append(f"clear {kind}")
+        return clear(value)
+
+    def freed(text: Any) -> None:
+        log.append(f"free {read(text)}")
+        free(text)
+
+    monkeypatch.setattr(ole32, "PropVariantClear", cleared)
+    monkeypatch.setattr(ole32, "CoTaskMemFree", freed)
+
+
 def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> None:
     com.enter_com()
     import comtypes
@@ -91,37 +116,26 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
     audio = run.core_audio()
     order = [m.name for m in audio.IPropertyStore._methods_ + audio.IMMDevice._methods_]
     enumerator = fake_enumerator(audio, ENDPOINTS)
-    clear = ctypes.windll.ole32.PropVariantClear
-    free = ctypes.windll.ole32.CoTaskMemFree
     log: list[str] = []
 
     def create(clsid: Any, interface: Any) -> Any:
         log.append("create")
         return enumerator().QueryInterface(interface)
 
-    def cleared(value: Any) -> int:
-        log.append("clear")
-        return clear(value)
-
-    def freed(text: Any) -> None:
-        log.append(f"free {ctypes.wstring_at(text)}")
-        free(text)
-
     monkeypatch.setattr(run, "enter_com", lambda: log.append("enter"))
     monkeypatch.setattr(comtypes, "CoCreateInstance", create)
-    monkeypatch.setattr(ctypes.windll.ole32, "PropVariantClear", cleared)
-    monkeypatch.setattr(ctypes.windll.ole32, "CoTaskMemFree", freed)
+    log_releases(monkeypatch, log)
     assert run.devices() == run.Devices(
         inputs=("IN 2 (2- BEHRINGER UMC 404HD 192k)",),
         outputs=("Speakers (USB)",),
         default_input="Line In (USB)",
         default_output=None,
     )
-    assert (log, enumerator.alive()) == (["enter", "create", *["clear"] * 3], 0)
+    assert (log, enumerator.alive()) == (["enter", "create", *["clear 31"] * 3], 0)
     assert run.capture_names() == {
         "{5d2a-a1}": "IN 2 (2- BEHRINGER UMC 404HD 192k)",
     }
-    read = ["enter", "create", f"free {ENDPOINTS[0][2]}", "clear"]
+    read = ["enter", "create", f"free {ENDPOINTS[0][2]}", "clear 31"]
     assert (log[5:], enumerator.alive()) == (read, 0)
     assert order == SDK_ORDER
 
@@ -132,36 +146,26 @@ def test_a_text_that_cannot_be_read_still_goes_back_to_windows(
     com.enter_com()
     import comtypes
 
-    audio, ole32 = run.core_audio(), ctypes.windll.ole32
+    audio = run.core_audio()
     enumerator, returned = fake_enumerator(audio, ENDPOINTS), list[str]()
     value = audio.IPropertyStore._methods_[2].argtypes[1]._type_
 
     def create(clsid: Any, interface: Any) -> Any:
         return enumerator().QueryInterface(interface)
 
-    def logged(name: str) -> None:
-        release = getattr(ole32, name)
-
-        def released(memory: Any) -> int:
-            returned.append(name)
-            return release(memory)
-
-        monkeypatch.setattr(ole32, name, released)
-
     def unreadable(memory: Any) -> str:
         raise MemoryError
 
     monkeypatch.setattr(comtypes, "CoCreateInstance", create)
-    logged("CoTaskMemFree")
-    logged("PropVariantClear")
+    log_releases(monkeypatch, returned)
     monkeypatch.setattr(value, "text", property(unreadable))
     with pytest.raises(MemoryError):
         run.devices()
-    assert returned == ["PropVariantClear"]
+    assert returned == ["clear 31"]
     monkeypatch.setattr(ctypes, "wstring_at", unreadable)
     with pytest.raises(MemoryError):
         run.capture_names()
-    assert returned == ["PropVariantClear", "CoTaskMemFree"]
+    assert returned == ["clear 31", f"free {ENDPOINTS[0][2]}"]
 
 
 def test_a_name_windows_leaves_empty_reads_as_empty_text(
@@ -177,7 +181,10 @@ def test_a_name_windows_leaves_empty_reads_as_empty_text(
         return enumerator().QueryInterface(interface)
 
     monkeypatch.setattr(comtypes, "CoCreateInstance", create)
+    log = list[str]()
+    log_releases(monkeypatch, log)
     assert run.devices().inputs == ("",)
+    assert log == ["clear 0", "clear 31"]
 
 
 def test_the_real_executor_raises_until_the_sound_starts() -> None:
