@@ -15,7 +15,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - andamento = tempo (the beats per minute of the start or of the end of a track)
 - anel = ring
 - anel de teste = test ring (a ring with a name of its own, `Local\RitmelliTest...`, that a test or a proof creates in place of the filter's; never the filter's ring)
-- anfitrião = session host (the person whose PC plays the music of a session; the host of a reason such as `host_left`)
+- anfitrião = session host (the person who made the invite of a session; the host of the reason `host_left`)
 - anotado = noted (one of the last errors the app saw, kept so that a report the person asks for can take it along)
 - aparelho mudo = silent device (one that opens with no error and gives no frame, until its cable is pulled)
 - aquecer = warm (making a source child ready before a request: its libraries imported and its connections fresh)
@@ -53,6 +53,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - deixar no ponto = cue (put a deck at a point of its track: a seek, or the next deck going on from a kept block)
 - deslocamento = semitone shift (the semitones from the speaker pitch to the voice pitch, from -24 to +24)
 - destino = destination (the Sentry project that takes the reports of a build: one for the test builds, one for the published ones)
+- diário = journal (diagnostics.jsonl, in the logs of the data folder: a line of JSON per journal record of the app, from one run to the next; the journal of transitions is another one)
 - disco = record (one item of the shelf, with its audio file in the data folder)
 - disjuntor = breaker (the count that turns the fast stream off in a child: two failures in a row, or one that says "not a bot")
 - doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
@@ -78,6 +79,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
 - fatia = slice
 - ficha = kind (a kind of change, in kinds.toml)
+- fila em disco = spool (the folder where a report waits until it leaves the PC, with the last ones that left)
 - fileira dos botões = button row (the four round buttons at the bottom of the phone: Mute voice and the panes Effects, Queue and Shelf; they never move from one pane to another)
 - filho = child (the same exe in a process of its own, running the code of one source in `--source` or the voice changer in `--voice-changer`, so the app never imports it)
 - filho vivo = live child (a child that answers many requests with its libraries already loaded)
@@ -164,9 +166,11 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - quadro da pilha = stack frame (one place of the stack of an error or of a thread: its file, function and line; the last frame of a record is where the error broke or where the thread stands; not a frame of the sound)
 - queda = outage (why a hosted page is not live now)
 - queda nativa = native crash (a process that died inside a DLL or an exe, with no error of Python: the number Windows gave it, such as `0xC0000005`, and the module it died in, with its version and the address, or only `other`)
+- quem gravou = written by (the run of the app that wrote a journal record, as its version, its commit and its Windows; after an update it is not the app of now)
 - raia = lane (an effect label: an event older than the newest effect of its lane is dropped)
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
+- rascunho = draft (a report a person asked for, as they read it before it is kept)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)

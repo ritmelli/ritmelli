@@ -188,8 +188,8 @@ class DeckStarved(Event, feature="playback"):
 
 @dataclass(frozen=True)
 class DeckFed(Event, feature="playback"):
-    """The deck in `of` plays again after a DeckStarved. None comes when a
-    DeckHandedOver came first."""
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
 
     of: LoadDeck | AdoptDeck
 
@@ -370,6 +370,15 @@ class SendTestTone(Effect):
     the game hears, not through the gain or the duck of the music. A new one starts it
     over. With the voice muted, nothing plays; muting the voice during the beep cuts
     the rest, which does not play when the voice comes back."""
+
+
+@dataclass(frozen=True)
+class ToneSent(Event):
+    """`readers` counts the filters that read the ring when the sound took the request
+    in `of`. The event comes even when a mute got there first, and no beep plays."""
+
+    of: SendTestTone
+    readers: int
 
 
 @dataclass(frozen=True)

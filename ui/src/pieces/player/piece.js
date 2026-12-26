@@ -198,4 +198,5 @@ export function mount(root, tools) {
   for (const each of root.children) if (each !== over) watch.observe(each);
   document.addEventListener("ritmelli:pane", fit);
   draw();
+  return { crossing: over };
 }

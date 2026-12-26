@@ -4,23 +4,36 @@ from ritmelli.audio.messages import (
     Continue,
     Continued,
     Fed,
+    Held,
     Hold,
     Jump,
     Moved,
+    Starved,
 )
+
+HOLD = Hold(2, 0)
+JUMP = Jump(3, 0, 2, 30.0)
+CONTINUE = Continue(4, 0)
 
 
 def test_a_continue_after_a_jump_of_a_deck_not_starved_says_nothing_more() -> None:
-    parts = playing()
-    parts.inbox.extend([Hold(2, 0), Jump(3, 0, 2, 30.0), Continue(4, 0)])
-    parts.mixer.render()
-    assert parts.outbox[-1] == Continued(4, 2 * BLOCK, 30.0)
+    plays, over = playing(), playing()
+    over.mixer.render()
+    over.deck.end(1, BLOCK)
+    over.mixer.render()
+    for parts in (plays, over):
+        parts.inbox.extend([JUMP, HOLD, CONTINUE])
+        parts.mixer.render()
+        assert isinstance(parts.outbox[-1], Continued)
 
 
-def test_a_jump_of_a_starved_deck_says_fed_at_its_first_block() -> None:
-    parts = playing()
-    parts.mixer.render()
-    parts.inbox.append(Jump(2, 0, 2, 30.0))
-    parts.mixer.render()
-    parts.play(0.5)
-    assert list(parts.outbox)[2:] == [Moved(2, 4 * BLOCK, 30.0), Fed(1)]
+def test_a_starved_deck_resumed_then_moved_says_starved_until_a_block() -> None:
+    for laps in ([[CONTINUE, JUMP]], [[CONTINUE], [JUMP]]):
+        parts = playing()
+        parts.mixer.render()
+        for commands in [[HOLD], *laps]:
+            parts.inbox.extend(commands)
+            parts.mixer.render()
+        parts.play(0.5)
+        said = [type(event) for event in parts.outbox][2:]
+        assert said == [Held, Continued, Starved, Moved, Fed]

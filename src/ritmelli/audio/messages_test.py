@@ -107,7 +107,9 @@ def test_a_loop_by_name_keeps_the_end_from_saying_ended() -> None:
     deck.end(1, 480)
     mixer.render()
     mixer.render()
-    assert list(outbox) == [Started(token=11, frame=480, seconds=0.0)]
+    started, starved = outbox
+    assert started == Started(token=11, frame=480, seconds=0.0)
+    assert starved == Starved(token=11, frame=960)
 
 
 def test_a_mark_by_name_gives_reached_mark_by_name() -> None:

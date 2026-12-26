@@ -54,7 +54,7 @@ export function mount(root, { send, mirror, t }) {
   function time() {
     const playback = mirror.state.playback;
     const shows = root.getClientRects().length > 0;
-    const runs = playback?.status === "playing" && playback.track?.duration && !document.hidden && shows;
+    const runs = deckStatus(mirror) === "playing" && playback?.track?.duration && !document.hidden && shows;
     clearInterval(ticking);
     ticking = runs ? setInterval(drawTime, TICK_MS) : 0;
     drawTime();
@@ -93,4 +93,5 @@ export function mount(root, { send, mirror, t }) {
   new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
+  return { open };
 }

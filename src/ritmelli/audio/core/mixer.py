@@ -64,7 +64,7 @@ class Loaded:
     started: bool = False
     over: bool = False
     paused: bool = False
-    fed: bool = False
+    says_starved: bool = False
     starved: bool = False
     cued: bool = False
     played: int = 0
@@ -147,7 +147,7 @@ class Mixer:
         edges = np.minimum(1.0, np.minimum(t, tone_s - t) / tone_ramp_s)
         tone = 10 ** (tone_db / 20) * np.sin(2 * np.pi * tone_hz * t) * edges
         self._tone = tone.astype(np.float32)
-        self._toned = len(self._tone)
+        self._toned, self.tones_taken = len(self._tone), list[int]()
         self.mute = False
         self.preset: Preset | None = None
         self.frame, self.aired, self.out_seconds = 0, 0, 0.0
@@ -303,6 +303,7 @@ class Mixer:
                 self._ducking = (10 ** (-command.db / 20), until)
             case Tone():
                 self._toned = len(self._tone) if self.mute else 0
+                self.tones_taken.append(command.token)
             case _:
                 self._apply_transition(command)
 
@@ -326,7 +327,7 @@ class Mixer:
         into = Loaded(
             start.in_token,
             started=True,
-            fed=True,
+            says_starved=True,
             cued=True,
             played=start.in_from_block,
             measure=measure,
@@ -429,7 +430,7 @@ class Mixer:
             return 0.0
         loaded.paused = paused and not loaded.over
         if loaded.starved:
-            loaded.fed = True
+            loaded.says_starved = True
         return self.seconds
 
     def _jump(self, jump: Jump) -> None:
@@ -442,7 +443,8 @@ class Mixer:
         self._limiter.clear()
         self._decks[jump.deck].switch(jump.generation, jump.seconds)
         loaded.over = False
-        loaded.fed = False
+        if not loaded.starved:
+            loaded.says_starved = False
         loaded.jump = jump
         loaded.mark = None
         loaded.played = 0
@@ -479,7 +481,7 @@ class Mixer:
             if loaded.starved:
                 loaded.starved = False
                 self._outbox.append(Fed(loaded.token))
-            loaded.fed = True
+            loaded.says_starved = True
             loaded.played += 1
             self._lift(loaded, block)
             self._reach(deck, loaded)
@@ -489,12 +491,10 @@ class Mixer:
         elif failed is not None or (deck.ended and not self._loop):
             self._measured(deck, loaded)
             self._settle(loaded)
-            loaded.over = True
+            loaded.over, loaded.starved = True, False
             self._outbox.append(Ended(loaded.token, self.frame, deck.seconds))
-        elif deck.ended:
-            loaded.fed = False
-        elif loaded.fed:
-            loaded.fed, loaded.starved = False, True
+        elif loaded.says_starved:
+            loaded.says_starved, loaded.starved = False, True
             self._outbox.append(Starved(loaded.token, self.frame))
 
     def _reach(self, deck: Deck, loaded: Loaded) -> None:
