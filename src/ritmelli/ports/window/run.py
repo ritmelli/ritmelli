@@ -1,12 +1,18 @@
 import ctypes
+import math
+import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 from threading import Event, Lock
+from typing import LiteralString
 
 import webview
 
+from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import AGAIN_S
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.window.chromeless import ScreenInfo, take_off_title_bar
 from ritmelli.ports.window.effects import (
@@ -42,6 +48,13 @@ MONITOR_DEFAULTTONULL = 0
 SPI_GETWORKAREA = 0x30
 USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
+DWORD_MAX = 0xFFFFFFFF
+NATIVE = 0xC0000000
+FAILURES = {
+    "RenderProcessExited": "renderer",
+    "RenderProcessUnresponsive": "unresponsive",
+    "GpuProcessExited": "gpu",
+}
 
 windows: list[webview.Window] = []
 close_asked = Event()
@@ -197,6 +210,56 @@ def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) ->
     window.native.WindowState = asked
 
 
+@contextmanager
+def _recorded(where: LiteralString, /) -> Generator[None]:
+    """Wraps what .NET calls. An error that goes back to .NET reaches nothing that the
+    app hears, so it becomes a fault here."""
+    try:
+        yield
+    except Exception as error:
+        diagnostics.fault(error, where)
+
+
+def _watch_page(page: "webview.WebView2Core", /) -> None:
+    """Tells how each process of the page fails. WebView2 repeats the event for as long
+    as a page does not answer, so the same failure is told once in AGAIN_S."""
+    opened_at = time.monotonic()
+    told_at: dict[tuple[str, int], float] = {}
+
+    @_recorded("window.page_failed")
+    def failed(
+        _sender: object, failure: "webview.CoreWebView2ProcessFailedEventArgs", /
+    ) -> None:
+        kind, code = str(failure.ProcessFailedKind), failure.ExitCode & DWORD_MAX
+        now = time.monotonic()
+        if now - told_at.get((kind, code), -math.inf) < AGAIN_S:
+            return
+        told_at[kind, code] = now
+        which = {FAILURES[kind]: 1} if kind in FAILURES else {}
+        diagnostics.child(
+            "page", opens=code >= NATIVE, seconds=now - opened_at, exit=code, **which
+        )
+
+    page.ProcessFailed += failed
+
+
+@_recorded("window.closed")
+def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
+    """FormClosing comes while another program can still cancel the end of the session.
+    This one comes once it is certain."""
+    if str(closed.CloseReason) == "WindowsShutDown":
+        diagnostics.ended("session")
+
+
+def _follow(window: webview.Window, /) -> None:
+    def before_show() -> None:
+        window.native.FormClosed += _closed
+
+    window.events.before_show += before_show
+    window.events.shown += lambda: windows.append(window)
+    window.events.closed += windows.clear
+
+
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     """Shows the page in the app window, or in the browser with no WebView2.
 
@@ -244,6 +307,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
                 post(WindowResized(maximized))
                 told = maximized
 
+    @_recorded("window.started")
     def started(_sender: object, _done: object, /) -> None:
         webview2 = window.native.browser.webview
         try:
@@ -252,6 +316,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
             while undos:
                 undos.pop()()
         tell(bool(undos))
+        _watch_page(webview2.CoreWebView2)
 
     def before_show() -> None:
         window.native.browser.webview.CoreWebView2InitializationCompleted += started
@@ -261,11 +326,10 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
-    window.events.shown += lambda: windows.append(window)
     window.events.maximized += tell
     window.events.restored += tell
     _remember(folder, window, place)
-    window.events.closed += windows.clear
+    _follow(window)
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )

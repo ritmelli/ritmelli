@@ -107,13 +107,16 @@ class Window:
         settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
         webview2 = SimpleNamespace(
             Handle=SimpleNamespace(ToInt64=lambda: HWND + 1),
-            CoreWebView2=SimpleNamespace(Settings=settings),
+            CoreWebView2=SimpleNamespace(
+                Settings=settings, ProcessFailed=Fired(self, True)
+            ),
             CoreWebView2InitializationCompleted=Fired(self, True),
         )
         self.native = SimpleNamespace(
             SetBounds=self.set_bounds,
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
             browser=SimpleNamespace(webview=webview2),
+            FormClosed=Fired(self, True),
         )
         self.done = done
         self.minimized = False

@@ -4,6 +4,9 @@ from typing import Self
 class Event:
     def __iadd__(self, handler: Callable[[], object], /) -> Self: ...
 
+class DotNetEvent[Args]:
+    def __iadd__(self, handler: Callable[[object, Args], object], /) -> Self: ...
+
 class Events:
     before_show: Event
     shown: Event
@@ -24,19 +27,24 @@ class Rectangle:
 class CoreWebView2Settings:
     IsNonClientRegionSupportEnabled: bool
 
+class CoreWebView2ProcessFailedEventArgs:
+    ProcessFailedKind: object
+    ExitCode: int
+
 class WebView2Core:
     Settings: CoreWebView2Settings
-
-class InitializationCompleted:
-    def __iadd__(self, handler: Callable[[object, object], object], /) -> Self: ...
+    ProcessFailed: DotNetEvent[CoreWebView2ProcessFailedEventArgs]
 
 class WebView2:
     Handle: IntPtr
     CoreWebView2: WebView2Core
-    CoreWebView2InitializationCompleted: InitializationCompleted
+    CoreWebView2InitializationCompleted: DotNetEvent[object]
 
 class Browser:
     webview: WebView2
+
+class FormClosedEventArgs:
+    CloseReason: object
 
 class Form:
     Handle: IntPtr
@@ -44,6 +52,7 @@ class Form:
     RestoreBounds: Rectangle
     WindowState: object
     browser: Browser
+    FormClosed: DotNetEvent[FormClosedEventArgs]
     def SetBounds(self, x: int, y: int, width: int, height: int) -> None: ...
 
 class Window:
