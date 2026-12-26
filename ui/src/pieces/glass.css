@@ -185,9 +185,11 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) > .refraction { display: none; }
 }
 /* A contrast theme leaves an icon the color it sets, which may be the one of the opaque glass, so there an icon on a
-   glass takes the color of its text. */
+   glass takes the color of its text. It paints the lamp of a refusal in the color of the glass, so the lamp takes the
+   color of a selection; the class wins over the rule of base.css, which comes after this sheet. */
 @media (forced-colors: active) {
   :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) svg { color: inherit !important; }
+  #notice.glass-floating .lamp { background: Highlight; }
 }
 /* A circle of the phone turns opaque only under reduced transparency, so in a contrast theme it keeps its layer. */
 @media (prefers-reduced-transparency: reduce) { .refraction { display: none; } }
