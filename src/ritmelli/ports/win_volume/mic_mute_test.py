@@ -156,10 +156,12 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
     mic.muted = True
-    muted = read()
-    assert mic.called == ["RegisterControlChangeNotify", "GetMute"]
+    mic.notify(True)
+    held = read(), read()
+    assert mic.called == ["RegisterControlChangeNotify", "GetMute", "GetMute"]
     mic.muted = False
-    assert (muted, read()) == (True, False)
+    mic.notify(False)
+    assert (held, read()) == ((True, True), False)
     mic.unplug()
     assert read() is None
 
@@ -205,9 +207,12 @@ def test_another_target_ends_the_notifications_of_the_first_and_leaves_no_pointe
 
 def test_a_microphone_that_left_has_no_reader_until_it_is_back(pc: Pc) -> None:
     mic, mute = pc.plug(FIRST, "USB"), run.MicMute()
+    pc.plug(SECOND, "USB")
     for _ in range(2):
         mic.unplug()
         assert mute.of(target_of(FIRST)) is None
         mic.unplugged = False
         read = mute.of(target_of(FIRST))
         assert read is not None and read() is False
+    mic.unplug()
+    assert mute.of(target_of(SECOND)) is not None

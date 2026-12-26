@@ -1,6 +1,7 @@
 import ctypes
 from collections import deque
 from collections.abc import Callable
+from contextlib import suppress
 from ctypes import (
     POINTER,
     Structure,
@@ -231,10 +232,11 @@ class MicMute:
 
         enter_com()
         before, self._listening = self._listening, None
-        try:
-            if before is not None:
-                endpoint, listener = before
+        if before is not None:
+            endpoint, listener = before
+            with suppress(COMError):
                 endpoint.UnregisterControlChangeNotify(listener)
+        try:
             found = [
                 device
                 for device in _active(_enumerator(), CAPTURE)
