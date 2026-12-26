@@ -40,8 +40,12 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     offline += [("OSError", each) for each in dropped]
     others = [("URLError", "SSLCertVerificationError"), ("OSError", "HTTPError")]
     opened(tmp_path, *(caused(*types) for types in (*offline, *others)))
-    opens = [each["opens"] for each in recorded if each["kind"] == "fault"]
-    assert opens == [False] * len(offline) + [True] * len(others)
+    faults, failing = recorded[::2], recorded[1::2]
+    opens = [False] * len(offline) + [True] * len(others)
+    assert [(each["kind"], each["opens"]) for each in faults] == [
+        ("fault", each) for each in opens
+    ]
+    assert [each.get("code") for each in failing] == ["updater.failing"] * len(opens)
 
 
 def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it(

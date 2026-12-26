@@ -35,16 +35,23 @@ def _no_network(fault: Any, /) -> bool:
     return CERTIFICATE not in types and not types.isdisjoint(NO_NETWORK)
 
 
+def _on_offer(fault: Any, /) -> bool:
+    """Whether it broke in the download or the start of the setup on offer. An error of
+    the check, or of the rest of a round, is about no version."""
+    steps = {each["function"] for each in fault["fault"]["frames"]}
+    return fault["where"] == "download" or "_install" in steps
+
+
 def _fails(state: dict[str, Any], failures: dict[Any, int], mine: list[int], /) -> bool:
     """What failed about a version this app already reached is past, such as a setup
-    that the person then ran by hand. The round that finds a failed setup downloads it
-    again, and then only the count is left of it."""
+    that the person then ran by hand. The round that finds a failed setup offers it
+    again, and that write leaves only the count of it."""
     fault, nova = state.get("fault"), state.get("nova") or dict[str, Any]()
-    if fault and fault["where"] != "download":
+    if fault and not _on_offer(fault):
         return True
     offered = nova.get("versao")
     number = _number(offered)
-    failed = fault or state.get("erro") or failures.get(offered)
+    failed = state.get("erro") or failures.get(offered)
     return bool(failed) and (not number or number > mine)
 
 
@@ -53,7 +60,8 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark has a digest of the whole state, which holds the time of its last
     change: the same state tells nothing again, and an equal exception in a later round
     does. It also has the time of the first round that failed, of those the app read
-    since one went well. A round under way is neither, so that time stays. A PC with no
+    since one went well, and the failed setups told last. A round under way is neither,
+    nor is one that offers again a setup already told, so both stay. A PC with no
     network is no reason for a report."""
     file = opening.app / UPDATE_FOLDER / run_state.NAME
     if not file.exists():
@@ -68,18 +76,21 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
         return bookmark
     state: dict[str, Any] = json.loads(told)
     mine = _number(built.version) if (built := build()) else []
-    if state.get("estado") in UNDER_WAY:
-        return {**kept, "seen": digest}
     failures: dict[Any, int] = state.get("falhas") or {}
-    if not _fails(state, failures, mine):
+    ahead = {v: n for v, n in failures.items() if _number(v) > mine}
+    setups: Json = [[*_number(v), n] for v, n in ahead.items()]
+    fails = _fails(state, failures, mine)
+    again = fails and not state.get("erro") and setups == kept.get("setups")
+    if again or state.get("estado") in UNDER_WAY:
+        return {**kept, "seen": digest}
+    if not fails:
         return {"seen": digest}
-    ahead = sum(n for version, n in failures.items() if _number(version) > mine)
     first, now = kept.get("since"), int(found.st_mtime)
     since = min(first, now) if isinstance(first, int) else now
     if fault := state.get("fault"):
         quiet = {"opens": False} if _no_network(fault["fault"]) else {}
         if not diagnostics.passed("updater", {**fault, **quiet}):
             raise ValueError
-    days = (now - since) // DAY_S
-    diagnostics.reason("updater.failing", days=days, setups_failed=ahead)
-    return {"seen": digest, "since": since}
+    days, setups_failed = (now - since) // DAY_S, sum(ahead.values())
+    diagnostics.reason("updater.failing", days=days, setups_failed=setups_failed)
+    return {"seen": digest, "since": since, "setups": setups}
