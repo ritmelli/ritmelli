@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "filter/bench/host_test.py", "rule": "reportArgumentType", "time": "2026-12-26T21:51:47+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "2479f77a9efdc0087dc93335aa05516fe2222728b6235574325ac201d8c2bbed"
+  "fingerprint": "736697de19a5b9391fdcdf3a58841a448ffb0ecde73f7f19f14dbe93782ecf72"
 }

@@ -127,7 +127,6 @@ extern "C" __declspec(dllexport) unsigned bench_answers(Bench* bench) {
     return answers;
 }
 
-// The CLSID in the registration that the instance gives Windows
 extern "C" __declspec(dllexport) void bench_clsid(Bench* bench, CLSID* clsid) {
     APO_REG_PROPERTIES* registration = nullptr;
     bench->filter->GetRegistrationProperties(&registration);

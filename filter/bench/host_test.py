@@ -107,6 +107,9 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[9], halved[9] + quiet)
     plays(ring, host, voice[9], quiet, mute=True)
     plays(ring, host, voice[9], quiet, track=track)
+    ring.preset(b"")
+    plays(ring, host, quiet, quiet, track=track)
+    plays(ring, host, quiet, voice[0, :, :1] + quiet, mute=False, track=track)
 
 
 def test_a_voice_only_filter_gives_the_app_the_raw_voice_and_leaves_the_rest_to_the_host(
@@ -191,9 +194,9 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     _, unaware = opened(None, host=True, rate=44100)
     ring.heartbeat(False)
     ring.voice_track_write(tone(RATE, 2 * BLOCK))
-    ring.write(np.column_stack([tone(RATE, 2 * BLOCK)] * 2))
+    ring.write(tone(RATE, 2 * BLOCK)[:, None] * np.array((2, -1), np.float32))
     heard = np.array(unaware.block(voice[2].ravel()[:441])[0], np.float32)
-    assert_allclose(heard[70:], 2 * tone(44100, 441)[70:], atol=1e-4)
+    assert_allclose(heard[70:], 1.5 * tone(44100, 441)[70:], atol=1e-4)
     ring.target(target_of(MICROPHONE))
     plays(ring, host, voice[2], quiet, mute=True)
     assert ring.preset_state() == (seq, 3)

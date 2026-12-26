@@ -3,18 +3,16 @@
 static const CLSID CLSID_FakeVendor = {0x6b0c1f2e, 0x3d4a, 0x4b5c, {0x8d, 0x9e, 0x0f, 0x1a, 0x2b, 0x3c, 0x4d, 0x5e}};
 static const CRegAPOProperties<1> g_vendor_registration(CLSID_FakeVendor, L"Fake vendor", L"", 1, 0,
                                                         __uuidof(IAudioProcessingObject));
-// The fake vendors alive: one goes only when its host gave back each reference it took
 static LONG g_vendors = 0;
 
-// A vendor effect that cancels echo and turns each quiet sample into zero, as a noise reducer does.
-// The base class of Windows says which formats it takes, and refuses a second LockForProcess
+// Turns each quiet sample into zero. The base class of Windows says which formats it takes, and refuses a second lock
 class FakeVendor : public CBaseAudioProcessingObject, public IApoAcousticEchoCancellation {
 public:
     FakeVendor() : CBaseAudioProcessingObject(g_vendor_registration) { g_vendors++; }
     virtual ~FakeVendor() { g_vendors--; }
 
     STDMETHODIMP QueryInterface(REFIID asked, void** given) override {
-        if (asked == __uuidof(IAudioProcessingObject)) {
+        if (asked == __uuidof(IUnknown) || asked == __uuidof(IAudioProcessingObject)) {
             *given = static_cast<IAudioProcessingObject*>(this);
         } else if (asked == __uuidof(IAudioProcessingObjectRT)) {
             *given = static_cast<IAudioProcessingObjectRT*>(this);
