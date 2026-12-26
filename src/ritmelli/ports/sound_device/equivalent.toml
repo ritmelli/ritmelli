@@ -1,6 +1,12 @@
 [[mutant]]
 file = "src/ritmelli/ports/sound_device/start.py"
 function = "_RingOfEachOpening"
+change = "_counted = False -> pass"
+why = "target reads it only once an opening has a time, from its third lap on, and each lap before calls readers, which sets it. The line is there for reportUninitializedInstanceVariable of pyright."
+
+[[mutant]]
+file = "src/ritmelli/ports/sound_device/start.py"
+function = "_RingOfEachOpening"
 change = "_counts_from_zero = False -> pass"
 why = "Each lap calls target, which sets it, before it calls readers, which reads it. The line is there for reportUninitializedInstanceVariable of pyright."
 
@@ -8,4 +14,4 @@ why = "Each lap calls target, which sets it, before it calls readers, which read
 file = "src/ritmelli/ports/sound_device/start.py"
 function = "_RingOfEachOpening"
 change = "False -> True"
-why = "Each lap calls target, which sets it, before it calls readers, which reads it. The line is there for reportUninitializedInstanceVariable of pyright."
+why = "The first laps set both, _counts_from_zero and _counted, before anything reads them: see the two entries above."

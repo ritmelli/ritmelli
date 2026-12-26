@@ -122,6 +122,7 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 class _RingOfEachOpening(Ring):
     _opening: Opened | None = None
     _began_ms: int | None = None
+    _counted = False
     _counts_from_zero = False
 
     def target(self, value: int) -> None:
@@ -135,12 +136,14 @@ class _RingOfEachOpening(Ring):
             self._began_ms = self._now_ms()
         elif value > 0 and opening is not _read_in:
             beats = self._slots[self._alive()]["batida"]
-            self._counts_from_zero = any(beats > self._began_ms)
-            if self._counts_from_zero:
+            if any(beats > self._began_ms):
                 _read_in = opening
+                self._counts_from_zero = self._counted
 
     def readers(self) -> tuple[int, ...]:
-        return () if self._counts_from_zero else super().readers()
+        found = () if self._counts_from_zero else super().readers()
+        self._counted = bool(found)
+        return found
 
 
 def _readers_of_this_opening(post: Emit) -> Emit:

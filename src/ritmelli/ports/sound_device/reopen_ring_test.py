@@ -135,6 +135,19 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
         pump.delivers.clear()
         filters_give_a_block(mapping, False)
 
+    def a_reader_reads_for_one_lap() -> None:
+        aim, reads = Ring.target, iter([True])
+
+        def aimed(ring: Ring, target: int) -> None:
+            mapping.record["leitor"][0]["dono"][0] = next(reads, False)
+            aim(ring, target)
+
+        filters_give_a_block(mapping)
+        with monkeypatch.context() as patched:
+            patched.setattr(Ring, "target", aimed)
+            for _lap in range(3):
+                a_lap_runs(mapping)
+
     monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", reader_leaves)
     outcomes = [closing(log, n) for n in range(3)]
     started(monkeypatch, request, log, outcomes, [123, 123, 123], mapping, post)
@@ -143,6 +156,8 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
     open_devices(ASKED, post)
     pump.delivers.set()
     assert pump.told() == [DevicesOpened]
+    a_reader_reads_for_one_lap()
+    assert pump.told() == [BACK, LOST]
     filters_give_a_block(mapping, True)
     assert pump.told() == [BACK]
     open_devices(ASKED, post)
