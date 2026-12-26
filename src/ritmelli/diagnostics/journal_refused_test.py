@@ -161,26 +161,25 @@ def test_an_error_that_ends_the_app_is_told_before_the_end_and_goes_on(
     assert (end["kind"], end["cause"]) == ("end", "closed")
 
 
-def test_the_journal_pauses_once_in_each_slice_of_records_and_never_after_the_end(
+def test_the_journal_pauses_once_in_each_slice_of_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paused = list[tuple[int, float]]()
 
-    def ends() -> Record:
-        for _ in range(journal.SLICE):
+    def fills() -> Record:
+        for _ in range(journal.MOST_WAITING - 1):
             made.put({})
-        made.ended("closed")
+        made.put(lambda: made.ended("closed"))
         return {}
 
     def pause(seconds: float) -> None:
-        [_, *written] = lines(tmp_path / journal.FILE)
-        paused.append((len(written), seconds))
+        written = (tmp_path / journal.FILE).read_bytes().count(b"\n") - 1
+        paused.append((written, seconds))
 
     monkeypatch.setattr(journal.time, "sleep", pause)
     made = journal.Journal(tmp_path, {})
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
-    for _ in range(2 * journal.SLICE + 1):
-        made.put({})
-    made.put(ends)
+    made.put(fills)
     writer.join()
-    assert paused == [(1 + n * journal.SLICE, journal.PAUSE_S) for n in range(3)]
+    slices = range(0, journal.MOST_WAITING, journal.SLICE)
+    assert paused == [(1 + before, journal.PAUSE_S) for before in slices]

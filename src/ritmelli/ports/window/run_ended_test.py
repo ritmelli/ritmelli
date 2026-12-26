@@ -1,6 +1,7 @@
 import json
 import math
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, override
@@ -174,11 +175,14 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
 def test_only_a_window_that_windows_closes_ends_the_run_with_the_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: CloseReason, cause: str
 ) -> None:
-    def life(window: Window) -> None:
+    def life(shown: bool, window: Window) -> None:
         window.events.before_show.set()
+        if shown:
+            window.events.shown.set()
         window.native.FormClosed.set(None, SimpleNamespace(CloseReason=reason))
 
-    with journal(tmp_path / "logs", {}):
-        lived(monkeypatch, tmp_path, life)
-    last = lines(tmp_path / "logs" / FILE)[-1]
-    assert (last["kind"], last["cause"]) == ("end", cause)
+    for shown in (True, False):
+        with journal(tmp_path / "logs", {}):
+            lived(monkeypatch, tmp_path, partial(life, shown))
+        last = lines(tmp_path / "logs" / FILE)[-1]
+        assert (last["kind"], last["cause"]) == ("end", cause)
