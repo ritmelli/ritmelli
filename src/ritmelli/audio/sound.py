@@ -58,6 +58,7 @@ from ritmelli.audio.transition.planner import VOLUME, Planned, plan
 from ritmelli.audio.tuning import (
     AHEAD,
     DECAY,
+    DUCK_BACK_DB_S,
     GAIN_RAMP_DB_S,
     LAP_BUCKETS,
     LATE_PER_HOUR,
@@ -116,6 +117,7 @@ class Metered(Mixer):
             int(LIMIT_AHEAD),
             LIMIT_RELEASE_S,
             *on_top,
+            DUCK_BACK_DB_S,
         )
         self._publish = publish
         self.blocks_played = 0
