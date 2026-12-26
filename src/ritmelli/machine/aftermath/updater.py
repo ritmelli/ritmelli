@@ -60,9 +60,9 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark has a digest of the whole state, which holds the time of its last
     change: the same state tells nothing again, and an equal exception in a later round
     does. It also has the time of the first round that failed, of those the app read
-    since one went well, and the failed setups told last. A round under way is neither,
-    nor is one that offers again a setup already told, so both stay. A PC with no
-    network is no reason for a report."""
+    since one went well, and the failed setups told last. A round under way, which has
+    no error, is neither, nor is one that offers again a setup already told, so both
+    stay. A PC with no network is no reason for a report."""
     file = opening.app / UPDATE_FOLDER / run_state.NAME
     if not file.exists():
         return bookmark
@@ -80,8 +80,8 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     ahead = {v: n for v, n in failures.items() if _number(v) > mine}
     setups: Json = [[*_number(v), n] for v, n in ahead.items()]
     fails = _fails(state, failures, mine)
-    again = fails and not state.get("erro") and setups == kept.get("setups")
-    if again or state.get("estado") in UNDER_WAY:
+    again = fails and setups == kept.get("setups")
+    if not state.get("erro") and (again or state.get("estado") in UNDER_WAY):
         return {**kept, "seen": digest}
     if not fails:
         return {"seen": digest}

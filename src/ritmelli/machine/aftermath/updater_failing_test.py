@@ -67,14 +67,18 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
 ) -> None:
     days, ready = list[list[float]](), {"estado": "pronta", "nova": NEWER}
     under_way = [(3.6, {"estado": "baixando"}), (3.7, {"estado": "instalando"})]
-    failures = [(1.0, WRONG), (3.5, WRONG), *under_way, (4.0, WRONG)]
+    broke_outside = [
+        (3.8, {"estado": "instalando", **WRONG}),
+        (3.9, {"estado": "baixando", "erro": "x"}),
+    ]
+    failures = [(1.0, WRONG), (3.5, WRONG), *under_way, *broke_outside, (4.0, WRONG)]
     setup_failed = {**ready, "falhas": {"1.10.0": 1}}
     offered_again = [(day, setup_failed) for day in (4.2, 4.4, 4.6)]
     clock_set_back = [(5.0, WRONG), (6.0, ready), (9.0, WRONG), (2.0, WRONG)]
     for day, state in [*failures, *offered_again, *clock_set_back, (4.5, WRONG)]:
         pc.round_ends(day, **state)
         days.append(pc.reads("days"))
-    told = [[0], [2], [], [], [3], [3], [], [], [4]]
+    told = [[0], [2], [], [], [2], [2], [3], [3], [], [], [4]]
     assert days == [*told, [], [0], [0], [2]]
 
 
