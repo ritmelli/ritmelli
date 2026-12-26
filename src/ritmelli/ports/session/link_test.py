@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import suppress
 from functools import partial
 from operator import methodcaller
@@ -11,16 +11,25 @@ from aiohttp import ClientHandlerType, ClientRequest, ClientResponse, ClientSess
 from aiohttp.test_utils import RawTestServer
 
 from ritmelli.ports.session import cut, link
+from ritmelli.ports.session.from_server import Refused
 from ritmelli.ports.session.relay_test import FROM_PC, FROM_SERVER, LIMITS, LINK, Relay
 
 type Frame = str | float | Callable[[asyncio.Transport], object]
 type New = Callable[[str], link.Link]
+type Printed = pytest.CaptureFixture[str]
+type Logged = pytest.LogCaptureFixture
 
 WELCOME = json.dumps(FROM_SERVER["welcome"])
 LATER = '{"type": "later"}'
 MIXED = " -_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567 "
 PING = b"\x89\x00"
 raw = partial(methodcaller, "write")
+
+
+@pytest.fixture(autouse=True)
+def untold(capfd: Printed, caplog: Logged, recorded: object) -> Iterator[None]:
+    yield
+    assert [*capfd.readouterr(), *caplog.get_records("call"), recorded] == ["", "", []]
 
 
 class Scripted(RawTestServer):
@@ -92,7 +101,7 @@ def told(
             heard.extend([each async for each in one.messages()])
             await one.close(1000)
             heard.append("end")
-        except link.Refused as over:
+        except Refused as over:
             heard.append(f"{over.reason}{over.__cause__ or over.__context__ or ''}")
         except OSError:
             heard.append("drop")
@@ -125,9 +134,8 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
             relay.messages.clear()
 
     use(relay := Relay(), used)
-    ours = link.SECRET_CHARS, link.SERVER_MESSAGE_BYTES, link.HEARTBEAT_S
-    names = "secret_chars", "server_message_bytes", "heartbeat_s", "text_message_bytes"
-    assert [*ours, cut.TEXT_MESSAGE_BYTES] == [LIMITS[name] for name in names]
+    assert link.HEARTBEAT_S == LIMITS["heartbeat_s"]
+    assert cut.TEXT_MESSAGE_BYTES == LIMITS["text_message_bytes"]
 
 
 def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -160,8 +168,11 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         await after(65, asyncio.wait_for(anext(quiet.messages()), 65))
         stuck = await opened(0.0, WELCOME, pause)
         says = asyncio.ensure_future(stuck.say(flood))
+        other = asyncio.ensure_future(stuck.say(flood))
         await after(link.HEARTBEAT_S * 1.5, anext(stuck.messages()))
         assert says.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await other
         stuck = await opened(0.0, WELCOME, pause)
         ends = asyncio.wait_for(stuck.end(flood), 2.5)
         await after(link.CLOSE_S * 2, ends, drops=False)

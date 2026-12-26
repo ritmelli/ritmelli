@@ -5,56 +5,17 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
-from typing import Any, NamedTuple
+from typing import Any
 
 import aiohttp
 
 from ritmelli.kernel import Constant
-from ritmelli.ports.session.effects import EndReason
+from ritmelli.ports.session import from_server
+from ritmelli.ports.session.from_server import CLOSED_AS, Refused, Welcome, read
 
-SERVER_MESSAGE_BYTES = Constant(8192, "bytes", why="A long spoken request fits in it.")
-SECRET_CHARS = Constant(64, "letters", why="The relay gives 43, with room to grow.")
 HEARTBEAT_S = Constant(10.0, "s", why="Only an unanswered ping shows a dead network.")
 OPEN_S = Constant(10.0, "s", why="Past this, a new try does more than to wait.")
 CLOSE_S = Constant(1.0, "s", why="The app waits only a moment for one it stops.")
-CLOSED_AS: dict[int, EndReason] = {
-    **dict.fromkeys((1002, 1007, 1009, 4400), "refused"),
-    4401: "expired",
-    4426: "outdated",
-}
-ENDS = "host_left call_ended replaced expired refused stopped limit idle restart"
-
-
-class Refused(Exception):
-    def __init__(self, reason: EndReason) -> None:
-        self.reason: EndReason = reason
-
-
-class Welcome(NamedTuple):
-    session: str
-    place: str
-    resume: str
-
-
-def read(text: str) -> Welcome | dict[str, Any] | int:
-    """A number is the code to close with. The error of json keeps the text, secret and
-    all, so none comes from here. int refuses NaN and Infinity, which are not JSON."""
-    if len(text.encode()) > SERVER_MESSAGE_BYTES:
-        return 1009
-    message: Any = None
-    with suppress(ValueError):
-        message = json.loads(text, parse_constant=int)
-    match message:
-        case {"type": "welcome", "session": str(s), "place": str(p), "resume": str(r)}:
-            return Welcome(s, p, r) if len(r) <= SECRET_CHARS else 4400
-        case {"type": "mic", "on": bool()}:
-            return message
-        case {"type": "end", "reason": str(reason)}:
-            return message | {"reason": reason if reason in ENDS.split() else "failed"}
-        case {"type": str(later)} if later not in ("welcome", "mic", "end"):
-            return message
-        case _:
-            return 4400
 
 
 class Link:
@@ -69,7 +30,7 @@ class Link:
         """Once. With a `resume`, the `invite` stays. What fails to open is closed."""
         hello = {"type": "hello", "protocol": 1, "app": self._app}
         hello |= {"invite": invite} if resume is None else {"resume": resume}
-        size = int(SERVER_MESSAGE_BYTES) + 1
+        size = int(from_server.SERVER_MESSAGE_BYTES) + 1
         try:
             async with asyncio.timeout(OPEN_S):
                 self._socket = await self._session.ws_connect(

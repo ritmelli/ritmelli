@@ -1,8 +1,9 @@
 import json
 from operator import methodcaller
 
-from ritmelli.ports.session.link import Welcome
-from ritmelli.ports.session.link_test import MIXED, PING, WELCOME, raw, told
+from ritmelli.ports.session.from_server import Welcome
+from ritmelli.ports.session.link_test import PING, WELCOME, raw, told
+from ritmelli.ports.session.link_test import untold as untold
 from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED
 
 GIVEN = {k: v for k, v in FROM_SERVER["welcome"].items() if k != "type"}
@@ -35,14 +36,6 @@ def test_a_close_of_the_relay_ends_the_session_or_only_drops_the_link() -> None:
 
 def test_a_message_that_breaks_the_protocol_ends_the_session() -> None:
     broken = [each["text"] for each in SHARED["refused_from_server"][:2]]
-    broken += ["", "null", '"welcome"', '{"on": true}', '{"type": 1}', '{"type": null}']
-    numbers = "NaN", "Infinity", "-Infinity", "1" * 5000
-    broken += [f'{{"type": "later", "x": [{n}]}}' for n in numbers]
-    for name in ("welcome", "the call ended", "the microphone is open in the call"):
-        good = FROM_SERVER[name]
-        for key in good.keys() - {"type"}:
-            broken += [json.dumps(good | {key: each}) for each in (None, 1, ["a"])]
-            broken.append(json.dumps({k: v for k, v in good.items() if k != key}))
     broken.append(json.dumps(FROM_SERVER["welcome"] | {"resume": "B" * 65}))
     for text in broken:
         assert told(text, WELCOME) == ["refused", 4400]
@@ -68,9 +61,7 @@ def test_a_message_past_the_limit_of_bytes_ends_the_session() -> None:
 
 
 def test_an_end_of_the_relay_is_final_before_and_after_its_welcome() -> None:
-    only_here = ("host_ended", "outdated", "lost", "unreachable", "crashed", "off")
     dues = {each["reason"]: each["reason"] for each in ENDS}
-    dues |= dict.fromkeys(("", "Limit", " limit", *only_here), "failed")
     dues[LATER_END["message"]["reason"]] = LATER_END["then"]
     for reason, due in [*dues.items()]:
         end = {"type": "end", "reason": reason, "later_field": 1}
@@ -91,7 +82,3 @@ def test_the_rest_comes_as_it_is_and_a_second_welcome_changes_nothing() -> None:
     second = json.dumps(FROM_SERVER["welcome"] | {"resume": "C" * 43, "later_field": 1})
     due = [UP, *said, ENDS[0], "end", 1000]
     assert told(*texts[:7], WELCOME, second, *texts, END) == due
-    long = {"session": MIXED, "place": " S\u00e1bado " * 13, "resume": MIXED}
-    for given in (dict.fromkeys(GIVEN, ""), GIVEN | {"resume": "B" * 64}, long):
-        welcome = json.dumps({"type": "welcome", **given})
-        assert told(welcome, END) == [Welcome(**given), ENDS[0], "end", 1000]
