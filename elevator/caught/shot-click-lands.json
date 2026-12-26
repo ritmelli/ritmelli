@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/shot_keys_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T14:05:41+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "9d8e1974b96a10837e99338a533a6871f138fa7c30391f2a1e240b537d5d776c"
+  "fingerprint": "592262674c05999244006656aacbf71060783f02183c359d1d58a72ec5f916d4"
 }
