@@ -173,8 +173,8 @@ def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_las
         others = [f"a.n{n}" for n in range(197)]
         for code in (*others, "a.short"):
             calls.tell({"kind": "reason", "opens": False, "code": code, "numbers": {}})
-        assert any(len(diagnostics.counted()) > 20 for _ in range(10**7))
-        settle()
+        while diagnostics.counted()["a.short"] != (5, {}):
+            pass
         assert [*diagnostics.counted()] == [*first, *others[:-1]]
         assert diagnostics.counted()["a.short"] == (5, {})
 

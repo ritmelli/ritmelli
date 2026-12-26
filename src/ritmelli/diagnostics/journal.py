@@ -74,10 +74,10 @@ def _marked(told: bytes, /) -> bool:
 def previous_of(file: Path, /) -> Previous | None:
     """None before the first run, when the file cannot be read, or after a run that left
     no line in it, even one whose earlier lines fill the copy. An older run with lines
-    in the file still comes, with its own cause, when the last one could not do what
-    _mark_refused does, or when a power cut took all its lines, unless the older one had
-    closed and the cut left something, such as zeros, after its end line. A run that
-    filled a file goes on in the next one, under the same start line."""
+    in the file still comes, with its own cause, when the last was killed before its
+    first line, could not do what _mark_refused does, or lost all to a power cut, unless
+    the older had closed and the cut left something, such as zeros, after its end line.
+    A run that filled a file goes on in the next one, under the same start line."""
     try:
         with file.open("rb") as live:
             told, seen = live.read(), os.fstat(live.fileno())
