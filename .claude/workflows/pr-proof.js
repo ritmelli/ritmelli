@@ -50,7 +50,7 @@ const close = proof && await agent(`${BRIEF}
 
 Close the body of the PR. Change only the body, with \`gh pr edit ${PR} --body-file\`: commit nothing and push nothing.
 - Under \`## Review\`, take out each line that starts with \`No open findings\` and each line "<n> pushes after opening; head \`<sha7>\`.".
-- At the end of \`## Review\`, after the last Round line and right before the attribution line, write \`No open findings.\` once. When the Round line of each finding still open says "left open after the third push", write \`No open findings, besides #<n>, ...\` in its place, with the issue of each. Write neither while another finding is still open: one that a Round line left open, with "push limit" or "no push in this round", and that no later Round line fixed.
+- At the end of \`## Review\`, after the last Round line and right before the attribution line, write \`No open findings.\` once, or \`No open findings, besides #<n>, ...\` in the case \`.claude/rules.md\` gives. Write neither while another finding is still open: one that a Round line left open, with "push limit" or "no push in this round", and that no later Round line fixed.
 - Right after, write one line "<n> pushes after opening; head \`<sha7>\`.", with the pushes counted as \`.claude/rules.md\` says and the first 7 characters of the head of now.${args.fix ? `
 - Under the lines at the top of the body, before its first \`##\` section, write one paragraph on the fix push: what the base brought, or what the hold changed. Fix each fact of the body that the push made stale, such as the lines and the cuts.` : ''}
 - After \`git fetch\`, run \`uv run python tools/check_citations.py <head>\` with the body on its standard input, and fix each citation it prints.
