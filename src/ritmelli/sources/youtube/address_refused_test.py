@@ -125,15 +125,16 @@ def test_where_each_visitor_is_refused_edge_and_the_fast_stream_wait_between_two
 
 
 def test_a_song_refused_on_the_usual_stream_too_asks_the_fast_one_once(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
 ) -> None:
     plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in range(1, 4)))
     usual = iter([*[NOT_A_BOT] * 4, FORBIDDEN, USUAL, *[NOT_A_BOT] * 3])
     asked = youtube(monkeypatch, "visitor-2", usual)
     with pytest.raises(RuntimeError, match="not a bot"):
         streams(1)
-    assert asked == ["visitor-1"]
+    assert (asked, len(slept)) == (["visitor-1"], 2)
     assert streams(1) == {FAST["url"]}
+    assert len(slept) == 3
     assert streams(1) == {USUAL["url"]}
     monkeypatch.setattr(address, "breaker", int(address.TRIP))
     with pytest.raises(RuntimeError, match="not a bot"):
@@ -168,13 +169,12 @@ def test_a_child_refused_with_the_file_broken_or_held_does_not_ask_twice(
     assert asked == ["visitor-1"]
     now[0] += 1
     assert streams(1) == {USUAL["url"]}
-    attested.place.unlink()
-    assert streams(1) == {USUAL["url"]}
-    assert asked == ["visitor-1"] * 2
     monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
     attested.attest(PROGRAM)
     written = {"visitor": "attested-1", "at": now[0], "running": False}
     assert kept() == written | {"refused": 0.0}
+    assert streams(1) == {USUAL["url"]}
+    assert asked == ["visitor-1"] * 2
     monkeypatch.setattr(address, "breaker", 0)
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", refused)
