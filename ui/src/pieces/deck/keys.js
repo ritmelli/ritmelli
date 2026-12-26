@@ -11,13 +11,13 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * through `toggle`, and Esc stops it, each when `pageKeyActs` lets a key of the page act. Esc also stops a deck left
  * empty by a stream that failed (`queue.play_failed`), since autoplay can be waiting to try the next track, and leaves
  * any other error on the screen. Space presses instead the button that a Tab gave the focus, as long as the person has
- * done nothing since but press Space or a key of STAYS. A button that the page gives the focus, as when a dialog
- * closes, waits for Enter. `:focus-visible` cannot tell the two, since any key turns it on, also on a button that a
- * click left with the focus. A held Space belongs to `taker`, the element of its first keydown, so once the focus has
- * moved it presses and types nothing. Space keeps the page from scrolling, also held or while the search is open, but
- * not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role that may not
- * send toggle neither key acts on the deck, so a Space meant for something else never pauses the music of everyone. The
- * page still keeps that Space, so it does not press a button that a click left with the focus either.
+ * done nothing since but press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click
+ * left with the focus, since any key turns it on. A held Space belongs to `taker`, the element of its first keydown, so
+ * once the focus has moved it presses and types nothing. Space keeps the page from scrolling, also held or while the
+ * search is open, but not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For
+ * a role that may not send toggle neither key acts on the deck, so a Space meant for something else never pauses the
+ * music of everyone. The page still keeps that Space, so it does not press a button that a click left with the focus
+ * either.
  * @param {Tools} tools
  * @param {() => void} toggle
  */
