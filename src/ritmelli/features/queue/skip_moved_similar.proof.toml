@@ -40,6 +40,13 @@ state = {"queue.items" = [{qid = "q3", pinned = true}, {qid = "q1"}, {qid = "q4"
 
 [[step]]
 role = "phone"
+command = "enqueue"
+args = {youtube_id = "qqqqqqqqqqq", title = "Added"}
+reply = {ok = true, data = {position = 5, playing = false}}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {title = "Added", similar = false}, {ref = "mock:one"}, {ref = "mock:two"}]}
+
+[[step]]
+role = "phone"
 command = "move"
 args = {qid = "q2", to = 0}
 reply = {ok = false, status = 409, error = {key = "queue.gone"}}
@@ -49,7 +56,7 @@ role = "phone"
 command = "play_queued"
 args = {qid = "q1"}
 reply = {ok = true, data = {title = "Second"}}
-state = {"queue.items" = [{qid = "q3", pinned = true}, {qid = "q4", pinned = true}, {qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "Second"}, {ref = "mock:two", seed_title = "Second"}]}
+state = {"queue.items" = [{qid = "q3", pinned = true}, {qid = "q4", pinned = true}, {qid = "q5", pinned = true}, {title = "Added"}, {ref = "mock:one", seed_title = "Second"}, {ref = "mock:two", seed_title = "Second"}]}
 
 [[step]]
 role = "pc"
@@ -62,11 +69,11 @@ role = "pc"
 command = "play_now"
 args = {youtube_id = "nnnnnnnnnnn", title = "Moved too"}
 reply = {ok = true}
-state = {"playback.track" = {ref = "youtube:nnnnnnnnnnn", similar = false}, "queue.items" = [{qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "Moved too"}, {ref = "mock:two", seed_title = "Moved too"}, {ref = "mock:three", seed_title = "Moved too"}, {ref = "mock:four", seed_title = "Moved too"}]}
+state = {"playback.track" = {ref = "youtube:nnnnnnnnnnn", similar = false}, "queue.items" = [{qid = "q5", pinned = true}, {title = "Added"}, {ref = "mock:one", seed_title = "Moved too"}, {ref = "mock:two", seed_title = "Moved too"}, {ref = "mock:three", seed_title = "Moved too"}, {ref = "mock:four", seed_title = "Moved too"}]}
 
 [[step]]
 role = "phone"
 command = "play_now"
 args = {youtube_id = "ppppppppppp", title = "Clip of moved last"}
 reply = {ok = true}
-state = {"playback.track" = {ref = "youtube:ppppppppppp"}, "queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five", seed_title = "Clip of moved last"}]}
+state = {"playback.track" = {ref = "youtube:ppppppppppp"}, "queue.items" = [{title = "Added"}, {ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five", seed_title = "Clip of moved last"}]}
