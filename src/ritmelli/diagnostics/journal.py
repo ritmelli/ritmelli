@@ -3,6 +3,7 @@ own, so who tells a record never waits for the disk. The file goes on from one r
 the next. Each run, and each new file, begins with the start line of the run."""
 
 import contextlib
+import errno
 import itertools
 import json
 import os
@@ -10,15 +11,17 @@ import re
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from io import FileIO
 from pathlib import Path
 from queue import Empty, SimpleQueue
 
+from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls import Record, stamped
 
 FILE = "diagnostics.jsonl"
 MOST_BYTES = 2 << 20
+SLACK_BYTES = 256 << 10
 MOST_WAITING = 5000
 SLICE = 20
 PAUSE_S = 0.002
@@ -41,8 +44,10 @@ def cause_of(file: Path, /) -> str | None:
 
 class Journal:
     """A line past MOST_BYTES goes to a new file, and the full one stays as the only
-    copy. A record that cannot be made into a line of JSON, or that finds MOST_WAITING
-    before it, is lost and counted."""
+    copy. While another program keeps the full one from going aside, it takes up to
+    SLACK_BYTES more. A record that cannot be made into a line of JSON, that finds
+    MOST_WAITING before it or that the disk refuses is lost and counted. After a
+    refusal the disk gets another try each PULSE_S, and one more as the run ends."""
 
     def __init__(self, logs: Path, build: Mapping[str, str], /) -> None:
         self._path = logs / FILE
@@ -55,6 +60,8 @@ class Journal:
         self._first = self._start
         self._waiting = SimpleQueue[Told | None]()
         self._lost = itertools.count()
+        self._file: FileIO | None = None
+        self._refused = self._said = False
         self._due = time.monotonic() + PULSE_S
         self._thread = threading.Thread(target=self._run, name="journal", daemon=True)
         self._thread.start()
@@ -68,12 +75,17 @@ class Journal:
     def end(self, cause: str, /) -> None:
         """Waits for the disk, but only up to LAST_WORDS_S."""
         told = {"kind": "end", **stamped({"opens": False, "cause": cause})}
-        self._waiting.put(lambda: {**told, "lost": next(self._lost)})
+
+        def last() -> Record:
+            self._pulse()
+            return {**told, "lost": next(self._lost)}
+
+        self._waiting.put(last)
         self._waiting.put(None)
         self._thread.join(LAST_WORDS_S)
 
     def _run(self) -> None:
-        file = self._append(self._opened(), b"")
+        self._write(b"")
         for count, told in enumerate(iter(self._next, None)):
             try:
                 record = told() if callable(told) else told
@@ -81,10 +93,10 @@ class Journal:
             except Exception:
                 next(self._lost)
             else:
-                file = self._append(file, line)
+                self._write(line)
             if not count % SLICE:
                 time.sleep(PAUSE_S)
-        file.close()
+        self._close()
 
     def _next(self) -> Told | None:
         while True:
@@ -98,22 +110,46 @@ class Journal:
     def _pulse(self) -> None:
         """The time of the file is the last sign of life of a run that gets killed."""
         self._due = time.monotonic() + PULSE_S
-        os.utime(self._path)
+        self._refused = False
+        self._write(b"")
+        with contextlib.suppress(OSError):
+            os.utime(self._path)
 
-    def _append(self, file: FileIO, line: bytes, /) -> FileIO:
-        """The file that took the line, a new one when the line did not fit."""
+    def _write(self, line: bytes, /) -> None:
+        if not self._refused:
+            try:
+                self._append(line)
+            except OSError as error:
+                self._refused = True
+                self._close()
+                if not self._said:
+                    text = f"the journal leaves lines out: {error.strerror}"
+                    with contextlib.suppress(Exception):
+                        print(text, file=sys.stderr)
+                self._said = True
+        if line and self._refused:
+            next(self._lost)
+
+    def _append(self, line: bytes, /) -> None:
+        """A line the disk takes only in part is taken back whole."""
+        file = self._file or self._opened()
         if file.tell() + len(self._first + line) > MOST_BYTES:
-            file.close()
-            self._path.replace(f"{self._path}.previous")
+            self._close()
+            with contextlib.suppress(OSError):
+                self._path.replace(f"{self._path}.previous")
             file = self._opened()
-        file.write(self._first + line)
-        self._first = b""
-        return file
+        if whole := self._first + line:
+            size = file.tell()
+            room = MOST_BYTES + SLACK_BYTES - size
+            if len(whole) > room or file.write(whole) < len(whole):
+                file.truncate(size)
+                raise OSError(errno.ENOSPC, "no room for a whole line")
+            self._first, self._said = b"", False
 
     def _opened(self) -> FileIO:
         """A line that a power cut left in half ends here, apart from the next one."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        file = FileIO(self._path, "a+")
+        file = self._file = FileIO(self._path, "a+")
         if size := file.tell():
             file.seek(size - 1)
             if file.read() != b"\n":
@@ -121,3 +157,26 @@ class Journal:
         else:
             self._first = self._start
         return file
+
+    def _close(self) -> None:
+        if self._file is not None:
+            with contextlib.suppress(OSError):
+                self._file.close()
+        self._file = None
+
+
+@contextlib.contextmanager
+def journal(logs: Path, build: Mapping[str, str], /) -> Generator[None]:
+    """While it is open, every record of this process goes to the journal in logs."""
+    made = Journal(logs, build)
+    calls.record_with(made.put)
+    cause = "fault"
+    try:
+        yield
+        cause = "closed"
+    except Exception as error:
+        calls.fault(error, "main")
+        raise
+    finally:
+        calls.record_with(None)
+        made.end(cause)

@@ -5,6 +5,7 @@ import secrets
 import sys
 import warnings
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -16,6 +17,7 @@ import ritmelli.features
 from ritmelli.audio import mock as audio_mock
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.voice_changer.latency import latency_ms
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
@@ -142,10 +144,12 @@ def main(args: Sequence[str]) -> int:
     voice = begun[VoiceState]
     listed = options() if voice.pedal is None else with_pedal(latency_ms)
     keeper = Keeper(registry, run, begun.put(replace(voice, effects=listed)))
-    keeper.start()
-    gc.freeze()
-    asyncio.run(_serve(keeper, contract(registry)))
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", UnawaitedEffect)
-        keeper.stop()
+    logs = None if base is None else folder.found(Path(base)) / "logs"
+    with nullcontext() if logs is None else journal(logs, {}):
+        keeper.start()
+        gc.freeze()
+        asyncio.run(_serve(keeper, contract(registry)))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnawaitedEffect)
+            keeper.stop()
     return 0

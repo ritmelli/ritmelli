@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "uv run pytest", "time": "2026-12-26T02:23:41+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "4845508453327ab37148888947056d2eb69c7426879c9e0a879d7dfdfc9de479"
+}

@@ -19,6 +19,7 @@ import ritmelli.features
 from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -35,6 +36,7 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
@@ -284,6 +286,21 @@ def main(args: Sequence[str]) -> int:
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
+    with journal(data_folder / "logs", _built()):
+        _shown_until_closed(data_folder)
+    return 0
+
+
+def _built() -> dict[str, str]:
+    """Nothing from the source, or when a file of the build cannot be read."""
+    try:
+        made = build()
+    except (OSError, ValueError):
+        made = None
+    return made._asdict() if made else {}
+
+
+def _shown_until_closed(data_folder: Path, /) -> None:
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
@@ -297,4 +314,3 @@ def main(args: Sequence[str]) -> int:
     finally:
         watch.cancel()
         running.close()
-    return 0

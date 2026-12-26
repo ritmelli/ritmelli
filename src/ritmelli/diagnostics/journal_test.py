@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from ritmelli import diagnostics
 from ritmelli.diagnostics import journal
 from ritmelli.diagnostics.calls import Record
 
@@ -156,3 +157,20 @@ def test_a_record_that_cannot_be_written_is_counted_and_the_next_ones_come_out(
     del end["at"], end["up"]
     assert told == [{"n": 1.0}, {"n": 2}]
     assert end == {"kind": "end", "opens": False, "cause": "fault", "lost": 2}
+
+
+def test_an_error_that_ends_the_app_is_told_before_the_end_and_goes_on(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(KeyError), journal.journal(tmp_path, {}):
+        raise KeyError("Nome Secreto")
+    [_, fault, end] = lines(tmp_path / journal.FILE)
+    assert (fault["where"], fault["fault"]["type"]) == ("main", "KeyError")
+    assert (end["cause"], end["lost"]) == ("fault", 0)
+    with journal.journal(tmp_path, {}):
+        diagnostics.reason("deck.late", seconds=1.5)
+    again = diagnostics.described(KeyError(), "main")
+    assert [diagnostics.kept(again), diagnostics.kept(again)] == [True, True]
+    [start, late, end] = lines(tmp_path / journal.FILE)[3:]
+    assert (start["previous"], late["numbers"]) == ("fault", {"seconds": 1.5})
+    assert (end["kind"], end["cause"]) == ("end", "closed")

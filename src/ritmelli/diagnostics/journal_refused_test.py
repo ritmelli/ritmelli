@@ -1,0 +1,124 @@
+import errno
+import io
+import sys
+import threading
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from io import FileIO
+from pathlib import Path
+from typing import Any, override
+
+import pytest
+
+from ritmelli.diagnostics import journal
+from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.journal_test import lines, sized
+
+
+@contextmanager
+def held(file: Path, aside: Path, /) -> Generator[None]:
+    """Only Windows refuses to move a file that something else has open. Elsewhere a
+    folder in the place of the copy refuses it."""
+    if sys.platform == "win32":
+        with file.open("rb"):
+            yield
+    else:
+        aside.mkdir()
+        yield
+        aside.rmdir()
+
+
+def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ceiling, clock = (2 << 20) + (256 << 10), [0.0]
+    monkeypatch.setattr(journal.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(sys, "stderr", closed := io.StringIO())
+    closed.close()
+    file = tmp_path / journal.FILE
+    aside = tmp_path / f"{journal.FILE}.previous"
+
+    def fills() -> Record:
+        return sized(ceiling - file.stat().st_size)
+
+    def minute() -> Record:
+        clock[0] += 60
+        return {}
+
+    def settled(*given: journal.Told) -> None:
+        done = threading.Event()
+
+        def over() -> Record:
+            done.set()
+            raise ValueError
+
+        for told in (*given, over):
+            made.put(told)
+        done.wait()
+
+    made = journal.Journal(tmp_path, {})
+    settled()
+    with held(file, aside):
+        settled(fills, *[minute] * 5)
+        journal.Journal(tmp_path, {}).end("closed")
+        assert file.stat().st_size == ceiling
+    made.put({"n": 1})
+    made.end("closed")
+    assert aside.stat().st_size == ceiling
+    [start, back, end] = lines(file)
+    assert (start, back, end["lost"]) == (lines(aside)[0], {"n": 1}, 7)
+
+
+def test_a_disk_that_refuses_is_told_once_and_gets_another_try_each_minute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clock, room, files = [0.0], [0], list[FileIO]()
+    logs = tmp_path / "logs"
+    logs.touch()
+
+    class Filling(FileIO):
+        @override
+        def write(self, line: Any, /) -> int:
+            if not room[0]:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            written = super().write(line[: room[0]])
+            room[0] -= written
+            return written
+
+        @override
+        def close(self) -> None:
+            super().close()
+            raise OSError(errno.EIO, "Input/output error")
+
+    def opened(path: Path, mode: str) -> FileIO:
+        files.append(Filling(path, mode))
+        return files[-1]
+
+    def at(now: float, left: int, /) -> Callable[[], Record]:
+        def told() -> Record:
+            clock[0], room[0] = now, left
+            return {"at": now}
+
+        return told
+
+    def a_folder_again() -> Record:
+        logs.unlink()
+        return at(119.9, 9000)()
+
+    monkeypatch.setattr(journal.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(journal, "FileIO", opened)
+    made = journal.Journal(logs, {})
+    never_begun = (at(60, 9000), a_folder_again, at(120, 20), at(180, 9000))
+    begun = ({"n": 1}, sized(9000), {"n": 2}, at(240, 0), {"n": 3}, at(300, 9000))
+    for told in (*never_begun, *begun, {"n": 4}, at(300, 0), at(300, 9000)):
+        made.put(told)
+    made.end("closed")
+    [start, *told, end] = lines(logs / journal.FILE)
+    assert (start["kind"], told, end["kind"]) == ("start", [{"n": 1}, {"n": 4}], "end")
+    assert end["lost"] == 11
+    assert [each.closed for each in files] == [True] * 5
+    [_, *said] = capsys.readouterr().err.splitlines()
+    assert said == [
+        "the journal leaves lines out: no room for a whole line",
+        "the journal leaves lines out: No space left on device",
+    ]
