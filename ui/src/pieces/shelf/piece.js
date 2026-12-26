@@ -14,8 +14,6 @@ import { dragToDock } from "./drag.js";
 /** @import { Tools } from "../../main.js" */
 
 const RESUME_PAST_SECONDS = 5;
-const HOP_PX = 6;
-const HOP_MS = 300;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
@@ -26,8 +24,6 @@ const ORDERS = ["most_played", "recent", "all"];
 /** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
@@ -233,15 +229,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const play = made("button", "play");
     play.setAttribute("aria-label", t("shelf.play_from_start", { title: each.title }));
     play.title = each.title;
-    play.addEventListener("click", () => {
-      ask("play", { id: each.id });
-      if (twoDeck.matches && root.closest(".desk") && !reducedMotion.matches) {
-        li.animate(
-          [{ transform: "translateY(0)" }, { transform: `translateY(-${HOP_PX}px)`, offset: 0.35 }, { transform: "translateY(0)" }],
-          { duration: HOP_MS, easing: "ease-out" },
-        );
-      }
-    });
+    play.addEventListener("click", () => ask("play", { id: each.id }));
     const dot = made("span", "dot");
     dot.innerHTML = icon("play");
     play.append(shelfCover(each), dot);
