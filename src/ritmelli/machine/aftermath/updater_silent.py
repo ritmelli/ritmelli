@@ -1,6 +1,7 @@
 """A round of the update task leaves its time in the state, also when it fails. A task
 that was deleted or turned off leaves no error, only a time that grows old."""
 
+import json
 import time
 from collections import deque
 from datetime import datetime
@@ -25,12 +26,17 @@ _old = deque[tuple[float, datetime]](maxlen=IN_A_ROW)
 
 
 def _last_round(folder: Path, /) -> datetime:
-    if (folder / run_state.NAME).stat().st_size > MOST_BYTES:
+    """The update task swaps the whole file at once, which Windows refuses while it is
+    open here. So it is measured by what is read, and decoded once it closes."""
+    with (folder / run_state.NAME).open("rb") as file:
+        state = file.read(MOST_BYTES + 1)
+    if len(state) > MOST_BYTES:
         raise ValueError
-    written = run_state.read(folder).get("quando")
-    if not isinstance(written, str):
-        raise ValueError
-    return datetime.fromisoformat(written)
+    match json.loads(state):
+        case {"quando": str(written)}:
+            return datetime.fromisoformat(written)
+        case _:
+            raise ValueError
 
 
 @reads("updater_silent")

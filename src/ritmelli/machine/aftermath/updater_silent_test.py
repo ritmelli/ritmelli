@@ -1,4 +1,5 @@
 import importlib
+import io
 import json
 import os
 import time
@@ -6,6 +7,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from typing import IO, Any, override
 
 import pytest
 
@@ -92,7 +94,16 @@ def test_a_stop_is_told_once_for_each_day_it_lasts_also_when_the_app_opens_again
     assert told(turns(THIRD_DAY + 1.5 * DAY, 6), old) == [4]
     assert told(turns(THIRD_DAY + 5 * DAY, 6), left(THIRD_DAY + DAY)) == [4]
     shorter = left(THIRD_DAY + 5 * DAY)
-    assert told(turns(THIRD_DAY + 8 * DAY, 4), shorter) == [3]
+    eighth = THIRD_DAY + 8 * DAY
+    apart = [
+        *turns(eighth, 3),
+        *turns(eighth + 7200, 3),
+        *turns(eighth + 3600, 3),
+        THIRD_DAY + 6 * DAY,
+        *turns(eighth + 5400, 3),
+    ]
+    assert told(apart, shorter) == []
+    assert told(turns(eighth, 4), shorter) == [3]
     assert told(turns(THIRD_DAY + 9 * DAY, 3), shorter) == []
     assert told(turns(THIRD_DAY + 9 * DAY, 4), shorter) == [4]
 
@@ -122,7 +133,7 @@ def test_old_reads_from_before_and_after_a_sleep_or_a_clock_set_back_do_not_add_
 
 
 def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
-    tmp_path: Path, recorded: Told
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     told, four = partial(told_in, tmp_path, recorded), turns(THIRD_DAY, 4)
     wrong = [20261220, "2026-13-20T12:00:00", "0001-01-01T00:00:00"]
@@ -132,6 +143,26 @@ def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
     full = left(RAN) + b" " * (MOST_BYTES - len(left(RAN)))
     assert told(four, full + b" ") == ["aftermath.updater"]
     assert told(four, full) == [3]
+    opens, asked = Path.open, list[object]()
+
+    class Bigger(io.BytesIO):
+        """What the update task swaps the state for right before the file opens."""
+
+        @override
+        def read(self, size: int | None = -1, /) -> bytes:
+            asked.append(size)
+            return super().read(size)
+
+    def swapped(path: Path, mode: str = "r", *rest: Any, **options: Any) -> IO[Any]:
+        if path.name == run_state.NAME and "r" in mode:
+            asked.append(mode)
+            return Bigger(full + b" ")
+        return opens(path, mode, *rest, **options)
+
+    monkeypatch.delitem(start.readers, "updater")
+    monkeypatch.setattr(Path, "open", swapped)
+    assert told(turns(THIRD_DAY + DAY, 4), left(RAN)) == []
+    assert asked == ["rb", MOST_BYTES + 1] * 4
 
 
 def test_only_the_days_leave_the_state_that_a_round_wrote(
