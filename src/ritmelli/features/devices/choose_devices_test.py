@@ -21,7 +21,7 @@ def test_a_device_left_out_and_missing_opens_the_windows_default() -> None:
     gone = replace(DESK, outputs=("Buds",), list_read=True)
     older = replace(gone, choosing="devices.choose_headphones")
     assert run(older, SENT) == Outcome(
-        State().put(gone),
+        State().put(replace(gone, choosing="devices.choose_mic")),
         reply_on=OpenDevices("default", "default", lane="devices.choose_mic"),
     )
 

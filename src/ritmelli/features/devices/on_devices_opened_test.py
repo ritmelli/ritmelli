@@ -1,19 +1,25 @@
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 import pytest
 
 from ritmelli.features.devices.choose_devices import ChooseDevices
+from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Outcome, Result, State
-from ritmelli.ports.sound_device.effects import DevicesOpened, OpenDevices
+from ritmelli.ports.sound_device.effects import (
+    DeviceListChanged,
+    DevicesOpened,
+    OpenDevices,
+)
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.testing import run
 
 GONE = DevicesState("Gone", "Phones", inputs=("Mic", "Usb"), outputs=("Buds",))
 OPEN = replace(GONE, active_mic="Mic", active_headphones="Buds")
 LOST = replace(GONE, reader_lost=True, reader_reopens=1)
+MOVED = DeviceListChanged(("Mic", "Usb"), ("Buds",), "Mic", "Buds")
 
 
 def _missing(done: Outcome[Result]) -> str | None:
@@ -52,18 +58,20 @@ def test_a_choice_that_names_no_device_opens_nothing() -> None:
         (ChooseDevices("Mic", ""), "Mic", "", None),
     ],
 )
-def test_a_choice_that_opens_saves_those_named_and_says_one_left_out_is_missing(
+def test_a_choice_a_later_list_waits_for_is_saved_and_says_one_left_out_is_missing(
     sent: ChooseDevices, mic: str, headphones: str, missing: str | None
 ) -> None:
-    chose = run(GONE, sent)
+    chose = run(replace(GONE, list_read=True), sent)
     asked = chose.reply_on
     assert isinstance(asked, OpenDevices)
-    assert chose.state[DevicesState].choosing == asked.lane
-    after = replace(OPEN, chosen_mic=mic, chosen_headphones=headphones)
+    waiting = device_list_changed(chose.state, MOVED)
+    assert waiting.effects == ()
+    listed = replace(OPEN, **asdict(MOVED), list_read=True)
+    after = replace(listed, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
         SaveSettings("devices.chosen_mic", mic),
         SaveSettings("devices.chosen_headphones", headphones),
     )
-    opened = devices_opened(State().put(GONE), DevicesOpened(asked, "Mic", "Buds"))
+    opened = devices_opened(waiting.state, DevicesOpened(asked, "Mic", "Buds"))
     seen = (opened.state[DevicesState], opened.effects, _missing(opened))
     assert seen == (after, saved, missing)

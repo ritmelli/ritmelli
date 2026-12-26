@@ -49,7 +49,8 @@ def test_a_reader_back_ends_the_count_so_its_wait_opens_nothing() -> None:
 def test_a_choice_ends_the_count_while_the_filter_still_reads_nothing() -> None:
     lost = filter_reader_lost(OPEN, FilterReaderLost()).state
     chose = run(waited(lost, ENDED).state, ChooseDevices("Usb"))
-    assert chose.state == OPEN
+    waiting = replace(OPEN[DevicesState], choosing="devices.choose_mic")
+    assert chose.state == State().put(waiting)
 
 
 def test_the_loss_that_the_open_of_a_choice_causes_ends_with_its_result() -> None:
