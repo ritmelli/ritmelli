@@ -64,3 +64,15 @@ def test_the_album_track_takes_the_place_of_the_clip_and_no_name_of_its_record(
     assert swap(after, NEAR[1].ref, track) == after
     assert swap(start, clip.ref, None) == start
     assert swapped(start, named, None) == named
+
+
+def test_the_fifth_similar_song_after_twenty_chosen_becomes_its_album_track() -> None:
+    clip = replace(FOUND, seed_title="Seed", album_title="Mine", album_artist="Singer")
+    before = tuple(
+        replace(OTHER, qid=f"o{n}", ref=f"youtube:before{n:05}", similar=n >= 20)
+        for n in range(24)
+    )
+    album = Entry("q3", "youtube:Album", " a SONG ", 238.6, " the BAND ", " Cover.jpg ")
+    placed = replace(album, similar=True, seed_title="Seed", kind="song")
+    start, after = (State().put(QueueState(items=(*before, e))) for e in (clip, placed))
+    assert swap(start, clip.ref, TRACK) == after
