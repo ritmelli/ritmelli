@@ -18,7 +18,7 @@ LONGEST_WAIT_S = Constant(
 )
 WAIT_SPREAD = Constant(
     0.5,
-    "of the wait",
+    "of the wait, or of LAST_TRY_S when the wait is cut",
     why="The most that the draw adds, so the PCs do not all come back at the same"
     " moment when the relay restarts.",
 )
