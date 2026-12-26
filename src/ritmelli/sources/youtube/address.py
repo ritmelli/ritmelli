@@ -96,13 +96,20 @@ type Failure = tuple[StreamPath, Exception]
 USUAL = StreamPath(fast=False, attested=False)
 
 
+def _usual_refused_too(failed: list[Failure]) -> bool:
+    """A refusal skips the fast stream only where the usual one answers: with neither,
+    no song plays. The fast one is then in `failed`, so a song asks it once."""
+    paths = {path for path, _ in failed}
+    return breaker < TRIP and paths == {USUAL} and failures.kind(failed[-1][1]) == "bot"
+
+
 def _attempt(
     target: str, audio: str, failed: list[Failure]
 ) -> tuple[StreamPath, dict[str, str | float | None]]:
     global breaker
     before = breaker
     fast = ""
-    if not fast_off():
+    if not fast_off() or _usual_refused_too(failed):
         visitor, trusted = None, False
         try:
             visitor, trusted = fast_visitor()

@@ -9,6 +9,7 @@ TIMEOUT. Each one that ends tells how, and a child that can start none, with no 
 no use of the file, tells that once."""
 
 import contextlib
+import math
 import os
 import re
 import shutil
@@ -43,6 +44,7 @@ REFUSAL = Constant(3600, "s", why="The life of a child, which kept it until it e
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
 clock = time.time
 told: set[str] = set()
+refused_here = -math.inf
 
 
 def start(work: Callable[[], None]) -> None:
@@ -91,9 +93,10 @@ def visitor() -> str | None:
 
 
 def refusal_stands() -> bool:
+    """While the file cannot be read, a child knows only the refusal it met."""
     kept = _read()
     if isinstance(kept, disk.Unreadable):
-        return False
+        return clock() - refused_here < REFUSAL
     found, _, _, refused = kept
     return found is None and clock() - refused < REFUSAL
 
@@ -172,7 +175,8 @@ def refresh() -> None:
         wait = TIMEOUT if running else TRUST if found is not None else RETRY
         if clock() - at < wait:
             return
-        if _write(None, clock(), running=True, refused=refused):
+        still = 0.0 if found is not None else refused
+        if _write(None, clock(), running=True, refused=still):
             start(lambda: attest(program))
             return
     _tell_once("youtube.attest_file_held")
@@ -181,16 +185,18 @@ def refresh() -> None:
 def forget(asked: str | None) -> bool:
     """Drops a visitor YouTube refused and keeps the moment, or nothing when a newer one
     came. False says that the file does not know of the refusal. The next attestation
-    starts at once, but waits RETRY when the visitor lasted less than that and came
-    after another refusal: where YouTube refuses each one, Edge runs once in it."""
+    starts at once, but waits RETRY when the visitor lasted less than that and came less
+    than REFUSAL after another refusal: where YouTube refuses each one, Edge runs once
+    in RETRY."""
+    global refused_here
+    refused_here = now = clock()
     kept = _read()
     if asked is None or isinstance(kept, disk.Unreadable):
         return False
     found, at, running, refused = kept
-    now = clock()
     if found not in (None, asked) and now - at < TRUST:
         return True
     if found is not None:
-        again = now - refused < REFUSAL and now - at < RETRY
+        again = at - refused < REFUSAL and now - at < RETRY
         at = now if again else 0.0
     return _write(None, at, running, refused=now)

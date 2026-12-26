@@ -55,7 +55,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - destino = destination (the Sentry project that takes the reports of a build: one for the test builds, one for the published ones)
 - diário = journal (diagnostics.jsonl, in the logs of the data folder: a line of JSON per journal record of the app, from one run to the next; the journal of transitions is another one)
 - disco = record (one item of the shelf, with its audio file in the data folder)
-- disjuntor = breaker (what turns the fast stream off: in one child, two failures in a row; in all of them, one that says "not a bot", until Edge attests a new visitor or an hour passes)
+- disjuntor = breaker (what turns the fast stream off: in one child, two failures in a row; in all of them, one that says "not a bot", until Edge attests a new visitor or an hour passes; a song that YouTube refuses on the usual stream too still asks the fast one)
 - doca = dock (the glass pill fixed at the bottom of the desk, with play, skip, the next track and the queue; its height never changes)
 - dono do estado = keeper (the one thread that changes the state)
 - eco do corte = cut echo (the last beat of the outgoing track, without bass, six times, from the last hit on)
