@@ -73,7 +73,8 @@
    --window-top, and under the alert of YouTube down, whose bottom in the column it measures into --alert-bottom, where
    the alert lies before the column scrolls: room for a notice of one line, whose height layouts/desk.js reads into
    --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
-   no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
+   no key of the top nor of the alert, but where --queue-floor takes that room.
+   Until the first measure of the top, the queue keeps 70px for it, as the drag
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
    with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
    takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
@@ -88,7 +89,8 @@
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
 .desk #queue:not(:popover-open) { display: none; }
 /* Over the alert of changes not saved, the queue keeps the height of its heading, of the line of the similar tracks off
-   and of its first row, in a short window out of the gap it leaves for a notice. */
+   and of its first row, in a short window out of the gap it leaves for a notice. In the lowest windows, a notice with
+   a key can then lie over Try again and Close of the alert of YouTube down until it leaves. */
 .desk:has(#unsaved:not([hidden])) #queue { --queue-floor: var(--queue-least); }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
