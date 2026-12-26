@@ -23,9 +23,11 @@ e o seu instalador acessam a internet nas seguintes situações:
 
 A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e só vai para onde o
 seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
-telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
-conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
-que preveem a coleta de dados de uso pela Microsoft.
+telemetria da Microsoft ligada no Windows. O Ritmelli a desliga logo que a biblioteca abre, e de novo antes de abrir
+cada modelo. Alguns avisos, como o de que a biblioteca abriu, com a versão dela, ainda podem chegar ao Windows, que os
+envia ou não à Microsoft conforme as suas configurações de diagnóstico. A DirectML, o componente da Microsoft que leva
+essa conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do
+Ritmelli), que preveem a coleta de dados de uso pela Microsoft.
 
 ## Dados de uso e relatórios de erro
 
@@ -72,9 +74,11 @@ connect to the internet in the following situations:
 
 The voice changer works on your computer: your voice is converted right there, on the graphics card, and only goes
 where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
-comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
-runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
-Ritmelli folder), which provide for Microsoft collecting usage data.
+comes with Microsoft telemetry turned on in Windows. Ritmelli turns it off as soon as the library opens, and again
+before it opens each model. A few events, such as the one that says the library opened, with its version, can still
+reach Windows, which sends them to Microsoft or not according to your diagnostics settings. DirectML, the Microsoft
+component that runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt`
+file, in the Ritmelli folder), which provide for Microsoft collecting usage data.
 
 ## Usage data and error reports
 
