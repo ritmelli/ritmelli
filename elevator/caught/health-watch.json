@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "tools/python_files_test.py", "rule": "uv run pytest", "time": "2026-12-26T02:34:44+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/health/watch_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:36:11+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/health/watch_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:36:11+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/transports/failed_step_test.py", "rule": "uv run pytest", "time": "2026-12-26T04:14:13+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "faff1f2d8d4a4f1a275d71cb6399a778566ca642cb6aa18973f21c7fb9f978b4"
+  "fingerprint": "1106935c8685cc2a4a305dcc9d1241373102ed7caacb9b69de5490e8f08b19d5"
 }
