@@ -96,6 +96,9 @@ en.VoicesError=Setup couldn't download the voices for the voice changer pedal (%
 pt.UnprotectedFolder=O Ritmelli não pode ser instalado em %1, porque essa pasta não está protegida contra alterações de outros usuários e programas (%2).%n%nAs tarefas do Ritmelli rodam como sistema e só usam uma pasta que apenas os administradores podem alterar.
 en.UnprotectedFolder=Ritmelli can't be installed in %1, because that folder isn't protected from changes by other users and programs (%2).%n%nRitmelli's tasks run as the system and only use a folder that only administrators can change.
 
+; the page with the privacy policy: choices.iss brings its own sections, and its event is marked
+#include "choices.iss"
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 

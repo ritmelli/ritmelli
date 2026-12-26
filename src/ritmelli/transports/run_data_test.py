@@ -36,7 +36,7 @@ from ritmelli.transports.run_test import first as first
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
 
-def posted(address: str, name: str, args: dict[str, str]) -> None:
+def posted(address: str, name: str, args: Mapping[str, object]) -> None:
     connection = HTTPConnection(address, timeout=1)
     connection.request("POST", f"/api/command/{name}", json.dumps(args))
     connection.getresponse().read()
