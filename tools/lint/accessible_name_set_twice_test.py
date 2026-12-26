@@ -3,6 +3,7 @@ from pathlib import Path
 
 import accessible_name_set_twice as rule
 import pytest
+from run_test import read
 
 CASES = {
     "#796": (
@@ -53,27 +54,25 @@ OTHER_FORMS = """\
   open.ariaLabel = t("devices.button");
   open.title = t("devices.button");
 """
+SCRIPTS = ("ui/src/layouts/phone.js", "ui/src/main.js")
 
 
-def flagged(path: str, source: str, scratch: Path) -> list[int]:
-    (scratch / path).parent.mkdir(parents=True)
-    (scratch / path).touch()
-    assert scratch / path in scratch.glob(rule.FILES)
+def flagged(path: str, source: str) -> list[int]:
     return [line for line, _ in rule.check(Path(path), ast.parse(""), source)]
 
 
 @pytest.mark.parametrize("pr", CASES)
-def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
+def test_it_flags_each_occurrence(pr: str) -> None:
     path, lines, expected = CASES[pr]
     source = "\n".join(lines.get(n, "") for n in range(1, max(lines) + 1))
-    assert flagged(path, source, tmp_path) == expected
+    assert flagged(path, source) == expected
 
 
 def test_another_text_another_element_or_another_key_passes(tmp_path: Path) -> None:
-    assert flagged("ui/src/layouts/phone.js", NEIGHBOURS, tmp_path) == []
+    assert flagged("ui/src/layouts/phone.js", NEIGHBOURS) == []
+    wanted = sorted([*SCRIPTS, *(path for path, *_ in CASES.values())])
+    assert read(rule.FILES, tmp_path, (*wanted, "ui/eslint.config.js")) == wanted
 
 
-def test_a_tag_on_two_lines_the_property_and_a_title_after_are_flagged(
-    tmp_path: Path,
-) -> None:
-    assert flagged("ui/src/layouts/phone.js", OTHER_FORMS, tmp_path) == [1, 3]
+def test_a_tag_on_two_lines_the_property_and_a_title_after_are_flagged() -> None:
+    assert flagged("ui/src/layouts/phone.js", OTHER_FORMS) == [1, 3]

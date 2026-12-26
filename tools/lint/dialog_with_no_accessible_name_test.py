@@ -3,8 +3,8 @@ from pathlib import Path
 
 import dialog_with_no_accessible_name as rule
 import pytest
+from run_test import read
 
-ROOT = Path(__file__).resolve().parents[2]
 QUEUE = """\
 const SKELETON = `<header><h2></h2><button type="button" class="clear"></button></header><ol></ol>
 <p class="empty"></p><button type="button" class="autoplay" role="switch"></button>
@@ -45,10 +45,10 @@ const BOX = `<dialog class="box"><form method="dialog"></form></dialog>`;
   b.setAttribute("aria-label", t("b.title"));
   const b = document.createElement("dialog");
 """
+SCRIPTS = ("ui/src/layouts/phone.js", "ui/src/main.js")
 
 
 def flagged(path: str, first: int, source: str) -> list[int]:
-    assert ROOT / path in ROOT.glob(rule.FILES)
     found = rule.check(Path(path), ast.parse(""), "\n" * (first - 1) + source)
     return [line for line, _ in found]
 
@@ -65,3 +65,8 @@ def test_the_dialogs_named_in_their_tag_or_on_the_next_line_pass() -> None:
 
 def test_a_role_dialog_and_a_name_past_the_next_line_are_flagged() -> None:
     assert flagged("ui/src/layouts/phone.js", 1, UNNAMED) == [1, 2, 3, 4, 5, 9]
+
+
+def test_it_reads_each_script_of_src_and_none_outside(tmp_path: Path) -> None:
+    wanted = sorted([*SCRIPTS, *(path for path, *_ in CASES.values())])
+    assert read(rule.FILES, tmp_path, (*wanted, "ui/eslint.config.js")) == wanted

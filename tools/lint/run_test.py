@@ -42,6 +42,13 @@ def plant(root: Path, rule: str, test: str | None) -> Path:
     return root
 
 
+def read(files: str, root: Path, paths: tuple[str, ...]) -> list[str]:
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).touch()
+    return sorted(p.relative_to(root).as_posix() for p in root.glob(files))
+
+
 def test_a_rule_flags_the_planted_occurrence_and_not_a_ruff_case(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

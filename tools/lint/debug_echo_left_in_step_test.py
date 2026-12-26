@@ -3,6 +3,7 @@ from pathlib import Path
 
 import debug_echo_left_in_step as rule
 import pytest
+from run_test import read
 
 WINDOWS = r"""        run: |
           files=$(git diff --name-only "$BASE...$HEAD" -- src/ritmelli/machine/ src/ritmelli/ports/ src/ritmelli/update/ \
@@ -100,15 +101,17 @@ SHELLS = r"""          "$RUNNER_TEMP/actionlint"
 
 
 def flagged(path: str, first: int, step: str) -> list[int]:
-    assert Path(path).match(rule.FILES)
     source = "\n" * (first - 1) + step
     return [line for line, _ in rule.check(Path(path), ast.parse(""), source)]
 
 
 @pytest.mark.parametrize("pr", CASES)
-def test_it_flags_each_occurrence(pr: str) -> None:
+def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
     path, first, step, line = CASES[pr]
     assert flagged(path, first, step) == [line]
+    wanted = sorted([path, ".github/workflows/check.yml"])
+    planted = (*wanted, "check.yml", ".github/check.yml")
+    assert read(rule.FILES, tmp_path, planted) == wanted
 
 
 def test_only_an_echo_that_nothing_reads_is_flagged() -> None:
