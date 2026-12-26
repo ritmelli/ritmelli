@@ -307,7 +307,9 @@ export function mount(root, { send, mirror, t }) {
    * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
    * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
    * group over the line of the YouTube search and its rows, so they keep their place as that line comes and goes; on
-   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field.
+   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field. The
+   * ⋯ of an open menu goes to the new row of its record with its focus, as the shelf writes in it whether the menu is
+   * open, and Esc closes the menu from it.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
@@ -320,14 +322,21 @@ export function mount(root, { send, mirror, t }) {
     if (shown === shelfDrawn) return false;
     shelfDrawn = shown;
     const held = shelfList.contains(document.activeElement);
+    const opener = /** @type {HTMLElement | null} */ (shelfList.querySelector('.options[aria-expanded="true"]'));
     shelf.hidden = !records.length;
     count.textContent = ` · ${records.length}`;
     shelfList.replaceChildren(...records.map((each) => {
       const { song, artist } = splitTitle(each, t("shelf.untitled"));
       const { id, title, duration, thumb } = each;
-      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title, each);
+      const li = row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title, each);
+      if (opener?.dataset.id === id) {
+        opener.setAttribute("aria-label", t("search.options", { title }));
+        li.querySelector(".options")?.replaceWith(opener);
+      }
+      return li;
     }));
-    if (held) input.focus();
+    if (held && opener?.isConnected) opener.focus({ preventScroll: true });
+    else if (held) input.focus();
     return true;
   }
 
@@ -442,6 +451,7 @@ export function mount(root, { send, mirror, t }) {
     options.innerHTML = icon("more");
     options.setAttribute("aria-label", t("search.options", { title: name }));
     options.setAttribute("aria-expanded", "false");
+    options.dataset.id = record.id;
     options.addEventListener("click", (event) => askRecordMenu(event, options, record.id));
     const tick = made("span", "tick");
     tick.innerHTML = icon("check");
