@@ -91,7 +91,8 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
     listed = ("pc.error", "_drain", "ritmelli-waveform", "Timer", "pywebview")
     own = ("skip", "DeckStarted", "OpenDevices")
-    for place in (*listed, *own, "aftermath.bookmarks", "aftermath.updater"):
+    read = ("aftermath.bookmarks", "aftermath.updater", "aftermath.updater_silent")
+    for place in (*listed, *own, *read):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
     child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
