@@ -126,8 +126,8 @@ def test_a_test_tone_says_how_many_filters_read_the_ring_once_it_was_taken() -> 
     assert posted == []
     bench.run_lap()
     ask_then(1)
-    bench.run_lap()
-    bench.then = {"readers 1": lambda: ask_then(2, 5)}
+    bench.then = {"readers 2": lambda: ask_then(2, 5)}
+    bench.top += STEP
     bench.run_lap()
     joined = bench.calls_of_lap
     bench.then = {"write 1": lambda: ask_then(3)}
@@ -142,8 +142,9 @@ def test_a_test_tone_says_how_many_filters_read_the_ring_once_it_was_taken() -> 
     bench.run_lap()
     counts = [1, 0, 1, 0, 2, 2, 2, 2]
     assert bench.told() == [*zip(map(id, beeps), counts, strict=True)]
-    assert joined == ["readers", "readers"]
+    assert joined == ["readers", "readers", "readers"]
     assert left == ["readers", "write", "write", "readers", "write"]
+    assert bench.calls_of_lap == ["readers", "write", "readers", "write", "write"]
 
 
 def test_a_test_tone_taken_in_a_lap_that_fails_is_answered_once_by_the_next() -> None:
