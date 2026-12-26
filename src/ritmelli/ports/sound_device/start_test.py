@@ -80,6 +80,7 @@ class Pc:
         self.open_existing = mock.Mock(side_effect=open_map)
         monkeypatch.setattr(shared_memory, "open_existing", self.open_existing)
         monkeypatch.setattr(start, "_opened", None)
+        monkeypatch.delattr(start, "_last_target", raising=False)
         monkeypatch.setattr(run, "_attached", None)
 
 
