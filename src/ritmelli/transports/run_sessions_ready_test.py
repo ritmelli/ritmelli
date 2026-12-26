@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from http.client import HTTPResponse
 from pathlib import Path
 from queue import SimpleQueue
@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.ports.invite import run as invites
 from ritmelli.ports.invite.run_test import GOOD, INVITE, Relay
-from ritmelli.ports.invite.run_test import local_relay as local_relay
 from ritmelli.ports.process.child import app_argv
 from ritmelli.ports.session import run as session
 from ritmelli.transports import run
@@ -18,8 +18,18 @@ from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_sound_test import saved
 from ritmelli.transports.run_test import asked, heard
 from ritmelli.transports.run_test import first as first
+from ritmelli.update.download_test import local_url
 
 USED = "a_link-used-before-0123456789"
+
+
+@pytest.fixture
+def relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The fixture of the invite tests takes any line of the app for a leak."""
+    Relay.asked.clear()
+    for url in local_url(Relay, ""):
+        monkeypatch.setattr(invites, "RELAY", url.rstrip("/"))
+        yield
 
 
 def offer(events: HTTPResponse, until: Callable[[Any], object]) -> Any:
@@ -32,7 +42,7 @@ def answered(now: Any) -> object:
     return now and (now["place"] or now["error"])
 
 
-@pytest.mark.usefixtures("first", "local_relay")
+@pytest.mark.usefixtures("first", "relay")
 def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice(
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
@@ -64,7 +74,6 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
     finally:
         running.close()
     logged = "".join([*capfd.readouterr(), caplog.text])
-    caplog.clear()
     assert (INVITE in logged, USED in logged) == (False, False)
     argv = [each.args[0] for each in open_child.call_args_list]
     assert argv == [app_argv("--session")]
