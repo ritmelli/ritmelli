@@ -19,9 +19,10 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     notes: list[str] = []
     old = legacy.measured(read_old(here / legacy.NAME, WHAT, notes))
     new, blocked = read_new(here / NAME, VERSION, LibraryState, "loudness", WHAT, notes)
-    found = {each.ref: each for each in (*old, *new.loudness)}
+    named = {each.ref for each in new.loudness}
+    found = (*(each for each in old if each.ref not in named), *new.loudness)
     memory[NAME] = (here / NAME, blocked)
-    library = replace(state[LibraryState], loudness=tuple(found.values()))
+    library = replace(state[LibraryState], loudness=found)
     return state.put(library), tuple(notes)
 
 

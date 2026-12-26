@@ -2,11 +2,15 @@ import http.client
 import re
 import ssl
 import urllib.request
+from collections.abc import Callable, Iterator
 from email.message import Message
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from ritmelli.ports.http.run import TIMEOUT, tls
+
+
+class Withdrawn(Exception): ...
 
 
 class Answer(NamedTuple):
@@ -44,8 +48,17 @@ class Server:
             " sentry_client=ritmelli",
         }
 
-    def post(self, envelope: bytes) -> Answer:
-        request = urllib.request.Request(self._address, envelope, self._headers)
+    def post(self, envelope: bytes, may: Callable[[], bool] = lambda: True) -> Answer:
+        """Asks may on the open connection, once the headers left and right before the
+        envelope does. A no raises Withdrawn, and no byte of the envelope leaves."""
+
+        def body() -> Iterator[bytes]:
+            if not may():
+                raise Withdrawn
+            yield envelope
+
+        headers = self._headers | {"Content-Length": str(len(envelope))}
+        request = urllib.request.Request(self._address, body(), headers)
         try:
             opener = _opener_with_no_redirect(self._tls)
             with opener.open(request, timeout=TIMEOUT) as reply:
