@@ -11,6 +11,9 @@ from numpy.typing import NDArray
 from ritmelli.audio.voice_changer.speaker_pitch import PitchMeasure
 from ritmelli.audio.voice_changer.tuning import BATCH
 from ritmelli.audio.voice_changer.writer import Converting, Measuring, Writer
+from ritmelli.diagnostics.calls_test import Told
+from ritmelli.diagnostics.trace_test import here
+from ritmelli.reports.allowlist_test import SECRETS
 
 TICKS_PER_S = 128
 READ = 375
@@ -167,19 +170,29 @@ def test_a_microphone_at_44_1_khz_turns_into_48_khz() -> None:
     assert (len(converter.entered), writer.stats.mic_rate) == (100, 44100)
 
 
-class Breaks(Paced):
-    def convert(self, batch: NDArray[np.float32]) -> NDArray[np.float32]:
-        if self.entered:
-            raise RuntimeError("the card is gone")
-        return super().convert(batch)
+def test_an_error_of_the_conversion_turns_the_track_off_and_tells_its_line_and_no_text(
+    recorded: Told,
+) -> None:
+    class Lost(Exception):
+        def __str__(self) -> str:
+            return f"{len(recorded)} told, {self.args[0]}"
 
+    class Breaks(Paced):
+        def convert(self, batch: NDArray[np.float32]) -> NDArray[np.float32]:
+            if self.entered:
+                raise Lost(" ".join(SECRETS))
+            return super().convert(batch)
 
-def test_an_error_of_the_conversion_turns_the_track_off_and_keeps_the_reason() -> None:
     track = FakeVoiceTrack(chunks(ramp(4 * int(BATCH)), READ), 48000, reader=True)
     writer, _ = run(track, Breaks(track, {}), 200)
-    assert writer.error == "RuntimeError: the card is gone"
+    assert writer.error == f"Lost: 1 told, {' '.join(SECRETS)}"
     assert [on for _, on in track.switched] == [True, False]
     assert track.ticks < 3 * BATCH / READ
+    [told] = recorded
+    assert (told["where"], told["opens"]) == ("convert", True)
+    file = {"file": "audio/voice_changer/writer_test.py"}
+    assert told["fault"]["frames"][-1] == here(Breaks.convert.__code__, 2) | file
+    assert not [secret for secret in SECRETS if secret in str(told)]
 
 
 def test_stopping_turns_the_track_off_in_the_turn_it_comes_and_converts_no_more(

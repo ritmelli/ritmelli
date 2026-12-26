@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.feeder import Decoder, Kept, OpenDecoder
 from ritmelli.audio.loudness.meter import Loudness
@@ -28,6 +29,10 @@ from ritmelli.ports.ffmpeg.run import decoder, duration_of, over_http
 from ritmelli.ports.onnx.downbeat import open_downbeat
 
 OpenModel = Callable[[], Downbeat | None]
+
+
+class NoStreamDuration(ValueError):
+    expected = True
 
 
 def decoded(source: Decoder) -> Iterator[NDArray[np.float32]]:
@@ -114,7 +119,9 @@ def analyzed_ends(
 
 def stream_duration(ffmpeg: Path, stream: str) -> float:
     if not (found := duration_of(ffmpeg, stream, ANALYZE_S)):
-        raise ValueError("ffmpeg did not open the stream or found no duration in it")
+        raise NoStreamDuration(
+            "ffmpeg did not open the stream or found no duration in it"
+        )
     return found
 
 
@@ -133,6 +140,7 @@ def main(_args: Sequence[str]) -> int:
         else:
             answer = analyzed_ends(open_decoder, stream, duration, downbeat)
     except Exception as error:
+        diagnostics.fault(error, "analyze")
         answer = {"error": f"{type(error).__name__}: {error}"}
     print(json.dumps(answer))
     return 0

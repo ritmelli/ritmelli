@@ -2,6 +2,7 @@ import re
 from typing import Any
 
 from ritmelli.reports.allowlist import Kept, ago, rounded
+from ritmelli.reports.crash_event_test import CODE, CRASH, DEBUG_ID
 
 type Raw = dict[str, Any]
 
@@ -47,7 +48,10 @@ def recorded(code: str, numbers: Raw, /) -> Raw:
 
 
 def planted(kind: str, secret: str, /, **fields: Any) -> Raw:
-    names = "at up process where code module job note name of role result ms ago times"
+    names = (
+        "at up process where code module version debug_id job note name of role result"
+        " ms ago times"
+    )
     inside: Raw = {"exit": secret, "on": secret, "step": secret, secret: True}
     fault = {"type": secret, "causes": [secret], "frames": [secret], "numbers": inside}
     raw = dict.fromkeys(names.split(), secret) | {"threads": [{"name": secret}]}
@@ -61,7 +65,13 @@ def test_no_field_lets_a_secret_out() -> None:
             torn = planted(kind, secret, numbers=secret, fault=secret)
             for raw in (planted(kind, secret), torn):
                 assert Kept.of_record(raw).fields == {"kind": kind, "numbers": {}}
-        assert Kept.of_record(planted("crash", secret)).fields == {}
+        assert Kept.of_record(planted("start", secret)).fields == {}
+        crash = planted("crash", secret)
+        after = {"version": f"10.0{secret}", "debug_id": DEBUG_ID + secret}
+        ntdll = crash | after | {"module": "ntdll.dll"}
+        for raw, name in ((crash, "other"), (ntdll, "ntdll.dll")):
+            told = {"kind": "crash", "module": {"name": name}, "numbers": {}}
+            assert Kept.of_record(raw).fields == told
         named = [planted("step", secret, name=name) for name in ("mute", "volume")]
         steps = Kept.of_steps([planted("step", secret, fields=secret), *named])
         assert steps.fields == [{}, {"name": "mute"}, {"name": "volume"}]
@@ -89,14 +99,25 @@ def test_each_code_lets_out_its_own_numbers_and_no_measure_of_a_track() -> None:
 def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() -> None:
     numbers = {"errno": 13}
     fault: Raw = {"type": "OSError", "causes": [], "frames": [], "numbers": numbers}
-    for place in ("pc.error", "skip", "DeckStarted", "OpenDevices"):
+    listed = ("pc.error", "_drain", "ritmelli-waveform", "Timer", "pywebview")
+    for place in (*listed, "skip", "DeckStarted", "OpenDevices"):
         kept = Kept.of_record(journaled("fault", where=place, fault=fault))
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
     child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
     assert child == ({"kind": "child", "process": "deno", "numbers": {}}, 1)
     stall = Kept.of_record(journaled("stall", code="stall.box", threads=[], job="Wait"))
     assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
-    assert Kept.of_record({"kind": "crash", "module": "micfx.dll"}) == ({}, 2)
+    assert Kept.of_record({"kind": "start", "pid": 4012}) == ({}, 2)
+    build = {"version": "10.0.26300.1", "debug_id": DEBUG_ID}
+    whole = CRASH["numbers"]
+    crash = journaled("crash", process="app", **build, numbers={**whole, "pid": 4012})
+    told = {"kind": "crash", "process": "app"}
+    ntdll = {"module": {"name": "ntdll.dll", **build}, "numbers": whole}
+    assert Kept.of_record(crash | {"module": "NTDLL.dll"}) == (told | ntdll, 1)
+    other = {"module": {"name": "other"}, "numbers": CODE}
+    assert Kept.of_record(crash | {"module": "THXAPO.dll"}) == (told | other, 6)
+    unnamed = journaled("crash", process="app", module="other", numbers=CODE)
+    assert Kept.of_record(unnamed) == (told | other, 0)
 
 
 def test_a_step_keeps_only_its_listed_fields_and_the_values_they_can_take() -> None:

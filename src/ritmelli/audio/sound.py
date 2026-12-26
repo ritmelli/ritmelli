@@ -4,7 +4,7 @@ import math
 import sys
 import time
 import traceback
-from collections import OrderedDict, deque
+from collections import Counter, OrderedDict, deque
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from functools import partial
@@ -18,7 +18,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.meters import Headroom, Laps, Levels, Meter
-from ritmelli.audio.core.mixer import Mixer, Out, Slots
+from ritmelli.audio.core.mixer import Loaded, Mixer, Out, Slots
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Device
 from ritmelli.audio.effects import Plan
@@ -77,8 +77,9 @@ from ritmelli.audio.tuning import (
     TONE_HZ,
     TONE_RAMP_S,
     TONE_S,
+    WAVE_LATE_S,
 )
-from ritmelli.audio.waveform import Done, Waveforms, columns
+from ritmelli.audio.waveform import Done, NoWaveform, Waveforms, columns
 
 BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
 PLAYING = ("playing", "planning", "overlap")
@@ -86,6 +87,13 @@ PLAYING = ("playing", "planning", "overlap")
 type Prepare = tuple[
     Feed, tuple[float | None, float | None], Callable[[Planned | Plan], None]
 ]
+
+
+def _ready(into: Kept | None) -> dict[str, float]:
+    if into is not None and into.ended:
+        return {"ready_whole": True}
+    blocks = 0 if into is None else len(into.blocks)
+    return {"ready_whole": False, "ready_seconds": blocks * BLOCK / RATE}
 
 
 class Metered(Mixer):
@@ -124,6 +132,9 @@ class Metered(Mixer):
     @property
     def auto_gain(self) -> bool:
         return self._auto_gain
+
+    def loaded(self, deck: int) -> Loaded | None:
+        return self._loaded[deck]
 
     def state(self) -> str:
         loaded = self._loaded[self.on_air]
@@ -213,6 +224,7 @@ class Sound:
         self._asked = OrderedDict[str | None, tuple[str, bool, Done]]()
         self._asking = Condition()
         self._drawing: Decoder | None = None
+        self._drawn, self._told_missing = Counter[bool](), 0
         self._planning = Condition()
         self._preparing: Prepare | None = None
         self._answered: Prepare | None = None
@@ -236,7 +248,7 @@ class Sound:
 
     def stop(self) -> None:
         for feeder in self._feeders:
-            feeder.close_current()
+            feeder.halt()
         with self._asking:
             self._stopped.set()
             waiting = [*self._asked.values()]
@@ -363,8 +375,12 @@ class Sound:
     def _answer(self, stream: str, kept: bool, done: Done) -> None:
         try:
             found, reason = self._found(stream, kept), ""
+            of_a_stream = kept and not self._waves.whole(stream)
+            self._drawn[of_a_stream] += 1
         except Exception as error:
             found, reason = None, str(error)
+            if self._running() and not isinstance(error, NoWaveform):
+                diagnostics.fault(error, "waveform")
         if not self._running():
             found, reason = None, "stopped"
         done(found, reason)
@@ -383,7 +399,31 @@ class Sound:
         wave = self._waves.get(stream)
         if wave is not None:
             return wave
-        raise LookupError("no waveform of the stream was kept")
+        self._tell_missing(stream)
+        raise NoWaveform("no waveform of the stream was kept")
+
+    def _tell_missing(self, key: str) -> None:
+        feed = self._on_deck[self._mixer.on_air]
+        if feed is None or feed.tag != key or feed.generation == self._told_missing:
+            return
+        before, over = self._generation_on_air(), self._mixer.state() == "silent"
+        played, after = self._mixer.seconds - feed.seconds, self._generation_on_air()
+        if not before == after == feed.generation or over or played < WAVE_LATE_S:
+            return
+        self._told_missing = feed.generation
+        diagnostics.health(
+            "playback.no_waveform",
+            opens=False,
+            played_seconds=played,
+            streaming=streaming(feed.stream),
+            kept=self._waves.count(),
+            kept_under_stream=self._waves.get(feed.stream) is not None,
+            drawn_streams=self._drawn[True],
+            drawn_files=self._drawn[False],
+        )
+
+    def _generation_on_air(self) -> int:
+        return self._decks[self._mixer.on_air].generation
 
     def _decoded(self, stream: str) -> NDArray[np.uint8]:
         rate = self._waveform_rate
@@ -399,21 +439,27 @@ class Sound:
 
     def _plan(self) -> None:
         for prepare, out, into in iter(self._begun, None):
+            on_air, ready = self._mixer.loaded(out), _ready(None)
             with self._planning:
                 while (both := self._both(out, into)) is None and self._wanted(prepare):
+                    ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
             if both is None:
+                if self._running() and on_air is not None and on_air.over:
+                    diagnostics.reason("transition.next_not_ready", **ready)
                 self.halt(into)
                 continue
             began = time.perf_counter()
             try:
                 planned = self._planned(prepare, self._feeders[out], *both)
-            except Exception:
+            except Exception as error:
                 traceback.print_exc()
+                diagnostics.fault(error, "planner")
                 planned = replace(VOLUME, reason="failed")
             took = time.perf_counter() - began
             if self._preparing is prepare:
                 self._answered, self._next = prepare, into
+                self._tell(planned, *both)
                 prepare[2](planned)
             else:
                 self.halt(into)
@@ -421,8 +467,20 @@ class Sound:
                 try:
                     said = line(both[0], planned, took, self._mixer.seconds)
                     self._write_journal(self._journal, said)
-                except Exception:
+                except Exception as error:
                     traceback.print_exc()
+                    diagnostics.fault(error, "planner")
+
+    def _tell(self, planned: Planned | Plan, out: Kept, into: Kept) -> None:
+        match planned:
+            case Plan(reason=str() as why):
+                code = f"transition.{why}"
+            case Planned(plan=Plan(reason=str() as why)):
+                code = f"transition.no_beat_{why}"
+            case _:
+                return
+        near_end = self._left(out) < NEXT_SOON_S
+        diagnostics.reason(code, near_end=near_end, **_ready(into))
 
     def _begun(self) -> tuple[Prepare, int, int] | None:
         self._mixer.planning = False
@@ -456,9 +514,11 @@ class Sound:
             else None
         )
 
+    def _left(self, out: Kept) -> float:
+        return second(out, len(out.blocks)) - self._mixer.seconds
+
     def _enough(self, out: Kept, into: Kept) -> bool:
-        left = second(out, len(out.blocks)) - self._mixer.seconds
-        soon = left < NEXT_SOON_S and len(into.blocks) >= NEXT_MIN
+        soon = self._left(out) < NEXT_SOON_S and len(into.blocks) >= NEXT_MIN
         return into.ended or len(into.blocks) >= NEXT_AHEAD or soon
 
     def _planned(
@@ -498,6 +558,8 @@ class Sound:
                 case HandedOver(), StartTransition():
                     self._next = None
                 case SpliceDone() | TransitionLate(), StartTransition():
+                    if isinstance(event, TransitionLate):
+                        diagnostics.reason("transition.too_late")
                     self.halt(1 - self._mixer.on_air)
                     self._armed = None
                     self._planning.notify()
