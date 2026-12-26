@@ -27,16 +27,16 @@ en = "This answer does not fit what is on the screen now. If the screen still as
 pt = "Esta resposta não vale para o que está na tela agora. Se a tela ainda perguntar, responda de novo."
 
 ["session.ended.host_left"]
-en = "The session in {name} ended because you left the call."
-pt = "A sessão em {name} acabou porque você saiu da chamada."
+en = "The session in {name} ended because the person who made the invite was not in the call."
+pt = "A sessão em {name} acabou porque quem fez o convite não estava na chamada."
 
 ["session.ended.call_ended"]
 en = "The session in {name} ended because the call was empty or the session left it."
 pt = "A sessão em {name} acabou porque a chamada ficou vazia ou a sessão saiu dela."
 
 ["session.ended.replaced"]
-en = "The session in {name} gave way to one on another computer."
-pt = "A sessão em {name} deu lugar a uma em outro computador."
+en = "The session in {name} ended on this computer because a newer link took its place."
+pt = "A sessão em {name} acabou neste computador porque um link mais novo tomou o lugar dela."
 
 ["session.ended.expired"]
 en = "The link to {name} no longer works. Ask for a new one."
@@ -55,8 +55,8 @@ en = "The session in {name} ended because of a usage limit."
 pt = "A sessão em {name} acabou por causa de um limite de uso."
 
 ["session.ended.idle"]
-en = "The session in {name} ended because nobody was using it."
-pt = "A sessão em {name} acabou porque ninguém a usava."
+en = "The session in {name} ended after a while with no talking and no music."
+pt = "A sessão em {name} acabou depois de um tempo sem fala nem música."
 
 ["session.ended.restart"]
 en = "The session in {name} ended because the session service had to restart. Ask for a new link."
@@ -67,8 +67,8 @@ en = "The session in {name} stopped unexpectedly. Ask for a new link."
 pt = "A sessão em {name} parou de repente. Peça um novo link."
 
 ["session.ended.outdated"]
-en = "This version of Ritmelli is too old for {name}. Update it and open the link again."
-pt = "Esta versão do Ritmelli é antiga demais para {name}. Atualize e abra o link de novo."
+en = "This version of Ritmelli does not work with the session in {name}. Look for an update and open the link again."
+pt = "Esta versão do Ritmelli não funciona com a sessão em {name}. Procure uma atualização e abra o link de novo."
 
 ["session.ended.unreachable"]
 en = "Could not connect to {name}. Check your internet connection and open the link again."
