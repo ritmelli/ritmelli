@@ -1,8 +1,10 @@
 import json
 import re
+from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from subprocess import CalledProcessError
+from typing import Any, cast
 
 import finding
 import pytest
@@ -10,21 +12,43 @@ import pytest
 ISSUES = "https://github.com/ritmelli/ritmelli/issues"
 
 
-def page(nodes: list[Any], part: str = "first: 100", start: int = 0) -> dict[str, Any]:
-    end = start + int(re.findall(r"first: (\d+)", part)[0])
+def asked(words: Iterator[tuple[str, str]]) -> dict[str, Any]:
+    """The fields of one level of a query, each with its arguments and its fields."""
+    fields: dict[str, Any] = {}
+    name = ""
+    for word, arguments in words:
+        if word == "}":
+            break
+        if word == "{":
+            fields[name] |= asked(words)
+        else:
+            name = word
+            fields[name] = {"": arguments}
+    return fields
+
+
+def answered(value: Any, part: dict[str, Any]) -> Any:
+    """Only the fields that part of a query asks for, and its page of each list."""
+    if isinstance(value, dict):
+        whole = cast(dict[str, Any], value)
+        return {key: answered(whole[key], part[key]) for key in whole if key in part}
+    if not isinstance(value, list):
+        return value
+    nodes, fields = cast(list[Any], value), part["nodes"]
+    [start] = re.findall(r"after: (\d+)", part[""]) or ["0"]
+    [first] = re.findall(r"first: (\d+)", part[""])
+    end = int(start) + int(first)
     more = {"hasNextPage": len(nodes) > end, "endCursor": str(end)}
-    return {"pageInfo": more, "nodes": nodes[start:end]}
+    shown = [answered(n, fields.get("Issue", fields)) for n in nodes[int(start) : end]]
+    return answered({"pageInfo": more}, part) | {"nodes": shown}
 
 
-def node(issue: dict[str, Any], part: str) -> dict[str, Any]:
-    reason = issue["reason"]
-    whole = issue | {
+def node(issue: dict[str, Any]) -> dict[str, Any]:
+    return issue | {
         "state": issue["state"].upper(),
-        "stateReason": reason and reason.upper(),
-        "labels": {"nodes": [{"name": label} for label in issue["labels"]]},
-        "comments": page(issue["comments"]),
+        "stateReason": issue["reason"] and issue["reason"].upper(),
+        "labels": [{"name": label} for label in issue["labels"]],
     }
-    return {key: value for key, value in whole.items() if key in part}
 
 
 class FakeGh:
@@ -32,26 +56,34 @@ class FakeGh:
         self.issue: dict[str, Any] = {}
         self.issues: list[dict[str, Any]] = []
         self.unsearched: set[int] = set()
+        self.permission = "WRITE"
+        self.renamed = False
         self.calls: list[str] = []
 
-    def graphql(
-        self, query: str, owner: str, repo: str, after: str = "null", search: str = ""
-    ) -> dict[str, Any]:
+    def graphql(self, query: str, **variables: str) -> dict[str, Any]:
         """The search still gives an issue whose label left, as GitHub does for a while,
-        and not yet the ones in unsearched."""
-        assert (owner, repo) == ("{owner}", "{repo}")
-        newest = self.issues[:: -1 if "direction: DESC" in query else 1]
-        searched, listed = query.split("repository(")
-        found = [node(i, listed) for i in newest if "finding" in i["labels"]]
-        start = int(after.replace("null", "0"))
-        data = {"repository": {"issues": page(found, listed, start)}}
-        if search:
-            terms, title, _ = search.split('"')
-            assert terms == "repo:{owner}/{repo} is:issue label:finding in:title "
-            seen = [i for i in newest if i["number"] not in self.unsearched]
-            hits = [node(i, searched) for i in seen if i["title"].startswith(title)]
-            data["search"] = page(hits, searched)
-        return data
+        and not yet the ones in unsearched. GitHub refuses a variable no field uses."""
+        for name, value in variables.items():
+            assert query.count(f"${name}") > 1
+            query = query.replace(f"${name}", value)
+        words = re.findall(r"(\w+|[{}])(\([^)]*\))?", query)
+        fields = asked(iter(words))["query"]
+        where, page = fields["repository"][""], fields["repository"]["issues"][""]
+        assert where.startswith("(owner: {owner}, name: {repo}")
+        if self.renamed and "followRenames: false" in where:
+            raise CalledProcessError(1, "gh")
+        newest = [node(issue) for issue in reversed(self.issues)]
+        listed = newest[:: 1 if "direction: DESC" in page else -1]
+        if 'labels: ["finding"]' in page:
+            listed = [i for i in listed if {"name": "finding"} in i["labels"]]
+        repository = {"viewerPermission": self.permission, "issues": listed}
+        if "search" not in fields:
+            return answered({"repository": repository}, fields)
+        terms, title, _ = variables["search"].split('"')
+        assert terms == "repo:{owner}/{repo} is:issue label:finding in:title "
+        seen = [i for i in newest if i["number"] not in self.unsearched]
+        hits = [i for i in seen if i["title"].startswith(title)]
+        return answered({"repository": repository, "search": hits}, fields)
 
     def __call__(self, *args: str) -> str:
         self.calls.append(" ".join(args[:2]))

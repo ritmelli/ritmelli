@@ -34,13 +34,16 @@ FIND = f"""query($owner: String!, $repo: String!, $search: String!) {{
   search(query: $search, type: ISSUE, first: 100) {{
     pageInfo {{hasNextPage}} nodes {{... on Issue {{{FIELDS} {TEXTS}}}}}
   }}
-  repository(owner: $owner, name: $repo) {{issues({PAGE}) {{nodes {{{FIELDS}}}}}}}
+  repository(owner: $owner, name: $repo, followRenames: false) {{
+    viewerPermission issues({PAGE}) {{nodes {{{FIELDS}}}}}
+  }}
 }}"""
 LIST = f"""query($owner: String!, $repo: String!, $after: String) {{
   repository(owner: $owner, name: $repo) {{issues({PAGE}, after: $after) {{
     pageInfo {{hasNextPage endCursor}} nodes {{{FIELDS} {TEXTS}}}
   }}}}
 }}"""
+WRITERS = {"ADMIN", "MAINTAIN", "WRITE"}
 NAME = "[a-z][a-z0-9-]{2,60}"
 CYCLE = "round-[1-9][0-9]*|proof|final-review"
 OCCURRENCE = re.compile(
@@ -226,13 +229,14 @@ def read(gh: Callable[..., str], item: dict[str, Any]) -> Issue:
     )
 
 
-def find(gh: Callable[..., str], name: str) -> tuple[bool, list[Issue]]:
-    """Whether the repository has a finding, and the issues with the title, lowest
-    number first.
+def find(gh: Callable[..., str], name: str) -> tuple[dict[str, Any], list[Issue]]:
+    """The repository, with its newest findings and what the account may do in it, and
+    the issues with the title, lowest number first.
 
     The search sees a new issue, or a label that left, only a while later: the newest
     findings come in the same call, and the labels an issue has now count. A search with
     more results than it gave can leave the title out, so then the whole list is read.
+    Under an old name of the repository the search is empty, so there the call fails.
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
@@ -240,15 +244,16 @@ def find(gh: Callable[..., str], name: str) -> tuple[bool, list[Issue]]:
     title = f"finding: {name}"
     terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
     data = ask(gh, FIND, f"search={terms}")
-    newest, search = data["repository"]["issues"]["nodes"], data["search"]
+    repository, search = data["repository"], data["search"]
     capped = search["pageInfo"]["hasNextPage"]
+    newest = repository["issues"]["nodes"]
     items = listed(gh) if capped else [*newest, *search["nodes"]]
     same = {
         item["number"]: item
         for item in items
         if item["title"] == title and {"name": "finding"} in item["labels"]["nodes"]
     }
-    return bool(newest), [read(gh, same[number]) for number in sorted(same)]
+    return repository, [read(gh, same[number]) for number in sorted(same)]
 
 
 def table(gh: Callable[..., str]) -> list[str]:
@@ -322,14 +327,16 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
         print(*table(gh), sep="\n")
         return 0
     occurrence = note(args)
-    any_finding, issues = find(gh, args.name)
+    repository, issues = find(gh, args.name)
     steps = plan(args.name, args.pr, occurrence, issues)
-    labels = {} if any_finding else LABELS
+    labels = {} if repository["issues"]["nodes"] else LABELS
     if args.dry_run:
         would = [f"would ensure labels {', '.join(labels)}"] if labels else []
         would += [f"would {text}" for text, _ in steps]
         sys.stdout.buffer.write("\n".join([*would, occurrence]).encode())
         return 0
+    if repository["viewerPermission"] not in WRITERS:
+        raise SystemExit("this account cannot write to the repository: not recorded")
     for label, (color, about) in labels.items():
         gh("label", "create", label, "--force", "-c", color, "-d", about)
     for text, step in steps:

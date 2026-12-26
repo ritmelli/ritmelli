@@ -1,4 +1,5 @@
 from pathlib import Path
+from subprocess import CalledProcessError
 
 import finding
 import pytest
@@ -13,27 +14,39 @@ def create(gh: FakeGh, *names: str) -> None:
         gh("issue", "create", "--title", f"finding: {name}", *new)
 
 
-def test_a_record_reads_once_and_only_the_first_finding_creates_the_labels(
+def test_a_record_reads_once_and_writes_only_what_is_new_and_allowed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     gh = FakeGh()
+    gh.permission = "ADMIN"
     record(gh, tmp_path, name="dead-branch")
+    gh.permission = "MAINTAIN"
     record(gh, tmp_path)
     gh.issue |= {"state": "closed", "reason": "completed"}
     record(gh, tmp_path)
-    first = ["api graphql", *["label create"] * 3, "issue create"]
+    labels = ["label create"] * len(finding.LABELS)
+    first = ["api graphql", *labels, "issue create"]
     second = ["api graphql", "issue create"]
     back = ["api graphql", "issue reopen", "issue comment", "issue edit"]
     assert gh.calls == [*first, *second, *back]
     capsys.readouterr()
+    gh.calls.clear()
+    gh.permission = "READ"
     record(gh, tmp_path, "--dry-run", name="long-lines")
     assert capsys.readouterr().out.startswith("would create issue finding: long-lines")
+    with pytest.raises(SystemExit, match="cannot write to the repository"):
+        record(gh, tmp_path)
+    gh.renamed = True
+    with pytest.raises(CalledProcessError):
+        record(gh, tmp_path)
+    assert gh.calls == ["api graphql"] * 3
 
 
 def test_250_findings_list_in_three_calls(capsys: pytest.CaptureFixture[str]) -> None:
     gh = FakeGh()
     names = [f"long-line-{number}" for number in range(100, 350)]
-    create(gh, *names)
+    create(gh, *names, "without-the-label")
+    gh.issue["labels"] = []
     gh.calls.clear()
     assert finding.main(["list"], gh) == 0
     assert gh.calls == ["api graphql"] * 3
@@ -49,7 +62,6 @@ def test_a_new_finding_the_search_does_not_see_yet_takes_the_occurrence(
     gh.unsearched = {101}
     record(gh, tmp_path, pr="8")
     assert len(gh.issues) == 101 and "pr=8 " in gh.issue["comments"][0]["body"]
-    assert gh.issue["labels"] == ["finding", "promote"]
 
 
 def test_a_finding_the_search_leaves_out_of_its_answer_takes_the_occurrence(
@@ -68,18 +80,19 @@ def test_a_name_that_starts_as_another_takes_only_its_own_occurrence(
     create(gh, "foo-bar-baz", "foo-bar")
     record(gh, tmp_path, name="foo-bar", pr="8")
     longer, shorter = gh.issues
-    assert longer["comments"] == [] and longer["labels"] == ["finding"]
+    assert longer["comments"] == []
     assert "pr=8 " in shorter["comments"][0]["body"]
 
 
-def test_past_100_comments_a_list_and_a_record_count_the_pr_of_the_last_one(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_a_list_reads_an_issue_again_only_past_100_comments_and_counts_the_last_one(
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     gh = FakeGh()
     create(gh, "long-line")
-    for pr in [*[7] * 100, 8]:
-        gh("issue", "comment", "1", "--body", OCCURRENCE.format(pr))
+    gh.issue["comments"] = [{"body": OCCURRENCE.format(7)}] * 100
+    gh.calls.clear()
     finding.main(["list"], gh)
-    assert capsys.readouterr().out == f"long-line  2 PRs  {ISSUES}/1\n"
-    record(gh, tmp_path)
-    assert gh.issue["labels"] == ["finding", "promote"]
+    gh.issue["comments"].append({"body": OCCURRENCE.format(8)})
+    finding.main(["list"], gh)
+    assert gh.calls == ["api graphql", "api graphql", "issue view"]
+    assert capsys.readouterr().out.endswith(f"\nlong-line  2 PRs  {ISSUES}/1\n")

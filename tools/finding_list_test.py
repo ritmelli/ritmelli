@@ -1,23 +1,21 @@
-import json
 import subprocess
 from pathlib import Path
 
 import finding
 import pytest
-from finding_test import ISSUES, FakeGh, page, record
+from finding_test import ISSUES, FakeGh, record
 
 
 def test_no_issue_prints_no_findings_yet(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     asked: list[tuple[list[str], float]] = []
-    empty = json.dumps({"data": {"repository": {"issues": page([])}}})
 
     def run(
         command: list[str], timeout: float, **_: object
     ) -> subprocess.CompletedProcess[str]:
         asked.append((command[:2], timeout))
-        return subprocess.CompletedProcess(command, 0, empty)
+        return subprocess.CompletedProcess(command, 0, FakeGh()(*command[1:]))
 
     monkeypatch.setattr(subprocess, "run", run)
     assert finding.main(["list"]) == 0
