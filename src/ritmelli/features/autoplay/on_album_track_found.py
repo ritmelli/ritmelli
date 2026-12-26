@@ -16,11 +16,13 @@ from ritmelli.storage.effects import SaveAlbumTracks
 def swap_for_album_track(state: State, event: AlbumTrackFound, /) -> Outcome[Result]:
     autoplay, video = state[AutoplayState], event.of.hit.ref
     now = VideoAlbumTrack(video, event.track)
-    looked_up = rows_to_keep(state, autoplay.looked_up, now)
+    rows = (*autoplay.looked_up, now)
     looking_up = tuple(each for each in autoplay.looking_up if each != video)
-    kept = state.put(replace(autoplay, looked_up=looked_up, looking_up=looking_up))
+    kept = state.put(replace(autoplay, looked_up=rows, looking_up=looking_up))
     ordered = order_by_tempo(swap(kept, video, event.track))
-    after = ordered.state
+    looked_up = rows_to_keep(ordered.state, rows, now)
+    trimmed = replace(ordered.state[AutoplayState], looked_up=looked_up)
+    after = ordered.state.put(trimmed)
     head = state[QueueState].items[:1]
     again = (NextChanged(swapped=True),) if after[QueueState].items[:1] != head else ()
     saved = SaveAlbumTracks(looked_up)
