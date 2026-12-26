@@ -99,6 +99,7 @@ FORMS = f"""\
     0 2px 5px rgb(0 0 0 / 7%);
 }}
 .key::before {{ content: {IMAGE}; }}
+/* The end of the keys. */
 """
 COPIES = f"a {{ box-shadow: {SIXTY}; mask: {IMAGE}; }}\n"
 SELECTOR = (
@@ -150,6 +151,7 @@ def test_each_way_to_write_the_value_is_flagged(
     lines = [said(line, f"{BASE}, {pieces}") for line in (2, 3, 5, 8)]
     assert found[PHONE] == lines
     assert found[BASE] == [said(1, f"{PHONE}, {pieces}")] * 2
+    assert PHONE in found[BASE][0][1]
 
 
 def test_a_value_of_one_sheet_a_shorter_one_and_a_long_selector_pass(
