@@ -23,7 +23,7 @@ def test_a_text_past_the_longest_is_refused_with_no_copy_of_it() -> None:
 
 
 def test_a_text_kept_refused_or_left_empty_changes_nothing_of_the_app() -> None:
-    said = "A Música  PAROU às 10h."
+    said = "A Música  PAROU às 10h <b>😀</b>."
     assert run(QUIET, SendReport("C3d4", said)) == Outcome(
         QUIET, reply_on=KeepReport("C3d4", said)
     )

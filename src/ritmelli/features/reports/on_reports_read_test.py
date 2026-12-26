@@ -1,17 +1,19 @@
 import pytest
 
 from ritmelli.features.reports.draft_report_test import QUIET
+from ritmelli.features.reports.on_report_frozen_test import LONG_REPORT
 from ritmelli.features.reports.on_reports_read import Listed, reports_read
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.reports.effects import ListedReport, ReadReports, ReportsRead
 
 WAITS = ListedReport("b2", "2026-01-02T00:00:00+00:00", False, "{}")
 LEFT = ListedReport("a1", "2026-01-01T00:00:00+00:00", True, "{}")
+LAST = ListedReport("C3", "2026-01-03T14:05:09+00:00", True, LONG_REPORT)
 
 
 @pytest.mark.parametrize(
     ("start", "reports"),
-    [(State(), (WAITS, LEFT)), (QUIET, ())],
+    [(State(), (WAITS, LEFT)), (QUIET, ()), (QUIET, (LEFT, WAITS, LAST) * 20)],
 )
 def test_the_reply_holds_the_reports_in_the_order_they_were_read(
     start: State, reports: tuple[ListedReport, ...]
