@@ -22,6 +22,9 @@ def devices_opened(state: State, event: DevicesOpened, /) -> Outcome[Result]:
     elif asked.lane == "devices.choose_headphones":
         mic = devices.chosen_mic
     elif asked.lane != "devices.choose":
+        now = wanted(state)
+        if replace(asked, lane=None) != now:
+            return Outcome(state.put(opened), effects=(now,))
         return Outcome(warned(state.put(opened), event.mic, event.headphones))
     chosen = replace(opened, chosen_mic=mic, chosen_headphones=headphones)
     saved = (

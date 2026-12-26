@@ -15,8 +15,8 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         return _lost_reader_waited(state)
     devices = state[DevicesState]
     in_use = devices.active_mic
-    looks = event.of.lane == "devices.again" and default_mic(devices) is not None
-    if in_use is not None and not (looks and left(devices, in_use)):
+    another = default_mic(devices) is not None
+    if in_use is not None and not (another and left(devices, in_use)):
         return Outcome(state)
     tried = replace(devices, list_reopens=devices.list_reopens + 1)
     again = replace(wanted(state), lane="devices.retry")

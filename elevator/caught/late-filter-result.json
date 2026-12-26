@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "src/ritmelli/features/devices/on_mic_setup_ended_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T18:42:01+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/features/devices/ops/left.py", "rule": "W505", "time": "2026-12-26T19:05:22+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/features/devices/ops/left.py", "rule": "W505", "time": "2026-12-26T19:05:22+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/features/devices/on_devices_opened_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T21:51:47+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "275ff6b467dbcd5ec3c79701788c68560df54f426f80f81606fb105919bb518e"
+  "fingerprint": "2b43de2fb880521211d77fb72ec620329931880341be3af9d58c7817670f8710"
 }
