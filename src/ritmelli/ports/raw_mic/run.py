@@ -68,9 +68,8 @@ class AreaOrRing:
         return look if seen is None else seen
 
     def close(self) -> None:
-        area, self._area, self._trial = self._area, None, None
-        if area is not None:
-            area.close()
+        if self._area is not None:
+            self._area.close()
         self._close_ring()
 
     def _from_area(self, permission: int) -> RawLook | None:
