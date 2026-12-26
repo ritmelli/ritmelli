@@ -57,6 +57,7 @@ from ritmelli.audio.effects import (
     SetMusicGain,
     SetVoiceMonitor,
     SetVoiceMonitorGain,
+    ShareRawVoice,
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
@@ -107,6 +108,7 @@ from ritmelli.audio.messages import (
     ReachedMark,
     ReadersChanged,
     Released,
+    ShareVoice,
     SpliceDone,
     Started,
     StartTransition,
@@ -565,6 +567,11 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
 @runs(MuteVoice, rail="sound")
 def mute_voice(effect: MuteVoice, _emit: Emit, /) -> None:
     _sound().sound.send(CutVoice(effect.on))
+
+
+@runs(ShareRawVoice, rail="sound")
+def share_raw_voice(effect: ShareRawVoice, _emit: Emit, /) -> None:
+    _sound().sound.send(ShareVoice(effect.on))
 
 
 @runs(SetVoiceMonitor, rail="sound")
