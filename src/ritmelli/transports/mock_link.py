@@ -15,11 +15,23 @@ GET link/live is a WebSocket with one JSON object in each message. The page says
 
 The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
 hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
-an error with key, params and text. The app never gets that id: it keeps the replies to
-the remote role by id, so a second page that says "7" would get the reply of the first.
-The link itself refuses with link.not_allowed, link.no_session and link.host_away, and
-an error of the app goes out as the app gave it. The server of a hosted page also
-refuses commands that come too fast, with link.slow_down. This link does not.
+an error with key, params and text, as the app gave them. The app never gets that id: it
+keeps the replies to the remote role by id, so a second page that says "7" would get the
+reply of the first. The link itself refuses with link.not_allowed a command that is not
+in caps, and with link.no_session or link.host_away any other while the status is not
+on. The params are then {"detail": "no answer"} and the text is the key. While the
+status is not on, the rev of a refusal is -1.
+
+The server of a hosted page differs:
+- It sends a state only when what the page sees changed, so a page cannot wait for one
+  with the rev of its reply.
+- Its age is null when the deck changed while the app was away. Here age counts from
+  that change.
+- It refuses commands that come too fast, with link.slow_down, and args it does not
+  know, with link.not_allowed. This link lets the app answer both.
+- Of data it sends only outcome, title and position, and a long text can come cut. Of an
+  error of the app it sends only the key, as text too, and in params the title and the
+  same detail.
 
 The state holds only playback.track, playback.status, playback.anchor, queue.items and
 mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
@@ -107,14 +119,15 @@ def _read(message: WSMessage, /) -> Json:
 
 
 async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+    due = asyncio.get_running_loop().time() + BEAT
     while True:
-        await socket.send_str(await outbox.get())
-
-
-async def _beats(outbox: Outbox, /) -> None:
-    while True:
-        await asyncio.sleep(BEAT)
-        outbox.put_nowait(encode({"type": "beat"}))
+        try:
+            async with asyncio.timeout_at(due):
+                text = await outbox.get()
+        except TimeoutError:
+            due += BEAT
+            text = encode({"type": "beat"})
+        await socket.send_str(text)
 
 
 class PageLink:
@@ -145,19 +158,17 @@ class PageLink:
         if _deck(now) != _deck(self._now):
             self._since = self._loop.time()
         self._now = now
-        self._tell(self._standing()[1:])
-
-    def _standing(self) -> list[str]:
-        status = encode({"type": "status", "is": self._status})
-        if self._status != "on":
-            return [status]
-        age = None if self._since is None else self._loop.time() - self._since
-        return [status, _state(self._now, age)]
-
-    def _tell(self, texts: list[str], /) -> None:
         for outbox in self._outboxes:
-            for text in texts:
-                outbox.put_nowait(text)
+            self._show(outbox)
+
+    def _show(self, outbox: Outbox, /) -> None:
+        if self._status == "on":
+            age = None if self._since is None else self._loop.time() - self._since
+            outbox.put_nowait(_state(self._now, age))
+
+    def _say(self, outbox: Outbox, /) -> None:
+        outbox.put_nowait(encode({"type": "status", "is": self._status}))
+        self._show(outbox)
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -193,40 +204,37 @@ class PageLink:
     async def _served(self, socket: web.WebSocketResponse, /) -> int:
         outbox = asyncio.Queue[str]()
         outbox.put_nowait(encode(CAPS))
-        for text in self._standing():
-            outbox.put_nowait(text)
+        self._say(outbox)
         self._outboxes.add(outbox)
         sending = asyncio.create_task(_sent(socket, outbox))
-        beating = asyncio.create_task(_beats(outbox))
         try:
-            while self._obeyed(_read(await socket.receive()), outbox):
-                pass
+            while True:
+                match _read(await socket.receive()):
+                    case {
+                        "type": "command",
+                        "id": str(id_),
+                        "name": str(name),
+                        "args": dict(args),
+                    }:
+                        self._ask(outbox, id_, name, args)
+                    case _:
+                        return INVALID
         finally:
             sending.cancel()
-            beating.cancel()
-        return INVALID
 
-    def _obeyed(self, said: Json, outbox: Outbox, /) -> bool:
-        match said:
-            case {
-                "type": "command",
-                "id": str(id_),
-                "name": str(name),
-                "args": dict(args),
-            }:
-                pass
-            case _:
-                return False
+    def _ask(
+        self, outbox: Outbox, id_: str, name: str, args: dict[str, Json], /
+    ) -> None:
         if name in COMMANDS and self._status == "on":
             reply = self._keeper.submit(name, args, Role.REMOTE, uuid.uuid4().hex)
             asyncio.wrap_future(reply).add_done_callback(
                 lambda done: outbox.put_nowait(_reply(id_, done.result()))
             )
         else:
-            why = self._status if name in COMMANDS else "not_allowed"
-            error = Message(f"link.{why}", {"detail": "no answer"}, f"link.{why}")
-            outbox.put_nowait(_reply(id_, Reply(self._now.rev, None, error)))
-        return True
+            rev = self._now.rev if self._status == "on" else -1
+            key = f"link.{self._status if name in COMMANDS else 'not_allowed'}"
+            error = Message(key, {"detail": "no answer"}, key)
+            outbox.put_nowait(_reply(id_, Reply(rev, None, error)))
 
     async def _play(self, request: web.Request, /) -> web.Response:
         name = request.match_info["name"]
@@ -234,7 +242,8 @@ class PageLink:
             await self._drop()
         elif STATUS[name] != self._status:
             self._status = STATUS[name]
-            self._tell(self._standing())
+            for outbox in self._outboxes:
+                self._say(outbox)
         return web.Response()
 
     async def _drop(self) -> None:
