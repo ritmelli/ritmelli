@@ -18,7 +18,12 @@ from ritmelli.ports.sound_device.effects import (
     OpenDevices,
     RunMicSetup,
 )
-from ritmelli.ports.sound_device.start import reopen, report_filter, started
+from ritmelli.ports.sound_device.start import (
+    reopen,
+    report_filter,
+    report_reader_back,
+    started,
+)
 
 _one_task_run = threading.Lock()
 
@@ -35,6 +40,7 @@ def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
     else:
         emit(DevicesOpened(effect, opened.mic, opened.headphones))
         report_filter(emit, opened.mic, target)
+        report_reader_back(emit)
 
 
 @runs(RunMicSetup, rail="devices")

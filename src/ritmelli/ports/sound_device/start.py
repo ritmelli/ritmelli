@@ -100,28 +100,41 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
-def _readers_of_the_open_mic(post: Emit) -> Emit:
-    read_target: int | None = None
+class _NotingRing(Ring):
+    def readers(self) -> tuple[int, ...]:
+        global _read_target
+        found, target = super().readers(), int(self._target[0])
+        if found and target:
+            _read_target = target
+        return found
 
+
+def _readers_of_the_open_mic(post: Emit) -> Emit:
     def tell(event: Event) -> None:
-        nonlocal read_target
-        if isinstance(event, FilterReaderBack):
-            read_target = _last_target
-        of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
-        if not of_a_reader or (_opened is not None and read_target == _last_target):
-            post(event)
+        global _reader_news
+        if isinstance(event, FilterReaderBack | FilterReaderLost):
+            _reader_news = event
+            if _opened is None or _read_target != _last_target:
+                return
+        post(event)
 
     return tell
 
 
+def report_reader_back(post: Emit) -> None:
+    if isinstance(_reader_news, FilterReaderBack) and _read_target == _last_target:
+        post(_reader_news)
+
+
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
-    global _opened, _sound, _last_target
+    global _opened, _sound, _last_target, _read_target, _reader_news
+    _read_target = _reader_news = None
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
 
     def open_ring() -> tuple[Ring, Callable[[], None]] | None:
         return _open_mapped(
-            layout.map, layout.size, lambda memory: Ring(memory, layout, tick_ms)
+            layout.map, layout.size, lambda memory: _NotingRing(memory, layout, tick_ms)
         )
 
     sound = _sound = Sound(
@@ -145,7 +158,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened, _last_target = opened, target
+        _last_target, _opened = target, opened
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
@@ -179,20 +192,14 @@ def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened, _last_target
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    meter = _sound.meter()
-    nobody_reads = meter is None or not meter.readers
-    _sound.use(Nothing(), 0 if nobody_reads else _last_target)
+    _sound.use(Nothing(), _last_target)
     old, _opened = _opened, None
-    try:
-        if old is not None:
-            old.close()
-        import sounddevice as sd
+    if old is not None:
+        old.close()
+    import sounddevice as sd
 
-        rescan(sd)
-        opened, target = _open(sd, mic, headphones)
-    except Exception:
-        _sound.use(Nothing(), _last_target)
-        raise
-    _opened, _last_target = opened, target
+    rescan(sd)
+    opened, target = _open(sd, mic, headphones)
+    _last_target, _opened = target, opened
     _sound.use(opened.device, target)
     return opened, target

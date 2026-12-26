@@ -78,7 +78,8 @@ class Pc:
         for name, fake in vars(self).items():
             monkeypatch.setattr(start, name, fake)
         monkeypatch.setattr(start, "_opened", None)
-        monkeypatch.setattr(start, "_last_target", 77, raising=False)
+        for set_by_start in ("_last_target", "_read_target", "_reader_news"):
+            monkeypatch.delattr(start, set_by_start, raising=False)
         monkeypatch.setattr(run, "_attached", None)
 
 

@@ -76,7 +76,6 @@ def test_two_reopens_keep_the_sound_threads_and_read_the_list_again_after_each_c
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     log = logged(monkeypatch)
-    monkeypatch.setattr(Sound, "meter", mock.Mock(return_value=None))
     first, second, third = (closing(log, n) for n in (1, 2, 3))
     before = set(threading.enumerate())
     stop = started(monkeypatch, request, log, [first, second, third], [123, 456, 789])
@@ -88,12 +87,12 @@ def test_two_reopens_keep_the_sound_threads_and_read_the_list_again_after_each_c
     assert log == [
         "open in 1 out 1",
         "use Wasapi 123",
-        "use Nothing 0",
+        "use Nothing 123",
         "close 1",
         *REREAD,
         "open in 2 out 2",
         "use Wasapi 456",
-        "use Nothing 0",
+        "use Nothing 456",
         "close 2",
         *REREAD,
         "open in 3 None",
@@ -121,13 +120,12 @@ def test_a_reopen_that_fails_raises_its_cause_on_no_device_and_the_next_one_open
     assert log == [
         "open in 1 out 1",
         "use Wasapi 123",
-        "use Nothing 0",
+        "use Nothing 123",
         "close 1",
         *REREAD,
         "open in 2 None",
         *candidate_closed,
         "use Nothing 123",
-        "use Nothing 0",
         *REREAD,
         "open in 3 None",
         "use Wasapi 456",
