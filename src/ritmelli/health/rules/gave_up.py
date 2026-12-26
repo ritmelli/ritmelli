@@ -36,16 +36,16 @@ def _counted_once(said: str, title: object, /) -> object:
 
 
 def _failed(now: Look, before: Look, /) -> Wrong | None:
-    """A track that failed since the look before and left the deck empty. Its error
-    stays there until something plays, so only the first look with it counts. An error
-    of a device goes to the deck too, and is not one of the queue. By then the deck has
-    no track, and the look before may never have had it: only the error tells one song
-    from another."""
+    """A track that failed since the look before, or before any look, and left the deck
+    empty. Its error stays there until something plays, so only the first look with it
+    counts. An error of a device goes to the deck too, and is not one of the queue. By
+    then the deck has no track, and the look before may never have had it: only the
+    error tells one song from another."""
     deck = now.state[PlaybackState]
     error = deck.error
     if deck.status != "idle" or error is None or not error.key.startswith("queue."):
         return None
-    if error is before.state[PlaybackState].error:
+    if before is not now and error is before.state[PlaybackState].error:
         return None
     detail = error.params.get("detail")
     said = detail if isinstance(detail, str) else ""

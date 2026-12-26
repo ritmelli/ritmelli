@@ -40,12 +40,13 @@ def test_each_drop_of_a_stream_is_told_until_the_queue_gives_the_track_up(
     recorded: Told,
 ) -> None:
     most = int(STREAM_RETRIES)
-    tries = [(QueueState(TWO, retries=n), 60.0) for n in (0, 0, most)]
+    tries = [(QueueState(TWO, retries=n), 60.0) for n in (0, 0, most - 1, most)]
     kind = {"shelf": False, "youtube": True, "at_seconds": 60.0}
     rest = {**kind, "lost_most": True, "queued": 2}
     assert drops(recorded, TRACK, *tries) == [
         ("queue.stream_again", {**rest, "retries": 0}),
         ("queue.stream_again", {**rest, "retries": 0}),
+        ("queue.stream_again", {**rest, "retries": most - 1}),
         ("queue.ended_early", {**rest, "retries": most}),
     ]
 
