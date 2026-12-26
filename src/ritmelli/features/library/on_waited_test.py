@@ -52,7 +52,7 @@ def test_the_wait_on_a_record_with_no_duration_counts_one_listen() -> None:
     )
 
 
-def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
+def test_each_lap_counts_again_with_the_repeat_on_also_on_a_starved_deck() -> None:
     start = _start(PlaybackState(Track("shelf:r1", "One"), "playing"), "shelf:r1")
     first = waited(start, _ended(WAIT))
     shelf = (replace(ONE, plays=1, played_at=AT), TWO)
@@ -61,7 +61,7 @@ def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
     )
     assert first == Outcome(start.put(lap), effects=(SaveShelf(shelf), LAP))
     looping = first.state.put(
-        PlaybackState(Track("shelf:r1", "One"), "playing", repeat=True)
+        PlaybackState(Track("shelf:r1", "One"), "loading", repeat=True)
     )
     later = "2026-01-01T00:03:20+00:00"
     shelf = (replace(ONE, plays=2, played_at=later), TWO)
@@ -71,16 +71,14 @@ def test_each_lap_counts_again_with_the_repeat_on_after_the_listen() -> None:
 
 
 @pytest.mark.parametrize(
-    ("deck", "ref"),
+    "deck",
     [
-        (PlaybackState(Track("shelf:r1", "One"), "paused"), "shelf:r1"),
-        (PlaybackState(Track("shelf:r2", "Two"), "playing"), "shelf:r1"),
+        PlaybackState(Track("shelf:r1", "One"), "paused"),
+        PlaybackState(Track("shelf:r2", "Two"), "playing"),
     ],
 )
-def test_a_paused_deck_or_another_record_counts_nothing(
-    deck: PlaybackState, ref: str
-) -> None:
-    start = _start(deck, ref)
+def test_a_paused_deck_or_another_record_counts_nothing(deck: PlaybackState) -> None:
+    start = _start(deck, "shelf:r1")
     assert waited(start, _ended(WAIT)) == Outcome(start)
 
 

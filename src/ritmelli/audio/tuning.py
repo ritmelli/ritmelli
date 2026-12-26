@@ -111,6 +111,9 @@ LAP_BUCKETS = Constant(200, "buckets", why="One per ms: the last holds 199 ms an
 GAIN_RAMP_DB_S = Constant(
     6.0, "dB/s", why="A measure that lands mid-track moves the gain with no jump."
 )
+DUCK_BACK_DB_S = Constant(
+    20.0, "dB/s", why="A duck of 9 dB comes back in 0.45 s, with no jump."
+)
 LIMIT_AHEAD = Constant(
     96, "frames", why="The cut comes down in a ramp and is whole at the peak."
 )

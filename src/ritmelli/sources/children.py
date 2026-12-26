@@ -9,8 +9,9 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from typing import Any, LiteralString
+from weakref import WeakSet
 
 from ritmelli.kernel import Constant
 from ritmelli.kernel.effect import THREADS
@@ -46,11 +47,11 @@ class NotRequested(SourceFailed): ...
 class SourceQuit(ChildProcessError): ...
 
 
-def how(error: SourceFailed) -> LiteralString:
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
     match error:
         case SourceLate():
             return "late"
-        case SourceGone():
+        case SourceGone() | SourceQuit():
             return "quit"
         case _:
             return "offline" if offline(str(error)) else "refused"
@@ -74,6 +75,9 @@ reserves: defaultdict[str, queue.SimpleQueue[LiveChild]] = defaultdict(
     queue.SimpleQueue
 )
 reserving = Lock()
+living: WeakSet[Child] = WeakSet()
+opening = Lock()
+stopped = Event()
 
 
 def split(ref: str) -> tuple[str, str]:
@@ -91,13 +95,26 @@ def hit(data: Mapping[str, Any]) -> Hit:
     return Hit(**data)
 
 
+def _leave_if_stopped() -> None:
+    if stopped.is_set():
+        raise SystemExit
+
+
 def _child(
     name: str, heard: Callable[[str | None], None], timeout: float | None
 ) -> Child:
     def told(line: str) -> None:
         print(f"{name}: {line}", file=sys.stderr)
 
-    return open_child(argv(name), heard, told, timeout)
+    def answered(line: str | None) -> None:
+        if not stopped.is_set():
+            heard(line)
+
+    with opening:
+        _leave_if_stopped()
+        child = open_child(argv(name), answered, told, timeout)
+        living.add(child)
+    return child
 
 
 def _opened(name: str, now: float) -> LiveChild:
@@ -120,7 +137,12 @@ def _kept(place: Place, name: str, now: float, life: float) -> LiveChild | None:
 def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     number = next(numbers)
     live.used = now
-    live.child.send(json.dumps({"id": number, **request}))
+    try:
+        live.child.send(json.dumps({"id": number, **request}))
+    except OSError as error:
+        _leave_if_stopped()
+        error.add_note("the child quit")
+        raise
     return number
 
 
@@ -142,7 +164,7 @@ def _asked(
     except queue.Empty:
         live.missed += 1
         if live.missed >= MISSES:
-            place.pop(name).child.kill()
+            place.pop(name).child.kill("late")
         raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
@@ -187,7 +209,7 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
         return _asked(place, name, request, timeout, math.inf)
     finally:
         for live in place.values():
-            live.child.kill()
+            live.child.kill("late" if live.missed else "app")
 
 
 def once(
@@ -220,6 +242,7 @@ def once(
     try:
         child.send(json.dumps({"id": next(numbers), **request}))
     except OSError as error:
+        _leave_if_stopped()
         finish(SourceGone(str(error)))
     finally:
         child.close()
@@ -249,12 +272,10 @@ def warm(name: str) -> None:
 
 
 def close() -> None:
-    for place in _free():
-        for live in place.values():
-            live.child.close()
-        place.clear()
-        places.put(place)
-    for kept in reserves.values():
-        with contextlib.suppress(queue.Empty):
-            while True:
-                kept.get_nowait().child.close()
+    """Ends every child as the app closes, one that still answers too. A request it cuts
+    is told nothing, and a later one opens no child: SystemExit ends its thread in
+    silence."""
+    stopped.set()
+    with opening:
+        for child in living:
+            child.kill()

@@ -1,24 +1,31 @@
 import asyncio
 import json
 import secrets
+import time
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
+from concurrent.futures import Future
 from contextlib import suppress
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
+from functools import partial
 from typing import Any
 
 from aiohttp import web
 from aiohttp.typedefs import Handler, Middleware
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.run import meter
+from ritmelli.diagnostics import steps
 from ritmelli.kernel import Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 from ritmelli.kernel.message import Message, message
+from ritmelli.kernel.reply import Replies
 from ritmelli.kernel.state import State, visible
 from ritmelli.transports.contract import caps
+from ritmelli.transports.page_fault import LONGEST_BODY, PageFaults
 from ritmelli.transports.screen import routes, unstored
 
 REMOTE = "X-Ritmelli-Remote"
@@ -40,12 +47,17 @@ STATUS = {
     "kernel.timeout": 504,
 }
 REFUSED = 409
+NOT_FROM_APPLY = frozenset(
+    "kernel.unknown_command kernel.not_allowed kernel.not_implemented"
+    " kernel.bad_argument kernel.timeout kernel.superseded".split()
+)
 ROLE = web.RequestKey("role", Role)
 PHONE = web.RequestKey("phone", str)
 
 type RoleOf = Callable[[web.Request], Role]
 type Online = Callable[[str | None], Callable[[], None]]
 type MeterOf = Callable[[], Meter | None]
+type ReplyTo = Callable[[web.Request, dict[str, Json], float], Awaitable[web.Response]]
 type Kept = tuple[object, str]
 type KeptSlice = tuple[object, str, dict[str, Kept]]
 
@@ -123,6 +135,57 @@ def _paired(reply: Reply, /) -> web.Response:
 
 def _refused(keeper: Keeper, key: str, /) -> web.Response:
     return _replied(keeper.snapshot().rev, None, message("ritmelli.kernel", key))
+
+
+@dataclass
+class Replied:
+    """A request that got its reply. Sent again by the remote with the same id, it is
+    still the same request: one name, one wait, and its refusal told once."""
+
+    name: str
+    waited: float
+    told: bool = False
+
+
+def _reply_to(keeper: Keeper, contract: dict[str, Any], /) -> ReplyTo:
+    """`firsts` reads the ids in the order the keeper reads them, so it knows a request
+    sent again for as long as the keeper gives it the reply of the first."""
+    firsts = Replies[Replied]()
+
+    async def reply_to(
+        request: web.Request, args: dict[str, Json], began: float
+    ) -> web.Response:
+        name, role = request.match_info["name"], request[ROLE]
+        known = name if name in contract["commands"] else "?"
+        request_id = request.headers.get(REQUEST_ID, "")
+        given = keeper.submit(name, args, role, request_id)
+        end: Future[Replied] = Future()
+
+        def ends(_: Future[Reply], /) -> None:
+            end.set_result(Replied(known, time.perf_counter() - began))
+
+        if not firsts.joined(role, request_id, end):
+            given.add_done_callback(ends)
+        reply = await asyncio.wrap_future(given)
+        first = end.result()
+        key = reply.error and reply.error.key
+        if key in NOT_FROM_APPLY and not first.told:
+            first.told = True
+            steps.recent.refuse(first.name, role, key, first.waited)
+            if key == "kernel.timeout":
+                diagnostics.reason("command.timed_out", waited_seconds=first.waited)
+        return _paired(reply) if name == "pair" else _replied(*reply)
+
+    return reply_to
+
+
+async def _fault(faults: PageFaults, request: web.Request, /) -> web.Response:
+    if (size := request.content_length) is None or size <= LONGEST_BODY:
+        capped = request.clone(client_max_size=LONGEST_BODY)
+        with suppress(web.HTTPRequestEntityTooLarge, web.RequestPayloadError):
+            body = await capped.read()
+            diagnostics.passed("screen", faults.take(body, request[ROLE]))
+    return web.Response(status=204)
 
 
 def _event(name: str, text: str, /) -> bytes:
@@ -234,19 +297,18 @@ def app(
 ) -> web.Application:
     readers: weakref.WeakSet[Newest] = weakref.WeakSet()
     encoded = Encoded()
+    reply_to = _reply_to(keeper, contract)
     run = secrets.token_hex()
 
     async def command(request: web.Request) -> web.Response:
+        began = time.perf_counter()
         try:
             args: Json = json.loads(await request.text() or "{}")
         except ValueError:
             return _refused(keeper, "kernel.bad_body")
         if not isinstance(args, dict):
             return _refused(keeper, "kernel.bad_body")
-        name, role = request.match_info["name"], request[ROLE]
-        asked = keeper.submit(name, args, role, request.headers.get(REQUEST_ID, ""))
-        reply = await asyncio.wrap_future(asked)
-        return _paired(reply) if name == "pair" else _replied(*reply)
+        return await reply_to(request, args, began)
 
     async def served(_: web.Request) -> web.Response:
         return web.json_response(contract)
@@ -286,7 +348,9 @@ def app(
     made.router.add_post("/api/command/{name}", command)
     made.router.add_get("/api/contract", served)
     made.router.add_get("/api/events", events)
-    made.add_routes(routes(contract))
+    made.add_routes(
+        [*routes(contract), web.post("/api/fault", partial(_fault, PageFaults()))]
+    )
     made.on_response_prepare.append(unstored)
     made.on_shutdown.append(stopped)
     return made

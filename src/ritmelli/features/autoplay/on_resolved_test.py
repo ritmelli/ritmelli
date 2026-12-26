@@ -43,18 +43,17 @@ def test_the_stream_is_analyzed_with_the_duration_kept_or_else_the_one_resolved(
 
 
 @pytest.mark.parametrize(
-    ("transition", "measuring", "after", "effect"),
+    ("transition", "measuring", "effect"),
     [
-        (TransitionState(stage="planning"), ASKED, ASKED, Wait(1.0, lane=LANE)),
-        (TransitionState(), IDLE, ASKED, Resolve(VIDEO, lane=LANE)),
+        (TransitionState(stage="planning"), ASKED, Wait(1.0, lane=LANE)),
+        (TransitionState(), IDLE, Resolve(VIDEO, lane=LANE)),
     ],
 )
 def test_no_analysis_while_planning_or_for_a_stream_no_longer_in_flight(
     transition: TransitionState,
     measuring: AutoplayState,
-    after: AutoplayState,
     effect: Wait | Resolve,
 ) -> None:
     start = DECK.put(measuring).put(transition)
     found = Resolved(Resolve(VIDEO, lane=LANE), STREAM)
-    assert resolved(start, found) == Outcome(start.put(after), effects=(effect,))
+    assert resolved(start, found) == Outcome(start.put(ASKED), effects=(effect,))

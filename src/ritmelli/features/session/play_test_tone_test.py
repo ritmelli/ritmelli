@@ -5,11 +5,10 @@ from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.testing import run, sent
 
 
-def test_the_example_sends_the_beep_and_changes_nothing() -> None:
+def test_the_example_replies_once_the_beep_is_sent_and_changes_nothing() -> None:
     example = sent(PlayTestTone)
     assert run(VoiceState(), example) == Outcome(
-        State().put(VoiceState()),
-        effects=(SendTestTone(),),
+        State().put(VoiceState()), reply_on=SendTestTone()
     )
 
 

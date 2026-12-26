@@ -28,6 +28,9 @@ type Told = list[dict[str, Any]]
 
 TEXT = f"[youtube] {' '.join(SECRETS)} is not available"
 BOT = "Sign in to confirm you're not a bot"
+BROKEN = "Unable to extract initial player response"
+NO_ADDRESS = "YouTube didn't give an audio address"
+PRIVATE = "Private video. Sign in if you've been granted access to this video"
 PLANTED = replace(DECK, ref="youtube:dQw4w9WgXcQ")
 HOW = {
     SourceLate(TEXT): "late",
@@ -44,15 +47,16 @@ OFFLINE = (
     "Unable to download API page: ('Connection aborted.', ConnectionResetError(10054,",
     'Got error: ("Connection broken: ConnectionResetError(10054,',
     "Unable to download API page: [SSL: UNEXPECTED_EOF_WHILE_READING]",
+    "Unable to download API page: [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1000)",
     "Got error: 60000 bytes read, 940000 more expected. Giving up after 10 retries",
 )
 REFUSED = (
     BOT,
     "HTTP Error 503: Service Unavailable",
-    "YouTube didn't give an audio address",
-    "Unable to extract initial player response",
+    NO_ADDRESS,
+    BROKEN,
     "Failed to resolve url (does the playlist exist?)",
-    "Private video. Sign in if you've been granted access to this video",
+    PRIVATE,
     DENIED.reason,
 )
 
@@ -92,8 +96,10 @@ def test_a_standby_that_fails_tells_how_and_the_reply_is_still_of_the_address(
     monkeypatch.setattr(children, "clock", count(0.0, standby.WAIT).__next__)
     monkeypatch.setattr(standby, "wait", pause)
     run.resolve(PLANTED, events.append)
-    assert codes(recorded) == [f"standby.{how}" for how in (*HOW.values(), "late")]
-    assert events == [ResolveFailed(PLANTED, BOT)] * len(recorded)
+    files = [f"standby.{how}" for how in (*HOW.values(), "late")]
+    assert codes(recorded)[::2] == files
+    assert codes(recorded)[1::2] == ["source.stream_refused"] * len(files)
+    assert events == [ResolveFailed(PLANTED, BOT)] * len(files)
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
 
 
@@ -113,7 +119,8 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
     pause = Mock(return_value=SimpleNamespace(done=False))
     monkeypatch.setattr(standby, "wait", pause)
     posted: list[Event] = []
-    for request, state, left in ((NEXT, FINDING, QUEUE), (DECK, LOADING, State())):
+    on_deck = [(asked, LOADING, State()) for asked in (DECK, BACKUP)]
+    for request, state, left in ((NEXT, FINDING, QUEUE), *on_deck):
         delayed(monkeypatch)
         keeper = Recording(discover(ritmelli.features), {}, state)
         now = keeper.snapshot()
@@ -123,7 +130,8 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
         run.resolve(request, keeper.post)
         posted += keeper.posted
     dropped = "no longer requested"
-    assert posted == [ResolveFailed(NEXT, dropped), ResolveFailed(DECK, dropped)]
+    replies = ((NEXT, dropped), (DECK, dropped), (BACKUP, "403"))
+    assert posted == [ResolveFailed(*reply) for reply in replies]
     pause.assert_called_once()
     assert recorded == []
 
@@ -152,22 +160,31 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
     assert not caplog.records
 
 
-def test_an_address_that_fails_after_its_file_tells_nothing_more(
+def test_an_address_that_fails_after_its_file_tells_nothing_more_of_the_file(
     monkeypatch: pytest.MonkeyPatch, recorded: Told, capsys: pytest.CaptureFixture[str]
 ) -> None:
     events: list[Event] = []
     play_what_came(monkeypatch, events.append)(SourceGone(BOT))
     assert capsys.readouterr().err == "autoplay: SourceGone preparing abcdefghijk\n"
-    for error in (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT)):
+    keeper = Recording(discover(ritmelli.features), {}, LOADING)
+    now = keeper.snapshot()
+    later = now._replace(state=State())
+    monkeypatch.setattr(keeper, "snapshot", Mock(side_effect=[now, now, now, later]))
+    errors = (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT))
+    turns = [(error, events.append) for error in errors]
+    for error, emit in (*turns, (SourceFailed(BOT), keeper.post)):
         plant_ask(monkeypatch, error)
         standby.kept[DECK.ref].can_stream = True
-        run.resolve(BACKUP, events.append)
+        run.resolve(BACKUP, emit)
         said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"
         assert capsys.readouterr().err.startswith(said)
     growing, *again = events
     assert isinstance(growing, Resolved)
-    assert again == [ResolveFailed(BACKUP, "403")] * 4
-    assert codes(recorded) == ["standby.quit"]
+    assert again + keeper.posted == [ResolveFailed(BACKUP, "403")] * 5
+    told = [each.get("code") or each["where"] for each in recorded]
+    asked = ("source.stream_refused", "source.stream_quit", "resolve", "resolve")
+    then = [each for how in asked for each in (how, "source.stream_no_standby")]
+    assert told == ["standby.quit", *then, "source.stream_refused"]
 
 
 def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(

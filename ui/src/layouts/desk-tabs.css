@@ -27,6 +27,11 @@
     font-size: 16px; line-height: normal; color: rgb(235 242 255 / 84%);
   }
   .desk .tab-list button[aria-pressed="true"] { color: var(--text); }
+  /* In a contrast theme the pill of the open tab takes the system colors of a selection. */
+  @media (forced-colors: active) {
+    .desk .tab-pill { background: Highlight; }
+    .desk .tab-list button[aria-pressed="true"] { forced-color-adjust: none; outline-color: CanvasText; color: HighlightText; }
+  }
   .desk .mix-place { position: relative; display: grid; gap: 5px; padding: 12px 19px 8px; border-radius: 26px; }
 }
 @media (max-width: 999.98px) and (prefers-reduced-motion: no-preference) {
