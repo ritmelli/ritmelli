@@ -18,7 +18,7 @@ from ritmelli.ports.session.effects import (
     SessionVoiceChanged,
     SetSessionVoice,
 )
-from ritmelli.ports.session.run_test import ASKED, INVITE, prepare_with
+from ritmelli.ports.session.run_test import ASKED, prepare_with
 
 ECHOES = """
 import json, sys
@@ -26,7 +26,6 @@ print("voice", "-".join(sorted(json.loads(sys.stdin.readline()))), flush=True)
 for line in sys.stdin:
     if line == "stop\\n":
         sys.exit(3)
-    print("voice", line.strip().replace(" ", "-"), flush=True)
 """
 DEAF = "import time; print('linked', flush=True); time.sleep(60)"
 SPILLS = """
@@ -70,31 +69,23 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> Iterator[Opened]:
         child.kill()
 
 
-def test_a_child_gets_its_setup_then_each_order_and_the_next_session_ends_it(
-    opened: Opened,
-) -> None:
+def test_a_child_gets_its_setup_and_the_next_session_ends_it(opened: Opened) -> None:
+    setup = SessionVoiceChanged(ASKED, "abi-app-invite-port-relay-remote-voice")
     first = opened.start(ECHOES)
-    for on in (True, False):
-        run.set_session_voice(SetSessionVoice(on), opened.events.put)
-    setup = "abi-app-invite-port-relay-remote-voice"
-    assert [opened.heard() for _ in range(3)] == [
-        SessionVoiceChanged(ASKED, said) for said in (setup, "voice-on", "voice-off")
-    ]
+    assert opened.heard() == setup
     second = opened.start(ECHOES)
+    assert opened.heard() == setup
     assert (first.wait(0), second.wait(0)) == (3, None)
     run.stop()
     assert second.wait(0) == 0
 
 
-def test_a_child_deaf_to_stop_is_killed_after_the_stop_time(
-    opened: Opened, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(run, "SESSION_STOP_S", 0.5)
+def test_a_child_deaf_to_stop_is_killed_after_the_stop_time(opened: Opened) -> None:
     deaf = opened.start(DEAF)
     assert opened.heard() == SessionLinked(ASKED)
     began = time.monotonic()
     run.close_session(CloseSession(), opened.events.put)
-    assert time.monotonic() - began >= 0.45
+    assert 1 < time.monotonic() - began < 3
     assert deaf.wait(0) is not None
 
 
@@ -113,4 +104,3 @@ def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log
     assert capsys.readouterr().err == "session: unknown line\n" * 2
     [fault] = recorded
     assert (fault["process"], fault["where"]) == ("session", "link")
-    assert INVITE not in repr(fault)

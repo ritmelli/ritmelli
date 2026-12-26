@@ -31,9 +31,10 @@ def prepare_with(monkeypatch: pytest.MonkeyPatch, opener: object) -> None:
     run.prepare(SETUP, lambda: True)
 
 
-class Deaf(Child):
-    def wait(self, timeout: float) -> None:
-        self.journal.append(("wait", timeout))
+class OpensAsTheAppCloses(Child):
+    def __init__(self, argv: list[str], heard: Heard, journal: Journal) -> None:
+        run.stop()
+        super().__init__(argv, heard, journal)
 
 
 class Gone(Child):
@@ -49,8 +50,8 @@ class Opened(list[Child]):
         self.journal: Journal = []
         prepare_with(monkeypatch, self.open)
 
-    def open(self, argv: list[str], heard: Heard, *_: object) -> Child:
-        self.journal.append(("open",))
+    def open(self, argv: list[str], heard: Heard, _: object, timeout: None) -> Child:
+        self.journal.append(("open", timeout))
         self.append(self.kind(argv, heard, self.journal))
         return self[-1]
 
@@ -62,18 +63,20 @@ class Opened(list[Child]):
         run.close_session(CloseSession(), self.events.append)
 
 
-def test_with_no_setup_or_while_not_ready_a_session_ends_as_off_and_opens_no_child(
+def test_with_no_setup_or_not_ready_or_the_app_closing_a_session_is_off_with_no_child(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     opened = Opened(monkeypatch, Child)
     monkeypatch.setattr(run, "prepared", None)
     run.open_session(ASKED, opened.events.append)
-    ready = iter((False, True))
+    ready = iter((False, True, True))
     run.prepare(SETUP, lambda: next(ready))
     run.open_session(ASKED, opened.events.append)
     assert (opened.events, opened) == ([SessionEnded(ASKED, "off")] * 2, [])
-    opened.start()
-    assert (len(opened.events), len(opened)) == (2, 1)
+    first = opened.start()
+    monkeypatch.setattr(first, "close", run.stop)
+    run.open_session(ASKED, opened.events.append)
+    assert (opened.events, opened) == ([SessionEnded(ASKED, "off")] * 3, [first])
 
 
 def test_no_event_of_a_session_shows_its_invite() -> None:
@@ -91,14 +94,15 @@ def test_the_child_gets_its_setup_in_the_first_line_and_none_of_it_in_the_argume
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     opened = Opened(monkeypatch, Child)
-    child = opened.start()
-    assert child.argv == [sys.executable, "-m", "ritmelli.app", "--session"]
+    for voice in (True, False):
+        run.open_session(OpenSession(INVITE, voice), opened.events.append)
+        [reopened, (_, first)] = opened.journal[-2:]
+        asked = {**SETUP._asdict(), "invite": INVITE, "voice": voice}
+        assert (reopened, json.loads(str(first))) == (("open", None), asked)
+        assert opened[-1].argv == [sys.executable, "-m", "ritmelli.app", "--session"]
     for on in (True, False):
         run.set_session_voice(SetSessionVoice(on), opened.events.append)
-    [_, (_, first), *orders] = opened.journal
-    asked = {**SETUP._asdict(), "invite": INVITE, "voice": True}
-    assert json.loads(str(first)) == asked
-    assert orders == [("send", "voice on"), ("send", "voice off")]
+    assert opened.journal[-2:] == [("send", "voice on"), ("send", "voice off")]
 
 
 def test_each_line_gives_its_event_until_the_end_and_an_unknown_one_logs_no_text(
@@ -148,14 +152,12 @@ def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_
     opened.start()
     opened.close()
     [_, _, *stopped, reopened, _, _, _, _] = opened.journal
-    assert (stopped, reopened) == (STOPPED, ("open",))
+    assert (stopped, reopened) == (STOPPED, ("open", None))
     assert opened.journal[-3:] == STOPPED
     for child in opened:
         child.heard("ended host_ended")
         child.heard(None)
     assert opened.events == []
-    deaf = Opened(monkeypatch, Deaf)
-    deaf.start()
-    run.stop()
-    assert deaf.journal[2:] == [*CLOSED, ("kill",), WAITED]
-    assert 1 < run.SESSION_STOP_S < 3
+    late = Opened(monkeypatch, OpensAsTheAppCloses)
+    late.start()
+    assert late.journal[2:] == CLOSED

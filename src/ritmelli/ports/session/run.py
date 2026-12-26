@@ -105,25 +105,31 @@ def leave(*orders: str) -> None:
 
 
 def stop() -> None:
-    """The app is closing. The end of its input, with no `stop` before it, is how the
-    child tells that from the person ending the session."""
+    """The app is closing, and no child stays, not even one that opens meanwhile. The
+    end of its input, with no `stop` before it, is how the child tells that from the
+    person ending the session."""
+    global prepared
+    prepared = None
     leave()
 
 
 @runs(OpenSession, rail="general")
 def open_session(effect: OpenSession, emit: Emit, /) -> None:
-    if prepared is None or not prepared[1]():
+    leave("stop")
+    given = prepared
+    if given is None or not given[1]():
         emit(SessionEnded(effect, "off"))
         return
-    leave("stop")
     try:
         session_child = SessionChild(effect, emit)
     except OSError:
         emit(SessionEnded(effect, "crashed"))
         raise
-    session_children.append(session_child)
     asked = {"invite": effect.invite, "voice": effect.voice}
-    session_child.tell(json.dumps({**prepared[0]._asdict(), **asked}))
+    session_child.tell(json.dumps({**given[0]._asdict(), **asked}))
+    session_children.append(session_child)
+    if prepared is None:
+        leave()
 
 
 @runs(CloseSession, rail="general")
