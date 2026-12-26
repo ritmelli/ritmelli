@@ -122,7 +122,7 @@ def test_the_stack_counts_for_an_abort_and_never_for_a_child_that_went_on(
     began, waits, join = SimpleQueue[str](), SimpleQueue[bool](), Thread.join
 
     def joined(thread: Thread, timeout: float | None = None) -> None:
-        if timeout == EXIT_S:
+        if timeout == 1:
             waits.put(True)
         join(thread, timeout)
 
