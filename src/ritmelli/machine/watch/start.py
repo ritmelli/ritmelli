@@ -32,8 +32,7 @@ class StallWatch:
 
 
 def start() -> Callable[[], None]:
-    """Gives what stops it, after one last turn: a job that held the app open ended just
-    before. A turn that breaks leaves a fault, and the next one runs."""
+    """Gives what stops it. A turn that breaks leaves a fault, and the next one runs."""
     stopped = Event()
 
     def watch() -> None:

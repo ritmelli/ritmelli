@@ -21,7 +21,8 @@ STALLS: dict[str, tuple[LiteralString, float]] = {
 
 
 class JobThread(Part):
-    """Its stall says the name of the job, and alone is worth no report."""
+    """Its stall says the name of the job, and alone is worth no report. A job that ends
+    while the lines are taken left no stall: its thread may stand in another by then."""
 
     def __init__(self, job: Job, now: float, /) -> None:
         super().__init__(*STALLS[job.rail], self._look, now)
@@ -33,10 +34,19 @@ class JobThread(Part):
         self._job = job or self._job
         return went_on, self._job.thread
 
+    def _still(self) -> bool:
+        return running.get(self._job.thread) == self._job
+
     @override
-    def _tell(self, thread: int | None, lasted: float, /) -> None:
-        job = self._job.name
-        stall(self._code, opens=False, thread=thread, job=job, seconds=lasted)
+    def _tell(self, thread: int | None, lasted: float, /) -> bool:
+        return stall(
+            self._code,
+            opens=False,
+            thread=thread,
+            job=self._job.name,
+            still=self._still,
+            seconds=lasted,
+        )
 
 
 class Jobs:

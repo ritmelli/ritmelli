@@ -39,11 +39,10 @@ class Part:
                     self._code, opens=False, over=True, lasted_seconds=lasted
                 )
         elif not self.told and lasted >= self._after and now >= self._quiet_until:
-            self.told = True
-            self._tell(thread, lasted)
+            self.told = self._tell(thread, lasted)
 
-    def _tell(self, thread: int | None, lasted: float, /) -> None:
-        diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
+    def _tell(self, thread: int | None, lasted: float, /) -> bool:
+        return diagnostics.stall(self._code, opens=True, thread=thread, seconds=lasted)
 
     def skip(self, now: float, turn: float, /) -> None:
         """The whole app stood still in this turn, so the wait of a part starts over. A

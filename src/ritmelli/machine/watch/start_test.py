@@ -11,7 +11,7 @@ import pytest
 from ritmelli.audio import run as audio
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.mock import meter
-from ritmelli.diagnostics.box import Job, running
+from ritmelli.diagnostics.box import running
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part, parts
@@ -34,8 +34,8 @@ def silence(*frames: int | None) -> list[Meter | None]:
 
 class Pc:
     """A PC on for a NIGHT when the watch starts. Its clock goes on by each wait of the
-    watch, and then by what holds the whole app in that turn. In the last wait the app
-    closes: it stops the watch once each job ended."""
+    watch, and then by what holds the whole app in that turn. The app closes once each
+    job ended."""
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
@@ -131,16 +131,6 @@ def test_as_the_app_closes_a_stall_already_told_may_end_and_no_new_one_is_told(
     assert pc.told(0.0, 0.0, 0.0, sound="xxx.", closed=NIGHT) == [STALL, over(3.0)]
     broken: list[Any] = [*silence(7, 7, 7, 7), "no meter"]
     assert pc.told(0.0, 0.0, 0.0, sound=broken) == [STALL, ("fault", None)]
-
-
-def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
-    pc: Pc,
-) -> None:
-    pc.patch.setitem(running, 0, Job(0, "box", "skip", 0))
-    assert pc.told(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6, sound="") == [
-        ("stall.box", {"seconds": 5.0}),
-        ("stall.box", {"over": True, "lasted_seconds": 6.0}),
-    ]
 
 
 @pytest.mark.timeout(10)

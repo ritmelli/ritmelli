@@ -3,6 +3,7 @@ where it stands is the stack of its thread, next to those of the others."""
 
 import sys
 import threading
+from collections.abc import Callable
 from itertools import islice
 from traceback import walk_stack
 from typing import Any, LiteralString
@@ -38,10 +39,17 @@ def stall(
     opens: bool,
     thread: int | None,
     job: str | None = None,
+    still: Callable[[], bool] = lambda: True,
     **numbers: float,
-) -> None:
+) -> bool:
     """`thread` is the ident of the stuck one, None when nobody knows which it is. `job`
-    is the name of the command, the event or the effect that holds it."""
+    is the name of the command, the event or the effect that holds it. `still` is asked
+    once the lines are taken. When it no longer holds they may be those of another job,
+    so nothing is told. Says whether it was told."""
+    threads = _threads(thread)
+    if not still():
+        return False
     record = {"kind": "stall", "opens": opens, "code": rule, "numbers": numbers}
     held = {"job": job} if job else {}
-    tell(record | held | {"threads": _threads(thread)})
+    tell(record | held | {"threads": threads})
+    return True

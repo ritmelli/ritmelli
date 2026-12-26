@@ -1,18 +1,15 @@
-import threading
 from collections.abc import Callable
 from itertools import count
 from typing import Any
 
 import pytest
 
-from ritmelli.diagnostics import box, box_test
-from ritmelli.diagnostics.box_test import REGISTRY, Ask
+from ritmelli.diagnostics import box
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.kernel import Emit, Role, State
-from ritmelli.kernel.effect import RAILS, Executor
-from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.effect import RAILS
 from ritmelli.machine.watch import jobs
-from ritmelli.reports.allowlist_test import SECRETS
+from ritmelli.machine.watch.start import StallWatch
+from ritmelli.machine.watch.start_test import NIGHT, Pc
 from ritmelli.sources.run import RESOLVE_TIMEOUT
 from ritmelli.sources.standby import PREPARE
 
@@ -28,16 +25,12 @@ TOLD_AT = {
 }
 
 
-def look(watched: jobs.Jobs, now: float, /) -> None:
-    for each in watched.threads(now):
-        each.see(now)
-
-
 @pytest.fixture
 def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
-    """What a watch that looks once a second tells of a rail. Each thread runs its
-    effects in a row, each by its name and for so many seconds. As the watch meets one,
-    a thread it does not know yet takes a job too."""
+    """What the watch tells of a rail, with a turn at each second and one just before
+    the next. In its first turn nothing runs. Each thread runs its effects in a row,
+    each by its name and for so many seconds. As the watch meets one, a thread it does
+    not know yet takes a job too."""
     running = dict[int, box.Job]()
 
     class Met(jobs.JobThread):
@@ -56,13 +49,15 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
             for name, seconds in effects:
                 lived[thread] += [box.Job(next(numbers), rail, name, thread)] * seconds
         recorded.clear()
-        watched = jobs.Jobs()
+        watched = StallWatch([], -2.0)
+        watched.turn(-1.0, last=False)
         for second in range(max(map(len, lived.values())) + 2):
-            running.clear()
-            running.update(
-                {n: made[second] for n, made in lived.items() if made[second:]}
-            )
-            look(watched, float(second))
+            for now in (float(second), second + 0.99):
+                running.clear()
+                running.update(
+                    {n: made[second] for n, made in lived.items() if made[second:]}
+                )
+                watched.turn(now, last=False)
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
 
     return tell
@@ -94,6 +89,16 @@ def test_jobs_in_a_row_do_not_add_up_and_the_longest_wait_for_a_track_is_no_stal
         ("stall.sources", "SearchTracks", {"seconds": 60}),
         ("stall.sources", None, over(61)),
     ]
+    first = [
+        ("stall.devices", "OpenDevices", {"seconds": 30}),
+        ("stall.devices", None, over(31)),
+    ]
+    assert told("devices", [("OpenDevices", 31), ("OpenDevices", 31)]) == first
+    assert told("devices", [("OpenDevices", 31), ("OpenDevices", 70)]) == [
+        *first,
+        ("stall.devices", "OpenDevices", {"seconds": 60}),
+        ("stall.devices", None, over(70)),
+    ]
 
 
 def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
@@ -106,32 +111,13 @@ def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
     ]
 
 
-@pytest.mark.parametrize("rail", ["devices", "sound"])
-def test_an_effect_that_holds_a_thread_of_the_app_is_told_with_the_line_it_stands_at(
-    recorded: Told, rail: str
+def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entered, left = threading.Event(), threading.Event()
+    def held(*turns: float, closed: float = 0.0) -> list[tuple[str, Any]]:
+        monkeypatch.setitem(box.running, 0, box.Job(0, "box", "skip", 0))
+        return Pc(recorded, monkeypatch).told(*turns, sound="", closed=closed)
 
-    def held(effect: Ask, emit: Emit, /) -> None:
-        entered.set()
-        left.wait()
-        box_test.runs(effect, emit)
-
-    executors = box.railed({Ask: Executor(Ask, rail, held)})
-    keeper = Keeper(box.boxed(REGISTRY), executors, State())
-    keeper.start()
-    reply = keeper.submit("try", {"fails": " ".join(SECRETS)}, Role.PC, "")
-    assert entered.wait(1)
-    watched, (code, due) = jobs.Jobs(), TOLD_AT[rail]
-    look(watched, 0.0)
-    look(watched, float(due))
-    left.set()
-    assert reply.result(1)
-    keeper.stop()
-    look(watched, due + 1.0)
-    [stall, _] = recorded
-    assert (stall["code"], stall["job"]) == (code, "Ask")
-    stuck = stall["threads"][0]
-    assert stuck["stuck"]
-    assert "held" in [each["function"] for each in stuck["frames"]]
-    assert not [each for each in SECRETS if each in str(recorded)]
+    stall = ("stall.box", {"seconds": 5.0})
+    assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [stall, ("stall.box", over(6))]
+    assert held(*[0.0] * 6, closed=NIGHT) == [stall, ("stall.box", over(5))]

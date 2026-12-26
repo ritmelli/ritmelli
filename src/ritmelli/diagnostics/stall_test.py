@@ -41,11 +41,15 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
     recorded: Told,
 ) -> None:
     with waiting(1) as [stuck]:
-        diagnostics.stall(
+        assert diagnostics.stall("stall.sound", opens=True, thread=stuck, seconds=30.0)
+        assert diagnostics.stall(
             "stall.devices", opens=True, thread=stuck, job="OpenDevices", seconds=30.0
         )
+        assert not diagnostics.stall(
+            "stall.devices", opens=True, thread=stuck, still=lambda: False
+        )
         diagnostics.stall("stall.interpreter", opens=False, thread=None)
-    [known, unknown] = [told.pop("threads") for told in recorded]
+    [known, with_job, unknown] = [told.pop("threads") for told in recorded]
     for told in recorded:
         del told["at"], told["up"]
     assert recorded == [
@@ -58,6 +62,7 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
             **job,
         }
         for opens, code, numbers, job in (
+            (True, "stall.sound", {"seconds": 30.0}, {}),
             (True, "stall.devices", {"seconds": 30.0}, {"job": "OpenDevices"}),
             (False, "stall.interpreter", {}, {}),
         )
@@ -65,7 +70,7 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
     file = {"file": "diagnostics/stall_test.py"}
     calling, last = here(waits.__code__, 2) | file, here(waits.__code__, 3) | file
     sound = {"name": "sound", "frames": [*[calling] * 11, last]}
-    assert known[0] == sound | {"stuck": True}
+    assert known[0] == with_job[0] == sound | {"stuck": True}
     assert sound in unknown
     [asks] = [each for each in known if each.get("name") == "MainThread"]
     assert [each["function"] for each in asks["frames"][-2:]] == ["stall", "_threads"]
