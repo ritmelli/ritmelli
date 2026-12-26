@@ -20,7 +20,7 @@ from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_find_test import SENT
 from ritmelli.sources.run_similar_test import HEAD, LOADING
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.skip_test import BACKUP, CHOSEN, delayed, save_on_wait
+from ritmelli.sources.skip_test import BACKUP, delayed
 from ritmelli.sources.standby_test import DECK, NEXT, REF, prepared
 
 
@@ -129,11 +129,3 @@ def test_a_link_waits_for_the_file_name(monkeypatch: pytest.MonkeyPatch) -> None
     call[-2](0.3)
     assert not standby.kept[link].ready.done()
     call[-1](children.SourceFailed("interrupted"))
-    calls.clear()
-    save_on_wait(monkeypatch, calls)
-    events: list[object] = []
-    run.resolve(replace(CHOSEN, ref=link), events.append)
-    [found] = events
-    assert isinstance(found, Resolved) and found.id == "abcdefghijk"
-    assert Path(found.stream).read_bytes() == b"audio"
-    assert len(calls) == 1 and not Path(call[1]["folder"]).exists()

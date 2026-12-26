@@ -20,7 +20,7 @@ STOPPED = (StopDeck(lane="deck.load"),)
 
 
 def test_an_entry_whose_deck_failed_stays_out_and_the_deck_says_why() -> None:
-    deck = State().put(PlaybackState(Track("mock:broken", "Broken", 213.0)))
+    deck = State().put(PlaybackState(Track("mock:broken", "Broken", similar=True)))
     event = DeckFailed(
         LoadDeck("https://broken.invalid", 0.0, False, None), "mock stream broken"
     )

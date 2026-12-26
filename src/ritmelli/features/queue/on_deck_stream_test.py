@@ -21,19 +21,16 @@ DENIED = DeckFailed(STREAM, "ffmpeg did not exit with code 0: 3436169992")
 STATE = State().put(PlaybackState(TRACK, "loading", starting=True, load_sent=True))
 
 
-@pytest.mark.parametrize("similar", (True, False))
-def test_a_forbidden_stream_keeps_the_deck_waiting_for_the_file(similar: bool) -> None:
-    track = replace(TRACK, similar=similar)
-    sent = STATE.put(replace(STATE[PlaybackState], track=track))
+def test_a_forbidden_stream_keeps_the_skip_waiting_for_the_file() -> None:
     retry = Resolve(
-        TRACK.ref, similar=similar, stream_error=DENIED.reason, lane="deck.load"
+        TRACK.ref, similar=True, stream_error=DENIED.reason, lane="deck.load"
     )
-    waiting = sent.put(replace(sent[PlaybackState], load_sent=False))
-    assert deck_failed(sent, DENIED) == Outcome(waiting, reply_on=retry)
+    waiting = STATE.put(replace(STATE[PlaybackState], load_sent=False))
+    assert deck_failed(STATE, DENIED) == Outcome(waiting, reply_on=retry)
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
     assert file == replace(STREAM, stream="saved.webm", keep_waveform=True)
-    assert deck_failed(sent, DeckFailed(file, "broken")).rejected is not None
+    assert deck_failed(STATE, DeckFailed(file, "broken")).rejected is not None
 
 
 def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
@@ -57,9 +54,17 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     assert download_lost(fresh, lost) == Outcome(fresh)
 
 
-def test_a_live_video_gets_no_temporary_download() -> None:
-    live = replace(TRACK, similar=False, duration=None)
-    assert deck_failed(STATE.put(PlaybackState(live)), DENIED).rejected is not None
+@pytest.mark.parametrize(
+    "track",
+    (
+        replace(TRACK, duration=None),
+        replace(TRACK, ref="youtube:https://www.youtube.com/live/9DO79KC_qoE"),
+        replace(TRACK, ref="youtube:https://www.youtube.com/playlist?list=PL9DO79KC"),
+    ),
+)
+def test_a_live_video_or_a_link_gets_no_temporary_download(track: Track) -> None:
+    chosen = STATE.put(PlaybackState(replace(track, similar=False)))
+    assert deck_failed(chosen, DENIED).rejected is not None
 
 
 def test_a_drop_reopens_the_prepared_file_at_the_last_position() -> None:

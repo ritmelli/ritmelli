@@ -24,7 +24,9 @@ from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
-BACKUP_WAIT = Constant(15, "s", why="What skip leaves after a stream silent FREEZE_S.")
+BACKUP_WAIT = Constant(
+    15, "s", why="The 20 s of skip less FREEZE_S. The address takes some of those 20 s."
+)
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
@@ -281,8 +283,7 @@ def audio(
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
-        another = VIDEO.fullmatch(target) and hit.ref != effect.ref
-        if another or file.name != answer["file"]:
+        if hit.ref != effect.ref or file.name != answer["file"]:
             raise KeyError
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
@@ -291,7 +292,6 @@ def audio(
         _report(target, error, subject)
         return _fallback(found, refused)
     pending.served = True
-    video = hit.ref.removeprefix("youtube:")
     return Resolved(
-        effect, str(file), video, hit.duration, hit.title, hit.channel, hit.thumb
+        effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
     )

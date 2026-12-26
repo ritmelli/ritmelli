@@ -113,4 +113,5 @@ def test_a_song_asked_again_gets_one_download_after_the_silent_one_fails(
         standby.evicted[HEAD.ref] = standby.kept.pop(HEAD.ref)
     again = standby.audio(CHOSEN, HEAD.ref[8:], lambda: None, retrying=True)
     assert first is None and (again is not None) == arrives and len(calls) == 2
+    assert not Path(calls[0][1]["folder"]).exists()
     assert polls == pytest.approx([standby.RECHECK, standby.RECHECK, 0.1, 0.1])
