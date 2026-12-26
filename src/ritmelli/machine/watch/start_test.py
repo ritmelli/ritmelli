@@ -68,9 +68,9 @@ def test_each_part_is_told_in_its_own_time_and_off_windows_there_is_no_window(
     pc: Pc,
 ) -> None:
     def told_on(platform: str) -> list[tuple[str, Any]]:
-        frames = iter([0, 0, 0, 0, 0, 0, 1, 2, 3])
+        meters = iter([None, *(meter(each, 0.0) for each in (0, 0, 0, 0, 0, 1, 2, 3))])
         hung = iter([None, None, *[threading.get_ident()] * 6, None])
-        pc.patch.setattr(audio, "meter", lambda: meter(next(frames), 0.0))
+        pc.patch.setattr(audio, "meter", lambda: next(meters))
         pc.patch.setattr(window, "hung", lambda: next(hung))
         pc.patch.setattr(sys, "platform", platform)
         told = pc.told(*[0.0] * 9, sound=None)
@@ -80,7 +80,7 @@ def test_each_part_is_told_in_its_own_time_and_off_windows_there_is_no_window(
     anywhere = [
         ("stall.sound", {"seconds": 3.0}),
         ("stall.connection", {"seconds": 5.0}),
-        ("stall.sound", {"over": True, "lasted_seconds": 6.0}),
+        ("stall.sound", {"over": True, "lasted_seconds": 5.0}),
     ]
     assert told_on("linux") == anywhere
     assert told_on("win32") == [
