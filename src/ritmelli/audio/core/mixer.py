@@ -110,6 +110,7 @@ class Mixer:
         tone_hz: float,
         tone_db: float,
         tone_ramp_s: float,
+        duck_back_db_s: float,
     ) -> None:
         self._decks = decks
         self.splice = splice
@@ -142,7 +143,7 @@ class Mixer:
         self._most = most
         self._on_top: list[OnTop] = []
         self._ducking: tuple[float, int] | None = None
-        self._ducked = 1.0
+        self._ducked, self._back = 1.0, 10 ** (duck_back_db_s * BLOCK / RATE / 20)
         t = np.arange(int(tone_s * RATE)) / RATE
         edges = np.minimum(1.0, np.minimum(t, tone_s - t) / tone_ramp_s)
         tone = 10 ** (tone_db / 20) * np.sin(2 * np.pi * tone_hz * t) * edges
@@ -185,8 +186,9 @@ class Mixer:
         self._limiter.limit(self._music, self._raw)
         self._on_top = [on_top for on_top in self._on_top if self._plays(on_top)]
         ducking = self._ducking
-        duck = ducking[0] if ducking is not None and self.frame < ducking[1] else 1.0
-        track = max(self._gain * duck, self._music_level)
+        goal = ducking[0] if ducking is not None and self.frame < ducking[1] else 1.0
+        duck = min(goal, self._ducked * self._back)
+        track = max(self._gain, self._music_level) * duck
         np.multiply(self._music, track, out=self._game)
         self._levels.hear("track", self._game)
         np.multiply(self._music, self._gain, out=self._game)
@@ -213,6 +215,7 @@ class Mixer:
         if not (self._music_level or self._voice_level):
             return None
         np.multiply(self._music, self._music_level, out=self._headphones)
+        np.multiply(self._headphones, self._ramp, out=self._headphones)
         if heard is not None:
             np.multiply(heard[:, None], self._voice_level, out=self._voice)
             np.add(self._headphones, self._voice, out=self._headphones)
