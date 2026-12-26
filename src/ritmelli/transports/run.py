@@ -22,6 +22,7 @@ from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -40,6 +41,7 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
@@ -323,7 +325,6 @@ def main(args: Sequence[str]) -> int:
     return opened(None)
 
 
-@uncaught.heard()
 def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
@@ -334,6 +335,25 @@ def opened(invite: str | None, /) -> int:
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
+    built, unread = _built()
+    with journal(data_folder / "logs", built):
+        if unread:
+            diagnostics.fault(unread, "build")
+        _shown_until_closed(data_folder, invite)
+    return 0
+
+
+def _built() -> tuple[dict[str, str], Exception | None]:
+    """Nothing from the source. The error, when a file of the build cannot be read."""
+    try:
+        made = build()
+    except (OSError, ValueError) as error:
+        return {}, error
+    return made._asdict() if made else {}, None
+
+
+@uncaught.heard()
+def _shown_until_closed(data_folder: Path, invite: str | None, /) -> None:
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
@@ -347,4 +367,3 @@ def opened(invite: str | None, /) -> int:
     finally:
         watch.cancel()
         running.close()
-    return 0

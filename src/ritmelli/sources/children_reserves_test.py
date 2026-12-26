@@ -10,7 +10,7 @@ import pytest
 
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources import children
-from ritmelli.sources.children_test import plant_child, plant_end
+from ritmelli.sources.children_test import LATE, plant_child, plant_end
 
 Kept = queue.SimpleQueue[children.LiveChild]
 ECHO = {"op": "echo"}
@@ -59,7 +59,7 @@ def replaced(held: list[threading.Thread]) -> None:
 
 
 @pytest.mark.timeout(5)
-def test_a_lookup_takes_a_warmed_reserve_that_ends_after_its_answer_and_is_replaced(
+def test_a_lookup_takes_a_warmed_reserve_that_ends_after_its_answer_or_limit_and_is_replaced(
     kept: Kept,
     held: list[threading.Thread],
     opened: list[Child],
@@ -81,6 +81,10 @@ def test_a_lookup_takes_a_warmed_reserve_that_ends_after_its_answer_and_is_repla
     assert (warmed, pid, seen, alone) == (2, opened[1].pid, ["warm", "echo"], ["echo"])
     assert opened[1].wait(1.0) is not None
     assert None not in [live.child.wait(1.0) for live in rest]
+    children.stopped.clear()
+    with pytest.raises(children.SourceLate):
+        children.ask_reserve("fake", LATE, 0.1)
+    assert (opened[1].cause, opened[-1].cause) == ("app", "late")
 
 
 @pytest.mark.timeout(5)

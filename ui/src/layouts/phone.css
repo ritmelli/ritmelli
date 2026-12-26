@@ -66,7 +66,7 @@
 :is(#buttons .circle, .open-search)::before {
   content: ""; position: absolute; inset: 0; z-index: 1; padding: var(--rim-width); border-radius: inherit;
   background: var(--rim);
-  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0); mask-composite: exclude;
+  mask: var(--rim-mask); mask-composite: exclude;
 }
 :is(#buttons .circle, .open-search) svg {
   z-index: 1; width: var(--icon-size); height: var(--icon-size); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 26%));
