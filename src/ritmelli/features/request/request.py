@@ -6,8 +6,8 @@ A hit the deck plays, loads or holds paused stays there, and goes on when paused
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
 now plays that entry, queue answers with its place. For queue, a video only a similar
 entry holds counts as a new hit, and that entry leaves. A new hit over a day is
-refused; any other plays now when the deck is idle or ended. The reply says what
-happened, with the title and the place."""
+refused; any other plays now when the deck is idle or ended. Once the app is closing,
+nothing plays. The reply says what happened, with the title and the place."""
 
 import re
 from dataclasses import dataclass
