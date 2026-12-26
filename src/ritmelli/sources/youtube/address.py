@@ -56,8 +56,9 @@ def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
         "format": AUDIO,
     }
     if fast:
-        sent = visitor or fast_visitor()[0]
-        chosen["extractor_args"] = {"youtube": FAST_STREAM | {"visitor_data": [sent]}}
+        chosen["extractor_args"] = {
+            "youtube": FAST_STREAM | {"visitor_data": [visitor or fast_visitor()[0]]}
+        }
     return chosen
 
 
