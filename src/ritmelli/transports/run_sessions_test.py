@@ -89,14 +89,25 @@ def test_the_session_port_reads_in_the_state_of_now_whether_the_app_is_ready(
     assert answers == [True, False] * len(states)
 
 
-@pytest.mark.parametrize("version", ["0.900.12", "1.2.0"])
-def test_the_exe_hands_the_version_its_recipe_wrote_and_the_ring_folder_it_carries(
-    version: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("files", "version"),
+    [
+        ({"version.txt": b"0.900.12", "commit.txt": COMMIT.encode()}, "0.900.12"),
+        ({"version.txt": b"1.2.0", "commit.txt": COMMIT.encode()}, "1.2.0"),
+        ({"version.txt": b"1.2.\xff", "commit.txt": COMMIT.encode()}, "source"),
+        ({"version.txt": b"1.2.0"}, "source"),
+    ],
+)
+def test_the_exe_hands_its_ring_folder_and_the_version_of_its_build_if_it_can_read_it(
+    files: dict[str, bytes],
+    version: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     internal = tmp_path / "_internal"
     internal.mkdir()
-    (internal / "version.txt").write_text(version, "ascii")
-    (internal / "commit.txt").write_text(COMMIT, "ascii")
+    for name, data in files.items():
+        (internal / name).write_bytes(data)
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
     layout = run.sound_setup(DevicesState(), tmp_path).layout
