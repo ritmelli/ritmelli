@@ -22,6 +22,8 @@
   --glass-raised: blur(12px) saturate(1.6) brightness(.8);
   --glass-raised-edge: rgb(255 255 255 / 34%);
   --glass-raised-edge-top: rgb(255 255 255 / 54%);
+  --glass-key-fill: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  --glass-field-fill: linear-gradient(165deg, rgb(255 255 255 / 15%), rgb(255 255 255 / 5%));
 }
 /* A glass that rises into place, a dialog of glass or the queue of the desk, only fades in with less motion. */
 @media (prefers-reduced-motion: reduce) { :root { --glass-motion: none; --glass-rise: var(--glass-fade); } }
@@ -94,7 +96,7 @@ dialog.glass-floating::backdrop { background: var(--veil-dialog); }
 /* The pill used for dialog buttons in the approved prototype. */
 dialog.glass-floating button.glass-key, #shutdown .choices button, #pairing dialog button {
   border: 1px solid rgb(255 255 255 / 15%); line-height: normal;
-  background: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  background: var(--glass-key-fill);
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
 dialog.glass-floating button.glass-key, #shutdown .choices button {
@@ -102,6 +104,7 @@ dialog.glass-floating button.glass-key, #shutdown .choices button {
 }
 dialog.glass-floating button.glass-key { color: var(--text); transition: background 140ms ease; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
+dialog.glass-floating .close svg { width: 17px; height: 17px; stroke-width: 2; }
 /* The pill of Try again in the alert of the approved prototype, on a download and on a page of results that failed. */
 :is(#shelf, #search .more) .retry {
   min-height: 36px; padding: 0 14px 2px; border: 1px solid #FFFFFF31; border-radius: 999px; color: var(--text);
@@ -114,6 +117,17 @@ dialog.glass-floating button.glass-key { color: var(--text); transition: backgro
 dialog.glass-floating.compact { width: min(420px, 100vw - 32px); max-width: none; outline: none; }
 dialog.compact h2 { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: white; }
 dialog.compact p { font-size: 15px; color: var(--text-soft); }
+/* A dialog of glass that is not compact. Its title is a child of its form or sits in the head of the form, so the title
+   of a compact dialog inside it keeps the size of a compact one. */
+dialog.glass-floating:not(.compact) { padding: 22px 24px; border-radius: 30px; }
+dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.compact) > form > * > h2 {
+  font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white;
+}
+/* A dialog of glass with a box that scrolls where the window is too short for it, while the rest stays in view. The box
+   keeps room for the focus ring around its controls. */
+dialog.scrolls[open], dialog.scrolls > form { display: flex; flex-direction: column; }
+dialog.scrolls > form { min-height: 0; }
+dialog.scrolls > form > .scroll { overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 
 /* In the app window with no Windows title bar, a dialog, a popover and the notice take their own clicks over the drag
    region, and so does the veil of a dialog, which inherits its app-region from its dialog. Under the card of the app

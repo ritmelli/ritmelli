@@ -1,21 +1,16 @@
 #pairing-open { align-items: center; justify-content: center; }
 
 /* The dialog of the approved prototype of the glass desk. Its title stays in view, and the rest scrolls in a box of its
-   own where the window is too short for it, such as the smallest window of the pc; the box keeps room for the focus
-   ring around its controls. */
-#pairing dialog { width: 424px; padding: 22px 24px; border-radius: 30px; text-align: center; }
-#pairing dialog[open], #pairing dialog form { display: flex; flex-direction: column; }
-#pairing dialog form, #pairing .scroll { min-height: 0; }
-#pairing .scroll { overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
+   own where the window is too short for it, such as the smallest window of the pc. */
+#pairing dialog { width: 424px; text-align: center; }
+#pairing .scroll { min-height: 0; }
 #pairing .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-#pairing h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white; }
 
 #pairing dialog button { color: white; }
 @media (hover: hover) { #pairing dialog button:hover:not([aria-disabled]) { background: rgb(255 255 255 / 20%); } }
 #pairing .close {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 50%;
 }
-#pairing .close svg { width: 17px; height: 17px; stroke-width: 2; }
 
 #pairing .no-network { font-size: 14px; color: var(--text-soft); }
 #pairing .qr { width: fit-content; margin: 0 auto 15px; border-radius: 22px; overflow: hidden; box-shadow: 0 5px 16px rgb(0 0 0 / 13%); }

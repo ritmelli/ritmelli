@@ -17,7 +17,7 @@ const QR_BORDER = 4;
 const BLOCK = 3;
 const COPIED_MS = 1400;
 const PANEL = `<button id="pairing-open" type="button">${icon("phone")}<span data-text="pairing.open"></span></button>
-<dialog class="glass-floating" aria-labelledby="pairing-title"><form method="dialog">
+<dialog class="glass-floating scrolls" aria-labelledby="pairing-title"><form method="dialog">
 <div class="head"><h2 id="pairing-title" data-text="pairing.title"></h2><button class="close">${icon("x")}</button></div>
 <div class="scroll">
 <p class="no-network" data-text="pairing.no_network" hidden></p>

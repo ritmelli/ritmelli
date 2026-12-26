@@ -26,7 +26,7 @@ export function mount(root, { send, t }) {
   const open = Object.assign(document.createElement("button"), {
     type: "button", className: "glass-key", textContent: t("sent_reports.open"),
   });
-  const dialog = Object.assign(document.createElement("dialog"), { id: "sent-reports", className: "glass-floating" });
+  const dialog = Object.assign(document.createElement("dialog"), { id: "sent-reports", className: "glass-floating scrolls" });
   dialog.setAttribute("aria-labelledby", "sent-reports-title");
   dialog.innerHTML = DIALOG;
   const [title, close, line, list] = dialog.querySelectorAll("h2, button, p, .scroll > div");

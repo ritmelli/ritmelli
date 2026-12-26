@@ -29,7 +29,7 @@ export function mount(root, { send, t }) {
     className: "glass-key",
     textContent: t("report.open"),
   });
-  const dialog = Object.assign(document.createElement("dialog"), { id: "report-dialog", className: "glass-floating compact" });
+  const dialog = Object.assign(document.createElement("dialog"), { id: "report-dialog", className: "glass-floating compact scrolls" });
   dialog.setAttribute("aria-labelledby", "report-title");
   dialog.innerHTML = `<form method="dialog"><h2 id="report-title">${t("report.title")}</h2><div class="scroll">
 <label>${t("report.said")} <textarea maxlength="${LONGEST}" aria-describedby="report-as-is" autofocus></textarea></label>
