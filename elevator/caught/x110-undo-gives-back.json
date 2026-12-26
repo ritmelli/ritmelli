@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T11:28:40+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/features/library/on_album_track_found_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T11:29:18+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "77238dea15ee018b0cbe3701db6cf74a1492b811e3078b2e0b9365e3ede6fc28"
+  "fingerprint": "a732d12a48564194b0e26e95dd146cb6b86fa14229c9d8662f916dc12565b2e4"
 }
