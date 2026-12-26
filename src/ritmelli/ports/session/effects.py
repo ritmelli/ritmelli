@@ -61,10 +61,7 @@ class SessionVoiceChanged(Event, feature="session"):
 
 @dataclass(frozen=True)
 class SessionEnded(Event, feature="session"):
-    """The session is over and does not come back. Five reasons are of this app alone,
-    and the relay knows none of them. `outdated`: the relay does not take this version.
-    `unreachable`: the session never linked. `lost`: it dropped and did not come back in
-    time. `off`: this version opens no session. `crashed`: the session child died."""
+    """The session is over and does not come back."""
 
     of: OpenSession
     reason: EndReason

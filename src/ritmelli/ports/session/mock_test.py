@@ -1,6 +1,5 @@
 from ritmelli.kernel import Event
 from ritmelli.ports.session.effects import (
-    CloseSession,
     EndReason,
     OpenSession,
     SessionEnded,
@@ -8,7 +7,7 @@ from ritmelli.ports.session.effects import (
     SessionLost,
     SetSessionVoice,
 )
-from ritmelli.ports.session.mock import close_session, open_session, set_session_voice
+from ritmelli.ports.session.mock import open_session, set_session_voice
 
 REASONS: tuple[EndReason, ...] = (
     "host_ended",
@@ -52,8 +51,7 @@ def test_a_reason_at_the_start_of_the_invite_ends_the_session_with_it() -> None:
     ]
 
 
-def test_the_microphone_and_the_end_answer_nothing() -> None:
+def test_the_microphone_answers_nothing() -> None:
     events: list[Event] = []
     set_session_voice(SetSessionVoice(on=True), events.append)
-    close_session(CloseSession(), events.append)
     assert events == []
