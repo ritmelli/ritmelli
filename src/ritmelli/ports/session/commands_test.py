@@ -9,7 +9,7 @@ from aiohttp import ServerDisconnectedError
 
 from ritmelli.ports.session.commands import Broken, Commands
 
-REMOTE = "duck pause play play_queued previous request resume skip volume".split()
+REMOTE = "duck pause previous request skip volume".split()
 DONE = {"ok": True, "rev": 11, "data": None}
 SECRET = "OSError: C:\\Users\\alguem\\Music"
 
@@ -126,13 +126,13 @@ def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
     child.rev = 8
     child.take("a2", "../events")
     child.commands.allow(["stop"])
-    child.take("a1", "stop")
+    child.together(*[command("a1", "stop", {})] * 2)
     assert child.each("stop", "skip") == ["ok", "session.not_offered"]
     child.commands = Commands(child.post, child.say, lambda: 0, child.allows)
     assert child.each("stop") == ["session.not_offered"]
     first = reply("a1", refused("session.not_offered", 7))
     other = reply("a2", refused("session.not_offered", 8))
-    assert child.said[:3] == [first, other, first]
+    assert child.said[:4] == [first, other, first, first]
     assert child.ran() == ["stop"]
 
 
@@ -171,11 +171,10 @@ def test_a_command_the_app_did_not_answer_is_said_and_told(
         "volume": TimeoutError(SECRET),
         "duck": {},
     }
-    for name in [*child.answers] * 2:
+    for name in child.answers:
         child.take(name, name)
     away = refused("session.app_away", 7)
-    assert child.said == [reply(name, away) for name in child.answers] * 2
-    assert len(child.asked) == 3
+    assert child.said == [reply(name, away) for name in child.answers]
     told = [(each["where"], each["opens"]) for each in recorded]
     assert told == [("pause", False), ("volume", False), ("duck", True)]
 

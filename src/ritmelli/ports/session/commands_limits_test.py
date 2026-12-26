@@ -15,8 +15,9 @@ def test_a_request_past_the_limit_never_runs_later(child: Child) -> None:
     assert child.each(*sent) == [*[MANY] * 6, OK]
     assert child.paced == [*["request"] * 4, "pause", *["volume"] * 5]
     child.set(child.released)
+    child.take("n5", "request")
+    assert child.said[-1] == reply("n5", refused(MANY, 7))
     assert child.ran().count("request") == 4
-    assert child.each("request") == [OK]
 
 
 def test_commands_in_progress_hold_back_no_request(child: Child) -> None:
@@ -55,16 +56,18 @@ def test_only_a_link_that_takes_nothing_stops_the_next_command(child: Child) -> 
     child.together(*sent[:50] * 9)
     child.drains.clear()
     child.together(*sent)
-    for name in ("skip", "stop"):
+    child.take("a1", "request")
+    for id_, name in (("a2", "skip"), ("a2", "stop"), ("b0", "volume")):
         with pytest.raises(ConnectionError) as raised:
-            child.take("a2", name)
+            child.take(id_, name)
         assert raised.type is Clogged
     assert (len(child.tasks), child.paced.count("skip")) == (101, 0)
     child.set(child.released)
-    child.linked = False
     child.set(child.drains)
+    child.linked = False
+    child.together(*sent)
     child.linked = True
     child.take("a2", "skip")
     child.take("a1", "request")
-    assert child.said[450:] == [reply("a2", DONE), reply("a1", DONE)]
+    assert child.said[550:] == [reply(id_, DONE) for id_ in ("a1", "a2", "a1")]
     assert child.ran() == ["request", *["volume"] * 50, "skip"]
