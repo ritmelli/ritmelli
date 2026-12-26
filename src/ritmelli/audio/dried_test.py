@@ -90,7 +90,11 @@ def test_the_pump_tells_the_others_when_the_minute_ends_or_the_sound_stops(
         return "missing"
 
     def stalled(count: int) -> bool:
-        laps = [event.lap_ms for event, _ in heard if isinstance(event, DryOut)]
+        laps = [
+            event.lap_ms
+            for event, _ in heard
+            if isinstance(event, DryOut) and event.state == "playing"
+        ]
         return sum(lap_ms >= LATE_S * 1000 for lap_ms in laps) >= count
 
     tape = opener(Tape(np.full((3000 * BLOCK, 2), 0.5, np.float32), None))
