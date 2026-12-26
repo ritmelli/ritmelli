@@ -6,14 +6,15 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ritmelli.audio.a_to_b_test import manual_playback
+from ritmelli.audio.a_to_b_test import manual_playback, started
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.feeder import Decoder, Feed, OpenDecoder
 from ritmelli.audio.feeder_test import Frozen, Tape, music, opener
 from ritmelli.audio.lap_test import no_dll
-from ritmelli.audio.messages import Continue, Hold, Load
+from ritmelli.audio.messages import AudioCommand, Continue, Hold, Load
 from ritmelli.audio.sound import Metered, Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer
+from ritmelli.audio.transition.planner import VOLUME, Planned
 from ritmelli.audio.waveform_test import noise
 
 type Told = list[dict[str, Any]]
@@ -50,9 +51,20 @@ class Rig:
         request.addfinalizer(self.sound.stop)
 
     def load(self, deck: int, feed: Feed, tape: Tape) -> None:
+        load = Load(feed.generation, deck, feed.generation, feed.seconds)
+        self._bring(deck, feed, tape, load)
+
+    def hand_over(self, feed: Feed, tape: Tape) -> None:
+        at_once = Planned(0, 1, 0, feed.seconds, 0.0, VOLUME)
+        start = started(at_once, feed.generation)
+        self._bring(1, feed, tape, Continue(9, 0), start)
+
+    def _bring(
+        self, deck: int, feed: Feed, tape: Tape, *commands: AudioCommand
+    ) -> None:
         self.sound.feed(deck, feed)
-        self.sound.send(Load(feed.generation, deck, feed.generation, feed.seconds))
-        self.sound.send(Hold(8, deck))
+        for command in (*commands, Hold(8, deck)):
+            self.sound.send(command)
         self._advance(1)
         assert tape.closed.wait(1)
 
@@ -117,7 +129,7 @@ def test_a_track_with_no_waveform_is_told_once_and_not_before_it_is_late(
     assert not names_the_track(recorded)
 
 
-def test_a_missing_waveform_comes_with_what_was_drawn_before_it(
+def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     monkeypatch.setattr("ritmelli.audio.sound.WAVE_LATE_S", 1.0)
@@ -128,7 +140,7 @@ def test_a_missing_waveform_comes_with_what_was_drawn_before_it(
     rig.sound.feed(1, Feed(2, FILE, 0.0, False, False, PICKED, keep_waveform=True))
     assert held.reading.wait(1)
     drawn = [rig.ask(REF), rig.ask(PICKED), rig.ask(FILE, kept=False)]
-    rig.load(0, Feed(3, FILE, 0.0, False, False, NEXT), on_air)
+    rig.hand_over(Feed(3, FILE, 0.0, False, False, NEXT), on_air)
     rig.play(100)
     assert (drawn, rig.ask(NEXT)) == (["", "", ""], REFUSED)
     assert [told["numbers"] for told in recorded] == [
