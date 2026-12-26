@@ -13,7 +13,7 @@ from ritmelli.storage.effects import AudioFile, SaveShelf
 ADDED = "2000-01-01T00:00:00"
 HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
 TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
-RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED)
+RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED, source_title="Two")
 
 
 def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:

@@ -22,7 +22,14 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
     new = Record(
-        video, hit.title, hit.duration, youtube_id, hit.thumb, hit.channel, event.added
+        video,
+        hit.title,
+        hit.duration,
+        youtube_id,
+        hit.thumb,
+        hit.channel,
+        event.added,
+        source_title=hit.title,
     )
     shelf = library.shelf
     record = next((each for each in shelf if each.id == video), new)

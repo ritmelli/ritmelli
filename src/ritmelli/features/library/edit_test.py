@@ -21,6 +21,7 @@ TWO = Record(
     album_title="Two of the album",
     album_artist="Singer",
     short_title="Lee",
+    source_title="Two",
 )
 LIBRARY = LibraryState(shelf=(ONE, TWO), unread=("library/library.json",))
 PLAYING = PlaybackState(Track("shelf:r2", "Two"), "playing")
