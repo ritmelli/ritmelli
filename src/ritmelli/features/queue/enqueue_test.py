@@ -84,7 +84,7 @@ def test_an_idle_or_ended_deck_plays_the_entry_now_and_it_leaves_both_orders() -
     assert run(queue, video) == Outcome(
         State().put(left).put(loading).put(followed),
         effects=(Resolve("youtube:abcdefghijk", lane="deck.load"),),
-        events=(DownloadAsked(VIDEO, "X", False), DeckChanged(moved=True)),
+        events=(DownloadAsked(VIDEO, "X"), DeckChanged(moved=True)),
         result=Queued("q3", 1, playing=True),
     )
     ended = State().put(queue).put(PlaybackState(ZERO, "ended"))
