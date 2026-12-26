@@ -43,7 +43,7 @@ class Child:
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
         self._made = lambda: Link(asked.relay, asked.app, out)
-        self._link, self._sends = self._made(), set[asyncio.Future[None]]()
+        self._link, self._next = self._made(), asyncio.Event()
         self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
@@ -82,9 +82,8 @@ class Child:
     async def _once(self, up: Callable[[], None]) -> str | None:
         """What came before a failure is still read: an `end` in it is the reason. What
         still waits on the last link had 1 s or more between the two to fail alone."""
-        for sent in self._sends:
-            sent.cancel()
-        link, code = self._made(), 1000
+        self._next.set()
+        self._next, link, code = asyncio.Event(), self._made(), 1000
         try:
             with suppress(OSError):
                 welcome = await link.open(invite=self._invite, resume=self._resume)
@@ -131,11 +130,11 @@ class Child:
         await self._say(snapshot)
 
     async def _say(self, message: Mapping[str, Any] | str) -> None:
-        sent = asyncio.ensure_future(self._link.say(message))
-        self._sends.add(sent)
-        sent.add_done_callback(self._sends.discard)
-        sent.add_done_callback(lambda done: done.cancelled() or done.exception())
-        await asyncio.shield(sent)
+        """Goes on until the next link when its caller is cancelled."""
+        sent = first(self._link.say(message), self._next.wait())
+        done = asyncio.gather(sent, return_exceptions=True)
+        if isinstance(failed := (await asyncio.shield(done))[0], Exception):
+            raise failed
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         """One that does not go out before the drop is lost: the relay asks again."""
