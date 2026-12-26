@@ -54,8 +54,7 @@ def test_the_next_run_reads_how_the_one_before_it_ended_and_its_last_records(
     )
     for n in (0, 2):
         file.write_bytes(b"".join([start, *told[:n]]))
-        killed = journal.previous_of(file)
-        assert killed and (killed.cause, len(killed.last)) == (None, n)
+        assert (journal.previous_of(file) or ())[2:4] == (None, tuple(records[:n]))
     Path(f"{file}.previous").write_bytes(b"".join([start, *told[:-2]]))
     file.write_bytes(b"".join([start, *told[-2:]]))
     turned = journal.previous_of(file)
@@ -106,12 +105,13 @@ def test_a_run_with_no_line_left_does_not_show_the_older_one_in_its_place(
         file.write_bytes(closed + left)
         assert journal.previous_of(file) is None
     file.write_bytes(closed[:-9])
-    cut = journal.previous_of(file)
-    assert cut and (cut.cause, cut.last) == (None, ())
+    assert (journal.previous_of(file) or ())[2:4] == (None, ())
     monkeypatch.setattr(Disk, "full", True)
-    journal.Journal(tmp_path, {}).end("closed")
+    made, before_the_end = journal.Journal(tmp_path, {}), list[bytes]()
+    made.put(lambda: before_the_end.append(file.read_bytes()))
+    made.end("closed")
     assert journal.previous_of(file) is None
-    assert file.read_bytes() == closed.rpartition(b"\n{")[0]
+    assert [*before_the_end, file.read_bytes()] == [closed.rpartition(b"\n{")[0]] * 2
 
 
 def test_a_listener_first_gets_the_last_ones_and_neither_an_error_nor_the_disk_stops_it(
