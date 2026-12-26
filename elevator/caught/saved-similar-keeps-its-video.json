@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/features/autoplay/ops/swap_test.py", "rule": "local-hides-module-function", "time": "2026-12-26T21:37:08+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "af0adec8ab61c940bcc28c35f9e33e72e7aff56edba478eb11944d82bf6c7686"
+  "fingerprint": "7ecbe60eb5ce0265d3476eaa7b4c1cbe7c1b72d60265fe6817d5419a3f5089cf"
 }
