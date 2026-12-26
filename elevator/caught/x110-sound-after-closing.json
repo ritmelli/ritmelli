@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/window/shutdown_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T02:55:35+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/features/window/shutdown_test.py", "rule": "command-cases-packed", "time": "2026-12-26T02:55:53+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T02:57:24+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/queue/on_deck_asked_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:31:15+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/on_deck_asked_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T03:35:06+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "b7eb3323f2e02e38b1109ce69388c21b729cc865bb556b3ea228f8357b728f4b"
+}
