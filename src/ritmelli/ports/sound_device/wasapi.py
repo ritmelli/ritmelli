@@ -66,9 +66,10 @@ def _chosen(asked: str | None, listed: Listed, api: Any, kind: str) -> str | Non
 
 
 def _find(listed: Listed, name: str, kind: str) -> tuple[int, Any]:
-    channels = f"max_{kind}_channels"
-    for index, device in listed:
-        if name.lower() in device["name"].lower() and device[channels] > 0:
+    asked, channels = name.lower(), f"max_{kind}_channels"
+    whole_name_first = sorted(listed, key=lambda each: each[1]["name"].lower() != asked)
+    for index, device in whole_name_first:
+        if asked in device["name"].lower() and device[channels] > 0:
             return index, device
     raise NoDevice(f"Couldn't find the device \"{name}\". Check that it's connected.")
 
