@@ -21,12 +21,15 @@ let before = [];
 function check(event) {
   if (event.type === "mousedown") {
     if (event.button || event.sourceCapabilities?.firesTouchEvents) return;
-    // A press with count 1 is a new run and always acts, also one that a held button leaves with no pointerdown.
+    // A press with count 1 is a new run and always acts.
     if (event.detail < 2) before = [];
+    // A press while another button is held has no pointerdown, so what an older press found is not its own.
+    if (!mouse) pressed = [];
     const still = mouse && before.find((each) => each instanceof Element && each.isConnected);
     stopped = still instanceof Element && !seen(still);
     // It lets go of what took the press at its pointerdown.
     if (mouse && stopped) event.target?.dispatchEvent(new PointerEvent("pointercancel", mouse));
+    mouse = null;
   } else if (event.pointerType !== "mouse") return;
   else clicked = stopped ? before : pressed;
   if (!stopped) return;
@@ -37,7 +40,7 @@ function check(event) {
 addEventListener("pointerdown", (event) => {
   // A press with no click, as on a disabled button or on a row drawn again before the release, leaves nothing.
   [before, clicked] = [clicked, []];
-  mouse = event.pointerType === "mouse" ? event : null;
+  mouse = event.pointerType === "mouse" && !event.button ? event : null;
   if (!mouse) return;
   // The path of the press, since the click of a captured pointer, as on the waveform, lands on what captured it.
   const path = event.composedPath();
