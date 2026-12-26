@@ -179,8 +179,9 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * open dialog. The heights of the dock, with that alert, and of the open queue go to --dock-height and --queue-height,
  * the last also as the queue opens: the notice rises above both. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
- * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
- * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
+ * the top. In a wide window while the text of the hero shows, the alert of YouTube down lies over it, where it is
+ * measured here, and the hero makes room for it. In a compact window or while that text is hidden, it sits above the
+ * hero.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
