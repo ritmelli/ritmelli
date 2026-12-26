@@ -132,11 +132,12 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     ]
     for number, (name, files) in enumerate(left):
         folder, video = tmp_path / str(number) / "library", name[:11]
+        time_of_the_new_one = 100 + 2 * number
         if files:
             folder.mkdir(parents=True)
         for at, (old, data) in enumerate(files.items()):
             (folder / old).write_bytes(data)
-            os.utime(folder / old, (1, at))
+            os.utime(folder / old, (1, at if any(data) else time_of_the_new_one))
         pages = (f"https://www.youtube.com/live/{video}", f"{site}embeds/embed/{video}")
         times: set[float] = set()
         for link in (video, pages[number % 8 // 7]):
