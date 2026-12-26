@@ -9,6 +9,7 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_audio_missing import audio_missing
 from ritmelli.features.transition.on_next_changed_test import TWO
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
+from ritmelli.features.transition.on_resolve_failed_again_test import ON_AIR
 from ritmelli.features.transition.on_transition_failed import transition_failed
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Event, Outcome, Result, State
@@ -17,7 +18,7 @@ from ritmelli.storage.effects import AudioMissing, FindAudio
 
 REFUSED = ResolveFailed(Resolve("mock:refuse", lane="transition.next"), "refused")
 ORIGINAL = replace(TWO, ref=REFUSED.of.ref)
-QUEUED = State().put(QueueState(items=(ORIGINAL,)))
+QUEUED = ON_AIR.put(QueueState(items=(ORIGINAL,)))
 MISSING = AudioMissing(FindAudio("r2", lane="transition.next"))
 BROKEN = PrepareTransition(LoadDeck("memory:broken", 0.0, False, None))
 

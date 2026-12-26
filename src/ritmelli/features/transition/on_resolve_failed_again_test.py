@@ -18,13 +18,13 @@ LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
 REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
 OFFLINE = ResolveFailed(LOOKUP, "<urlopen error [Errno 11001] getaddrinfo failed>")
 CUT = ResolveFailed(LOOKUP, "('Connection aborted.', RemoteDisconnected())")
-AGAIN = Wait(20.0, lane="transition.again:q20")
+AGAIN = Wait(20.0, lane="transition.again:mock:one q20 youtube:similar0002")
+ON_AIR = State().put(PlaybackState(ONE, "playing"))
 
 
 def _finding(first: Entry) -> State:
-    state = State().put(PlaybackState(ONE, "playing"))
     queue = QueueState(items=(first, AFTER))
-    return state.put(queue).put(TransitionState(stage="finding", qid="q20"))
+    return ON_AIR.put(queue).put(TransitionState(stage="finding", qid="q20"))
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
@@ -50,7 +50,7 @@ def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
     assert found.effects == (lookup,)
     refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
     due = replace(left[TransitionState], stage="due")
-    again = replace(AGAIN, lane="transition.again:q21")
+    again = replace(AGAIN, lane="transition.again:mock:one q21 youtube:similar0003")
     assert refused == Outcome(left.put(due), effects=(again,))
 
 
