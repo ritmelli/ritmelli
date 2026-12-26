@@ -173,6 +173,17 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     isolation: isolate;
   }
 }
+/* The mask that fades the scrolled column of the wide desk hides the page from the lens of a glass in it, whose light
+   would turn an empty backdrop black. Override its inline filter with the plain blur of its tier while the mask is on.
+   A dialog or a popover draws over the mask and keeps its lens. */
+@media (min-width: 1000px) {
+  .desk > .column[data-scrolled] .glass-floating:not(dialog, [popover]) > .refraction {
+    backdrop-filter: var(--glass-floating) !important;
+  }
+  .desk > .column[data-scrolled] .glass-anchored:not(dialog, [popover]) > .refraction {
+    backdrop-filter: var(--glass-anchored) !important;
+  }
+}
 @media (prefers-reduced-transparency: reduce) {
   :is(.glass-floating, .glass-anchored, .glass-raised) {
     background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
