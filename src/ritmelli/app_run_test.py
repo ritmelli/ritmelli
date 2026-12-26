@@ -1,13 +1,15 @@
 import sys
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, PropertyMock
 
 import pytest
 
 from ritmelli import app
 from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import single_instance
+from ritmelli.machine.build import Build
 from ritmelli.storage.legacy import folder
+from ritmelli.transports import run_journal
 from ritmelli.transports.run_journal_test import told
 
 
@@ -33,15 +35,16 @@ def second(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
 
 @pytest.fixture
-def broken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A module that transports.run needs, and that does not import."""
-    name = "ritmelli.ports.graphics.run"
-    for each in ("ritmelli.transports.run", name):
-        monkeypatch.delitem(sys.modules, each, raising=False)
-        monkeypatch.delattr(each, raising=False)
-    monkeypatch.setitem(sys.modules, name, None)
+def broken(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RuntimeError:
+    """What a library that transports.run needs raises as it loads. Not every one that
+    breaks raises an ImportError or an OSError."""
+    error = RuntimeError("the library does not load")
+    library = type("Library", (), {"web": PropertyMock(side_effect=error)})()
+    monkeypatch.delitem(sys.modules, "ritmelli.transports.run")
+    monkeypatch.delattr("ritmelli.transports.run")
+    monkeypatch.setitem(sys.modules, "aiohttp", library)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
-    return name
+    return error
 
 
 def test_run_with_an_argument_exits_with_2_and_says_so(
@@ -66,30 +69,33 @@ def test_with_no_argument_the_exe_runs_the_app_as_the_shortcut_does(
 
 
 def test_an_app_that_does_not_import_records_where_and_then_lets_the_lock_go(
-    broken: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    broken: RuntimeError, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     kept = list[Record]()
     held = Mock()
     held.release.side_effect = lambda: kept.extend(told(tmp_path))
     locks = {single_instance.INSTANCE: held}
     monkeypatch.setattr(single_instance, "claim", locks.get)
-    with pytest.raises(ImportError) as raised:
+    made = Build("1.2.0", "0" * 40, "production")
+    monkeypatch.setattr(run_journal, "build", lambda: made)
+    with pytest.raises(RuntimeError) as raised:
         app.main([])
     [start, fault, end] = kept
-    last = fault["fault"]["frames"][-1]
-    assert raised.value.name == broken
-    assert (start["kind"], end["kind"], end["cause"]) == ("start", "end", "fault")
-    assert (fault["where"], last["file"]) == ("main", "transports/run.py")
+    ours = [each["file"] for each in fault["fault"]["frames"] if each["ours"]]
+    assert raised.value is broken
+    assert (start["commit"], end["cause"]) == (made.commit, "fault")
+    assert (fault["where"], fault["fault"]["type"]) == ("main", "RuntimeError")
+    assert ours[-1] == "transports/run.py"
 
 
 @pytest.mark.parametrize("answer", [None, OSError()])
 def test_an_app_that_does_not_get_the_lock_breaks_the_same_and_records_nothing(
     answer: OSError | None,
-    broken: str,
+    broken: RuntimeError,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(single_instance, "claim", Mock(side_effect=[answer]))
-    with pytest.raises(ImportError) as raised:
+    with pytest.raises(RuntimeError) as raised:
         app.main([])
-    assert (raised.value.name, [*tmp_path.iterdir()]) == (broken, [])
+    assert (raised.value, [*tmp_path.iterdir()]) == (broken, [])
