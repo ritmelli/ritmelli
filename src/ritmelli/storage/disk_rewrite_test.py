@@ -89,13 +89,14 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     assert disk.rewrite(path, after, nothing) == b"new after none"
     assert (path.read_bytes(), outside.now) == (b"new after new after none", 0.65)
 
-    def deleted(_: int) -> None:
+    def gone(_: object) -> None:
         outside.now += 1.2
         path.unlink()
 
-    outside.now, outside.fsync.side_effect = 0.0, deleted
-    disk.rewrite(path, after, nothing)
-    assert (path.exists(), outside.now) == (True, 1.2)
+    for written, kept in ((gone, nothing), (None, gone)):
+        outside.now, outside.fsync.side_effect = 0.0, written
+        disk.rewrite(path, after, kept)
+        assert (path.exists(), outside.now) == (True, 1.2)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -137,9 +138,12 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         path.write_bytes(bytes(len(temporaries)))
         outside.now += 0.3
 
+    def replaced(_: disk.Held, /) -> None:
+        path.write_bytes(bytes(9 + len(outside.waits)))
+
     outside.now, outside.fsync.side_effect = 0.0, changed
     gone = Mock(side_effect=FileNotFoundError)
-    for keep, end in ((nothing, 1.23), (gone, 1.0)):
+    for keep, end in ((nothing, 1.23), (gone, 1.0), (replaced, 1.0)):
         with pytest.raises(
             PermissionError, match=r"^settings\.json changed as it was saved$"
         ):
