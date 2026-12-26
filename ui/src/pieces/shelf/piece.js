@@ -144,6 +144,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   let labelsDrawn = "";
   let warningDrawn = "";
   let unsavedTold = false;
+  let tellTimer = 0;
   /** @type {HTMLLIElement[]} */
   let downloadItems = [];
   let downloadsDrawn = "";
@@ -324,8 +325,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * Says in a notice that changes were not saved, once as that starts, where the warning is out of view: on another pane
    * of the phone or scrolled away. It waits for the reply of the change, which may come after the state and whose
    * notice, such as the one of a new name, would take its place, and for a notice that has to stay, such as one with
-   * Undo, to leave, then for the reply of its key. A page in the background is told whether the warning is in view only
-   * once it shows, and by then a save may work again.
+   * Undo, to leave, then for the reply of its key. Failures that start again meanwhile share one wait. A page in the
+   * background is told whether the warning is in view only once it shows, and by then a save may work again.
    * @param {boolean} [free]
    */
   function tellUnsaved(free = true) {
@@ -334,7 +335,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const still = mirror.state.library?.unsaved.length;
       if (still && intersectionRatio < 1) notice({ key: UNSAVED_NOTICE, params: {}, text: UNSAVED_NOTICE });
     });
-    setTimeout(() => {
+    clearTimeout(tellTimer);
+    tellTimer = setTimeout(() => {
       if (noticeStays()) tellUnsaved(false);
       else if (free) watch.observe(warning);
       else tellUnsaved();
