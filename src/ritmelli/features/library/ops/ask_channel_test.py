@@ -64,10 +64,10 @@ def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> N
     assert ask_channel(State()) == Outcome(State(), effects=(STEP,))
     loading = replace(PLAYING, status="loading", starting=True, load_sent=True)
     assert ask_channel(START.put(loading)).effects == (STEP,)
+    assert ask_channel(START.put(replace(PLAYING, status="loading"))).effects == (STEP,)
     more = replace(SHELF, shelf=(*SHELF.shelf, HEARD), channels_asked=asked)
     later = PlaybackState(Track("shelf:aaaaaaaaaaA", "Later"), "paused", repeat=True)
-    one = QueueState(items=(Entry("q1", "shelf:r7", ""),))
-    state = State().put(more).put(later).put(one)
+    state = State().put(more).put(later).put(QueueState((Entry("q1", "shelf:r7", ""),)))
     for video in ("aaaaaaaaaaA", "eeeeeeeeeee"):
         done = ask_channel(state)
         assert done.effects == (FindChannel(f"youtube:{video}"), STEP)

@@ -15,8 +15,8 @@ PREPARING = ("finding", "planning")
 
 
 def _held(state: State, /) -> bool:
-    preparing = state[TransitionState].stage in PREPARING
-    music_first = state[PlaybackState].starting or preparing
+    deck, stage = state[PlaybackState], state[TransitionState].stage
+    music_first = deck.starting or deck.status == "loading" or stage in PREPARING
     return music_first or state[LibraryState].youtube_down or read_only(state)
 
 
