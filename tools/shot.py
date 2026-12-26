@@ -60,13 +60,27 @@ SEEN = """(selector, text) => {
   const seen = (node) => node.nodeType === Node.TEXT_NODE ? (shown(node) ? node.data : "") : [...node.childNodes].map(seen).join("");
   return seen(element).includes(text);
 }"""
-CENTER = """(selector) => {
-  const element = document.querySelector(selector);
-  element?.scrollIntoView({ block: "center" });
-  const box = element?.getBoundingClientRect() ?? {};
+LANDED = 'globalThis[Symbol.for("ritmelli.landed")]'
+CENTER = f"""async (selector) => {{
+  const found = () => document.querySelector(selector);
+  const read = () => {{
+    found()?.scrollIntoView({{ block: "center" }});
+    return found()?.getBoundingClientRect() ?? {{}};
+  }};
+  const end = performance.now() + 1000;
+  let [last, box] = [null, read()];
+  while (JSON.stringify(last) !== JSON.stringify(box) && performance.now() < end) {{
+    last = box;
+    await new Promise((done) => setTimeout(done, 50));
+    box = read();
+  }}
   const point = [box.x + box.width / 2, box.y + box.height / 2];
-  return element?.contains(document.elementFromPoint(...point)) && point;
-}"""
+  if (!found()?.contains(document.elementFromPoint(...point))) return false;
+  {LANDED} = false;
+  const heard = (event) => {{ {LANDED} = found()?.contains(event.target); }};
+  addEventListener("pointerdown", heard, {{ capture: true, once: true }});
+  return point;
+}}"""
 STYLED = """(selector, name, wanted) => {
   const element = document.querySelector(selector);
   return Boolean(element) && getComputedStyle(element).getPropertyValue(name) === wanted;
@@ -188,10 +202,11 @@ class Tab:
         if not (point := await self.value(called(CENTER, selector))):
             return False
         x, y = point
-        path = [(0, x), *((1, x + dx) for dx in moves), (2, x + sum(moves))]
-        for phase, at in path:
+        await self.call(*self.hand(0, x, y))
+        landed = await self.value(LANDED)
+        for phase, at in [*((1, x + dx) for dx in moves), (2, x + sum(moves))]:
             await self.call(*self.hand(phase, at, y))
-        return True
+        return landed
 
     async def click(self, selector: str, /) -> bool:
         return await self.gesture(selector, ())

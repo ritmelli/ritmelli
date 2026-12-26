@@ -1,3 +1,5 @@
+import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +18,7 @@ from shot_test import (
 )
 
 PAD = shot.called(shot.CENTER, "#probe-pad")
+LANDS = {READY: True, PAD: [100.5, 20.0], shot.LANDED: True}
 FLAT = {
     FITS: {"width": 1366, "height": 768, "past": "", "top": "", "cut": ""},
     MISSING: NO_MISSING,
@@ -40,6 +43,35 @@ PASS --media prefers-reduced-motion=reduce
 PASS --expect-style #probe:focus:outline-style=solid
 PASS fits 1366x768
 PASS texts
+"""
+MOVING_PAGE = """const [center, landed, pages] = process.argv.slice(1);
+let [now, page, scrolled, heard] = [0, {}, false, []];
+const top = () => scrolled ? page.tops[Math.min(now / 50, page.tops.length - 1)] : 5000;
+const drawn = (at) => ({
+  at,
+  scrollIntoView: ({ block }) => { scrolled = block === "center" && now >= (page.room ?? 0); },
+  getBoundingClientRect: () => ({ x: 100, y: at === now ? top() : 0, width: 1, height: 40 }),
+  contains: (other) => at === now && other.at === now,
+});
+Object.defineProperty(globalThis, "performance", { value: { now: () => now } });
+Object.assign(globalThis, {
+  setTimeout: (done, ms) => { now += ms; queueMicrotask(done); },
+  addEventListener: (kind, hear, { capture, once }) => { if (capture && once) heard.push({ [kind]: hear }); },
+  document: {
+    querySelector: () => (page.tops ? drawn(now) : null),
+    elementFromPoint: (x, y) => drawn(!page.covered && x === 100.5 && y === top() + 20 ? now : -1),
+  },
+});
+const seen = [];
+for (page of JSON.parse(pages)) {
+  [now, scrolled, heard] = [0, false, []];
+  const point = await eval(center);
+  const took = now;
+  now += 50;
+  if (page.press) heard[0].pointerdown({ target: drawn(page.press === "on" ? now : -1) });
+  seen.push([point, took, heard.length, eval(landed)]);
+}
+console.log(JSON.stringify(seen));
 """
 
 
@@ -73,7 +105,7 @@ def test_keys_a_mouse_drag_the_media_and_a_style_reach_the_page_in_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     focus = styled("#probe:focus", "outline-style", "solid")
-    answers = {READY: True, PAD: [100.5, 20.0], focus: True} | FLAT
+    answers = LANDS | {focus: True} | FLAT
     steps = "--key Tab --key Escape --key Space --key 1 --drag #probe-pad:40".split()
     steps += "--key End --key PageDown".split()
     steps += ["--media", "prefers-reduced-motion=reduce"]
@@ -90,6 +122,7 @@ def test_keys_a_mouse_drag_the_media_and_a_style_reach_the_page_in_order(
         *keyed("1", "Digit1", 49),
         evaluated(PAD),
         moused("mousePressed", 100.5),
+        evaluated(shot.LANDED),
         moused("mouseMoved", 140.5),
         moused("mouseReleased", 140.5),
         *keyed("End", "End", 35),
@@ -106,7 +139,7 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
     clock = iter([0.0, 0.0, 0.0, 0.0, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     offset = styled("#probe", "outline-offset", "3px")
-    answers = {READY: True, PAD: [100.5, 20.0], offset: False} | FLAT
+    answers = LANDS | {offset: False} | FLAT
     steps = "--touch --drag #probe-pad:-40 --offline".split()
     style = ["--expect-style", "#probe:outline-offset=3px"]
     code, _, asked = shoot(
@@ -125,9 +158,51 @@ def test_touches_then_offline_ends_the_mock_and_a_style_that_differs_fails(
         ("Emulation.setTouchEmulationEnabled", {"enabled": True}, "s"),
         evaluated(PAD),
         touched("touchStart", 100.5),
+        evaluated(shot.LANDED),
         touched("touchMove", 60.5),
         touched("touchEnd"),
         evaluated(offset),
+    ]
+
+
+@pytest.mark.timeout(10)
+def test_a_press_that_lands_off_its_element_fails_and_still_lets_the_button_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = [*options(tmp_path, "1366x768"), "--drag", "#probe-pad:40"]
+    answers = LANDS | {shot.LANDED: False} | FLAT
+    code, _, asked = shoot(monkeypatch, answers, argv, None)
+    said = "FAIL --drag #probe-pad:40\nPASS fits 1366x768\nPASS texts\n"
+    assert (code, capsys.readouterr().out) == (1, f"PASS browser\nPASS ready\n{said}")
+    assert asked[7:-3] == [
+        evaluated(PAD),
+        moused("mousePressed", 100.5),
+        evaluated(shot.LANDED),
+        moused("mouseMoved", 140.5),
+        moused("mouseReleased", 140.5),
+    ]
+
+
+@pytest.mark.timeout(5)
+def test_a_press_waits_for_a_page_that_moves_or_redraws_and_hears_where_it_lands() -> (
+    None
+):
+    pages = [
+        {"tops": [20], "press": "on"},
+        {"tops": [20, 110], "room": 50},
+        {"tops": [*range(40)], "press": "off"},
+        {"tops": [20], "covered": True},
+        {},
+    ]
+    page = [MOVING_PAGE, PAD, shot.LANDED, json.dumps(pages)]
+    node = ["node", "--input-type=module", "-e", *page]
+    ran = subprocess.run(node, capture_output=True, encoding="utf-8", check=True)
+    assert json.loads(ran.stdout) == [
+        [[100.5, 40], 50, 1, True],
+        [[100.5, 130], 100, 1, False],
+        [[100.5, 40], 1000, 1, False],
+        [False, 50, 0, False],
+        [False, 50, 0, False],
     ]
 
 

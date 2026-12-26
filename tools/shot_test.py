@@ -189,8 +189,9 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     seen = [shot.LATER.format(shot.called(shot.SEEN, *pair)) for pair in pairs]
     typed = f'({shot.FOCUSED})(...["#search [name=q]"])'
     center = shot.called(shot.CENTER, "#deck .bar")
-    answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
+    answers = dict.fromkeys([READY, typed, shot.LANDED, *seen], True)
     flat = {
+        center: [100.5, 20.0],
         FITS: {"width": 1367, "height": 769, "past": "", "top": "", "cut": ""},
         MISSING: NO_MISSING,
     }
@@ -208,7 +209,9 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
         ("Page.addScriptToEvaluateOnNewDocument", {"source": shot.TRACK}, "s"),
         ("Page.navigate", {"url": PC + shot.PAGE}, "s"),
         *map(evaluated, [READY, center]),
-        *map(pressed, ["mousePressed", "mouseReleased"]),
+        pressed("mousePressed"),
+        evaluated(shot.LANDED),
+        pressed("mouseReleased"),
         evaluated(typed),
         ("Input.insertText", {"text": "a=b"}, "s"),
         evaluated("new Promise((done) => setTimeout(done, 1500))"),
