@@ -6,92 +6,38 @@ on:
 permissions:
   contents: read
 
-env:
-  PROVED: 28ae0f437e99ef102629cfecffb680a68b82a34e
-
 jobs:
-  items:
-    name: Proof of items 2 to 7 on Windows
+  blocked:
+    name: Proof of the installed exe, ${{ matrix.of }}
     runs-on: windows-2025
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - of: head
+            commit: 28ae0f437e99ef102629cfecffb680a68b82a34e
+          - of: base
+            commit: 7b6551b28ac611008179b0a2ff2517a13a73f74c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
+          path: proof-tree
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked
-      - name: The items of the card, on the head and on the base
-        shell: bash
-        run: bash proof/items.sh
-
-  build:
-    name: Proof build ${{ matrix.version }}
-    runs-on: windows-2025
-    timeout-minutes: 20
-    strategy:
-      matrix:
-        version: ["0.900.1", "0.900.2"]
-    env:
-      VERSION: ${{ matrix.version }}
-    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ env.PROVED }}
+          ref: ${{ matrix.commit }}
+          path: built
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         with:
           version: "0.12.15"
-      - uses: ./.github/actions/inno-setup
+      - uses: ./built/.github/actions/inno-setup
       - name: Freeze
         shell: powershell
-        run: installer\build.ps1 -Version $env:VERSION -Channel test
-      - name: Build info
+        working-directory: built
+        run: installer\build.ps1 -Version 0.900.1 -Channel test
+      - name: A folder in the place of the log
         shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path dist\ritmelli\ritmelli.exe).Path
-          $p = Start-Process $exe -ArgumentList '--describe', "`"$env:RUNNER_TEMP\describe.json`"" -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw "--describe exited with $($p.ExitCode)" }
-          $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\ritmelli-next-build"
-          uv run --no-sync python installer\build_info.py "$env:RUNNER_TEMP\describe.json" dist\build-info.json dist\ritmelli\ritmelli.exe "dist\Ritmelli-$env:VERSION-setup.exe"
-          if ($LASTEXITCODE -ne 0) { throw "build_info.py exited with $LASTEXITCODE" }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: build-${{ matrix.version }}
-          path: |
-            dist/build-info.json
-            dist/Ritmelli-${{ matrix.version }}-setup.exe
-          retention-days: 1
-          if-no-files-found: error
-
-  update:
-    name: Proof of item 8
-    needs: build
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: The tree is the head of the PR plus the proof
-        shell: bash
-        run: |
-          git diff --stat "$PROVED" HEAD
-          git diff --quiet "$PROVED" HEAD -- src installer
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
-        with:
-          version: "0.12.15"
-      - run: uv sync --locked
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: build-0.900.*
-          path: ${{ runner.temp }}/builds
-      - name: The update from 0.900.1 to 0.900.2
-        shell: powershell
-        run: proof\update.ps1 -From "$env:RUNNER_TEMP\builds" -Work "$env:RUNNER_TEMP\proof" -Head $env:PROVED
+        run: proof-tree\proof\blocked.ps1 -File "$pwd\built\dist\Ritmelli-0.900.1-setup.exe" -Work "$env:RUNNER_TEMP\proof"
