@@ -20,7 +20,7 @@ from ritmelli.ports.raw_mic.tuning import AREA_WAIT_S, RAW_KEEP_S, RAW_LOOK_S, R
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.realtime.run import sound_thread
 from ritmelli.ports.shared_memory.filter_ring import opened_ring
-from ritmelli.ports.shared_memory.run import Mapped, open_read_only, tick_ms
+from ritmelli.ports.shared_memory.run import Mapped, built, open_read_only, tick_ms
 
 FROM_AREA = -1
 SYSTEM = bytes.fromhex("01 01 000000000005 12000000")
@@ -149,14 +149,8 @@ def area_layout(abi: Path) -> tuple[AreaLayout, int] | None:
 def opened_area(layout: AreaLayout, stopped_ms: int, ring: Ring) -> OpenedArea | None:
     """Raises on an area of another version, once it let the map go."""
     mapped = trusted(layout.map, layout.size)
-    if mapped is None:
-        return None
-    try:
-        area = Area(mapped.memory, layout, ring, tick_ms)
-    except ValueError:
-        mapped.close()
-        raise
-    return OpenedArea(area.raw_voice, stopped_ms, mapped.close)
+    opened = built(mapped, lambda memory: Area(memory, layout, ring, tick_ms))
+    return OpenedArea(opened[0].raw_voice, stopped_ms, opened[1]) if opened else None
 
 
 def opened_voice(

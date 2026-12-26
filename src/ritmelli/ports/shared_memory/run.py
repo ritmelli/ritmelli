@@ -55,7 +55,12 @@ def open_read_only(name: str, size: int) -> Mapped | None:
 def open_mapped[T](
     name: str, size: int, build: Callable[[NDArray[np.uint8]], T]
 ) -> tuple[T, Callable[[], None]] | None:
-    mapped = open_existing(name, size)
+    return built(open_existing(name, size), build)
+
+
+def built[T](
+    mapped: Mapped | None, build: Callable[[NDArray[np.uint8]], T]
+) -> tuple[T, Callable[[], None]] | None:
     if mapped is None:
         return None
     try:
