@@ -35,7 +35,7 @@ def answered(value: Any, part: dict[str, Any]) -> Any:
     if not isinstance(value, list):
         return value
     nodes, fields = cast(list[Any], value), part["nodes"]
-    [start] = re.findall(r"after: (\d+)", part[""]) or ["0"]
+    [start] = re.findall(r"after: (\w+)", part[""]) or ["0"]
     [first] = re.findall(r"first: (\d+)", part[""])
     end = int(start) + int(first)
     more = {"hasNextPage": len(nodes) > end, "endCursor": str(end)}
@@ -49,6 +49,16 @@ def node(issue: dict[str, Any]) -> dict[str, Any]:
         "stateReason": issue["reason"] and issue["reason"].upper(),
         "labels": [{"name": label} for label in issue["labels"]],
     }
+
+
+def sent(flag: str, field: str) -> tuple[str, str]:
+    """The name and the value of a field as gh sends them. Only in a field of -F does it
+    fill in the repository and read null, which here is no value."""
+    name, value = field.split("=", 1)
+    if flag == "-F":
+        value = value.replace("{owner}", "an-owner").replace("{repo}", "a-repo")
+        value = "" if value == "null" else value
+    return name, value
 
 
 class FakeGh:
@@ -69,18 +79,19 @@ class FakeGh:
         words = re.findall(r"(\w+|[{}])(\([^)]*\))?", query)
         fields = asked(iter(words))["query"]
         where, page = fields["repository"][""], fields["repository"]["issues"][""]
-        assert where.startswith("(owner: {owner}, name: {repo}")
+        assert where.startswith("(owner: an-owner, name: a-repo")
         if self.renamed and "followRenames: false" in where:
             raise CalledProcessError(1, "gh")
         newest = [node(issue) for issue in reversed(self.issues)]
-        listed = newest[:: 1 if "direction: DESC" in page else -1]
+        listed = newest[:: 1 if "field: CREATED_AT, direction: DESC" in page else -1]
         if 'labels: ["finding"]' in page:
             listed = [i for i in listed if {"name": "finding"} in i["labels"]]
         repository = {"viewerPermission": self.permission, "issues": listed}
         if "search" not in fields:
             return answered({"repository": repository}, fields)
         terms, title, _ = variables["search"].split('"')
-        assert terms == "repo:{owner}/{repo} is:issue label:finding in:title "
+        assert terms == "repo:an-owner/a-repo is:issue label:finding in:title "
+        assert "type: ISSUE" in fields["search"][""]
         seen = [i for i in newest if i["number"] not in self.unsearched]
         hits = [i for i in seen if i["title"].startswith(title)]
         return answered({"repository": repository, "search": hits}, fields)
@@ -91,7 +102,7 @@ class FakeGh:
         issue = issues[int(args[2]) - 1] if args[2].isdigit() else {}
         arg = dict(pairwise(args[2:]))
         if verb == ("api", "graphql"):
-            variables = dict(field.split("=", 1) for field in args[3::2])
+            variables = dict(map(sent, args[2::2], args[3::2]))
             return json.dumps({"data": self.graphql(**variables)})
         if verb == ("issue", "view"):
             return json.dumps({key: issue[key] for key in arg["--json"].split(",")})
