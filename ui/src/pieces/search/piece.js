@@ -1,4 +1,4 @@
-import { notice } from "../../notice.js";
+import { notice, noticeDone } from "../../notice.js";
 import { NO_REPLY } from "../../send.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
@@ -8,6 +8,7 @@ import { LINK } from "../link.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
+import { quick, short as shortSound } from "../quick/piece.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
 import { seen } from "../seen.js";
@@ -419,6 +420,22 @@ export function mount(root, { send, mirror, t }) {
       line.setAttribute("aria-label", t(play, { title }));
     }
     if (lit) markQueued();
+    markQuick();
+  }
+
+  /**
+   * On the desk, the key of a record is pressed while it is a quick sound, and says under the mouse what a press does. A
+   * record short enough to be one by itself keeps it pressed and disabled, as nothing takes it out.
+   */
+  function markQuick() {
+    for (const key of /** @type {NodeListOf<HTMLButtonElement>} */ (shelfList.querySelectorAll(".quick-sounds"))) {
+      const record = mirror.state.library?.shelf.find((each) => each.id === key.dataset.id);
+      if (!record) continue;
+      const on = quick(record);
+      key.disabled = shortSound(record);
+      key.setAttribute("aria-pressed", String(on));
+      key.title = t(key.disabled ? "quick.title" : on ? "shelf.remove_quick" : "shelf.add_quick");
+    }
   }
 
   /** On the desk, + Queue of a row reads Queued, in its name too, while the queue holds its video or its record. */
@@ -484,9 +501,28 @@ export function mount(root, { send, mirror, t }) {
       save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
       li.append(save);
     }
-    if (record && !lit) li.append(...shelved(record, name, words, sub));
+    if (record) li.append(...(lit ? [quickKey(record.id, name)] : shelved(record, name, words, sub)));
     li.append(queue);
     return li;
+  }
+
+  /**
+   * The key that puts a record of the shelf in the quick sounds, or takes it out.
+   * @param {string} id
+   * @param {string} name
+   */
+  function quickKey(id, name) {
+    const key = made("button", "quick-sounds");
+    key.innerHTML = icon("bolt");
+    key.dataset.id = id;
+    key.setAttribute("aria-label", `${t("quick.title")}: ${name}`);
+    key.addEventListener("click", async () => {
+      const add = key.getAttribute("aria-pressed") === "false";
+      const reply = await send("edit", { id, quick: add });
+      if (reply.ok) noticeDone(t(add ? "shelf.quick_added" : "shelf.quick_removed"));
+      else notice(reply.error);
+    });
+    return key;
   }
 
   /**
