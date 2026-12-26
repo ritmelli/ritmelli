@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { NO_REPLY } from "../../send.js";
+import { NO_REPLY } from "../../no_reply.js";
 import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";

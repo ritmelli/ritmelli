@@ -33,3 +33,35 @@ pt = "O celular está nos dados móveis, e por eles não alcança o computador. 
 ["offline.retrying"]
 en = "Trying to reconnect every few seconds. This page will return to normal as soon as Ritmelli responds."
 pt = "Tentando reconectar a cada poucos segundos. Esta página volta ao normal assim que o Ritmelli responder."
+
+["offline.link.title"]
+en = "This page lost its connection"
+pt = "Esta página perdeu a conexão"
+
+["offline.link.text"]
+en = "Check the internet connection of this device."
+pt = "Confira a internet deste aparelho."
+
+["offline.host_away.title"]
+en = "The computer that plays the music isn't answering"
+pt = "O computador que toca a música não responde"
+
+["offline.host_away.text"]
+en = "It may be off or without internet, or Ritmelli may be closed on it. This page comes back by itself."
+pt = "Ele pode estar desligado ou sem internet, ou o Ritmelli pode estar fechado nele. Esta página volta sozinha."
+
+["offline.no_session.title"]
+en = "No session here yet"
+pt = "Nenhuma sessão aqui ainda"
+
+["offline.no_session.text"]
+en = "Join the call where the music plays, and this page opens by itself."
+pt = "Entre na chamada onde a música toca, e esta página abre sozinha."
+
+["offline.not_known.title"]
+en = "This page no longer knows who you are"
+pt = "Esta página não sabe mais quem é você"
+
+["offline.not_known.text"]
+en = "Close it and open it again."
+pt = "Feche e abra de novo."

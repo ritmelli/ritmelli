@@ -1,4 +1,4 @@
-import { open } from "./transports/local.js";
+import { open } from "./transport.js";
 
 /**
  * The mirror: the copy of the state on the page, that every piece reads.
@@ -15,31 +15,37 @@ import { open } from "./transports/local.js";
  *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
+ * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only a hosted page has
+ *   the others: "host_away", the computer that plays the music does not answer; "no_session", which also empties the
+ *   state; and "not_known", the link no longer knows who opened the page, the only one that never ends.
  * - mirror.subscribe(fn): fn runs after each change of any of these.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
  *   in the state, the meter reads a track the state does not show yet. out_seconds is the second the outgoing track
- *   was at in the last handover.
+ *   was at in the last handover. On a hosted page it only counts from the anchor, with no level, and is null while the
+ *   track does not play or its second is not known.
  * - mirror.hear(fn): fn runs after each new meter, and subscribe does not.
  *
  * Draw once in mount, then again in fn. Read the mirror and never write it: each field is frozen, so a write throws,
  * a nested one too, and tsc refuses an assignment or a push before the page runs.
  * Send only through send(name, args), which never rejects. A refusal comes back as {ok: false, error}, and so does no
- * reply, with the key NO_REPLY of ui/src/send.js: show it with notice(error), from ui/src/notice.js. noticeDone(text)
- * there says a success, such as a rename, with a text from t(key).
+ * reply, with the key NO_REPLY of ui/src/no_reply.js: show it with notice(error), from ui/src/notice.js.
+ * noticeDone(text) there says a success, such as a rename, with a text from t(key).
  * Each text is one table of texts.toml, with en and pt, such as ["deck.next"]. t(key, params) gives it in the language
  * of the browser, with each {name} taken from params.
  *
  * Only the open transport writes the mirror. It comes back after 1, 2 and 4 s, then every 8 s, and at once
- * when the page comes back into view: the old one may have died with no word. The event disconnected reloads the page,
- * and so does a caps with another role than the page shows: the page comes back with the role it has now. Each caps
- * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
- * too, so it never goes on with the code of an app that closed.
+ * when the page comes back into view: the old one may have died with no word. After "not_known" it never does. The
+ * event disconnected reloads the page, and so does a caps with another role than the page shows: the page comes back
+ * with the role it has now. Each caps of the app also brings the run, a random text the app picks each time it opens. A
+ * run other than the one before reloads the page too, so it never goes on with the code of an app that closed. The page
+ * link brings no run, and no hosted page reloads by itself.
  */
 
 /** @import { Commands, State } from "./contract.js" */
 /** @typedef {"pc" | "phone" | "public" | "remote"} Role */
+/** @typedef {"link" | "host_away" | "no_session" | "not_known"} Outage */
 /**
  * @typedef {{frame: number, seconds: number, aired: number, out_seconds: number, track: number, mic: number,
  *   out: number, readers: number}} Meter
@@ -57,6 +63,8 @@ let state = Object.freeze({});
 let rev = -1;
 let run = "";
 let online = true;
+/** @type {Outage | null} */
+let outage = null;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
 let tries = 0;
@@ -75,6 +83,7 @@ export const mirror = Object.freeze({
   get state() { return state; },
   get rev() { return rev; },
   get online() { return online; },
+  get outage() { return online || outage === "not_known" ? outage : "link"; },
   get meter() { return meter; },
   /** @param {() => void} fn */
   subscribe(fn) { listeners.add(fn); },
@@ -123,6 +132,12 @@ function lost() {
   tries += 1;
 }
 
+function refused() {
+  closeTransport?.();
+  outage = "not_known";
+  tell();
+}
+
 /**
  * What the open transport calls, with each given frozen.
  * @typedef {typeof page} Page
@@ -130,10 +145,20 @@ function lost() {
 const page = {
   reached,
   lost,
-  /** @param {{role: Role, commands: readonly (keyof Commands)[], run: string}} given */
+  refused,
+  /** @param {"on" | "host_away" | "no_session"} is */
+  status(is) {
+    outage = is === "on" ? null : is;
+    if (is === "no_session") {
+      state = Object.freeze({});
+      rev = -1;
+    }
+    reached();
+  },
+  /** @param {{role: Role, commands: readonly (keyof Commands)[], run?: string}} given */
   caps(given) {
     if (run && given.run !== run) location.reload();
-    ({ role, commands: caps, run } = given);
+    ({ role, commands: caps, run = "" } = given);
     tell();
   },
   /** @param {{rev: number, state: State}} given */
@@ -143,7 +168,7 @@ const page = {
     state = Object.freeze(Object.fromEntries(seen));
     tell();
   },
-  /** @param {Readonly<Meter>} given */
+  /** @param {Readonly<Meter> | null} given */
   meter(given) {
     meter = given;
     runEach(hearers);
@@ -158,7 +183,7 @@ function connect() {
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
-  if (document.hidden) return;
+  if (document.hidden || outage === "not_known") return;
   connect();
   if (tries) count();
 });

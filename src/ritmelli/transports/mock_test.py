@@ -14,6 +14,7 @@ from ritmelli.features.pairing.ops.hashed import hashed
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE, REMOTE
+from ritmelli.transports.screen import PAGE
 
 ONE = {"qid": "q1", "ref": "mock:one", "title": "One"}
 FIXTURE = Path(folder.__file__).with_name("fixtures") / "v0.4.1"
@@ -62,7 +63,11 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
         sent(phone, "search", {"text": "one"}, {})
         talked["skip"] = sent(pc, "skip", {}, {REMOTE: ports["remote"]})
         hosted = ports["hosted"].removeprefix("http://")
-        talked["hosted"] = role_heard(asked(hosted, "GET", "/api/events"))
+        paths = (PAGE, f"{PAGE}mock/src/main.js", f"{PAGE}gone", "/api/events")
+        served = [asked(hosted, "GET", path) for path in paths]
+        talked["hosted"] = [(e.status, e.getheader("Content-Type")) for e in served]
+        talked["policy"] = served[0].getheader("Content-Security-Policy")
+        talked["page"] = served[0].read()
         each = [ports[name][7:] for name in ("pc", "phone", "public", "hosted")]
         talked["passes"] = [asked(one, "POST", "/link/pass").read() for one in each]
         far = ports["link"].removeprefix("http://").removesuffix("/link")
@@ -74,7 +79,10 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main(["--seed", str(seed)]) == 0
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
-    assert talked["hosted"] == "remote"
+    assert talked["hosted"][:2] == [(200, "text/html"), (200, "text/javascript")]
+    assert [status for status, _ in talked["hosted"][2:]] == [404, 404]
+    assert talked["policy"].startswith("default-src 'self';")
+    assert b'<meta name="ritmelli-link" content="/link/">' in talked["page"]
     assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]
     assert talked["back"] == 200
     assert talked["open"].sock.recv(1) == b""

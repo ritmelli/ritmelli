@@ -1,4 +1,4 @@
-import { NO_REPLY } from "../send.js";
+import { UNANSWERED } from "../no_reply.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -21,7 +21,7 @@ function notJson(response) {
 }
 
 /**
- * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY.
+ * Sends a command. It never rejects: no reply comes back as UNANSWERED.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -36,7 +36,7 @@ export async function command(name, args) {
     });
     return await response.json().catch(() => notJson(response));
   } catch {
-    return { ok: false, rev: -1, error: { key: NO_REPLY, params: {}, text: NO_REPLY } };
+    return UNANSWERED;
   }
 }
 

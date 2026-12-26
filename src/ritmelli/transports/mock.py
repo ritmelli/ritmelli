@@ -6,7 +6,8 @@ import sys
 import warnings
 from collections.abc import Sequence
 from dataclasses import replace
-from functools import partial
+from functools import cache, partial
+from mimetypes import MimeTypes
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +30,17 @@ from ritmelli.kernel.effect import EFFECT_PACKAGES, Effect, Executor, executors
 from ritmelli.kernel.keeper import Keeper, UnawaitedEffect
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
+from ritmelli.transports.hosted import files
 from ritmelli.transports.http_local import REMOTE, app
 from ritmelli.transports.mock_link import PageLink
 from ritmelli.transports.phone import by_cookie, online
+from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 HOST = "127.0.0.1"
+POLICY = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+)
 
 
 def _seeded(registry: Registry, file: str, /) -> State:
@@ -87,8 +93,21 @@ def _phone(_: web.Request, /) -> Role:
     return Role.PHONE
 
 
-def _remote(_: web.Request, /) -> Role:
-    return Role.REMOTE
+def _hosted(built: dict[str, Any], /) -> web.Application:
+    page = cache(partial(files, built, ui_folder(), "mock", "/link/"))
+    kinds = MimeTypes()
+
+    async def served(request: web.Request, /) -> web.Response:
+        path = request.match_info["path"] or "index.html"
+        if path not in page():
+            raise web.HTTPNotFound
+        kind, _ = kinds.guess_type(path)
+        headers = {"Content-Security-Policy": POLICY}
+        return web.Response(body=page()[path], content_type=kind, headers=headers)
+
+    made = web.Application()
+    made.router.add_get(PAGE + "{path:.*}", served)
+    return made
 
 
 def _meter(keeper: Keeper, /) -> Meter:
@@ -104,13 +123,16 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     runners: list[web.AppRunner] = []
     sampled = partial(_meter, keeper)
     link = PageLink(keeper)
-    for name, role_of in (
-        (Role.PC.value, partial(_pc_or_remote, token)),
-        (Role.PHONE.value, _phone),
-        (Role.PUBLIC.value, by_cookie(keeper)),
-        ("hosted", _remote),
-    ):
-        made = app(keeper, built, role_of, hosts, online(keeper), sampled)
+    roles = {
+        Role.PC: partial(_pc_or_remote, token),
+        Role.PHONE: _phone,
+        Role.PUBLIC: by_cookie(keeper),
+    }
+    apps = {
+        role.value: app(keeper, built, role_of, hosts, online(keeper), sampled)
+        for role, role_of in roles.items()
+    }
+    for name, made in {**apps, "hosted": _hosted(built)}.items():
         link.join(made)
         runner = web.AppRunner(made)
         await runner.setup()

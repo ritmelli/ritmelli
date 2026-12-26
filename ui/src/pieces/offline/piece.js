@@ -21,13 +21,15 @@ function phoneKey() {
 function keys(mirror) {
   if (mirror.state.window?.closing) return ["offline.off_title", "offline.off_text"];
   if (mirror.role === "pc") return ["offline.stopped", "offline.down_text"];
+  if (mirror.role === "remote") return [`offline.${mirror.outage}.title`, `offline.${mirror.outage}.text`];
   return ["offline.phone.title", phoneKey()];
 }
 
 /**
- * The card of the app out of reach: a modal dialog that only the app coming back closes, not Escape, so the page under
- * it stays inert and Tab reaches no control under it. It keeps Escape from the browser, which would close a dialog under
- * it that opened with no click or key since, such as the welcome, and holds the back button, which would close any.
+ * The card that says why the page is not live: a modal dialog that only the page live again closes, not Escape, so the
+ * page under it stays inert and Tab reaches no control under it. It keeps Escape from the browser, which would close a
+ * dialog under it that opened with no click or key since, such as the welcome, and holds the back button, which would
+ * close any.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -45,11 +47,15 @@ export function mount(root, { mirror, t }) {
   refract(dialog, "floating");
 
   function draw() {
+    if (!mirror.outage) {
+      dialog.close();
+      return;
+    }
     const [heading, body] = keys(mirror);
     title.textContent = t(heading);
     text.replaceChildren(...bolded(t(body, { folder: LOGS })));
-    if (mirror.online) dialog.close();
-    else if (!dialog.open) dialog.showModal();
+    retrying.toggleAttribute("hidden", mirror.outage !== "link");
+    if (!dialog.open) dialog.showModal();
   }
 
   mirror.subscribe(draw);
