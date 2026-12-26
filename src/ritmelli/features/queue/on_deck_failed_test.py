@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,3 +67,5 @@ def test_a_deck_with_no_download_of_its_video_running_waits_for_a_temporary_one(
     sent = library.put(replace(deck, load_sent=True))
     backup = Resolve(TWO, stream_error="403", lane="deck.load")
     assert deck_failed(sent, FORBIDDEN) == Outcome(library.put(deck), reply_on=backup)
+    growing = Mock(spec=LoadDeck, streaming=True, over_http=False)
+    assert deck_failed(sent, DeckFailed(growing, "broken")).rejected is not None

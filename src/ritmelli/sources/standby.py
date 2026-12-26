@@ -1,6 +1,5 @@
-"""Keep audio off the shelf: the upcoming autoplay track, and a track a person chose
-once its stream is refused. A transition and the deck can ask for the same audio while
-it is still being prepared."""
+"""Keep the upcoming autoplay track, and a chosen one whose stream is refused, off the
+shelf. A transition and the deck can ask for the same audio while it still downloads."""
 
 import contextlib
 import stat
@@ -54,6 +53,12 @@ def _release(cache: dict[str, Pending], ref: str, old: Pending | None) -> None:
     with lock:
         if old and cache.get(ref) is old:
             cache.pop(ref).folder.cleanup()
+
+
+def _drop_failed(ref: str, answer: Future[Any]) -> None:
+    failed = isinstance(answer.result(), children.SourceFailed)
+    if failed and (held := kept.get(ref)) and held.answer is answer:
+        _release(kept, ref, held)
 
 
 def _said(target: str, error: Exception, subject: str = "autoplay") -> None:
@@ -208,7 +213,7 @@ def _wait(
     progressive: bool,
     timeout: float,
     wanted: Callable[[], None],
-) -> float:
+) -> None:
     deadline = download.deck_deadline or children.clock() + timeout
     left = deadline - children.clock()
     waiting: Future[Any] = download.ready if progressive else download.answer
@@ -218,7 +223,6 @@ def _wait(
         if left <= 0:
             raise TimeoutError
     wanted()
-    return deadline
 
 
 def _watch(
@@ -244,20 +248,19 @@ def audio(
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
-    left: float = BACKUP_WAIT,
 ) -> Resolved | None:
     recommended = PREPARE if effect.lane == "transition.next" else WAIT
-    timeout = recommended if effect.similar else left
-    subject = "autoplay" if effect.similar else "backup"
-    before = None if effect.similar else kept.get(effect.ref) or evicted.get(effect.ref)
+    timeout = recommended if effect.similar else BACKUP_WAIT
+    limit, subject = (timeout, "autoplay") if effect.similar else (None, "backup")
     pending = None
     refused = None
     found = None
     try:
-        limit = timeout if effect.similar else None
         download = _pending(effect, target, limit, retrying)
         if download is None:
             return None
+        if not effect.similar:
+            download.answer.add_done_callback(lambda it: _drop_failed(effect.ref, it))
         wanted()
         failed = effect.stream_error is not None
         if failed and download.served:
@@ -265,8 +268,7 @@ def audio(
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
-        first = effect.lane == "deck.load" and not retrying
-        end = _wait(download, first, timeout, wanted)
+        _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
         pending = download
         if (
             not pending.answer.done()
@@ -277,9 +279,6 @@ def audio(
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
-            if before and before.answer is pending.answer:
-                left = end - children.clock()
-                return audio(effect, target, wanted, retrying=retrying, left=left)
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
