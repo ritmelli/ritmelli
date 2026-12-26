@@ -305,8 +305,14 @@ def pinned(folder: Path) -> Path:
     )
     assert pin
     target = folder / "ffmpeg.exe"
-    with urllib.request.urlopen(pin[1], timeout=60) as got:
-        target.write_bytes(got.read())
+    for wait in (2, 5, 10, 20, 30, 0):
+        try:
+            with urllib.request.urlopen(pin[1], timeout=20) as got:
+                target.write_bytes(got.read())
+            break
+        except OSError as error:
+            print(f"the download failed: {error}")
+            time.sleep(wait)
     assert hashlib.sha256(target.read_bytes()).hexdigest() == pin[2]
     print(f"ffmpeg.exe of installer/build.ps1, sha256 {pin[2]}")
     return target
