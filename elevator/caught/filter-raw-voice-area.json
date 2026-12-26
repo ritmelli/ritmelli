@@ -4,5 +4,5 @@
     {"file": "filter/bench/filter_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:33:17+00:00", "tool": "ruff format"},
     {"file": "filter/bench/voice_area_test.py", "rule": "F402", "time": "2026-12-26T18:28:41+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "d7d12e8a8ce6b8c643c0e754bd05b20c20de507f8b9e41d35213940fc5058464"
+  "fingerprint": "e342da55e0060f7175ef7ce5e38c4842eada61287ddf456ac4ef74ef540f5b74"
 }
