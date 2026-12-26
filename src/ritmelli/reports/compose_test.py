@@ -139,7 +139,8 @@ def test_a_record_opens_a_report_with_the_build_that_wrote_it(tmp_path: Path) ->
 
 def test_a_draft_notes_the_last_records_and_goes_as_it_was_read(tmp_path: Path) -> None:
     reports, unlisted = on(tmp_path), journaled("invented")
-    noted = [(fault(where=each, frame=MOVED), BEFORE) for each in PLACES[:3]]
+    rebuilt = NOW._replace(commit=BEFORE.commit)
+    noted = [(fault(where=each, frame=MOVED), rebuilt) for each in PLACES[:3]]
     threads = [{"stuck": True, "frames": [PAIR]}, {"name": "fulano", "frames": [PAIR]}]
     stall = journaled("stall", process="app", code="stall.box", threads=threads)
     noted += [(each, NOW) for each in (unlisted, {"kind": "fault"}, stall)]
@@ -151,7 +152,7 @@ def test_a_draft_notes_the_last_records_and_goes_as_it_was_read(tmp_path: Path) 
     assert not [*tmp_path.iterdir()]
     told: Raw = {"process": "app", "numbers": {}, "at": "2026-12-28T14:00Z"}
     broke = told | {"kind": "fault", "where": "pair"}
-    moved = {"where": "play", "fault": raised("TypeError", MOVED), **BEFORE._asdict()}
+    moved = {"where": "play", "fault": raised("TypeError", MOVED), **rebuilt._asdict()}
     page = {"process": "screen", "fault": raised("LoadError", PAGE)}
     assert draft["noted"] == [
         broke | moved,
