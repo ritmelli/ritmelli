@@ -37,7 +37,7 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     lines = SimpleQueue[str]()
-    child = Mock(send=lines.put, wait=Mock(return_value=0))
+    child = Mock(send=lines.put)
     open_child = Mock(return_value=child)
     monkeypatch.setattr(session, "open_child", open_child)
     running = run.served(0)
