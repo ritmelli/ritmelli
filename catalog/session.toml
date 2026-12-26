@@ -1,10 +1,48 @@
+[command.accept_session]
+roles = ["pc"]
+args.invite = {type = "str"}
+args.voice = {type = "bool"}
+
+[command.decline_session]
+roles = ["pc"]
+
 [command.duck]
 roles = ["pc", "remote"]
 args.db = {type = "float"}
 args.ms = {type = "int"}
 
+[command.end_session]
+roles = ["pc", "phone"]
+
+[command.offer_session]
+roles = ["pc"]
+args.invite = {type = "str"}
+
 [command.play_test_tone]
 roles = ["pc", "remote"]
 
+[command.session_voice]
+roles = ["pc"]
+args.on = {type = "bool"}
+
 [command.warm_up]
 roles = ["pc", "remote"]
+
+[slice]
+ready = {type = "bool", default = "False"}
+voice_ready = {type = "bool", default = "False"}
+offer = {type = "Offer | None", default = "None"}
+current = {type = "Current | None", default = "None", shown = ["phone"]}
+ended = {type = "Message | None", default = "None"}
+
+[type.Current]
+place = {type = "str"}
+status = {type = "Literal['connecting', 'on', 'lost']"}
+voice = {type = "bool"}
+voice_blocked = {type = "Message | None", default = "None"}
+
+[type.Offer]
+invite = {type = "str"}
+place = {type = "str | None", default = "None"}
+by = {type = "str | None", default = "None"}
+error = {type = "Message | None", default = "None"}

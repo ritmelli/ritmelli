@@ -12,6 +12,7 @@ from ritmelli.reports.post import Answer, Server
 from ritmelli.update.download_test import local_url
 
 ENVELOPE = b'{"event_id": "9c"}\n{"type": "event"}\n{"release": "\xc3\xa9"}\n'
+CONTEXT = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
 class Answering(http.server.BaseHTTPRequestHandler):
@@ -26,7 +27,8 @@ class Answering(http.server.BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def dsn() -> Iterator[str]:
+def dsn(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    monkeypatch.setattr(post, "tls", lambda: CONTEXT)
     Answering.received.clear()
     for url in local_url(Answering, "4512"):
         yield url.replace("//", "//0123abcd@")
@@ -89,7 +91,6 @@ def test_a_server_that_hangs_gives_no_status(
 def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    roots = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     asked: list[tuple[float, ssl.SSLContext]] = []
 
     class Unencrypted(http.client.HTTPConnection):
@@ -99,11 +100,10 @@ def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
             asked.append((timeout, context))
             super().__init__(host, timeout=timeout)
 
-    monkeypatch.setattr(post, "tls", lambda: roots)
     monkeypatch.setattr(http.client, "HTTPSConnection", Unencrypted)
     moved = b"HTTP/1.1 302 Found\r\nLocation: /login\r\n\r\n"
     assert answered(dsn.replace("http", "https"), moved) == Answer(302, 0.0)
-    assert asked == [(post.TIMEOUT, roots)]
+    assert asked == [(post.TIMEOUT, CONTEXT)]
 
 
 def test_an_envelope_goes_through_the_proxy_of_the_pc(
