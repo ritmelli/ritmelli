@@ -1,8 +1,8 @@
 ﻿; The page with the whole privacy policy, included by ritmelli.iss: after the license of the voices,
 ; and only for reading. The text is the one of PRIVACIDADE.md, without the Markdown and with each
 ; web link as its address: choices_test.py compares the two. The e-mail of the contact stays only in
-; PRIVACIDADE.md, and the page links to it. In silence, as the update task runs the setup, Inno
-; shows no page.
+; PRIVACIDADE.md, and the page links to it. In silence, as the update task runs the setup, the page
+; is not even made, so nothing wrong in it can stop an update.
 
 ; the sections of the page, in order: <name>Title and <name>Text of [CustomMessages]. In a text, %n
 ; starts a paragraph, and "%n- " an item of a list
@@ -203,7 +203,9 @@ var
   Rtf: String;
   I: Integer;
 begin
-  Rtf := '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + WizardForm.Font.Name + ';}}\f0';
+  if WizardSilent then
+    Exit;
+  Rtf := '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + RtfText(WizardForm.Font.Name) + ';}}\f0';
   Sections := StringSplit('{#PolicySections}', [';'], stExcludeEmpty);
   for I := 0 to GetArrayLength(Sections) - 1 do
     Rtf := Rtf + PolicySection(Sections[I]);
