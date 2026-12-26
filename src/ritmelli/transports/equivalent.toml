@@ -3,3 +3,9 @@ file = "src/ritmelli/transports/page_fault.py"
 function = "PageFaults.take"
 change = "role is Role.PC -> role is not Role.PC"
 why = "The two queues swap owners: both start empty and have the same cap, so the pc and the other devices still have one each."
+
+[[mutant]]
+file = "src/ritmelli/transports/run.py"
+function = "HomeSites.__init__"
+change = "self._chosen: str | None = None -> pass"
+why = "Only the addresses of _kept are compared with _chosen, and the first one enters _kept in the line after the one that sets _chosen. So nothing reads it before. The line stays for pyright, which wants each attribute declared in __init__."
