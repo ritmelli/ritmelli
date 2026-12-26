@@ -1,10 +1,13 @@
 import asyncio
+import contextlib
 import json
 import queue
 import runpy
+import shutil
 import socket
 import sys
 import threading
+from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,12 +25,18 @@ time.sleep(30)"""
 SILENT = "import time; time.sleep(30)"
 ECHO = "import sys; print(open(sys.argv[1]).read(), flush=True); sys.stdin.read()"
 STORED = ["--expect", "body=empty then written"]
-STORE = b"""<body><script>
+STORE = b"""<!doctype html><body><script>
 const before = localStorage.getItem("shot") ?? "empty";
 localStorage.setItem("shot", "written");
 document.body.textContent = `${before} then ${localStorage.getItem("shot")}`;
 document.body.dataset.ready = "1";
 </script>"""
+STYLE = """<style>
+body, p { margin: 0; } p { position: absolute; top: 0; } .strip { overflow: auto hidden; }
+@keyframes slide { from { translate: 14px; } } .slides { animation: slide 100s 2; }
+@keyframes settle { to { translate: -14px; } } .settles { animation: settle 100s forwards; }
+</style>"""
+INSTALLED = shutil.which("google-chrome") or Path(shot.EDGE).exists()
 
 
 class Page(BaseHTTPRequestHandler):
@@ -36,6 +45,44 @@ class Page(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.end_headers()
         self.wfile.write(STORE)
+
+
+@contextlib.contextmanager
+def opened() -> Generator[tuple[str, str]]:
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
+        shot.opened() as address,
+    ):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{server.server_port}", address
+        server.shutdown()
+
+
+async def filled(tab: shot.Tab, html: str, /) -> bool:
+    page = json.dumps(STYLE + html)
+    await tab.value(f"void (document.body.innerHTML = {page}, scrollTo(1, 1))")
+    return True
+
+
+def sized(width: int, height: int) -> str:
+    return f'<p id=Page class=full style="width: {width}px; height: {height}px"></p>'
+
+
+def at(left: float, right: float, tag: str = "button", style: str = "") -> str:
+    place = f"position: fixed; left: {left}px; width: {right - left}px"
+    look = f"box-sizing: border-box; {style}"
+    return f'<{tag} style="{place}; {look}"></{tag.split()[0]}>'
+
+
+def held(overflow: str, inside: str, tag: str = "div") -> str:
+    return f'<{tag} style="overflow: {overflow}">{inside}</div>'
+
+
+def roll(overflow: str, room: int, holds: int, tag: str = "div") -> str:
+    look = f"overflow: {overflow}; width: {room}px; border: 3px solid"
+    return (
+        f'<{tag} style="{look}"><div style="width: {holds}px; height: 9px"></div></div>'
+    )
 
 
 @pytest.mark.timeout(10)
@@ -114,15 +161,72 @@ def test_what_a_shot_stores_in_its_page_the_next_shot_in_the_same_browser_does_n
 ) -> None:
     monkeypatch.setattr(shot, "MOCK", (sys.executable, "-c", ECHO))
     monkeypatch.setattr(shot, "EXPECT", 0.5)
-    with (
-        ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
-        shot.opened() as address,
-    ):
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        ports = {"pc": f"http://127.0.0.1:{server.server_port}"}
-        (tmp_path / "seed.json").write_text(json.dumps(ports), "utf-8")
+    with opened() as (site, address):
+        (tmp_path / "seed.json").write_text(json.dumps({"pc": site}), "utf-8")
         argv = [*options(tmp_path, "800x600"), "--browser", address]
         failing = [*argv, "--expect", "body=never"]
         codes = [asyncio.run(shot.shoot(each)) for each in (failing, [*argv, *STORED])]
-        server.shutdown()
     assert codes == [1, 0]
+
+
+@pytest.mark.skipif(not INSTALLED, reason="Chrome or Edge")
+@pytest.mark.timeout(90)
+def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(shot, "MOCK", (sys.executable, "-c", ECHO))
+    monkeypatch.setitem(shot.STEPS, "--page", filled)
+    whole = [
+        sized(391, 845),
+        at(0, 390, "button class=slides"),
+        '<p style="animation: slide 1s infinite"></p>',
+        at(14, 404, "button class=settles"),
+        at(-1, 391, "button", "top: 900px"),
+        f'<div style="width: 9px">{at(20, 100, "button", "top: -50px")}</div>',
+        at(0, 392, "button", "visibility: hidden"),
+        at(0, 392, "div"),
+        at(0, 392, "a"),
+        f'<div style="visibility: hidden">{roll("auto", 300, 350)}</div>',
+        f"<div class=strip>{held('auto', at(-318, -200))}</div>",
+        held("scroll hidden", at(380, 500)),
+        roll("auto", 376, 377),
+        roll("auto hidden", 300, 350),
+        roll("visible", 300, 350),
+    ]
+    level = f'<div style="opacity: 0">{at(-1.25, 99, "input id=Level")}</div>'
+    pane = 'div id=Pane class="Pill Lit On"'
+    rolls = roll("hidden scroll", 250, 252, pane) + roll("auto", 250, 260)
+    wide = '<div style="width: 321px; height: 9px"></div>'
+    mute = at(50, 321.25, "button id=Mute class=Key") + at(-9, 9, "input")
+    low = at(9, 99, "div id=Low", "top: 900px")
+    link = at(-2, 9, 'a href="#"', "overflow: auto hidden")
+    ask = at(-2, 9, "dialog id=Ask open", "margin: 0")
+    past, narrow = "goes past the screen", "is narrower than what it holds"
+    shots = [
+        ("phone", "390x844", "".join(whole), ""),
+        ("phone", "390x844", sized(390, 846), f"p#Page {past}"),
+        ("public", "390x844", sized(390, 846), ""),
+        ("phone", "390x844", low + sized(392, 844), f"p#Page {past}"),
+        ("phone", "390x844", sized(391, 844) + level, f"input#Level {past}"),
+        ("pc", "320x640", held("auto hidden", rolls), f"div#Pane.Pill.Lit.On {narrow}"),
+        (
+            "public",
+            "320x640",
+            wide + roll("auto", 200, 202) + mute,
+            f"button#Mute.Key {past}, div {narrow}",
+        ),
+        ("pc", "390x844", held("auto", at(9, 392, "select")), f"select {past}"),
+        ("pc", "390x844", at(9, 391.25, "textarea"), f"textarea {past}"),
+        ("pc", "390x844", held("auto", f"<div>{link}</div>"), f"a {past}"),
+        ("pc", "390x844", at(-2, 9, "div tabindex=0"), f"div {past}"),
+        ("pc", "390x844", ask + at(9, 392), f"dialog#Ask {past}"),
+    ]
+    with opened() as (site, address):
+        for role, size, html, wrong in shots:
+            ports = dict.fromkeys(["pc", "phone", "public"], "about:") | {role: site}
+            (tmp_path / "seed.json").write_text(json.dumps(ports), "utf-8")
+            argv = [*options(tmp_path, size), "--role", role, "--browser", address]
+            code = asyncio.run(shot.shoot([*argv, "--page", html]))
+            fits = f"FAIL fits {size}: {wrong}" if wrong else f"PASS fits {size}"
+            said = capsys.readouterr().out.splitlines()[-2]
+            assert (code, said) == (int(bool(wrong)), fits)
