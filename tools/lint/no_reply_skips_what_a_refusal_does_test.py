@@ -80,8 +80,8 @@ def test_the_texts_pass() -> None:
     assert flagged(TEXTS, 9, TEXTS_LOAD) == []
 
 
-def test_it_reads_each_transport_and_each_piece_and_no_script_outside_src(
+def test_it_reads_send_js_and_each_piece_and_no_script_outside_src(
     tmp_path: Path,
 ) -> None:
-    planted = (LOCAL, DECK, "ui/eslint.config.js")
-    assert read(rule.FILES, tmp_path, planted) == [DECK, LOCAL]
+    planted = (SENDER, DECK, "ui/eslint.config.js")
+    assert read(rule.FILES, tmp_path, planted) == [DECK, SENDER]
