@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.features.playback.on_tracks_found import tracks_found
 from ritmelli.features.playback.state import Track
@@ -24,12 +26,11 @@ def test_no_hit_or_a_first_hit_longer_than_a_day_refuses() -> None:
 
 def test_the_first_hit_plays_and_downloads() -> None:
     shelved = Hit("youtube:aaaaaaaaaaa", "Horn (video)", 5.0, None, None)
-    two = Track(TWO.ref, "Two", 180.0, "Mock", "thumb", video=VIDEO, from_youtube=True)
-    asked = (DeckAsked(two, 0.0, False), DownloadAsked(TWO.ref, "Two"))
-    assert tracks_found(START, TracksFound(ASKED, (TWO, shelved))) == Outcome(
-        START, events=asked
-    )
-    horn = Track("shelf:r1", "Horn", 5.0, video="aaaaaaaaaaa")
-    assert tracks_found(START, TracksFound(ASKED, (shelved,))) == Outcome(
-        START, events=(DeckAsked(horn, 0.0, False),)
-    )
+    two = Track("mock:two", "Two", 180.0, "Mock", "thumb")
+    sure = replace(two, ref=TWO.ref, video=VIDEO, from_youtube=True)
+    for track in (two, sure):
+        hits = (replace(TWO, ref=track.ref), shelved)
+        asked = (DeckAsked(track, 0.0, False), DownloadAsked(track.ref, "Two"))
+        assert tracks_found(START, TracksFound(ASKED, hits)) == Outcome(
+            START, events=asked
+        )

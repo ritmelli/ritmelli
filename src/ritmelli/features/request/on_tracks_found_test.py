@@ -4,7 +4,6 @@ from ritmelli.audio.effects import ResumeDeck
 from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.request.on_tracks_found import Requested, tracks_found
 from ritmelli.kernel import Outcome, Rejected, State
@@ -34,7 +33,16 @@ SHELF_ONE = Track(
 ZERO = Track("mock:zero", "Zero")
 Q1 = Entry("q1", "mock:one", "One")
 SIMILAR = Entry("q2", "mock:two", "Two", similar=True)
-QUEUED = replace(entry_of(NEW_TRACK), qid="q5")
+QUEUED = Entry(
+    "q5",
+    NEW.ref,
+    "New",
+    90.0,
+    "Channel",
+    "mock:thumb",
+    video=NEW_TRACK.video,
+    from_youtube=True,
+)
 HEARD = Hit("youtube:heard123456", "Heard", 100.0, None, None)
 LIVE = Hit("youtube:livelive123", "Tide (Ao Vivo)", 100.0, None, None)
 LIVE_REMIX = Hit("youtube:liveremix12", "Tide (Ao Vivo) [Remix]", 100.0, None, None)

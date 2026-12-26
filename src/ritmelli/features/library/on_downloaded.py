@@ -48,6 +48,9 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     saved = SaveShelf(shelf, (AudioFile(video, event.file),))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
+    if deck is not None and deck.ref == track.ref and not record.from_youtube:
+        unsure = replace(deck, from_youtube=False)
+        state = state.put(replace(state[PlaybackState], track=unsure))
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
             state = state.put(replace(autoplay, seed_title=record.title))

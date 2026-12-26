@@ -74,7 +74,7 @@ def test_a_clip_that_came_in_or_waits_in_the_next_hour_asks_its_album_track() ->
 
 
 def test_a_video_looked_up_before_takes_its_answer_and_only_a_new_one_asks() -> None:
-    album = AlbumTrack("youtube:album000001", "Song", "Artist", None, 238.0)
+    album = AlbumTrack("mock:album", "Song", "Artist", None, 238.0)
     looked_up = (
         VideoAlbumTrack("youtube:clip0000001", album),
         VideoAlbumTrack("youtube:clip0000002", None),
@@ -88,7 +88,6 @@ def test_a_video_looked_up_before_takes_its_answer_and_only_a_new_one_asks() -> 
         .put(AutoplayState(looked_up=looked_up))
     )
     swapped = Entry("q5", album.ref, "Song", 238.0, "Artist", similar=True, kind="song")
-    swapped = replace(swapped, from_youtube=True)
     added = (swapped, entry("q6", clips[1], "video"), entry("q7", clips[2], "video"))
     filled = QueueState(items=(TAIL[0], *added), next_qid=8)
     autoplay = AutoplayState(found=tracks, found_of=ASKED.ref, looked_up=looked_up)

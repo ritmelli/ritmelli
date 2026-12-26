@@ -58,6 +58,31 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     )
 
 
+def test_a_record_is_sure_by_the_id_asked_and_the_deck_never_more_than_it() -> None:
+    vid = "private-keY"
+    ref, link = f"youtube:{vid}", f"youtube:https://example.com/video/{vid}"
+    plain = Record(vid, "Two", 180.0, vid, None, None, ADDED)
+    sure = replace(plain, from_youtube=True)
+    mine = Track(f"shelf:{vid}", "Two", from_youtube=True)
+    other, unsure = replace(mine, ref="shelf:one"), replace(mine, from_youtube=False)
+    cases = (
+        (ref, (), mine, True, True),
+        (ref, (), unsure, True, False),
+        (link, (), mine, False, False),
+        (link, (), other, False, True),
+        ("youtube:abcdefghijk", (), other, False, True),
+        (ref, (plain,), unsure, False, False),
+        (link, (sure,), mine, True, True),
+    )
+    for asked, shelf, track, *told in cases:
+        start = State().put(LibraryState(shelf=shelf)).put(PlaybackState(track))
+        hit = Hit(ref, "Two", 180.0, "Channel", None)
+        event = Downloaded(DownloadAudio(asked, asked), f"{vid}.mp3", hit, ADDED)
+        left = downloaded(start, event).state
+        (record,), deck = left[LibraryState].shelf, left[PlaybackState].track
+        assert [record.from_youtube, deck and deck.from_youtube] == told
+
+
 def test_a_download_that_ended_says_youtube_is_up_again() -> None:
     start = State().put(LibraryState(youtube_down=True))
     assert downloaded(start, TWO) == Outcome(
