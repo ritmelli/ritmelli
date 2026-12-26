@@ -12,7 +12,7 @@ from typing import Literal
 from ritmelli.features.playback.on_waveform_drawn import Columns
 from ritmelli.features.playback.ops.draw_waveform import draw_waveform
 from ritmelli.features.playback.ops.waveform_key import waveform_key
-from ritmelli.kernel import Command, Outcome, Role, State, command
+from ritmelli.kernel import Command, Constant, Outcome, Role, State, command
 from ritmelli.storage.effects import FindAudio
 
 
@@ -22,6 +22,13 @@ class Waveform(Command):
     """ref names the track as the deck and the queue name it: shelf:<id> for a record of
     the shelf, or the ref of a source.
     layout is the layout of the visor that asks."""
+
+    TIMEOUT = Constant(
+        300.0,
+        "s",
+        why="The file of a one-hour mix took up to 104 s to read, and the pc and the"
+        " phone that ask at once wait in turn.",
+    )
 
     ref: str
     layout: Literal["desk", "phone"] = "desk"

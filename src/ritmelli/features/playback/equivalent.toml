@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/features/playback/waveform.py"
+function = "Waveform"
+change = "300.0 -> 301.0"
+why = "Only a waveform drawn in the second after 300 s tells them apart. The limit is a round number over the 208 s of two screens that wait in turn for a mix of one hour, not a measured edge."
