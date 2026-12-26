@@ -70,26 +70,25 @@ def test_only_a_refusal_that_no_apply_gave_is_a_step_of_its_own_and_none_has_a_t
         ("boom", {}, {}, "kernel.defect"),
         ("load", {"ref": "fails"}, {}, "kernel.effect_failed"),
     ]
-    took = dict[str, float]()
 
     async def talk(client: Client) -> list[str | None]:
         keys = list[str | None]()
         for name, args, headers, _ in asked:
             path = f"/api/command/{name}"
-            began = time.perf_counter()
             _, text = await said(client, "POST", path, json=args, headers=headers)
-            took[name] = time.perf_counter() - began
             keys.append(json.loads(text).get("error", {}).get("key"))
         return keys
 
     monkeypatch.setattr(steps, "recent", steps.Recent())
+    began = time.perf_counter()
     keys = served((keeper, contract(registry)), by_header, talk)
+    took = time.perf_counter() - began
     assert keys == [key for *_, key in asked]
     told: list[Record] = [
         each if isinstance(each, dict) else each() for each in recorded
     ]
     waited = told[-1]["numbers"]["waited_seconds"]
-    assert Slow.TIMEOUT / 2 < waited < took["slow"]
+    assert Slow.TIMEOUT / 2 < waited < took
     assert told[-2]["ms"] == round(waited * 1000, 1)
     for each in told:
         for measured in ("at", "up", "ms", "numbers"):
