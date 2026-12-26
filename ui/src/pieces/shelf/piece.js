@@ -7,6 +7,7 @@ import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
@@ -14,8 +15,6 @@ import { dragToDock } from "./drag.js";
 /** @import { Tools } from "../../main.js" */
 
 const RESUME_PAST_SECONDS = 5;
-const HOP_PX = 6;
-const HOP_MS = 300;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
@@ -26,8 +25,6 @@ const ORDERS = ["most_played", "recent", "all"];
 /** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
@@ -105,7 +102,7 @@ ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "tra
 ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
 <dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
-<p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
+<p><button class="glass-key" autofocus>${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
@@ -214,6 +211,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       };
       renaming.returnValue = "";
       openModal(renaming, more);
+      // The browser keeps where a form was scrolled when its dialog closes.
+      renaming.querySelector("form")?.scrollTo(0, 0);
       field.select();
     };
     toDelete.onclick = () => {
@@ -233,15 +232,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const play = made("button", "play");
     play.setAttribute("aria-label", t("shelf.play_from_start", { title: each.title }));
     play.title = each.title;
-    play.addEventListener("click", () => {
-      ask("play", { id: each.id });
-      if (twoDeck.matches && root.closest(".desk") && !reducedMotion.matches) {
-        li.animate(
-          [{ transform: "translateY(0)" }, { transform: `translateY(-${HOP_PX}px)`, offset: 0.35 }, { transform: "translateY(0)" }],
-          { duration: HOP_MS, easing: "ease-out" },
-        );
-      }
-    });
+    play.addEventListener("click", () => ask("play", { id: each.id }));
     const dot = made("span", "dot");
     dot.innerHTML = icon("play");
     play.append(shelfCover(each), dot);
@@ -426,7 +417,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
       return;
     }
-    if (orders.checkVisibility()) {
+    if (seen(orders)) {
       orders.removeAttribute("data-held");
       return;
     }
