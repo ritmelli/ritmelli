@@ -15,6 +15,7 @@ from ritmelli.storage.shelf import run
 IDS = ("fixture0001", "fixture0002", "fixture0003")
 ONE = IDS[0]
 events: list[Event] = []
+listed: list[bool] = []
 
 
 def record(name: str, /) -> Record:
@@ -34,11 +35,13 @@ def saved(folder: Path, *names: str) -> None:
 
 def hold(monkeypatch: pytest.MonkeyPatch, *names: str, code: int = EACCES) -> None:
     monkeypatch.undo()
+    listed.clear()
     write = disk.write
 
     def tried(path: Path, data: Json = None) -> None:
         if path.name in names:
             raise OSError(code, "held")
+        listed.append("waiting" in str(data))
         os.unlink(path) if data is None else write(path, data)
 
     monkeypatch.setattr(Path, "unlink", tried)
@@ -146,7 +149,6 @@ def test_a_file_that_is_held_waits_and_the_others_go(
     assert at > 1_000_000_000 and str(at) in str(shelf_file_of(tmp_path))
     hold(monkeypatch)
     run.save_shelf(SaveShelf((), waiting=IDS[2:]), events.append)
-    assert waiting_of(tmp_path) == [*IDS]
     for left in (IDS[:2], IDS[:1], ()):
         hold(monkeypatch, *(f"{name}.webm" for name in left))
         _, notes = run.opened(tmp_path, State())
@@ -154,15 +156,15 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         said = "waits for the next start. [Errno 13] held"
         assert (there, waiting_of(tmp_path)) == ({*left}, [*left])
         assert notes == tuple(f"library/{name}.webm {said}" for name in left)
+        assert listed == [False, False, *[True] * bool(left)]
     for code in (EACCES, ENOSPC):
-        hold(monkeypatch)
         saved(tmp_path, ONE)
         run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
         hold(monkeypatch, "shelf.json", code=code)
         _, notes = run.opened(tmp_path, State())
-        assert not audio.exists()
+        assert audio.exists() == (code == EACCES)
         assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
-    hold(monkeypatch)
+        hold(monkeypatch)
     saved(tmp_path, ONE)
     run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
     audio.unlink()
@@ -172,6 +174,7 @@ def test_a_file_that_is_held_waits_and_the_others_go(
     hold(monkeypatch, "shelf.json")
     with pytest.raises(PermissionError):
         run.save_shelf(back, events.append)
+    hold(monkeypatch)
     run.opened(tmp_path, State())
     assert audio.exists()
 

@@ -128,11 +128,11 @@ def test_a_download_whose_child_quits_before_the_request_fails_once(
 
     def opened(
         _argv: object, heard: Callable[[str | None], None], *_rest: object
-    ) -> SimpleNamespace:
+    ) -> Mock:
         ends.append(heard)
         if len(ends) == 1:
             heard(None)
-        return SimpleNamespace(send=broken, close=lambda: closed.append(len(ends)))
+        return Mock(send=broken, close=lambda: closed.append(len(ends)))
 
     monkeypatch.setattr(children, "open_child", opened)
     gone, broke = (DownloadAudio(job, "planted:abcdefghijk") for job in ("j1", "j2"))
