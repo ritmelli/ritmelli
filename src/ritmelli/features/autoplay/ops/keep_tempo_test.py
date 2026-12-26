@@ -31,3 +31,12 @@ def test_a_new_measure_replaces_its_video_row_and_reaches_its_record_with_no_tem
     assert keep_tempo(start, OLD.ref, NOW.tempo) == Outcome(
         done, effects=(SaveTempos((NOW,)), *shelf_saved)
     )
+
+
+def test_the_oldest_tempo_past_500_leaves_the_state_and_the_disk() -> None:
+    old = tuple(VideoTempo(f"youtube:{n:011d}", OLD.tempo) for n in range(500))
+    start = State().put(AutoplayState(analyzed=old))
+    analyzed = (*old[1:], NOW)
+    assert keep_tempo(start, NOW.ref, NOW.tempo) == Outcome(
+        start.put(AutoplayState(analyzed=analyzed)), effects=(SaveTempos(analyzed),)
+    )
