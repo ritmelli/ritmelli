@@ -1,47 +1,66 @@
 from dataclasses import replace
 
-from ritmelli.features.autoplay.ops.swap import swap
-from ritmelli.features.library.state import LibraryState, Record
+import pytest
+
+from ritmelli.features.autoplay.on_album_track_found_test import OTHER, TEMPO, VIDEO
+from ritmelli.features.autoplay.ops.swap import swap, swapped
+from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
+from ritmelli.features.library.state import LibraryState, Record, Tempo
+from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.renamed import renamed
+from ritmelli.features.queue.ops.renamed_test import EDITED
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
 
-BARE = Record("", "", None, None, None, None, "2000-01-01T00:00:00")
-OF_CLIP = replace(BARE, id="r1", youtube_id="clip0000001")
-OF_ALBUM = replace(BARE, id="r2", youtube_id="album000001")
-MINE = replace(OF_CLIP, title="Mine", album_title="Mine", album_artist="Singer")
-OWN = replace(OF_ALBUM, title="Own", album_title="Own, live", album_artist="Band")
-REF = "youtube:clip0000001"
-FOUND = Entry("q1", REF, "Clip", 275.0, "ArtistVEVO", "clip.jpg", similar=True)
-CLIP = replace(FOUND, video="clip0000001")
-OTHER = Entry("q2", "youtube:clip0000002", "Two", similar=True, album_title="Two, live")
-TRACK = AlbumTrack("youtube:album000001", "Song", "Artist", "album.jpg", 238.0)
+TRACK = AlbumTrack("youtube:Album", " a SONG ", " the BAND ", " Cover.jpg ", 238.6)
+BARE = replace(TRACK, artist=None, duration=None)
+MEASURED = AutoplayState(analyzed=(VideoTempo(TRACK.ref, Tempo(98.0, None)),))
+OF_CLIP = replace(EDITED, youtube_id="Clip0000001", tempo=TEMPO)
+RENAMED = replace(OF_CLIP, album_title=OF_CLIP.title)
+OWN = replace(EDITED, id="r2", title="Own", youtube_id="Album")
+FOUND = replace(VIDEO, ref="youtube:Clip0000001", thumb=" Clip.jpg ")
+CAME_BACK = replace(FOUND, kind=None, video="Clip0000001")
+PINNED = replace(CAME_BACK, kind="video", pinned=True, seed_title="Seed")
+NAMED = replace(OTHER, album_title="Two, live", album_artist="Duo", video="Clip0000001")
+NEAR = (
+    replace(NAMED, ref="youtube:CLIP0000001"),
+    replace(NAMED, ref="youtube:Clip0000002"),
+    replace(NAMED, ref=FOUND.ref, similar=False),
+)
+PAST = QueueState(
+    history=(Track("mock:past", "Past"),), played=("youtube:ALBUM", "youtube:Album2")
+)
 
 
-def named(state: State, /) -> list[tuple[str, str | None, str | None]]:
-    items = state[QueueState].items
-    return [(each.title, each.album_title, each.album_artist) for each in items]
-
-
-def test_the_album_track_keeps_the_place_of_the_clip_and_nothing_of_its_song() -> None:
-    clip = replace(CLIP, pinned=True, seed_title="Seed", kind="video")
-    start = State().put(QueueState(items=(OTHER, clip)))
-    mine = renamed(start.put(LibraryState(shelf=(MINE,))), MINE)
-    assert named(mine) == [("Two", "Two, live", None), ("Mine", "Mine", "Singer")]
-    track = replace(TRACK, ref="mock:album")
-    album = Entry("q1", "mock:album", "Song", 238.0, "Artist", "album.jpg")
-    placed = replace(album, similar=True, pinned=True, seed_title="Seed", kind="song")
-    after = mine.put(replace(mine[QueueState], items=(OTHER, placed)))
-    assert swap(mine, REF, track) == after
-    assert swap(mine, REF, None) == mine
-
-
-def test_an_album_track_on_the_shelf_takes_a_new_name_of_its_own_record_only() -> None:
-    start = State().put(LibraryState(shelf=(MINE, OWN)))
-    swapped = swap(start.put(QueueState(items=(CLIP,))), REF, TRACK)
-    clip_renamed = renamed(swapped, MINE)
-    own_renamed = renamed(clip_renamed, OWN)
-    source, own = ("Song", None, None), ("Own", "Own, live", "Band")
-    states = (swapped, clip_renamed, own_renamed)
-    assert [named(each) for each in states] == [[source], [source], [own]]
+@pytest.mark.parametrize(
+    ("clip", "shelf", "track", "thumb"),
+    [
+        (FOUND, (RENAMED,), TRACK, " Cover.jpg "),
+        (CAME_BACK, (OF_CLIP, OWN), BARE, " Cover.jpg "),
+        (PINNED, (RENAMED, OWN), replace(TRACK, cover=None), " Clip.jpg "),
+    ],
+)
+def test_the_album_track_takes_the_place_of_the_clip_and_no_name_of_its_record(
+    clip: Entry, shelf: tuple[Record, ...], track: AlbumTrack, thumb: str
+) -> None:
+    queue = replace(PAST, items=(*NEAR, clip, replace(clip, qid="q9")))
+    held = State().put(LibraryState(shelf=shelf)).put(MEASURED).put(queue)
+    start = renamed(held, shelf[0])
+    *near, named, again = start[QueueState].items
+    placed = replace(
+        clip,
+        ref="youtube:Album",
+        title=" a SONG ",
+        duration=track.duration,
+        channel=track.artist,
+        thumb=thumb,
+        kind="song",
+        tempo=Tempo(98.0, None),
+        video=None,
+    )
+    after = start.put(replace(PAST, items=(*near, placed, again)))
+    assert swap(start, clip.ref, track) == after
+    assert swap(after, NEAR[1].ref, track) == after
+    assert swap(start, clip.ref, None) == start
+    assert swapped(start, named, None) == named
