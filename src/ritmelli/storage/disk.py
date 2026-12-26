@@ -2,9 +2,10 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import cache, partial
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -15,7 +16,7 @@ TRIES = Constant(
     "tries",
     why="With STEP between two, the 1 s v0.7.0 gave another program to let go of a file.",
 )
-STEP = Constant(0.01, "s", why="Between two tries of a swap that Windows refuses.")
+STEP = Constant(0.01, "s", why="Between two tries of a file that Windows refuses.")
 
 
 @dataclass(frozen=True)
@@ -23,14 +24,38 @@ class Unreadable:
     reason: str
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+type Held = bytes | Unreadable | None
+
+
+def _patiently[T](act: Callable[[], T], /) -> T:
+    for _ in range(int(TRIES) - 1):
+        with suppress(PermissionError):
+            return act()
+        time.sleep(STEP)
+    return act()
+
+
+def contents(path: Path, /) -> Held:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return path.read_bytes()
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
+        return Unreadable(str(error))
+
+
+def parsed(held: Held, /) -> Json | Unreadable | None:
+    if not isinstance(held, bytes):
+        return held
+    try:
+        data: Json = json.loads(held.decode().replace("\r\n", "\n"))
+    except ValueError as error:
         return Unreadable(str(error))
     return Unreadable("its JSON is null") if data is None else data
+
+
+def read(path: Path, /) -> Json | Unreadable | None:
+    return parsed(contents(path))
 
 
 def versioned(
@@ -51,13 +76,17 @@ def versioned(
     return data
 
 
+def encoded(data: Json, /) -> bytes:
+    return json.dumps(data, indent=1).encode()
+
+
 def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+    write_bytes(path, encoded(data))
 
 
-def write_bytes(path: Path, data: bytes, /) -> None:
+def _temporary(path: Path, data: bytes, /) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(
+    handle, name = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
@@ -65,12 +94,44 @@ def write_bytes(path: Path, data: bytes, /) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
-            with suppress(PermissionError):
-                os.replace(temporary, path)
-                return
-            time.sleep(STEP)
-        os.replace(temporary, path)
     except BaseException:
-        Path(temporary).unlink()
+        Path(name).unlink()
         raise
+    return Path(name)
+
+
+def write_bytes(path: Path, data: bytes, /) -> None:
+    temporary = _temporary(path, data)
+    try:
+        _patiently(partial(os.replace, temporary, path))
+    except BaseException:
+        temporary.unlink()
+        raise
+
+
+def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
+    """Writes over path the bytes made gives for what path holds, and gives back what
+    came with them. Each try reads path, and swaps only if path still holds what it
+    read, so nothing goes unseen. A folder that takes no new file fails with no wait."""
+    temporaries: list[Path] = []
+
+    @cache
+    def ready(held: Held) -> tuple[Path, T]:
+        data, result = made(held)
+        temporaries.append(_temporary(path, data))
+        return temporaries[-1], result
+
+    def swap() -> T:
+        held = contents(path)
+        temporary, result = ready(held)
+        if contents(path) != held:
+            raise PermissionError(f"{path.name} changed as it was saved")
+        os.replace(temporary, path)
+        return result
+
+    try:
+        ready(contents(path))
+        return _patiently(swap)
+    finally:
+        for each in temporaries:
+            each.unlink(missing_ok=True)
