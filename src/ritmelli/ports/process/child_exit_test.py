@@ -137,3 +137,5 @@ def test_a_record_in_the_stderr_of_a_child_is_told_and_any_other_line_is_said(
     said.clear()
     lived([SAYS, "--other", "\n".join(lines)], lambda _: None, said=said.append)
     assert (said, len(recorded)) == (lines, 2)
+    lived([SAYS, "--session", whole], lambda _: None)
+    assert recorded[-1]["process"] == "session"

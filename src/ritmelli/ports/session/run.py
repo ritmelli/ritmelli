@@ -4,21 +4,17 @@ import sys
 import threading
 from collections.abc import Callable
 from queue import SimpleQueue
-from typing import NamedTuple, get_args
+from typing import NamedTuple
 
-from ritmelli import diagnostics
 from ritmelli.kernel import Constant, Emit, runs
 from ritmelli.ports.process.child import app_argv, open_child
 from ritmelli.ports.session.effects import (
     CloseSession,
-    EndReason,
     OpenSession,
     SessionEnded,
-    SessionLinked,
-    SessionLost,
-    SessionVoiceChanged,
     SetSessionVoice,
 )
+from ritmelli.ports.session.lines import ChildLine
 
 SESSION_STOP_S = Constant(
     2,
@@ -27,7 +23,6 @@ SESSION_STOP_S = Constant(
     " other effects of the rail wait meanwhile. A child still alive by then is stuck,"
     " and is killed.",
 )
-REASONS: dict[str, EndReason] = {each: each for each in get_args(EndReason)}
 
 
 class Setup(NamedTuple):
@@ -42,14 +37,9 @@ class Setup(NamedTuple):
     abi: str
 
 
-def log_unknown_line() -> None:
-    """Without its text, which can hold the invite or the token."""
+def log_unknown(_line: str | None) -> None:
+    """Without the text of the line, which can hold the invite or the token."""
     print("session: unknown line", file=sys.stderr)
-
-
-def said(line: str) -> None:
-    if not diagnostics.relayed("session", line):
-        log_unknown_line()
 
 
 class SessionChild:
@@ -59,24 +49,15 @@ class SessionChild:
         self.over = False
         self.emitting = threading.Lock()
         self.unsent = SimpleQueue[str | None]()
-        self.child = open_child(app_argv("--session"), self.heard, said, None)
+        self.child = open_child(app_argv("--session"), self.heard, log_unknown, None)
         threading.Thread(target=self.write, daemon=True).start()
 
     def heard(self, line: str | None) -> None:
-        match ["ended", "crashed"] if line is None else line.split():
-            case ["linked"]:
-                event = SessionLinked(self.effect)
-            case ["lost"]:
-                event = SessionLost(self.effect)
-            case ["voice", "open"]:
-                event = SessionVoiceChanged(self.effect, None)
-            case ["voice", blocked]:
-                event = SessionVoiceChanged(self.effect, blocked)
-            case ["ended", reason]:
-                event = SessionEnded(self.effect, REASONS.get(reason, "failed"))
-            case _:
-                log_unknown_line()
-                return
+        told = "ended crashed" if line is None else line
+        event = ChildLine.event_of(self.effect, told)
+        if event is None:
+            log_unknown(line)
+            return
         with self.emitting:
             if not self.over:
                 self.over = isinstance(event, SessionEnded)
@@ -96,7 +77,7 @@ class SessionChild:
         for order in (*orders, None):
             self.unsent.put(order)
         if self.child.wait(SESSION_STOP_S) is None:
-            self.child.kill()
+            self.child.kill("late")
             self.child.wait(SESSION_STOP_S)
 
 

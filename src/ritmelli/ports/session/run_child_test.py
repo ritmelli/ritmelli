@@ -1,6 +1,7 @@
 import threading
 import time
-from unittest.mock import MagicMock
+from queue import SimpleQueue
+from unittest.mock import MagicMock, call
 
 import pytest
 
@@ -17,8 +18,8 @@ from ritmelli import diagnostics
 diagnostics.to_stderr()
 given = sys.stdin.readline()
 print(given, end="")
-sys.stderr.write(given * 2)
-diagnostics.fault(ValueError(given), "link")
+sys.stderr.write(given + "linked\\n")
+diagnostics.fault(ValueError(given), "Link")
 """
 pytestmark = pytest.mark.timeout(20)
 
@@ -35,8 +36,8 @@ def test_a_child_that_never_reads_holds_no_order_and_is_killed_after_the_stop_ti
         assert deaf.wait(0) is None
         began = time.monotonic()
         close()
-        assert 1 < time.monotonic() - began < 3
-        assert deaf.wait(0) is not None
+        assert 1.9 < time.monotonic() - began < 3
+        assert (deaf.wait(0) is None, deaf.cause) == (False, "late")
 
 
 def test_a_close_waits_for_an_event_on_its_way_out(
@@ -44,15 +45,16 @@ def test_a_close_waits_for_an_event_on_its_way_out(
 ) -> None:
     opened = Opened(monkeypatch)
     closing = threading.Thread(target=opened.close)
+    opened.start(QUIET)
+    [session_child] = run.session_children
+    emit = session_child.emit
 
     def halfway(event: Event) -> None:
         closing.start()
         closing.join(1)
         assert (closing.is_alive(), opened[0].wait(0)) == (True, None)
-        opened.events.put(event)
+        emit(event)
 
-    opened.start(QUIET)
-    [session_child] = run.session_children
     monkeypatch.setattr(session_child, "emit", halfway)
     session_child.heard("linked")
     closing.join()
@@ -80,13 +82,9 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
     opened = Opened(monkeypatch)
     opened.start("pass")
     assert opened.heard() == SessionEnded(ASKED, "crashed")
-
-    def refused(*_: object) -> None:
-        raise OSError
-
-    monkeypatch.setattr(run, "open_child", refused)
+    monkeypatch.setattr(run, "open_child", MagicMock(side_effect=OSError))
     with pytest.raises(OSError):
-        run.open_session(ASKED, opened.events.put)
+        opened.ask()
     run.set_session_voice(SetSessionVoice(True), opened.events.put)
     assert opened.heard() == SessionEnded(ASKED, "crashed")
     assert opened.events.empty()
@@ -98,19 +96,21 @@ def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     opened = Opened(monkeypatch)
+    unsent = MagicMock(wraps=SimpleQueue[str | None]())
+    monkeypatch.setattr(run, "SimpleQueue", {str | None: lambda: unsent})
     before = set(threading.enumerate())
     quits = opened.start(SPILLS)
     started = set(threading.enumerate()) - before
     assert opened.heard() == SessionEnded(ASKED, "crashed")
     assert quits.wait(10) == 0
-    closed: list[bool] = []
-    monkeypatch.setattr(quits, "close", lambda: closed.append(True))
+    monkeypatch.setattr(quits, "close", closed := MagicMock())
     run.set_session_voice(SetSessionVoice(True), opened.events.put)
     opened.close()
     for each in started:
         each.join(10)
     assert all(each.daemon for each in started)
-    assert (closed, opened.events.empty()) == ([True], True)
+    assert (closed.mock_calls, opened.events.empty()) == ([call()], True)
+    assert unsent.get.mock_calls == [call()] * 2
     assert capsys.readouterr().err == "session: unknown line\n" * 3
     [fault] = recorded
-    assert (fault["process"], fault["where"]) == ("session", "link")
+    assert (fault["process"], fault["where"]) == ("session", "Link")

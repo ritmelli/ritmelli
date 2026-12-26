@@ -43,7 +43,9 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
         with caller:
             assert b"the-given-tls" in caller.recv(65536)
             assert told.empty()
-    assert told.get() == (InviteUnreached(sent), True)
+    event, daemon = told.get()
+    assert (event, daemon) == (InviteUnreached(sent), True)
+    assert isinstance(event, InviteUnreached) and event.of is sent
     host = run.RELAY.removeprefix("https://")
     assert asked == [((host, 443), 10.0, True)]
 
@@ -78,6 +80,7 @@ def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
     asker.join()
     teller.join()
     assert (event, limit) == (InviteUnreached(sent), run.TIMEOUT)
+    assert isinstance(event, InviteUnreached) and event.of is sent
     assert len(Relay.asked) == 1
     assert told.empty()
 
