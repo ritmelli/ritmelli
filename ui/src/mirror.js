@@ -23,9 +23,9 @@
  *
  * When a layout moves, measures or listens to parts of a piece, mount returns them in an object, as in
  * const { text, outgoingCover } = hero(places.hero, tools). The layout never looks for a part by a class or an id that
- * the piece writes in its markup, and the lint refuses such a lookup. A part that mount does not use itself comes from
- * partOf of ui/src/pieces/part.js, which throws when the markup lacks it. What a layout asks about a click is a
- * function the piece exports, such as playsRow of ui/src/pieces/queue/piece.js.
+ * the piece writes in its markup. partOf of ui/src/pieces/part.js finds a part and throws when the markup lacks it: a
+ * part that mount does not use itself needs it. What a layout asks about a click is a function the piece exports, such
+ * as playsRow of ui/src/pieces/queue/piece.js.
  *
  * Draw once in mount, then again in fn. Read the mirror and never write it: each field is frozen, so a write throws,
  * a nested one too, and tsc refuses an assignment or a push before the page runs.
