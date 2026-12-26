@@ -53,6 +53,9 @@ def test_an_id_with_the_form_of_a_video_id_is_one_only_from_youtube() -> None:
         ("UGlrF9o9b-Q", "BitChute"): "UGlrF9o9b-Q~BitChute",
         ("_ljssSoDLkw", "Instagram"): "_ljssSoDLkw~Instagram",
         ("v1536751224", "TwitchVod"): "v1536751224~TwitchVod",
+        ("aYAGB11YrSs", "YoutubeWebArchive"): "aYAGB11YrSs~YoutubeWebArchive",
+        ("-0938475612", "Other"): "-0938475612~Other",
+        ("20938475612", "Other"): "20938475612~Other",
         ("evanescence", "Generic"): "evanescence~561a78dd",
         ("293847561", "Soundcloud"): "293847561",
         ("2093847561", "Soundcloud"): "2093847561",
@@ -60,6 +63,7 @@ def test_an_id_with_the_form_of_a_video_id_is_one_only_from_youtube() -> None:
         ("7331.234.56", "Other"): "7331.234.56",
     }
     link = "http://example.com/a.mp3"
-    assert {key: ids.id_of(*key, link) for key in expected} == expected
-    named = [name for name in expected.values() if ids.VIDEO_ID.match(name)]
+    given = {key: ids.id_of(*key, link) for key in expected}
+    assert given == expected
+    named = [name for name in given.values() if ids.VIDEO_ID.match(name)]
     assert named == ["UGlrF9o9b-Q"]

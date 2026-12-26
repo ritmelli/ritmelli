@@ -1,6 +1,7 @@
 import contextlib
 import ctypes
 import filecmp
+import os
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -24,13 +25,10 @@ def _free(folder: Path, video: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     fresh, number = folder / video, 1
     while True:
-        mark = _mark(fresh)
-        with contextlib.suppress(FileExistsError):
-            mark.touch(exist_ok=False)
-            if [*folder.glob(f"{fresh.name}.*")] == [mark]:
+        if not any(folder.glob(f"{fresh.name}.*")):
+            with contextlib.suppress(FileExistsError):
+                _mark(fresh).touch(exist_ok=False)
                 return fresh
-            with contextlib.suppress(PermissionError):
-                mark.unlink()
         number += 1
         fresh = folder / f"{video}~{number}"
 
@@ -58,20 +56,22 @@ class NamingPP(PostProcessor):
 
 
 def _clear(fresh: Path) -> None:
-    with contextlib.suppress(OSError):
-        for left in fresh.parent.glob(f"{fresh.name}.*"):
+    for left in fresh.parent.glob(f"{fresh.name}.*"):
+        with contextlib.suppress(OSError):
             left.unlink()
 
 
 def _only(fresh: Path, file: Path, video: str) -> Path:
-    """The same bytes again leave one file: the one there, which a deck can hold. The
-    first by name stays, so two downloads at once never drop both."""
+    """The same bytes again leave one file: the one that was whole first, which a deck
+    can hold. Only a later one goes, so two downloads at once never drop both."""
     with contextlib.suppress(OSError):
         _mark(fresh).unlink()
-        for each in file.parent.glob(f"{video}*{file.suffix}"):
-            if each.name < file.name and filecmp.cmp(each, file, shallow=False):
-                file.unlink()
-                return each
+        names = file.parent.glob(f"{video}*{file.suffix}")
+        same = [each for each in names if filecmp.cmp(each, file)]
+        first = min(same, key=os.path.getmtime)
+        if os.path.getmtime(first) < os.path.getmtime(file):
+            file.unlink()
+            return first
     return file
 
 

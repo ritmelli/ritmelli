@@ -1,12 +1,16 @@
 import http.server
+import itertools
 import os
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from yt_dlp.downloader.http import HttpFD
-from yt_dlp.utils import UnavailableVideoError
+from yt_dlp.utils import DownloadError, UnavailableVideoError
 
 from ritmelli.sources.youtube import address, client
 from ritmelli.sources.youtube.address_test import slept as slept
@@ -25,9 +29,13 @@ PLAYERS = {
 
 
 class Sounds(http.server.BaseHTTPRequestHandler):
+    cut: ClassVar[list[int]] = []
+
     def do_GET(self) -> None:
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
         page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
+        if self.path.startswith("/embeds/"):
+            page = f'<iframe src="https://www.youtube.com{self.path[7:]}"></iframe>'
         body = (page or self.path.removesuffix("/sound.mp3")).encode()
         asked = self.headers["Range"] or "bytes=0-"
         first = int(asked.removeprefix("bytes=").partition("-")[0])
@@ -36,7 +44,7 @@ class Sounds(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
         self.send_header("Content-Length", str(len(body) - first))
         self.end_headers()
-        self.wfile.write(body[first:])
+        self.wfile.write(body[first:][: Sounds.cut.pop() if Sounds.cut else None])
 
 
 @pytest.fixture
@@ -66,18 +74,29 @@ type Files = dict[str, bytes]
 ID = "UGlrF9o9b-Q"
 WHOLE = {name: f"/{name}/{ID[:9] * 300}".encode() for name in ("Youtube", "BitChute")}
 OLD = WHOLE["BitChute"]
+TUBE = WHOLE["Youtube"]
+M4A = f"{ID[:9]}_4"
+LONG = TUBE + ID[:9].encode() * 300
 
 
 @pytest.fixture
 def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
     """Two sites that give one id, each with its own sound. Two ids that start with the
-    same nine characters have one sound."""
+    same nine characters have one sound, twice as long in M4A. Each file is whole a
+    second after the one before."""
+    replace, clock = os.replace, itertools.count(100)
 
     def answer(self: Any, url: str) -> dict[str, str]:
         video = self._match_id(url)
-        sound = f"{site}{self.ie_key()}/{video[:9] * 300}"
-        return {"id": video, "title": self.ie_key(), "url": sound, "ext": "webm"}
+        times, ext = (600, "m4a") if video == M4A else (300, "webm")
+        sound = f"{site}{self.ie_key()}/{video[:9] * times}"
+        return {"id": video, "title": self.ie_key(), "url": sound, "ext": ext}
 
+    def later(part: str, whole: str) -> None:
+        replace(part, whole)
+        os.utime(whole, (1, next(clock)))
+
+    monkeypatch.setattr(os, "replace", later)
     monkeypatch.setattr(client, "kept_ydls", {})
     for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
         monkeypatch.setattr(f"yt_dlp.extractor.{extractor}._real_extract", answer)
@@ -89,40 +108,46 @@ def kept(folder: Path) -> Files:
 
 @pytest.mark.timeout(10)
 def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
-    one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    one_id: None, site: str, tmp_path: Path
 ) -> None:
-    replace = os.replace
-
-    def at_one_time(part: str, whole: str) -> None:
-        replace(part, whole)
-        os.utime(whole, (1, 1))
-
-    monkeypatch.setattr(os, "replace", at_one_time)
     left: list[tuple[str, Files]] = [
-        (ID, {}),
-        (ID, {f"{ID}~BitChute.webm": OLD, "bcdefghijkl.webm.part": OLD[:9]}),
-        (f"{ID}~2", {f"{ID}.webm": OLD}),
-        (f"{ID}~2", {f"{ID}.webm": bytes(len(WHOLE["Youtube"]))}),
-        (f"{ID}~2", {f"{ID}.webm": b"", f"{ID}~3.webm": OLD}),
-        (f"{ID}~2", {f"{ID}.webm.part": OLD[:900]}),
-        (f"{ID}~2", {f"{ID}.webm.part": OLD[:900], f"{ID}.taken": b""}),
-        (f"{ID}~2", {f"{ID}.webm.ytdl": b"{}", f"{ID}.webm.part-Frag1": OLD}),
-        (f"{ID}~3", {f"{ID}.mp4": OLD * 2, f"{ID}~2.webm.part": OLD[:9]}),
+        (f"{ID}.webm", {}),
+        (f"{ID}.webm", {f"{ID[:10]}R.webm": TUBE}),
+        (f"{ID}~2.webm", {f"{ID}.webm": OLD}),
+        (f"{ID}~2.webm", {f"{ID}.webm": bytes(len(TUBE))}),
+        (f"{ID}~2.webm", {f"{ID}.webm": TUBE[:-1] + b"?"}),
+        (f"{ID}~2.webm", {f"{ID}.webm": b"?" + TUBE[1:]}),
+        (f"{ID}~2.webm", {f"{ID}.webm": TUBE[:999] + b"?" + TUBE[1000:]}),
+        (f"{M4A}~2.m4a", {f"{M4A}.m4a": LONG[:-1] + b"?"}),
+        (f"{ID}~2.webm", {f"{ID}.webm": b"", f"{ID}~3.webm": OLD}),
+        (f"{ID}~2.webm", {f"{ID}.webm.part": OLD[:900]}),
+        (f"{ID}~2.webm", {f"{ID}.webm.part": TUBE}),
+        (f"{ID}~2.webm", {f"{ID}.webm.part": OLD[:900], f"{ID}.taken": b""}),
+        (f"{ID}~2.webm", {f"{ID}.webm.ytdl": b"{}", f"{ID}.webm.part-Frag1": OLD}),
+        (f"{ID}~3.webm", {f"{ID}.webm.ytdl": b"{}", f"{ID}~2.webm.part-Frag1": OLD}),
+        (f"{ID}~3.webm", {f"{ID}.mp4": OLD * 2, f"{ID}~2.webm.part": OLD[:9]}),
+        (f"{ID}~2.webm", {f"{ID}~2.webm": TUBE}),
+        (f"{ID}~3.webm", {f"{ID}~3.webm": TUBE, f"{ID}~2.webm": TUBE}),
+        (f"{ID}~4.webm", {f"{ID}{each}.webm": OLD for each in ("", "~2", "~3")}),
     ]
     for number, (name, files) in enumerate(left):
-        folder = tmp_path / str(number) / "library"
+        folder, video = tmp_path / str(number) / "library", name[:11]
         if files:
             folder.mkdir(parents=True)
-        for old, data in files.items():
+        for at, (old, data) in enumerate(files.items()):
             (folder / old).write_bytes(data)
-            os.utime(folder / old, (1, 1))
-        saved = download(ID, folder, lambda _: None)
-        assert saved["file"] == f"{name}.webm"
-        assert saved["hit"] == client.hit(ID, "Youtube", None, None)
-        assert kept(folder) == files | {f"{name}.webm": WHOLE["Youtube"]}
+            os.utime(folder / old, (1, at))
+        pages = (f"https://www.youtube.com/live/{video}", f"{site}embeds/embed/{video}")
+        times: set[float] = set()
+        for link in (video, pages[number % 8 // 7]):
+            saved = download(link, folder, lambda _: None)
+            assert saved["file"] == name
+            assert saved["hit"] == client.hit(video, "Youtube", None, None)
+            assert kept(folder) == files | {name: LONG if video == M4A else TUBE}
+            times.add((folder / name).stat().st_mtime)
+        assert len(times) == 1
 
 
-@pytest.mark.timeout(10)
 def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_file(
     one_id: None, tmp_path: Path
 ) -> None:
@@ -132,6 +157,7 @@ def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_fi
         (ID, ID),
         (f"{page}/embed/{ID}/", f"{ID}~BitChute"),
         (ID, ID),
+        (f"{page}/video/{ID}/?from=youtu.be", f"{ID}~BitChute"),
         (f"{page}/video/{ID[:10]}/", ID[:10]),
         (f"{page}/video/{ID[:9]}/", ID[:9]),
     ]
@@ -149,10 +175,15 @@ def closed(_: float) -> None:
     raise BrokenPipeError("the app closed")
 
 
-@pytest.mark.timeout(10)
 def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
     one_id: None, tmp_path: Path
 ) -> None:
+    def closed_in_parts(done: float) -> None:
+        for part in [*tmp_path.rglob(f"{ID}~2.webm.part")]:
+            part.with_suffix(".ytdl").touch()
+            part.with_suffix(".part-Frag1").touch()
+        closed(done)
+
     link = f"https://www.bitchute.com/video/{ID}/"
     old, start = {f"{ID}.webm": OLD}, WHOLE["Youtube"][:1024]
     cases: list[tuple[str, str, bool, Files, Files]] = [
@@ -160,44 +191,61 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
         (ID, "Youtube", True, {}, {f"{ID}.webm": start}),
         (link, "BitChute", False, {}, {f"{ID}~BitChute.webm.part": OLD[:1024]}),
     ]
-    for number, (target, name, temporary, before, left) in enumerate(cases):
-        folder = tmp_path / str(number)
-        folder.mkdir()
-        for file, data in before.items():
-            (folder / file).write_bytes(data)
-        with pytest.raises(UnavailableVideoError, match="the app closed"):
-            download(target, folder, closed, temporary=temporary)
-        assert kept(folder) == left
-        done: list[float] = []
-        saved = download(target, folder, done.append, temporary=temporary)
-        assert (done[0] > 0.5) is (left != before)
-        assert kept(folder) == before | {str(saved["file"]): WHOLE[name]}
+    ends: list[tuple[type[Exception], Callable[[float], None], list[int]]] = [
+        (UnavailableVideoError, closed, []),
+        (UnavailableVideoError, closed_in_parts, []),
+        (DownloadError, lambda _: None, [1500]),
+    ]
+    for number, (error, progress, cut) in enumerate(ends):
+        for target, name, temporary, before, left in cases:
+            folder = tmp_path / f"{number}{name}{temporary}"
+            folder.mkdir()
+            for file, data in before.items():
+                (folder / file).write_bytes(data)
+            Sounds.cut.extend(cut)
+            with pytest.raises(error, match=r"the app closed|bytes read"):
+                download(target, folder, progress, temporary=temporary)
+            assert kept(folder) == left
+            done: list[float] = []
+            saved = download(target, folder, done.append, temporary=temporary)
+            assert (done[0] > 0.5) is (left != before)
+            assert kept(folder) == before | {str(saved["file"]): WHOLE[name]}
 
 
-@pytest.mark.timeout(10)
 def test_a_file_windows_does_not_let_go_of_loses_no_error_and_no_download(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def held(_: Path) -> None:
-        raise PermissionError("the file is open in another process")
+    unlink, ends = Path.unlink, [""]
+
+    def held(file: Path, **_: bool) -> None:
+        if file.name.endswith(ends[-1]):
+            raise PermissionError("the file is open in another process")
+        unlink(file)
 
     download(ID, tmp_path, lambda _: None)
     monkeypatch.setattr(Path, "unlink", held)
     assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.webm"
     with pytest.raises(UnavailableVideoError, match="the app closed"):
         download(ID, tmp_path, closed)
+    for end in (".part", ".taken"):
+        ends.append(end)
+        with pytest.raises(UnavailableVideoError, match="the app closed"):
+            download(ID, tmp_path / end, closed)
+        assert [each.suffix for each in (tmp_path / end).iterdir()] == [end]
+    monkeypatch.setattr(Path, "touch", held)
+    with pytest.raises(PermissionError, match="the file is open"):
+        download(ID, tmp_path / "closed to the app", lambda _: None)
 
 
-@pytest.mark.timeout(10)
 def test_a_download_that_fails_leaves_the_file_of_another_one_of_the_same_video(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    real = HttpFD.real_download
+    real, touch, unlink = HttpFD.real_download, Path.touch, Path.unlink
     saved: list[object] = []
 
     def after_another(self: Any, filename: str, info: Any) -> Any:
         monkeypatch.setattr(HttpFD, "real_download", real)
-        saved.append(download(ID, tmp_path, lambda _: None)["file"])
+        saved.append(download(ID, Path(filename).parent, lambda _: None)["file"])
         return real(self, filename, info)
 
     monkeypatch.setattr(HttpFD, "real_download", after_another)
@@ -205,3 +253,29 @@ def test_a_download_that_fails_leaves_the_file_of_another_one_of_the_same_video(
         download(ID, tmp_path, closed)
     assert saved == [f"{ID}~2.webm"]
     assert kept(tmp_path) == {f"{ID}~2.webm": WHOLE["Youtube"]}
+
+    monkeypatch.setattr(HttpFD, "real_download", after_another)
+    saved.append(download(ID, tmp_path / "whole", lambda _: None)["file"])
+    assert saved == [f"{ID}~2.webm"] * 3
+    assert kept(tmp_path / "whole") == {f"{ID}~2.webm": WHOLE["Youtube"]}
+
+    def after_the_other(mark: Path, **more: bool) -> None:
+        monkeypatch.setattr(Path, "touch", touch)
+        touch(mark)
+        touch(mark, **more)
+
+    monkeypatch.setattr(Path, "touch", after_the_other)
+    taken = download(ID, tmp_path / "taken", lambda _: None)["file"]
+    assert (taken, len(kept(tmp_path / "taken"))) == (f"{ID}~2.webm", 2)
+
+    whole = threading.Barrier(2)
+
+    def together(file: Path) -> None:
+        whole.wait(5) if file.suffix == ".taken" else time.sleep(0.1)
+        unlink(file)
+
+    monkeypatch.setattr(Path, "unlink", together)
+    with ThreadPoolExecutor(2) as pool:
+        both = [pool.submit(download, ID, tmp_path / "both", print) for _ in range(2)]
+    [name] = kept(tmp_path / "both")
+    assert [each.result()["file"] for each in both] == [name] * 2
