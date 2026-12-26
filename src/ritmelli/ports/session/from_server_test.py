@@ -35,6 +35,7 @@ def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
     numbers = "NaN", "Infinity", "-Infinity", "1" * 5000
     broken += ["[" * 8192, *(f'{{"type": "later", "x": [{n}]}}' for n in numbers)]
     broken += ['{"type": true}', '{"type": ["later"]}', '{"type": "later"} {}']
+    broken += ['{"type": 1.5}', '{"type": {}}']
     broken += ['\ufeff{"type": "later"}', '{"type": "later", "x": "\n"}']
     for name in ("welcome", "the call ended", "the microphone is open in the call"):
         good = FROM_SERVER[name]
@@ -43,6 +44,7 @@ def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
             broken += [json.dumps(good | {key: each}) for each in others]
             broken.append(json.dumps({k: v for k, v in good.items() if k != key}))
     broken += ['{"type": "mic", "on": "true"}', '{"type": "end", "reason": true}']
+    broken += [json.dumps(WELCOME | {key: True}) for key in GIVEN]
     for each in FROM_SERVER.values():
         broken += [json.dumps(each | {"later_field": float(n)}) for n in numbers[:3]]
     broken.append(json.dumps(WELCOME | {"resume": "B" * 65}))
@@ -95,7 +97,7 @@ def test_a_welcome_is_read_and_the_rest_comes_as_it_is() -> None:
     said = [*known, GIVEN | {"type": "later", "reason": "later", "on": None}, *crooked]
     said += [each | {"later_field": "NaN Infinity"} for each in known]
     said += [dict(reversed(each.items())) for each in known]
-    types = "", "Welcome", "welcome ", "Mic", "mic ", "End", "end."
+    types = "", "Welcome", "welcome ", "Mic", "mic ", "End", "end.", " end"
     said += [WELCOME | {"type": each, "on": 1, "reason": 1} for each in types]
     assert [read(json.dumps(each)) for each in said] == said
     long = {"session": MIXED, "place": " S\u00e1bado " * 13, "resume": MIXED}
