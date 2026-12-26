@@ -10,6 +10,7 @@ import webbrowser
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
+from operator import attrgetter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -42,6 +43,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.network.run import home_adapters
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -245,7 +247,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     return Served(given, hosts, runner, loop, close, keeper.post)
 
 
-def home_address() -> str | None:
+def routed_address() -> str | None:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("192.0.2.1", 9))
@@ -253,6 +255,20 @@ def home_address() -> str | None:
     except OSError:
         return None
     return None if address.startswith(("127.", "169.254.")) else address
+
+
+def home_address() -> str | None:
+    """The address the default route leaves by, or while something else has that route,
+    such as a VPN, the one of the first Ethernet or Wi-Fi adapter with a gateway."""
+    routed = routed_address()
+    homes = [each for each in home_adapters() if each.gateway]
+    if not homes or routed in [each.address for each in homes]:
+        return routed
+    return min(homes, key=attrgetter("metric")).address
+
+
+def still_home(address: str, /) -> bool:
+    return any(each.address == address for each in home_adapters())
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
@@ -267,34 +283,65 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
+class HomeSites:
+    """The sites open on the home network. An address that got one keeps it for as long
+    as this PC has it on an Ethernet or Wi-Fi adapter, and gets it again if it comes
+    back, since a phone may be using it. While one is kept, no other network, such as a
+    VPN, gets a site."""
+
+    def __init__(self, running: Served, /) -> None:
+        self._running = running
+        self._open: dict[str, Home] = {}
+        self._used: set[str] = set()
+        self._refused: set[str] = set()
+
+    async def follow(self, address: str | None, /) -> None:
+        wanted = sorted(filter(still_home, self._used))
+        if address and (not wanted or still_home(address)):
+            wanted.append(address)
+        for home in list(self._open.values()):
+            if home.fell() or home.address not in wanted:
+                self._running.hosts.discard(f"{home.address}:{self._running.port}")
+                del self._open[home.address]
+                await home.close()
+        for each in wanted:
+            if each not in self._open:
+                await self._opened(each)
+
+    def url(self, address: str | None, /) -> str | None:
+        """The page at that address, or at another one while it has no site."""
+        shown = address if address in self._open else next(iter(self._open), None)
+        return shown and f"http://{shown}:{self._running.port}{PAGE}"
+
+    async def _opened(self, address: str, /) -> None:
+        port = self._running.port
+        try:
+            home = await home_site(self._running.runner, address, port)
+        except OSError as error:
+            if address not in self._refused:
+                print(
+                    f"home network: no site on {address}:{port}: {error}",
+                    file=sys.stderr,
+                )
+            self._refused.add(address)
+            return
+        self._refused.discard(address)
+        self._open[address] = home
+        self._running.hosts.add(f"{address}:{port}")
+        self._used.add(address)
+
+
 async def at_home(running: Served, /) -> None:
-    home: Home | None = None
-    failed = False
+    sites = HomeSites(running)
     broke = False
     url: str | None = None
     while True:
         try:
+            address = home_address()
             try:
-                address = home_address()
-                if home and (home.fell() or address != home.address):
-                    await home.close()
-                    running.hosts.discard(f"{home.address}:{running.port}")
-                    home = None
-                if home is None and address:
-                    try:
-                        home = await home_site(running.runner, address, running.port)
-                    except OSError as error:
-                        if not failed:
-                            print(
-                                f"home network: no site on {address}:{running.port}: {error}",
-                                file=sys.stderr,
-                            )
-                        failed = True
-                    else:
-                        failed = False
-                        running.hosts.add(f"{address}:{running.port}")
+                await sites.follow(address)
             finally:
-                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                now = sites.url(address)
                 if now != url:
                     url = now
                     running.post(

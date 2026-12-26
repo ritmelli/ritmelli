@@ -1,6 +1,7 @@
 import asyncio
 import socket
 import threading
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from aiohttp import web
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.kernel import Emit, Event
 from ritmelli.machine import single_instance
+from ritmelli.ports.network.run import HomeAdapter
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.storage.legacy import folder
@@ -25,15 +27,17 @@ class Ended(BaseException):
 class Network:
     def __init__(
         self,
-        addresses: list[str | None],
+        addresses: Sequence[str | None],
         refused: set[int],
         falls: set[int],
         error: type[Exception] = OSError,
+        adapters: Sequence[list[HomeAdapter]] = (),
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
         self.error = error
+        self.adapters = adapters
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -46,6 +50,9 @@ class Network:
             raise Ended
         self.round += 1
         return self.addresses[self.round - 1]
+
+    def adapters_now(self) -> list[HomeAdapter]:
+        return self.adapters[self.round - 1] if self.adapters else []
 
     async def site(
         self, _runner: web.AppRunner, address: str, port: int, /
@@ -65,7 +72,8 @@ class Network:
 
 
 def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
-    monkeypatch.setattr(run, "home_address", network.address)
+    monkeypatch.setattr(run, "routed_address", network.address)
+    monkeypatch.setattr(run, "home_adapters", network.adapters_now)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
     monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
@@ -110,20 +118,23 @@ def test_a_site_that_fell_opens_again_on_the_same_address_and_nothing_is_shown(
 def test_a_site_that_fails_to_open_is_tried_again_and_said_once_per_run_of_failures(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    network = went(monkeypatch, Network(["a", "a", "a", "b"], {1, 2, 4}, set()))
+    tried = Network(["a", "a", "a", "b", "a"], {1, 2, 4, 5}, set())
+    network = went(monkeypatch, tried)
     assert network.done == ["opened a:8799", "closed a"]
     assert network.posted == [url("a"), url(None)]
-    assert network.hosts == [LOCAL, LOCAL, LOCAL | {"a:8799"}, LOCAL]
-    assert capsys.readouterr().err == (
-        "home network: no site on a:8799: no a\nhome network: no site on b:8799: no b\n"
-    )
+    assert network.hosts == [LOCAL, LOCAL, LOCAL | {"a:8799"}, LOCAL, LOCAL]
+    a, b = (f"home network: no site on {each}:8799: no {each}\n" for each in "ab")
+    assert capsys.readouterr().err == a + b + a
 
 
 def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_local(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked: list[object] = []
-    given: list[str] = ["192.0.2.5", "127.0.0.1", "169.254.7.7", ""]
+    given: list[str] = ["192.0.2.5", "127.0.0.1", "169.254.7.7", "a", "192.0.2.5", ""]
+    slow, fast = HomeAdapter("a", True, 35), HomeAdapter("b", True, 25)
+    bare = HomeAdapter("c", False, 5)
+    adapters = [[bare], [bare], [bare], [slow, fast], [bare, slow, fast], [bare]]
 
     class Probe:
         def __init__(self, family: int, kind: int, /) -> None:
@@ -144,9 +155,10 @@ def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_l
             return given.pop(0), 50000
 
     monkeypatch.setattr(socket, "socket", Probe)
-    found = [run.home_address() for _ in range(4)]
-    assert found == ["192.0.2.5", None, None, None]
-    assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 4
+    monkeypatch.setattr(run, "home_adapters", lambda: adapters.pop(0))
+    found = [run.home_address() for _ in range(6)]
+    assert found == ["192.0.2.5", None, None, "a", "b", None]
+    assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 6
 
 
 def test_a_home_site_listens_on_its_address_and_falls_once_its_socket_closed() -> None:
