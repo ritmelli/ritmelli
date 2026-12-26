@@ -43,7 +43,7 @@ class Previous(NamedTuple):
     """The run before this one. last_alive is the time of its file, at most PULSE_S
     older than its end. cause is None when it did not say how it ended, as one that was
     killed. last is what its last TAIL_BYTES hold, and opened its last MOST_OPENED
-    records that open a report, however old."""
+    records that open a report, of those its file and the copy still have."""
 
     start: Record
     last_alive: float
@@ -76,24 +76,25 @@ def _marked(told: bytes, /) -> bool:
 
 def previous_of(file: Path, /) -> Previous | None:
     """None before the first run, after one that left no line, or when the file cannot
-    be read. An older run comes when the one that left no line could not do what
-    _mark_refused does. A run that filled a file goes on in the next one, under the same
-    start line."""
+    be read. An older run still comes when the last one could not do what _mark_refused
+    does, or when a power cut took all its lines and the older one was killed. A run
+    that filled a file goes on in the next one, under the same start line."""
     try:
         told, last_alive = file.read_bytes(), file.stat().st_mtime
     except OSError:
         return None
     first, _, rest = told[told.rfind(b'{"kind": "start"') :].partition(b"\n")
     start = next(_records([first]), None)
-    if start is None or _marked(told):
+    gone = re.search(rb'{"kind": "end".*\n.', rest)
+    if start is None or gone or _marked(told):
         return None
     with contextlib.suppress(OSError):
         copy = Path(f"{file}.previous").read_bytes()
         _, same_run, older = copy.rpartition(first)
         rest = older + rest if same_run else rest
     last = tuple(_records(rest[-TAIL_BYTES:].splitlines()))
-    lines = filter(re.compile(rb'"opens": true').search, reversed(rest.splitlines()))
-    opened = islice((r for r in _records(lines) if r.get("opens") is True), MOST_OPENED)
+    lines = (each for each in reversed(rest.splitlines()) if b'"opens": true' in each)
+    opened = islice(_records(lines), MOST_OPENED)
     cause = last[-1].get("cause") if last else None
     return Previous(start, last_alive, cause, last, tuple(opened)[::-1])
 
@@ -136,29 +137,30 @@ class Journal:
         self._thread = threading.Thread(target=self._run, name="journal", daemon=True)
         self._thread.start()
 
-    def put(self, told: Told, /, *, always: bool = False) -> None:
+    def put(self, told: Told, /) -> None:
         with self._door:
-            if (self._waiting.qsize() < MOST_WAITING or always) and self._open:
+            if self._waiting.qsize() < MOST_WAITING and self._open:
                 self._waiting.put(told)
-            elif not always:
+            else:
                 next(self._lost)
 
     def listen(self, listener: Listener, /) -> None:
-        """A full queue leaves no listener out: it would miss the rest of the run."""
+        """A full queue leaves no listener out: it would miss the rest of the run. What
+        comes after the end is never read, so it needs no check of its own."""
 
         def joins() -> None:
             for line in self._latest:
                 _hand(listener, line)
             self._listeners.append(listener)
 
-        self.put(joins, always=True)
+        self._waiting.put(joins)
 
     def counted(self) -> dict[str, Counted]:
         return {c: Counted(n, {**each}) for c, (n, each) in self._counted.items()}
 
     def ended(self, cause: str, /) -> None:
-        """Only the first cause counts, and nothing enters after it: a late record is
-        lost, and the end line counts it if that line still waits."""
+        """Only the first cause counts: nothing after it is read. A late record is lost,
+        and the end line counts it if that line still waits."""
         told = {"kind": "end", **stamped({"opens": False, "cause": cause})}
 
         def last() -> Record:
@@ -166,10 +168,9 @@ class Journal:
             return {**told, "lost": next(self._lost)}
 
         with self._door:
-            if self._open:
-                self._open = False
-                self._waiting.put(last)
-                self._waiting.put(None)
+            self._open = False
+            self._waiting.put(last)
+            self._waiting.put(None)
 
     def end(self, cause: str, /) -> None:
         """Waits for the disk, but only up to LAST_WORDS_S."""
@@ -307,13 +308,16 @@ def on_open(listener: Listener, /) -> None:
 
 
 def counted() -> dict[str, Counted]:
-    """The records of this run that open no report, by code. One of a child has none and
-    counts as child.<process>. A code past the first MOST_CODES is left out."""
+    """The reason, health, stall and child records of this run that open no report, by
+    code. A child has none and counts as child.<process>. A code past the first
+    MOST_CODES is left out."""
     return next((made.counted() for made in _running), dict[str, Counted]())
 
 
 def ended(cause: LiteralString, /) -> None:
-    """Writes the end line now, for who knows the cause before the journal closes."""
+    """Asks for the end line, for who knows the cause before the journal closes, and
+    does not wait for the disk. What comes after it reaches neither the file, a listener
+    nor counted."""
     for made in _running:
         made.ended(cause)
 

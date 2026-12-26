@@ -1,13 +1,16 @@
 import json
 import os
+import threading
 from io import FileIO
 from pathlib import Path
 from typing import Any, override
 
+import numpy as np
 import pytest
 
 from ritmelli import diagnostics
 from ritmelli.diagnostics import calls, journal
+from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.journal_test import lines
 
 
@@ -21,6 +24,14 @@ class Disk(FileIO):
         return super().write(line[:1] if self.full else line)
 
 
+def settle() -> None:
+    """Waits until the journal has heard all that was told before."""
+    heard = threading.Event()
+    diagnostics.on_open(lambda _: heard.set())
+    diagnostics.health("test.settled", opens=True)
+    heard.wait()
+
+
 def test_the_next_run_reads_how_the_one_before_it_ended_and_its_last_records(
     tmp_path: Path,
 ) -> None:
@@ -29,23 +40,22 @@ def test_the_next_run_reads_how_the_one_before_it_ended_and_its_last_records(
         assert diagnostics.previous() is None
         for n in range(7):
             diagnostics.health("a.wrong", opens=True, n=n)
-        diagnostics.reason("a.shelf", opens=True)
-        for _ in range(300):
-            calls.tell({"kind": "step", "opens": False, "pad": "x" * 300})
+        for _ in range(1000):
+            calls.tell({"kind": "step", "opens": False})
     [start, *told] = file.read_bytes().splitlines(keepends=True)
-    fits = [n for n in range(len(told)) if len(b"".join(told[n:])) <= 64 << 10]
+    sizes = [len(b"".join(told[n:])) for n in range(len(told))]
+    fits = [n for n, size in enumerate(sizes) if size <= 64 << 10]
     os.utime(file, (0, 500.5))
     with journal.journal(tmp_path, {}):
         before = diagnostics.previous()
     last = tuple(map(json.loads, told[fits[0] :]))
     opened = tuple(map(json.loads, told[2:7]))
     begun = json.loads(start)
+    assert fits[0] > 7
     assert before == diagnostics.Previous(begun, 500.5, "closed", last, opened)
-    for killed, left in ((b"".join([start, *told[:2]]), 2), (start, 0)):
-        file.write_bytes(killed)
-        with journal.journal(tmp_path, {}):
-            before = diagnostics.previous()
-        assert before and (before.cause, len(before.last)) == (None, left)
+    file.write_bytes(b"".join([start, *told[:2]]))
+    killed = journal.previous_of(file)
+    assert killed and (killed.cause, len(killed.last)) == (None, 2)
 
 
 def test_a_damaged_line_hides_no_other_and_a_run_goes_on_from_the_copy(
@@ -74,21 +84,107 @@ def test_a_damaged_line_hides_no_other_and_a_run_goes_on_from_the_copy(
     assert journal.previous_of(file) is None
 
 
-@pytest.mark.parametrize(("cut", "cause"), [(0, "closed"), (9, None)])
-def test_a_run_that_left_no_line_hides_the_older_one_and_keeps_its_lines(
-    cut: int, cause: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_run_with_no_line_left_does_not_show_the_older_one_in_its_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(journal, "FileIO", Disk)
     file = tmp_path / journal.FILE
-    before = list[str | None]()
+    journal.Journal(tmp_path, {}).end("closed")
+    closed = file.read_bytes()
+    file.write_bytes(closed + b"\0" * 9)
+    assert journal.previous_of(file) is None
+    file.write_bytes(closed[:-9])
+    cut = journal.previous_of(file)
+    assert cut and (cut.cause, cut.last) == (None, ())
+    monkeypatch.setattr(Disk, "full", True)
+    journal.Journal(tmp_path, {}).end("closed")
+    assert journal.previous_of(file) is None
+    assert file.read_bytes() == closed.splitlines()[0]
+
+
+def test_a_listener_first_gets_the_last_ones_and_neither_an_error_nor_the_disk_stops_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(journal, "FileIO", Disk)
+    heard = list[float]()
+
+    def hears(record: Record) -> None:
+        heard.append(record["numbers"]["n"])
+        record.clear()
+        raise ValueError
+
     with journal.journal(tmp_path, {}):
-        pass
-    file.write_bytes(file.read_bytes()[: -cut or None])
-    for full in (True, False):
-        monkeypatch.setattr(Disk, "full", full)
-        with journal.journal(tmp_path, {}):
-            told = diagnostics.previous()
-            before.append(told.cause if told else "nobody")
-    assert before == [cause, "nobody"]
-    kinds = [each["kind"] for each in lines(file)]
-    assert kinds == ["start", *["end"] * (not cut), "start", "end"]
+        settle()
+        monkeypatch.setattr(Disk, "full", True)
+        for n in range(8):
+            if n == 7:
+                with monkeypatch.context() as crowded:
+                    crowded.setattr(journal, "MOST_WAITING", 0)
+                    for _ in range(2):
+                        diagnostics.on_open(hears)
+            diagnostics.reason("a.short", n=n)
+            diagnostics.health("a.wrong", opens=True, n=n)
+        settle()
+        assert diagnostics.counted() == {"a.short": (8, {"n": 7})}
+    before_it = range(7 - journal.MOST_OPENED, 7)
+    assert heard == [*before_it, *before_it, 7, 7]
+    monkeypatch.setattr(Disk, "full", False)
+    with journal.journal(tmp_path, {}):
+        before = diagnostics.previous()
+    assert before and [each["code"] for each in before.last] == ["test.settled"]
+
+
+def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_last_one(
+    tmp_path: Path,
+) -> None:
+    with journal.journal(tmp_path, {}):
+        for n in range(4):
+            diagnostics.reason("a.short", n=n)
+        diagnostics.health("a.wrong", opens=True)
+        wrong = {"opens": False, "code": "a.wrong", "numbers": {"n": np.float32(5)}}
+        calls.tell({"kind": "health", **wrong})
+        diagnostics.stall("stall.box", opens=False, thread=None, n=6)
+        diagnostics.crash("app", None, opens=False)
+        diagnostics.fault(KeyError(), "load", expected=True)
+        calls.tell({"kind": "reason", "opens": False, "code": "a.with_no_numbers"})
+        for http in (500, 403):
+            diagnostics.child("ffmpeg", opens=False, seconds=1, http=http)
+        settle()
+        first = {
+            "a.short": diagnostics.Counted(4, {"n": 3}),
+            "a.wrong": (1, {"n": 5}),
+            "stall.box": (1, {"n": 6}),
+            "child.ffmpeg": (2, {"http": 403, "seconds": 1}),
+        }
+        diagnostics.counted()["a.short"].numbers.clear()
+        assert diagnostics.counted() == first
+        assert json.dumps(diagnostics.counted()["a.wrong"]) == '[1, {"n": 5.0}]'
+        others = [f"a.n{n}" for n in range(197)]
+        for code in (*others, "a.short"):
+            calls.tell({"kind": "reason", "opens": False, "code": code, "numbers": {}})
+        settle()
+        assert [*diagnostics.counted()] == [*first, *others[:-1]]
+        assert diagnostics.counted()["a.short"] == (5, {})
+
+
+def test_the_first_cause_told_is_the_end_and_a_slow_listener_holds_nobody(
+    tmp_path: Path,
+) -> None:
+    inside, leave, in_time = threading.Event(), threading.Event(), list[bool]()
+
+    def slow(_: Record) -> None:
+        inside.set()
+        in_time.append(leave.wait(1))
+
+    with journal.journal(tmp_path, {}):
+        diagnostics.on_open(slow)
+        diagnostics.health("a.wrong", opens=True)
+        inside.wait()
+        diagnostics.ended("session")
+        diagnostics.ended("late")
+        leave.set()
+    diagnostics.on_open(slow)
+    diagnostics.ended("closed")
+    assert (diagnostics.previous(), diagnostics.counted()) == (None, {})
+    [_, _, end] = lines(tmp_path / journal.FILE)
+    assert (in_time, end["cause"], end["lost"]) == ([True], "session", 0)
