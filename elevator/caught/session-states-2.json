@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/states_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T08:25:19+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "9dae034dc93aac79ccbe69c35fb701978d8c6917affe6c2a5c47889f14d24780"
+  "fingerprint": "7d962136ffea15ab11c499ce2c81fed724411416da1c0f98f11bba70c413824d"
 }

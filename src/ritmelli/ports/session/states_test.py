@@ -184,6 +184,7 @@ def test_what_comes_while_a_snapshot_is_on_its_way_waits_its_turn() -> None:
             session.states.heard(SLIDER[40])
             await session.passes(TICK)
             session.states.heard(SLIDER[41])
+            await session.passes(1 / 4)
             session.link_is_free.set()
             await session.passes(1)
             session.link_is_free.clear()
@@ -200,5 +201,5 @@ def test_what_comes_while_a_snapshot_is_on_its_way_waits_its_turn() -> None:
             await session.passes(1)
 
     asyncio.run(slow())
-    expected = [(0, 40), (13, 41), (65, 42), (78, 42), (130, 43), (143, 43)]
+    expected = [(0, 40), (17, 41), (81, 42), (94, 42), (146, 43), (159, 43)]
     assert session.sent == [(at, message(SLIDER[rev])) for at, rev in expected]
