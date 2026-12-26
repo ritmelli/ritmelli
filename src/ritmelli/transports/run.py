@@ -284,7 +284,6 @@ async def at_home(running: Served, /) -> None:
         await sleep(HOME_EVERY)
 
 
-@uncaught.heard()
 def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
@@ -292,6 +291,7 @@ def main(args: Sequence[str]) -> int:
     return opened(None)
 
 
+@uncaught.heard()
 def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)

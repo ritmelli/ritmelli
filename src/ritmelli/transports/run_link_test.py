@@ -1,3 +1,4 @@
+import logging
 import select
 from concurrent.futures import Future
 from http.client import HTTPConnection
@@ -6,11 +7,12 @@ from typing import Any
 import pytest
 from aiohttp import web
 
+from ritmelli.diagnostics.calls import Record
 from ritmelli.kernel import Role
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import single_instance
 from ritmelli.ports.window import run as window
-from ritmelli.transports import run
+from ritmelli.transports import link, run
 from ritmelli.transports.run_test import first as first
 
 INVITE = "saturday-0123"
@@ -88,3 +90,15 @@ def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
         "window",
         ("shutdown", {}, Role.PC),
     ]
+
+
+@pytest.mark.usefixtures("first")
+def test_an_error_nobody_caught_in_the_app_that_a_link_opened_is_a_fault(
+    recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def show(*_: object) -> None:
+        logging.getLogger("home").error("no site", exc_info=KeyError())
+
+    monkeypatch.setattr(window, "show", show)
+    assert link.main([f"ritmelli://session/{INVITE}"]) == 0
+    assert [told["where"] for told in recorded] == ["home"]
