@@ -132,6 +132,7 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
         "two entries of one ref": (NOW, [spaced, digits]),
         "1,000 entries, many alike": (latin, [*many[2:], spaced, digits]),
         "titles from 1,001 to 263,144 letters": (NOW, growing),
+        "a link": (replace(NOW, thumb="https://example.org/" + "a" * 2500), [spaced]),
     }
     for name, track in each_huge(NOW).items():
         snapshots[f"only the {name} of the track"] = track, []
