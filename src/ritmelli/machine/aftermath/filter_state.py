@@ -1,7 +1,6 @@
-"""What the mic setup left: which filter DLL is installed, and on how many microphones.
-The version of the app does not say which: a setup replaces the DLL only when its
-sources change. Of the microphones and their effects only counts are told, never a name
-or an id."""
+"""What the mic setup left: which filter DLL is installed, on how many microphones. The
+version of the app does not say which: a setup replaces it only when its sources change.
+Of the microphones and their effects only counts are told, never a name or an id."""
 
 from contextlib import suppress
 from functools import lru_cache
@@ -16,19 +15,17 @@ from ritmelli.machine.installed import FILTER_DLL
 
 @lru_cache(maxsize=1)
 def _tell(_opening: Opening, debug_id: str | None, /, **numbers: int) -> None:
-    """The cache holds only what was told last, so an equal turn tells nothing, and
-    what comes back after a change is told again."""
+    """The cache holds what was told last alone: only an equal turn tells nothing."""
     calls.reason("filter.installed", debug_id, **numbers)
 
 
 @reads("filter_state")
 def filter_state(opening: Opening, _bookmark: Json, /) -> None:
-    """It tells when the app opens, and at each turn that finds another DLL or count: a
-    turn can fall inside a mic setup, and the next one puts it right. It keeps no
-    bookmark, since a report has the numbers of the open run. With no DLL, or a damaged
-    one, only the counts are told. A microphone that Windows refuses is not counted. A
-    count of effects or of hosts is left out when it refuses one, or when `has_filter`
-    breaks on a list of another type. With no folder of the filter, nothing is told."""
+    """It tells when the app opens, and at each turn that finds another DLL or count:
+    one can fall inside a mic setup. It keeps no bookmark: a report has the numbers of
+    the open run. With no DLL, or a damaged one, only the counts are told, and with no
+    folder of it, nothing. A microphone that Windows refuses is not counted. A count of
+    effects or hosts is left out when it refuses one, or when `has_filter` breaks."""
     dll = opening.app / FILTER_DLL
     if not dll.parent.is_dir():
         return
