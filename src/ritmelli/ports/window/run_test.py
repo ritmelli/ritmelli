@@ -147,7 +147,12 @@ class Window:
         assert view == HWND + 1
         self.done.append(("title bar off", handle))
         self.native.WindowState = False
-        return lambda: self.done.append("title bar back")
+        return self.put_title_bar_back
+
+    def put_title_bar_back(self) -> None:
+        self.done.append("title bar back")
+        if not self.events.before_show.is_set():
+            self.native.WindowState = False
 
     def is_zoomed(self, hwnd: ctypes.c_void_p) -> int:
         return int(hwnd.value == HWND and self.zoomed)

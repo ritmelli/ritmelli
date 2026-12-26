@@ -328,8 +328,8 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
                 window.native.Handle.ToInt64(), webview2.Handle.ToInt64()
             )
         )
-        _restore(window, bounds, asked)
         webview2.EnsureCoreWebView2Async(None)
+        _restore(window, bounds, asked)
 
     window.events.before_show += before_show
     _listed(window)
