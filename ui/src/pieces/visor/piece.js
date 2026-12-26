@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, deckStatus, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
@@ -471,7 +471,7 @@ export function mount(root, tools, summary) {
   function sync() {
     const deck = mirror.state.playback;
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
-    const go = deck?.status === "playing" && !deck.starting;
+    const go = deckStatus(mirror) === "playing" && !deck?.starting;
     const repeat = Boolean(deck?.repeat);
     if (anchored !== mark) {
       clearDrag();
