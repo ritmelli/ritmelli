@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/audio/core/mixer_starved_test.py", "rule": "uv run python tools/check_layout.py", "time": "2026-12-26T04:30:04+00:00", "tool": "python tools/check_layout.py"}
   ],
-  "fingerprint": "bebfb24eb4e32fb11d51b01e0f6914261f2eaabc6a4d64c5b737f02872a95e65"
+  "fingerprint": "dd7373b895fa51107af2e29b24ea8a3bceff6ee5cb04c883d1c3460e09fd719f"
 }
