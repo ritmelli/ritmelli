@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/library/delete_deck_test.py", "rule": "command-cases-packed", "time": "2026-12-26T20:13:55+00:00", "tool": "python tools/lint/run.py"},
     {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T20:15:43+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "ab51042e0b9930004fdd1b9517508dd75c5b1da285caf10b0f5df57e979c2c9b"
+  "fingerprint": "20f6dcc406be84ca644fb6ce886f9c714f8b6935306e80f349198dcea423589e"
 }
