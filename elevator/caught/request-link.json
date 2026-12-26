@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/request/request_test.py", "rule": "command-cases-packed", "time": "2026-12-25T23:52:55+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-25T23:54:57+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "28f3ac010b1ad8c17301ae2f8c16481a05e29dac98fdb816c219cf42014e6343"
+}
