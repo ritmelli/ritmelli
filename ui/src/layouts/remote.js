@@ -18,12 +18,14 @@ const links = [...document.head.querySelectorAll("link")].filter(({ rel, sheet }
 await Promise.all(links.map((link) => new Promise((done) => {
   link.onload = link.onerror = done;
 })));
+await document.fonts.load("1rem Inter").catch(() => {});
 
 /**
  * Lays out the page of the remote role in two panes: the player over the volume, and the field that asks for a song
- * over the queue. This module ends only once each sheet of the page came or failed, its own and those of the pieces, so
- * on a page that is ready no key moves away from under a press. The queue and the request add their sheets only as they
- * mount, so it adds them before. A sheet that failed is not waited for: only one still on its way has no `sheet`.
+ * over the queue. This module ends only once each sheet of the page came or failed, its own and those of the pieces, and
+ * then the font drawn where the system has none of its own, so on a page that is ready neither moves a key away from
+ * under a press. The queue and the request add their sheets only as they mount, so it adds them before. A sheet that
+ * failed is not waited for: only one still on its way has no `sheet`.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
