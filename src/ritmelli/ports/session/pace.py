@@ -2,7 +2,6 @@
 does not trust the relay to hold back."""
 
 from collections.abc import Callable, Mapping
-from math import floor
 
 from ritmelli.kernel import Constant
 
@@ -43,7 +42,7 @@ class Pace:
         now = self._now()
         left = self._refilled(now)
         spent = {"any", OWN.get(name, "any")}
-        passes = all(floor(left[count] + SLACK) >= 1 for count in spent)
+        passes = all(left[count] + SLACK >= 1 for count in spent)
         if passes:
             self._left = {count: left[count] - (count in spent) for count in left}
             self._at = now

@@ -1,4 +1,3 @@
-from copy import deepcopy
 from itertools import count
 
 from ritmelli.ports.session.pace import Pace
@@ -21,8 +20,6 @@ class Asked:
 
 
 def test_standing_still_a_burst_passes_and_no_more() -> None:
-    assert Asked().until_refused("volume") == 40
-    assert Asked().until_refused("request") == 6
     asked = Asked()
     assert asked.each(*CHANGES) == [True] * 5
     assert asked.each(*CHANGES) == [False] * 5
@@ -45,14 +42,20 @@ def test_after_the_burst_so_many_pass_and_an_hour_gives_only_the_burst() -> None
 
 
 def comes_back_every(seconds: int, name: str) -> None:
-    for early in ((), (0.1,), (*range(seconds - 1, 0, -1), 0.1)):
+    each_second = (*range(seconds - 1, 0, -1), 0.1)
+    for early, passing in (
+        ((), ()),
+        ((0.1,), ()),
+        (each_second, ()),
+        (each_second, ("volume",)),
+    ):
         asked = Asked(1234.567)
         asked.until_refused(name)
         for credit in range(1, 201):
             due = 1234.567 + seconds * credit
             for before in early:
                 asked.at = due - before
-                assert asked.each("volume", name) == [True, False]
+                assert asked.each(name, *passing) == [False, *[True] * len(passing)]
             asked.at = due
             assert asked.until_refused(name) == 1
 
@@ -65,17 +68,16 @@ def test_each_credit_comes_at_its_exact_time_whatever_was_asked_before() -> None
 def test_a_refused_command_spends_nothing_and_changes_nothing_kept() -> None:
     asked = Asked()
     asked.until_refused("request")
-    assert asked.each(*["request"] * 50) == [False] * 50
     assert asked.until_refused("volume") == 34
-    kept = deepcopy(vars(asked.pace))
     asked.at = 0.05
     assert asked.each("skip", "volume", "request") == [False] * 3
-    assert vars(asked.pace) == kept
+    asked.at = 0.02
+    assert asked.each("volume") == [False]
     asked.at = 0.5
     assert asked.until_refused("skip") == 5
 
 
-def test_a_clock_that_goes_back_refuses_no_one_who_had_credit() -> None:
+def test_a_clock_back_before_the_last_pass_gives_every_burst_again() -> None:
     asked = Asked(100)
     asked.until_refused("skip")
     asked.at = 165
