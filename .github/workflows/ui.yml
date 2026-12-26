@@ -34,7 +34,7 @@ jobs:
           enable-cache: false
       - run: uv sync --locked
         if: steps.paths.outputs.run == 'true'
-      - name: The desk at the sizes of the page in the pc window, and the phone at its own
+      - name: The desk at the sizes of the page in the pc window, and the phone and the remote role at their own
         if: steps.paths.outputs.run == 'true'
         run: |
           mkdir shots
@@ -46,6 +46,10 @@ jobs:
           done
           for size in 1366x768 1920x1080 390x844; do
             uv run python tools/shot.py --seed ui/shots/phone.json --role phone --size "$size" --out "shots/phone-$size.png" || failed=1
+          done
+          parts=(--expect '#player > .title=Three' --expect '#mix .volume:not([hidden]) .slider=' --expect '#request form:not([hidden])=' --expect '#queue .count=8')
+          for size in 1100x620 700x420 390x844 844x390; do
+            uv run python tools/shot.py --seed ui/shots/remote.json --role hosted --size "$size" "${parts[@]}" --out "shots/remote-$size.png" || failed=1
           done
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
