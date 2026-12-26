@@ -11,16 +11,16 @@ def talking(voice: bool, ready: bool) -> State:
 
 
 def test_the_microphone_goes_when_it_can_and_always_stops() -> None:
-    assert run(talking(False, True), SessionVoice(True)) == Outcome(
-        talking(True, True), effects=(SetSessionVoice(True),)
-    )
-    assert run(talking(True, False), sent(SessionVoice)) == Outcome(
-        talking(False, False), effects=(SetSessionVoice(False),)
-    )
+    sends = Outcome(talking(True, True), effects=(SetSessionVoice(True),))
+    assert run(talking(False, True), SessionVoice(True)) == sends
+    assert run(talking(True, True), SessionVoice(True)) == sends
+    stops = Outcome(talking(False, False), effects=(SetSessionVoice(False),))
+    assert run(talking(True, False), sent(SessionVoice)) == stops
+    assert run(talking(False, False), SessionVoice(False)) == stops
 
 
 def test_it_refuses_with_no_session_and_while_the_music_would_go_too() -> None:
-    none = State().put(SessionState(voice_ready=True))
+    none = State().put(SessionState())
     assert run(none, SessionVoice(True)) == Outcome(
         none, rejected=Rejected("session.not_on")
     )
