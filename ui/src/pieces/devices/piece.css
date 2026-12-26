@@ -58,7 +58,7 @@
 }
 /* In a contrast theme the bar has an edge, and its filled part takes the color of a selection. */
 @media (forced-colors: active) {
-  #devices .level { height: 6px; border: 1px solid CanvasText; background: Canvas; }
+  #devices .level { height: 6px; border: 1px solid CanvasText; }
   #devices .level > span { background: Highlight; }
 }
 #devices .toggle {
