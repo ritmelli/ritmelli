@@ -127,15 +127,16 @@ class _RingOfEachOpening(Ring):
         global _read_in
         super().target(value)
         self._counts_from_zero = False
-        if _opened is not self._opening:
-            self._opening, self._began_ms = _opened, None
+        opening = _opened
+        if opening is not self._opening:
+            self._opening, self._began_ms = opening, None
         elif self._began_ms is None:
             self._began_ms = self._now_ms()
-        elif value != 0 and self._opening is not _read_in:
+        elif value != 0 and opening is not _read_in:
             beats = self._slots[self._alive()]["batida"]
             self._counts_from_zero = any(beats > self._began_ms)
             if self._counts_from_zero:
-                _read_in = self._opening
+                _read_in = opening
 
     def readers(self) -> tuple[int, ...]:
         return () if self._counts_from_zero else super().readers()

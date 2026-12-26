@@ -1,10 +1,11 @@
 import sys
 import threading
 from functools import partial
+from pathlib import Path
 
 import pytest
 
-from ritmelli.audio.device import Device
+from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.effects import (
     FilterReaderBack,
     FilterReaderLost,
@@ -12,6 +13,7 @@ from ritmelli.audio.effects import (
     MuteVoice,
 )
 from ritmelli.audio.messages import AudioEvent
+from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.run import meter, mute_voice, on_event
 from ritmelli.audio.sound import Sound
@@ -25,6 +27,7 @@ from ritmelli.ports.sound_device.effects import (
 from ritmelli.ports.sound_device.reopen_test import closing, logged, started
 from ritmelli.ports.sound_device.run import open_devices
 from ritmelli.ports.sound_device.start_test import UMC, Mapping, until
+from ritmelli.ports.sound_device.start_test import layout as layout
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
 
@@ -35,8 +38,8 @@ LOST = FilterReaderLost
 
 
 @pytest.fixture
-def mapping(monkeypatch: pytest.MonkeyPatch, pytestconfig: pytest.Config) -> Mapping:
-    made = Mapping(pytestconfig.rootpath / "filter/abi/ring.layout.json", 0)
+def mapping(monkeypatch: pytest.MonkeyPatch, layout: Path) -> Mapping:
+    made = Mapping(layout, 0)
     readers = made.record["leitor"][0]
     readers["batida"], readers["ep"][:2] = NOW, (123, 456)
     monkeypatch.setattr(start, "tick_ms", lambda: int(readers["batida"].max()))
@@ -170,28 +173,42 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
 ) -> None:
     log, pump, use = logged(monkeypatch), Pump(monkeypatch, mapping), Sound.use
     post, readers = pump.posted.append, mapping.record["leitor"][0]
+    in_a_lap, aim, held = threading.Barrier(2, timeout=1), Ring.target, False
 
-    def used_after_a_block(sound: Sound, device: Device, target: int) -> None:
+    def used_in_a_lap(sound: Sound, device: Device, target: int) -> None:
         filters_give_a_block(mapping)
+        if not isinstance(device, Nothing):
+            in_a_lap.wait()
         use(sound, device, target)
 
+    def aimed(ring: Ring, target: int) -> None:
+        nonlocal held
+        readers["batida"] += held
+        held = in_a_lap.n_waiting > 0
+        if held:
+            in_a_lap.wait()
+            in_a_lap.wait()
+        aim(ring, target)
+
     readers["ep"][0] = 0
-    outcomes, targets = [closing(log, n) for n in range(4)], [0, 123, 456, 789]
+    outcomes, targets = [closing(log, n) for n in range(3)], [0, 456, 789]
     started(monkeypatch, request, log, outcomes, targets, mapping, post)
-    monkeypatch.setattr(Sound, "use", used_after_a_block)
+    monkeypatch.setattr(Sound, "use", used_in_a_lap)
+    monkeypatch.setattr(Ring, "target", aimed)
     filters_give_a_block(mapping, True, True)
     assert pump.told() == []
     readers["ep"][0] = 123
     open_devices(ASKED, post)
+    in_a_lap.wait()
+    filters_give_a_block(mapping, first=2)
+    assert pump.told() == [DevicesOpened]
     filters_give_a_block(mapping)
-    assert pump.told() == [DevicesOpened, BACK]
-    open_devices(ASKED, post)
-    filters_give_a_block(mapping)
-    assert pump.told() == [DevicesOpened, BACK]
+    assert pump.told() == [BACK]
     filters_give_a_block(mapping, True, False)
     assert pump.told() == [LOST]
     filters_give_a_block(mapping, True, True)
     assert pump.told() == [BACK]
     open_devices(ASKED, post)
+    in_a_lap.wait()
     filters_give_a_block(mapping)
     assert pump.told() == [DevicesOpened]
