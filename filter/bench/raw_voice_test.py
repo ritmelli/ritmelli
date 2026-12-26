@@ -60,12 +60,9 @@ def take_turns(
         np.testing.assert_array_equal(*both, f"at {ms} ms")
 
 
-@pytest.mark.parametrize(
-    ("before", "gains"), [(0, [1.0]), (0x500070007, [3.0, 0.0, 1e-9])]
-)
-def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
-    fresh: NDArray[np.void], before: int, gains: list[float]
-) -> None:
+def read_back(new: NDArray[np.void], before: int, *gains: float) -> None:
+    """Blocks with these gains, in turns, on an area that had that many before."""
+    fresh = new.copy()
     start, count, wide = 3 * before, before, before % 2**32
     fresh["blocks"]["start"][0, (count - 1) % 64] = start
     fresh["written"] = count
@@ -88,6 +85,13 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
             fresh["owner"], fresh["owner_beat"] = FIRST, now
             fresh["written"] = count
         np.testing.assert_array_equal(area.view(np.uint8), fresh.view(np.uint8))
+
+
+def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
+    fresh: NDArray[np.void],
+) -> None:
+    read_back(fresh, 0, 1.0)
+    read_back(fresh, 0x500070007, 3.0, 0.0, 1e-9)
 
 
 def test_who_takes_the_place_of_a_stopped_owner_only_beats_for_500_ms_more(
