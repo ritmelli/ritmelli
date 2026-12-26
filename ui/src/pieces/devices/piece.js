@@ -128,13 +128,14 @@ export function mount(root, { send, mirror, t }) {
    * @param {string} chosen
    * @param {string | null} used
    * @param {boolean} gone
+   * @param {HTMLOptionElement | null} none
    */
-  function choices(select, line, options, chosen, used, gone) {
+  function choices(select, line, options, chosen, used, gone, none) {
     const kept = options.every(({ value }) => value !== chosen);
     select.replaceChildren(...options);
     if (kept) {
       const name = gone ? t("devices.disconnected", { name: chosen }) : chosen;
-      select.insertBefore(new Option(name, chosen), select.querySelector('[value=""]'));
+      select.insertBefore(new Option(name, chosen), none);
     }
     select.value = chosen;
     line.textContent = kept && used && used !== chosen ? t("devices.line_used", { name: used }) : "";
@@ -160,13 +161,13 @@ export function mount(root, { send, mirror, t }) {
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
       const mics = [ownMic, ...inputs.map((name) => new Option(name, name))];
-      choices(mic, micUsed, mics, now.chosen_mic, now.active_mic, micGone);
+      choices(mic, micUsed, mics, now.chosen_mic, now.active_mic, micGone, null);
       const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
       const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
       const none = new Option(t("devices.no_headphones"), "");
       const outputs = [ownOut, ...now.outputs.filter(real).map((name) => new Option(name, name)), none];
       const out = now.active_headphones ?? nothing;
-      choices(headphones, headphonesUsed, outputs, now.chosen_headphones, out, headphonesGone);
+      choices(headphones, headphonesUsed, outputs, now.chosen_headphones, out, headphonesGone, none);
     }
     const autoOn = mirror.state.mix?.auto_level ?? true;
     autoLevel.setAttribute("aria-checked", String(autoOn));
