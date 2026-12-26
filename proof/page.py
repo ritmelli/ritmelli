@@ -346,12 +346,33 @@ def carried() -> None:
         app.unnamed()
 
 
+def closing(asked: bool, times: int = 24) -> None:
+    """Closes the app with the page open, many times, and prints each error of the app in the journal. asked: this script read a state event, and left the stream, before."""
+    seen: dict[str, int] = {}
+    for n in range(times):
+        app = App(f"closed by the X, {n + 1} of {times}, {'after' if asked else 'with no'} read of the events by this script")
+        if not until(60, page_there):
+            raise RuntimeError("no page")
+        time.sleep(3)
+        if asked:
+            state()
+        app.close("the X")
+        app.none("after it closed")
+        for each in app.journal():
+            if each["kind"] == "fault":
+                what = f"{each['where']} {each['fault']['type']} opens={each['opens']}"
+                if what not in seen or each["where"] == "asyncio":
+                    print(f"    {json.dumps(each)}")
+                seen[what] = seen.get(what, 0) + 1
+    say(f"SUMMARY errors in {times} runs:", seen)
+
+
 runtime = "?"
 with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, RUNTIME) as key:
     runtime = winreg.QueryValueEx(key, "pv")[0]
 say("Windows", ".".join(map(str, sys.getwindowsversion()[:3])), "WebView2", runtime)
 try:
-    {"healthy": healthy, "plants": plants, "carried": carried}[sys.argv[2]]()
+    {"healthy": healthy, "plants": plants, "carried": carried, "closes": lambda: closing(False), "asked": lambda: closing(True)}[sys.argv[2]]()
 except Exception as error:
     check(f"the proof ran to its end: {type(error).__name__}: {error}", False)
     raise

@@ -22,7 +22,7 @@
 # Usage: clean_machine.ps1 -Build <the folder with build-info.json and the setup>
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build)
-& "$PSScriptRoot\..\..\proof\page.ps1" -Build $Build -What carried
+& "$PSScriptRoot\..\..\proof\page.ps1" -Build $Build -What closes
 exit $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 # Get-Build, Install, the test hook, Get-Listeners, Format-Seconds, Get-Caps, Send-Command and, from crossing_photo.ps1,

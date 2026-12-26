@@ -75,7 +75,7 @@ let made = 0;
 function displacementMap(w, h, r, bezel) {
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-  const image = pen.createImageData(0, h);
+  const image = pen.createImageData(w, h);
   const bx = w / 2 - r;
   const by = h / 2 - r;
   for (let y = 0; y < h; y++) {
