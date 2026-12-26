@@ -16,6 +16,7 @@ const SAME_COLOR = 36;
 const LEAST_ROWS = 0.04;
 const LEAST_COLUMNS = 0.06;
 const MOST_BANDS = 0.8;
+const segmenter = new Intl.Segmenter();
 /** @type {Map<string, Picture | Set<HTMLImageElement>>} */
 const pictures = new Map();
 
@@ -73,7 +74,8 @@ export function cover(track, short) {
     const { hash, colors: [back, front, dot] } = coverColors(track.ref);
     const title = track.title.trim();
     Object.assign(box.style, { background: back, color: front });
-    box.replaceChildren(...(short ? [title.charAt(0).toUpperCase()] : drawn(hash, dot, title)));
+    const first = segmenter.segment(title).containing(0)?.segment ?? "";
+    box.replaceChildren(...(short ? [first.toUpperCase()] : drawn(hash, dot, title)));
   };
   if (!track.thumb) {
     lettered();
