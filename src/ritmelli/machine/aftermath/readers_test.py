@@ -4,8 +4,10 @@ import threading
 from pathlib import Path
 from typing import override
 
+import pytest
+
 from ritmelli.kernel.codec import Json
-from ritmelli.machine.aftermath.readers import follow, lines
+from ritmelli.machine.aftermath.readers import Stopped, follow, lines
 
 
 class Log:
@@ -124,3 +126,12 @@ def test_a_log_that_starts_again_in_the_middle_of_a_read_loses_and_repeats_nothi
     log.bookmark = follow(log.file, log.copy, log.bookmark, never, tell)
     assert b"".join(told).decode() + log.told() == "a\nb\nc\n"
     assert log.told() == ""
+
+
+def test_an_app_that_closes_during_the_read_of_a_short_log_keeps_no_bookmark(
+    tmp_path: Path,
+) -> None:
+    log, closes = Log(tmp_path), threading.Event()
+    log.write("a\n")
+    with pytest.raises(Stopped):
+        follow(log.file, log.copy, [], closes, lambda _: closes.set())

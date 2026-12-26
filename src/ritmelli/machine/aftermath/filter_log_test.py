@@ -1,11 +1,7 @@
 import re
 from pathlib import Path
-from threading import Event
-
-import pytest
 
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.machine.aftermath.readers import Opening, Stopped, readers
 from ritmelli.machine.aftermath.start_test import opened
 from ritmelli.machine.installed_test import MICFX
 from ritmelli.reports.allowlist_test import SECRETS
@@ -54,12 +50,12 @@ def test_each_failure_the_filter_writes_is_counted_with_its_number(
     failures = [
         said("carregada"),
         said("CreateFileMapping", 5).replace(b" 5", b" 05"),
-        said("CreateFileMapping", 8),
+        said("CreateFileMapping", 1455),
         said("Initialize", 72, "nosso", "RAW", "?", 0, ""),
         said("LockForProcess: ", 2, 48e3, "SEM", -1, "sinc", 1, 1, 9, "SEM MEMORIA", 0),
         said("%s: hr=0x%08lx (", ENTRY, 0x80000000),
         said("%s: hr=0x%08lx formato", HOST_ENTRY, 0x88890008, 3, 2, 4, 32, 48e3),
-        said("hospedeiro %d: o fabricante", 0, 0xC1, 0x80040154),
+        said("hospedeiro %d: o fabricante", 0, 0xC1, 0x8007007E),
         said("hospedeiro %d: sem", 0, 0),
         said("hospedeiro %d Initialize", 0, 80, "RAW", "?", 0, 0xFFFFFFFF),
         said(
@@ -69,12 +65,12 @@ def test_each_failure_the_filter_writes_is_counted_with_its_number(
         said("CreateInstance: hr", 0xD0000022, 0xC1),
     ]
     assert told(tmp_path, recorded, *failures) == [
-        ("filter.no_ring", {"count": 2, "winerror": 8}),
+        ("filter.no_ring", {"count": 2, "winerror": 1455}),
         ("filter.unknown_microphone", {"count": 2}),
         ("filter.locked_without_ring", {"count": 2}),
         ("filter.no_effect_memory", {"count": 2}),
         ("filter.lock_failed", {"count": 2, "winerror": 0x88890008}),
-        ("filter.vendor_effect_missing", {"count": 2, "winerror": 0x80040154}),
+        ("filter.vendor_effect_missing", {"count": 2, "winerror": 0x8007007E}),
         ("filter.vendor_effect_failed", {"count": 1, "winerror": 0xFFFFFFFF}),
         ("filter.no_music_format", {"count": 1}),
         ("filter.not_created", {"count": 1, "winerror": 0xD0000022}),
@@ -120,13 +116,7 @@ def test_the_app_that_closes_in_the_middle_tells_nothing_and_counts_it_all_later
     tmp_path: Path, recorded: Told
 ) -> None:
     assert told(tmp_path, recorded) == []
-    line, closes = said("carregada"), Event()
-    (tmp_path / "microfone/log/micfx.log").write_bytes(line)
-    closes.set()
-    with pytest.raises(Stopped):
-        readers["filter_log"](Opening(tmp_path, closes), [])
-    assert recorded == []
-    assert told(tmp_path, recorded, *[line] * 499) == []
+    assert told(tmp_path, recorded, *[said("carregada")] * 500) == []
     [_, pause, _] = opened(tmp_path, None, None)
     assert pause is not None and 0 < pause < 0.01
     assert [each["numbers"] for each in recorded] == [{"count": 500}]
