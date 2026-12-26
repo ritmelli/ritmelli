@@ -4,6 +4,7 @@ done = {type = "Plan | None", default = "None", shown = ["phone"]}
 stage = {type = "Literal['idle', 'waiting', 'due', 'finding', 'planning', 'armed', 'overlap']", default = "'idle'", shown = ["phone"]}
 qid = {type = "str | None", default = "None", shown = ["phone"]}
 armed = {type = "Armed | None", default = "None"}
+burst = {type = "Literal['asked', 'changed'] | None", default = "None"}
 
 [type.Armed]
 entry = {type = "Entry"}

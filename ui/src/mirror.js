@@ -1,3 +1,5 @@
+import { open } from "./transports/local.js";
+
 /**
  * The mirror: the copy of the state on the page, that every piece reads.
  *
@@ -29,7 +31,7 @@
  * Each text is one table of texts.toml, with en and pt, such as ["deck.next"]. t(key, params) gives it in the language
  * of the browser, with each {name} taken from params.
  *
- * Only the connection to /api/events writes the mirror. It comes back after 1, 2 and 4 s, then every 8 s, and at once
+ * Only the open transport writes the mirror. It comes back after 1, 2 and 4 s, then every 8 s, and at once
  * when the page comes back into view: the old one may have died with no word. The event disconnected reloads the page,
  * and so does a caps with another role than the page shows: the page comes back with the role it has now. Each caps
  * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
@@ -60,8 +62,8 @@ let meter = null;
 let tries = 0;
 let retryTimer = 0;
 let offlineTimer = 0;
-/** @type {EventSource | null} */
-let source = null;
+/** @type {(() => void) | null} */
+let closeTransport = null;
 /** @type {Set<() => void>} */
 const listeners = new Set();
 /** @type {Set<() => void>} */
@@ -115,36 +117,43 @@ function reached() {
 }
 
 function lost() {
-  source?.close();
+  closeTransport?.();
   retryTimer = setTimeout(connect, RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]);
   if (!tries) count();
   tries += 1;
 }
 
-function connect() {
-  clearTimeout(retryTimer);
-  source?.close();
-  source = new EventSource("/api/events");
-  source.addEventListener("open", reached);
-  source.addEventListener("error", lost);
-  source.addEventListener("caps", (event) => {
-    const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+/**
+ * What the open transport calls, with each given frozen.
+ * @typedef {typeof page} Page
+ */
+const page = {
+  reached,
+  lost,
+  /** @param {{role: Role, commands: readonly (keyof Commands)[], run: string}} given */
+  caps(given) {
     if (run && given.run !== run) location.reload();
     ({ role, commands: caps, run } = given);
     tell();
-  });
-  source.addEventListener("state", (event) => {
-    const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+  },
+  /** @param {{rev: number, state: State}} given */
+  state(given) {
     const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
     ({ rev } = given);
     state = Object.freeze(Object.fromEntries(seen));
     tell();
-  });
-  source.addEventListener("meter", (event) => {
-    meter = JSON.parse(event.data, (_, value) => Object.freeze(value));
+  },
+  /** @param {Readonly<Meter>} given */
+  meter(given) {
+    meter = given;
     runEach(hearers);
-  });
-  source.addEventListener("disconnected", () => location.reload());
+  },
+};
+
+function connect() {
+  clearTimeout(retryTimer);
+  closeTransport?.();
+  closeTransport = open(page);
 }
 
 document.addEventListener("visibilitychange", () => {

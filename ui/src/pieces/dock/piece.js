@@ -53,6 +53,7 @@ document.head.append(sheet);
 export function mount(root, { send, mirror, t }) {
   root.className = "glass-raised";
   root.innerHTML = MARKUP;
+  root.setAttribute("data-takes-records", "");
   refract(root, "raised");
   const part = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   const [nextUp, thumb, small, strong, autoplay, count] =
