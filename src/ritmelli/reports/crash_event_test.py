@@ -6,12 +6,12 @@ from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT, lines
 
 DEBUG_ID = "812bb686-c3d7-498e-930a-3ad751eae3e9-1b"
-UNNAMED = {"name": "micfx.dll", "version": "1.2.0.0"}
+NO_DEBUG_ID = {"name": "micfx.dll", "version": "1.2.0.0"}
 CODE = {"exception": 3221225477}
 CRASH: dict[str, Any] = {
     "kind": "crash",
     "process": "filter",
-    "module": {**UNNAMED, "debug_id": DEBUG_ID},
+    "module": {**NO_DEBUG_ID, "debug_id": DEBUG_ID},
     "numbers": {**CODE, "offset": 6699, "size": 151552},
 }
 PLACE = ["micfx.dll", "1.2.0.0", "0x1a2b"]
@@ -36,7 +36,7 @@ def test_a_crash_with_a_debug_id_gives_sentry_the_address_and_the_module() -> No
 @pytest.mark.parametrize(
     ("changes", "place"),
     [
-        ({"module": UNNAMED}, PLACE),
+        ({"module": NO_DEBUG_ID}, PLACE),
         ({"module": {"name": "other"}, "numbers": CODE}, ["other"]),
     ],
 )
