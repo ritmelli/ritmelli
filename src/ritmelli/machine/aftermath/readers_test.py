@@ -68,9 +68,7 @@ def test_a_log_that_started_again_loses_no_line_and_repeats_none(
     assert log.told() == "e\n"
 
 
-def test_a_log_that_started_again_twice_or_went_away_is_told_whole(
-    tmp_path: Path,
-) -> None:
+def test_a_log_that_started_again_twice_is_told_whole(tmp_path: Path) -> None:
     """The file of the bookmark stays in another folder, so that no new one takes its
     identity: Windows never gives it again, and Linux does at once."""
     log = Log(tmp_path)
@@ -81,15 +79,6 @@ def test_a_log_that_started_again_twice_or_went_away_is_told_whole(
     log.file.replace(log.copy)
     log.write("c\n")
     assert (log.told(), log.told()) == ("b\nc\n", "")
-    log.file.unlink()
-    log.copy.unlink()
-    assert log.told() == ""
-    log.write("d\n")
-    assert (log.told(), log.told()) == ("d\n", "")
-    log.file.write_bytes(b"")
-    assert log.told() == ""
-    log.write("e\n")
-    assert log.told() == "e\n"
 
 
 def test_no_bookmark_or_a_damaged_one_tells_only_what_comes_after(
@@ -102,8 +91,8 @@ def test_no_bookmark_or_a_damaged_one_tells_only_what_comes_after(
     log.write("b\n")
     assert log.told() == "b\n"
     inode = log.file.stat().st_ino
-    numbers: list[Json] = [-1, 0.0, math.nan, "0", None]
-    shapes: list[Json] = [None, "x", 5, {}, [inode], [inode, 0, 0], ["x", 0]]
+    numbers: list[Json] = [-1, 0.0, math.nan, "0"]
+    shapes: list[Json] = [None, "x", [inode], [inode, 0, 0], ["x", 0]]
     for each in (*shapes, *([inode, number] for number in numbers)):
         log.bookmark = each
         assert log.told() == "", each

@@ -16,7 +16,7 @@ from ritmelli.kernel.codec import Json
 SLICE = Constant(200, "lines", why="Python works on them for less than 1 ms.")
 PAUSE_S = Constant(0.002, "s", why="The thread of the sound takes its turn in it.")
 LONGEST = 64 << 10
-BLOCK = Constant(16 << 10, "bytes", why="Ten searches in it take less than 1 ms.")
+BLOCK = Constant(16 << 10, "bytes", why="A reader searches it in less than 1 ms.")
 
 
 class Opening(NamedTuple):
@@ -27,8 +27,8 @@ class Opening(NamedTuple):
 
 
 class Stopped(BaseException):
-    """The app closes in the middle of a file, so what was read of it is not all. No
-    reader takes it for an error of its own."""
+    """The app closes during a read, whose bookmark would not be kept. No reader takes
+    it for an error of its own."""
 
 
 Reader = Callable[[Opening, Json], Json]
@@ -105,4 +105,6 @@ def follow(
                 if len(block) == BLOCK and stopped.wait(PAUSE_S):
                     raise Stopped
             kept = [inode, at]
+    if stopped.is_set():
+        raise Stopped
     return kept

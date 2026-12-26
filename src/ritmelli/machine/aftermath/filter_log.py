@@ -12,7 +12,7 @@ from ritmelli.machine.installed import FILTER_LOG
 
 FAILED = rb"hr=(0x[89a-f][0-9a-f]{7})"
 SAYS: dict[LiteralString, re.Pattern[bytes]] = {
-    "filter.no_ring": re.compile(rb"CreateFileMapping falhou: (0|[1-9]\d{0,9})"),
+    "filter.no_ring": re.compile(rb"CreateFileMapping falhou: (0|[1-9]\d*)"),
     "filter.unknown_microphone": re.compile(rb"microfone \? \("),
     "filter.locked_without_ring": re.compile(rb"anel SEM, vaga"),
     "filter.no_effect_memory": re.compile(rb"efeito SEM MEMORIA \("),
@@ -23,7 +23,7 @@ SAYS: dict[LiteralString, re.Pattern[bytes]] = {
     "filter.vendor_effect_failed": re.compile(rb"fabricante " + FAILED),
     "filter.no_music_format": re.compile(rb"musica e efeito NAO"),
     "filter.not_created": re.compile(rb"CreateInstance: " + FAILED),
-    "filter.loaded": re.compile(rb"pid \d+: carregada\r\n"),
+    "filter.loaded": re.compile(rb"carregada"),
 }
 
 
@@ -32,7 +32,7 @@ def filter_log(opening: Opening, bookmark: Json, /) -> Json:
     """One line can say more than one failure. `filter.loaded` is none of them: a new
     process of the audio service has the filter. Of the error numbers of a failure, the
     last one goes with the count. The journal gets them once the whole log is read, so
-    an app that closes in the middle tells nothing twice."""
+    an app that closes in the middle tells nothing, and the next read counts it all."""
     log = opening.app / FILTER_LOG
     found = dict[LiteralString, dict[str, int]]()
 
