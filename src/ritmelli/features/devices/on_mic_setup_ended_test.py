@@ -7,6 +7,7 @@ from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, State
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import (
     CheckDevices,
     MicChecked,
@@ -16,6 +17,7 @@ from ritmelli.ports.sound_device.effects import (
 )
 
 USB = "Mic (Usb)"
+LOOK = Wait(2.0, lane="devices.again")
 CHOSEN = State().put(DevicesState(USB, "Phones"))
 
 
@@ -54,15 +56,17 @@ def test_a_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
     preparing = mic_checked(State(), late).state.put(without)
     shown = preparing if other is None else errored(preparing, other)
     for left in (State().put(without), shown):
-        assert mic_checked(left, late) == Outcome(left)
+        assert mic_checked(left, late) == Outcome(left, effects=(LOOK,))
     failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
     ended = mic_setup_ended(shown, failed)
     assert ended.state[DevicesState].mic_setup_for == (USB,)
     ready = mic_setup_ended(shown, MicSetupEnded(RunMicSetup(USB), None))
     every = CheckDevices(only_recorded=False)
     assert ready.effects == (OpenDevices("default", "default"), every)
-    for done in (ended, mic_checked(ready.state, late)):
-        assert (done.effects, done.state[PlaybackState].error) == ((), other)
+    checked = mic_checked(ready.state, late)
+    assert (ended.effects, checked.effects) == ((), (LOOK,))
+    for done in (ended, checked):
+        assert done.state[PlaybackState].error == other
 
 
 def test_a_mic_that_the_list_may_still_have_is_prepared() -> None:

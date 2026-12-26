@@ -3,10 +3,13 @@ from dataclasses import replace
 from ritmelli.features.devices.ops.left import left
 from ritmelli.features.devices.ops.mic_setup_over import mic_setup_over
 from ritmelli.features.devices.state import DevicesState
+from ritmelli.features.devices.tuning import LIST_TRIES
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Outcome, Result, State, message, on
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import CheckDevices, MicChecked, RunMicSetup
+from ritmelli.ports.sound_device.tuning import WATCH_S
 
 
 @on(MicChecked)
@@ -21,7 +24,9 @@ def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
         check = CheckDevices(only_recorded=True)
         return Outcome(ready.put(checked), effects=(check,))
     if left(devices, event.mic):
-        return Outcome(mic_setup_over(state, event.mic))
+        again = Wait(WATCH_S, lane="devices.again")
+        looks = (again,) if devices.list_reopens < LIST_TRIES else ()
+        return Outcome(mic_setup_over(state), effects=looks)
     if event.mic in devices.mic_setup_for:
         not_ready = message(__name__, "devices.mic_not_ready", name=event.mic)
         return Outcome(errored(state, not_ready))
