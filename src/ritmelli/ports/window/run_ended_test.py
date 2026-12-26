@@ -85,21 +85,22 @@ def test_a_process_of_the_page_that_fails_is_told_by_its_kind_and_its_exit_code(
     assert not [each for each in SECRETS if each in json.dumps(recorded)]
 
 
-def test_a_page_that_goes_on_not_answering_is_told_once_a_minute(
+def test_a_page_that_goes_on_not_answering_is_told_once_in_each_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[Record]
 ) -> None:
     clock = [0.0]
     monkeypatch.setattr(run, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(run, "AGAIN_S", 30)
 
     def life(window: Window) -> None:
         window.events.before_show.set()
         window.webview2_started()
-        for now in range(0, 136, 15):
+        for now in range(0, 80, 10):
             clock[0] = now
             fail(window, Kind.RenderProcessUnresponsive, 259)
 
     lived(monkeypatch, tmp_path, life)
-    assert [each["numbers"]["seconds"] for each in recorded] == [0, 60, 120]
+    assert [each["numbers"]["seconds"] for each in recorded] == [0, 30, 60]
 
 
 def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(

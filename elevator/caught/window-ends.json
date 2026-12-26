@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/diagnostics/outside.py", "rule": "W505", "time": "2026-12-26T09:58:43+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/run_state_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T09:59:37+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ef0e73b88b0fb60f8c395cd0668c33696263cc9f9c8c650388e897c986136245"
+  "fingerprint": "f29cc437e7832324d7084d3270ab26ef9c2a5a8eaf86f065e0606ae7814545b5"
 }
