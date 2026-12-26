@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 
@@ -114,14 +115,14 @@ def test_a_load_feeds_its_new_generation_then_loads_it_and_sets_its_repeat() -> 
     sound, posted = attached()
     run.set_music_gain(SetMusicGain(0.4), posted.append)
     run.load_deck(A, posted.append)
-    run.load_deck(B, posted.append)
+    run.load_deck(replace(B, paused=True), posted.append)
     assert sound.calls == [
         MusicGain(level=0.4),
         Feed(generation=1, stream="a.webm", seconds=1.5, measure=False, repeat=True),
         Load(token=1, deck=0, generation=1, seconds=1.5),
         Loop(on=True),
         Feed(generation=2, stream="b.webm", seconds=0.0, measure=False, repeat=False),
-        Load(token=2, deck=0, generation=2, seconds=0.0),
+        Load(token=2, deck=0, generation=2, seconds=0.0, paused=True),
         Loop(on=False),
     ]
 

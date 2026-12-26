@@ -3,6 +3,7 @@ from pathlib import Path
 
 import canvas_not_painted_again_when_restored as rule
 import pytest
+from run_test import SCRIPTS, read
 
 CABLES = """\
   const canvas = document.createElement("canvas");
@@ -66,14 +67,9 @@ def flagged(first: int, source: str) -> list[int]:
 
 
 @pytest.mark.parametrize("pr", CASES)
-def test_it_flags_each_occurrence_where_it_makes_the_canvas(
-    pr: str, tmp_path: Path
-) -> None:
-    path, first, source, name = CASES[pr]
-    (tmp_path / path).parent.mkdir(parents=True)
-    (tmp_path / path).touch()
-    assert tmp_path / path in tmp_path.glob(rule.FILES)
-    found = rule.check(Path(path), ast.parse(""), "\n" * (first - 1) + source)
+def test_it_flags_each_occurrence_where_it_makes_the_canvas(pr: str) -> None:
+    _, first, source, name = CASES[pr]
+    found = rule.check(Path(), ast.parse(""), "\n" * (first - 1) + source)
     assert found == [(first, rule.MESSAGE.format(name))]
     assert flagged(first, f"{source}{name}{LISTENER}, draw);\n") == []
 
@@ -94,3 +90,8 @@ def test_a_canvas_put_on_the_page_another_way_is_flagged_unless_it_listens() -> 
 
 def test_a_canvas_kept_off_the_page_passes() -> None:
     assert flagged(1, OFF_THE_PAGE) == []
+
+
+def test_it_reads_each_script_of_src_and_none_outside(tmp_path: Path) -> None:
+    wanted = sorted([*SCRIPTS, *TODAY, *(path for path, *_ in CASES.values())])
+    assert read(rule.FILES, tmp_path, (*wanted, "ui/eslint.config.js")) == wanted
