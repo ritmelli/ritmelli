@@ -5,6 +5,7 @@ import pytest
 
 from ritmelli.ports.session.relink import (
     LAST_TRY_S,
+    LOST_S,
     UNREACHABLE_S,
     WAIT_SPREAD,
     Clock,
@@ -102,17 +103,26 @@ def test_a_network_that_drops_after_each_return_goes_on_with_few_links() -> None
 
 
 def test_the_time_left_cuts_only_a_try_that_is_not_up() -> None:
-    def after_a_late_wake(then: Once) -> tuple[str, list[str]]:
+    def after_a_late_wake(
+        then: Once, at: float = UNREACHABLE_S - 0.01, drops: bool = False
+    ) -> tuple[str, list[str], int]:
         time = Time()
+        tries = 0
 
         async def wakes_late(seconds: float) -> None:
-            time.at = UNREACHABLE_S - 0.01
+            time.at = at
 
         async def once(up: Callable[[], None]) -> str | None:
-            return await then(up) if time.at else None
+            nonlocal tries
+            tries += 1
+            if tries > 1:
+                return await then(up)
+            if drops:
+                up()
+            return None
 
         time.clock = time.clock._replace(sleep=wakes_late)
-        return ran(once, time)
+        return *ran(once, time), tries
 
     async def silent(up: Callable[[], None]) -> None:
         await asyncio.Event().wait()
@@ -125,7 +135,12 @@ def test_the_time_left_cuts_only_a_try_that_is_not_up() -> None:
     async def broken(up: Callable[[], None]) -> None:
         raise TimeoutError
 
-    assert after_a_late_wake(silent) == ("unreachable", [])
-    assert after_a_late_wake(answered) == ("call_ended", ["linked"])
+    assert after_a_late_wake(silent) == ("unreachable", [], 2)
+    assert after_a_late_wake(answered) == ("call_ended", ["linked"], 2)
     with pytest.raises(TimeoutError):
         after_a_late_wake(broken)
+    for late in (0, 0.2):
+        never_up = after_a_late_wake(silent, UNREACHABLE_S + late)
+        assert never_up == ("unreachable", [], 1)
+        dropped = after_a_late_wake(silent, LOST_S + late, drops=True)
+        assert dropped == ("lost", ["linked", "lost"], 1)

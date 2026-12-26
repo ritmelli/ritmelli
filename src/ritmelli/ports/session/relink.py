@@ -99,7 +99,10 @@ class Relink:
             self._say("linked")
 
         while True:
-            limit = asyncio.timeout(until - self._clock.now())
+            left = until - self._clock.now()
+            if left <= 0:
+                return reason
+            limit = asyncio.timeout(left)
             try:
                 async with limit:
                     ended = await self._once(up)
