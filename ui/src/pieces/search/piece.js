@@ -5,7 +5,6 @@ import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { LINK } from "../link.js";
-import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
@@ -134,12 +133,18 @@ export function mount(root, { send, mirror, t }) {
     : `<span class="get">${icon("download")}</span>${gauge}<span class="kept">${icon("check")}</span>`;
   const count = made("span", "count");
   const retry = made("button", "retry", t("search.retry"));
-  const watcher = new IntersectionObserver(
+  /**
+   * One asks for the next page when the end of the YouTube rows shows, the other 600 px before. The early one holds
+   * while the desk has records of the shelf under those rows: its page would push them away before a person could
+   * click one.
+   */
+  const watchers = [false, true].map((early) => new IntersectionObserver(
     (seen) => {
+      if (early && lit && !shelf.hidden) return;
       if (seen.some((each) => each.isIntersecting)) next();
     },
-    { rootMargin: "0px 0px 600px 0px" },
-  );
+    { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
+  ));
   /** @type {Looked | null} */
   let looked = null;
   /** @type {readonly Hit[]} */
@@ -210,10 +215,7 @@ export function mount(root, { send, mirror, t }) {
     looked = now;
     roll.scrollTop = 0;
     draw();
-    if (holdsEntry()) {
-      scrollTo({ top: 0, behavior: scrollBehavior() });
-      pushBack("search", close);
-    }
+    if (holdsEntry()) pushBack("search", close);
     if (link) return;
     const first = await ask(text, 0);
     if (looked !== now) return;
@@ -245,8 +247,10 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function again() {
-    watcher.disconnect();
-    watcher.observe(tail);
+    for (const watcher of watchers) {
+      watcher.disconnect();
+      watcher.observe(tail);
+    }
   }
 
   function hide() {
