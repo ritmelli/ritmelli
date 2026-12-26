@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import cast
 
 CASES = "tools/lint/ruff/*"
-BUILT = "filter/apo/saida/*.dll"
+BUILT = ("filter/apo/saida/*.dll", "filter/bench/out/*.dll")
 CONFORMANCE = "src/ritmelli/features"
 PAIRS = (
     (ast.Lt, ast.LtE),
@@ -375,7 +375,7 @@ def survivors(
 def copied(root: Path, into: Path) -> Path:
     git = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     listed = subprocess.run(git, cwd=root, capture_output=True, timeout=GIT_TIMEOUT)
-    built = [each.relative_to(root) for each in root.glob(BUILT)]
+    built = [each.relative_to(root) for glob in BUILT for each in root.glob(glob)]
     for name in [*listed.stdout.decode().split("\0"), *built]:
         if (root / name).is_file():
             (into / name).parent.mkdir(parents=True, exist_ok=True)
