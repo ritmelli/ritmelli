@@ -115,6 +115,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - mesa = desk (the layout of the pc)
 - mini-cabeçalho = mini header (the strip at the top of the panes Effects, Queue and Shelf: the cover, the title, play and the progress of the track on the deck; a tap on it brings back the player)
 - modo real = run mode (the --run: the app as it opens on the PC of a person, on port 8799 and the home network, with its window)
+- módulo público = public module (a DLL or an exe whose name may leave the PC when a native crash is in it: one that the setup brings, or one of Windows on a fixed list; any other goes as `other`)
 - montagem de teste = test build (a setup built from main for the crossing, never published)
 - montagem do som = sound start (the function outside audio/ that joins the Windows parts to the sound and starts it)
 - motivo = reason (why the app did less than it could: a code written in the source, such as `transition.short_start`, with numbers; alone it is never worth a report)
