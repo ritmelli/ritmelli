@@ -53,7 +53,8 @@ def test_a_bend_refused_or_late_for_its_bent_block_crosses_by_volume_on_a_as_it_
 ) -> None:
     beat_draft(monkeypatch, BEND)
     planned = plan(HARD, 0.0, B, 0.0, Splice(25), GENERATION, lambda: clock, bend)
-    assert planned == Planned(6975, 6945, 75, 0.75, 0.0, volume(99.75, 0.5, 0.25))
+    crossed = replace(volume(99.75, 0.5, 0.25), file_end=100.01)
+    assert planned == Planned(6975, 6945, 75, 0.75, 0.0, crossed)
 
 
 def test_a_beat_plan_with_no_bend_of_its_own_goes_on_the_bent_block_of_a_bent_a(
@@ -61,6 +62,7 @@ def test_a_beat_plan_with_no_bend_of_its_own_goes_on_the_bent_block_of_a_bent_a(
 ) -> None:
     beat_draft(monkeypatch, None)
     out = HARD._replace(bent=(6500, LABELS))
-    beat = replace(volume(LABELS[300], 0.5, 0.25), beat=True)
+    file_end = LABELS[500] + 0.01
+    beat = replace(volume(LABELS[300], 0.5, 0.25), beat=True, file_end=file_end)
     planned = plan(out, 0.0, B, 0.0, Splice(25), GENERATION)
     assert planned == Planned(6800, 6770, 75, 0.75, 0.0, beat)

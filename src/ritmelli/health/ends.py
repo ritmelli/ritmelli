@@ -1,15 +1,16 @@
-"""The ends of the track on the deck, for the watch. The state cannot show them: with
-a next track, the reaction to an end already puts it on the deck, as a skip does."""
+"""How each track left the deck by itself, for the watch: an end or a handover. The
+state cannot show them: with a next track, the reaction to either already puts it on
+the deck, as a skip does."""
 
 from collections import deque
 from functools import wraps
 from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
-from ritmelli.audio.effects import DeckEnded
+from ritmelli.audio.effects import DeckEnded, DeckHandedOver, Plan
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.near_end import near_end
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.kernel import Constant, Outcome, State
 from ritmelli.kernel.command import Registry
 
@@ -27,31 +28,56 @@ class DeckEnd(NamedTuple):
     seconds: float
 
 
-_unseen = deque[DeckEnd](maxlen=int(UNSEEN))
+class HandedOver(NamedTuple):
+    """The same for a track that left in a handover, which gives no end, and the second
+    its audio was read to."""
+
+    state: State
+    seconds: float
+    read: float
+
+
+_unseen = deque[DeckEnd | HandedOver](maxlen=int(UNSEEN))
 
 
 def heard(registry: Registry, /) -> Registry:
-    """The same registry, which also keeps each end that the kernel takes. The kernel
-    drops an end that comes after a skip or a stop, so that one is not kept."""
-    key = "queue", DeckEnded
-    react = registry.reactions[key]
+    """The same registry, which also keeps each end and each handover that counts. The
+    kernel drops an end that comes after a skip or a stop, and the reaction to a
+    handover that comes after one gives the state back as it was: neither is kept. Nor
+    is a handover whose plan does not say what was read."""
+    end, handover = ("queue", DeckEnded), ("transition", DeckHandedOver)
+    on_end, on_handover = registry.reactions[end], registry.reactions[handover]
 
-    @wraps(react)
-    def kept(state: State, event: DeckEnded, /) -> Outcome[Any]:
+    @wraps(on_end)
+    def ended(state: State, event: DeckEnded, /) -> Outcome[Any]:
         _unseen.append(DeckEnd(state, event.seconds))
-        return react(state, event)
+        return on_end(state, event)
 
-    return registry._replace(reactions={**registry.reactions, key: kept})
+    @wraps(on_handover)
+    def handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Any]:
+        outcome = on_handover(state, event)
+        match state[TransitionState].armed:
+            case Armed(plan=Plan(file_end=float() as read)) if (
+                outcome.state is not state
+            ):
+                _unseen.append(HandedOver(state, event.out_seconds, read))
+            case _:
+                pass
+        return outcome
+
+    kept = {end: ended, handover: handed_over}
+    return registry._replace(reactions={**registry.reactions, **kept})
 
 
-def taken() -> DeckEnd | None:
-    """The oldest end not taken yet. When its track got to its end and the app still
+def taken() -> DeckEnd | HandedOver | None:
+    """The oldest one not taken yet. When a track got to its end and the app still
     looked for the next one, it leaves a reason: no rule tells it, since nothing is
     wrong with that track."""
     if not _unseen:
         return None
-    end = state, seconds = _unseen.popleft()
-    track, stage = state[PlaybackState].track, state[TransitionState].stage
-    if track is not None and stage == "finding" and near_end(seconds, track.duration):
+    end = _unseen.popleft()
+    track, stage = end.state[PlaybackState].track, end.state[TransitionState].stage
+    late = isinstance(end, DeckEnd) and stage == "finding"
+    if late and track is not None and near_end(end.seconds, track.duration):
         diagnostics.reason("transition.next_too_late")
     return end

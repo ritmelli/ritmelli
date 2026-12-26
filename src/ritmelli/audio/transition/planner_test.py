@@ -62,8 +62,8 @@ def volume(at: float, start: float, overlap: float) -> Plan:
     )
 
 
-def hard(at: float, start: float, reason: str) -> Plan:
-    return replace(volume(at, start, 0.25), reason=reason)
+def hard(at: float, start: float, reason: str, file_end: float = 100.01) -> Plan:
+    return replace(volume(at, start, 0.25), reason=reason, file_end=file_end)
 
 
 B = kept(0.0, 0, track((50, 0.0), (2000, 0.25)))
@@ -83,7 +83,7 @@ def test_a_hard_ending_crosses_on_the_end_of_its_sound_into_the_sound_of_b() -> 
 def test_a_fade_out_crosses_along_its_fall_for_8_s_at_most() -> None:
     splice = Splice(800)
     planned = plan(FADE, 0.0, B, 0.0, splice, GENERATION)
-    fade = replace(volume(92.0, 0.5, 8.0), reason="unsteady_end")
+    fade = replace(volume(92.0, 0.5, 8.0), reason="unsteady_end", file_end=100.01)
     assert planned == Planned(9200, 9170, 850, 8.5, 0.0, fade)
 
 

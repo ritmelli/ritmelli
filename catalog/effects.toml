@@ -40,6 +40,7 @@ reason = {type = "Literal['no_end', 'short_end', 'short_start', 'unsteady_end', 
 speed_out = {type = "float", default = "1.0"}
 ramp_out = {type = "float", default = "0.0"}
 ramp_out_at = {type = "float", default = "0.0"}
+file_end = {type = "float | None", default = "None"}
 
 [type.Similar]
 hit = {type = "Hit"}

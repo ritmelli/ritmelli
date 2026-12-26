@@ -1,14 +1,17 @@
+from dataclasses import replace
 from queue import SimpleQueue
 
 import ritmelli.features
-from ritmelli.audio.effects import AdoptDeck, DeckEnded, LoadDeck
+from ritmelli.audio.effects import AdoptDeck, DeckEnded, DeckHandedOver, LoadDeck
 from ritmelli.audio.mock import load_deck
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import TransitionState
+from ritmelli.features.transition.on_deck_changed_test import PLAN
+from ritmelli.features.transition.on_deck_handed_over_test import HANDED, ONE, TWO
+from ritmelli.features.transition.state import Armed, TransitionState
 from ritmelli.health import ends
-from ritmelli.health.ends import DeckEnd
+from ritmelli.health.ends import DeckEnd, HandedOver
 from ritmelli.health.wrong_on_deck_test import PLAYING
 from ritmelli.kernel import Emit, Role, State
 from ritmelli.kernel.command import discover
@@ -18,6 +21,7 @@ from ritmelli.kernel.keeper import Keeper
 FEATURES = discover(ritmelli.features)
 HEARD = ends.heard(FEATURES)
 END = "queue", DeckEnded
+HANDOVER = "transition", DeckHandedOver
 LOAD = LoadDeck("memory:mock:one", 0.0, False, None)
 
 
@@ -25,7 +29,7 @@ def ended(state: State, seconds: float, /) -> None:
     HEARD.reactions[END](state, DeckEnded(LOAD, 0, seconds))
 
 
-def left() -> list[DeckEnd]:
+def left() -> list[DeckEnd | HandedOver]:
     return [*iter(ends.taken, None)]
 
 
@@ -82,3 +86,19 @@ def test_a_track_that_ends_before_the_app_finds_the_next_one_leaves_a_reason(
     [told] = recorded
     assert (told["kind"], told["code"]) == ("reason", "transition.next_too_late")
     assert told["numbers"] == {}
+
+
+def test_a_handover_counts_only_when_the_deck_takes_it_and_never_as_a_late_next_track(
+    recorded: Told,
+) -> None:
+    silent = TransitionState(stage="finding", armed=Armed(TWO, PLAN))
+    says = replace(silent, armed=Armed(TWO, replace(PLAN, file_end=239.9)))
+    playing = State().put(PlaybackState(ONE, "playing")).put(says)
+    loading = playing.put(PlaybackState(ONE, "loading", starting=True))
+    heard, asked = HEARD.reactions[HANDOVER], FEATURES.reactions[HANDOVER]
+    left()
+    for state in (loading, playing.put(silent), playing):
+        assert heard(state, HANDED) == asked(state, HANDED)
+    [kept] = left()
+    assert kept == HandedOver(playing, HANDED.out_seconds, 239.9)
+    assert (heard.__module__, recorded) == (asked.__module__, [])

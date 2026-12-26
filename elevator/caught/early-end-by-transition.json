@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/health/ends.py", "rule": "W505", "time": "2026-12-26T15:07:13+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/health/ends_test.py", "rule": "packed-module-constants", "time": "2026-12-26T15:08:08+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/health/rules/ended_early_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:08:08+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/health/ends_test.py", "rule": "uv run pytest", "time": "2026-12-26T15:09:56+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "cb71c51c7b69c7937b40932e204d37d0104247552cde18bef5a320564c5bc554"
+}

@@ -288,7 +288,8 @@ def test_b_is_kept_to_75_s_or_to_1000_blocks_with_a_ended_under_20_s_ahead(
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert polls.quiet()
     in_db, reason = (0.0, "unsteady_end") if auto_off else (6.0, "short_start")
-    assert planned == Planned(1975, 1945, 25, 0.25, in_db, hard(79.75, 0.0, reason))
+    crossed = hard(79.75, 0.0, reason, 80.0)
+    assert planned == Planned(1975, 1945, 25, 0.25, in_db, crossed)
     assert (told.of(Planned), None in told) == ([planned], False)
     assert NEXT_AHEAD < LEVELS_MAX
 
@@ -329,7 +330,8 @@ def test_a_drop_lets_b_go_and_a_drop_in_the_middle_of_a_plan_leaves_it_unanswere
         [planned] = told.wait(Planned)
         sound.drop()
         assert e.closed.wait(1) and told.wait(messages.Released, 4)[3:]
-    assert planned == Planned(375, 345, 27, 0.27, 0.0, hard(63.75, 0.02, "short_end"))
+    crossed = hard(63.75, 0.02, "short_end", 64.0)
+    assert planned == Planned(375, 345, 27, 0.27, 0.0, crossed)
 
 
 def test_a_late_arm_lets_b_go_and_a_prepare_that_waited_plans(text: str) -> None:
