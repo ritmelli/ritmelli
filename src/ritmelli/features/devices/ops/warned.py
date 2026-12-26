@@ -1,3 +1,4 @@
+from ritmelli.features.devices.ops.headphones_unopened import headphones_unopened
 from ritmelli.features.devices.ops.wanted import DEFAULT
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
@@ -6,11 +7,12 @@ from ritmelli.kernel import Message, State, message
 
 
 def warned(state: State, mic: str, headphones: str | None, /) -> State:
-    said = _missing(state[DevicesState], mic, headphones)
     error = state[PlaybackState].error
-    ours = error is not None and error.key.startswith(
-        ("devices.missing_", "devices.unopened")
-    )
+    key = "" if error is None else error.key
+    if key == "devices.unopened_headphones" and headphones_unopened(state):
+        return state
+    said = _missing(state[DevicesState], mic, headphones)
+    ours = key.startswith(("devices.missing_", "devices.unopened"))
     return errored(state, said) if said is not None or ours else state
 
 
