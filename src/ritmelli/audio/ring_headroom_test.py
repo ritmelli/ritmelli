@@ -13,7 +13,7 @@ from ritmelli.audio.ring_test import text as text
 HELD = {
     0: 0,
     8_000: 767,
-    16_000: 383,
+    22_050: 279,
     44_100: 139,
     44_101: 1,
     48_000: 0,
@@ -79,11 +79,11 @@ def test_the_reader_with_the_most_left_to_play_counts_and_a_dry_one_counts_0(
     assert ring.queued() == 0
 
 
-def test_a_write_into_a_full_ring_stops_before_what_the_filter_still_holds(
-    text: str,
-) -> None:
+def test_a_full_ring_takes_only_what_a_live_filter_no_longer_holds(text: str) -> None:
     ring, record = opened(text)
     mic, data = Filter(record, 8_000), record["dados"][0]
     record["escrito"], mic.slot["lido"] = len(data), 100
     assert ring.write(np.ones((BLOCK, 2), np.float32)) == 100
     assert data[:101, 0].tolist() == [1.0] * 100 + [0.0]
+    mic.slot["dono"] = 0
+    assert ring.write(np.ones((BLOCK, 2), np.float32)) == BLOCK
