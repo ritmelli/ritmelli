@@ -24,7 +24,7 @@ def test_no_hit_or_a_first_hit_longer_than_a_day_refuses() -> None:
 def test_the_first_hit_plays_and_downloads() -> None:
     shelved = Hit("youtube:aaaaaaaaaaa", "Horn (video)", 5.0, None, None)
     two = Track("mock:two", "Two", 180.0, "Mock", "thumb")
-    asked = (DeckAsked(two, 0.0, False), DownloadAsked("mock:two", "Two", True))
+    asked = (DeckAsked(two, 0.0, False), DownloadAsked("mock:two", "Two"))
     assert tracks_found(START, TracksFound(ASKED, (TWO, shelved))) == Outcome(
         START, events=asked
     )
