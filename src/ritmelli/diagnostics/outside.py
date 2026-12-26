@@ -90,7 +90,7 @@ KINDS = {
     "fault": _fields({"opens": FLAG, "where": NAME, "more": COUNT, "fault": FAULT}),
     "reason": _fields(CODED),
     "health": _fields(CODED),
-    "child": _fields(ENDED),
+    "child": _fields({**ENDED, "process": NAME}),
     "stall": _fields({**CODED, "threads": THREADS}),
 }
 
@@ -105,7 +105,8 @@ def child(
 
 def passed(process: LiteralString, record: object, /) -> bool:
     """Tells a record that process made. False for what is not one, which it does not
-    tell. A fault that `kept` leaves out is still a record."""
+    tell. A fault that `kept` leaves out is still a record. A `child` keeps the process
+    it names: the one that ended, such as the ffmpeg that process opened."""
     given = cast(Json, record)
     kind = given.get("kind") if isinstance(given, dict) else None
     if not isinstance(kind, str) or kind not in KINDS:

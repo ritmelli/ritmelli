@@ -1,7 +1,9 @@
-"""Lower the music the game hears for a while, as when someone talks over it. Nothing is
-saved: the music comes back by itself when the time ends. A new duck replaces the one
-before, and zero in db or in ms ends it.
-As the POST /api/abaixa in `server.py:2255-2265` of `v0.7.0`."""
+"""Lower the music for a while, in the game and in the headphones, as when someone talks
+over it. Nothing is saved: down in one block, the music comes back by itself when the
+time ends, at 20 dB a second. A new duck replaces the one before, and zero in db or in
+ms ends it.
+As the POST /api/abaixa in `server.py:2255-2265` of `v0.7.0`, which came back in one
+block and left the headphones as they were."""
 
 from dataclasses import dataclass
 

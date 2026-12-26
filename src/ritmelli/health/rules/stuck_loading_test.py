@@ -20,7 +20,7 @@ SAVE = Download(
 
 
 def loading(track: Track, *downloads: Download, sent: bool = False) -> State:
-    deck = PlaybackState(track=track, status="loading", load_sent=sent)
+    deck = PlaybackState(track, "loading", starting=True, load_sent=sent)
     return State().put(deck).put(LibraryState(downloads=downloads))
 
 
@@ -36,9 +36,8 @@ def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
 ) -> None:
     stuck, ended = loading(TRACK, sent=True), STUCK_LOADING_S + 3
     watch((0.0, stuck), (STUCK_LOADING_S - 1, stuck))
-    for status in ("paused", "ended"):
-        left = State().put(PlaybackState(track=TRACK, status=status))
-        watch((0.0, left), (STUCK_LOADING_S, left))
+    held = State().put(PlaybackState(TRACK, "paused", starting=True))
+    watch((0.0, held), (STUCK_LOADING_S, held))
     assert recorded == []
     playing = State().put(PlaybackState(track=TRACK, status="playing"))
     watch((0.0, stuck), (STUCK_LOADING_S, stuck), (ended - 1, stuck), (ended, playing))
