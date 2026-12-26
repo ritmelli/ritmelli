@@ -70,11 +70,11 @@ const found = {
   "#effects": element("div", "effects", false, [element("div", "", true, ["Echo"])]),
 };
 const within = ([style, ...outer]) => style ? { style, parentElement: within(outer) } : null;
-const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, holds = 390, style = {}, inside = [] }) => {
+const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, holds = 376, style = {}, inside = [] }) => {
   const box = { left, right };
   const slide = { effect: { getComputedTiming: () => ({ endTime: 200 }) }, finish: () => { box.right -= slid; } };
   return Object.assign(element(kind.split("[")[0] || "div", id, shown, [], box), {
-    slide, style, scrollWidth: holds, clientWidth: 390, classList: ["pill", "lit"], parentElement: within(inside),
+    slide, style, scrollWidth: holds, clientWidth: 376, classList: ["pill", "lit"], parentElement: within(inside),
     matches: (selector) => selector.split(", ").includes(kind),
   });
 };
@@ -84,7 +84,7 @@ let layer = [];
 let boxes = [];
 Object.assign(globalThis, { innerWidth: 390, innerHeight: 844, scrollX: 0, scrollY: 0, getComputedStyle: (each) => each.style });
 globalThis.document = {
-  documentElement: { scrollWidth: 390, scrollHeight: 844 },
+  documentElement: { scrollWidth: 391, scrollHeight: 845 },
   getAnimations: () => [lamp, ...boxes.map((each) => each.slide)],
   querySelector: (selector) => found[selector] ?? null,
   querySelectorAll: (selector) => ({ "body, body *": boxes, "dialog[open], :popover-open": layer.map(dialog) })[selector],
@@ -276,14 +276,14 @@ def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
         {"right": 392, "kind": "div"},
         {"left": -318, "inside": [column, strip]},
         {"right": 404, "slid": 14},
-        {"kind": "div", "holds": 391, "style": column},
-        {"kind": "div", "holds": 392, "style": strip},
-        {"kind": "div", "holds": 392, "style": column, "shown": "invisible"},
+        {"kind": "div", "holds": 377, "style": column},
+        {"kind": "div", "holds": 378, "style": strip},
+        {"kind": "div", "holds": 378, "style": column, "shown": "invisible"},
     ]
     controls = ["input", "select", "textarea", "a[href]", "[tabindex]"]
     past_left = {"left": -2, "style": strip, "inside": [{}, column]}
     lost = [[{"kind": kind, **past_left}] for kind in controls]
-    tight = {"kind": "div", "holds": 392}
+    tight = {"kind": "div", "holds": 378}
     both = [{"id": "pane", **tight, "style": column}, {"id": "mute", "right": 392}]
     pages = [whole, *lost, [{**tight, "style": rolls}], both]
     codes = [f"(boxes = {json.dumps(each)}.map(boxed), {FITS})" for each in pages]
@@ -326,7 +326,7 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     codes = [shot.called(shot.SEEN, *pair) for pair in seen]
     codes += [f"(layer = {json.dumps(each)}, {FITS})" for each in layers]
     *found, bottom = in_page(codes)
-    page = {"width": 390, "height": 844, "past": "", "cut": ""}
+    page = {"width": 391, "height": 845, "past": "", "cut": ""}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
     shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
