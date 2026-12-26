@@ -49,8 +49,9 @@ def test_a_read_that_breaks_leaves_one_fault_until_one_goes_well(
     tmp_path: Path, recorded: Told
 ) -> None:
     wrong = state(tmp_path, LookupError())
-    waits = opened(tmp_path, b"", b'{"fault": 5}', wrong, b"")
-    assert waits == [20, 600, 600, 600, 600]
+    refused = wrong.replace(b"LookupError", b"Nome Secreto")
+    waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
+    assert waits == [20, 600, 600, 600, 600, 600]
     told = [(each["process"], each["where"]) for each in recorded]
     broken = ("app", "aftermath.updater")
     assert told == [broken, ("updater", "round"), broken]
@@ -64,7 +65,7 @@ def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> Non
 
 
 @pytest.mark.timeout(10)
-def test_the_app_that_closes_waits_a_second_at_most_for_a_read_that_hangs(
+def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hung, freed = threading.Event(), threading.Event()

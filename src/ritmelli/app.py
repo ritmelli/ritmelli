@@ -18,6 +18,7 @@ import ritmelli
 from ritmelli.machine.installed import (
     MIC_MODE,
     UPDATE_ACTIONS,
+    UPDATE_FOLDER,
     UPDATE_MODE,
     UPDATE_TASK,
 )
@@ -97,7 +98,7 @@ def _round() -> int:
         errors = tasks.disarm(UPDATE_TASK)
         print(f"the app folder isn't protected: {reason}", *errors, sep="\n")
         return 1
-    folder = Path(sys.executable).with_name("atualizacao")
+    folder = Path(sys.executable).with_name(UPDATE_FOLDER)
     try:
         folder.mkdir(exist_ok=True)
         log = folder / "atualizador.log"

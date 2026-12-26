@@ -9,6 +9,7 @@ from threading import Event, Thread
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.machine.aftermath.updater import Updater
+from ritmelli.machine.installed import UPDATE_FOLDER
 
 FIRST_S = Constant(20.0, "s", why="Until then the sound that starts has the PC.")
 EVERY_S = Constant(600.0, "s", why="The app can stay open for days.")
@@ -35,7 +36,7 @@ def _turns(stopped: Event, read: Callable[[], None], /) -> None:
 def start() -> Callable[[], None]:
     """Gives what stops it."""
     stopped = Event()
-    updater = Updater(Path(sys.executable).with_name("atualizacao"))
+    updater = Updater(Path(sys.executable).with_name(UPDATE_FOLDER))
     thread = Thread(
         target=_turns, args=(stopped, updater.read), name="aftermath", daemon=True
     )
