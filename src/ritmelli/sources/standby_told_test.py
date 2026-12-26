@@ -115,7 +115,8 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
     pause = Mock(return_value=SimpleNamespace(done=False))
     monkeypatch.setattr(standby, "wait", pause)
     posted: list[Event] = []
-    for request, state, left in ((NEXT, FINDING, QUEUE), (DECK, LOADING, State())):
+    on_deck = [(asked, LOADING, State()) for asked in (DECK, BACKUP)]
+    for request, state, left in ((NEXT, FINDING, QUEUE), *on_deck):
         delayed(monkeypatch)
         keeper = Recording(discover(ritmelli.features), {}, state)
         now = keeper.snapshot()
@@ -125,7 +126,8 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
         run.resolve(request, keeper.post)
         posted += keeper.posted
     dropped = "no longer requested"
-    assert posted == [ResolveFailed(NEXT, dropped), ResolveFailed(DECK, dropped)]
+    replies = ((NEXT, dropped), (DECK, dropped), (BACKUP, "403"))
+    assert posted == [ResolveFailed(*reply) for reply in replies]
     pause.assert_called_once()
     assert recorded == []
 

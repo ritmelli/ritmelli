@@ -6,15 +6,11 @@ from unittest.mock import Mock
 
 import pytest
 
-import ritmelli.features
-from ritmelli.kernel import Emit, Event, State
-from ritmelli.kernel.command import discover
+from ritmelli.kernel import Emit, Event
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources import children, effects, run
 from ritmelli.sources.children import SourceFailed, SourceQuit
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
-from ritmelli.sources.run_download_test import Recording
-from ritmelli.sources.run_similar_test import LOADING
 from ritmelli.sources.run_test import plant_ask
 from ritmelli.sources.skip_test import BACKUP, delayed, save_on_wait
 from ritmelli.sources.standby_test import DECK, empty_cache
@@ -78,19 +74,6 @@ def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a
         (place, True) for place in places
     ]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
-
-
-def test_a_song_that_fell_and_that_nobody_asks_for_any_more_tells_nothing(
-    monkeypatch: pytest.MonkeyPatch, recorded: Told
-) -> None:
-    delayed(monkeypatch)
-    keeper = Recording(discover(ritmelli.features), {}, LOADING)
-    now = keeper.snapshot()
-    snapshots = Mock(side_effect=[now, now, now._replace(state=State())])
-    monkeypatch.setattr(keeper, "snapshot", snapshots)
-    run.resolve(BACKUP, keeper.post)
-    assert keeper.posted == [ResolveFailed(BACKUP, "403")]
-    assert recorded == []
 
 
 def test_an_address_its_file_makes_up_for_is_told_apart_from_a_song_that_fell_with_none(
