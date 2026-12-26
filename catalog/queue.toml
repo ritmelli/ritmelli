@@ -42,7 +42,7 @@ items = {type = "tuple[Entry, ...]", default = "()", shown = ["phone", "remote"]
 history = {type = "tuple[Track, ...]", default = "()", shown = ["phone"]}
 shuffle = {type = "bool", default = "False", shown = ["phone"]}
 built_order = {type = "tuple[str, ...]", default = "()"}
-played = {type = "tuple[str, ...]", default = "()"}
+played = {type = "tuple[str, ...]", default = "()", unseen = true}
 stopped_empty = {type = "bool", default = "False"}
 next_qid = {type = "int", default = "0"}
 seed = {type = "int", default = "0"}
