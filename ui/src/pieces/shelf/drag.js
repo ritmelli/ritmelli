@@ -1,10 +1,10 @@
 /**
- * Drag a record from the shelf onto the dock of the desk, at any width, as v0.7.0 dragged it onto a deck of its two-deck
- * desk (themes/ritmelli/shelf.js): with the mouse, moving past DRAG_PX lifts the cover; with touch, holding HOLD_MS
- * lifts it with a short vibration, locking shelf scrolling while lifted, cancelling on a quick swipe past TOUCH_PX,
- * suppressing the browser's long-press menu, and putting the cover back when released without moving. Dropping on the
- * dock adds the record to the end of the queue, as Add to queue of its menu does; dropping elsewhere or pressing Esc
- * returns the cover to the shelf.
+ * Drag a record from the shelf onto the dock of the desk or its open queue, at any width, as v0.7.0 dragged it onto a
+ * deck of its two-deck desk (themes/ritmelli/shelf.js): with the mouse, moving past DRAG_PX lifts the cover; with
+ * touch, holding HOLD_MS lifts it with a short vibration, locking shelf scrolling while lifted, cancelling on a quick
+ * swipe past TOUCH_PX, suppressing the browser's long-press menu, and putting the cover back when released without
+ * moving. Dropping on the dock or on the queue does what Add to queue of the menu of the record does; dropping
+ * elsewhere or pressing Esc returns the cover to the shelf. The queue stays open wherever a record is dropped.
  */
 
 import { onEscape } from "../overlay.js";
@@ -20,6 +20,7 @@ const VIBRATE_MS = 12;
 const CONTEXT_MS = 800;
 const RETURN_MS = 200;
 const REDUCED = "(prefers-reduced-motion: reduce)";
+const TAKES_RECORDS = "[data-takes-records]";
 
 /**
  * @typedef {{id: number, touch: boolean, origin: Element, li: HTMLLIElement, cover: HTMLElement,
@@ -58,12 +59,13 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
+   * The piece under a point that takes a dropped record, as each one says with data-takes-records on its root.
    * @param {number} x
    * @param {number} y
    */
-  function dockAt(x, y) {
-    const dock = document.elementFromPoint(x, y)?.closest("#dock");
-    return dock instanceof HTMLElement ? dock : null;
+  function targetAt(x, y) {
+    const target = document.elementFromPoint(x, y)?.closest(TAKES_RECORDS);
+    return target instanceof HTMLElement ? target : null;
   }
 
   /**
@@ -75,34 +77,36 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
-   * How far the label of the drop, centred on the flying cover, moves in to stay whole inside the window.
+   * Moves the label of the drop, centred on the flying cover, in from the sides and the top of the window, to stay
+   * whole inside it: over the top of a tall queue the cover can leave no room above it.
    * @param {HTMLDivElement} flying
    */
-  function labelShift(flying) {
+  function shiftLabel(flying) {
     const half = label.getBoundingClientRect().width / 2;
     const box = flying.getBoundingClientRect();
     const middle = box.left + box.width / 2;
-    return Math.max(half - middle, Math.min(0, document.documentElement.clientWidth - half - middle));
+    const across = Math.max(half - middle, Math.min(0, document.documentElement.clientWidth - half - middle));
+    flying.style.setProperty("--label-shift", `${across}px`);
+    flying.style.setProperty("--label-lower", `${Math.max(0, -box.top - label.offsetTop)}px`);
   }
 
   /**
-   * The dock under the pointer takes the outline, and the flying cover the label of what the drop does, as the dock is
-   * lower than the cover, which would hide a label on it. Near an edge of the window the label moves in, so its text
-   * stays on the screen.
+   * The dock or the queue under the pointer takes the outline, and the flying cover the label of what the drop does, as
+   * the dock is lower than the cover, which would hide a label on it.
    * @param {Drag} active
    * @param {HTMLDivElement} flying
-   * @param {HTMLElement | null} dock
+   * @param {HTMLElement | null} target
    */
-  function highlight(active, flying, dock) {
-    if (dock !== active.target) {
+  function highlight(active, flying, target) {
+    if (target !== active.target) {
       if (active.target) delete active.target.dataset.dropTarget;
-      if (dock) {
-        dock.dataset.dropTarget = label.textContent;
+      if (target) {
+        target.dataset.dropTarget = label.textContent;
         flying.append(label);
       } else label.remove();
-      active.target = dock;
+      active.target = target;
     }
-    if (dock) flying.style.setProperty("--label-shift", `${labelShift(flying)}px`);
+    if (target) shiftLabel(flying);
   }
 
   function finish() {
@@ -132,7 +136,11 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     if (drag.phase !== "waiting") li.classList.add("lifted");
   }
 
-  /** @param {Drag} active */
+  /**
+   * With the mouse, the browser shuts an open queue when a press and its release both land outside it, so the queue
+   * captures the pointer of the drag and the release lands on it.
+   * @param {Drag} active
+   */
   function lift(active) {
     clearTimeout(active.timer);
     if (drag !== active) return;
@@ -141,17 +149,19 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     active.phase = "lifted";
     active.dx = active.x0 - box.left;
     active.dy = active.y0 - box.top;
-    const flying = Object.assign(document.createElement("div"), { className: "flying-record" });
+    const flying = Object.assign(document.createElement("div"), { className: "flying-record", popover: "manual" });
     flying.setAttribute("aria-hidden", "true");
     Object.assign(flying.style, { width: `${box.width}px`, height: `${box.height}px` });
     flying.append(active.cover.cloneNode(true));
     document.body.append(flying);
+    flying.showPopover();
     active.flying = flying;
     position(flying, active);
     active.li.classList.add("lifted");
     document.body.classList.add("dragging-record");
     getSelection()?.removeAllRanges();
-    try { records.setPointerCapture(active.id); } catch { /* pointer left */ }
+    const holder = document.querySelector(`${TAKES_RECORDS}:popover-open`) ?? records;
+    try { holder.setPointerCapture(active.id); } catch { /* pointer left */ }
     if (active.touch) navigator.vibrate?.(VIBRATE_MS);
   }
 
@@ -223,7 +233,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     }
     if (!drag.flying) return;
     position(drag.flying, drag);
-    highlight(drag, drag.flying, dockAt(drag.x, drag.y));
+    highlight(drag, drag.flying, targetAt(drag.x, drag.y));
   });
 
   addEventListener("pointerup", (event) => {
@@ -233,7 +243,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     suppress();
     const { record, phase, flying } = drag;
     if (phase === "lifted") return finish();
-    if (!dockAt(event.clientX, event.clientY)) return flying ? returnBack(drag, flying) : finish();
+    if (!targetAt(event.clientX, event.clientY)) return flying ? returnBack(drag, flying) : finish();
     finish();
     const current = find(record.id);
     if (current) enqueue(current);

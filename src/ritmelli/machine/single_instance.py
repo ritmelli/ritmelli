@@ -1,11 +1,14 @@
 import contextlib
 import ctypes
 import http.client
+import json
 import time
+from collections.abc import Iterator, Mapping
 
 ERROR_ALREADY_EXISTS = 183
 ASFW_ANY = -1
 WAIT = 4.0
+LINK_WAIT = 20.0
 STEP = 0.5
 
 
@@ -34,17 +37,40 @@ def claim(name: str, /) -> Claim | None:
     return held
 
 
-def bring_forward(port: int, /) -> bool:
-    ctypes.WinDLL("user32").AllowSetForegroundWindow(ASFW_ANY)
-    end = time.monotonic() + WAIT
+def _sent(
+    port: int, command: str, args: Mapping[str, str], wait: float, /
+) -> Iterator[int | None]:
+    """The status of the answer to each send of the command, or None for a send with no
+    answer. It goes out again every STEP, for `wait` seconds in all."""
+    path, body = f"/api/command/{command}", json.dumps(args)
+    end = time.monotonic() + wait
     while left := max(end - time.monotonic(), 0):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=left)
+        status = None
         with (
             contextlib.suppress(OSError, http.client.HTTPException),
             contextlib.closing(connection),
         ):
-            connection.request("POST", "/api/command/focus_window", body=b"{}")
-            if connection.getresponse().status == 200:
-                return True
-        time.sleep(STEP)
-    return False
+            connection.request("POST", path, body)
+            status = connection.getresponse().status
+        yield status
+        time.sleep(min(STEP, max(end - time.monotonic(), 0)))
+
+
+def bring_forward(port: int, /) -> bool:
+    ctypes.WinDLL("user32").AllowSetForegroundWindow(ASFW_ANY)
+    return 200 in _sent(port, "focus_window", {}, WAIT)
+
+
+def offer(port: int, invite: str, lock: str, /) -> bool | None:
+    """Gives the invite of a link to the app on this port, which holds this lock. False
+    is a refusal: its first answer, which ends the sending, was not 200. None is an app
+    that closed before it answered: this process now holds the lock. An app that is
+    still opening has LINK_WAIT seconds to answer, and one that never does refused
+    nothing."""
+    for status in _sent(port, "offer_session", {"invite": invite}, LINK_WAIT):
+        if status is not None:
+            return status == 200
+        if claim(lock) is not None:
+            return None
+    return True if claim(lock) is None else None

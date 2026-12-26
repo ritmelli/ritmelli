@@ -18,24 +18,28 @@ NO_NETWORK = frozenset(
 )
 
 
-def _no_network(fault: Any, /) -> bool:
-    types = {each["type"] for each in (fault, *fault["causes"])}
-    return CERTIFICATE not in types and not types.isdisjoint(NO_NETWORK)
+def _no_network(found: Any, /) -> bool:
+    """Whether the network is what stopped the round. The download raises an error of
+    its own from the one of the network. Any other error that has the network among its
+    causes came later and took its place, such as a state that could not be written."""
+    fault = found["fault"]
+    types = [each["type"] for each in (fault, *fault["causes"])]
+    stopped = types[: 2 if found["where"] == "download" else 1]
+    return CERTIFICATE not in types and not NO_NETWORK.isdisjoint(stopped)
 
 
 @reads("updater")
 def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark is a digest of the whole state, which holds the time of its last
     change: the same state tells nothing again, and an equal exception in a later round
-    does. A PC with no network is no reason for a report."""
-    new = changed(opening.app / UPDATE_FOLDER / run_state.NAME, bookmark)
-    if new is None:
+    does. A PC with no network is no reason for a report. Windows refuses the swap of a
+    file open here, so it is measured by what is read, and decoded once it closes."""
+    if (new := changed(opening.app / UPDATE_FOLDER / run_state.NAME, bookmark)) is None:
         return bookmark
-    digest, told = new
-    found = json.loads(told).get("fault")
+    digest, state = new
+    found = json.loads(state).get("fault")
     if found is not None:
-        quiet = _no_network(found["fault"])
-        fault = {**found, "opens": False} if quiet else found
+        fault = {**found, "opens": False} if _no_network(found) else found
         if not diagnostics.passed("updater", fault):
             raise ValueError
     return digest
