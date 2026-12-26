@@ -2,8 +2,11 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.on_album_track_found_test import VIDEO
 from ritmelli.features.autoplay.ops.swap import swap
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import LibraryState, Record, Tempo
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
@@ -56,3 +59,25 @@ def test_a_clip_renamed_before_the_swap_leaves_no_name_to_the_album_track(
     start = State().put(LibraryState(shelf=(MINE, OWN)))
     mine = renamed(start.put(QueueState(items=(clip,))), MINE)
     assert named(swap(mine, REF, TRACK)) == [("Song", None, None)]
+
+
+def test_a_clip_with_a_seed_gives_way_to_the_whole_text_of_an_album_track() -> None:
+    seeded = replace(VIDEO, kind="upload", seed_title="Seed", tempo=None)
+    clip = replace(seeded, album_title="Mine", album_artist="Singer")
+    title = "D'Ana Não É - Ao Vivo (Remix) [2011] feat. Zé & Bia"
+    artist = "João's Trio (Live), Zé & Bia feat. The Band with a Long NameVEVO"
+    track = AlbumTrack("youtube:album", title, artist, "album.jpg", 754.0)
+    placed = replace(seeded, ref=track.ref, title=title, duration=754.0, channel=artist)
+    tempo = Tempo(98.0, 101.0)
+    album = replace(placed, thumb="album.jpg", kind="song", tempo=tempo)
+    record = replace(OF_ALBUM, youtube_id="album", tempo=tempo)
+    own = State().put(LibraryState(shelf=(record,)))
+    start, after = (own.put(QueueState(items=(each,))) for each in (clip, album))
+    assert swap(start, clip.ref, track) == after
+    back = replace(clip, kind=None, video="clip0000001")
+    assert swap(own.put(QueueState(items=(back,))), clip.ref, track) == after
+    link = Track("youtube:https://youtu.be/album000001", "Song", video="album000001")
+    playing = start.put(PlaybackState(link, "playing"))
+    assert swap(playing, clip.ref, TRACK) == playing
+    refused = start.put(AutoplayState(refused=(track.ref,)))
+    assert swap(refused, clip.ref, track) == refused
