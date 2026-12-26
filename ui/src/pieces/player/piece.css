@@ -154,11 +154,11 @@
    longer keeps the width a browser gives a range.
    The numbers add up sizes of the rules above, in px: 18 the margins of the cover, 49 its small square, 26.55 a line of
    the title, 34 the artist or 54 on two lines, 39 the time, 48 the transport and 5 its focus ring. 27 is a line of the
-   title, rounded up, and 166 is 18 + 54 + 39 + 48 + 5, with 2 to spare. The heights from 241 to 348 are 49 + 18 + 34 +
-   39 + 48 and two to six lines of the title, to the pixel, and 168, with no artist and no time, is 49 + 18 + 48 and two
+   title, rounded up, and 166 is 18 + 54 + 39 + 48 + 5, with 2 to spare. The heights from 241 to 401 are 49 + 18 + 34 +
+   39 + 48 and two to eight lines of the title, to the pixel. 168, with no artist and no time, is 49 + 18 + 48 and two
    lines. 250 is three keys of 48, two gaps of 37 and two margins of 16. */
 @container fitted-player (height < 348px) or (width < 288px) {
-  #player { --title-lines: 11; }
+  #player { --title-lines: 8; }
   #player .art { min-height: min(49px, 100cqh - 166px - 27px * var(--title-lines)); }
   #player > .title, #player .sub > :first-child {
     display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -166,7 +166,8 @@
   }
   #player > .title { flex-shrink: 0; margin-bottom: -1px; padding-bottom: 1px; -webkit-line-clamp: var(--title-lines); }
 }
-@container fitted-player (height < 500px) { #player { --title-lines: 6; } }
+@container fitted-player (height < 401px) { #player { --title-lines: 7; } }
+@container fitted-player (height < 374px) { #player { --title-lines: 6; } }
 @container fitted-player (height < 348px) { #player { --title-lines: 5; } }
 @container fitted-player (height < 321px) { #player { --title-lines: 4; } }
 @container fitted-player (height < 295px) { #player { --title-lines: 3; } }

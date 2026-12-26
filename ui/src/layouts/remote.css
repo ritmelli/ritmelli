@@ -39,19 +39,20 @@
   #pane-player { height: calc(100dvh - var(--top) - var(--home-bar)); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
-/* A small window, too low or too narrow for more, holds the player alone. Its pane clips nothing, so the focus ring of
-   the transport, at its edge there, shows whole. A notice has small letters and lets a press through to the key under
-   it, since a long one reaches the transport. The keyboard of a phone on its side may make the window this low too, so
-   while a finger types a request, or presses anything beside the field, the field and the queue take the place of the
-   player, and a notice goes to their foot, off the field: a field that hides loses the focus and the keyboard closes,
-   and a key that hides under the finger sends nothing. The focus a press leaves on a key does not keep them there: it
-   would hold the queue in place of the player in a window made small later. The player comes back under the finger, so
-   it takes no press for the time of a double tap, whose second tap would skip or pause the song the first one played.
-   Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested rule. */
+/* A small window, too low or too narrow for more, holds the player alone. Its pane, up to the same sum without the
+   volume, clips nothing, so the focus ring of the transport, at its edge there, shows whole. A notice has small
+   letters, since a long one reaches the transport. The keyboard of a phone on its side may make the window this low
+   too, so while a finger types a request, or presses anything beside the field, the field and the queue take the place
+   of the player, and a notice goes to their foot, off the field: a field that hides loses the focus and the keyboard
+   closes, and a key that hides under the finger sends nothing. The focus a press leaves on a key does not keep them
+   there: it would hold the queue in place of the player in a window made small later. The player comes back under the
+   finger, so it takes no press for the time of a double tap, whose second tap would skip or pause the song the first
+   one played. Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested
+   rule. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
   [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
-  [data-role="remote"] #notice { right: var(--right); font-size: 12px; pointer-events: none; }
-  #pane-player { overflow-y: visible; }
+  [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
+  #pane-player { max-height: 414px; overflow-y: visible; }
   #mix, #pane-queue { display: none; }
   @media (pointer: coarse) {
     #pane-player { animation: finger-off 500ms; }
