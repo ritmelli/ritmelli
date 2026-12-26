@@ -98,15 +98,13 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
 def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, int]:
     if old is None:
         return place(*numbered(state, entry), False)
-    queue, entry = state[QueueState], replace(entry, qid=old.qid)
-    at = queue.items.index(old)
-    if at < after_chosen(queue, tuple(each.qid for each in queue.items)):
-        items = (*queue.items[:at], entry, *queue.items[at + 1 :])
-        return state.put(replace(queue, items=items)), at
+    before, entry = state[QueueState], replace(entry, qid=old.qid)
     placed, at = place(state, entry, False)
-    queue = placed[QueueState]
+    queue, was = placed[QueueState], before.items.index(old)
     items = tuple(each for each in queue.items if each != old)
     order = tuple(dict.fromkeys(queue.built_order))
+    if was < after_chosen(before, tuple(each.qid for each in before.items)):
+        at, items = was, (*before.items[:was], entry, *before.items[was + 1 :])
     return placed.put(replace(queue, items=items, built_order=order)), at
 
 

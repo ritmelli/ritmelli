@@ -1,0 +1,43 @@
+[seed.playback]
+status = "playing"
+track = {ref = "mock:zero", title = "Zero"}
+
+[seed.library]
+shelf = [{id = "r1", title = "Shelf One", duration = 180.0, added = "2026-01-01T00:00:00+00:00", youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel"}]
+
+[seed.queue]
+next_qid = 5
+items = [
+    {qid = "q1", ref = "mock:one", title = "One"},
+    {qid = "q2", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q3", ref = "mock:three", title = "Three", similar = true},
+    {qid = "q4", ref = "mock:four", title = "Four", similar = true},
+]
+
+[[step]]
+role = "pc"
+command = "shuffle"
+args = {on = true}
+
+[[step]]
+role = "pc"
+command = "move"
+args = {qid = "q1", to = 3}
+state = {"queue.items" = [{qid = "q2"}, {qid = "q3"}, {qid = "q4"}, {qid = "q1"}]}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "four", mode = "queue"}
+
+[[step]]
+role = "pc"
+command = "shuffle"
+args = {on = false}
+state = {"queue.items" = [{qid = "q1"}, {qid = "q4"}, {qid = "q2"}, {qid = "q3"}]}
+
+[[step]]
+role = "pc"
+command = "enqueue"
+args = {id = "r1"}
+reply = {ok = true, data = {position = 3}}

@@ -97,12 +97,21 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     raised = replace(last, items=(chosen, SIMILAR))
     near = replace(last, items=(Q1, pinned, SIMILAR))
     kept = replace(last, items=(Q1, chosen, SIMILAR))
+    went_back = replace(first, items=(asked_for, Q1))
+    mixed = replace(second, items=(SIMILAR, asked_for, Q1))
+    late = replace(mixed, built_order=("q1", "q2", "q3"))
+    early = replace(mixed, built_order=("q3", "q1", "q2"))
+    stayed = replace(drawn, items=(SIMILAR, chosen, Q1), built_order=("q1", "q3", "q2"))
+    apart = replace(drawn, items=(SIMILAR, Q1), built_order=("q1", "q2"))
     for queue, after, handed_over, changed, position in (
         (second, ahead, drawn, (NextChanged(),), 1),
         (first, swapped, left, (NextChanged(swapped=True),), 1),
         (last, behind, replace(last, items=(SIMILAR, Q1)), (), 3),
         (tail, raised, replace(last, items=(SIMILAR,)), (NextChanged(),), 1),
         (near, kept, replace(last, items=(Q1, SIMILAR)), (), 2),
+        (went_back, swapped, left, (NextChanged(swapped=True),), 1),
+        (late, stayed, apart, (), 2),
+        (early, replace(stayed, built_order=early.built_order), apart, (), 2),
     ):
         done = found(PLAYING.put(queue), (NEW,), "queue")
         assert take(done.state, "q3") == (PLAYING.put(handed_over), NEW_TRACK)
