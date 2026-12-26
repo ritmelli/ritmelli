@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import gc
 import logging
 import secrets
@@ -12,11 +11,12 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple, TextIO, cast
+from typing import NamedTuple
 
 from aiohttp import web
 
 import ritmelli.features
+from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.features.devices.state import DevicesState
@@ -50,6 +50,7 @@ from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE
 
 UNKNOWN = 2
@@ -110,8 +111,10 @@ def voices_folder() -> Path:
 def pedal_of(manifest: VoiceManifest, voices: Path, /) -> Pedal | None:
     blocker = None
     if not graphics.cards():
+        diagnostics.reason("voice.pedal_off_no_card")
         blocker = "no graphics card for DirectML"
     elif lacking := voice_manifest.missing(manifest, voices):
+        diagnostics.reason("voice.pedal_off_files", missing=len(lacking))
         blocker = (
             f"{len(lacking)} of the voice files missing or of another size"
             f" in {voices}, the first {lacking[0]}"
@@ -218,49 +221,56 @@ def home_address() -> str | None:
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     listening = socket.create_server((address, port))
     site = web.SockSite(runner, listening)
-    await site.start()
+    try:
+        await site.start()
+    except Exception:
+        listening.close()
+        await site.stop()
+        raise
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
 async def at_home(running: Served, /) -> None:
     home: Home | None = None
     failed = False
+    broke = False
     url: str | None = None
     while True:
-        address = home_address()
-        if home and (home.fell() or address != home.address):
-            await home.close()
-            running.hosts.discard(f"{home.address}:{running.port}")
-            home = None
-        if home is None and address:
+        try:
             try:
-                home = await home_site(running.runner, address, running.port)
-            except OSError as error:
-                if not failed:
-                    print(
-                        f"home network: no site on {address}:{running.port}: {error}",
-                        file=sys.stderr,
+                address = home_address()
+                if home and (home.fell() or address != home.address):
+                    await home.close()
+                    running.hosts.discard(f"{home.address}:{running.port}")
+                    home = None
+                if home is None and address:
+                    try:
+                        home = await home_site(running.runner, address, running.port)
+                    except OSError as error:
+                        if not failed:
+                            print(
+                                f"home network: no site on {address}:{running.port}: {error}",
+                                file=sys.stderr,
+                            )
+                        failed = True
+                    else:
+                        failed = False
+                        running.hosts.add(f"{address}:{running.port}")
+            finally:
+                now = home and f"http://{home.address}:{running.port}{PAGE}"
+                if now != url:
+                    url = now
+                    running.post(
+                        HomeUrlChanged(url, socket.gethostname() if url else None)
                     )
-                failed = True
-            else:
-                failed = False
-                running.hosts.add(f"{address}:{running.port}")
-        now = home and f"http://{home.address}:{running.port}{PAGE}"
-        if now != url:
-            url = now
-            running.post(HomeUrlChanged(url, socket.gethostname() if url else None))
+            broke = False
+        except Exception:
+            if not broke:
+                logging.getLogger("home").exception(
+                    "home network: failed, trying again"
+                )
+            broke = True
         await sleep(HOME_EVERY)
-
-
-def _logged(logs: Path, /) -> None:
-    logs.mkdir(parents=True, exist_ok=True)
-    for name, stream in (("run.log", "stdout"), ("run.err", "stderr")):
-        file = logs / name
-        with contextlib.suppress(OSError):
-            file.replace(file.with_name(f"{file.stem}.previous{file.suffix}"))
-        setattr(sys, stream, file.open("w", encoding="utf-8", buffering=1))
-    for handler in logging.getLogger("pywebview").handlers:
-        cast(logging.StreamHandler[TextIO], handler).setStream(sys.stderr)
 
 
 def main(args: Sequence[str]) -> int:
@@ -273,7 +283,7 @@ def main(args: Sequence[str]) -> int:
         return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
-        _logged(data_folder / "logs")
+        logged(data_folder / "logs")
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),

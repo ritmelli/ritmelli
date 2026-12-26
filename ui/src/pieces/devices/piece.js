@@ -11,7 +11,6 @@ import { switchButton } from "../switch.js";
 
 const DEFAULT = "default";
 const CABLE = /cable/i;
-const TEXT_VERSION = 2;
 const FLOOR_DB = -50;
 const NO_DEVICES = {
   chosen_mic: DEFAULT,
@@ -183,11 +182,11 @@ export function mount(root, { send, mirror, t }) {
   usageSwitch.addEventListener("click", async () => {
     const { choice, text_version: version } = mirror.state.telemetry ?? {};
     const on = choice !== "on";
-    if (on && Number(version) < TEXT_VERSION) {
+    if (on && Number(version) < Number(t("usage.version"))) {
       openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), usageSwitch);
       return;
     }
-    answered(await send("telemetry", { on }), "", "usage.save_failed");
+    answered(await send("telemetry", { on, text: t("usage.version") }), "", "usage.save_failed");
   });
   mirror.subscribe(draw);
   mirror.hear(heard);
