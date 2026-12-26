@@ -41,6 +41,15 @@ speed_out = {type = "float", default = "1.0"}
 ramp_out = {type = "float", default = "0.0"}
 ramp_out_at = {type = "float", default = "0.0"}
 
+[type.Resolve]
+lane = {type = "str | None", default = "None"}
+ref = {type = "str"}
+attempt = {type = "int", default = "1"}
+until = {type = "float | None", default = "None"}
+similar = {type = "bool", default = "False"}
+on_air = {type = "str | None", default = "None"}
+stream_error = {type = "str | None", default = "None"}
+
 [type.Similar]
 hit = {type = "Hit"}
 kind = {type = "str | None"}
