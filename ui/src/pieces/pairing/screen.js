@@ -68,8 +68,8 @@ export function screen(root, { send, mirror, t }) {
   }
 
   /**
-   * A screen reader can announce the line at each write, so a text it already has is not written again. The errors go
-   * straight through say: Enter pressed again says them again.
+   * A screen reader can announce the line at each write, so a text it already has is not written again. Too few digits
+   * go through say, so each Enter says it again.
    * @param {string} key
    */
   function sayOnce(key) {
