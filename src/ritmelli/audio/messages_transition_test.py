@@ -16,6 +16,7 @@ from ritmelli.audio.messages import (
     SpliceDone,
     Started,
     StartTransition,
+    Starved,
     TransitionLate,
 )
 
@@ -36,7 +37,7 @@ def transition(token: int, latest_block: int) -> StartTransition:
     )
 
 
-def test_a_transition_by_name_gives_late_a_cancel_a_handover_and_its_end() -> None:
+def test_a_transition_by_name_gives_each_answer_and_starved_with_no_block() -> None:
     a, splice = Deck(2), Splice(1)
     splice.write(0, np.zeros((480, 2), np.float32), 29.99)
     splice.seal(5, 1)
@@ -57,4 +58,5 @@ def test_a_transition_by_name_gives_late_a_cancel_a_handover_and_its_end() -> No
         Started(token=1, frame=480, seconds=0.0),
         HandedOver(token=4, frame=960, seconds=29.99, out_seconds=0.01),
         SpliceDone(token=4, frame=1440, seconds=30.0, whole=True),
+        Starved(token=9, frame=1440),
     ]

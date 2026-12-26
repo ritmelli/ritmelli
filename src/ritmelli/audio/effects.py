@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -176,6 +177,24 @@ class DeckEnded(Event, feature="queue"):
 
 
 @dataclass(frozen=True)
+class DeckStarved(Event, feature="playback"):
+    """The deck played the last block it had of the track that the LoadDeck in `of` put
+    on it, and is silent until more of its stream comes. A ResumeDeck that finds the
+    deck still with no block sends it again. After an AdoptDeck, `of` is the
+    AdoptDeck."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
+class DeckFed(Event, feature="playback"):
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
 class MarkDeck(Effect):
     """DeckMarked comes once, at the block in which the deck plays second `seconds` of
     its track, or at its next block when it is already past it. A paused deck waits. A
@@ -241,13 +260,26 @@ class FilterReaderBack(Event, feature="devices"):
 
 
 @dataclass(frozen=True)
+class AwaitWaveform(Effect):
+    """The command that asks for a waveform waits `wait` seconds from now, while `find`
+    looks for its file. The DrawWaveform of that file names the same `find`."""
+
+    find: Effect
+    wait: float
+
+
+@dataclass(frozen=True)
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
     For a recommendation it can complete the cached columns from the finished
-    file on the deck."""
+    file on the deck. `wait` is how many seconds from now the command that asks waits.
+    With `find`, the effect that found the file, the wait is the one its AwaitWaveform
+    started. A file whose turn comes later than that is not opened."""
 
     stream: str
     kept: bool = False
+    wait: float = math.inf
+    find: Effect | None = None
 
 
 @dataclass(frozen=True)
@@ -338,6 +370,15 @@ class SendTestTone(Effect):
     the game hears, not through the gain or the duck of the music. A new one starts it
     over. With the voice muted, nothing plays; muting the voice during the beep cuts
     the rest, which does not play when the voice comes back."""
+
+
+@dataclass(frozen=True)
+class ToneSent(Event):
+    """`readers` counts the filters that read the ring when the sound took the request
+    in `of`. The event comes even when a mute got there first, and no beep plays."""
+
+    of: SendTestTone
+    readers: int
 
 
 @dataclass(frozen=True)
