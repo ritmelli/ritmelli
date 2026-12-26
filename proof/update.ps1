@@ -1,8 +1,9 @@
 # Item 4: the update from 0.900.1 to 0.900.2, two test builds of the head, with the functions of installer/e2e/crossing.ps1.
 # Its last line puts a folder in the place of atualizador.log, so that the round raises in the installed exe, as SYSTEM.
-# With -Main it does only that line, with one build of main, to show the window that the watcher sees there.
+# With -Main it does only that line, first with one build of main, to show what the watcher sees there, and then with
+# one build of the head, from -Then, installed over it.
 #Requires -RunAsAdministrator
-param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Head, [switch]$Main)
+param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Head, [switch]$Main, [string]$Then, [string]$ThenHead)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $E2e = "$root\installer\e2e"
@@ -44,7 +45,7 @@ function Get-Product { (Get-Item -LiteralPath "$app\ritmelli.exe").VersionInfo.P
 
 # A watcher that runs as SYSTEM too: the windows of a SYSTEM task are in a window station of their own
 function Start-Watcher {
-  $script:watch = (New-Item -ItemType Directory -Force "$Proof\watch").FullName
+  $script:watch = (New-Item -ItemType Directory "$Proof\watch-$([guid]::NewGuid().ToString('N').Substring(0, 8))").FullName
   $python = uv run --project $root python -c 'import sys; print(sys._base_executable)'
   $action = New-ScheduledTaskAction -Execute $python -Argument "-I `"$root\proof\session0.py`" `"$watch`""
   $null = Register-ScheduledTask -TaskName 'Proof watcher' -Action $action -User 'NT AUTHORITY\SYSTEM' -RunLevel Highest -Force
@@ -65,8 +66,8 @@ function Stop-Watcher {
 function Test-Folder([bool]$Ends) {
   $data = "$app\atualizacao"
   $null = New-Item -ItemType Directory -Force $data
-  if (Test-Path -LiteralPath "$data\atualizador.log") { Move-Item -LiteralPath "$data\atualizador.log" "$data\kept.log" }
-  $null = New-Item -ItemType Directory "$data\atualizador.log"
+  if (Test-Path -LiteralPath "$data\atualizador.log" -PathType Leaf) { Move-Item -LiteralPath "$data\atualizador.log" "$data\kept.log" -Force }
+  $null = New-Item -ItemType Directory -Force "$data\atualizador.log"
   "estado.json before: $(Get-RunState | ConvertTo-Json -Compress -Depth 12)"
   Start-Watcher | Out-Host
   $code = $null
@@ -77,17 +78,27 @@ function Test-Folder([bool]$Ends) {
   $left = @(Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'")
   foreach ($p in $left) { "  still there: pid $($p.ProcessId), session $($p.SessionId), $($p.CommandLine)" }
   $seen = Stop-Watcher
-  "the watcher looked $($seen.looks) times"
+  "the watcher looked $($seen.looks) times at $($seen.places -join ', '); it could not open: $($seen.refused -join ', ')"
+  "  windows there, of every process, at each look: $($seen.others | ConvertTo-Json -Compress)"
   foreach ($p in $seen.processes) { "  ritmelli.exe pid $($p.pid), seen for $([math]::Round($p.last - $p.first, 2)) s" }
-  "windows of ritmelli.exe: $(@($seen.windows).Count)"
-  foreach ($w in $seen.windows) { foreach ($line in ($w.texts -join "`n") -split "`n") { "  | $line" } }
-  if (-not $Ends) { $svc.GetFolder('\').GetTask($Tasks[0]).Stop(0) }
+  $windows = @($seen.windows | Where-Object { $_ })
+  "windows of ritmelli.exe, shown or hidden: $($windows.Count)"
+  foreach ($w in $windows) {
+    "  class $($w.class), visible $($w.visible), on $($w.place), at $($w.at) s"
+    foreach ($line in ($w.texts -join "`n") -split "`n") { "  | $line" }
+  }
+  $dialogs = @($windows | Where-Object { $_.visible -or $_.class -eq '#32770' })
+  if (-not $Ends) {
+    $svc.GetFolder('\').GetTask($Tasks[0]).Stop(0)
+    if (-not (Wait-Until 30 { -not (Get-Process ritmelli -ErrorAction SilentlyContinue) })) { throw 'the exe of main did not end with its task' }
+  }
   $s = Get-RunState
   "estado.json: $($s | ConvertTo-Json -Compress -Depth 12)"
   if (-not @($seen.processes).Count) { throw 'the watcher saw no ritmelli.exe' }
   if (-not $s.erro -or $s.fault.where -ne 'round') { throw 'estado.json has no erro, or no fault of round' }
-  if ($Ends -and ($code -ne 70 -or $left -or @($seen.windows).Count)) { throw 'it did not end by itself with 70 and no window' }
-  if (-not $Ends -and ($null -ne $code -or -not $left -or -not @($seen.windows).Count)) { throw 'the exe of main did not stay behind a window' }
+  if ($Ends -and ($code -ne 70 -or $left -or $dialogs)) { throw 'it did not end by itself with 70 and no window' }
+  if (-not $Ends -and ($null -ne $code -or -not $left)) { throw 'the exe of main ended by itself' }
+  if (-not $Ends -and -not $dialogs) { $script:blind = $true; 'BLIND: the exe of main stayed, and the watcher saw no dialog of it' }
 }
 
 $versions = if ($Main) { , '0.900.1' } else { '0.900.1', '0.900.2' }
@@ -113,6 +124,17 @@ try {
     '== the exe of main: a folder in the place of atualizador.log'
     Test-Folder $false
     'MAIN, FOLDER: OK'
+    '== the exe of the head, installed over it: the same folder'
+    $info, $file = Read-Build $Then
+    if ($info.commit -ne $ThenHead) { throw "$Then is of $($info.commit), not $ThenHead" }
+    Remove-Item -LiteralPath "$app\atualizacao\atualizador.log" -Recurse
+    Remove-Item -LiteralPath "$app\atualizacao\estado.json"
+    Install $file 0 "$Proof\setup-head.log"
+    "installed over it: ritmelli.exe $(Get-Product), of the commit $(Get-Content "$app\_internal\commit.txt")"
+    if ((Get-Content "$app\_internal\commit.txt" -Raw).Trim() -ne $ThenHead) { throw 'the installed exe is not of the head' }
+    Test-Folder $true
+    if ($blind) { throw 'the watcher is blind: it saw no dialog of the exe of main' }
+    'HEAD, FOLDER: OK'
     $global:LASTEXITCODE = 0
     return
   }

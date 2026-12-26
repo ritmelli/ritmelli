@@ -1,5 +1,5 @@
-"""One part of the card on a Windows runner: items (1, 3, 5, 6 and the plant), exe (item 2,
-and the exe of main with a folder in the place of the log) or update (item 4)."""
+"""One part of the card on a Windows runner: items (1, 3, 5, 6 and the plant), exe (item 2),
+update (item 4) or folder (its last line, with the exe of main and then with the one of the head)."""
 
 import os
 import subprocess
@@ -86,9 +86,7 @@ def exe() -> int:
     built = [trees[name] / "dist/ritmelli/ritmelli.exe" for name in ("h1", "m1")]
     code = run(sys.executable, "-u", "proof/exe.py", *built)
     said(f"exe.py exited with {code}")
-    main = run(*SHELL, "proof/update.ps1", "-From", WORK / "m", "-Work", WORK / "round", "-Head", BASE, "-Main")
-    said(f"update.ps1 -Main exited with {main}")
-    return int(bool(code or main))
+    return code
 
 
 def update() -> int:
@@ -99,7 +97,16 @@ def update() -> int:
     return code
 
 
+def folder() -> int:
+    inno()
+    freeze(("h1", HEAD, "0.900.1"), ("m1", BASE, "0.900.1"))
+    head = WORK / "h" / "build-0.900.1"
+    code = run(*SHELL, "proof/update.ps1", "-From", WORK / "m", "-Work", WORK / "round", "-Head", BASE, "-Main", "-Then", head, "-ThenHead", HEAD)
+    said(f"update.ps1 -Main -Then exited with {code}")
+    return code
+
+
 part = (ROOT / "proof/part.txt").read_text("ascii").strip()
 said(f"== part {part}, {sys.platform}, {os.environ.get('ImageOS')} {os.environ.get('ImageVersion')}")
 proved_tree()
-sys.exit({"items": items, "exe": exe, "update": update}[part]())
+sys.exit({"items": items, "exe": exe, "update": update, "folder": folder}[part]())
