@@ -6,8 +6,8 @@ from ritmelli.kernel import Constant
 NEAR_END_S = Constant(
     10.0,
     "s",
-    why="A report tells a second in steps of 10 s: less than a step from the end, it"
-    " could give the length of the track, which no record tells.",
+    why="Near the end of a track, the second it is at is nearly its length, which no"
+    " record tells.",
 )
 
 
