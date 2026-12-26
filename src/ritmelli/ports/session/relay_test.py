@@ -357,16 +357,20 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         for text, close in broken:
             assert await closed(await dialed(pc, LATER, text)) == close
             link = await linked(relay, pc)
+            audio = await listening(pc, f"Bearer {relay.resume}")
             await link.send_str(text)
             assert await closed(link) == close
+            assert (await audio.receive()).data == 1001
         link = await linked(relay, pc)
+        audio = await listening(pc, f"Bearer {relay.resume}")
         waits = await dialed(pc, AGAIN | {"resume": relay.resume})
         await waits.send_bytes(json.dumps(LATER).encode())
         assert len(relay.open) == 2
-        assert await closed(waits) == 4400
+        assert (await closed(waits), relay.audio is None) == (4400, False)
         await link.send_json(HELLO | AGAIN | CAPS | {"role": "pc"})
         assert await link.receive_json() == REFUSED
         assert await closed(link) == 1000
+        assert (await audio.receive()).data == 1001
         assert await closed(await dialed(pc, AGAIN | dict([*relay.live]))) == 4401
         monkeypatch.setitem(LIMITS, "text_message_bytes", len(json.dumps(LATER)))
         assert await closed(await dialed(pc, LATER, json.dumps(LATER) + " ")) == 1009
@@ -394,20 +398,38 @@ def test_an_invite_shows_its_place_until_used_and_a_test_can_pick_an_answer() ->
         assert (await shown(live["request"]))[0] == 200
         await link.send_json(CAPS)
         assert await link.receive_json() == MUTED
-        for each in (HELLO["invite"], relay.resume):
-            assert await shown({"invite": each}) == (404, {})
+        for asked in (
+            live["request"],
+            {"invite": relay.resume},
+            {"resume": relay.resume},
+        ):
+            assert await shown(asked) == (404, {})
         mine = f"Bearer {relay.resume}"
-        await listening(pc, mine)
+        audio = await listening(pc, mine)
         for relay.audio_answer in (401, 429):
             await barred(pc, relay.audio_answer, mine)
         for relay.audio_answer in (1001, 1013, 4400):
             picked = await listening(pc, mine)
             assert (await picked.receive()).data == relay.audio_answer
         await barred(pc, 401, mine[:-1])
+        for name in ("caps", "nothing playing", "a reply with data"):
+            await link.send_json(FROM_PC[name])
         await (await welcomed(relay, pc)).close()
         assert relay.audio
-        relay.live = {("invite", "D" * 22): ""}
-        for each, status in (("D" * 22, 200), ("d" * 22, 404), ("D" * 22 + " ", 404)):
+        await link.close()
+        assert (await audio.receive()).data == 1001
+        relay.live = {("invite", "D" * 22): "", ("invite", "E" * 64): ""}
+        for each, status in (
+            ("D" * 22, 200),
+            ("E" * 64, 200),
+            ("d" * 22, 404),
+            ("D" * 22 + " ", 404),
+            (" " + "D" * 22, 404),
+            ("E" * 63, 404),
+            ("E" * 65, 404),
+            ("", 404),
+            (None, 404),
+        ):
             assert (await shown({"invite": each}))[0] == status
         assert (await pc.get(INVITE)).status == 405
         relay.requests.clear()
@@ -431,8 +453,10 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         mine = f"Bearer {relay.resume}"
         waits = await welcomed(relay, pc)
         given = [*relay.live][-1][1]
-        await barred(pc, 401, f"Bearer {given}", f"{mine}x", mine.lower())
-        await barred(pc, 401, "", relay.resume, mine[:-1])
+        await barred(pc, 401, f"Bearer {given}", f"Bearer {AGAIN['resume']}")
+        await barred(pc, 401, f"{mine}x", mine.lower())
+        others = ("", "bearer ", "Basic ", "Bearer  ")
+        await barred(pc, 401, "", mine[:-1], *(each + relay.resume for each in others))
         old, audio = [await listening(pc, mine) for _ in range(2)]
         assert (await old.receive()).data == 1001
         await waits.close()
@@ -462,8 +486,8 @@ def test_the_audio_opens_and_closes_with_the_link_in_place() -> None:
         relay.sees_drops = False
         await link.send_json(FROM_PC["the person pressed stop"])
         assert ((await audio.receive()).data, relay.audio) == (1001, None)
-        relay.audio_answer = 1013
-        await barred(pc, 401, f"Bearer {relay.resume}")
+        for relay.audio_answer in (0, 1013):
+            await barred(pc, 401, f"Bearer {relay.resume}")
 
     talk(said)
 
