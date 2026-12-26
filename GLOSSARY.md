@@ -162,9 +162,11 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - quadro da pilha = stack frame (one place of the stack of an error or of a thread: its file, function and line; the last frame of a record is where the error broke or where the thread stands; not a frame of the sound)
 - queda = outage (why a hosted page is not live now)
 - queda nativa = native crash (a process that died inside a DLL or an exe, with no error of Python: the number Windows gave it, such as `0xC0000005`, and the module it died in, with its version and the address, or only `other`)
+- quem gravou = writer (the run of the app that told a journal record, as its version, its commit and its Windows; after an update it is not the app of now)
 - raia = lane (an effect label: an event older than the newest effect of its lane is dropped)
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
+- rascunho = draft (a report a person asked for, as they read it before it is kept)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
