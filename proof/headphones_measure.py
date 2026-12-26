@@ -137,6 +137,7 @@ def measure(act, seconds):
 
 for name, act, seconds in (
     ("a first turn, to load what Windows loads once", endpoint, 0.3),
+    ("control: nothing happens", time.sleep, 0.3),
     ("the headphones leave for less than a look", endpoint, 0.3),
     ("the same again", endpoint, 0.3),
     ("the headphones leave for 5 s", endpoint, 5),

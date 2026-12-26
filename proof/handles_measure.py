@@ -190,26 +190,29 @@ def tries(name, once, fails, again):
     sd._initialize()
 
 
-def closed_in_the_middle():
-    """The app closes while the look is in the middle of an open that takes 0.2 s."""
-    if not asked("the app closes during the open"):
+def cycles(name, in_the_middle):
+    """The app opens its devices and closes, 1, 2 and 20 times. In the middle: while the look is in an open that takes
+    0.2 s. Without it, this is the control: what a start and a close of the app leave by themselves."""
+    if not asked(name):
         return
+    begin(0.02)()
     row, done = [], 0
     first = now()[1]
     for goal in (1, 2, 20):
         while done < goal:
             stop = begin(0.02)
             time.sleep(0.05)
-            lib.slow, before = 0.2, lib.opens
-            ended()
-            while lib.opens == before:
-                time.sleep(0.002)
+            if in_the_middle:
+                lib.slow, before = 0.2, lib.opens
+                ended()
+                while lib.opens == before:
+                    time.sleep(0.002)
             stop()
             lib.slow = 0.0
             done += 1
         streams, count = now()
         row.append(f"after {goal}: {streams}, handles {count - first:+d}")
-    print(f"{'the app closes during the open':34} | {' | '.join(row)}", flush=True)
+    print(f"{name:34} | {' | '.join(row)}", flush=True)
 
 
 def lists():
@@ -260,7 +263,8 @@ if look is not None:
             look_once()
 
         tries("look: held in exclusive mode", held_once, None, let_go)
-    closed_in_the_middle()
+    cycles("the app closes during the open", True)
+cycles("control: the app opens and closes", False)
 tries("reopen: the headphones refuse", reopen_once, "out refused", reopen_once)
 tries("reopen: headphones not started", reopen_once, "out not started", reopen_once)
 tries("reopen: the microphone refuses", reopen_once, "mic refused", reopen_once)
