@@ -21,7 +21,7 @@ from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 from ritmelli.kernel.message import Message, message
 from ritmelli.kernel.state import State, visible
 from ritmelli.transports.contract import caps
-from ritmelli.transports.page_fault import PageFaults
+from ritmelli.transports.page_fault import LONGEST_BODY, PageFaults
 from ritmelli.transports.screen import routes, unstored
 
 REMOTE = "X-Ritmelli-Remote"
@@ -129,9 +129,11 @@ def _refused(keeper: Keeper, key: str, /) -> web.Response:
 
 
 async def _fault(faults: PageFaults, request: web.Request, /) -> web.Response:
-    with suppress(web.HTTPRequestEntityTooLarge, web.RequestPayloadError):
-        body = await request.read()
-        diagnostics.passed("screen", faults.take(body, request[ROLE]))
+    if (size := request.content_length) is None or size <= LONGEST_BODY:
+        capped = request.clone(client_max_size=LONGEST_BODY)
+        with suppress(web.HTTPRequestEntityTooLarge, web.RequestPayloadError):
+            body = await capped.read()
+            diagnostics.passed("screen", faults.take(body, request[ROLE]))
     return web.Response(status=204)
 
 

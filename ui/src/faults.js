@@ -17,6 +17,8 @@
   const CHAIN = 4;
   const READY_MS = 15000;
   const LEAVING_MS = 2000;
+  /** Chromium puts the type and the message on top of the stack; Firefox and Safari give only its lines. */
+  const HEADED = String(new Error().stack).startsWith("Error");
   /** @typedef {{type: string, stack: string[]}} Link */
   /** @type {Set<string>} */
   const told = new Set();
@@ -43,6 +45,18 @@
   };
 
   /**
+   * The lines of the stack without the message, since a line of the message can read as one of them. The stack holds the
+   * message the error was made with. When it got another one later, lines of the old one can stay: if one of them does
+   * not start as a line of a stack, no line goes.
+   * @param {Error} error
+   */
+  const linesOf = ({ message, stack }) => {
+    if (!HEADED) return String(stack).split("\n");
+    const [, ...lines] = String(stack).replace(message, "").split("\n");
+    return lines.every((line) => line.startsWith("    at ")) ? lines : [];
+  };
+
+  /**
    * @param {string} how
    * @param {Error} error
    * @param {string} place where the browser says it broke, for an error with no stack; empty when it does not say
@@ -52,7 +66,7 @@
     const chain = [];
     for (let each = /** @type {unknown} */ (error); each instanceof Error && chain.length < CHAIN; each = each.cause) {
       const first = !chain.length;
-      const lines = String(each.stack).split("\n").filter((line) => PLACE.test(line));
+      const lines = linesOf(each).filter((line) => PLACE.test(line));
       if (first && place && !lines.length) lines.push(place);
       const stack = lines.filter((line) => line.includes(SRC));
       if (first && lines.length && !stack.length) return;
@@ -87,15 +101,21 @@
     if (persisted) leftAt = -LEAVING_MS;
   });
 
-  /** A page out of sight can wait for long with nothing wrong, so only the time in sight counts. */
-  const awaitReady = () => {
+  /**
+   * A page out of sight can wait for long with nothing wrong, so only the time in sight counts. A page that seems to
+   * leave as the time ends tells nothing, so it is looked at again after LEAVING_MS, in case it stayed.
+   * @param {number} ms
+   */
+  const awaitReady = (ms) => {
     const ready = () => document.querySelector("body[data-ready]");
     clearTimeout(readyTimer);
     if (document.hidden || ready()) return;
     readyTimer = setTimeout(() => {
-      if (!ready() && !told.size) tell("ready", [{ type: "NotReady", stack: [] }]);
-    }, READY_MS);
+      if (ready() || told.size) return;
+      tell("ready", [{ type: "NotReady", stack: [] }]);
+      if (!told.size) awaitReady(LEAVING_MS);
+    }, ms);
   };
-  document.addEventListener("visibilitychange", awaitReady);
-  awaitReady();
+  document.addEventListener("visibilitychange", () => awaitReady(READY_MS));
+  awaitReady(READY_MS);
 }
