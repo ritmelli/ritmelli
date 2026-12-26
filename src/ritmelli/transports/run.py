@@ -232,7 +232,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    stop_stall_watch = stall_watch.start()
+    stop_stall_watch = stall_watch.start(loop)
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:

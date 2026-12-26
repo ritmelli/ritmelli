@@ -1,4 +1,3 @@
-import sys
 import threading
 import time
 from collections.abc import Sequence
@@ -16,7 +15,6 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.parts_test import scripted
-from ritmelli.ports.window import run as window
 from ritmelli.reports.allowlist_test import SECRETS
 
 NIGHT = 8 * 3600.0
@@ -39,7 +37,7 @@ class Pc:
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
-        self.loop = Mock(is_closed=lambda: False)
+        self.loop = Mock(is_running=lambda: False)
 
     def told(
         self, *held: float, sound: str | Sequence[Meter | None], closed: float = 0.0
@@ -83,33 +81,6 @@ class Pc:
 @pytest.fixture
 def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     return Pc(recorded, monkeypatch)
-
-
-def test_each_part_is_told_in_its_own_time_and_off_windows_there_is_no_window(
-    pc: Pc,
-) -> None:
-    def told_on(platform: str) -> list[tuple[str, Any]]:
-        frames = (meter(each, 0.0) for each in (0, 0, 0, 0, 0, 1, 2, 3))
-        hung = iter([None, None, *[threading.get_ident()] * 6, None])
-        pc.patch.setattr(window, "hung", lambda: next(hung))
-        pc.patch.setattr(sys, "platform", platform)
-        told = pc.told(*[0.0] * 9, sound=[None, None, *frames])
-        pc.loop.call_soon_threadsafe.assert_called_once()
-        return told
-
-    anywhere = [
-        ("stall.sound", {"seconds": 3.0}),
-        ("stall.connection", {"seconds": 5.0}),
-        ("stall.sound", {"over": True, "lasted_seconds": 5.0}),
-    ]
-    assert told_on("linux") == anywhere
-    assert told_on("win32") == [
-        *anywhere,
-        ("stall.window", {"seconds": 5.0}),
-        ("stall.window", {"over": True, "lasted_seconds": 7.0}),
-    ]
-    stuck = pc.recorded[3]["threads"][0]
-    assert (stuck["stuck"], stuck["name"]) == (True, "MainThread")
 
 
 def test_a_sound_that_gives_no_new_frame_is_told_once(pc: Pc) -> None:

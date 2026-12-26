@@ -73,8 +73,8 @@ def sound() -> Ask:
 
 
 def connection(loop: asyncio.AbstractEventLoop, /) -> Ask:
-    """The loop that answers each page. It is asked again only once it answered. A
-    closed one is an app that closes, and not a stall."""
+    """The loop that answers each page. It is asked again only once it answered. One
+    that does not run is an app that opens or closes, and not a stall."""
     thread: int | None = None
     answered = True
 
@@ -84,7 +84,9 @@ def connection(loop: asyncio.AbstractEventLoop, /) -> Ask:
 
     def ask() -> tuple[bool, int | None]:
         nonlocal answered
-        if not (answered or loop.is_closed()):
+        if not loop.is_running():
+            return True, thread
+        if not answered:
             return False, thread
         answered = False
         with contextlib.suppress(RuntimeError):
@@ -94,9 +96,17 @@ def connection(loop: asyncio.AbstractEventLoop, /) -> Ask:
     return ask
 
 
-def responds() -> tuple[bool, int | None]:
-    hung = window.hung()
-    return hung is None, hung
+def responds() -> Ask:
+    """Windows waits itself before it says that a window does not respond. So the window
+    went on until the look that first hears it, and the wait begins there."""
+    hung: int | None = None
+
+    def ask() -> tuple[bool, int | None]:
+        nonlocal hung
+        before, hung = hung, window.hung()
+        return before is None or hung is None, hung
+
+    return ask
 
 
 def parts(loop: asyncio.AbstractEventLoop, now: float, /) -> list[Part]:
@@ -106,5 +116,5 @@ def parts(loop: asyncio.AbstractEventLoop, now: float, /) -> list[Part]:
         Part("stall.connection", CONNECTION_S, connection(loop), now),
     ]
     if sys.platform == "win32":
-        asked.append(Part("stall.window", WINDOW_S, responds, now))
+        asked.append(Part("stall.window", WINDOW_S, responds(), now))
     return asked

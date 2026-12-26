@@ -77,8 +77,8 @@ def test_a_sound_stuck_in_a_driver_is_told_from_its_first_block_with_its_line(
     assert not [each for each in SECRETS if each in str(recorded)]
 
 
-def test_a_connection_held_by_a_request_is_told_and_a_closed_one_is_not(
-    recorded: Told,
+def test_a_connection_held_by_a_request_is_told_and_one_that_ended_or_closed_is_not(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     loop, entered, left = asyncio.new_event_loop(), threading.Event(), threading.Event()
     thread = threading.Thread(target=loop.run_forever, daemon=True)
@@ -102,12 +102,42 @@ def test_a_connection_held_by_a_request_is_told_and_a_closed_one_is_not(
     see_once_it_answered(6.0)
     loop.call_soon_threadsafe(loop.stop)
     thread.join(1)
+    for now in (71.0, 72.0, 73.0):
+        part.see(now)
     loop.close()
     for now in (81.0, 82.0):
         part.see(now)
+    monkeypatch.setattr(loop, "is_running", lambda: True)
+    part.see(83.0)
     [stall, over] = recorded
     assert stall["numbers"] == {"seconds": 1.0}
     assert over["numbers"] == {"over": True, "lasted_seconds": 3.0}
     stuck = stall["threads"][0]
     assert (stuck["stuck"], stuck["name"]) == (True, thread.name)
     assert not [each for each in SECRETS if each in str(recorded)]
+
+
+def test_a_connection_that_ends_before_it_ever_answered_is_not_told(
+    recorded: Told,
+) -> None:
+    loop, entered, left = asyncio.new_event_loop(), threading.Event(), threading.Event()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    part = Part("stall.connection", 1.0, parts.connection(loop), 0.0)
+
+    def held() -> None:
+        entered.set()
+        left.wait()
+        loop.stop()
+
+    loop.call_soon(held)
+    thread.start()
+    assert entered.wait(1)
+    part.see(0.5)
+    left.set()
+    thread.join(1)
+    for now in (9.0, 10.0):
+        part.see(now)
+    loop.close()
+    for now in (19.0, 20.0):
+        part.see(now)
+    assert recorded == []
