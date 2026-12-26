@@ -3,3 +3,21 @@ file = "src/ritmelli/ports/session/pace.py"
 function = "Pace.allows"
 change = "left[count] + SLACK >= 1 -> left[count] + SLACK > 1"
 why = "Only a count exactly SLACK under one credit tells them apart. SLACK is there for float steps, far smaller than it, and that command passes a moment later."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('next_link', 'never')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('again', 'never')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/audio_link.py"
+function = "<module>"
+change = "('again', 'next_link', 'never') -> ('again', 'next_link')"
+why = "Only pyright reads the values of After: no code checks an answer against them at run time."
