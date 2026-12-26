@@ -2,6 +2,7 @@
 number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
