@@ -194,9 +194,10 @@ def test_an_exception_counts_only_when_the_child_ended_with_its_code() -> None:
     first, then = call("b.py", "ends", 2), call("b.py", "asks", 5)
     assert frames(caught, 0xC0000409) is None
     assert frames([*caught, *heap, first], 0xC0000374) == [frame("b.py", "ends", 2)]
+    assert frames([*heap, first], 3) is None
     unknown_to_python = [*caught, heap[0], "", *WAITS]
     assert frames(unknown_to_python, 0xC0000374) is None
-    assert frames(stack, 0xC0000094) is None
+    assert frames(["int divide by zero", *stack], 0xC0000094) is None
     no_header = [*caught[:-1], "Fatal Python error: Aborted", "", WAITS[1]]
     assert frames(no_header, 3) is None
     around = [heap[0], "", f"{HALF} {CURRENT}", "", f"{HALF} {first}", "", then]
