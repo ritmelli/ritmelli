@@ -4,17 +4,20 @@ from collections.abc import Callable, Iterator
 
 import numpy as np
 import pytest
-from bench import Bench, clock
+from bench import Bench, clock, dll
 from numpy.typing import NDArray
 
 from ritmelli.audio.messages import BLOCK
 from ritmelli.audio.ring import Layout, Ring, target_of
+from ritmelli.audio.ring_test import text as text
 from ritmelli.ports.shared_memory.run import open_existing, tick_ms
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="a Windows DLL")
 
 NOW = 1 << 40
 APO_LOCKED = 0x887D000A - (1 << 32)
+FORMAT_NOT_SUPPORTED = 0x887D0003 - (1 << 32)
+INVALID_ARGUMENT = 0x80070057 - (1 << 32)
 MICROPHONE = "{a1b2c3d4-0000-4000-8000-000000000001}"
 ANOTHER = "{a1b2c3d4-0000-4000-8000-000000000002}"
 Open = Callable[..., tuple[Ring, *tuple[Bench, ...]]]
@@ -29,9 +32,8 @@ TWO = noise(2, BLOCK)
 
 
 @pytest.fixture
-def layout(pytestconfig: pytest.Config) -> Layout:
-    path = pytestconfig.rootpath / "filter/abi/ring.layout.json"
-    return Layout.parse(path.read_text("utf-8"))
+def layout(text: str) -> Layout:
+    return Layout.parse(text)
 
 
 @pytest.fixture
@@ -59,6 +61,7 @@ def opened(layout: Layout, now: list[int]) -> Iterator[Open]:
     for close in closes:
         close()
     assert open_existing(name, layout.size) is None
+    assert dll().bench_alive() == 0
 
 
 def raw(ring: Ring) -> list[float]:
@@ -88,6 +91,9 @@ def test_a_muted_voice_reaches_the_app_and_not_the_game_until_the_app_stops(
     ring.heartbeat(True)
     assert not bench.block(ONE)[0].any()
     assert raw(ring) == ONE.tolist()
+    ring.heartbeat(False)
+    assert bench.block(ONE)[0].tolist() == ONE.tolist()
+    ring.heartbeat(True)
     clock(NOW + layout.constants["MICFX_APP_MS"])
     assert bench.block(ONE)[0].tolist() == ONE.tolist()
     clock(-1)
@@ -101,17 +107,14 @@ def test_a_filter_that_does_not_know_its_microphone_writes_for_any_target(
     opened: Open,
 ) -> None:
     ring, aware, unaware = opened(MICROPHONE, None)
-    ring.target(target_of(MICROPHONE))
-    aware.block(ONE)
-    assert raw(ring) == ONE.tolist()
     ring.target(target_of(ANOTHER))
-    aware.block(ONE)
+    assert aware.block(ONE)[0].tolist() == ONE.tolist()
     assert raw(ring) == []
     unaware.block(TWO)
     assert raw(ring) == TWO.tolist()
-    ring.target(target_of(MICROPHONE))
+    ring.target(0)
     unaware.block(TWO)
-    assert raw(ring) == TWO.tolist()
+    assert raw(ring) == []
 
 
 def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
@@ -129,6 +132,12 @@ def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
     with pytest.raises(OSError) as refused:
         first.lock()
     assert refused.value.winerror == APO_LOCKED
+    with pytest.raises(OSError) as refused:
+        opened(MICROPHONE, rate=1)
+    assert refused.value.winerror == FORMAT_NOT_SUPPORTED
+    with pytest.raises(OSError) as refused:
+        opened(MICROPHONE, channels=0)
+    assert refused.value.winerror == INVALID_ARGUMENT
     clock(NOW + layout.constants["MICFX_BATIDA_MS"])
     first.block(ONE)
     assert raw(ring) == []

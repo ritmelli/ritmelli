@@ -1,5 +1,5 @@
-"""The filter in a bench: the real `filter/apo/micfx.cpp`, which a test runs block by
-block with no audio service. `build.ps1` builds the DLL this module loads."""
+"""The filter bench: the real `filter/apo/micfx.cpp`, which a test runs block by block
+with no audio service. `build.ps1` builds the DLL this module loads."""
 
 import ctypes
 from functools import cache
@@ -14,7 +14,7 @@ from ritmelli.audio.messages import RATE
 @cache
 def dll() -> ctypes.CDLL:
     built = ctypes.CDLL(str(Path(__file__).parent / "out" / "bench.dll"))
-    built.bench_make.restype = ctypes.c_void_p
+    built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
     return built
 
@@ -32,9 +32,9 @@ class Bench:
     def __init__(
         self, ring: str, microphone: str | None, rate: int = RATE, channels: int = 1
     ) -> None:
-        made = dll().bench_make(ring, ctypes.c_float(rate), channels, rate, microphone)
-        self._handle = ctypes.c_void_p(made)
-        self.lock()
+        self._handle = ctypes.c_void_p()
+        made = ctypes.byref(self._handle)
+        dll().bench_make(ring, ctypes.c_float(rate), channels, rate, microphone, made)
 
     def block(
         self, voice: NDArray[np.float32], silent: bool = False

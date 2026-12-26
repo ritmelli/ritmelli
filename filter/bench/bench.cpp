@@ -1,5 +1,6 @@
-// The filter in a bench: the real micfx.cpp, which a test runs block by block with no audio service and no device. The
-// test names the ring and can hold the clock. bench.py is the Python side.
+// The filter bench: the real micfx.cpp, which a test runs block by block with no audio service and no device. The test
+// names the ring and can hold the clock. bench.py is the Python side.
+#define INITGUID  // with it, mmdeviceapi.h gives PKEY_AudioEndpoint_GUID its value
 #include <windows.h>
 #include <string>
 
@@ -17,6 +18,7 @@ static ULONGLONG BenchTickCount64() {
 
 #include <audiomediatype.h>
 #include <ksmedia.h>
+#include <propsys.h>
 
 struct Bench {
     std::wstring ring;
@@ -25,67 +27,8 @@ struct Bench {
     CMicFx* filter;
 };
 
-// What Windows tells an instance about its microphone in Initialize, with the GUID alone in it
-class Endpoint : public IPropertyStore {
-public:
-    explicit Endpoint(const wchar_t* guid) : m_guid(guid) {}
-    STDMETHODIMP QueryInterface(REFIID, void** ppv) override {
-        *ppv = nullptr;
-        return E_NOINTERFACE;
-    }
-    STDMETHODIMP_(ULONG) AddRef() override { return 2; }
-    STDMETHODIMP_(ULONG) Release() override { return 1; }
-    STDMETHODIMP GetCount(DWORD*) override { return E_NOTIMPL; }
-    STDMETHODIMP GetAt(DWORD, PROPERTYKEY*) override { return E_NOTIMPL; }
-    STDMETHODIMP GetValue(REFPROPERTYKEY key, PROPVARIANT* value) override {
-        PropVariantInit(value);
-        if (key.fmtid != PKEY_GuidDoMicrofone.fmtid || key.pid != PKEY_GuidDoMicrofone.pid) {
-            return S_OK;
-        }
-        const size_t length = wcslen(m_guid) + 1;
-        value->pwszVal = static_cast<LPWSTR>(CoTaskMemAlloc(length * sizeof(wchar_t)));
-        if (!value->pwszVal) {
-            return E_OUTOFMEMORY;
-        }
-        wcscpy_s(value->pwszVal, length, m_guid);
-        value->vt = VT_LPWSTR;
-        return S_OK;
-    }
-    STDMETHODIMP SetValue(REFPROPERTYKEY, REFPROPVARIANT) override { return E_NOTIMPL; }
-    STDMETHODIMP Commit() override { return E_NOTIMPL; }
-
-private:
-    const wchar_t* m_guid;
-};
-
-// An instance for a microphone of this rate and channels, not open yet: bench_lock says whether Windows takes the
-// format. With no `microphone`, the GUID as "{...}", the instance does not know which one it is on
-extern "C" __declspec(dllexport) Bench* bench_make(const wchar_t* ring, float rate, unsigned channels,
-                                                   unsigned max_frames, const wchar_t* microphone) {
-    WAVEFORMATEXTENSIBLE wave = {};
-    wave.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-    wave.Format.nChannels = (WORD)channels;
-    wave.Format.nSamplesPerSec = (DWORD)rate;
-    wave.Format.wBitsPerSample = 32;
-    wave.Format.nBlockAlign = (WORD)(4 * channels);
-    wave.Format.nAvgBytesPerSec = wave.Format.nSamplesPerSec * wave.Format.nBlockAlign;
-    wave.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
-    wave.Samples.wValidBitsPerSample = 32;
-    wave.dwChannelMask = channels == 1 ? SPEAKER_FRONT_CENTER : (SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT);
-    wave.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-    IAudioMediaType* format = nullptr;
-    CreateAudioMediaType(&wave.Format, sizeof(wave), &format);
-    Endpoint endpoint(microphone);
-    APOInitSystemEffects start = {};
-    start.APOInit.cbSize = sizeof(start);
-    start.APOInit.clsid = CLSID_MicFx;
-    start.pAPOEndpointProperties = microphone ? &endpoint : nullptr;
-    auto* filter = new CMicFx(nullptr);
-    filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
-    return new Bench{ring, max_frames, format, filter};
-}
-
-// A program opens the microphone: the instance opens the ring by its name and takes a place in it
+// A program opens the microphone: the instance opens the ring by its name, and takes a place in it when the app picked
+// this microphone
 extern "C" __declspec(dllexport) HRESULT bench_lock(Bench* bench) {
     APO_CONNECTION_DESCRIPTOR in = {APO_CONNECTION_BUFFER_TYPE_EXTERNAL, 0, bench->max_frames, bench->format,
                                     APO_CONNECTION_DESCRIPTOR_SIGNATURE};
@@ -101,6 +44,61 @@ extern "C" __declspec(dllexport) void bench_unlock(Bench* bench) {
     bench->filter->UnlockForProcess();
 }
 
+extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
+    bench->filter->UnlockForProcess();
+    bench->filter->m_interno.Release();
+    bench->format->Release();
+    delete bench;
+}
+
+// Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
+// refuses the format, returns its error and leaves nothing behind. With no `microphone`, the GUID as "{...}", the
+// instance does not know which one it is on
+extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
+                                                    unsigned max_frames, const wchar_t* microphone, Bench** made) {
+    WAVEFORMATEXTENSIBLE wave = {};
+    wave.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    wave.Format.nChannels = (WORD)channels;
+    wave.Format.nSamplesPerSec = (DWORD)rate;
+    wave.Format.wBitsPerSample = 32;
+    wave.Format.nBlockAlign = (WORD)(4 * channels);
+    wave.Format.nAvgBytesPerSec = wave.Format.nSamplesPerSec * wave.Format.nBlockAlign;
+    wave.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+    wave.Samples.wValidBitsPerSample = 32;
+    wave.dwChannelMask = channels == 1 ? SPEAKER_FRONT_CENTER : (SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT);
+    wave.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+    IAudioMediaType* format = nullptr;
+    const HRESULT created = CreateAudioMediaType(&wave.Format, sizeof(wave), &format);
+    if (FAILED(created)) {
+        return created;
+    }
+    IPropertyStore* endpoint = nullptr;
+    if (microphone) {
+        PROPVARIANT guid = {};
+        guid.vt = VT_LPWSTR;
+        guid.pwszVal = const_cast<LPWSTR>(microphone);
+        PSCreateMemoryPropertyStore(IID_PPV_ARGS(&endpoint));
+        endpoint->SetValue(PKEY_AudioEndpoint_GUID, guid);
+    }
+    APOInitSystemEffects start = {};
+    start.APOInit.cbSize = sizeof(start);
+    start.APOInit.clsid = CLSID_MicFx;
+    start.pAPOEndpointProperties = endpoint;
+    auto* filter = new CMicFx(nullptr);
+    filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
+    if (endpoint) {
+        endpoint->Release();
+    }
+    auto* bench = new Bench{ring, max_frames, format, filter};
+    const HRESULT opened = bench_lock(bench);
+    if (FAILED(opened)) {
+        bench_free(bench);
+        return opened;
+    }
+    *made = bench;
+    return S_OK;
+}
+
 // One block as audiodg.exe gives it, frames x channels interleaved. Gives 1 when the filter marks what comes out as
 // silence, which the next program then takes for silence whatever the samples are
 extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float* out, unsigned frames, int silent) {
@@ -113,11 +111,9 @@ extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float*
     return to.u32BufferFlags == BUFFER_SILENT;
 }
 
-extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
-    bench->filter->UnlockForProcess();
-    bench->filter->m_interno.Release();
-    bench->format->Release();
-    delete bench;
+// How many instances of the filter are alive
+extern "C" __declspec(dllexport) LONG bench_alive() {
+    return g_objetos;
 }
 
 // Holds the clock of every instance at `ms`; -1 gives the real one back

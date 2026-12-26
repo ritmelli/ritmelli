@@ -93,7 +93,7 @@ jobs:
         if: steps.paths.outputs.build == 'true'
         shell: cmd
         run: filter\apo\compila.bat 0.900.0
-      - name: Build the bench of the filter, for the tests of bench.py
+      - name: Build the filter bench, for the tests of bench.py
         if: steps.paths.outputs.bench == 'true'
         run: filter\bench\build.ps1
       - name: Mutation
@@ -170,7 +170,7 @@ jobs:
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         with:
           version: "0.12.15"
-      - name: The filter in its bench, with no audio service
+      - name: The filter in the filter bench, with no audio service
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         run: |
           filter\bench\build.ps1
