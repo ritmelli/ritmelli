@@ -17,7 +17,8 @@ import { answers, open } from "./transports/local.js";
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.subscribe(fn): fn runs after each change of any of these. It does not run as the view changes the next two,
  *   so read them at the moment of the act, as send does.
- * - mirror.current: false on a page back in view until its first new state: the one it shows is of before.
+ * - mirror.current: false on a page back in view until its first new state, as the one it shows is of before. It stays
+ *   true on the page of the pc, which keeps its connection out of view, and on a page with no state yet.
  * - mirror.away: true while the page is out of view with no connection, so nothing tells it what is on the deck.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
