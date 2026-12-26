@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import DuckMusic, ShareRawVoice
 from ritmelli.features.session.accept_session import AcceptSession
-from ritmelli.features.session.on_session_ended_test import DUCKED, LOUD
+from ritmelli.features.session.on_session_ended_test import DUCKED, LOUD, because
 from ritmelli.features.session.state import Current, Offer, SessionState
 from ritmelli.kernel import Outcome, Rejected, State, message
 from ritmelli.ports.session.effects import OpenSession
@@ -17,7 +17,7 @@ SHUT = ShareRawVoice(False)
 
 
 def test_it_leaves_the_session_before_with_the_music_back_up() -> None:
-    muted = message("ritmelli.features.session", "session.voice_blocked.windows_mute")
+    muted = because("windows_mute")
     before = Current("There", "on", voice=True, voice_blocked=muted)
     said = message("ritmelli.features.session", "session.ended.lost", name="There")
     asking = SessionState(voice_ready=True, offer=OFFER, current=before, ended=said)

@@ -75,7 +75,6 @@ def test_nothing_the_settings_file_holds_of_a_session_comes_in(
 ) -> None:
     values: dict[str, object] = {
         "mix.volume": 0.25,
-        "session.voice_ready": False,
         "session.offer": {"invite": INVITE, "place": "Here", "by": "Ana"},
         "session.current": {"place": "There", "status": "on", "voice": True},
         "session.ended": {"key": "session.not_on", "params": {}, "text": "Over."},

@@ -1,3 +1,4 @@
+from itertools import product
 from typing import get_args
 
 from ritmelli.audio.effects import DuckMusic, ShareRawVoice
@@ -5,8 +6,8 @@ from ritmelli.features.mix.state import Duck, MixState
 from ritmelli.features.session.on_session_ended import session_ended
 from ritmelli.features.session.on_session_linked import session_linked
 from ritmelli.features.session.on_session_lost import session_lost
-from ritmelli.features.session.state import Current, Offer, SessionState
-from ritmelli.kernel import Outcome, State, message
+from ritmelli.features.session.state import Current, Offer, SessionState, Status
+from ritmelli.kernel import Message, Outcome, State, message
 from ritmelli.ports.session.effects import (
     EndReason,
     OpenSession,
@@ -16,6 +17,7 @@ from ritmelli.ports.session.effects import (
 )
 
 OPEN = OpenSession("saturday-0123456789abcdef", voice=True, lane="session.link")
+QUIET = OpenSession("sunday-0123456789abcdef", voice=False, lane="session.link")
 NEXT = Offer("monday-0123456789abcdef")
 ON = SessionState(offer=NEXT, current=Current("Here", "on", voice=True))
 LOST = SessionState(offer=NEXT, current=Current("Here", "lost", voice=True))
@@ -29,24 +31,34 @@ SAID: dict[EndReason, str | None] = {
 }
 
 
+def because(reason: str) -> Message:
+    return message("ritmelli.features.session", f"session.voice_blocked.{reason}")
+
+
 def test_a_lost_session_that_links_is_on_again_with_the_voice_it_had() -> None:
     linked = session_linked(DUCKED.put(LOST), SessionLinked(OPEN))
     assert linked == Outcome(DUCKED.put(ON), effects=(ShareRawVoice(True),))
 
 
-def test_a_session_links_with_the_microphone_off_when_that_is_the_choice() -> None:
-    joining, on = Current("Here", "connecting", False), Current("Here", "on", False)
-    linked = session_linked(
-        LOUD.put(SessionState(current=joining)), SessionLinked(OPEN)
+def test_a_link_shares_the_choice_of_now_and_leaves_the_reason_as_it_is() -> None:
+    starts = product(
+        get_args(Status), (True, False), (None, because("no_filter")), (OPEN, QUIET)
     )
-    assert linked == Outcome(
-        LOUD.put(SessionState(current=on)), effects=(ShareRawVoice(False),)
-    )
+    for status, voice, why, opened in starts:
+        before = SessionState(current=Current("Here", status, voice, why))
+        on = SessionState(current=Current("Here", "on", voice, why))
+        linked = session_linked(LOUD.put(before), SessionLinked(opened))
+        assert linked == Outcome(LOUD.put(on), effects=(ShareRawVoice(voice),))
 
 
 def test_a_session_that_drops_stays_as_lost_with_the_music_back_up() -> None:
     dropped = session_lost(DUCKED.put(ON), SessionLost(OPEN))
     assert dropped == Outcome(LOUD.put(LOST), effects=UP)
+    on = SessionState(current=Current("Here", "on", False, because("call_mute")))
+    lost = SessionState(current=Current("Here", "lost", False, because("call_mute")))
+    assert session_lost(DUCKED.put(on), SessionLost(QUIET)) == Outcome(
+        LOUD.put(lost), effects=UP
+    )
 
 
 def test_an_end_says_why_unless_the_person_ended_it_and_the_music_is_back_up() -> None:

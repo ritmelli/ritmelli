@@ -1,17 +1,10 @@
 from dataclasses import replace
 
+from ritmelli.features.session.on_session_ended_test import OPEN, QUIET, because
 from ritmelli.features.session.on_session_voice_changed import session_voice_changed
 from ritmelli.features.session.state import Current, Offer, SessionState
 from ritmelli.kernel import Message, Outcome, Result, State, message
-from ritmelli.ports.session.effects import OpenSession, SessionVoiceChanged
-
-OPEN = OpenSession("saturday-0123456789abcdef", voice=True, lane="session.link")
-QUIET = OpenSession("sunday-0123456789abcdef", voice=False, lane="session.link")
-
-
-def because(reason: str) -> Message:
-    return message("ritmelli.features.session", f"session.voice_blocked.{reason}")
-
+from ritmelli.ports.session.effects import SessionVoiceChanged
 
 SAID = {
     "no_filter": because("no_filter"),
