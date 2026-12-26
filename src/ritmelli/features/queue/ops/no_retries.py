@@ -13,7 +13,7 @@ def no_retries(state: State, /) -> State:
     return state.put(replace(queue, retrying=None, retries=0, waiting=None))
 
 
-def end_wait(state: State, /) -> State:
+def ends_internet_wait(state: State, /) -> State:
     queue = state[QueueState]
     if queue.waiting is None:
         return state

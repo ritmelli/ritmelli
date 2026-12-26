@@ -8,7 +8,7 @@ from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.failed_in_a_row import failed_in_a_row
 from ritmelli.features.queue.ops.keep_trying import keep_trying
-from ritmelli.features.queue.ops.no_retries import end_wait, no_retries
+from ritmelli.features.queue.ops.no_retries import ends_internet_wait, no_retries
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
@@ -24,7 +24,7 @@ def stream_failed(
     if tried := keep_trying(state, reason):
         gave_up = tried.rejected and state[PlaybackState].status == "loading"
         return _later(tried) if gave_up and state[AutoplayState].on else tried
-    state = end_wait(state)
+    state = ends_internet_wait(state)
     retrying = state[QueueState].retrying is not None
     paused = state[PlaybackState].status == "paused"
     went = went_on(state) if retrying and not paused else None

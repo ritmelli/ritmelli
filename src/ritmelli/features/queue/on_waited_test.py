@@ -17,6 +17,7 @@ FAILED = message("ritmelli.features.queue", "queue.play_failed", **WHY)
 SILENT = message("ritmelli.features.devices", "devices.silent", name="Headphones")
 NEXT = Entry("q1", "youtube:similar0001", "Similar", similar=True)
 QUEUED = State().put(QueueState(items=(NEXT,)))
+WENT = Waiting(Track(NEXT.ref, "Similar", similar=True), 0.0, entry=NEXT)
 
 
 def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
@@ -31,8 +32,7 @@ def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
 
 
 def test_a_song_that_waits_is_asked_for_at_its_end_and_once_until_its_answer() -> None:
-    song = Track(NEXT.ref, "Similar", similar=True)
-    waiting = Waiting(song, 30.0, 1)
+    song, waiting = WENT.track, Waiting(WENT.track, 30.0, 1)
     start = State().put(PlaybackState(song, "loading")).put(QueueState(waiting=waiting))
     ended = Waited(Wait(2.0, lane="deck.load"), ENDED.at)
     assert waited(start, ended) == Outcome(start, events=(StreamAsked(),))
@@ -40,7 +40,7 @@ def test_a_song_that_waits_is_asked_for_at_its_end_and_once_until_its_answer() -
     resolve = Resolve(song.ref, lane="deck.load", similar=True)
     assert stream_asked(start, StreamAsked()) == Outcome(start.put(asked), (resolve,))
     paused = PlaybackState(song, "paused")
-    for each in (asked, QueueState(waiting=Waiting(song, 0.0)), paused, QueueState()):
+    for each in (asked, QueueState(waiting=WENT), paused, QueueState()):
         assert stream_asked(start.put(each), StreamAsked()) == Outcome(start.put(each))
 
 

@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "src/ritmelli/features/queue/enqueue_test.py", "rule": "command-cases-packed", "time": "2026-12-26T17:00:41+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:14+00:00", "tool": "pytest"}
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:14+00:00", "tool": "pytest"},
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T23:16:07+00:00", "tool": "lint-imports"}
   ],
-  "fingerprint": "4a21afe7e3877d718406db37db9a8943476d995042b0c1bec74a0e4344f6c341"
+  "fingerprint": "d087a9f40678e9261b18bd503f2d409ebde64fc958fd103d874325e616baffab"
 }

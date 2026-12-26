@@ -4,7 +4,7 @@ from ritmelli.features.library.state import DeckHeard
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_started import deck_started
-from ritmelli.features.queue.on_waited_test import NEXT
+from ritmelli.features.queue.on_waited_test import NEXT, WENT
 from ritmelli.features.queue.state import QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State
@@ -53,8 +53,7 @@ def test_a_started_link_tells_the_autoplay_the_video_its_site_gives() -> None:
 def test_a_start_ends_the_wait_and_a_recommendation_is_then_the_last_similar() -> None:
     loads = State().put(PlaybackState(ONE, "loading"))
     start = DeckStarted(LoadDeck("memory:x", 0.0, False, None), 7, 0.0)
-    tried = loads.put(QueueState(waiting=Waiting(ONE, 30.0, entry=NEXT)))
-    on = deck_started(tried, start).state
+    on = deck_started(loads.put(QueueState(waiting=WENT)), start).state
     assert (on[QueueState], on[AutoplayState].last_similar) == (QueueState(), NEXT.ref)
     waited = QueueState(retrying=ONE.ref, waiting=Waiting(ONE, 30.0, 1))
     back = deck_started(loads.put(waited), start).state

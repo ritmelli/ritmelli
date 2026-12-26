@@ -18,7 +18,7 @@ from ritmelli.storage.effects import FindAudio
 DOWN = "<urlopen error [Errno 11001] getaddrinfo failed>"
 AGAIN = (Wait(FIRST_WAIT, lane="deck.load"),)
 SIMILAR = entry("q1", "similar0001")
-NEAR = entry("q5", "similar0002")
+NEAR = replace(entry("q5", "similar0002"), pinned=True)
 MINE = Entry("q2", "youtube:queued00001", "Mine")
 OTHER = Entry("q4", "youtube:queued00002", "Other")
 SAVED = Entry("q3", "shelf:r1", "Saved")
@@ -62,8 +62,8 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
             assert done == Outcome(forget(now, ref), effects=AGAIN, events=MOVED)
         deck, left = tried.state[PlaybackState], tried.state[QueueState]
         held = tried.state.put(replace(deck, status="paused", repeat=True))
-        added = replace(left, items=(MINE, NEAR), history=queue.history)
-        kept = replace(after[QueueState], items=(MINE, SIMILAR, NEAR))
+        added = replace(left, items=(NEAR, MINE), history=queue.history)
+        kept = replace(after[QueueState], items=(NEAR, MINE, SIMILAR))
         on_pause = after.put(replace(PAUSED, track=song, repeat=True)).put(kept)
         assert keep_trying(held.put(added), DOWN) == Outcome(on_pause, events=MOVED)
         off = held.put(AutoplayState(on=False)).put(replace(left, items=()))
@@ -72,22 +72,21 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
 
 
 def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> None:
-    queue = replace(RETRYING, items=(MINE, SAVED))
-    went = keep_trying(State().put(queue).put(LOADING), DOWN)
-    assert went is not None and went.effects == (FindAudio("r1", lane="deck.load"),)
-    left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
-    assert went.state[QueueState] == left
     alone = State().put(SOUGHT).put(QueueState(items=(SIMILAR,), waiting=PLACED))
     waiting = QueueState((SIMILAR,), waiting=replace(PLACED, seconds=30.0, tries=1))
     assert keep_trying(alone, DOWN) == Outcome(alone.put(waiting), effects=AGAIN)
-    both = replace(waiting, items=(OTHER, SAVED))
-    went = keep_trying(alone.put(both).put(AutoplayState(on=False)), DOWN)
-    assert went is not None and went.state[QueueState] == QueueState((MINE, OTHER))
+    left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
+    both = alone.put(replace(waiting, items=(OTHER, SAVED)))
     pinned = replace(SIMILAR, pinned=True)
     came = replace(left, items=(OTHER, SAVED), waiting=Waiting(DROPPED, 0.0, 0, pinned))
-    went = keep_trying(alone.put(came), DOWN)
-    assert went is not None and went.effects == (FindAudio("r1", lane="deck.load"),)
-    assert went.state[QueueState] == replace(left, items=(pinned, OTHER))
+    for start, after in (
+        (State().put(LOADING).put(replace(RETRYING, items=(MINE, SAVED))), left),
+        (both.put(AutoplayState(on=False)), QueueState((MINE, OTHER))),
+        (alone.put(came), replace(left, items=(pinned, OTHER))),
+    ):
+        went = keep_trying(start, DOWN)
+        assert went and went.effects == (FindAudio("r1", lane="deck.load"),)
+        assert went.state[QueueState] == after
 
 
 def test_a_saved_song_that_comes_takes_the_deck_only_of_a_song_that_waits() -> None:

@@ -3,11 +3,12 @@ deck goes to the end of the history. The reply waits for the deck to start and g
 the track that plays. Two skips in a row skip two entries. With an empty queue, the deck
 stops as with stop, and the reply says it stopped. With autoplay on, it asks for the
 similar tracks, and the first one that comes plays by itself, unless a stop, a pause,
-autoplay off or another track comes before it. One that never started or failed goes on
+autoplay off or another track comes before it. A track that has not started yet goes on
 loading with autoplay on, and the reply says it did not stop: the queue may be empty
 only until autoplay fills it again, and a second skip at the same time would stop the
 music. With an empty queue and nothing on the deck, skip refuses, but not while the
 similar tracks it waits for are on their way. Once the app is closing, skip refuses.
+In the wait for the internet, a track that has not started yet stops too.
 """
 
 from dataclasses import dataclass, replace
@@ -52,8 +53,9 @@ class Skip(Command):
             if queue.stopped_empty and autoplay.asking_similar:
                 return Outcome(state, result=Stopped(stopped=True))
             return Outcome(state, rejected=Rejected("queue.empty"))
-        failed = queue.retrying or (queue.waiting and queue.waiting.tries)
-        never_started = deck.starting and not failed
+        waits = queue.waiting
+        dropped = waits and (waits.tries or waits.track.ref != deck.track.ref)
+        never_started = deck.starting and not (queue.retrying or dropped)
         if never_started and autoplay.on:
             return Outcome(state, result=Stopped(stopped=False))
         state, read = retire(state)

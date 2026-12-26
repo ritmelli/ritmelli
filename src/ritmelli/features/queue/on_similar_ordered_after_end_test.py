@@ -5,12 +5,8 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_similar_ordered_after_end import (
     similar_ordered_after_end,
 )
-from ritmelli.features.queue.state import (
-    Entry,
-    QueueState,
-    SimilarOrderedAfterEnd,
-    Waiting,
-)
+from ritmelli.features.queue.on_waited_test import WENT
+from ritmelli.features.queue.state import Entry, QueueState, SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve
@@ -31,7 +27,7 @@ def test_an_ended_deck_goes_on_to_the_first_entry_as_one_a_skip_left_empty() -> 
         first.ref, first.title, 200.0, "Channel", video="fits0000001", similar=True
     )
     loading = PlaybackState(track, "loading", anchor=Anchor(0, 0.0), starting=True)
-    waits = Waiting(track, 0.0, entry=first)
+    waits = replace(WENT, track=track, entry=first)
     left = QueueState((second,), (DECK,), played=(DECK.ref,), next_qid=2, waiting=waits)
     loaded = (Resolve(first.ref, lane="deck.load", similar=True),)
     moved = (DeckChanged(moved=True),)

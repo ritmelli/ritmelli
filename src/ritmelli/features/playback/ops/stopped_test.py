@@ -2,7 +2,7 @@ from ritmelli.audio.effects import SilenceQuickSounds, StopDeck
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
-from ritmelli.features.queue.state import QueueState, Waiting
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.kernel import Message, State
 
 STOP = (
@@ -26,12 +26,14 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
         starting=True,
         next_play=1,
     )
-    waits = State().put(QueueState(waiting=Waiting(Track("mock:one", "One"), 0.0)))
-    assert stopped(waits)[0][QueueState] == QueueState()
     counted = AutoplayState(settled=True, counted="mock:one")
     left = State().put(PlaybackState(next_play=1)).put(AutoplayState(settled=True))
     start = State().put(full).put(counted)
     assert stopped(start) == (left, STOP)
+    tried = Entry("q1", "youtube:similar0001", "Similar", similar=True)
+    waits = QueueState(waiting=Waiting(Track("mock:zero", "Zero"), 30.0, entry=tried))
+    skipped = left.put(AutoplayState(settled=True, last_similar=tried.ref))
+    assert stopped(start.put(waits)) == (skipped.put(QueueState()), STOP)
     waiting = start.put(QueueState(stopped_empty=True))
     assert stopped(waiting) == (left.put(QueueState()), STOP)
     asking = State().put(PlaybackState()).put(AutoplayState(asking_similar=True))

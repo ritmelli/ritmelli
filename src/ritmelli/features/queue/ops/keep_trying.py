@@ -53,11 +53,10 @@ def _in_queue(state: State, entry: Entry | None, /) -> State:
 
 
 def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    items = state[QueueState].items
-    saved = next((e.qid for e in items if e.ref.startswith("shelf:")), None)
-    if saved is None or state[PlaybackState].status == "paused":
+    saved = [e.qid for e in state[QueueState].items if e.ref.startswith("shelf:")]
+    if not saved or state[PlaybackState].status == "paused":
         return None
-    return went_on(_in_queue(state, waiting.entry), saved)
+    return went_on(_in_queue(state, waiting.entry), saved[0])
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:

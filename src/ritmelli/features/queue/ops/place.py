@@ -20,14 +20,15 @@ def after_chosen(queue: QueueState, /) -> int:
 
 def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
     queue = state[QueueState]
-    at = end = 0 if first else after_chosen(queue)
+    ahead = tuple(e for e in queue.items if not (e.similar and entry.similar))
+    at = end = 0 if first else _after(tuple(e.qid for e in queue.items), ahead)
     seed = queue.seed
     if queue.shuffle and not (first or entry.similar):
         at, seed = draw(seed, end + 1)
     items = (*queue.items[:at], entry, *queue.items[at:])
     order = queue.built_order
     if queue.shuffle:
-        built = _after(order, queue.items[:end])
+        built = _after(order, ahead[:end])
         order = (*order[:built], entry.qid, *order[built:])
     left = replace(queue, items=items, built_order=order, seed=seed)
     return state.put(left), at
