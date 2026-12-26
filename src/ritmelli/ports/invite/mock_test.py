@@ -10,8 +10,9 @@ from ritmelli.ports.invite.effects import (
 from ritmelli.ports.invite.mock import find_invite
 
 CODE = "0123456789-abcdefghij"
-REFUSED = (f"expired-{CODE}", "expired")
-UNREACHED = (f"offline-{CODE}", "offline")
+LANE = "session.offer"
+REFUSED = (f"expired-{CODE}", "expired-Zyxwvu-9876543210", "expired")
+UNREACHED = (f"offline-{CODE}", "offline-Zyxwvu-9876543210", "offline")
 FOUND = (
     f"saturday-{CODE}",
     "0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef",
@@ -36,8 +37,8 @@ FOUND = (
 )
 
 
-def told(invite: str) -> Event:
-    asked = FindInvite(invite=invite)
+def told(invite: str, lane: str | None) -> Event:
+    asked = FindInvite(invite=invite, lane=lane)
     events: list[Event] = []
     find_invite(asked, events.append)
     [event] = events
@@ -47,17 +48,24 @@ def told(invite: str) -> Event:
 
 
 def test_the_start_of_the_invite_picks_what_the_mock_answers() -> None:
-    for invite in FOUND * 2:
-        asked = FindInvite(invite)
-        found = InviteFound(asked, place="Saturday crew / General", by="Ana")
-        assert told(invite) == found
-    for invite in REFUSED:
-        assert told(invite) == InviteRefused(FindInvite(invite))
-    for invite in UNREACHED:
-        assert told(invite) == InviteUnreached(FindInvite(invite))
+    for lane in (None, LANE):
+        for invite in FOUND * 2:
+            asked = FindInvite(invite, lane=lane)
+            found = InviteFound(asked, place="Saturday crew / General", by="Ana")
+            assert told(invite, lane) == found
+        for invite in REFUSED * 2:
+            assert told(invite, lane) == InviteRefused(FindInvite(invite, lane=lane))
+        for invite in UNREACHED * 2:
+            assert told(invite, lane) == InviteUnreached(FindInvite(invite, lane=lane))
 
 
-def test_no_event_of_an_invite_shows_it(capsys: pytest.CaptureFixture[str]) -> None:
-    for invite in (*FOUND, *REFUSED, *UNREACHED):
-        shown = repr((told(invite), capsys.readouterr()))
-        assert CODE not in shown and invite not in shown
+def test_no_event_of_an_invite_shows_it(
+    capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(0)
+    for lane in (None, LANE):
+        for invite in (*FOUND, *REFUSED, *UNREACHED):
+            shown = repr(told(invite, lane))
+            assert CODE not in shown and invite not in shown
+            assert f"(of=FindInvite({lane=})" in shown
+    assert (capfd.readouterr(), caplog.records) == (("", ""), [])
