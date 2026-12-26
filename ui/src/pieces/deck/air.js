@@ -29,17 +29,20 @@ export function nextOnAir(mirror) {
 }
 
 /**
- * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
- * came on air after the anchor reads the next one, before the state of its handover comes. The track on the deck is
- * then at the second the sound handed it over at, `out_seconds` of the meter, moved on by the frames since the next one
- * came on air, at `speed_out` of the plan coming, or at 1 with none.
+ * The second of the track on the deck: the meter's while the track plays or is paused, else the anchor's. A pause
+ * reaches the state before the sound answers with its anchor, and until then the anchor is that of the last start,
+ * resume or seek. A paused track that still loads keeps its anchor, at frame 0 until the deck starts: the meter still
+ * reads the track before it. A meter of a track that came on air after the anchor reads the next one, before the state
+ * of its handover comes. The track on the deck is then at the second the sound handed it over at, `out_seconds` of the
+ * meter, moved on by the frames since the next one came on air, at `speed_out` of the plan coming, or at 1 with none.
  * @param {Tools["mirror"]} mirror
  */
 export function deckSecond(mirror) {
   const { playback, transition } = mirror.state;
   const { frame = 0, seconds = 0 } = playback?.anchor ?? {};
   const heard = mirror.meter, speed = transition?.coming?.speed_out ?? 1;
-  if (playback?.status !== "playing" || heard === null || heard.frame < frame) return seconds;
+  const metered = playback?.status === "playing" || (playback?.status === "paused" && frame > 0);
+  if (!metered || heard === null || heard.frame < frame) return seconds;
   if (!nextOnAir(mirror)) return heard.seconds;
   return heard.out_seconds + (speed * (heard.frame - heard.aired)) / RATE;
 }
