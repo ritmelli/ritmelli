@@ -165,6 +165,9 @@ def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
         assert told.wait(messages.Ended) and a.closed.wait(1)
         sound.prepare(next_track(4, TITLE), (None, None), told)
         assert b.allow(101) and polls.quiet()
+        sound.send(messages.Load(5, 0, 5, 0.0))
+        sound.send(messages.Hold(6, 0))
+        assert told.wait(messages.Held, 2)[1:]
         sound.drop()
         assert polls.rested(2)
     assert reasons(recorded) == [("transition.next_not_ready", {"ready_whole": True})]
