@@ -3,5 +3,5 @@
     {"file": "filter/bench/filter_test.py", "rule": "reportArgumentType", "time": "2026-12-26T14:28:22+00:00", "tool": "pyright"},
     {"file": "filter/bench/filter_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:33:17+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "4834f13a9a07ded085c4c83efca56e681593c9568f3a2fc1a3b896afda3196f8"
+  "fingerprint": "2248149e69a85ac9e6276500661802c2e5c2e152e383b56dbbb8a8c809e34ca1"
 }
