@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
+import { micReach } from "../mic.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 
@@ -38,6 +39,7 @@ export function mount(root, { send, mirror, t }) {
   const lines = Object.assign(document.createElement("span"), { className: "lines" });
   const found = Object.assign(document.createElement("p"), { className: "found" });
   found.append(lamp, lines);
+  const notReady = written("p", t("devices.line_not_ready"));
   const steps = document.createElement("ol");
   /**
    * @param {string} name
@@ -58,7 +60,7 @@ export function mount(root, { send, mirror, t }) {
     return button;
   };
   steps.append(
-    step("devices", found, opens("welcome.devices.change", "#devices .open")),
+    step("devices", found, opens("welcome.devices.change", "#devices .open"), notReady),
     step(
       "game",
       Object.assign(paragraph(t("devices.discord_hint")), { className: "tip" }),
@@ -86,7 +88,6 @@ export function mount(root, { send, mirror, t }) {
 
   function devices() {
     const seen = mirror.state.devices;
-    lamp.classList.toggle("alert", !seen?.active_mic);
     if (!seen?.active_mic) return [written("span", t("welcome.devices.no_mic"))];
     const headphones = seen.active_headphones
       ? named(seen.chosen_headphones, seen.active_headphones)
@@ -97,6 +98,12 @@ export function mount(root, { send, mirror, t }) {
     ];
   }
 
+  function light() {
+    const music = micReach(mirror);
+    lamp.dataset.state = music;
+    notReady.hidden = music !== "warn";
+  }
+
   let asked = false;
   function draw() {
     if (mirror.rev < 0) return;
@@ -104,6 +111,7 @@ export function mount(root, { send, mirror, t }) {
     if (!asked && due) openModal(dialog, null);
     asked = true;
     if (dialog.open) lines.replaceChildren(...devices());
+    light();
   }
 
   dialog.addEventListener("close", async () => {
@@ -112,5 +120,6 @@ export function mount(root, { send, mirror, t }) {
     if (!reply.ok) notice(reply.error);
   });
   mirror.subscribe(draw);
+  mirror.hear(light);
   draw();
 }

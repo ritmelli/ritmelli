@@ -30,7 +30,9 @@
   --lamp: var(--ok); flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%;
   background: var(--lamp); box-shadow: 0 0 8px color-mix(in srgb, var(--lamp) 75%, transparent);
 }
-#welcome .lamp.alert { --lamp: var(--ruby); }
+#welcome .lamp[data-state=""] { visibility: hidden; }
+#welcome .lamp[data-state="warn"] { --lamp: var(--warn); }
+#welcome .lamp[data-state="off"] { --lamp: var(--ruby); }
 @media (forced-colors: active) { #welcome .lamp { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; } }
 #welcome .close { align-self: flex-end; }
 @media (max-width: 759.98px) { #welcome ol, #welcome li:nth-child(n+3) { grid-template-columns: 1fr; } }
