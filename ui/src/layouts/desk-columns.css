@@ -43,6 +43,12 @@
 /* The dock lies over the column and over the strip of the compact tabs, as the approved prototype lays its dock over
    its tabs, so a strip that a live transition brings down to the dock never covers its keys. */
 .desk > .dock-place { grid-area: column; align-self: end; z-index: 4; margin-bottom: var(--dock-gap); }
+/* The alert of changes not saved lies over the dock and as wide, in the height layouts/desk.js measures as the one of
+   the dock, so what scrolls, the queue and the notice end above it. While it shows, the open search ends above it too. */
+.desk #unsaved { margin-bottom: 10px; }
+.desk:has(#unsaved:not([hidden])) #search .overlay {
+  max-height: calc(100dvh - var(--search-top) - var(--dock-height) - var(--dock-gap) - 10px);
+}
 .desk > :is(.column, .side-panel) { --stack-gap: 16px; display: grid; align-content: start; gap: var(--stack-gap); }
 .desk > .column {
   --room: 8px; padding: var(--room) var(--room) calc(var(--dock-height, 0px) + var(--dock-gap) + var(--under-tabs, 24px));
@@ -54,7 +60,7 @@
    above its text, less a gap that keeps it off that text. There it takes no room in the column, and the hero keeps its
    place. layouts/desk.js lays it there while its whole text fits and the alert of YouTube down does not lie there,
    and else at the top of the column. */
-.desk > .column:has(.hero-normal:not([hidden])) > #shelf-warning[data-over-hero] {
+.desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
   position: absolute; top: calc(var(--room) + var(--hero-cover-top));
   left: calc(var(--room) + var(--hero-text-left)); right: var(--room);
   max-width: none; max-height: calc(var(--hero-alert-room) - 10px);

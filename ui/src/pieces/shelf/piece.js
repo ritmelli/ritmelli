@@ -1,4 +1,4 @@
-import { notice, noticeDone, noticeStays } from "../../notice.js";
+import { notice, noticeDone } from "../../notice.js";
 import { said } from "../../texts.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
@@ -23,10 +23,6 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
-/** What the warning says that saves each file. */
-const SAVED_BY = { "library/settings.json": "shelf.unsaved_settings", [SHELF_FILE]: "shelf.unsaved_shelf" };
-const UNSAVED_NOTICE = "shelf.unsaved_notice";
-const AFTER_REPLY_MS = 400;
 /** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
@@ -101,7 +97,7 @@ export function mount(root, { send, mirror, t }) {
     const named = t(`shelf.icon_${name || "default"}`);
     return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${iconOf(name)}</label>`;
   });
-  root.innerHTML = `<div id="shelf-warning" class="glass-floating" role="status">${icon("warning")}<div class="lines"></div></div>
+  root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
 <div class="order" role="group" aria-label="${t("shelf.order")}">${ORDERS.map((name) =>
   `<button type="button" value="${name}" aria-pressed="${name === order}">${t(`shelf.order_${name}`)}</button>`).join("")}</div></div>
@@ -122,10 +118,10 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
-  const [warningLines, recordCount, records, empty, menu, heading, head, orders] =
-    ["lines", "count", "records", "empty", "menu", "heading", "head", "order"].map(part);
-  const warning = partOf(root, "#shelf-warning");
-  refract(warning, "floating");
+  const [unreadFiles, recordCount, records, empty, menu, heading, head, orders] =
+    ["files", "count", "records", "empty", "menu", "heading", "head", "order"].map(part);
+  const unread = partOf(root, "#shelf-unread");
+  refract(unread, "floating");
   const titleRow = /** @type {HTMLElement} */ (recordCount.parentElement);
   const [toResume, toPlayNow, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
   const [resumeText, quickText] = [toResume, toQuick].map((button) => /** @type {HTMLElement} */ (button.lastElementChild));
@@ -142,9 +138,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   const sequence = [];
   let drawn = "";
   let labelsDrawn = "";
-  let warningDrawn = "";
-  let unsavedTold = false;
-  let tellTimer = 0;
   /** @type {HTMLLIElement[]} */
   let downloadItems = [];
   let downloadsDrawn = "";
@@ -302,45 +295,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     return li;
   }
 
-  /**
-   * The warning: a line for each file of the shelf that did not open, and one for all the changes not saved, which says
-   * for each file behind a change that saves it: a save writes the whole file, and doing the lost change again may send
-   * nothing, as a rename to the name on the page does.
-   */
-  function drawWarning() {
-    const { unread = [], unsaved = [] } = mirror.state.library ?? {};
-    const lines = unread.map((file) => t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
-    const ways = Object.entries(SAVED_BY).flatMap(([file, key]) => (unsaved.includes(file) ? t(key) : []));
-    if (unsaved.length) lines.push([t("shelf.unsaved"), ...ways].join(" "));
-    const shown = JSON.stringify(lines);
-    if (shown === warningDrawn) return;
-    warningDrawn = shown;
-    warningLines.replaceChildren(...lines.map((line) => made("p", "", line)));
-    warning.hidden = !lines.length;
-    if (unsaved.length && !unsavedTold) tellUnsaved();
-    unsavedTold = unsaved.length > 0;
-  }
-
-  /**
-   * Says in a notice that changes were not saved, once as that starts, where the warning is out of view: on another pane
-   * of the phone or scrolled away. It waits for the reply of the change, which may come after the state and whose
-   * notice, such as the one of a new name, would take its place, and for a notice that has to stay, such as one with
-   * Undo, to leave, then for the reply of its key. Failures that start again meanwhile share one wait. A page in the
-   * background is told whether the warning is in view only once it shows, and by then a save may work again.
-   * @param {boolean} [free]
-   */
-  function tellUnsaved(free = true) {
-    const watch = new IntersectionObserver(([{ intersectionRatio }]) => {
-      watch.disconnect();
-      const still = mirror.state.library?.unsaved.length;
-      if (still && intersectionRatio < 1) notice({ key: UNSAVED_NOTICE, params: {}, text: UNSAVED_NOTICE });
-    });
-    clearTimeout(tellTimer);
-    tellTimer = setTimeout(() => {
-      if (noticeStays()) tellUnsaved(false);
-      else if (free) watch.observe(warning);
-      else tellUnsaved();
-    }, AFTER_REPLY_MS);
+  /** @param {string} file */
+  function warning(file) {
+    return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
   }
 
   /**
@@ -376,8 +333,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
   function draw() {
     shelf = ordered(mirror.state.library?.shelf ?? []);
+    const files = mirror.state.library?.unread ?? [];
     const fields = shelf.map((each) => [each.id, each.title, each.duration, each.last_position, each.thumb]);
-    const shown = JSON.stringify(fields);
+    const shown = JSON.stringify([fields, files]);
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
@@ -415,6 +373,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       if (kept) again(moved ? "" : id, at, control)?.focus({ preventScroll: true });
       syncDrag();
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
+      unreadFiles.replaceChildren(...files.map(warning));
+      unread.hidden = !files.length;
       orders.hidden = !shelf.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
@@ -430,8 +390,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const recordId = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
       (card?.querySelector("button") ?? card ?? again(recordId, -1, ".play"))?.focus({ preventScroll: true });
     }
-    drawWarning();
-    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || Boolean(mirror.state.library?.unread.length);
+    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
     titleRow.hidden = !empty.hidden;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));
@@ -607,5 +566,5 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   openMenuOnHold();
   mirror.subscribe(draw);
   draw();
-  return { warning, lines: warningLines, records };
+  return { unread, files: unreadFiles, records };
 }

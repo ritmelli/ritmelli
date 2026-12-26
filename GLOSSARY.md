@@ -7,7 +7,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
 - agrupamento = grouping (what tells Sentry that two reports are the same problem, such as the type, the file and the function of an error, never its line)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
-- alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
+- alerta = alert (a glass over the page that says a state the person can act on; it stays until the state ends: YouTube down, under the search, with its action, and changes not saved, over the dock or at the top of the phone)
 - alimentador = feeder (the thread of one deck that reads the decoder and puts blocks in the deck)
 - alvo = target (the hash of the microphone the filter acts on; 0 is none)
 - análise = analysis (the --analyze child: the loudness of a whole record file and the tempo of its start and end, one record per process, below normal priority)

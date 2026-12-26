@@ -1,20 +1,28 @@
+from dataclasses import replace
+
 from ritmelli.features.library.on_save_turned import save_turned
-from ritmelli.features.library.state import LibraryState
-from ritmelli.kernel import State
+from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.mix.state import MixState
+from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import SaveTurned
 
 SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
+RECORD = Record("r1", "One", None, None, None, None, "2000")
 
 
-def test_a_file_is_unsaved_from_the_save_that_fails_to_the_one_that_works() -> None:
-    state, unsaved = State(), list[tuple[str, ...]]()
-    for file, failing in (
-        (SHELF, True),
-        (SETTINGS, True),
-        (SHELF, False),
-        (SETTINGS, False),
+def test_a_file_is_unsaved_until_a_save_works_and_nothing_else_of_the_state_changes() -> (
+    None
+):
+    library = LibraryState(shelf=(RECORD,), unread=(SHELF,), youtube_down=True)
+    start = State().put(MixState(volume=0.2))
+    state = start.put(library)
+    for file, failing, unsaved in (
+        (SHELF, True, (SHELF,)),
+        (SETTINGS, True, (SHELF, SETTINGS)),
+        (SHELF, False, (SETTINGS,)),
+        (SETTINGS, False, ()),
     ):
-        state = save_turned(state, SaveTurned(file, failing)).state
-        unsaved.append(state[LibraryState].unsaved)
-    assert unsaved == [(SHELF,), (SHELF, SETTINGS), (SETTINGS,), ()]
+        done = save_turned(state, SaveTurned(file, failing))
+        assert done == Outcome(start.put(replace(library, unsaved=unsaved)))
+        state = done.state

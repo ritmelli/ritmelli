@@ -15,6 +15,7 @@ import { mount as search } from "../pieces/search/piece.js";
 import "../pieces/sheen.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as shutdown } from "../pieces/shutdown/piece.js";
+import { mount as unsaved } from "../pieces/unsaved/piece.js";
 import { mount as usage } from "../pieces/usage/piece.js";
 import { mount as welcome } from "../pieces/welcome/piece.js";
 import { mount as windowControls } from "../pieces/window/piece.js";
@@ -172,10 +173,11 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * The desk in two columns under its top: the left one holds the alert of YouTube down, the hero and the place of the
  * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover of
  * floating glass, which the search shuts as it opens, and the side panel holds the mixer, Mute voice, the quick sounds
- * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
- * column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open
- * dialog. The heights of the dock and of the open queue go to --dock-height and --queue-height, the last also as the
- * queue opens: the notice rises above the dock and the open queue. The height of a notice of one line, its key within
+ * and the effects, on a glass fixed to the window that stays while the panel scrolls. The alert of changes not saved
+ * lies over the dock, out of what scrolls and of what the open search covers and makes inert. Below 1000 px the desk is
+ * one column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an
+ * open dialog. The heights of the dock, with that alert, and of the open queue go to --dock-height and --queue-height,
+ * the last also as the queue opens: the notice rises above both. The height of a notice of one line, its key within
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
  * the top. In a wide window while the text of the hero shows, the alert lies over it, where it is measured here, and
  * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
@@ -192,8 +194,8 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
- * The warning of the shelf, of a file that did not open or of changes not saved, sits first in the column. One thing
- * lies over the hero at a time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
+ * The warning of a file of the shelf that did not open sits first in the column. One thing lies over the hero at a
+ * time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
  * and the whole text of the warning fits the room the hero
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
@@ -218,7 +220,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * @param {Tools} tools
  */
 export function mount(root, tools) {
-  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, ...BOTTOM, ...OVER, "window"];
+  const ids = [...TOP, "youtube_down", "hero", "shelf", ...PANEL, "unsaved", ...BOTTOM, ...OVER, "window"];
   const places = Object.fromEntries(ids.map((id) => [id, Object.assign(document.createElement("section"), { id })]));
   const pick = (/** @type {string[]} */ wanted) => wanted.map((id) => places[id]);
   const area = (/** @type {string} */ className, /** @type {HTMLElement[]} */ ...inside) => {
@@ -230,7 +232,7 @@ export function mount(root, tools) {
   const panel = area("side-panel", ...pick(PANEL));
   const glass = area("panel-glass glass-anchored");
   const column = area("column", places.youtube_down, places.hero, tabs);
-  const bottom = area("dock-place", ...pick(BOTTOM));
+  const bottom = area("dock-place", places.unsaved, ...pick(BOTTOM));
   const capsule = area("capsule glass-anchored", ...pick(CAPSULE));
   const wordmark = Object.assign(area("wordmark"), { textContent: "Ritmelli" });
   const top = area("top", wordmark, places.search, area("top-right", capsule, places.shutdown));
@@ -257,7 +259,7 @@ export function mount(root, tools) {
   const { text, outgoingCover } = hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
-  for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
+  for (const [name, place] of Object.entries({ dock: bottom, queue: places.queue })) {
     new ResizeObserver(() => measure(name, place)).observe(place);
   }
   mix(places.mix, tools);
@@ -283,11 +285,11 @@ export function mount(root, tools) {
     measure("queue", places.queue);
   });
   const { pill } = search(places.search, tools);
-  lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
-  const { warning, lines, records } = shelf(places.shelf, tools);
+  lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, ...pick(BOTTOM)]);
+  const { unread, files, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
-  column.prepend(warning);
+  column.prepend(unread);
   const held = [places.hero];
   /** @type {Map<HTMLElement, number>} */
   let depths = new Map();
@@ -301,18 +303,19 @@ export function mount(root, tools) {
     const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
     const was = seen ? from(seen) : 0;
     const taken = alertWithHeroText();
-    warning.toggleAttribute("data-over-hero", !taken);
-    const over = !taken && getComputedStyle(warning).position === "absolute" && lines.scrollHeight <= lines.clientHeight;
-    warning.toggleAttribute("data-over-hero", over);
-    places.hero.toggleAttribute("data-alert", over && !warning.hidden);
+    unread.toggleAttribute("data-over-hero", !taken);
+    const over = !taken && getComputedStyle(unread).position === "absolute" && files.scrollHeight <= files.clientHeight;
+    unread.toggleAttribute("data-over-hero", over);
+    places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
     depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
-    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, warning].map((place) => place.offsetTop + place.offsetHeight))}px`);
+    root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread].map((place) => place.offsetTop + place.offsetHeight))}px`);
   };
   const resized = new ResizeObserver(lay);
-  for (const each of [warning, places.hero, alert]) resized.observe(each);
+  for (const each of [unread, places.hero, alert]) resized.observe(each);
   document.fonts.addEventListener("loadingdone", lay);
   shutdown(places.shutdown, tools);
+  unsaved(places.unsaved, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);
   windowControls(places.window, tools);
@@ -326,7 +329,7 @@ export function mount(root, tools) {
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);
     places.hero.style.setProperty("--live-short", "0px");
     places.hero.removeAttribute("data-short");
-    const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
+    const room = bottom.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
     places.hero.toggleAttribute("data-short", short() > outgoingCover.offsetWidth);
     places.hero.style.setProperty("--live-short", `${short()}px`);

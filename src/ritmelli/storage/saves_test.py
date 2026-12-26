@@ -1,5 +1,5 @@
 import random
-from contextlib import suppress
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 
@@ -20,7 +20,7 @@ SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
 
 
-def test_a_file_is_told_once_as_unsaved_while_it_lacks_the_last_change(
+def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_change(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     draw, full = random.Random(2207), list[str]()
@@ -37,8 +37,10 @@ def test_a_file_is_told_once_as_unsaved_while_it_lacks_the_last_change(
     for step in range(80):
         full = draw.sample((SHELF, SETTINGS), draw.randint(0, 2))
         before, turned = state, list[Event]()
-        with suppress(OSError):
-            if draw.random() < 0.5:
+        file = draw.choice((SHELF, SETTINGS))
+        failure = pytest.raises(OSError, match="The write failed")
+        with failure if file in full else nullcontext():
+            if file == SHELF:
                 record = Record("r1", f"T{step}", None, None, None, None, "2000")
                 rows: list[Json] = [asdict(record)]
                 asked[SHELF] = {"version": 1, "records": rows, "imported": []}
@@ -50,6 +52,6 @@ def test_a_file_is_told_once_as_unsaved_while_it_lacks_the_last_change(
         for event in turned:
             assert isinstance(event, SaveTurned)
             state = save_turned(state, event).state
-        behind = {file for file in asked if disk.read(tmp_path / file) != asked[file]}
+        behind = {each for each in asked if disk.read(tmp_path / each) != asked[each]}
         assert {*state[LibraryState].unsaved} == behind
         assert len(turned) == (state != before)

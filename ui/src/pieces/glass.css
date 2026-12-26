@@ -8,6 +8,8 @@
   --refraction-floating-fill: linear-gradient(172deg, rgb(255 255 255 / 5%), rgb(8 8 17 / 16%) 70%, rgb(8 8 17 / 12%));
   --refraction-floating-shadow: 0 15px 35px -9px rgb(0 0 0 / 47%);
   --radius-dialog: 26px;
+  --glass-coral-fill: linear-gradient(135deg, color-mix(in srgb, var(--coral) 10%, transparent), rgb(255 255 255 / 4%) 45%,
+    rgb(10 8 18 / 15%));
   --glass-anchored: blur(22px) saturate(1.75) brightness(.92);
   --glass-pill: blur(14px) saturate(1.65) brightness(1.06);
   --ruby-fill: rgb(220 48 72 / 34%);
