@@ -1,0 +1,72 @@
+import asyncio
+import socket
+from functools import partial
+
+import pytest
+from aiohttp import web
+
+from ritmelli.kernel import Role
+from ritmelli.kernel.keeper import Keeper, Snapshot
+from ritmelli.transports import http_local
+from ritmelli.transports.events_test import EVENTS, heard, planted, volume
+from ritmelli.transports.http_local_test import Client, served
+
+STATES = 60
+LONG = "x" * 100_000
+
+
+def long_state(_: object, now: Snapshot, _role: Role, /) -> bytes:
+    return f'event: state\ndata: {{"rev": {now.rev}, "long": "{LONG}"}}\n\n'.encode()
+
+
+def sized(role: Role, sizes: list[int], asked: web.Request, /) -> Role:
+    sizes.append(
+        asked.get_extra_info("socket").getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF)
+    )
+    return role
+
+
+async def behind(client: Client, keeper: Keeper, /) -> socket.socket:
+    loop, reader = asyncio.get_running_loop(), socket.socket()
+    reader.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+    reader.setblocking(False)
+    await loop.sock_connect(reader, (client.host, client.port))
+    asked = f"GET {EVENTS} HTTP/1.1\r\nHost: {client.host}:{client.port}\r\n\r\n"
+    await loop.sock_sendall(reader, asked.encode())
+    taken = b""
+    while b'"rev": 0, "long"' not in taken:
+        taken += await loop.sock_recv(reader, 64)
+    for step in range(STATES):
+        await volume(keeper, step / 100)
+    return reader
+
+
+def test_a_phone_that_stalls_then_hears_the_newest_state_and_few_old_ones(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given, sizes = planted(request), list[int]()
+    monkeypatch.setattr(http_local.Encoded, "state", long_state)
+
+    async def talk(client: Client) -> int:
+        with await behind(client, given[0]) as reader:
+            taken = b""
+            while f'"rev": {STATES},'.encode() not in taken:
+                taken += await asyncio.get_running_loop().sock_recv(reader, 1 << 20)
+        return taken.count(b'"rev": ')
+
+    assert served(given, partial(sized, Role.PHONE, sizes), talk) <= 3
+    assert sizes[-1] in (http_local.UNSENT, 2 * http_local.UNSENT)
+
+
+def test_the_page_of_the_pc_keeps_the_queue_of_the_system(
+    request: pytest.FixtureRequest,
+) -> None:
+    sizes = list[int]()
+
+    async def talk(client: Client) -> None:
+        async with client.get(EVENTS) as response:
+            await heard(response)
+            await heard(response)
+
+    served(planted(request), partial(sized, Role.PC, sizes), talk)
+    assert sizes[-1] >= sizes[0]
