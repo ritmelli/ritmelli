@@ -17,12 +17,13 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * finger counts only when its press began on the same part of the dialog, with the same invite in it and, for Join,
  * with Join on. A press on the dialog does nothing under it once it is gone. As it closes, `refocus` takes what had the
  * focus before it, and whether the person joined.
- * The focus starts on the title, since the window can come forward while the person types. It
- * goes back there when another link takes the dialog, with the text at its top, and when a press does not count: the
- * browser takes it to Join on the press, where a Space would then join. Only the main button counts, since the press
- * of any other one takes the focus too and brings no click. No press drags the text that is selected, since the browser
- * sends no click after a drag. The microphone is offered only where it can go without the music, and comes unmarked for
- * each link. Its box is outside the form, where Enter would answer with the first key.
+ * The focus starts on the title, since
+ * the window can come forward while the person types. It goes back there when another link takes the dialog, with the
+ * text at its top, and when a press does not count: the browser takes it to Join on the press, where a Space would then
+ * join. On Join, Not now and the box only the main button counts, since the press of any other one takes the focus too
+ * and brings no click. Off them the middle one scrolls the text. No press drags the text that is selected, since the
+ * browser sends no click after a drag. The microphone is offered only where it can go without the music, and comes
+ * unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.

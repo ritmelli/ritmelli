@@ -62,8 +62,8 @@ function share(rms) {
  * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
  * the music of the open microphone. A chosen device that is not connected stays the selected line of its list, so that
  * a pick of the one in use is a change, and a line under the list names the one in use. The row of the usage data skips
- * the second click of a double click, whose first one turned the switch off: it would ask the question again. The
- * switch alone would miss it: a browser can pass a click on the caption on to it without its count.
+ * the second click of a double click, whose first one turned the switch off: it would ask the question again. The switch
+ * alone would miss it: a browser can pass a click on the caption on to it without its count.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */

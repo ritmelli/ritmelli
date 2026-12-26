@@ -12,12 +12,12 @@ export const PRESSABLE = [
 /**
  * Drops each click of a mouse, a pen or a finger whose press did not begin on the same part: what is on the page can
  * come, change or leave between the two, and the click of a finger lands on what is under it by then. So does its
- * mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the focus. The click of a
- * key or of a screen reader has no press, and always counts: it has an empty pointerType, or no count of clicks in a
- * browser that gives a click no pointerType, as Safari before 18.2 and Firefox before 129. On a key only the main button
- * counts, since the press of any other one takes the focus too and brings no click.
- * @param {(target: EventTarget | null) => readonly unknown[]} partAt What tells one part from another: its key, if any,
- *   then the rest.
+ * mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the focus. The click of
+ * the keyboard has no press, and always counts: it has an empty pointerType, or no count of clicks in a browser that
+ * gives a click no pointerType, as Safari before 18.2 and Firefox before 129. On a key or a box of a part only the
+ * main button counts, since the press of any other one takes the focus too and brings no click.
+ * @param {(target: EventTarget | null) => readonly unknown[]} partAt What tells one part from another, first its
+ *   element, if any.
  * @param {(focus: Element | null) => void} dropped Takes what had the focus before the press of what is dropped.
  */
 export function countOwnPresses(partAt, dropped) {
@@ -29,7 +29,8 @@ export function countOwnPresses(partAt, dropped) {
     addEventListener(type, (event) => {
       const pointer = /** @type {PointerEvent} */ (event).pointerType ?? event.detail;
       const own = partAt(event.target).every((each, n) => each === press.part[n]);
-      if (!pointer || (own && !(press.part[0] && event.button))) return;
+      const other = event.button > 0 && press.part[0] && /** @type {Element} */ (event.target).closest("button, input");
+      if (!pointer || (own && !other)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       dropped(press.focus);
