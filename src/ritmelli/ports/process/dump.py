@@ -13,7 +13,11 @@ FATAL = "Fatal Python error"
 EXCEPTION = "Windows fatal exception: "
 NAMED = {
     0xC0000005: "access violation",
+    0xC0000006: "page error",
+    0xC000008E: "float divide by zero",
+    0xC0000091: "float overflow",
     0xC0000094: "int divide by zero",
+    0xC0000095: "integer overflow",
     0xC00000FD: "stack overflow",
 }
 CRASHED = "Current thread 0x"
