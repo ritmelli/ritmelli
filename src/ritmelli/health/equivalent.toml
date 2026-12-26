@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/health/ends.py"
+function = "<module>"
+change = "8 -> 9"
+why = "Nothing shows how many ends stay. While the watch runs it takes one a second, and songs end slower than that; once it is gone nobody takes them, and the ninth state held is only a little more memory."
