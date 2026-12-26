@@ -11,7 +11,9 @@
  *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
- * - waveOf(ref) gives the waveform kept for ref, or null.
+ * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
+ *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
+ * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
  * - onWave(fn): fn runs after each waveform kept.
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
@@ -36,6 +38,8 @@ const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
 let onDeck = "";
+/** @type {Wave | null} */
+let ofStream = null;
 /** @type {Set<string>} */
 let named = new Set();
 let asked = false;
@@ -64,7 +68,12 @@ export function loudestOf(bytes, i) {
 
 /** @param {string} ref */
 export function waveOf(ref) {
-  return waves.get(ref) ?? null;
+  return waves.get(ref) ?? (ref === onDeck ? ofStream : null);
+}
+
+/** @param {string} ref */
+export function isKept(ref) {
+  return waves.has(ref);
 }
 
 /** @param {() => void} fn */
@@ -114,10 +123,12 @@ function follow(tools, ref) {
  * @param {...string} refs
  */
 export function ask(tools, ...refs) {
-  const deck = tools.mirror.state.playback;
+  const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
     clearTimeout(again);
+    const brought = library?.downloads.some((each) => each.id === onDeck && `shelf:${each.record_id}` === ref);
+    ofStream = brought ? waveOf(onDeck) : null;
     [onDeck, asked, retries] = [ref, ref.startsWith("shelf:") && waves.has(ref), 0];
   }
   if (ref && !asked && !deck?.starting) {
@@ -132,5 +143,5 @@ export function ask(tools, ...refs) {
 
 export function hush() {
   clearTimeout(again);
-  [onDeck, named] = ["", new Set()];
+  [onDeck, ofStream, named] = ["", null, new Set()];
 }
