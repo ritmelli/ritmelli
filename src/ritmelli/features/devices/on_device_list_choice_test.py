@@ -50,13 +50,14 @@ def _opens(effects: tuple[Effect, ...]) -> list[Effect]:
         (MIC, NONE_YET, ("Usb", "Phones"), []),
     ],
 )
-def test_the_first_list_waits_for_a_choice_and_its_answer_opens_only_what_moved_since(
+def test_a_list_waits_for_a_choice_and_its_answer_opens_only_what_moved_since(
     asked: OpenDevices,
     listed: DeviceListChanged,
     opened: tuple[str, str | None],
     again: list[OpenDevices],
 ) -> None:
-    waiting = device_list_changed(_choosing(asked), listed)
+    empty = device_list_changed(_choosing(asked), NONE_YET)
+    waiting = device_list_changed(empty.state, listed)
     done = devices_opened(waiting.state, DevicesOpened(asked, *opened))
     after = DevicesState(
         asked.mic,

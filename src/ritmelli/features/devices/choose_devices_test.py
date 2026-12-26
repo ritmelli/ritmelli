@@ -19,7 +19,8 @@ def test_empty_headphones_open_no_headphones_with_the_mic_left_out() -> None:
 
 def test_a_device_left_out_and_missing_opens_the_windows_default() -> None:
     gone = replace(DESK, outputs=("Buds",), list_read=True)
-    assert run(gone, SENT) == Outcome(
+    older = replace(gone, choosing="devices.choose_headphones")
+    assert run(older, SENT) == Outcome(
         State().put(gone),
         reply_on=OpenDevices("default", "default", lane="devices.choose_mic"),
     )
