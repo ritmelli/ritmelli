@@ -11,6 +11,7 @@ from filter_test import (
     raw,
 )
 from filter_test import layout as layout
+from filter_test import name as name
 from filter_test import now as now
 from filter_test import opened as opened
 from filter_test import pytestmark as pytestmark
