@@ -136,12 +136,21 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
- * Whether a record with an album still has the title of its video. That title holds the one of the album track, or the
- * app would not have matched them. A new name takes the place of both titles, and in older versions only of the first.
+ * @param {string} text
+ * @returns {string[]}
+ */
+const wordsOf = (text) => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}_]+/gu) ?? [];
+
+/**
+ * Whether a record with an album still has the title of its video. That title shares a word with the one of the album
+ * track, or the app would not have matched them. A new name takes the place of both titles, and in older versions only
+ * of the first: an older name that shares a word with the album title counts as the title of the video.
  * @param {LibraryRecord} record
  */
 function titledByVideo({ title, album_title }) {
-  return album_title ? title !== album_title && title.toLowerCase().includes(album_title.toLowerCase()) : false;
+  if (!album_title || title === album_title) return false;
+  const named = wordsOf(title);
+  return wordsOf(album_title).some((word) => named.includes(word));
 }
 
 /**
