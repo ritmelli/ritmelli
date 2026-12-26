@@ -1,0 +1,28 @@
+[seed.autoplay]
+on = true
+
+[seed.playback]
+track = {ref = "mock:one", title = "One"}
+status = "loading"
+anchor = {frame = 0, seconds = 0.0}
+starting = true
+
+[[step]]
+role = "phone"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "mock:one", title = "One"}}
+state = {"playback.status" = "loading", "playback.track" = {ref = "mock:one"}, "queue.history" = []}
+
+[[step]]
+role = "pc"
+command = "autoplay"
+args = {on = false}
+reply = {ok = true}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {stopped = true}}
+state = {"playback.status" = "idle", "queue.history" = [{ref = "mock:one"}]}

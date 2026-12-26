@@ -1,5 +1,8 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.skip import Skip, Stopped
@@ -37,12 +40,11 @@ def test_the_first_entry_loads_with_repeat_off_and_the_track_goes_to_history() -
 
 def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> None:
     zero = Track("mock:zero", "Zero")
-    stop = run(PlaybackState(zero, "loading", repeat=True), Skip())
+    loading = PlaybackState(zero, "loading", repeat=True, starting=True)
+    off = AutoplayState(on=False)
+    stop = run(State().put(loading).put(off), Skip())
     assert stop == Outcome(
-        State()
-        .put(QueueState(history=(zero,)))
-        .put(PlaybackState())
-        .put(AutoplayState()),
+        State().put(QueueState(history=(zero,))).put(PlaybackState()).put(off),
         effects=STOP,
         events=MOVED,
         result=Stopped(stopped=True),
@@ -56,7 +58,7 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     assert run(late, Skip()) == Outcome(late, rejected=Rejected("queue.closing"))
 
 
-def test_a_skip_while_a_dropped_stream_resolves_again_forgets_its_retries() -> None:
+def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> None:
     dropped = Track("youtube:aaaaaaaaaaa", "Dropped", 300.0)
     q1 = Entry("q1", "mock:one", "One")
     queue = QueueState(items=(q1,), retrying=dropped.ref, retries=1)
@@ -64,8 +66,13 @@ def test_a_skip_while_a_dropped_stream_resolves_again_forgets_its_retries() -> N
     one = Track("mock:one", "One")
     loading = PlaybackState(one, "loading", anchor=Anchor(0, 0.0), starting=True)
     left = QueueState(history=(dropped,), played=(dropped.ref,))
-    assert run(State().put(queue).put(deck), Skip()) == Outcome(
+    first = run(State().put(queue).put(deck), Skip())
+    assert first == Outcome(
         State().put(left).put(loading),
         events=MOVED,
         reply_on=Resolve("mock:one", lane="deck.load"),
     )
+    kept = Outcome(first.state, result=NowPlaying("mock:one", "One"))
+    assert run(first.state, Skip()) == kept
+    alone = State().put(replace(queue, items=())).put(deck)
+    assert run(alone, Skip()).result == Stopped(stopped=True)
