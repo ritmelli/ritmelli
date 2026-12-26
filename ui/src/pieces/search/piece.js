@@ -501,7 +501,8 @@ export function mount(root, { send, mirror, t }) {
       save.addEventListener("click", () => pressSave(save, { send, mirror, t }));
       li.append(save);
     }
-    if (record) li.append(...(lit ? [quickKey(record.id, name)] : shelved(record, name, words, sub)));
+    if (record && !lit) li.append(...shelved(record, name, words, sub));
+    else if (record) li.append(quickKey(record.id, name));
     li.append(queue);
     return li;
   }
