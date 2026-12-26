@@ -61,7 +61,7 @@ class Link:
         await socket.send_str(text)
 
     async def messages(self) -> AsyncIterator[dict[str, object]]:
-        """Stops only after an `end`. Refused comes before the close, as a failed `say`
+        """Stops only after an `end`. Refused comes before a `say` fails for it, as that
         is a drop. A later type comes, to ignore, and a crooked command, to refuse."""
         while True:
             told = await self._heard()
