@@ -12,6 +12,7 @@ from ritmelli.audio.raw_voice import area
 from ritmelli.audio.raw_voice.area import Area, AreaLayout
 from ritmelli.audio.ring import Layout, RawLook, Ring
 from ritmelli.audio.ring_test import opened
+from ritmelli.audio.ring_test import text as text
 
 BLOCKS = 64
 SAMPLES = 32768
@@ -81,15 +82,14 @@ class Bench:
 
 
 @pytest.fixture
-def texts(pytestconfig: pytest.Config) -> tuple[str, str]:
-    abi = pytestconfig.rootpath / "filter/abi"
-    of_ring, of_area = abi / "ring.layout.json", abi / "raw_voice.layout.json"
-    return of_ring.read_text("utf-8"), of_area.read_text("utf-8")
+def area_text(pytestconfig: pytest.Config) -> str:
+    layout = pytestconfig.rootpath / "filter/abi/raw_voice.layout.json"
+    return layout.read_text("utf-8")
 
 
 @pytest.fixture
-def bench(texts: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> Bench:
-    made = Bench(*texts)
+def bench(text: str, area_text: str, monkeypatch: pytest.MonkeyPatch) -> Bench:
+    made = Bench(text, area_text)
 
     def copied(views: tuple[NDArray[np.float32], ...]) -> NDArray[np.float32]:
         while made.meanwhile:
@@ -101,7 +101,7 @@ def bench(texts: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> Bench:
 
 
 def test_an_area_of_another_form_magic_or_version_is_refused(
-    texts: tuple[str, str], bench: Bench
+    area_text: str, bench: Bench
 ) -> None:
     for old, new, said in (
         ('"rate", "offset": 24, "size": 4', '"rate", "offset": 24, "size": 8', "rate"),
@@ -111,8 +111,8 @@ def test_an_area_of_another_form_magic_or_version_is_refused(
         ('"RAW_VOICE_SAMPLES": 32768', '"RAW_VOICE_SAMPLES": 32760', "samples"),
     ):
         with pytest.raises(ValueError, match=f"^{said}: "):
-            AreaLayout.parse(texts[1].replace(old, new))
-    data = json.loads(texts[1])
+            AreaLayout.parse(area_text.replace(old, new))
+    data = json.loads(area_text)
     magic, version = data["magic"], data["version"]
     for one, of in ((magic, version + 1), (magic, version - 1), (0, version)):
         bench.put("magic", "<II", one, of)
