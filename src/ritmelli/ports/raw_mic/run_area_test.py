@@ -30,7 +30,7 @@ class Mic(Filter):
         self.record["voz_dono"] = self.owner = self.copy = 9
         self.now, self.beat, self.fails = 0.0, -1000, False
         self.unread = list[tuple[int, NDArray[np.float32]]]()
-        self.there, self.stopped_ms = True, 500
+        self.there, self.stopped_ms, self.kept = True, 500, 0
         self.ring = Ring(memory, layout, self.ms)
         self.seen = self.given = self.ring.raw_voice()
         self.gate, self.out, self.calls = Gate(), list[int](), mock.Mock()
@@ -74,8 +74,9 @@ class Mic(Filter):
         return self.seen
 
     def of_area(self) -> RawLook:
-        """The blocks of the permission of now, or none of them once more than half of
-        the area went by unread. Its age is the one of the newest block of any."""
+        """The blocks of the permission of now, or only the newest `kept` of them once
+        more than half of the area went by unread. Its age is the one of the newest
+        block of any."""
         if self.fails:
             raise OSError("a broken area")
         unread, self.unread = self.unread, []
@@ -86,7 +87,7 @@ class Mic(Filter):
             source=(self.owner,),
             stranger=False,
             whole=whole,
-            pcm=np.concatenate((NOTHING, *(now if whole else ()))),
+            pcm=np.concatenate((NOTHING, *now[0 if whole else len(now) - self.kept :])),
         )
         return self.given
 
@@ -120,7 +121,7 @@ def test_an_area_that_does_not_serve_leaves_each_look_to_the_ring(
 ) -> None:
     absent, late, silent, broken = (Mic(text) for _ in range(4))
     absent.there = late.there = False
-    for permission in (1, 2, 0, 3):
+    for permission in (0, 1, 2, 0, 3):
         absent.permit(permission)
         late.permit(permission)
         assert absent.run(20) + late.run(20) == "r" * 40
@@ -184,10 +185,17 @@ def test_the_area_answers_from_a_block_in_the_wait_until_it_stops(text: str) -> 
     for _ in range(90):
         mic.step()
     assert mic.run(9) == "r" + "a" * 8
-    mic.voice.close()
+    mic.permit(1)
+    mic.kept = 1
+    for _ in range(90):
+        mic.step()
+    assert mic.run(9) == "a" * 9
+    for _ in range(2):
+        mic.voice.close()
     assert mic.calls.mock_calls == [
         mock.call.open(),
         mock.call.close_area(),
+        mock.call.close_ring(),
         mock.call.close_ring(),
     ]
     assert mic.run(9) == "r" * 9
