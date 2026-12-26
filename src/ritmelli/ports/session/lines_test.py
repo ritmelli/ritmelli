@@ -55,7 +55,7 @@ TOLD = {
 
 
 def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
-    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, recorded: Told
+    capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, recorded: Told
 ) -> None:
     caplog.set_level("DEBUG")
     lines = [" ".join(words) for n in range(5) for words in product(WORDS, repeat=n)]
@@ -63,7 +63,7 @@ def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
         events = {line: ChildLine.event_of(session, line) for line in lines}
         told = {line: event for line, event in events.items() if event is not None}
         assert told == {line: replace(TOLD[line], of=session) for line in TOLD}
-    assert (*capsys.readouterr(), *caplog.messages, *recorded) == ("", "")
+    assert (*capfd.readouterr(), *caplog.messages, *recorded) == ("", "")
 
 
 def test_each_reason_of_an_end_or_a_word_other_than_open_comes_as_it_was_told() -> None:
