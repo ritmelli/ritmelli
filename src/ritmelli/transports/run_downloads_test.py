@@ -107,7 +107,9 @@ def test_a_song_asked_for_goes_on_at_the_next_three_starts_until_it_is_on_the_sh
     draw = random.Random(1)
     for evening in range(6):
         runs = Runs(tmp_path / str(evening), live)
-        for _ in range(40):
-            runs.act(draw.choice(ACTIONS), draw.choice(list(SONGS)))
+        first = [*(("save", song) for song in SONGS), ("close", LINK)]
+        drawn = [(draw.choice(ACTIONS), draw.choice([*SONGS])) for _ in range(40)]
+        for name, song in first + drawn:
+            runs.act(name, song)
             runs.check()
         runs.keeper.stop()

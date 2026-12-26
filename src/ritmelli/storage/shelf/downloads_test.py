@@ -54,6 +54,7 @@ def test_each_download_comes_back_whole_and_in_order_at_three_starts_and_no_more
 def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) -> None:
     good: Any = {"ref": "youtube:a", "label": "A", "starts": 1, "mood": "calm"}
     bad: Any = ["loose", {}, {**good, "ref": 7}, {**good, "starts": None}]
+    bad.append({**good, "ref": "youtube:b", "label": None})
     file = tmp_path / "library" / "shelf.json"
     shelf: dict[str, Any] = {"version": 1, "records": [], "imported": []}
     disk.write(file, {**shelf, "downloads": 7})

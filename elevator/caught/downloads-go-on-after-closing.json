@@ -1,0 +1,14 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/on_download_failed_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:15:46+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/sources/prepare_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/progressive_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/run_download_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/run_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/standby_failure_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "572cd5c1ac81144dd676d4bc40e33920b8c7b1c25ce67598f98e6bb0c2ad8ba9"
+}
