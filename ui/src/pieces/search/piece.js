@@ -408,14 +408,14 @@ export function mount(root, { send, mirror, t }) {
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const deckStatus =
+      const rowStatus =
         deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
       const failed = saveState === "retry";
-      li.toggleAttribute("data-on-deck", deckStatus !== "ended");
-      li.toggleAttribute("data-loading", deckStatus === "loading");
+      li.toggleAttribute("data-on-deck", rowStatus !== "ended");
+      li.toggleAttribute("data-loading", rowStatus === "loading");
       from.classList.toggle("failed", failed);
       from.textContent = failed ? t("search.result.download_failed") : (li.dataset.from ?? "");
-      const play = deckStatus === "ended" ? "search.result.play" : "search.result.play_on_deck";
+      const play = rowStatus === "ended" ? "search.result.play" : "search.result.play_on_deck";
       line.setAttribute("aria-label", t(play, { title }));
     }
     if (lit) markQueued();
