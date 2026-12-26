@@ -219,7 +219,7 @@ class Sound:
         self._hour = Hour()
         self._dried = Dried()
         self._open_waveform, self._waveform_rate = open_waveform, waveform_rate
-        self._asked = OrderedDict[str | None, tuple[str, bool, Done]]()
+        self._asked = OrderedDict[tuple[str, bool], list[tuple[float, Done]]]()
         self._asking = Condition()
         self._drawing: Decoder | None = None
         self._drawn, self._told_missing = Counter[bool](), 0
@@ -249,7 +249,7 @@ class Sound:
             feeder.halt()
         with self._asking:
             self._stopped.set()
-            waiting = [*self._asked.values()]
+            waiting = [done for asks in self._asked.values() for _, done in asks]
             self._asked.clear()
             self._asking.notify()
         with self._planning:
@@ -257,7 +257,7 @@ class Sound:
         drawing = self._drawing
         if drawing is not None:
             drawing.close()
-        for _, _, done in waiting:
+        for done in waiting:
             done(None, "stopped")
         for thread in self._threads:
             thread.join(1.0)
@@ -294,14 +294,11 @@ class Sound:
     def meter(self) -> Meter | None:
         return self._meter
 
-    def waveform(self, stream: str, done: Done, kept: bool, lane: str | None) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None:
         with self._asking:
-            older = self._asked.pop(lane, None)
-            self._asked[lane] = (stream, kept, done)
+            asks = self._asked.setdefault((stream, kept), [])
+            asks.append((until, done))
             self._asking.notify()
-        if older is not None:
-            _, _, superseded = older
-            superseded(None, "superseded")
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None:
         self.bank.load(token, stream, seconds)
@@ -366,27 +363,33 @@ class Sound:
     def _running(self) -> bool:
         return not self._stopped.is_set()
 
-    def _oldest(self) -> tuple[str, bool, Done] | None:
+    def _oldest(self) -> tuple[tuple[str, bool], list[tuple[float, Done]]] | None:
         with self._asking:
             self._asking.wait_for(lambda: self._asked or self._stopped.is_set())
-            return self._asked.popitem(last=False)[1] if self._asked else None
+            return self._asked.popitem(last=False) if self._asked else None
 
     def _draw(self) -> None:
-        for stream, kept, done in iter(self._oldest, None):
-            self._answer(stream, kept, done)
+        for (stream, kept), asks in iter(self._oldest, None):
+            dones = [done for _, done in asks]
+            if any(time.monotonic() < until for until, _ in asks):
+                self._answer(stream, kept, dones)
+            else:
+                for done in dones:
+                    done(None, "timeout")
 
-    def _answer(self, stream: str, kept: bool, done: Done) -> None:
+    def _answer(self, stream: str, kept: bool, dones: list[Done]) -> None:
         try:
             found, reason = self._found(stream, kept), ""
             of_a_stream = kept and not self._waves.whole(stream)
-            self._drawn[of_a_stream] += 1
+            self._drawn[of_a_stream] += len(dones)
         except Exception as error:
             found, reason = None, str(error)
             if self._running() and not isinstance(error, NoWaveform):
                 diagnostics.fault(error, "waveform")
         if not self._running():
             found, reason = None, "stopped"
-        done(found, reason)
+        for done in dones:
+            done(found, reason)
 
     def _found(self, stream: str, kept: bool) -> NDArray[np.uint8]:
         if not kept:

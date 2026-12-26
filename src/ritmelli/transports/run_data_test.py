@@ -13,10 +13,10 @@ import pytest
 from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
 from ritmelli.diagnostics.calls import Record
-from ritmelli.features.library.state import CoversDue
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
-from ritmelli.health import watch
+from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
@@ -185,7 +185,14 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(("watch started", kept, read, data_folder))
         return lambda: happened.append("watch stopped")
 
+    def counted(shown: LibraryState, data_folder: Path, /) -> None:
+        happened.append(("shelf counted", shown, data_folder))
+
+    library = tmp_path / "Ritmelli" / "library"
+    library.mkdir(parents=True)
+    (library / "library.json").write_text("cut", "utf-8")
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(shelf_gone, "check", counted)
     monkeypatch.setattr(run, "download_into", happened.append)
     monkeypatch.setattr(children, "warm", happened.append)
     monkeypatch.setattr(children, "close", lambda: happened.append("closed"))
@@ -195,8 +202,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "post", post)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
-    library = tmp_path / "Ritmelli" / "library"
+    shown = LibraryState(unread=("library/library.json",))
     assert happened == [
+        ("shelf counted", shown, tmp_path / "Ritmelli"),
         library,
         "youtube",
         "sound started",
