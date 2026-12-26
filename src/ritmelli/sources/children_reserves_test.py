@@ -179,8 +179,17 @@ def test_close_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_op
     asking = threading.Thread(target=ask, daemon=True)
     asking.start()
     assert all(hangs.acquire(timeout=1.0) for _ in ("once", "ask"))
+    kill, ends_heard = Child.kill, list[bool]()
+
+    def killed(child: Child, cause: Any = "app") -> None:
+        alive = child in opened and child.wait(0) is None
+        kill(child, cause)
+        if alive:
+            ends_heard.append(over.acquire(timeout=1.0))
+
+    monkeypatch.setattr(Child, "kill", killed)
     children.close()
-    assert all(over.acquire(timeout=1.0) for _ in opened)
+    assert ends_heard == [True] * len(opened)
     with pytest.raises(SystemExit):
         children.ask_reserve("fake", ECHO, 1.0)
     asking.join()
