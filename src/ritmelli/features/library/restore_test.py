@@ -21,7 +21,7 @@ SHELF = (ONE, MINE, THREE)
 
 def test_two_records_deleted_and_put_back_in_any_order_take_their_places() -> None:
     streamed = PlaybackState(Track("youtube:aaaaaaaaaaa", "Video"), "playing")
-    start = EMPTY.put(LibraryState(shelf=(*SHELF, FOUR))).put(streamed)
+    start = EMPTY.put(LibraryState(shelf=SHELF)).put(streamed)
     down = run(run(start, Delete("r2")).state, Delete("r3")).state
     up = run(run(start, Delete("r3")).state, Delete("r2")).state
     assert run(run(down, Restore("r2")).state, Restore("r3")).state == start

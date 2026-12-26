@@ -12,7 +12,7 @@ ADDED = "2000-01-01T00:00:00"
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, ADDED)
 TWO = Record("r2", "Two", 180.0, None, None, None, ADDED)
 OTHER = Removed(TWO, ("r1",))
-HELD = LibraryState(removed=(Removed(ONE, ()), OTHER))
+HELD = LibraryState(analyzing="r3", removed=(Removed(ONE, ()), OTHER))
 ENDED = Waited(held("r1"), AT)
 
 
@@ -23,7 +23,7 @@ def test_the_file_goes_at_the_end_and_the_other_deleted_record_still_waits() -> 
     assert waited(start, ENDED) == Outcome(left, effects=gone)
     in_use = (DeleteAudio("r2", in_use=True),)
     assert waited(left, Waited(held("r2"), AT)) == Outcome(
-        left.put(LibraryState()), effects=in_use
+        left.put(replace(HELD, removed=())), effects=in_use
     )
 
 

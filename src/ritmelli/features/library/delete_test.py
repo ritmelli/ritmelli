@@ -82,6 +82,8 @@ def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> 
         effects=(SaveShelf((ONE, TWO)), held("r3")),
         events=(NextChanged(), TempoAsked()),
     )
+    again = replace(LIBRARY, removed=(Removed(replace(TWO, title="Old"), ()),))
+    assert run(START.put(again), Delete("r2")).state == second.state
     assert _file_goes(second.state, "r2") == (DeleteAudio("r2", in_use=True),)
     assert _file_goes(third.state, "r3") == (DeleteAudio("r3", in_use=False),)
 
