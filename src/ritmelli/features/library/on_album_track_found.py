@@ -13,7 +13,7 @@ from ritmelli.storage.effects import SaveShelf
 def album_track_found(state: State, event: AlbumTrackFound, /) -> Outcome[Result]:
     library, wait = state[LibraryState], Wait(COVER_STEP, lane="library.covers")
     record = played(state, event.of.hit.ref)
-    if record is None or event.of.tag != "cover":
+    if record is None:
         return Outcome(state, effects=(wait,))
     looked = replace(record, cover_looked_up=True)
     if (track := event.track) is not None:
