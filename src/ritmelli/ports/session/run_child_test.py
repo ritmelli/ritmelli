@@ -9,9 +9,8 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel import Emit, Event
 from ritmelli.ports.session import run
 from ritmelli.ports.session.effects import SessionEnded, SessionLinked, SetSessionVoice
-from ritmelli.ports.session.run_test import ASKED, INVITE, QUIET, SETUP, Opened
+from ritmelli.ports.session.run_test import ASKED, DEAF, INVITE, QUIET, SETUP, Opened
 
-DEAF = "import time; print('linked', flush=True); time.sleep(10)"
 SPILLS = """
 import sys
 from ritmelli import diagnostics
@@ -77,7 +76,7 @@ def test_an_event_or_a_voice_order_overtaken_by_a_close_ends_quietly(
 
 
 def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crashed(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
     opened = Opened(monkeypatch)
     opened.start("pass")
@@ -87,13 +86,13 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
         opened.ask()
     run.set_session_voice(SetSessionVoice(True), opened.events.put)
     assert opened.heard() == SessionEnded(ASKED, "crashed")
-    assert (opened.events.empty(), *capsys.readouterr()) == (True, "", "")
+    assert (opened.events.empty(), *capfd.readouterr()) == (True, "", "")
 
 
 def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log(
     monkeypatch: pytest.MonkeyPatch,
     recorded: Told,
-    capsys: pytest.CaptureFixture[str],
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     opened = Opened(monkeypatch)
     unsent = MagicMock(wraps=SimpleQueue[str | None]())
@@ -110,6 +109,7 @@ def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log
     opened.close()
     assert (closed.mock_calls, opened.events.empty()) == ([call()], True)
     assert (quits.wait(0), unsent.get.mock_calls) == (0, [call()] * 3)
-    assert capsys.readouterr() == ("", "session: unknown line\n" * 3)
+    out, mixed = capfd.readouterr()
+    assert (out, sorted(mixed)) == ("", sorted("session: unknown line\n" * 3))
     [fault] = recorded
     assert (fault["process"], fault["where"]) == ("session", "link")

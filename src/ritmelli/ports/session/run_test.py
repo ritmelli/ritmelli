@@ -2,7 +2,7 @@ import json
 import sys
 from queue import SimpleQueue
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import DEFAULT, MagicMock
 
 import pytest
 
@@ -27,6 +27,7 @@ TOKEN = "-Token_Example-0123456789-abcdefghijklmnop_"
 SETUP = run.Setup(relay=RELAY, app="1.2.3", port=8123, remote=TOKEN, abi=r"José\abi")
 NAMES = ("relay", "app", "port", "remote", "abi", "invite", "voice")
 QUIET = "import sys; sys.stdin.read()"
+DEAF = "import time; print('linked', flush=True); time.sleep(10)"
 COPIES = """
 import sys
 for line in sys.stdin:
@@ -83,7 +84,7 @@ def test_with_no_setup_a_session_ends_once_as_off() -> None:
 
 
 def test_not_ready_or_with_the_app_closing_a_session_is_off_with_no_child(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
     opened = Opened(monkeypatch)
     ready = iter((False, True, False, True))
@@ -95,7 +96,7 @@ def test_not_ready_or_with_the_app_closing_a_session_is_off_with_no_child(
     run.session_children[0].child = MagicMock(wraps=other, wait=lambda _=0: run.stop())
     opened.ask()
     assert [opened.heard() for _ in range(3)] == [SessionEnded(ASKED, "off")] * 3
-    assert (opened, capsys.readouterr()) == ([first, other], ("", ""))
+    assert (opened, capfd.readouterr()) == ([first, other], ("", ""))
     late = Opened(monkeypatch)
     last = late.start(QUIET)
     run.session_children[0].child = MagicMock(wraps=last, wait=lambda _=0: late.ask())
@@ -131,7 +132,7 @@ def test_the_child_gets_its_setup_in_the_first_line_and_none_of_it_in_the_argume
 
 
 def test_each_line_gives_its_event_until_the_end_and_an_unknown_one_logs_no_text(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
     opened = Opened(monkeypatch)
     lines = ("linked", "lost", "linked", "voice open", "voice late", "ended host_left")
@@ -152,7 +153,7 @@ def test_each_line_gives_its_event_until_the_end_and_an_unknown_one_logs_no_text
         SessionLinked(ASKED),
         *[SessionEnded(ASKED, reason) for reason in ("crashed", "crashed", "failed")],
     ]
-    assert capsys.readouterr() == ("", "session: unknown line\n" * 2 * len(junk))
+    assert capfd.readouterr() == ("", "session: unknown line\n" * 2 * len(junk))
 
 
 def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_end_it(
@@ -174,3 +175,11 @@ def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_
     run.prepare(SETUP, lambda: True)
     monkeypatch.setattr(run, "open_child", opens_as_the_app_closes)
     assert opened.start("print('linked', flush=True)" + COPIES).wait(0) == 0
+    run.prepare(SETUP, lambda: True)
+    stuck = opened.start(DEAF)
+    assert (stuck.wait(0) is None, stuck.cause) == (False, "late")
+    run.prepare(SETUP, lambda: True)
+    monkeypatch.setattr(run, "open_child", opened.open)
+    monkeypatch.setattr(run, "session_children", children := MagicMock(wraps=[]))
+    children.append.side_effect = lambda _=0: run.stop() or DEFAULT
+    assert opened.start(COPIES).wait(0) == 0
