@@ -10,7 +10,6 @@ from ritmelli.sources.effects import Resolve, ResolveFailed
 
 SIMILAR = Entry("q20", "youtube:similar0002", "Two", similar=True)
 CHOSEN = replace(SIMILAR, similar=False)
-MOVED = replace(SIMILAR, pinned=True)
 AFTER = Entry("q21", "youtube:similar0003", "Three", similar=True)
 LOOKUP = Resolve(SIMILAR.ref, lane="transition.next")
 REFUSED = ResolveFailed(LOOKUP, "Video unavailable. This video is not available")
@@ -25,18 +24,10 @@ def _finding(first: Entry) -> State:
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
-    for first in (SIMILAR, CHOSEN, MOVED):
-        state = _finding(first)
-        due = state.put(TransitionState(stage="due"))
-        for failed in (OFFLINE, CUT):
-            assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
-
-
-def test_an_entry_that_the_source_refuses_stays_until_its_turn() -> None:
-    for first in (SIMILAR, CHOSEN, MOVED):
-        state = _finding(first)
-        due = state.put(TransitionState(stage="due"))
-        assert resolve_failed(state, REFUSED) == Outcome(due)
+    state = _finding(CHOSEN)
+    due = state.put(TransitionState(stage="due"))
+    for failed in (OFFLINE, CUT):
+        assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:

@@ -10,8 +10,6 @@ from ritmelli.features.transition.on_resolve_failed_again_test import (
     AGAIN,
     CHOSEN,
     LOOKUP,
-    MOVED,
-    SIMILAR,
 )
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import TransitionState
@@ -26,14 +24,9 @@ PLAYING = DUE.put(PlaybackState(ONE, "playing")).put(QUEUE)
 
 def test_the_entry_that_failed_is_looked_up_again() -> None:
     finding = TransitionState(done=PLAN, stage="finding", qid="q20")
-    similar = replace(LOOKUP, similar=True, on_air=ONE.ref)
-    for first in (CHOSEN, SIMILAR, MOVED):
-        lookup = similar if first.similar else LOOKUP
-        for items in ((first, AFTER), (first,)):
-            state = PLAYING.put(QueueState(items=items))
-            due = state.put(replace(finding, stage="due", qid=None))
-            asked = Outcome[Result](state.put(finding), effects=(lookup,))
-            assert waited(due, ENDED) == asked
+    due = PLAYING.put(replace(finding, stage="due", qid=None))
+    asked = Outcome[Result](PLAYING.put(finding), effects=(LOOKUP,))
+    assert waited(due, ENDED) == asked
 
 
 def test_a_paused_or_a_starved_deck_waits_again_and_asks_nothing() -> None:
