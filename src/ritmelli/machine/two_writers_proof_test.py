@@ -13,6 +13,9 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -48,6 +51,17 @@ while not ints[4]:
     ints[7 + who] = number
     ints[1 + who] = last
 """
+
+
+def copied(two: "Two") -> bytes:
+    for _ in range(200):
+        try:
+            return two.copy.read_bytes()
+        except FileNotFoundError:
+            return b""
+        except PermissionError:
+            time.sleep(0.0005)
+    raise TimeoutError
 
 
 def ids(data: bytes) -> list[int]:
@@ -87,28 +101,69 @@ class Two:
             assert each.wait(20) == 0
 
 
+    def kill(self) -> None:
+        for each in self.children:
+            if each.poll() is None:
+                each.kill()
+                each.wait(10)
+
+
+@contextmanager
+def two_of(app: Path, capsys) -> Iterator[Two]:
+    two = Two(app)
+    try:
+        yield two
+    except BaseException:
+        with capsys.disabled():
+            say("BROKE", *traceback.format_exc().splitlines())
+        raise
+    finally:
+        two.kill()
+
+
+REFUSED = collections.Counter()
+
+
+def read(two: Two, mark, told: list[bytes]):
+    """What the app does: a read that breaks keeps the bookmark, and the next goes on."""
+    before = len(told)
+    try:
+        return follow(two.log, two.copy, mark, threading.Event(), told.append)
+    except OSError as error:
+        frames = traceback.extract_tb(error.__traceback__)
+        at = [each.line for each in frames if each.filename.endswith("readers.py")]
+        REFUSED[f"{type(error).__name__} winerror={error.winerror} errno={error.errno} {Path(error.filename or '').name} at {at[:1]} told={len(told) - before}"] += 1
+        return mark
+
+
 def say(*what: object) -> None:
     print("PROOF", *what, flush=True)
 
 
 @pytest.mark.timeout(200)
 def test_non_stop(tmp_path: Path, capsys) -> None:
-    two, never, told, reads = Two(tmp_path), threading.Event(), [], 0
+    with two_of(tmp_path, capsys) as two:
+        non_stop(two, capsys)
+
+
+def non_stop(two: Two, capsys) -> None:
+    told, reads = [], 0
+    REFUSED.clear()
     mark, switches, opens = [], [], []
     began = time.perf_counter()
     two.go(0x0FFFFFFF, 0)
     while time.perf_counter() - began < 75:
         opens.append(time.perf_counter())
-        now = follow(two.log, two.copy, mark, never, told.append)
+        now = read(two, mark, told)
         reads += 1
         if mark and now and now[0] != mark[0]:
             time.sleep(0.003)
-            data = two.copy.read_bytes()
+            data = copied(two)
             switches.append((len(told), len(data), data))
         mark = now
     took = time.perf_counter() - began
     two.stop()
-    mark = follow(two.log, two.copy, mark, never, told.append)
+    mark = read(two, mark, told)
     made = [(who + 1) << 28 | n for who in (0, 1) for n in range(two.made()[who])]
     place, count = {}, collections.Counter()
     for index, block in enumerate(told):
@@ -139,10 +194,12 @@ def test_non_stop(tmp_path: Path, capsys) -> None:
         say(f"NON-STOP {took:.0f} s: {len(made)} lines of {two.made()}, {len(made) / took:.0f} a second; {reads} reads, {statistics.median(gaps) * 1000:.2f} ms from one to the next (median), {max(gaps) * 1000:.0f} ms at most")
         say(f"NON-STOP the reader went on to another file {len(switches)} times, {len(small)} of them with a copy of at most 1 MiB (the second process renamed the new file over it), of {sorted(size for _, size in small)[:12]} bytes")
         say(f"NON-STOP lost {len(lost)} lines: way A {len(way_a)}, way B {sum(way_b.values())} in {len(way_b)} times {sorted(way_b.values())}, neither {len(neither)} {neither[:10]}; repeated {sum(n > 1 for n in count.values())}")
+        say(f"NON-STOP reads that broke, of {reads}: {dict(REFUSED)}")
 
 
 def trials(two: Two, name: str, seconds: float, times: int, gap_us: int, reading: bool) -> None:
-    never, random_ = threading.Event(), random.Random(2543)
+    random_ = random.Random(2543)
+    REFUSED.clear()
     room = times * 2 * 72
     done = reads = lines = 0
     renames = collections.Counter()
@@ -150,6 +207,7 @@ def trials(two: Two, name: str, seconds: float, times: int, gap_us: int, reading
     repeated, took = 0, 0.0
     until = time.perf_counter() + seconds
     while time.perf_counter() < until:
+        time.sleep(0.002)
         for each in (two.log, two.copy):
             each.unlink(missing_ok=True)
         fill = b"x" * 62 + b"\r\n"
@@ -161,13 +219,13 @@ def trials(two: Two, name: str, seconds: float, times: int, gap_us: int, reading
         two.go(times, gap_us)
         while two.going():
             if reading:
-                mark = follow(two.log, two.copy, mark, never, told.append)
+                mark = read(two, mark, told)
                 reads += 1
             else:
                 time.sleep(0.001)
         took += time.perf_counter() - began
         if reading:
-            mark = follow(two.log, two.copy, mark, never, told.append)
+            mark = read(two, mark, told)
         copy = two.copy.read_bytes() if two.copy.exists() else b""
         there = ids(copy)
         seen = ids(b"".join(told)) if reading else there + ids(two.log.read_bytes())
@@ -184,18 +242,17 @@ def trials(two: Two, name: str, seconds: float, times: int, gap_us: int, reading
         done += 1
         lines += len(made)
     each = {way: (min(n), statistics.median(n), max(n)) for way, n in lost_each.items()}
-    say(f"{name}: {done} times the log passed 1 MiB with both writing, {lines / took:.0f} lines a second; the log was renamed {dict(renames)}; times that lost a line, by way: {dict(lost)}; lines lost each time (least, median, most): {each}; repeated {repeated}" + (f"; {reads} reads, one each {took / reads * 1000:.2f} ms" if reading else ""))
+    say(f"{name}: {done} times the log passed 1 MiB with both writing, {lines / took:.0f} lines a second; the log was renamed {dict(renames)}; times that lost a line, by way: {dict(lost)}; lines lost each time (least, median, most): {each}; repeated {repeated}" + (f"; {reads} reads, one each {took / reads * 1000:.2f} ms; reads that broke: {dict(REFUSED)}" if reading else ""))
 
 
 @pytest.mark.timeout(300)
 def test_around_the_rename(tmp_path: Path, capsys) -> None:
-    two = Two(tmp_path)
-    with capsys.disabled():
+    with two_of(tmp_path, capsys) as two, capsys.disabled():
         print()
         trials(two, "NO READER, non-stop", 40, 100, 0, reading=False)
         trials(two, "READER NON-STOP, non-stop", 60, 100, 0, reading=True)
         trials(two, "NO READER, a line each 2.5 ms on average in each process", 35, 30, 5000, reading=False)
-    two.stop()
+        two.stop()
 
 
 A = ROOT / "src/ritmelli/machine/aftermath"
