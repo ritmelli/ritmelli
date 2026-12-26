@@ -338,6 +338,7 @@ class HomeSites:
         self, address: str | None, adapters: Sequence[HomeAdapter], /
     ) -> None:
         wanted = self._wanted(address, adapters)
+        self._refused &= wanted
         for home in list(self._open.values()):
             if home.fell() or home.address not in wanted:
                 self._running.hosts.discard(self._host(home.address))

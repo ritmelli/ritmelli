@@ -129,13 +129,14 @@ def test_a_site_that_fell_opens_again_on_the_same_address_and_nothing_is_shown(
 def test_a_site_that_fails_to_open_is_tried_again_and_said_once_per_run_of_failures(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    tried = Network(["a", "a", "a", "b", "a"], {1, 2, 4, 5}, set())
+    tried = Network(["a", "a", "a", "a", "b", "b", "a"], {1, 2, 4, 5, 7}, {4})
     network = went(monkeypatch, tried)
-    assert network.done == ["opened a:8799", "closed a"]
-    assert network.posted == [url("a"), url(None)]
-    assert network.hosts == [LOCAL, LOCAL, LOCAL | {"a:8799"}, LOCAL, LOCAL]
+    assert network.done == ["opened a:8799", "closed a", "opened b:8799", "closed b"]
+    assert network.posted == [url("a"), url(None), url("b"), url(None)]
+    at_a, at_b = LOCAL | {"a:8799"}, LOCAL | {"b:8799"}
+    assert network.hosts == [LOCAL, LOCAL, at_a, LOCAL, LOCAL, at_b, LOCAL]
     a, b = (f"home network: no site on {each}:8799: no {each}\n" for each in "ab")
-    assert capsys.readouterr().err == a + b + a
+    assert capsys.readouterr().err == a + a + b + a
 
 
 def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_local(
