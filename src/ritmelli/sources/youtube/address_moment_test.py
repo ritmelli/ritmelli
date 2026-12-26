@@ -58,5 +58,5 @@ def test_the_stream_of_a_playlist_asks_for_its_first_video_only(
         return {"entries": videos}
 
     plant_youtube_dl(monkeypatch, {PLAYLIST: streams})
-    assert address.resolve(PLAYLIST)["stream"] == "https://media.example/abcdefghijk"
+    assert address.resolve(PLAYLIST)["stream"] == STREAM
     assert videos == VIDEOS[:1]
