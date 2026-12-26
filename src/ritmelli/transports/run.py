@@ -324,13 +324,13 @@ class HomeSites:
         """The address, and the ones to keep. While one is kept, an address that is not
         of a home network, such as the one of a VPN, is left out."""
         known = {at: net for at, net in self._networks.items() if stayed(net, adapters)}
+        self._networks = known
         real = {each.address: each for each in homes(adapters)}
         if address in real and address not in known:
             self._running.forget_host(self._host(address))
             known[address] = real[address]
         hosts = self._running.phone_hosts()
         kept = {each for each in known if self._host(each) in hosts}
-        self._networks = {at: known[at] for at in known if at in kept or at == address}
         return {*kept, address} if address and (address in real or not kept) else kept
 
     async def follow(

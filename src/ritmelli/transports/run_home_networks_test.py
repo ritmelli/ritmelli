@@ -73,15 +73,15 @@ def test_the_wifi_of_a_phone_stays_beside_the_cable_until_the_pc_leaves_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     both = [WIFI, CABLE]
-    routes = [WIFI.address, *[CABLE.address] * 6]
-    adapters = [[WIFI], both, both, [BARE_WIFI, CABLE], both, [CABLE], both]
+    routes = [WIFI.address, WIFI.address, *[CABLE.address] * 6]
+    adapters = [[WIFI], [WIFI], both, both, [BARE_WIFI, CABLE], both, [CABLE], both]
     phones = [WIFI.address, CABLE.address]
-    network = went(monkeypatch, Network(routes, set(), {3}, OSError, adapters, phones))
+    network = went(monkeypatch, Network(routes, set(), {4}, OSError, adapters, phones))
     assert network.done[:2] == [f"opened {WIFI_SITE}", f"opened {CABLE_SITE}"]
     assert network.done[2:4] == [f"closed {WIFI.address}", f"closed {CABLE.address}"]
     assert sorted(network.done[4:6]) == sorted(network.done[:2])
     assert network.done[6:] == [f"closed {WIFI.address}"]
-    assert network.hosts == [ONE, *[ONE | TWO] * 4, TWO, TWO]
+    assert network.hosts == [ONE, ONE, *[ONE | TWO] * 4, TWO, TWO]
     assert network.posted == [url(WIFI.address), url(CABLE.address)]
 
 
@@ -107,17 +107,19 @@ def test_a_network_that_had_the_route_for_a_moment_closes_when_the_cable_is_back
 ) -> None:
     far = HomeAdapter("10.20.30.40", 1, "10.20.30.1", hardware=True, metric=45)
     near = WIFI._replace(address="192.168.0.1", gateway="192.168.0.254")
-    passing = [far, near, GUEST, ZEROTIER, VIRTUAL, None]
+    bare = BARE_WIFI._replace(address="192.168.0.12")
+    passing = [far, near, GUEST, bare, ZEROTIER, VIRTUAL, None]
     routes, adapters, done = [CABLE.address], [[CABLE]], [f"opened {CABLE_SITE}"]
     for adapter in passing:
         now, address = [adapter] if adapter else [], adapter.address if adapter else VPN
-        routes += [address, CABLE.address]
-        adapters += [now, [*now, CABLE]]
+        routes += [address, CABLE.address, CABLE.address]
+        adapters += [now, [*now, CABLE], [*now, CABLE]]
         done += [f"closed {CABLE.address}", f"opened {address}:8799"]
         done += [f"closed {address}", f"opened {CABLE_SITE}"]
-    phones = [CABLE.address, ZEROTIER.address, VIRTUAL.address, VPN]
+    phones = [each.address for each in (CABLE, bare, ZEROTIER, VIRTUAL)]
+    phones += [VPN]
     network = went(
         monkeypatch, Network(routes, set(), set(), OSError, adapters, phones)
     )
     assert network.done == done
-    assert network.hosts[::2] == [TWO] * 7
+    assert network.hosts[::3] == [*network.hosts[2::3], TWO] == [TWO] * 8

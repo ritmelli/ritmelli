@@ -36,19 +36,18 @@ def test_an_error_leaves_one_stack_until_a_try_works_and_no_address_while_no_sit
 def test_with_no_site_on_the_route_another_is_shown_until_its_phone_is_disconnected(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    routes = [WIFI.address, *[CABLE.address] * 2, None, CABLE.address, None, VPN]
-    routes += [ZEROTIER.address, WIFI.address]
+    others = [VPN, ZEROTIER.address, WIFI.address]
+    routes = [WIFI.address, *[CABLE.address] * 2, None, CABLE.address, None, *others]
     both, bare = [WIFI, CABLE], [CABLE._replace(gateway=None), BARE_WIFI]
-    adapters = [[WIFI], both, both, [BARE_WIFI], both, bare, bare]
-    adapters += [[*bare, ZEROTIER], [WIFI, ZEROTIER]]
+    left = [bare, [*bare, ZEROTIER], [WIFI, ZEROTIER]]
+    adapters = [[WIFI], both, both, [BARE_WIFI], both, bare, *left]
     phones = [WIFI.address]
     network = went(
         monkeypatch, Network(routes, {2}, set(), OSError, adapters, phones, 7)
     )
     wifi, cable = url(WIFI.address), url(CABLE.address)
-    others = [VPN, ZEROTIER.address]
-    assert network.posted == [wifi, cable, wifi, cable, wifi, *map(url, others), wifi]
-    vpn, zerotier = (LOCAL | {f"{each}:8799"} for each in others)
+    assert network.posted == [wifi, cable, wifi, cable, wifi, *map(url, others)]
+    vpn, zerotier, _ = (LOCAL | {f"{each}:8799"} for each in others)
     held = [ONE, ONE, ONE | TWO, ONE, ONE | TWO, ONE]
     assert network.hosts == [*held, vpn, zerotier, ONE]
     said = f"home network: no site on {CABLE_SITE}: no {CABLE.address}\n"
