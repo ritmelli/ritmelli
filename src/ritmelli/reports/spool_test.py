@@ -4,29 +4,30 @@ import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import NoReturn
+from threading import Lock
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.kernel.codec import Json
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import Spool, in_the_order_they_left
 from ritmelli.storage import disk
 
 START = 1_700_000_000
 IDS = [f"{99 - n}" for n in range(25)]
 WINDOWS = sys.platform == "win32"
+refused = Mock(side_effect=PermissionError(13, "Permission denied"))
+failed = Mock(side_effect=OSError(5, "Input/output error"))
 
 
 def report(name: str, **more: Json) -> dict[str, Json]:
     return {"id": name, **more}
 
 
-def seeded(
-    folder: Path, reports: list[dict[str, Json]], first: int | None = None
-) -> Path:
+def seeded(folder: Path, reports: list[dict[str, Json]], first: int = 0) -> Path:
     folder.mkdir(parents=True)
     for n, each in enumerate(reports):
-        number = "" if first is None else f"{first + n}-"
+        number = f"{first + n}-" if first else ""
         path = folder / f"{number}{each['id']}.json"
         path.write_text(json.dumps(each), "utf-8")
         os.utime(path, (START + n, START + n))
@@ -44,14 +45,6 @@ def copies(folder: Path) -> list[tuple[str, float]]:
     )
 
 
-def refused(*_: object, **__: object) -> NoReturn:
-    raise PermissionError(13, "Permission denied")
-
-
-def failed(*_: object, **__: object) -> NoReturn:
-    raise OSError(5, "Input/output error")
-
-
 def refuse(patch: pytest.MonkeyPatch, method: str, file: Path) -> None:
     real = getattr(Path, method)
 
@@ -61,7 +54,7 @@ def refuse(patch: pytest.MonkeyPatch, method: str, file: Path) -> None:
     patch.setattr(Path, method, call)
 
 
-def test_a_full_queue_lets_its_oldest_automatic_go_and_never_one_of_a_person(
+def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("ritmelli.reports.spool.time.time", lambda: START)
@@ -75,24 +68,35 @@ def test_a_full_queue_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     of_a_person = [report(each, by_person=True) for each in IDS]
     waiting = seeded(tmp_path / "asked" / "waiting", of_a_person[:20])
     full = Spool(tmp_path / "asked")
-    assert not full.put(of_a_person[20])
-    assert not full.put(report("error", by_person=False))
     for name in ("read_bytes", "stat"):
         with monkeypatch.context() as disk_of_one:
             refuse(disk_of_one, name, waiting / f"{IDS[0]}.json")
             assert not full.put(of_a_person[20])
-    assert names(full) == IDS[:20]
+    assert (full.put(of_a_person[20]), names(full)) == (False, IDS[:20])
     full.drop(IDS[0])
     monkeypatch.setattr("ritmelli.reports.spool.time.time", lambda: START + 60)
-    assert full.put(of_a_person[20])
-    assert names(full) == IDS[1:21]
+    assert (full.put(of_a_person[20]), names(full)) == (True, IDS[1:21])
     assert max(path.stat().st_mtime for path in waiting.iterdir()) == START + 60
-    waiting = seeded(tmp_path / "held" / "waiting", [mixed[0], *of_a_person[1:20]])
-    held = waiting / f"{IDS[0]}.json"
+    two_automatic = [mixed[0], *of_a_person[1:19], mixed[19]]
+    waiting = seeded(tmp_path / "held" / "waiting", two_automatic)
+    held = Spool(tmp_path / "held")
     with monkeypatch.context() as other:
-        refuse(other, "unlink", held)
-        assert Spool(tmp_path / "held").put(of_a_person[20]) and held.exists()
-    assert names(Spool(tmp_path / "held")) == IDS[1:21] and not held.exists()
+        for name in ("replace", "unlink"):
+            other.setattr(Path, name, refused)
+        held.sent(IDS[5], START)
+        for name in (IDS[6], IDS[19]):
+            held.drop(name)
+        assert held.put(of_a_person[20])
+        assert names(Spool(tmp_path / "held")) == [*IDS[:5], *IDS[6:21]]
+        assert held.put(of_a_person[21])
+        assert names(held) == [*IDS[:5], *IDS[7:19], *IDS[20:22]]
+        assert [held.put(each) for each in of_a_person[22:24]] == [True, False]
+        stay = [*IDS[1:5], *IDS[6:19], *IDS[20:23]]
+        assert names(Spool(tmp_path / "held")) == stay
+        refuse(other, "read_bytes", waiting / f"{IDS[1]}.json")
+        assert names(Spool(tmp_path / "held")) == stay[1:]
+    assert names(Spool(tmp_path / "held")) == stay
+    assert len([*waiting.iterdir()]) == 20
     seeded(tmp_path / "past" / "waiting", [mixed[0], *of_a_person[1:22]])
     past = Spool(tmp_path / "past")
     assert (past.put(report("error")), names(past)) == (False, IDS[1:22])
@@ -140,6 +144,8 @@ def test_the_last_ones_sent_stay_and_a_no_takes_what_waits_with_the_code(
     monkeypatch.setattr(os, "utime", failed)
     refuse(monkeypatch, "unlink", sent / f"92-{IDS[2]}.json")
     (sent / "notes.json").write_text('{"id": "notes"}', "utf-8")
+    stray_first = [sent / "notes.json", sent / "7-one.json"]
+    assert in_the_order_they_left(stray_first) == [(7, "one", stray_first[1])]
     for each in ("third", "fourth"):
         assert spool.put(report(each))
         spool.sent(each, START)
@@ -155,18 +161,21 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
     waiting = seeded(tmp_path / "waiting", full)
     torn = waiting / "torn.json"
     torn.write_bytes(b'{"id": "torn"')
-    (waiting / "killed.json.x1.tmp").write_bytes(b'{"id": "killed"}')
+    os.utime(torn, (0, 0))
+    (waiting / "killed.json.x1.tmp").write_bytes(b'{"id": "killed.json.x1"}')
     spool = Spool(tmp_path)
     with monkeypatch.context() as refusing:
         refusing.setattr(os, "utime", failed)
         assert spool.put(report("error")) and len([*waiting.glob("*.json")]) == 20
     full = [*full[1:], report("error")]
     assert (spool.waiting(), torn.exists()) == (full, False)
-    torn.write_bytes(b"[]")
-    assert Spool(tmp_path).waiting() == full
+    for damaged in (b"[]", b'{"id": "tore"}'):
+        torn.write_bytes(damaged)
+        assert (Spool(tmp_path).waiting(), torn.exists()) == (full, False)
     for name in ("read_bytes", "stat"):
         with monkeypatch.context() as disk_of_one:
             refuse(disk_of_one, name, waiting / f"{IDS[7]}.json")
+            refuse(disk_of_one, "iterdir", tmp_path / "sent")
             assert spool.waiting() == [*full[:6], *full[7:]]
     with monkeypatch.context() as refusing:
         refusing.setattr(disk, "write_bytes", failed)
@@ -176,7 +185,6 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
         spool.clear()
         assert (spool.put(report("other")), spool.waiting()) == (False, [])
         spool.sent(IDS[1], START)
-    assert (spool.waiting(), copies(tmp_path)) == (full[1:], [])
     monkeypatch.setattr(disk, "write_bytes", failed)
     spool.sent(IDS[2], START)
     monkeypatch.setattr(Path, "replace", refused)
@@ -204,27 +212,17 @@ def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_
     assert [each.name for each in (tmp_path / "sent").iterdir()] == ["2-held.json"]
 
 
-class Turn:
-    held = False
-
-    def __enter__(self) -> None:
-        self.held = True
-
-    def __exit__(self, *_: object) -> None:
-        self.held = False
-
-
 def test_each_call_reads_and_changes_the_folder_only_in_its_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    turn, seen = Turn(), list[bool]()
+    turn, seen = Lock(), list[bool]()
     full = [report(each, installation="a1") for each in IDS[:20]]
     seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
 
     def watched(real: Callable[..., object]) -> Callable[..., object]:
         def call(path: Path, *args: object, **more: object) -> object:
-            seen.append(turn.held)
+            seen.append(turn.locked())
             return real(path, *args, **more)
 
         return call

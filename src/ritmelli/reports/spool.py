@@ -12,17 +12,8 @@ from ritmelli.storage import disk
 
 MOST_WAITING = Constant(20, "reports", why="Days with no network fit, and no more.")
 MOST_SENT = Constant(20, "reports", why="As many as can wait, for a person to read.")
-MOST_BYTES = Constant(
-    64 * 1024,
-    "bytes",
-    why="With MOST_WAITING and MOST_SENT, the folder stays under 3 MB.",
-)
-LAST_STEPS = Constant(
-    10,
-    "steps",
-    why="What a report past MOST_BYTES keeps: the steps right before an error say the"
-    " most about it.",
-)
+MOST_BYTES = Constant(64 * 1024, "bytes", why="Both folders stay under 3 MB.")
+LAST_STEPS = Constant(10, "steps", why="The steps right before an error say the most.")
 
 
 def fitted(report: dict[str, Json], /) -> bytes | None:
@@ -55,11 +46,6 @@ def in_the_order_they_left(copies: list[Path], /) -> list[tuple[int, str, Path]]
     return sorted(numbered)
 
 
-def past_the_most(kept: dict[str, dict[str, Json]], waiting: int, /) -> list[str]:
-    automatic = [name for name, each in kept.items() if not each.get("by_person")]
-    return automatic[: max(0, waiting - int(MOST_WAITING))]
-
-
 class Spool:
     def __init__(self, folder: Path, /) -> None:
         self._waiting = folder / "waiting"
@@ -74,12 +60,9 @@ class Spool:
         path = self._waiting / f"{report['id']}.json"
         with self._lock:
             try:
-                files = json_files(self._waiting)
-                timed = oldest_first(files)
-                kept = self._kept(timed)
-                waiting = 1 + sum(each.stem not in self._left for each in files)
-                leaving = past_the_most(kept, waiting)
-                if waiting - len(leaving) > int(MOST_WAITING):
+                timed = oldest_first(json_files(self._waiting))
+                over, leaving = self._past_the_most(self._read(timed), 1)
+                if len(leaving) < over:
                     return False
                 disk.write_bytes(path, data)
             except OSError:
@@ -94,8 +77,7 @@ class Spool:
 
     def waiting(self) -> list[dict[str, Json]]:
         with self._lock, suppress(OSError):
-            timed = oldest_first(json_files(self._waiting))
-            return [*self._kept(timed).values()]
+            return [*self._kept().values()]
         return []
 
     def sent(self, name: str, at: float, /) -> None:
@@ -125,26 +107,44 @@ class Spool:
 
     def clear(self) -> None:
         with self._lock, suppress(OSError):
-            timed = oldest_first(json_files(self._waiting))
-            for name, report in self._kept(timed).items():
+            for name, report in self._kept().items():
                 if report.get("installation") is not None:
                     self._leave(name)
 
-    def _kept(self, timed: list[tuple[float, Path]], /) -> dict[str, dict[str, Json]]:
-        kept: dict[str, dict[str, Json]] = {}
+    def _kept(self) -> dict[str, dict[str, Json]]:
+        read = self._read(oldest_first(json_files(self._waiting)))
+        for name in self._past_the_most(read, 0)[1]:
+            self._leave(name)
+        return {name: each for name, each in read.items() if name not in self._left}
+
+    def _read(self, timed: list[tuple[float, Path]], /) -> dict[str, dict[str, Json]]:
+        read: dict[str, dict[str, Json]] = {}
         for _, path in timed:
             report: Json = None
             with suppress(OSError):
                 with suppress(ValueError):
                     report = json.loads(path.read_bytes())
-                if isinstance(report, dict) and path.stem not in self._left:
-                    kept[path.stem] = report
-                else:
+                if not isinstance(report, dict) or report.get("id") != path.stem:
+                    report = {}
+                    self._left.add(path.stem)
+                read[path.stem] = report
+                if path.stem in self._left:
                     self._leave(path.stem)
-        for name in past_the_most(kept, len(kept)):
-            self._leave(name)
-            del kept[name]
-        return kept
+        return read
+
+    def _past_the_most(
+        self, read: dict[str, dict[str, Json]], new: int, /
+    ) -> tuple[int, list[str]]:
+        there = {path.stem for path in json_files(self._waiting)}
+        copied: set[str] = set()
+        with suppress(OSError):
+            copies = in_the_order_they_left(json_files(self._sent))
+            copied = {name for _, name, _ in copies}
+        automatic = {name for name in read if not read[name].get("by_person")}
+        may_go = [name for name in read if name in there & (copied | automatic)]
+        may_go.sort(key=lambda name: name not in self._left | copied)
+        over = max(0, len(there) + new - int(MOST_WAITING))
+        return over, may_go[:over]
 
     def _leave(self, name: str, /) -> None:
         self._left.add(name)
