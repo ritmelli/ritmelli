@@ -110,9 +110,10 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     def life(window: Window) -> None:
+        webview2 = window.native.browser.webview
+        webview2.EnsureCoreWebView2Async = None
         window.events.before_show.set()
         window.webview2_started()
-        webview2 = window.native.browser.webview
         webview2.CoreWebView2.ProcessFailed.set(webview2, Broken())
         window.native.FormClosed.set(window.native, Broken())
         monkeypatch.setattr(run, "_maximized", planted)
@@ -121,6 +122,7 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
     lived(monkeypatch, tmp_path, life)
     last = [each["fault"]["frames"][-1]["function"] for each in recorded]
     assert [*zip((each["where"] for each in recorded), last, strict=True)] == [
+        ("window.started", "before_show"),
         ("window.page_failed", "planted"),
         ("window.closed", "planted"),
         ("window.started", "planted"),

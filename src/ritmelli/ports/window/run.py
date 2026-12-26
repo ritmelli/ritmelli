@@ -213,8 +213,8 @@ def _restore(window: webview.Window, bounds: Bounds | None, asked: object, /) ->
 
 @contextmanager
 def _recorded(where: LiteralString, /) -> Generator[None]:
-    """Wraps what .NET calls. An error that goes back to .NET reaches nothing that the
-    app hears, so it becomes a fault here."""
+    """An error in what it wraps becomes a fault. One that goes back to .NET reaches
+    nothing that the app hears."""
     try:
         yield
     except Exception as error:
@@ -263,8 +263,14 @@ def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
 
 
 def _follow(window: webview.Window, /) -> None:
+    """Called last, so its before_show runs once started is added and the title bar is
+    off. pywebview asks for the start before that, and one that failed at once was heard
+    by nobody here: asked again, it fails again. One that goes on is not repeated."""
+
     def before_show() -> None:
         window.native.FormClosed += _closed
+        with _recorded("window.started"):
+            window.native.browser.webview.EnsureCoreWebView2Async(None)
 
     window.events.before_show += before_show
     window.events.shown += lambda: windows.append(window)
