@@ -7,6 +7,7 @@ import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
@@ -101,7 +102,7 @@ ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "tra
 ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
 <dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
-<p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
+<p><button class="glass-key" autofocus>${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
@@ -210,6 +211,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       };
       renaming.returnValue = "";
       openModal(renaming, more);
+      // The browser keeps where a form was scrolled when its dialog closes.
+      renaming.querySelector("form")?.scrollTo(0, 0);
       field.select();
     };
     toDelete.onclick = () => {
@@ -414,7 +417,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
       return;
     }
-    if (orders.checkVisibility()) {
+    if (seen(orders)) {
       orders.removeAttribute("data-held");
       return;
     }

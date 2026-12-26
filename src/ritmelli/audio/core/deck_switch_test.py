@@ -49,8 +49,9 @@ def test_a_block_published_after_the_switch_never_plays() -> None:
     assert deck.put(2, np.full((BLOCK, CHANNELS), 2.0, np.float32))
     deck.offer(2, [np.full((BLOCK, CHANNELS), 0.5, np.float32)] * 2, [0.0, 0.0])
     deck.weigh_offer()
-    first = deck.take()
-    assert first is not None and float(first[0, 0]) == 2.0 and deck.take() is None
+    looked, first = deck.peek(), deck.take()
+    assert looked is not None and first is not None
+    assert float(looked[0, 0]) == float(first[0, 0]) == 2.0 and deck.take() is None
 
 
 def test_a_block_published_while_the_take_reads_the_head_never_plays() -> None:
