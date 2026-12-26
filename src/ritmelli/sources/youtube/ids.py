@@ -3,6 +3,12 @@ import re
 
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 LINK = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})")
+NAMED_BY_A_LINK = (
+    "Generic",
+    "HTML5MediaEmbed",
+    "WordpressMiniAudioPlayerEmbed",
+    "WordpressPlaylistEmbed",
+)
 
 
 def thumb(video: str) -> str:
@@ -26,9 +32,9 @@ def video_id(text: str) -> str:
 
 
 def id_of(name: str, extractor: str | None, link: str) -> str:
-    """The generic extractor of yt-dlp gives the name of the file as the id, and two
-    links can share a name, so that id carries a hash of the whole link. No name makes
-    it a video id, because a video id has no ~."""
-    if extractor != "Generic":
+    """These extractors of yt-dlp are of no site and take the id from the end of a
+    link. Two links can end the same way, so that id carries a hash of the whole link.
+    A video id has no ~, so the whole id never has the form of one."""
+    if extractor not in NAMED_BY_A_LINK:
         return name
     return f"{name}~{hashlib.sha256(link.encode()).hexdigest()[:8]}"
