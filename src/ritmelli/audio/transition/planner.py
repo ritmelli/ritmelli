@@ -49,6 +49,7 @@ class Planned(NamedTuple):
     in_seconds: float
     in_db: float
     plan: Plan
+    file_end: float
 
 
 def refused(*_: object) -> bool:
@@ -116,4 +117,4 @@ def plan(
     at = draft.plan.at if draft.plan.beat else cross
     resumed = float(draft.seconds[-1])
     made = replace(draft.plan, at=at, cross=cross)
-    return Planned(at_block, latest, draft.from_block, resumed, in_db, made)
+    return Planned(at_block, latest, draft.from_block, resumed, in_db, made, file_end)
