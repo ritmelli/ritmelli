@@ -165,9 +165,15 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   background: linear-gradient(175deg, rgb(255 255 255 / 9.5%), rgb(255 255 255 / 1.5%) 55%, rgb(255 255 255 / 5%));
 }
 
-/* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
-   the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the glass. */
-@media (prefers-reduced-transparency: no-preference) {
+/* A glass that takes the record dragged over it from the shelf: an outline, as the two-deck desk of v0.7.0 drew on its
+   deck, in the white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which
+   is taller than the dock and paints over it under the pointer. */
+[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* Under reduced transparency or a contrast theme the glass turns opaque and keeps its edge, so only with neither does
+   the glass leave its edge and its shadow to the layer. The glass isolates the layer, so it paints over what lies
+   behind the glass. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
   /* Below full opacity the panel cuts its refraction off from the page, so the layer draws black. Keep the rise
      on the panel and fade the layer and content together. The queue's Clear dialog has its own entrance. */
   html[data-refraction] { --glass-rise: var(--glass-motion); }
@@ -192,7 +198,7 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     backdrop-filter: var(--glass-anchored) !important;
   }
 }
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :is(.glass-floating, .glass-anchored, .glass-raised) {
     background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -200,5 +206,14 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     background: linear-gradient(var(--tint) 0 0) var(--glass-opaque);
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
-  .refraction { display: none; }
+  :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) > .refraction { display: none; }
 }
+/* A contrast theme leaves an icon the color it sets, which may be the one of the opaque glass, so there an icon on a
+   glass takes the color of its text. It paints the lamp of a refusal in the color of the glass, so the lamp takes the
+   color of a selection; the class wins over the rule of base.css, which comes after this sheet. */
+@media (forced-colors: active) {
+  :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) svg { color: inherit !important; }
+  #notice.glass-floating .lamp { background: Highlight; }
+}
+/* A circle of the phone turns opaque only under reduced transparency, so in a contrast theme it keeps its layer. */
+@media (prefers-reduced-transparency: reduce) { .refraction { display: none; } }
