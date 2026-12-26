@@ -1,45 +1,51 @@
 import asyncio
 import random
+from asyncio import SelectorEventLoop
 from collections import Counter
 from collections.abc import Awaitable, Callable
-from itertools import count, product
+from itertools import count, groupby
 from selectors import SelectorKey, SelectSelector
+from socket import SOCK_DGRAM, socket
 from typing import get_args, override
 
 import numpy as np
+import pytest
+from aiohttp.test_utils import TestClient
 
 from ritmelli.audio.raw_voice.gate import Blocked, RawBlock
+from ritmelli.ports.session.audio_link import After, AudioLink
 from ritmelli.ports.session.microphone import Microphone, RawVoice
-from ritmelli.ports.session.relay_test import AGAIN, LIMITS, sounds
-from ritmelli.ports.session.relink import Clock
-from ritmelli.ports.session.voice import After, Voice
+from ritmelli.ports.session.relay_test import LIMITS, Relay, linked, sounds
+from ritmelli.ports.session.voice import Voice
 
-PCM = b"PCM "
-TIME = b"TIME"
-PART = b"PART"
+
+def tags(frames: list[bytes]) -> list[bytes]:
+    return [frame[:4] for frame in frames if frame[:4] != b"TIME"]
 
 
 class Jump(SelectSelector):
-    """Moves the clock where a real one would wait."""
+    """Moves the clock where a real one would wait. Before a long wait, an echo crosses
+    the loopback twice, so what was on its way there has come, and its answer too."""
 
     at = 1000.0
+    waits = 0
+    echo = socket(type=SOCK_DGRAM)
+    echo.bind(("127.0.0.1", 0))
 
     def select(self, timeout: float | None = None) -> list[tuple[SelectorKey, int]]:
-        self.at += timeout or 0
-        return super().select(0)
+        ready = super().select(timeout and 0)
+        for _ in range(2 if timeout and timeout > 0.025 and not ready else 0):
+            self.echo.sendto(b"", self.echo.getsockname())
+            self.echo.recv(1)
+            ready = super().select(0)
+        if timeout and not ready:
+            Jump.at += min(timeout, 0.25)
+            Jump.waits += timeout <= 0.25
+        return ready
 
 
-class Time(asyncio.SelectorEventLoop):
-    def __init__(self) -> None:
-        self.jump = Jump()
-        super().__init__(self.jump)
-
-    def time(self) -> float:
-        return self.jump.at
-
-
-class Ring(RawVoice):
-    """The raw microphone, with no wait before a voice that comes back."""
+class Raw(RawVoice):
+    """The raw microphone, with no wait. Its voice changes sign at each generation."""
 
     shut: Blocked | None = None
     allowed = closed = False
@@ -52,7 +58,6 @@ class Ring(RawVoice):
 
     @override
     def allow(self, on: bool) -> None:
-        assert not self.closed
         self.allowed = on
         if not on:
             self.block(self.shut)
@@ -66,9 +71,9 @@ class Ring(RawVoice):
         assert not self.closed
         if self.blocked:
             return ()
-        block = RawBlock(self.generation, self.start, 48000, np.ones(960, "f4"))
+        pcm = np.full(960, 0.5 - self.generation % 2, "f4")
         self.start += 960
-        return (block,)
+        return (RawBlock(self.generation, self.start - 960, 48000, pcm),)
 
     @override
     def close(self) -> None:
@@ -77,36 +82,29 @@ class Ring(RawVoice):
 
 
 class Session:
-    """Runs a Voice, and holds each thing it does to what the contract allows then."""
+    """Runs a Voice on the real audio link, and holds it to what the contract allows."""
 
     audio: str = "down"
-    after: After | None = None
     resume: str | None = None
     call: bool | None = None
-    on = reads = answered = stuck = breaks = False
-    has_mic = True
-    cut = spoke = False
+    on = reads = answered = slow = last = spoke = no_mic = spent = False
     owes = at = 0
-    began = 0.0
+    began = asked = since = 0.0
 
-    def __init__(self) -> None:
-        self.rings: list[Ring] = []
-        self.heard: list[bytes] = []
+    def __init__(self, relay: Relay, audio_link: AudioLink) -> None:
+        self.relay, self.audio_link = relay, audio_link
+        self.raws: list[Raw] = []
         self.seen, self.texts = Counter[str](), count()
-        self.now = asyncio.get_running_loop().time
-        clock = Clock(self.now, asyncio.sleep, lambda: 1.0)
-        self.voice = Voice(self.open_mic, self.link, clock)
+        self.now = relay.now = asyncio.get_running_loop().time
+        self.microphone = Microphone(Raw(), self.now)
+        self.voice = Voice(self.open_mic, self.link, self.now)
 
     def shut_by(self) -> list[str]:
         """Each reason why no audio link may be up."""
-        reasons = {
-            "no text link": self.resume is None,
-            "no first mic": self.resume is not None and self.call is None,
-            "voice off": not self.on,
-            "no microphone": self.on and not self.reads,
-            "answered": self.answered,
-        }
-        return [why for why, holds in reasons.items() if holds]
+        link = "no text link" if self.resume is None else self.answered * "answered"
+        link = link or (self.call is None) * "no first mic"
+        voice = (not self.on) * "voice off" or (not self.reads) * "no microphone"
+        return [why for why in (link, voice) if why]
 
     def text(self, up: bool) -> None:
         """Drops the text link, if any. Another one comes up at once, or none does."""
@@ -115,180 +113,192 @@ class Session:
             self.voice.dropped()
         self.resume, self.call, self.answered = None, None, False
         if up:
-            self.resume = f"{AGAIN['resume'][:-4]}{next(self.texts):04}"
+            self.resume = self.relay.resume = f"{'-aZ_' * 15}{next(self.texts):04}"
+            self.relay.live = {("resume", self.resume): ""}
             self.voice.linked(self.resume)
         self.check()
 
     def mic(self, on: bool) -> None:
-        self.call = on
+        self.call = self.last = on
         self.owes += self.audio in ("opening", "up") and not on
         self.voice.mic(on)
         self.check()
 
     def turn(self, on: bool) -> None:
-        self.on, self.reads = on, on and (self.reads or self.has_mic)
+        self.on, self.reads = on, on and (self.reads or not self.no_mic)
         if not on:
             self.end_audio()
         self.voice.turn(on)
         self.check()
 
+    def speak(self) -> None:
+        self.turn(True)
+        self.text(True)
+        self.mic(True)
+
     def end_audio(self) -> None:
+        self.spent = False
         if self.audio in ("opening", "up"):
             self.audio = "over"
 
     def check(self) -> None:
-        allowed = [ring.allowed for ring in self.rings if not ring.closed]
+        self.since = self.now()
+        allowed = [raw.allowed for raw in self.raws if not raw.closed]
         assert allowed == [self.call is True] * self.reads
 
-    def open_mic(self) -> Ring | None:
-        assert self.on
-        self.rings += [Ring()] * self.has_mic
-        return self.rings[-1] if self.has_mic else None
+    def open_mic(self) -> Raw | None:
+        self.raws += [Raw()] * (not self.no_mic)
+        return None if self.no_mic else self.raws[-1]
 
-    async def link(
-        self, resume: str, microphone: Microphone, opened: Callable[[], None]
-    ) -> After:
+    async def link(self, resume: str, mic: Microphone, up: Callable[[], None]) -> After:
         assert (self.shut_by(), self.audio, self.resume) == ([], "down", resume)
-        self.audio = "opening"
+        assert not self.spent
+        self.audio, self.microphone, self.spent = "opening", mic, True
         self.seen["receipt that died"] += self.owes
-        self.owes = self.at = 0
-        self.cut = self.spoke = False
-        self.heard.clear()
+        self.owes, self.at, self.spoke = 0, 0, False
         try:
-            while self.after is None:
-                self.hears(microphone, opened)
+            while self.slow:
                 await asyncio.sleep(0.02)
-        except asyncio.CancelledError:
-            assert self.audio == "over"
-            self.audio = "closing"
-            while self.stuck:
-                await asyncio.sleep(0.02)
-            assert microphone.part()[:4] == PART
-            if not self.breaks:
-                self.audio = "down"
-                raise
-            self.seen["late answer"] += self.resume not in (None, resume)
-        self.audio = "down"
-        self.answered |= self.resume == resume
-        self.seen[f"answer {self.after}"] += 1
-        return self.after or "again"
+            after = await self.audio_link.run(resume, self, up)
+            self.answered = True
+            self.seen[f"answer {after}"] += 1
+            asyncio.get_running_loop().call_soon(self.turn, len(self.raws) % 2 == 0)
+            return after
+        finally:
+            self.audio, self.since = "down", self.now()
 
-    def hears(self, microphone: Microphone, opened: Callable[[], None]) -> None:
-        assert self.audio != "over"
+    def part(self) -> bytes:
+        self.audio = "closing"
+        return self.microphone.part()
+
+    def due(self) -> bytes:
+        now, raw = self.now(), self.raws[-1]
         if self.audio == "opening":
-            self.began = self.now()
-            return
-        opened()
-        shut = self.rings[-1].shut is not None
-        speaks = self.call is True and not shut
-        parts = max(self.owes, self.spoke and self.cut)
-        ahead = self.now() - self.began + LIMITS["audio_ahead_s"]
-        most, message = ahead * LIMITS["audio_rate"], microphone.due()
+            self.audio, self.began = "up", now
+        elif now - self.asked > 1:
+            raw.block(raw.shut)
+        assert self.audio == "up"
+        speaks = self.call is True and raw.shut is None
+        parts = max(self.owes, self.spoke and raw.start == 0)
+        clock = round((now - self.began) * LIMITS["audio_rate"])
+        most = clock + LIMITS["audio_ahead_s"] * LIMITS["audio_rate"]
+        back, message = max(self.at, clock), self.microphone.due()
         frames, self.at = sounds(message, self.at, most) if message else ([], self.at)
-        tags = [frame[:4] for frame in frames]
-        due = [PART] * parts + [PCM] * speaks
-        assert [tag for tag in tags if tag != TIME] == due
-        self.heard += tags
-        self.seen[f"call {self.call}, shut {shut}"] += 1
+        assert tags(frames) == [b"PART"] * parts + [b"PCM "] * speaks
+        if frames[parts:] and (parts or not self.spoke):
+            index = frames[parts][10:18] if speaks else frames[parts][8:]
+            assert index == back.to_bytes(8, "little")
+        self.seen[f"mic {self.call}, open {not raw.shut}, cut {parts > self.owes}"] += 1
         self.seen["receipt" if self.spoke else "receipt with nothing said"] += self.owes
-        self.seen["cut by something else"] += parts > self.owes
         self.spoke = speaks or (self.spoke and not parts)
-        self.cut, self.owes = False, 0
+        self.asked, self.owes = now, 0
+        return message
 
     async def wait(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
-        assert self.audio != "over"
-        if seconds >= 0.1 and self.audio != "closing":
+        if self.now() - self.since > 0.05 and self.audio != "closing":
             reasons = self.shut_by()
             assert (self.audio == "down") == bool(reasons)
             self.seen.update(reasons if len(reasons) == 1 else ())
+            mix = f"text {self.resume is not None}, voice {self.on}, mic {self.last}"
+            self.seen[mix] += {*reasons} <= {"no text link", "voice off"}
 
 
 def lived(scenario: Callable[[Session], Awaitable[None]]) -> Callable[[], None]:
     """Runs a scenario in one session, whose end has to leave nothing open."""
 
     async def whole() -> None:
-        async with asyncio.TaskGroup() as group:
-            session = Session()
+        asyncio.get_running_loop().time = lambda: Jump.at
+        async with TestClient(relay := Relay()) as pc, asyncio.TaskGroup() as group:
+            await linked(relay, pc)
+            address = str(relay.make_url("/").origin())
+            session = Session(relay, AudioLink(address, pc.session))
             run = group.create_task(session.voice.run())
-            await session.wait(0.1)
             await scenario(session)
-            session.stuck = False
-            await session.wait(0.1)
             session.end_audio()
             run.cancel()
-        assert (run.cancelled(), session.audio) == (True, "down")
-        assert all(ring.closed for ring in session.rings)
+            await asyncio.sleep(0)
+            session.voice.turn(session.audio != "down")
+            await asyncio.wait([run])
+            assert {session.audio, *(r.closed for r in session.raws)} <= {"down", True}
+            await asyncio.sleep(15)
+            assert relay.audio is None
 
-    return lambda: asyncio.run(whole(), loop_factory=Time)
+    return lambda: asyncio.run(whole(), loop_factory=lambda: SelectorEventLoop(Jump()))
 
 
 @lived
 async def test_any_order_of_steps_keeps_each_rule(session: Session) -> None:
-    draw = random.Random(4821)
+    draw, relay = random.Random(4821), session.relay
     for _ in range(3000):
-        session.has_mic, session.stuck = draw.choices((True, False), k=2)
-        session.breaks = draw.random() < 0.8
-        if session.audio == "opening" and draw.random() < 0.5:
-            session.audio = "up"
-        session.after = draw.choice([None] * 20 + [*get_args(After)])
+        session.no_mic, session.slow, stuck = (draw.random() < 1 / n for n in (5, 5, 2))
+        relay.audio_answer = draw.choice([0] * 6 + [401, 429, 1001, 1013, 4400])
+        if held := relay.audio:
+            (held[1].pause_reading if stuck else held[1].resume_reading)()
+            if draw.random() < 0.02:
+                held[1].abort()
         if draw.random() < 0.4 and session.reads:
-            session.rings[-1].block(draw.choice([None] * 14 + [*get_args(Blocked)]))
-            session.cut = True
+            session.raws[-1].block(draw.choice([None] * 14 + [*get_args(Blocked)]))
         for _ in range(draw.choice((0, 0, 0, 1, 2, 6))):
             mics = [session.mic] * 8 * bool(session.resume)
             draw.choice([session.text, session.turn, *mics])(draw.random() < 0.6)
             for _ in range(draw.choice((0, 0, 1, 2))):
                 await asyncio.sleep(0)
-        await session.wait(draw.choice([0.02, 0.03, 0.1] * 33 + [15]))
-    assert (len(session.seen), min(session.seen.values()) >= 10) == (18, True)
-
-
-@lived
-async def test_two_of_eight_open_the_audio_and_one_speaks(session: Session) -> None:
-    heard: list[set[bytes]] = []
-    for alive, on, allowed in product((True, False), repeat=3):
-        session.turn(on)
-        session.text(True)
-        session.mic(allowed)
-        if not alive:
-            session.text(False)
-        await session.wait(0.1)
-        session.heard.clear()
-        if session.audio == "opening":
-            session.audio = "up"
-        await session.wait(0.1)
-        heard.append({*session.heard})
-    assert heard == [{PCM, TIME}, {TIME}, *[set[bytes]()] * 6]
+        await session.wait(draw.choice([0.02, 0.03, 0.1] * 8 + [2.5] * 4 + [6]))
+    if relay.audio:
+        relay.audio[1].resume_reading()
+    assert (len(session.seen), min(session.seen.values()) >= 5) == (25, True)
 
 
 @lived
 async def test_each_mute_has_a_receipt_also_while_it_opens(session: Session) -> None:
-    session.turn(True)
-    session.text(True)
-    session.mic(True)
-    await session.wait(0.1)
-    for mics, first in (
-        ((False, True, False), [PART, PART]),
-        ((False, True), [PART, PCM, PCM]),
-        ((False, True), [PART, PCM, PCM]),
-    ):
-        session.heard.clear()
+    session.speak()
+    session.slow = True
+    await session.wait(3)
+    for mics in ((False, True) * 7 + (False,), (False, True)):
+        session.relay.frames.clear()
         for on in mics:
             session.mic(on)
-        session.audio = "up"
+        session.slow = False
         await session.wait(60)
-        heard = [tag for tag in session.heard if tag != TIME]
-        assert (heard[:3], PART in heard[3:]) == (first, False)
+        heard, parts = tags(session.relay.frames), mics.count(False)
+        assert heard == [b"PART"] * parts + [b"PCM "] * (len(heard) - parts)
+        assert (len(heard) > parts) == mics[-1]
 
 
 @lived
 async def test_a_text_link_with_no_mic_yet_opens_no_audio(session: Session) -> None:
     session.turn(True)
-    for on in (True, False):
+    for on in (False, True):
         session.text(True)
+        before = Jump.waits
         await session.wait(60)
-        assert session.audio == "down"
+        assert (session.audio, Jump.waits < before + 10) == ("down", True)
         session.mic(on)
-        await session.wait(0.1)
-        assert session.audio == "opening"
+        await session.wait(5)
+        assert session.audio == "up"
+
+
+@lived
+async def test_after_a_stall_the_voice_is_back_at_the_clock(session: Session) -> None:
+    session.speak()
+    await session.wait(5)
+    _, transport = session.relay.audio or pytest.fail("no audio link")
+    transport.pause_reading()
+    await session.wait(3)
+    transport.resume_reading()
+    await session.wait(5)
+    voice = [frame for frame in session.relay.frames if frame[:4] != b"TIME"]
+    runs = [run for run, _ in groupby((frame[:4], frame[-1] >> 7) for frame in voice)]
+    assert runs == [(b"PCM ", 1), (b"PART", 0), (b"PCM ", 0)]
+    session.turn(False)
+
+
+@lived
+async def test_an_error_closes_the_microphone_and_is_raised(session: Session) -> None:
+    broken = Session(session.relay, session.audio_link)
+    broken.speak()
+    asyncio.get_running_loop().call_later(5, setattr, broken, "at", 10**9)
+    with pytest.RaisesGroup(pytest.RaisesExc(match="order")):
+        await asyncio.wait_for(broken.voice.run(), 60)
+    assert broken.raws[0].closed

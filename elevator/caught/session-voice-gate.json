@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/session/voice_test.py", "rule": "packed-module-constants", "time": "2026-12-26T18:36:00+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/voice.py", "rule": "parameter-only-tests-pass", "time": "2026-12-26T18:36:00+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "bf758a9dc16b1cf29ae2688ab7b5d0d8e62301de607ab2b874a433970cbf0551"
+  "fingerprint": "e65c85d58410b9e415111dfe72cf18545b7f476b132416af19dd702e0b535b3f"
 }
