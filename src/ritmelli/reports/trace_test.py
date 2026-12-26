@@ -2,6 +2,8 @@ import json
 import json.tool
 import sys
 from collections.abc import Callable
+from importlib.machinery import ModuleSpec
+from importlib.util import find_spec
 from pathlib import Path
 from traceback import extract_tb
 from types import ModuleType
@@ -66,8 +68,14 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     ours = fault_of(lambda: Pair("1").apply(state))
     main = frame("json/tool.py", "main", json.tool.main.__code__.co_firstlineno)
     broken = fault_of(lambda: json.loads("{"))
-    rested = list[float]()
-    monkeypatch.setattr(trace, "sleep", rested.append)
+    did = list[float | str]()
+
+    def found(module: str) -> ModuleSpec | None:
+        did.append(module)
+        return find_spec(module)
+
+    monkeypatch.setattr(trace, "sleep", did.append)
+    monkeypatch.setattr(trace, "find_spec", found)
     causes: list[dict[str, Any]] = [
         {"type": broken["type"], "frames": broken["frames"]},
         {"type": "NativeCrash", "frames": [main]},
@@ -77,6 +85,7 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     fault = ours | {"causes": causes}
     assert ours["frames"][-1]["file"] == PAIR["file"]
     assert Trace.of(fault, "app", True) == (fault, 0)
+    assert {*did[::2]} == {PAUSE}
     assert verify.Refused.__name__ in TYPES_OF_A_CHILD
     monkeypatch.delitem(sys.modules, "json.tool")
     monkeypatch.setitem(sys.modules, "clr", ModuleType("clr"))
@@ -90,7 +99,6 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     kept = [{name: each[name] for name in ("file", "line", "ours")} for each in unread]
     told = Trace.of(ours | {"frames": unread}, "app", True)
     assert told == (ours | {"frames": kept}, len(unread))
-    assert {*rested} == {PAUSE}
 
 
 def test_a_planted_secret_goes_in_no_field_of_a_stack_of_python() -> None:

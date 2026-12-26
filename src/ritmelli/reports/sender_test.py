@@ -41,9 +41,9 @@ def inline(target: Callable[[], None], **_: object) -> SimpleNamespace:
 
 
 class Run(Server):
-    """A server that gives its answers in order, and a clock that only the sleeps of the
-    sender move. In each sleep the next of `meanwhile` happens, and with none left the
-    sender stops."""
+    """A server that gives its answers in order, and a clock that only the waits of the
+    sender move. In each wait the next of `meanwhile` happens, and with none left the
+    sender stops. `rested` keeps its short rests, which move nothing."""
 
     def __init__(
         self,
@@ -175,11 +175,11 @@ def chosen(
     """The app opens over what another run left. When said is one yes, it opens with a
     yes to an older text. Else it opens with off or with no answer, and the person says
     yes. Then three reports wait, and the person says the rest as the sender asks about
-    a report, posts one, sleeps or draws a code, that of the first yes too. Gives the
-    run and the codes from before that."""
+    a report, rests with the last one read, posts one, sleeps or draws a code, that of
+    the first yes too. Gives the run and the codes from before that."""
     unsaid, codes, real = list[TelemetryState](), set[str | None](), disk.write
 
-    def say(now: str) -> None:
+    def say(now: str, *_: float) -> None:
         if now == when:
             run.choose(*unsaid)
             unsaid.clear()
@@ -190,6 +190,8 @@ def chosen(
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, "3")
+        rests = "rests" if report.id == "c" else "reads"
+        patch.setattr(sender, "sleep", partial(say, rests))
         say("asks")
         return leaves
 
@@ -225,7 +227,7 @@ def chosen(
 def test_a_no_or_a_newer_yes_takes_back_what_carries_the_code_before_the_next_post(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    posted = {"draws": "cc", "asks": "cc", "posts": "ac", "sleeps": "ac"}
+    posted = {"draws": "cc", "asks": "cc", "rests": "cc", "posts": "ac", "sleeps": "ac"}
     cases = [*product(posted, ((NO,), (NO, YES)), (False, True))]
     cases += product(("asks",), ((YES,),), (False, True))
     for n, (when, said, refusing) in enumerate(cases):
