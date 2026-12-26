@@ -1,5 +1,4 @@
 import asyncio
-import gc
 import json
 import random
 from collections import Counter, defaultdict
@@ -296,7 +295,8 @@ def test_a_session_is_back_from_every_drop_until_its_end(
             drops.update((each.place, f"seen {each.seen}", f"code {each.code}"))
         relay = Dropping(plan, keeper, ids)
         with monkeypatch.context() as patch:
-            patch.setattr(gc, "collect", gc.collect if end == ENDS[-1][1] else Mock())
+            patch.setattr("gc.collect", Mock()) if end != ENDS[-1][1] else None
+            patch.setattr("ritmelli.diagnostics.steps.Recent.refuse", Mock())
             patch.setattr(LocalApp, "post", relay.posting(posts))
             patch.setattr(ClientWebSocketResponse, "send_str", relay.sending(sends))
             said = partial(relay.checked, links=len(plan), reason=reason)
