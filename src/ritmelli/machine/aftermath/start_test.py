@@ -66,12 +66,11 @@ def test_a_read_that_breaks_leaves_one_fault_until_one_goes_well(
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
     stop = start.start()
-    thread = reading()
+    thread, asked = reading(), time.monotonic()
     stop()
-    assert not thread.is_alive()
+    assert (time.monotonic() - asked < 0.5, thread.is_alive()) == (True, False)
 
 
-@pytest.mark.timeout(10)
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
