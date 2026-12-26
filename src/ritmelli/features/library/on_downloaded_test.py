@@ -63,13 +63,14 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     library = LibraryState(shelf=(RECORD,), downloads=(running, other))
     start = State().put(library).put(deck)
     start = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, tempo),)))
-    hit = Hit(VIDEO, "Two", 180.0, "Channel", "thumb")
+    title = "Band - Two"
+    hit = Hit(VIDEO, title, 180.0, "Channel", "thumb")
     event = Downloaded(DownloadAudio(fetched, fetched), f"{ID}.webm", hit, ADDED)
-    record = Record(ID, "Two", 180.0, ID, "thumb", "Channel", ADDED, tempo=tempo)
-    record = replace(record, source_title="Two")
-    done = replace(running, status="done", progress=1.0, record_id=ID, label="Two")
+    record = Record(ID, title, 180.0, ID, "thumb", "Channel", ADDED, tempo=tempo)
+    record = replace(record, source_title=title)
+    done = replace(running, status="done", progress=1.0, record_id=ID, label=title)
     track = Track(
-        f"shelf:{ID}", "Two", 180.0, "Channel", "thumb", tempo, LINK, similar, seed
+        f"shelf:{ID}", title, 180.0, "Channel", "thumb", tempo, LINK, similar, seed
     )
     assert downloaded(start, event) == Outcome(
         start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),

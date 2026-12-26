@@ -16,14 +16,15 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import AlbumTrack, AlbumTrackFound, FindAlbumTrack
 from ritmelli.storage.effects import SaveShelf
 
-SAVED = replace(TWO, source_title=TWO.title)
+SAVED = replace(TWO, title="Band - Two", channel=None, source_title="Band - Two")
 MINE = replace(SAVED, title="Mine")
-AGAIN = replace(ASKED, lane="library.source_title")
+FIRST = replace(ASKED, hit=replace(ASKED.hit, title=SAVED.title, channel=None))
+AGAIN = replace(FIRST, lane="library.source_title")
 ALBUM = AlbumTrack("youtube:bbbbbbbbbbb", "Two", "Singer", COVER, 212.0)
 
 
 def _by(name: str) -> FindAlbumTrack:
-    return replace(ASKED, hit=replace(ASKED.hit, title=name))
+    return replace(FIRST, hit=replace(FIRST.hit, title=name))
 
 
 def _looked(record: Record, asked: FindAlbumTrack, album: AlbumTrack | None) -> Record:
@@ -47,7 +48,7 @@ def test_a_name_with_no_album_is_looked_up_once_more_by_the_title_of_the_source(
 
 @pytest.mark.parametrize(
     ("name", "asked"),
-    [("Mine", AGAIN), (SAVED.title, AGAIN), ("Two", _by("Two"))],
+    [("Mine", AGAIN), (SAVED.title, AGAIN), ("TWO", _by("Two"))],
 )
 def test_the_album_of_either_title_gives_the_cover_and_keeps_the_name(
     name: str, asked: FindAlbumTrack
@@ -65,6 +66,6 @@ def test_the_album_of_either_title_gives_the_cover_and_keeps_the_name(
 
 def test_a_record_never_renamed_or_with_no_source_title_is_looked_up_once() -> None:
     old = replace(MINE, source_title=None)
-    assert _looked(SAVED, ASKED, None) == replace(SAVED, cover_looked_up=True)
-    assert _looked(MINE, ASKED, None) == replace(MINE, cover_looked_up=True)
+    assert _looked(SAVED, FIRST, None) == replace(SAVED, cover_looked_up=True)
+    assert _looked(MINE, FIRST, None) == replace(MINE, cover_looked_up=True)
     assert _looked(old, _by("Mine"), None) == replace(old, cover_looked_up=True)
