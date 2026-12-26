@@ -28,17 +28,22 @@ TOLD_AT = {
 }
 
 
+def look(watched: jobs.Jobs, now: float, /) -> None:
+    for each in watched.threads(now):
+        each.see(now)
+
+
 @pytest.fixture
 def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
-    """What a watch that looks once a second tells of a rail. Each name is of the effect
-    that a thread of its own runs again and again, each time for so many seconds."""
+    """What a watch that looks once a second tells of a rail. Each thread runs its
+    effects in a row, each by its name and for so many seconds."""
 
-    def tell(rail: str, **threads: tuple[int, ...]) -> list[tuple[Any, ...]]:
+    def tell(rail: str, *threads: list[tuple[str, int]]) -> list[tuple[Any, ...]]:
         numbers, running = count(), dict[int, box.Job]()
         lived: dict[int, list[box.Job]] = {}
-        for thread, (name, lasting) in enumerate(threads.items()):
+        for thread, effects in enumerate(threads):
             lived[thread] = []
-            for seconds in lasting:
+            for name, seconds in effects:
                 lived[thread] += [box.Job(next(numbers), rail, name, thread)] * seconds
         monkeypatch.setattr(jobs, "running", running)
         recorded.clear()
@@ -46,7 +51,7 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
         for second in range(max(map(len, lived.values())) + 2):
             running.clear()
             running |= {n: made[second] for n, made in lived.items() if made[second:]}
-            watched.see(float(second))
+            look(watched, float(second))
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
 
     return tell
@@ -61,8 +66,8 @@ def test_a_job_is_told_by_its_name_once_it_passes_the_time_of_its_rail(
 ) -> None:
     for rail in ("box", *RAILS):
         code, due = TOLD_AT[rail]
-        assert told(rail, OpenDevices=(due - 1,)) == []
-        assert told(rail, OpenDevices=(due + 1,)) == [
+        assert told(rail, [("OpenDevices", due - 1)]) == []
+        assert told(rail, [("OpenDevices", due + 1)]) == [
             (code, "OpenDevices", {"seconds": due}),
             (code, None, over(due + 1)),
         ]
@@ -73,15 +78,16 @@ def test_jobs_in_a_row_do_not_add_up_and_the_longest_wait_for_a_track_is_no_stal
     told: Tell,
 ) -> None:
     longest = int(PREPARE + RESOLVE_TIMEOUT)
-    assert told("sources", Resolve=(longest, longest, 61)) == [
-        ("stall.sources", "Resolve", {"seconds": 60}),
+    waits = [("Resolve", longest), ("Resolve", longest)]
+    assert told("sources", [*waits, ("SearchTracks", 61)]) == [
+        ("stall.sources", "SearchTracks", {"seconds": 60}),
         ("stall.sources", None, over(61)),
     ]
 
 
 def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
-    lasting = {"FindSongs": (4,) * 40, "Resolve": (125,), "SearchTracks": (3, 80)}
-    assert told("sources", **lasting) == [
+    searches = [("SearchTracks", 3), ("SearchTracks", 80)]
+    assert told("sources", [("Resolve", 125)], searches) == [
         ("stall.sources", "Resolve", {"seconds": 60}),
         ("stall.sources", "SearchTracks", {"seconds": 60}),
         ("stall.sources", None, over(80)),
@@ -103,15 +109,15 @@ def test_an_effect_that_holds_a_thread_of_the_app_is_told_with_the_line_it_stand
     executors = box.railed({Ask: Executor(Ask, rail, held)})
     keeper = Keeper(box.boxed(REGISTRY), executors, State())
     keeper.start()
-    reply = keeper.submit("try", {"fails": SECRETS[0]}, Role.PC, "")
+    reply = keeper.submit("try", {"fails": " ".join(SECRETS)}, Role.PC, "")
     assert entered.wait(1)
     watched, (code, due) = jobs.Jobs(), TOLD_AT[rail]
-    watched.see(0.0)
-    watched.see(float(due))
+    look(watched, 0.0)
+    look(watched, float(due))
     left.set()
     assert reply.result(1)
     keeper.stop()
-    watched.see(due + 1.0)
+    look(watched, due + 1.0)
     [stall, _] = recorded
     assert (stall["code"], stall["job"]) == (code, "Ask")
     stuck = stall["threads"][0]

@@ -18,11 +18,11 @@ class Watch:
     suspended the app. It says nothing of a part, so the wait of each starts over."""
 
     def __init__(self, watched: Sequence[Part], now: float, /) -> None:
-        self._parts, self._before = [*watched, Jobs()], now
+        self._parts, self._jobs, self._before = watched, Jobs(), now
 
     def turn(self, now: float, /) -> None:
         turn, self._before = now - self._before, now
-        for part in self._parts:
+        for part in (*self._parts, *self._jobs.threads(now)):
             if turn >= LONG_TURN_S:
                 part.skip(now, turn)
             else:
@@ -30,13 +30,16 @@ class Watch:
 
 
 def start() -> Callable[[], None]:
-    """Gives what stops it. A turn that breaks leaves a fault, and the next one runs."""
+    """Gives what stops it, after one last turn: a job that held the app open ended just
+    before. A turn that breaks leaves a fault, and the next one runs."""
     stopped = Event()
 
     def watch() -> None:
         now = time.monotonic()
         watching = Watch(parts(now), now)
-        while not stopped.wait(TURN_S):
+        last = False
+        while not last:
+            last = stopped.wait(TURN_S)
             try:
                 watching.turn(time.monotonic())
             except Exception as error:

@@ -2,6 +2,7 @@
 while it takes another job or waits for one, and stands still in a job that does not
 end. The box also runs the effects of the rail `sound`, so one that hangs holds it."""
 
+from collections.abc import Iterable
 from typing import LiteralString, override
 
 from ritmelli.diagnostics.box import Job, running
@@ -44,13 +45,8 @@ class Jobs:
     def __init__(self) -> None:
         self._threads = dict[int, JobThread]()
 
-    def see(self, now: float, /) -> None:
+    def threads(self, now: float, /) -> Iterable[JobThread]:
         for job in tuple(running.values()):
             if job.thread not in self._threads:
                 self._threads[job.thread] = JobThread(job, now)
-        for each in self._threads.values():
-            each.see(now)
-
-    def skip(self, now: float, turn: float, /) -> None:
-        for each in self._threads.values():
-            each.skip(now, turn)
+        return self._threads.values()
