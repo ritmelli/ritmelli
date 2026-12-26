@@ -51,6 +51,10 @@ def test_a_mic_setup_that_ended_as_a_choice_opens_is_read_by_its_answer() -> Non
     listed = device_list_changed(
         ended.state, DeviceListChanged((USB,), ("Phones",), USB, "Phones")
     )
-    for each, asked in ((ended.state, "usb"), (listed.state, USB)):
+    left = device_list_changed(
+        ended.state, DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
+    )
+    states = (ended.state, "usb"), (listed.state, USB), (left.state, "default")
+    for each, asked in states:
         answered = devices_opened(each, DevicesOpened(choice, USB, None))
         assert answered.effects[2:] == (OpenDevices(asked, None),)
