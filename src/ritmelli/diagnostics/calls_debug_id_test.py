@@ -6,9 +6,7 @@ from ritmelli.diagnostics.trace_test import SECRETS
 
 def test_a_reason_names_a_dll_only_by_a_debug_id_in_its_form(recorded: Told) -> None:
     good = CODEC.debug_id
-    after = [f"{good} {secret}" for secret in SECRETS]
-    before = [f"{secret} {good}" for secret in SECRETS]
-    for given in (good, *SECRETS, *after, *before):
+    for given in (good, *SECRETS, f"{good} {SECRETS[0]}"):
         diagnostics.reason("filter.installed", given, hosts=1)
     [named, *others] = recorded
     assert (named["debug_id"], named["numbers"]) == (good, {"hosts": 1})

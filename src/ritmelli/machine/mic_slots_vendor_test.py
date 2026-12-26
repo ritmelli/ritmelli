@@ -8,14 +8,12 @@ from ritmelli.machine.installed import (
     MFX,
     MFX_LIST,
     MFX_MODES,
-    SFX,
 )
 from ritmelli.machine.mic_slots_test import (
     ECHO_MFX,
     LAPTOP_EFX,
     MODES,
     OTHER_MFX,
-    OTHER_SFX,
     Data,
     Registry,
 )
@@ -27,7 +25,7 @@ def test_a_vendor_effect_counts_on_the_single_slot_on_the_list_and_inside_a_host
     reg = Registry()
     monkeypatch.setattr(mic_slots, "winreg", reg, raising=False)
     slots: list[dict[str, Data]] = [
-        {SFX: OTHER_SFX, EFX: FILTER_CLSID.lower()},
+        {EFX: FILTER_CLSID.lower()},
         {EFX: LAPTOP_EFX},
         {MFX: ECHO_MFX, MFX_MODES: MODES},
         {EFX_LIST: [LAPTOP_EFX], MFX_LIST: [OTHER_MFX], MFX_MODES: MODES},

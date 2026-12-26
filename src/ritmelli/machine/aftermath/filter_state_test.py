@@ -45,7 +45,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     reg = Registry()
     monkeypatch.setattr(mic_slots, "winreg", reg, raising=False)
     both = VENDOR_EFX | ECHO
-    slots: list[dict[str, Data]] = [{}, {}, ECHO, OTHER, both, both]
+    slots: list[dict[str, Data]] = [{}, {}, ECHO, ECHO, both, VENDOR_EFX | OTHER]
     names = [f"{SECRET} {number}" for number in range(len(slots))]
     for name, each in zip(names, slots, strict=True):
         reg.mic(each, name)
