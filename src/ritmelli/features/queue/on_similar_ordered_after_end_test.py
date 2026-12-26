@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_similar_ordered_after_end import (
@@ -31,10 +29,10 @@ def test_an_ended_deck_goes_on_to_the_first_entry_and_one_on_pause_waits() -> No
         first.ref, first.title, 200.0, "Channel", video="fits0000001", similar=True
     )
     loading = PlaybackState(track, "loading", anchor=Anchor(0, 0.0), starting=True)
-    left = QueueState(items=(second,), history=(DECK,), played=(DECK.ref,), next_qid=2)
+    waits = Waiting(track, 0.0, entry=first)
+    left = QueueState((second,), (DECK,), played=(DECK.ref,), next_qid=2, waiting=waits)
     loaded = (Resolve(first.ref, lane="deck.load", similar=True),)
     moved = (DeckChanged(moved=True),)
-    left = replace(left, waiting=Waiting(track, 0.0, entry=first))
     after = ended.put(loading).put(left).put(AutoplayState(last_similar=first.ref))
     assert similar_ordered_after_end(ended, TOLD) == Outcome(after, loaded, moved)
     paused = queued.put(PlaybackState(DECK, "paused"))

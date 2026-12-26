@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.ops.load import load
-from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
@@ -18,18 +18,20 @@ from ritmelli.sources.offline import offline
 
 
 def keep_trying(state: State, reason: str, /) -> Outcome[Result] | None:
-    queue, deck = state[QueueState], state[PlaybackState]
+    queue = state[QueueState]
     waits = offline(reason) and (queue.waiting or queue.retrying)
-    if deck.track is None or deck.anchor is None or not waits:
-        return None
-    waiting = queue.waiting or Waiting(deck.track, deck.anchor.seconds)
+    match state[PlaybackState]:
+        case PlaybackState(Track() as track, anchor=Anchor(seconds=at)) if waits:
+            waiting = queue.waiting or Waiting(track, at)
+        case _:
+            return None
     entry = waiting.entry
-    if entry and waiting.track.ref != deck.track.ref:
+    if entry and waiting.track.ref != track.ref:
         waiting = replace(waiting, entry=None)
         back = _put_back(state, waiting, entry)
         done = _saved(back, waiting) or _wait(back, waiting, reason)
         return replace(done, events=(DeckChanged(moved=True),))
-    waiting = replace(waiting, seconds=deck.anchor.seconds)
+    waiting = replace(waiting, seconds=at)
     instead = _saved(state, waiting) or _first_similar(state, waiting)
     return instead or _wait(state, waiting, reason)
 

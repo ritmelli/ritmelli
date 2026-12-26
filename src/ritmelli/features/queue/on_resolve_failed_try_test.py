@@ -75,12 +75,13 @@ def test_the_waits_double_up_to_the_longest_and_then_the_app_gives_up() -> None:
 
 
 def test_a_queued_song_refused_after_a_wait_leaves_the_queue_as_it_is() -> None:
-    waiting = Waiting(DROPPED, 200.0, 1, NEXT[0])
+    waiting = Waiting(DROPPED, 200.0, 1, replace(NEXT[0], similar=False))
     queue = QueueState(items=NEXT, retrying=DROPPED.ref, waiting=waiting)
     refused = replace(OFFLINE, reason="HTTP Error 403")
     failed = resolve_failed(State().put(LOADING).put(queue), refused)
     assert (failed.effects, failed.events) == (STOPPED, MOVED)
     assert failed.state[QueueState] == QueueState(items=NEXT)
+    assert AutoplayState not in failed.state.slices
 
 
 def test_a_similar_track_that_fails_with_nothing_after_it_waits_from_the_first() -> (

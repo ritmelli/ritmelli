@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.follow import follow
+from ritmelli.features.queue.ops.track_of import track_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 
@@ -14,9 +14,12 @@ def no_retries(state: State, /) -> State:
 
 
 def end_wait(state: State, /) -> State:
-    queue, track = state[QueueState], state[PlaybackState].track
+    queue = state[QueueState]
     if queue.waiting is None:
         return state
-    retrying = None if queue.waiting.entry else queue.retrying
+    entry = queue.waiting.entry
+    retrying = None if entry else queue.retrying
     ended = state.put(replace(queue, retrying=retrying, waiting=None))
-    return follow(ended, track, similar=True) if track and track.similar else ended
+    if entry and entry.similar:
+        return follow(ended, track_of(state, entry), similar=True)
+    return ended

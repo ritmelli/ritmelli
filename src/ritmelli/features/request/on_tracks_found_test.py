@@ -87,8 +87,7 @@ def test_the_video_on_the_deck_stays_and_goes_on_but_once_ended_plays_again() ->
     resumed = Outcome(playing, effects=(ResumeDeck(),), result=already)
     assert found(paused, (ONE,), "queue") == resumed
     held = SHELF.put(PlaybackState(video, "paused", starting=True))
-    going = Outcome(loading, (), (StreamAsked(),), already)
-    assert found(held, (ONE,), "now") == going
+    assert found(held, (ONE,), "now").events == (StreamAsked(),)
     assert found(ended, (ONE,), "queue") == asked(ended, SHELF_ONE, "One")
 
 

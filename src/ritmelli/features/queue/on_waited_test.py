@@ -32,17 +32,16 @@ def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
 
 def test_a_song_that_waits_is_asked_for_at_its_end_and_once_until_its_answer() -> None:
     song = Track(NEXT.ref, "Similar", similar=True)
-    waits = QueueState(waiting=Waiting(song, 30.0, 1))
-    start = State().put(PlaybackState(song, "loading")).put(waits)
+    waiting = Waiting(song, 30.0, 1)
+    start = State().put(PlaybackState(song, "loading")).put(QueueState(waiting=waiting))
     ended = Waited(Wait(2.0, lane="deck.load"), ENDED.at)
     assert waited(start, ended) == Outcome(start, events=(StreamAsked(),))
-    asked = start.put(QueueState(retrying=song.ref, waiting=waits.waiting))
+    asked = QueueState(retrying=song.ref, waiting=waiting)
     resolve = Resolve(song.ref, lane="deck.load", similar=True)
-    assert stream_asked(start, StreamAsked()) == Outcome(asked, effects=(resolve,))
-    first_try = start.put(QueueState(waiting=Waiting(song, 0.0)))
-    paused = start.put(PlaybackState(song, "paused"))
-    for state in (asked, first_try, paused, start.put(QueueState())):
-        assert stream_asked(state, StreamAsked()) == Outcome(state)
+    assert stream_asked(start, StreamAsked()) == Outcome(start.put(asked), (resolve,))
+    paused = PlaybackState(song, "paused")
+    for each in (asked, QueueState(waiting=Waiting(song, 0.0)), paused, QueueState()):
+        assert stream_asked(start.put(each), StreamAsked()) == Outcome(start.put(each))
 
 
 def test_with_an_empty_queue_it_waits_again_only_with_autoplay_on() -> None:

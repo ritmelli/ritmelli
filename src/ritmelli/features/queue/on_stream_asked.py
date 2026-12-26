@@ -8,9 +8,9 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 @on(StreamAsked)
 def stream_asked(state: State, _event: StreamAsked, /) -> Outcome[Result]:
-    queue, deck = state[QueueState], state[PlaybackState]
-    waits = queue.waiting and queue.waiting.tries and queue.retrying is None
-    if deck.track is None or deck.status != "loading" or not waits:
+    queue, loads = state[QueueState], state[PlaybackState].status == "loading"
+    waiting = queue.waiting
+    if waiting is None or not (waiting.tries and loads and queue.retrying is None):
         return Outcome(state)
-    asked = find_stream(deck.track.ref, "deck.load", deck.track.similar)
-    return Outcome(state.put(replace(queue, retrying=deck.track.ref)), (asked,))
+    asked = find_stream(waiting.track.ref, "deck.load", waiting.track.similar)
+    return Outcome(state.put(replace(queue, retrying=waiting.track.ref)), (asked,))
