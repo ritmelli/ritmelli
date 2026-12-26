@@ -74,8 +74,8 @@ def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() 
 
 
 def test_a_record_deleted_or_replaced_since_the_question_stays_as_it_is() -> None:
-    since = ((), OTHERS, (replace(OLD, youtube_id=f"{VIDEO}~9af717e1"),), (SURE,))
-    for shelf in since:
+    longer = replace(OLD, youtube_id=f"{VIDEO}~9af717e1")
+    for shelf in ((), OTHERS, (longer,), (SURE,)):
         start = _playing(shelf, TRACK, ENTRY)
         assert _answered(start, "Tide") == Outcome(start)
 
@@ -92,12 +92,11 @@ def test_a_deck_that_still_plays_a_deleted_file_is_not_sure_by_the_new_record() 
 
 
 def test_a_private_file_whose_id_starts_as_the_one_of_the_video_is_not_sure() -> None:
-    video, longer, channel = "aBcDeFgHiJk", "aBcDeFgHiJk~9af717e1", "Tide - Topic"
-    plain = replace(OLD, channel=channel, cover_looked_up=False)
-    old = replace(plain, id=video, youtube_id=video)
+    video, longer, topic = "aBcDeFgHiJk", "aBcDeFgHiJk~9af717e1", "Tide - Topic"
+    old = replace(OLD, id=video, youtube_id=video, channel=topic, cover_looked_up=False)
     private = replace(old, id=longer, youtube_id=longer)
-    track = replace(TRACK, ref=f"shelf:{video}", channel=channel, similar=True)
-    entry = replace(ENTRY, ref=f"shelf:{longer}", channel=channel)
+    track = replace(TRACK, ref=f"shelf:{video}", channel=topic, similar=True)
+    entry = replace(ENTRY, ref=f"shelf:{longer}", channel=topic)
     shelf = (private, replace(old, from_youtube=True))
     sure = replace(track, video=video, from_youtube=True)
     answer = ChannelFound(FindChannel(f"youtube:{video}"), "Tide")

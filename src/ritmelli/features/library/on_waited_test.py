@@ -100,9 +100,7 @@ def test_the_covers_wait_with_no_record_due_waits_one_more_step() -> None:
     channels = Wait(CHANNEL_STEP, lane="library.channels")
     assert waited(start, _ended(channels)) == Outcome(start, effects=(channels,))
     ref = "youtube:ccccccccccc"
-    one = State().put(LibraryState(NOT_DUE[:1]))
-    playing = one.put(PlaybackState(Track("shelf:r3", "Five"), "playing"))
-    asked = playing.put(LibraryState(NOT_DUE[:1], channels_asked=(ref,)))
-    assert waited(playing, _ended(channels)) == Outcome(
-        asked, effects=(FindChannel(ref), channels)
-    )
+    one = State().put(PlaybackState(Track("shelf:r3", "Five"), "playing"))
+    asked = one.put(LibraryState(NOT_DUE[:1], channels_asked=(ref,)))
+    found = waited(one.put(LibraryState(NOT_DUE[:1])), _ended(channels))
+    assert found == Outcome(asked, effects=(FindChannel(ref), channels))
