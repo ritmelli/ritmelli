@@ -7,7 +7,6 @@ import shot_test
 from shot_test import (
     FITS,
     MISSING,
-    NO_CUT,
     NO_MISSING,
     READY,
     Asked,
@@ -18,7 +17,7 @@ from shot_test import (
 
 PAD = shot.called(shot.CENTER, "#probe-pad")
 FLAT = {
-    FITS: {"width": 1366, "height": 768, "past": "", "top": "", "cut": NO_CUT},
+    FITS: {"width": 1366, "height": 768, "past": "", "top": "", "cut": ""},
     MISSING: NO_MISSING,
 }
 LOUD = """import sys, time

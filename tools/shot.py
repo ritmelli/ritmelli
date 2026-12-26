@@ -91,7 +91,7 @@ FITS = """() => {
   const lost = all.find(([each, box]) => (box.left < -1 || box.right > innerWidth + 1) && each.matches("button, input, select, textarea, a[href], [tabindex]") && shown(each) && !sideways(each.parentElement));
   const tight = all.find(([each]) => each.scrollWidth > each.clientWidth + 1 && scrolls(each, "overflowY") && shown(each));
   const named = ([each]) => [name(each), ...each.classList].join(".");
-  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`].filter(Boolean);
+  const cut = [lost && `${named(lost)} goes past the screen`, tight && `${named(tight)} is narrower than what it holds`].filter(Boolean).join(", ");
   const page = document.documentElement;
   return { width: page.scrollWidth, height: page.scrollHeight, past: name(past), top: name(top), cut };
 }"""
@@ -128,9 +128,8 @@ def fit(seen: dict[str, Any], role: str, width: int, height: int, /) -> bool:
     scrolls = role == "public" and width < DESK
     page = seen["width"] <= width + 1 and (scrolls or seen["height"] <= height + 1)
     past = f"{seen['top'] or seen['past']} goes past the screen"
-    wrong = seen["cut"] if page and not seen["top"] else [past]
-    why = f": {', '.join(wrong)}" if wrong else ""
-    return said(not wrong, f"fits {width}x{height}{why}")
+    wrong = seen["cut"] if page and not seen["top"] else past
+    return said(not wrong, f"fits {width}x{height}{wrong and f': {wrong}'}")
 
 
 def texts(missing: list[str] | None, /) -> bool:

@@ -34,7 +34,6 @@ READY = shot.LATER.format(shot.called(shot.LOADED))
 FITS = shot.called(shot.FITS)
 MISSING = shot.called(shot.MISSING)
 NO_MISSING: list[str] = []
-NO_CUT: list[str] = []
 STEPS = ["--click", "#deck .bar", "--type", "#search [name=q]=a=b", "--wait", "1500"]
 SAID = """PASS browser
 PASS ready
@@ -53,7 +52,7 @@ const element = (localName, id, shown, nodes = [], box = null, select = null) =>
     get textContent() { return [...this.childNodes].map((each) => each.data ?? each.textContent).join(""); },
     get children() { return [...this.childNodes].filter((each) => each.nodeType === 1); },
     checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
-    getBoundingClientRect: () => box,
+    getBoundingClientRect: () => box && { ...box },
     closest: (name) => (name === "select" ? select : null),
   };
   const held = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
@@ -72,7 +71,7 @@ const found = {
 };
 const within = ([style, ...outer]) => style ? { style, parentElement: within(outer) } : null;
 const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, holds = 390, style = {}, inside = [] }) => {
-  const box = { left, right, bottom: 844 };
+  const box = { left, right };
   const slide = { effect: { getComputedTiming: () => ({ endTime: 200 }) }, finish: () => { box.right -= slid; } };
   return Object.assign(element(kind.split("[")[0] || "div", id, shown, [], box), {
     slide, style, scrollWidth: holds, clientWidth: 390, classList: ["pill", "lit"], parentElement: within(inside),
@@ -187,7 +186,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
     flat = {
-        FITS: {"width": 1367, "height": 769, "past": "", "top": "", "cut": NO_CUT},
+        FITS: {"width": 1367, "height": 769, "past": "", "top": "", "cut": ""},
         MISSING: NO_MISSING,
     }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
@@ -227,7 +226,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     clock = iter([0.0, 0.0, 0.0, 4.9, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="cp1252")
-    page = {"width": 3000, "height": 844, "past": "body", "top": "", "cut": ["a"]}
+    page = {"width": 3000, "height": 844, "past": "body", "top": "", "cut": "a"}
     wide = {READY: True, FITS: page, MISSING: NO_MISSING}
     steps = ["--click", "#gone", "--type", "#gone=曲", "--expect", "#gone"]
     argv = options(tmp_path, "390x844") + steps
@@ -281,18 +280,19 @@ def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
         {"kind": "div", "holds": 392, "style": strip},
         {"kind": "div", "holds": 392, "style": column, "shown": "invisible"},
     ]
-    controls = ["button", "input", "select", "textarea", "a[href]", "[tabindex]"]
-    lost = [{"kind": kind, "left": -2, "inside": [column]} for kind in controls]
-    tight = [{"kind": "div", "holds": 392, "style": each} for each in (column, rolls)]
-    both = [{"id": "pane", **tight[0]}, {"id": "mute", "right": 392}]
-    pages = [whole, *([each] for each in lost + tight), both]
+    controls = ["input", "select", "textarea", "a[href]", "[tabindex]"]
+    past_left = {"left": -2, "style": strip, "inside": [{}, column]}
+    lost = [[{"kind": kind, **past_left}] for kind in controls]
+    tight = {"kind": "div", "holds": 392}
+    both = [{"id": "pane", **tight, "style": column}, {"id": "mute", "right": 392}]
+    pages = [whole, *lost, [{**tight, "style": rolls}], both]
     codes = [f"(boxes = {json.dumps(each)}.map(boxed), {FITS})" for each in pages]
     *found, last = in_page(codes)
-    tags = ["button", "input", "select", "textarea", "a", "div"]
-    past = [[f"{tag}.pill.lit goes past the screen"] for tag in tags]
-    narrow = ["div.pill.lit is narrower than what it holds"]
-    assert [each["cut"] for each in found] == [[], *past, narrow, narrow]
-    page = {"width": 390, "height": 602, "past": "main", "top": "", "cut": NO_CUT}
+    tags = ["input", "select", "textarea", "a", "div"]
+    past = [f"{tag}.pill.lit goes past the screen" for tag in tags]
+    narrow = "div.pill.lit is narrower than what it holds"
+    assert [each["cut"] for each in found] == ["", *past, narrow]
+    page = {"width": 390, "height": 602, "past": "main", "top": "", "cut": ""}
     wide = page | {"width": 901, "height": 600}
     sizes = [("phone", 390), ("pc", 899), ("public", 899), ("public", 900)]
     ok = [shot.fit(page, role, width, 600) for role, width in sizes]
@@ -326,7 +326,7 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     codes = [shot.called(shot.SEEN, *pair) for pair in seen]
     codes += [f"(layer = {json.dumps(each)}, {FITS})" for each in layers]
     *found, bottom = in_page(codes)
-    page = {"width": 390, "height": 844, "past": "", "cut": NO_CUT}
+    page = {"width": 390, "height": 844, "past": "", "cut": ""}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
     shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
