@@ -81,6 +81,7 @@ def quiet(monkeypatch: pytest.MonkeyPatch, happened: list[object], /) -> Quiet:
         return partial(happened.append, "sound stopped")
 
     monkeypatch.setattr(audio, "_attached", None)
+    monkeypatch.setattr(children, "stopped", threading.Event())
     monkeypatch.setattr(sound, "start", started)
     monkeypatch.setattr(run, "pedal_of", no_pedal)
     return fake
@@ -139,6 +140,8 @@ def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_t
     assert len(now["state"]["voice"]["effects"]) == 12
     closed = heard(events)["state"]["window"]["closing"]
     assert (closed, events.read(), running.loop.is_closed()) == (True, b"", True)
+    for thread in ours:
+        thread.join(1)
     assert {(thread.daemon, thread.is_alive()) for thread in ours} == {(True, False)}
 
 
@@ -227,7 +230,7 @@ def test_a_shutdown_reply_is_written_whole_before_the_keeper_stops(
     assert reply == (200, {"ok": True, "rev": 1, "data": None})
     assert (happened, waited, first) == (
         ["replied", "stopped"],
-        [2.0],
+        [run.REPLY_WAIT],
         [("/t/ritmelli/", "Ritmelli", tmp_path / "Ritmelli", RUN_LOG, Keeper.post)],
     )
 
