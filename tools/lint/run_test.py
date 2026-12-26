@@ -24,6 +24,7 @@ SOURCES = (
     "tools/a.py",
     "typings/sounddevice.pyi",
 )
+SCRIPTS = ("ui/src/layouts/phone.js", "ui/src/main.js")
 
 
 def lines(text: str, count: int) -> str:

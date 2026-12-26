@@ -100,15 +100,15 @@ SHELLS = r"""          "$RUNNER_TEMP/actionlint"
 """
 
 
-def flagged(path: str, first: int, step: str) -> list[int]:
+def flagged(first: int, step: str) -> list[int]:
     source = "\n" * (first - 1) + step
-    return [line for line, _ in rule.check(Path(path), ast.parse(""), source)]
+    return [line for line, _ in rule.check(Path(), ast.parse(""), source)]
 
 
 @pytest.mark.parametrize("pr", CASES)
 def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
     path, first, step, line = CASES[pr]
-    assert flagged(path, first, step) == [line]
+    assert flagged(first, step) == [line]
     wanted = sorted([path, ".github/workflows/check.yml"])
     planted = (*wanted, "check.yml", ".github/check.yml")
     assert read(rule.FILES, tmp_path, planted) == wanted
@@ -117,12 +117,12 @@ def test_it_flags_each_occurrence(pr: str, tmp_path: Path) -> None:
 def test_only_an_echo_that_nothing_reads_is_flagged() -> None:
     plain = '          echo run=true\n          echo "tags match ^v[0-9.]+$"\n'
     step = SOMETHING_READS_IT + plain + NOTHING_READS_IT
-    assert flagged(".github/workflows/check.yml", 1, step) == [29]
+    assert flagged(1, step) == [29]
 
 
 def test_in_powershell_a_string_or_a_write_that_nothing_reads_is_flagged() -> None:
-    assert flagged(".github/workflows/build.yml", 1, POWERSHELL) == [13, 17, 18, 19]
+    assert flagged(1, POWERSHELL) == [13, 17, 18, 19]
 
 
 def test_a_string_alone_prints_only_in_a_step_of_powershell() -> None:
-    assert flagged(".github/workflows/check.yml", 1, SHELLS) == [14]
+    assert flagged(1, SHELLS) == [14]

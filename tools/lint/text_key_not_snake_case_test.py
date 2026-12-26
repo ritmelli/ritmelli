@@ -17,19 +17,19 @@ NEIGHBOURS = """\
 """
 
 
-def flagged(path: str, source: str) -> list[int]:
-    found = rule.check(Path(path), ast.parse(""), source)
+def flagged(source: str) -> list[int]:
+    found = rule.check(Path(), ast.parse(""), source)
     return [line for line, _ in found]
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
 def test_it_flags_each_occurrence(pr: str) -> None:
-    path, line, key = OCCURRENCES[pr]
-    assert flagged(path, "\n" * (line - 1) + f'["{key}"]\n') == [line]
+    _, line, key = OCCURRENCES[pr]
+    assert flagged("\n" * (line - 1) + f'["{key}"]\n') == [line]
 
 
 def test_snake_case_neighbours_pass() -> None:
-    assert flagged("ui/src/pieces/offline/texts.toml", NEIGHBOURS) == []
+    assert flagged(NEIGHBOURS) == []
 
 
 def test_it_reads_each_texts_toml_of_src_and_no_other_toml(tmp_path: Path) -> None:
