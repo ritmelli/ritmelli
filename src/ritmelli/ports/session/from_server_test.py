@@ -35,6 +35,7 @@ def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
     numbers = "NaN", "Infinity", "-Infinity", "1" * 5000
     broken += ["[" * 8192, *(f'{{"type": "later", "x": [{n}]}}' for n in numbers)]
     broken += ['{"type": true}', '{"type": ["later"]}', '{"type": "later"} {}']
+    broken += ['{"type": 1.5}', '{"type": {}}']
     broken += ['\ufeff{"type": "later"}', '{"type": "later", "x": "\n"}']
     for name in ("welcome", "the call ended", "the microphone is open in the call"):
         good = FROM_SERVER[name]
@@ -43,6 +44,7 @@ def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
             broken += [json.dumps(good | {key: each}) for each in others]
             broken.append(json.dumps({k: v for k, v in good.items() if k != key}))
     broken += ['{"type": "mic", "on": "true"}', '{"type": "end", "reason": true}']
+    broken += [json.dumps(WELCOME | {key: True}) for key in GIVEN]
     for each in FROM_SERVER.values():
         broken += [json.dumps(each | {"later_field": float(n)}) for n in numbers[:3]]
     broken.append(json.dumps(WELCOME | {"resume": "B" * 65}))
