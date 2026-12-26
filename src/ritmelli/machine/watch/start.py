@@ -34,11 +34,11 @@ def clocks() -> Clocks:
 
 class Watch:
     """A turn of LONG_TURN_S or more held the watch too. It says nothing of a part, so
-    the wait of each starts over, and the watch tells what it was. The PC slept. Or the
-    app worked, so a call in C held the interpreter: the lines of the threads show it,
-    unless its thread already went on. Or the app did not work: Windows suspended it, or
-    such a call only waited. Each is told once in QUIET_S, but always when it lasts as
-    long as that."""
+    the wait of each starts over, and the watch tells what it was. The PC slept, told
+    only for more than LONG_TURN_S. Or the app worked, so a call in C held the
+    interpreter: the lines of the threads show it, unless its thread already went on. Or
+    the app did not work: Windows suspended it, or such a call only waited. Each is told
+    once in QUIET_S, but always when it lasts as long as that."""
 
     def __init__(self, watched: Sequence[Part], now: Clocks, /) -> None:
         self._parts, self._before = watched, now

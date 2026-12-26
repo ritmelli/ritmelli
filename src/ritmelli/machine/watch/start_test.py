@@ -101,7 +101,7 @@ def test_a_night_asleep_is_told_and_the_wait_of_a_stall_starts_over(pc: Pc) -> N
     assert pc.told(CALM, CALM, NIGHT, CALM, CALM, sound="xxxx") == [slept]
     again = [slept, ("stall.sound", {"seconds": 3.0})]
     assert pc.told(CALM, CALM, NIGHT, CALM, CALM, CALM, sound="xxxxx") == again
-    assert pc.told(asleep(3.0)) == []
+    assert pc.told(asleep(3.0), CALM, CALM, sound="xxx") == []
 
 
 def test_a_long_turn_held_the_interpreter_only_when_the_app_worked_in_it(
