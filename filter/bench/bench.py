@@ -2,6 +2,7 @@
 with no audio service. `build.ps1` builds the DLL this module loads."""
 
 import ctypes
+from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 
@@ -10,10 +11,17 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.messages import RATE
 
+BUILT = ContextVar("BUILT", default=Path(__file__).parent / "out" / "bench.dll")
+
+
+def dll() -> ctypes.CDLL:
+    """The build that `BUILT` names, one per context, so that two can take turns."""
+    return loaded(BUILT.get())
+
 
 @cache
-def dll() -> ctypes.CDLL:
-    built = ctypes.CDLL(str(Path(__file__).parent / "out" / "bench.dll"))
+def loaded(path: Path) -> ctypes.CDLL:
+    built = ctypes.CDLL(str(path))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
     return built

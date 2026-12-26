@@ -1,0 +1,5 @@
+[[mutant]]
+file = "filter/bench/compare.py"
+function = "<module>"
+change = "'utf-8' -> *()"
+why = "filter/abi/describe.cpp writes ring.layout.json in ASCII, which reads the same in the code page of any PC."

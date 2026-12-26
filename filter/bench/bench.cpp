@@ -14,7 +14,7 @@ static ULONGLONG BenchTickCount64() {
 
 #define MICFX_MAPA g_ring
 #define GetTickCount64 BenchTickCount64
-#include "../apo/micfx.cpp"
+#include "micfx.cpp"  // in the folder of sources that build.ps1 takes
 
 #include <audiomediatype.h>
 #include <ksmedia.h>
