@@ -54,6 +54,7 @@ FEATURE_OF = {
     effects.LoudnessMeasured: "library",
     effects.GainAimed: "playback",
     effects.QuickSoundEnded: None,
+    effects.ToneSent: None,
     effects.TransitionPlanned: None,
     effects.TransitionFailed: None,
     effects.DeckHandedOver: "transition",

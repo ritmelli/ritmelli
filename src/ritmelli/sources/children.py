@@ -46,11 +46,11 @@ class NotRequested(SourceFailed): ...
 class SourceQuit(ChildProcessError): ...
 
 
-def how(error: SourceFailed) -> LiteralString:
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
     match error:
         case SourceLate():
             return "late"
-        case SourceGone():
+        case SourceGone() | SourceQuit():
             return "quit"
         case _:
             return "offline" if offline(str(error)) else "refused"
@@ -120,7 +120,11 @@ def _kept(place: Place, name: str, now: float, life: float) -> LiveChild | None:
 def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     number = next(numbers)
     live.used = now
-    live.child.send(json.dumps({"id": number, **request}))
+    try:
+        live.child.send(json.dumps({"id": number, **request}))
+    except OSError as error:
+        error.add_note("the child quit")
+        raise
     return number
 
 
