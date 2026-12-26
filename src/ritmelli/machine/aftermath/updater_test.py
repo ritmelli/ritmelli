@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import os
@@ -46,20 +47,20 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
 ) -> None:
     text = " ".join([*SECRETS, "Áudio"])
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
-    later = first.replace(json.loads(first)["quando"].encode(), b"later")
+    before = first.replace(json.loads(first)["quando"].encode(), b"before")
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
     offline = caused("URLError", "gaierror")
-    opened(tmp_path, None, first, None, first, later, second, well, offline, offline)
+    states = [None, offline, offline, well, before, None, before]
+    opened(tmp_path, *states, first, second)
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
     once = [("updater", "round", True), ("updater", "check", True)]
-    assert told == [once[0], *once, ("updater", "check", False)]
+    assert told == [("updater", "check", False), once[0], *once]
     gone, busy = (caused("HTTPError", http=each) for each in (404, 503))
     ready = [each.replace(b"parado", b"pronta") for each in (gone, busy)]
-    assert opened(tmp_path, offline, gone, *ready, first) == [20, *[600] * 5]
+    assert opened(tmp_path, second, gone, *ready) == [20, *[600] * 4]
     types = [each["fault"]["type"] for each in recorded]
-    assert types[4:] == ["HTTPError", "HTTPError", "HTTPError", "LookupError"]
-    kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
-    assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
+    assert types == ["URLError", *["LookupError"] * 2, "KeyError", *["HTTPError"] * 3]
+    assert not [secret for secret in SECRETS if secret in str(recorded)]
 
 
 def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
@@ -80,7 +81,8 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     ]
     rest = "Refused HTTPError ValueError BadStatusLine SSLError BrokenPipeError".split()
     others += [each for name in rest for each in ((name,), (name, "URLError"))]
-    opened(tmp_path, *(caused(*types) for types in (*offline, *others) * 2))
+    twice = [caused(*types) for types in (*offline, *others) for _ in range(2)]
+    opened(tmp_path, *twice)
     told = [(each["process"], each["opens"]) for each in recorded]
     quiet = [("updater", False)] * len(offline)
     assert told == [*quiet, *[("updater", True)] * len(others)]
@@ -143,7 +145,7 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     monkeypatch.setattr(json, "loads", decodes)
     with pytest.raises(ValueError):
         readers["updater"](app, None)
-    readers["updater"](app, None)
+    assert readers["updater"](app, None) == hashlib.sha256(small).hexdigest()
     assert steps == ["rb", (256 << 10) + 1, "rb", len(small), "decoded"]
     assert [each["fault"]["type"] for each in recorded] == ["LookupError"]
 

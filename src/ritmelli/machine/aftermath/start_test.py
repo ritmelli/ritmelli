@@ -164,7 +164,7 @@ def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
 
 
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hung, freed, after = threading.Event(), threading.Event(), list[Json]()
 
