@@ -11,7 +11,7 @@ starting = true
 role = "phone"
 command = "skip"
 args = {}
-reply = {ok = true, data = {ref = "mock:one", title = "One"}}
+reply = {ok = true, data = {stopped = false}}
 state = {"playback.status" = "loading", "playback.track" = {ref = "mock:one"}, "queue.history" = []}
 
 [[step]]

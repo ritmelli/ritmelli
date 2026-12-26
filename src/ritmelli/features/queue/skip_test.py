@@ -2,15 +2,14 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.ops.stopped_test import STOP
-from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
 from ritmelli.features.queue.skip import Skip, Stopped
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
-from ritmelli.kernel import Outcome, Rejected, State
-from ritmelli.sources.effects import Resolve
+from ritmelli.kernel import Message, Outcome, Rejected, State
+from ritmelli.sources.effects import Hit, Resolve, Similar
 from ritmelli.testing import run
 
 MOVED = (DeckChanged(moved=True),)
@@ -58,6 +57,8 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     assert run(starved, Skip()) == run(playing, Skip())
     late = playing.put(WindowState(closing=True))
     assert run(late, Skip()) == Outcome(late, rejected=Rejected("queue.closing"))
+    late = late.put(loading)
+    assert run(late, Skip()) == Outcome(late, rejected=Rejected("queue.closing"))
 
 
 def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> None:
@@ -74,9 +75,25 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
         events=MOVED,
         reply_on=Resolve("mock:one", lane="deck.load"),
     )
-    kept = NowPlaying("mock:one", "One")
+    kept = Stopped(stopped=False)
     assert run(first.state, Skip()) == Outcome(first.state, result=kept)
     paused = first.state.put(replace(loading, status="paused"))
     assert run(paused, Skip()) == Outcome(paused, result=kept)
+    far = PlaybackState(
+        Track("shelf:r1", "Far", similar=True),
+        "loading",
+        error=Message("queue.play_failed", {"title": "Two"}, "Could not play Two."),
+        repeat=True,
+        anchor=Anchor(0, 42.0),
+        on_top=(QuickSound("mock:horn", "Horn", 0),),
+        starting=True,
+        load_sent=True,
+    )
+    two = Similar(Hit("mock:two", "Two", 180.0, None, None), "song")
+    filling = AutoplayState(found=(two,), found_of=dropped.ref, asking_similar=True)
+    sent = State().put(QueueState(shuffle=True)).put(far).put(filling)
+    assert run(sent, Skip()) == Outcome(sent, result=kept)
+    more = first.state.put(replace(left, items=(Entry("q2", "mock:two", "Two"),)))
+    assert run(more, Skip()).reply_on == Resolve("mock:two", lane="deck.load")
     alone = State().put(replace(queue, items=())).put(deck)
     assert run(alone, Skip()).result == Stopped(stopped=True)

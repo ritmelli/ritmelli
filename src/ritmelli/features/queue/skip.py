@@ -2,10 +2,10 @@
 deck goes to the end of the history. The reply waits for the deck to start and gives
 the track that plays. Two skips in a row skip two entries. With an empty queue, the deck
 stops as with stop, and the reply says it stopped. With autoplay on, though, a track
-that has not started yet goes on loading, and the reply gives it at once: a track that a
-person chose takes the similar ones out of the queue, so a second skip at the same time
-would stop the music. With an empty queue and nothing on the deck, or once the app is
-closing, skip refuses.
+that has not started yet goes on loading, and the reply says it did not stop: the queue
+is empty only until autoplay fills it again, and a second skip at the same time would
+stop the music. With an empty queue and nothing on the deck, or once the app is closing,
+skip refuses.
 """
 
 from dataclasses import dataclass
@@ -49,7 +49,7 @@ class Skip(Command):
             return Outcome(state, rejected=Rejected("queue.empty"))
         never_started = deck.starting and state[QueueState].retrying is None
         if never_started and state[AutoplayState].on:
-            return Outcome(state, result=NowPlaying(deck.track.ref, deck.track.title))
+            return Outcome(state, result=Stopped(stopped=False))
         state, read = retire(state)
         state, effects = stopped(state)
         return Outcome(
