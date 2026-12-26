@@ -2,10 +2,10 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Literal, Protocol
+from typing import Literal
 
-from ritmelli.audio.raw_voice.gate import Blocked, RawBlock
 from ritmelli.kernel import Constant
+from ritmelli.ports.session.microphone import Microphone, RawVoice
 from ritmelli.ports.session.relink import Clock
 
 LOOK_S = Constant(
@@ -18,20 +18,6 @@ LOOK_S = Constant(
 After = Literal["again", "next_link", "never"]
 
 
-class RawVoice(Protocol):
-    @property
-    def blocked(self) -> Blocked | None: ...
-    def allow(self, on: bool) -> None: ...
-    def take(self) -> tuple[RawBlock, ...]: ...
-    def close(self) -> None: ...
-
-
-class Microphone(Protocol):
-    def owe_part(self) -> None: ...
-    def part(self) -> bytes: ...
-    def due(self) -> bytes: ...
-
-
 class Voice:
     """The audio link is up while the text link lives and the person has the voice on. A
     mute shuts only the voice gate: the server counts the links that a session opens."""
@@ -39,12 +25,10 @@ class Voice:
     def __init__(
         self,
         open_mic: Callable[[], RawVoice | None],
-        microphone: Callable[[RawVoice, Callable[[], float]], Microphone],
         link: Callable[[str, Microphone, Callable[[], None]], Awaitable[After]],
         clock: Clock,
     ) -> None:
         self._open_mic = open_mic
-        self._new_microphone = microphone
         self._link = link
         self._clock = clock
         self._mic: RawVoice | None = None
@@ -112,7 +96,9 @@ class Voice:
         self._tries = group.create_task(self._try(self._resume, self._mic))
 
     async def _try(self, resume: str, mic: RawVoice) -> None:
-        """Whatever ends the audio link, the next one waits for the next text link."""
-        self._microphone = self._new_microphone(mic, self._clock.now)
+        """Whatever ends the audio link, the next one waits for the next text link. That
+        one may be up already, when the audio link takes long to hang up."""
+        self._microphone = Microphone(mic, self._clock.now)
         await self._link(resume, self._microphone, lambda: None)
-        self._resume = None
+        if self._resume == resume:
+            self._resume = None
