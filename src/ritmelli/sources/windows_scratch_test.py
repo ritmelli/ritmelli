@@ -267,7 +267,8 @@ print(f"{sum(verdicts)} of {len(verdicts)} pass")
     'real_youtube.py': r'''"""One video of YouTube three times, through the child of the source, each in a new folder: with
 nothing in it, with <id>.webm of other bytes that another process holds, and with <id>.webm.part
 of other bytes. Passes when the files are equal, each decodes to its end, and the held file is
-as it was. It prints no address and no visitor, and touches no folder of an installed app.
+as it was. It prints no address and no visitor. The child has a temp and a cache folder of its
+own, so it touches nothing of an installed app.
 
     python real_youtube.py <tree> <ffmpeg.exe> <video id> [--only-part <sha256>] [--pause 60]
 """
@@ -297,11 +298,13 @@ ffmpeg = str(given.ffmpeg.resolve())
 
 def download(folder):
     path = os.pathsep.join(filter(None, [str(given.tree.resolve() / "src"), os.environ.get("PYTHONPATH")]))
-    child = subprocess.run(
-        [sys.executable, "-m", "ritmelli.app", "--source", "youtube"],
-        input=json.dumps({"id": 1, "op": "download", "target": given.video, "folder": str(folder)}) + "\n",
-        capture_output=True, text=True, encoding="utf-8", timeout=600, env=os.environ | {"PYTHONPATH": path},
-    )
+    with tempfile.TemporaryDirectory(prefix="other-site-", ignore_cleanup_errors=True) as own:
+        apart = dict.fromkeys(("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME"), own)
+        child = subprocess.run(
+            [sys.executable, "-m", "ritmelli.app", "--source", "youtube"],
+            input=json.dumps({"id": 1, "op": "download", "target": given.video, "folder": str(folder)}) + "\n",
+            capture_output=True, text=True, encoding="utf-8", timeout=600, env=os.environ | {"PYTHONPATH": path} | apart,
+        )
     said = [each for each in map(json.loads, child.stdout.splitlines()) if "progress" not in each]
     return said[-1] if said else {"error": f"the child quit with {child.returncode}"}
 
