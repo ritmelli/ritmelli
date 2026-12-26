@@ -10,19 +10,23 @@ from ritmelli.ports.session.states import UNOPENED_BYTES
 from ritmelli.ports.session.states_test import TICK, Session, message, snapshot
 
 MIB = 1024 * 1024
-HUGE = "\u6b4c" * 400
+LETTER = "\u6b4c"
+HUGE = LETTER * 400
+ONE = Entry("q1", "mock:one", "One")
+NOW = Track("mock:now", HUGE)
 
 
-def queued(*entries: Entry) -> str:
-    playing = PlaybackState(track=Track("mock:now", HUGE), status="playing")
+def queued(*entries: Entry, now: Track | None = NOW) -> str:
+    playing = PlaybackState(track=now, status="playing")
     return snapshot(7, playing, QueueState(items=entries))
 
 
-def padded(size: int) -> str:
-    """A message of this many bytes, with two entries in the queue."""
-    first = Entry("q1", "mock:one", "One")
-    bare = len(message(queued(first, Entry("q2", "mock:two", ""))))
-    return queued(first, Entry("q2", "mock:two", "x" * (size - bare)))
+def padded(size: int, *first: Entry, now: Track = NOW) -> str:
+    """A message of this many bytes: the title of its last entry fills it."""
+    bare = len(message(queued(*first, Entry("last", "mock:last", ""), now=now)))
+    letters, rest = divmod(size - bare, len(json.dumps(LETTER)) - len('""'))
+    title = LETTER * letters + "x" * rest
+    return queued(*first, Entry("last", "mock:last", title), now=now)
 
 
 def sent(raw: str) -> str:
@@ -45,26 +49,47 @@ def test_a_queue_one_entry_too_long_goes_out_without_its_last() -> None:
 
 def test_entries_with_huge_titles_go_out_as_many_as_fit() -> None:
     entries = [Entry(f"q{n}", f"mock:{n}", HUGE) for n in range(1000)]
-    text = sent(queued(*entries))
+    text = sent(queued(*entries, now=None))
     fit = len(json.loads(text)["state"]["queue"]["items"])
-    assert text == message(queued(*entries[:fit]))
-    one_more = message(queued(*entries[: fit + 1]))
+    assert text == message(queued(*entries[:fit], now=None))
+    one_more = message(queued(*entries[: fit + 1], now=None))
     assert len(text.encode()) < MIB <= len(one_more.encode())
 
 
-def test_a_message_at_the_limit_loses_an_entry_and_a_byte_shorter_goes_whole() -> None:
-    longest = padded(MIB - 1)
+def test_only_a_message_too_long_has_the_texts_of_its_songs_cut() -> None:
+    entries = [Entry(f"q{n}", f"mock:{n}", f"Track {n}") for n in range(1, 100)]
+
+    def titled(letters: int) -> str:
+        text = LETTER * letters
+        first = Entry("q0", "mock:now", text, channel=text)
+        return queued(first, *entries, now=Track("mock:now", text, channel=text))
+
+    nine_tenths = titled(37_500)
+    assert 900_000 < len(message(nine_tenths)) < MIB
+    assert sent(nine_tenths) == message(nine_tenths)
+    assert sent(titled(175_000)) == message(titled(1000))
+
+
+def test_at_the_limit_long_texts_are_cut_and_then_the_last_entry_goes() -> None:
+    longest = padded(MIB - 1, ONE)
     assert sent(longest) == message(longest)
-    assert sent(padded(MIB)) == message(queued(Entry("q1", "mock:one", "One")))
+    cut = Entry("last", "mock:last", LETTER * 1000)
+    assert sent(padded(MIB, ONE)) == message(queued(ONE, cut))
+
+    huge = Entry("huge", "mock:huge", HUGE)
+    entries = [huge] * (MIB // (len(queued(ONE, huge)) - len(queued(ONE))) - 1)
+    title = LETTER + "x" * 1000
+    long, short = Track("mock:now", title), Track("mock:now", title[:1000])
+    fits = message(padded(MIB - 1, *entries, now=short))
+    assert sent(padded(MIB, *entries, now=long)) == fits
+    lost_one = message(queued(*entries, now=short))
+    assert sent(padded(MIB + 1, *entries, now=long)) == lost_one
 
 
-@pytest.mark.parametrize(
-    ("size", "opened"),
-    [(99_000, False), (int(UNOPENED_BYTES), False), (int(UNOPENED_BYTES) + 1, True)],
-)
-def test_only_a_message_past_unopened_bytes_is_opened_and_no_byte_changes(
-    monkeypatch: pytest.MonkeyPatch, size: int, opened: bool
+@pytest.mark.parametrize("size", [99_000, int(UNOPENED_BYTES)])
+def test_a_message_up_to_unopened_bytes_is_not_opened_and_no_byte_changes(
+    monkeypatch: pytest.MonkeyPatch, size: int
 ) -> None:
-    raw, loads = padded(size), Mock(wraps=json.loads)
+    raw, loads = padded(size, ONE), Mock(wraps=json.loads)
     monkeypatch.setattr(json, "loads", loads)
-    assert (sent(raw), loads.called) == (message(raw), opened)
+    assert (sent(raw), loads.called) == (message(raw), False)

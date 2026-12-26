@@ -1,9 +1,13 @@
 import asyncio
+import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from functools import reduce
 
+import pytest
+
 from ritmelli.features.mix.state import MixState
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.keeper import Snapshot
 from ritmelli.ports.session.states import States
@@ -55,21 +59,38 @@ class Session:
         yield
         running.cancel()
 
+    async def slide(self, raws: list[str]) -> None:
+        async with self.linked():
+            for raw in raws:
+                self.states.heard(raw)
+                await self.passes(TICK)
+            await self.passes(1)
+
 
 def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -> None:
     session = Session()
     raws = [snapshot(rev, MixState(volume=rev / 50)) for rev in range(50)]
-
-    async def slide() -> None:
-        async with session.linked():
-            for raw in raws:
-                session.states.heard(raw)
-                await session.passes(TICK)
-            await session.passes(1)
-
-    asyncio.run(slide())
+    asyncio.run(session.slide(raws))
     expected = [(0, 0), (13, 13), (26, 26), (39, 39), (52, 49)]
     assert session.sent == [(n * TICK, message(raws[rev])) for n, rev in expected]
+
+
+def test_the_wait_after_a_slow_cut_counts_from_when_its_snapshot_goes_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session, loads = Session(), json.loads
+
+    def slow(text: str) -> object:
+        session.at += 1
+        return loads(text)
+
+    monkeypatch.setattr(json, "loads", slow)
+    long = QueueState(items=(Entry("q1", "mock:one", "x" * 100_000),))
+    volumes = [MixState(volume=rev / 50) for rev in range(1, 50)]
+    raws = [snapshot(rev, part) for rev, part in enumerate([long, *volumes])]
+    asyncio.run(session.slide(raws))
+    expected = [(0, 0), (13, 13), (26, 26), (39, 39), (52, 49)]
+    assert session.sent == [(1 + n * TICK, message(raws[rev])) for n, rev in expected]
 
 
 def test_an_equal_snapshot_goes_out_only_for_a_reply_that_waits_for_it() -> None:

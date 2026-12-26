@@ -20,6 +20,11 @@ TEXT_MESSAGE_BYTES = Constant(
     "bytes",
     why="The server can refuse a message that reaches this, which ends the session.",
 )
+CUT_TEXT_LETTERS = Constant(
+    1000,
+    "letters",
+    why="The app takes a title of any length, and one alone can fill a message.",
+)
 UNOPENED_BYTES = Constant(
     100_000,
     "bytes",
@@ -30,14 +35,27 @@ type SayRaw = Callable[[str], Awaitable[None]]
 type Sleep = Callable[[float], Awaitable[None]]
 
 
-def _cut(message: str) -> str:
-    """Keeps the first QUEUE_ITEMS entries of the queue, or as many of them as fit.
+def _with_cut_texts(song: dict[str, object]) -> dict[str, object]:
+    most = int(CUT_TEXT_LETTERS)
+    return {k: v[:most] if isinstance(v, str) else v for k, v in song.items()}
 
+
+def _cut(message: str) -> str:
+    """Keeps the first QUEUE_ITEMS entries of the queue.
+
+    If the message still reaches TEXT_MESSAGE_BYTES, each text of the track and of
+    the entries keeps its first CUT_TEXT_LETTERS, and then as many entries as fit stay.
     json.dumps escapes what is not ASCII, so each letter it gives is one byte.
     """
     said = json.loads(message)
     queue = said["state"]["queue"]
-    entries = queue["items"][: int(QUEUE_ITEMS)]
+    queue["items"] = queue["items"][: int(QUEUE_ITEMS)]
+    shorter = json.dumps(said)
+    if len(shorter) < TEXT_MESSAGE_BYTES:
+        return shorter
+    playback = said["state"]["playback"]
+    playback["track"] = playback["track"] and _with_cut_texts(playback["track"])
+    entries = [_with_cut_texts(entry) for entry in queue["items"]]
     queue["items"] = []
     bare = len(json.dumps(said)) - len(", ")
     ends = accumulate(len(f", {json.dumps(entry)}") for entry in entries)
@@ -86,8 +104,9 @@ class States:
             later = {rev for rev in self._owed if rev > self._rev}
             if self._newest and (self._newest != self._sent or later != self._owed):
                 self._sent, self._owed = self._newest, later
+                message = self._message()
                 self._next_at = self._now() + 1 / STATES_PER_SECOND
-                await self._say(self._message())
+                await self._say(message)
 
     def _message(self) -> str:
         message = f'{{"type": "state", "rev": {self._rev}, {self._newest}'
