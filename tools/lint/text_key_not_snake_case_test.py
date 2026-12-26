@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 import text_key_not_snake_case as rule
+from run_test import read
 
-ROOT = Path(__file__).resolve().parents[2]
 OCCURRENCES = {
     "#782": ("ui/src/pieces/shutdown/texts.toml", 25, "shutdown.offText"),
     "#788": ("ui/src/pieces/welcome/texts.toml", 45, "devices.discordHint"),
@@ -17,17 +17,22 @@ NEIGHBOURS = """\
 """
 
 
-def flagged(path: str, source: str) -> list[int]:
-    assert ROOT / path in ROOT.glob(rule.FILES)
-    found = rule.check(Path(path), ast.parse(""), source)
+def flagged(source: str) -> list[int]:
+    found = rule.check(Path(), ast.parse(""), source)
     return [line for line, _ in found]
 
 
 @pytest.mark.parametrize("pr", OCCURRENCES)
 def test_it_flags_each_occurrence(pr: str) -> None:
-    path, line, key = OCCURRENCES[pr]
-    assert flagged(path, "\n" * (line - 1) + f'["{key}"]\n') == [line]
+    _, line, key = OCCURRENCES[pr]
+    assert flagged("\n" * (line - 1) + f'["{key}"]\n') == [line]
 
 
 def test_snake_case_neighbours_pass() -> None:
-    assert flagged("ui/src/pieces/offline/texts.toml", NEIGHBOURS) == []
+    assert flagged(NEIGHBOURS) == []
+
+
+def test_it_reads_each_texts_toml_of_src_and_no_other_toml(tmp_path: Path) -> None:
+    wanted = sorted(["ui/src/texts.toml", *(path for path, *_ in OCCURRENCES.values())])
+    planted = (*wanted, "ui/src/pieces/search/tokens.toml", "ui/texts.toml")
+    assert read(rule.FILES, tmp_path, planted) == wanted
