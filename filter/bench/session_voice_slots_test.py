@@ -3,6 +3,7 @@ import sys
 import pytest
 from filter_test import ANOTHER, MICROPHONE, ONE, TWO, Open, noise, raw
 from filter_test import layout as layout
+from filter_test import name as name
 from filter_test import now as now
 from filter_test import opened as opened
 
