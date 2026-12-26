@@ -77,3 +77,26 @@ def test_the_app_stops_at_once_with_a_reader_that_takes_nothing(
 
     assert served(planted(request), phone, talk) < 1
     assert [record.getMessage() for record in caplog.records] == []
+
+
+def test_the_app_stops_in_the_turn_that_loses_a_reader_that_takes_nothing(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = list[web.Request]()
+    monkeypatch.setattr(http_local.Encoded, "state", long_state)
+
+    def kept(each: web.Request, /) -> Role:
+        asked.append(each)
+        return Role.PHONE
+
+    async def talk(client: Client) -> tuple[bool, bool]:
+        with await stalled(client):
+            transport = asked[0].transport
+            assert transport is not None
+            transport.abort()
+            await asyncio.sleep(0)
+            lost = asked[0].protocol.writing_paused, asked[0].transport is None
+            await client.app.shutdown()
+        return lost
+
+    assert served(planted(request), kept, talk) == (True, True)
