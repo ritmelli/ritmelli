@@ -138,7 +138,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     untitled: dict[str, Json] = {"id": "fixture0002", "added": "2000"}
     records: list[Json] = [kept, "loose", untitled]
     theme: dict[str, Json] = {"dark": True}
-    left: list[dict[str, Json]] = [{"ref": e, "label": "L", "starts": 0} for e in "abcd"]
+    left: list[dict[str, Json]] = [{"ref": e, "label": e, "starts": 0} for e in "abcd"]
     shelf_file: dict[str, Json] = {
         "version": 1,
         "records": records,
@@ -157,7 +157,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
         raise PermissionError(13, "held by another program")
 
     monkeypatch.setattr(disk, "write", held)
-    asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "L"),), ("b",))
+    asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "d"),), ("b",))
     with pytest.raises(PermissionError):
         run.save_shelf(asked, events.append)
     monkeypatch.undo()
