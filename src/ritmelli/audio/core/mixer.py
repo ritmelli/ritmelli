@@ -147,7 +147,7 @@ class Mixer:
         edges = np.minimum(1.0, np.minimum(t, tone_s - t) / tone_ramp_s)
         tone = 10 ** (tone_db / 20) * np.sin(2 * np.pi * tone_hz * t) * edges
         self._tone = tone.astype(np.float32)
-        self._toned = len(self._tone)
+        self._toned, self.tones_taken = len(self._tone), list[int]()
         self.mute = False
         self.preset: Preset | None = None
         self.frame, self.aired, self.out_seconds = 0, 0, 0.0
@@ -303,6 +303,7 @@ class Mixer:
                 self._ducking = (10 ** (-command.db / 20), until)
             case Tone():
                 self._toned = len(self._tone) if self.mute else 0
+                self.tones_taken.append(command.token)
             case _:
                 self._apply_transition(command)
 
