@@ -10,10 +10,14 @@ from typing import Any
 
 import pytest
 
+from ritmelli.diagnostics.journal import FILE
 from ritmelli.features.pairing.ops.hashed import hashed
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import mock
 from ritmelli.transports.http_local import COOKIE, REMOTE
+
+if sys.platform == "win32":
+    from _winapi import CreateJunction
 
 ONE = {"qid": "q1", "ref": "mock:one", "title": "One"}
 FIXTURE = Path(folder.__file__).with_name("fixtures") / "v0.4.1"
@@ -45,6 +49,13 @@ def first_state(address: str, /) -> Any:
     events = asked(address, "GET", "/api/events")
     lines = [events.readline() for _ in range(5)]
     return json.loads(lines[-1].removeprefix(b"data: "))["state"]
+
+
+def link(path: Path, target: Path, /) -> None:
+    if sys.platform == "win32":
+        CreateJunction(str(target), str(path))
+    else:
+        path.symlink_to(target)
 
 
 def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
@@ -172,13 +183,21 @@ def test_data_opens_the_folder_of_the_base_under_the_seed_and_starts_again_with_
     assert capsys.readouterr().err.splitlines() == [NOTE, NOTE]
 
 
-def test_data_whose_folder_is_the_one_of_this_pc_exits_with_2_and_says_why(
+def test_data_that_is_or_leads_into_the_folder_of_this_pc_exits_with_2_and_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    local = tmp_path / "local"
+    local, draft = tmp_path / "local", tmp_path / "draft"
+    logs = local / "Ritmelli" / "logs"
+    logs.mkdir(parents=True)
+    (logs / FILE).write_text("{}\n", "utf-8")
+    (draft / "Ritmelli").mkdir(parents=True)
+    link(draft / "Ritmelli" / "logs", logs)
+    before = {p: p.is_file() and p.read_bytes() for p in local.rglob("*")}
     monkeypatch.setattr(folder, "base", lambda: local)
-    assert mock.main(["--data", str(local)]) == 2
-    assert capsys.readouterr().err == (
-        f"--data {local}: {local / 'Ritmelli'} is or leads into the data folder of"
-        " this PC, which --mock never opens\n"
-    )
+    assert [mock.main(["--data", str(base)]) for base in (local, draft)] == [2, 2]
+    assert {p: p.is_file() and p.read_bytes() for p in local.rglob("*")} == before
+    assert capsys.readouterr().err.splitlines() == [
+        f"--data {base}: {base / 'Ritmelli'} is or leads into the data folder of"
+        " this PC, which --mock never opens"
+        for base in (local, draft)
+    ]
