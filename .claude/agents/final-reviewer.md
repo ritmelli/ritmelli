@@ -29,12 +29,13 @@ The request: a core PR names the owner's request on the line after `Kind: core`,
 `docs/CONTRIBUTING.md` of main (`git show origin/main:./docs/CONTRIBUTING.md`). Check that the spec falls in that type
 and that the PR does what it says. None fits: HOLD for authorization.
 
-A PR the gate marked as changing a check (`changes_a_check`): read that change as a change of the gate. HOLD unless the
-spec asks for that change to that file: for a Type 1 request, the section of the plan the spec points to names the
-file; for the other types, the issue or the owner's words do. Or the file is in the paths of the PR's kind in
-`kinds.toml` of main, such as `pyproject.toml` in a `youtube`, `port` or `source` PR, and the change stays in what that
-kind is for, the dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than
-the spec asks.
+A PR the gate marked as changing a check (`changes_a_check`): read that change as a change of the gate. For a Type 1
+request, HOLD unless the section of the plan the spec points to names the file. For the other types, also when the
+request is an issue, it covers each file the task needs, and the owner names none: HOLD when the body does not say, for
+each of these files, which check changes, how, and why the task needs it, or when the task does not need that change to
+that file. In a PR of another kind, HOLD unless the file is in the paths of that kind in `kinds.toml` of main, such as
+`pyproject.toml` in a `youtube`, `port` or `source` PR, and the change stays in what that kind is for, the dependencies,
+with no setting of a tool or a check. HOLD too, in any PR, when the change weakens a check more than the task needs.
 
 MERGE when no real problem is left. Taste does not hold a PR. A small point that does not make the repository worse is
 a note. HOLD with at least one real problem, with its file:line.
