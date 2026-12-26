@@ -1,10 +1,13 @@
+import _thread
+import signal
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import mutate
 import pytest
-from mutate_stopped_test import CHANGES, VALUES, plant
+from mutate_stopped_test import CHANGES, VALUES, case, plant
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -59,6 +62,29 @@ def test_as_many_changes_run_at_once_as_cores_each_in_its_copy(
     assert ran(3, {1, 2, 3}, ["3", "3-1", "3-2"], None) == 6
     assert ran(8, {1}, ["8", "8-1"], None) == 2
     assert ran(1, {1}, ["1"], b"caught") == 2
+
+
+def test_ctrl_c_while_other_changes_run_starts_no_later_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[int] = []
+
+    def failure(copy: Path, tests: list[Path], *_: str) -> bytes | None:
+        ran.append(case(copy))
+        if case(copy) == 2:
+            time.sleep(0.2)
+            _thread.interrupt_main()
+        if case(copy) > 2:
+            mutate.STOPPING.wait(1)
+        return b"beside others" if case(copy) == 1 else None
+
+    plant(tmp_path, monkeypatch, 2)
+    monkeypatch.setattr(mutate, "failure", failure)
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    with pytest.raises(KeyboardInterrupt):
+        mutate.survivors(tmp_path, "values.py", {1, 2, 3}, set())
+    signal.signal(signal.SIGINT, before)
+    assert max(ran) < 5
 
 
 @pytest.mark.timeout(10)

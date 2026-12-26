@@ -323,11 +323,12 @@ def uncaught(
     pool: ThreadPoolExecutor, path: str, planned: list[Mutant], made: list[Path]
 ) -> list[str]:
     root, free = made[0], [*made]
+    tests = {each: covering(each, path) for each in made}
 
     def answer(copy: Path, n: int, *again: str) -> bytes | None:
         (copy / path).write_bytes(planned[n][1])
         cache = f"-ocache_dir={root / '.pytest_cache' / str(n)}"
-        return failure(copy, covering(copy, path), cache, *again)
+        return failure(copy, tests[copy], cache, *again)
 
     def beside(n: int) -> bytes | None:
         mine = free.pop()
