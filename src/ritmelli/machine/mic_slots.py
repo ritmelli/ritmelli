@@ -208,11 +208,15 @@ def _unhosted(clsid: str) -> str | None:
         return _get(root, f"{HOSTED}{slot}", None)
 
 
+def _hosted(root: winreg.HKEYType) -> list[str | None]:
+    return [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
+
+
 def hosts_in_use() -> int:
     """How many hosts run a vendor MFX. It raises when Windows refuses to say."""
     try:
         with _open(SAVED_KEY, winreg.KEY_READ) as root:
-            hosted = [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
+            hosted = _hosted(root)
     except FileNotFoundError:
         return 0
     return len(HOST_CLSIDS) - hosted.count(None)
@@ -223,7 +227,7 @@ def _host_slot(vendor: str) -> int | None:
     free one, with the APO registration of the vendor but its name. None when all are
     taken."""
     with _create(SAVED_KEY, winreg.KEY_ALL_ACCESS) as root:
-        hosted = [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
+        hosted = _hosted(root)
         upper = [str(h).upper() if h else h for h in hosted]
         if vendor.upper() in upper:
             slot = upper.index(vendor.upper())

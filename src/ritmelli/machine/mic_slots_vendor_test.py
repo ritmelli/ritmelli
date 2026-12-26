@@ -46,7 +46,9 @@ def test_a_vendor_effect_counts_on_the_single_slot_on_the_list_and_inside_a_host
     assert [mic_slots.vendor_effects(name) for name in names] == vendor
     assert mic_slots.hosts_in_use() == 0
     assert reg.opened == {(0, reg.KEY_READ)}
-    for name in names[:4]:
+    mic_slots.put_on(names[0])
+    assert mic_slots.hosts_in_use() == 0
+    for name in names[1:4]:
         mic_slots.put_on(name)
     assert [mic_slots.vendor_effects(name) for name in names] == vendor
     assert mic_slots.hosts_in_use() == 1
