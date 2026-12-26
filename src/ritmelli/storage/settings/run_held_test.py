@@ -18,9 +18,10 @@ def test_a_file_let_go_within_the_wait_opens_and_is_saved_with_no_mark_and_no_co
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     refused, waits = unopened.holding(monkeypatch)
+    refused[:] = [tmp_path / "new" / "library" / "config.json"]
     opened(tmp_path / "new")
     save("mix.volume", 0.3)
-    assert waits == []
+    assert (refused, waits) == ([], [])
     path = unopened.planted(tmp_path, WHOLE)
     refused[:] = [path] * 99
     assert opened(tmp_path) == ((), 0.2, True)
