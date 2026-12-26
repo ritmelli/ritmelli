@@ -6,18 +6,18 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
-from ritmelli.sources.effects import AlbumTrack, AlbumTrackFound
+from ritmelli.sources.effects import AlbumTrack
 
 
-def swap(state: State, event: AlbumTrackFound, /) -> State:
-    queue, video, track = state[QueueState], event.of.hit.ref, event.track
+def swap(state: State, video: str, track: AlbumTrack | None, tag: str = "", /) -> State:
+    queue = state[QueueState]
     similar = (each for each in queue.items if each.similar)
     entry = next((e for e in similar if video_of(state, e.ref) == video), None)
     if track is None or entry is None or track.ref in left_out(state):
         return state
     kinds = {each.hit.ref: each.kind for each in state[AutoplayState].found}
     song = kinds.get(video, entry.kind or "song") == "song"
-    if song and event.of.tag == "cover":
+    if song and tag == "cover":
         return state
     items = tuple(
         swapped(state, each, track) if each is entry else each for each in queue.items

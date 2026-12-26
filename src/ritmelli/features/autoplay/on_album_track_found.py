@@ -19,7 +19,7 @@ def swap_for_album_track(state: State, event: AlbumTrackFound, /) -> Outcome[Res
     rows = (*autoplay.looked_up, now)
     looking_up = tuple(each for each in autoplay.looking_up if each != video)
     kept = state.put(replace(autoplay, looked_up=rows, looking_up=looking_up))
-    ordered = order_by_tempo(swap(kept, event))
+    ordered = order_by_tempo(swap(kept, video, event.track, event.of.tag))
     looked_up = rows_to_keep(ordered.state, rows, now)
     trimmed = replace(ordered.state[AutoplayState], looked_up=looked_up)
     after = ordered.state.put(trimmed)

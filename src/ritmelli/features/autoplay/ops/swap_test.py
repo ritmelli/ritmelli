@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
 from ritmelli.features.autoplay.on_album_track_found_test import OTHER, TEMPO, VIDEO
 from ritmelli.features.autoplay.ops.swap import swap, swapped
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
@@ -55,14 +56,14 @@ def test_its_album_track_takes_the_place_of_a_saved_clip_but_not_of_a_song() -> 
     )
     clip = Similar(Hit(CLIP, "Clip", 200.0, None, None), "video")
     cover = AlbumTrackFound(FindAlbumTrack(clip.hit, None, tag="cover"), album)
-    of_clip = AlbumTrackFound(FindAlbumTrack(clip.hit, "video"), album)
     listed = state.put(AutoplayState(found=(clip,)))
     known = SAVED.put(QueueState(items=(CASED, replace(back, kind="video"))))
-    for start, event in ((listed, cover), (known, cover), (state, of_clip)):
-        assert swap(start, event)[QueueState].items == (CASED, swapped)
+    for start, tag in ((listed, "cover"), (known, "cover"), (state, "")):
+        assert swap(start, CLIP, album, tag)[QueueState].items == (CASED, swapped)
     for found in ((replace(clip, kind="song"),), ()):
         song = state.put(AutoplayState(found=found))
-        assert swap(song, cover) == song
+        after = swap_for_album_track(song, cover).state
+        assert after[QueueState].items == (CASED, back)
 
 
 @pytest.mark.parametrize(
