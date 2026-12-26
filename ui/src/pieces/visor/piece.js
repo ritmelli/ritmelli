@@ -524,7 +524,7 @@ export function mount(root, tools, summary) {
   const capture = summary?.hero ?? root;
   root.addEventListener("pointerdown", (event) => {
     if (event.button || !length()) return;
-    if (event.pointerType === "touch") event.preventDefault();
+    if (event.pointerType !== "mouse") event.preventDefault();
     capture.setPointerCapture(event.pointerId);
     const x = event.clientX - root.getBoundingClientRect().left;
     const column = Math.floor((x + shift) / columnPx);
