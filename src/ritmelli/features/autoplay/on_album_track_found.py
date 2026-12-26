@@ -28,4 +28,5 @@ def swap_for_album_track(state: State, event: AlbumTrackFound, /) -> Outcome[Res
     saved = SaveAlbumTracks(looked_up)
     looked = look_again(after)
     effects = (saved, *ordered.effects, *looked.effects)
-    return Outcome(looked.state, effects=effects, events=again)
+    events = (*again, *looked.events)
+    return Outcome(looked.state, effects=effects, events=events)
