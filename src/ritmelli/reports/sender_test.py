@@ -36,8 +36,9 @@ def nothing() -> None: ...
 
 
 class Run(Server, threading.Event):
-    """Gives its answers in order, and only the sleeps of the sender move its clock. In
-    each sleep the next of `meanwhile` happens, and with none left the sender stops."""
+    """Gives its answers in order, and only the waits of the sender move its clock. In
+    each wait the next of `meanwhile` happens, and with none left the sender stops.
+    `rested` keeps its short rests, which move nothing."""
 
     def __init__(self, patch: pytest.MonkeyPatch, root: Path, *answers: Answer) -> None:
         threading.Event.__init__(self)
@@ -47,7 +48,6 @@ class Run(Server, threading.Event):
         self.code, self.meanwhile = Installation(root), list[Callable[[], None]]()
         self.may: Callable[[Report], bool] = lambda _: True
         self.choice, self.connected = YES, 0
-
         self.rested = list[float]()
 
         class Inline(threading.Thread):
@@ -176,7 +176,7 @@ def chosen(
     unsaid, codes, real = list[TelemetryState](), set[str | None](), disk.write
     envelope = Report.envelope
 
-    def say(now: str, *_: float) -> None:
+    def say(now: str) -> None:
         if now == when:
             run.choose(*unsaid)
             unsaid.clear()
