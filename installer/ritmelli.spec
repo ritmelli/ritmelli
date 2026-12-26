@@ -18,7 +18,8 @@ with open(commit_file, "w", encoding="ascii") as f:
 icon = os.path.join(SPECPATH, "ritmelli.ico")
 filter_build = os.path.join(SPECPATH, os.pardir, "filter", "apo", "saida")
 filter_files = [(os.path.join(filter_build, name), "microfone") for name in ("micfx.dll", "voz.dll", "micfx.sources")]
-filter_files += [(os.path.join(SPECPATH, os.pardir, "filter", "abi", "ring.layout.json"), "microfone")]
+layouts = ("ring.layout.json", "raw_voice.layout.json")
+filter_files += [(os.path.join(SPECPATH, os.pardir, "filter", "abi", name), "microfone") for name in layouts]
 data = collect_data_files(
     "ritmelli", includes=["**/messages.toml", "features/voice/effects/*.toml", "ports/voice_changer/voices.json"]
 )
