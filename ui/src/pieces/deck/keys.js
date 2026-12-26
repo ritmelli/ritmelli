@@ -20,7 +20,7 @@ export function pageKeys({ send, mirror }, toggle) {
     if (!pageKeyActs(event)) return;
     const deck = mirror.state.playback;
     if (space) toggle();
-    else if (event.key === "Escape" && (deck?.track || deck?.error)) {
+    else if (event.key === "Escape" && (deck?.track || deck?.error?.key === "queue.play_failed")) {
       event.preventDefault();
       send("stop", {}).then((reply) => {
         if (!reply.ok) notice(reply.error);
