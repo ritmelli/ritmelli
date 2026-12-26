@@ -22,9 +22,10 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     new, blocked = read_new(
         here / NAME, VERSION, AutoplayState, "analyzed", "tempos", notes
     )
-    found = {each.ref: each for each in (*old, *new.analyzed)}
+    named = {each.ref for each in new.analyzed}
+    found = (*(each for each in old if each.ref not in named), *new.analyzed)
     memory[NAME] = (here / NAME, blocked)
-    autoplay = replace(state[AutoplayState], analyzed=tuple(found.values()))
+    autoplay = replace(state[AutoplayState], analyzed=found)
     library = state[LibraryState]
     measured = replace(library, shelf=take_tempos(library.shelf, autoplay.analyzed))
     return state.put(autoplay).put(measured), tuple(notes)
