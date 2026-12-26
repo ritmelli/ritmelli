@@ -279,7 +279,8 @@ def test_the_file_is_the_agreed_one_and_the_last_welcome_takes_the_place() -> No
                 links.append(await dialed(pc, secrets[used]))
                 given = (await links[-1].receive_json())["resume"]
                 secrets.append(AGAIN | {"resume": given})
-            assert await closed(await dialed(pc, secrets[1])) == 4401
+            for dead in secrets[1 : used + 3]:
+                assert await closed(await dialed(pc, dead)) == 4401
             for link in links[::order]:
                 await link.send_json(LATER)
                 await link.send_json(CAPS)
@@ -301,7 +302,9 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
         new = await linked(relay, pc)
         for dead in (HELLO, HELLO | {"invite": relay.resume}, AGAIN | {"resume": lost}):
             assert await closed(await dialed(pc, dead)) == 4401
-        await new.send_json(FROM_PC["nothing playing"] | {"protocol": 2})
+        state = FROM_PC["nothing playing"] | {"protocol": 2}
+        for each in (CAPS, FROM_PC["a reply with data"], state):
+            await new.send_json(each)
         for last in (FROM_PC["the person pressed stop"], CAPS | {"role": "pc"}):
             old, new = new, await dialed(pc, AGAIN | {"resume": relay.resume})
             assert (await new.receive_json())["type"] == "welcome"
@@ -339,7 +342,8 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         broken.append((json.dumps(HELLO | AGAIN | {"protocol": 2}), 4426))
         early = [(each, HELLO) for each in FROM_PC.values() if each["type"] != "hello"]
         early += [(HELLO, each) for each in FROM_PC.values() if each["type"] != "caps"]
-        for sent in (*early, (HELLO, CAPS, HELLO)):
+        later = [(first, LATER, second) for first, second in early]
+        for sent in (*early, *later, (HELLO, CAPS, HELLO)):
             assert await closed(await dialed(pc, *sent)) == 4400
         for text, close in broken:
             assert await closed(await dialed(pc, LATER, text)) == close
