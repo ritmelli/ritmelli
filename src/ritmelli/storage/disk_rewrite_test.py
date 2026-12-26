@@ -94,17 +94,24 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     path.write_bytes(b"old")
     outside, seen = Outside(path, monkeypatch), list[disk.Held]()
     outside.swaps = True
-    outside.at[2] = lambda: path.write_bytes(b"theirs")
-    outside.at[4] = lambda: outside.holds(False)
+    outside.at[2] = lambda: (path.write_bytes(b"theirs"), outside.holds(False))
 
     def kept(held: disk.Held, /) -> None:
         seen.append(held)
-        if len(seen) == 5:
+        if len(seen) == 3:
             path.write_bytes(b"last")
 
     assert disk.rewrite(path, after, kept) == b"last"
     assert path.read_bytes() == b"new after last"
-    assert seen == [b"old", b"old", b"theirs", b"theirs", b"theirs", b"last"]
+    assert seen == [b"old", b"old", b"theirs", b"last"]
+
+    def chased(held: disk.Held, /) -> tuple[bytes, None]:
+        path.write_bytes(f"after {held!r}"[:200].encode() + bytes(len(outside.waits)))
+        return b"new", None
+
+    with pytest.raises(PermissionError, match=r"^settings\.json changed as it was saved$"):
+        disk.rewrite(path, chased, nothing)
+    assert len(outside.waits) == 102
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -126,6 +133,11 @@ def test_a_file_is_kept_by_a_link_and_with_no_links_by_a_copy_or_by_moving_it(
     disk.keep(path, b"old", copied)
     assert (copied.samefile(path), copied.read_bytes()) == (False, b"old")
     disk.keep(path, unread, moved)
-
     assert (path.exists(), moved.read_bytes()) == (False, b"old")
+    path = copied
+    outside = Outside(moved, monkeypatch)
+    outside.swaps = True
+    with pytest.raises(PermissionError):
+        disk.keep(path, b"old", moved)
+
     assert outside.waits == []
