@@ -2,7 +2,7 @@
 the module, Sentry finds the function and the line in the .pdb of that build."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePath
 
 
@@ -23,6 +23,11 @@ class Module:
                 address = None
         parts = (self.name, self.version, address)
         return [each for each in parts if each is not None]
+
+    def shown(self) -> "Module":
+        """As a context tells it, with a `v` before the version: Sentry replaces a text
+        that looks like an IP address in a context, and `1.2.0.0` does."""
+        return replace(self, version=self.version and f"v{self.version}")
 
     def interfaces(self, numbers: Mapping[str, float] | None, /) -> dict[str, object]:
         """One line of text when Sentry has too little to look the address up. Else the

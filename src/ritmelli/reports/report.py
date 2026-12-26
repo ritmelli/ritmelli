@@ -73,7 +73,8 @@ class Opened:
     windows: str | None = None
 
     def _told(self, *names: str) -> Fields:
-        whole = asdict(self, dict_factory=lambda pairs: _present(dict(pairs)))
+        told = replace(self, module=self.module and self.module.shown())
+        whole = asdict(told, dict_factory=lambda pairs: _present(dict(pairs)))
         return {name: whole[name] for name in names if name in whole}
 
     def facts(self) -> Fields:

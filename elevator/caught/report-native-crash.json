@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/reports/report.py", "rule": "W505", "time": "2026-12-26T01:28:21+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/reports/report.py", "rule": "SLF001", "time": "2026-12-26T01:28:21+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "29bb140004700736276e713ae9c4ff7a6071c625147298dcf9106320ff522f1c"
+  "fingerprint": "510d149ea747cd36834fa8c0f126d0574caa40c8da78a0a2cd158ae78f36f2d5"
 }
