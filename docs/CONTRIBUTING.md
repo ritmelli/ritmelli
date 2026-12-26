@@ -149,7 +149,8 @@ after the fix (`the build stops when ...`). No PR number.
 4. `## Proof`, the proof card. It ends with `Verdict: PASS on <head>`, and the Budget check reads that line: see
    "Its proof".
 5. `## Review`, the review rounds: a `Round <n>` line for each round that `review.toml` sets, each finding and what was
-   done with it, then `No open findings.` The Body step of the Budget check reads them.
+   done with it, then `No open findings.`, or the line that `.claude/rules.md` gives for a finding left open after the
+   third push. The Body step of the Budget check reads them.
 
 The `Citations` step of the Budget check reads each `path:N` or `path:N-M` in backticks, in every section, as a file at
 the head whose path ends with `path`. It fails when the head lacks the file or the line. A citation of another tree,
@@ -208,10 +209,10 @@ of `src/ritmelli/features/`, such as the catalog test and the conformance, are c
 
 - At most 400 changed lines, added plus removed. The paths in `.github/uncounted-paths.txt`, such as `uv.lock` and the
   fixtures, do not count. Bigger: split it.
-- At most 3 pushes after the PR opens. Past that, close it and start again with a smaller plan. A push that only merges
-  the base does not count, keeps the proof and needs no review round, also when it resolves a conflict; a change of the
-  merge outside its conflicts counts as a push. The required checks still apply, the merge queue tests the merged code,
-  and the final review sees the resolution.
+- At most 3 pushes after the PR opens. Past that, close it and start again with a smaller plan; `.claude/rules.md` says
+  which finding may stay open instead. A push that only merges the base does not count, keeps the proof and needs no
+  review round, also when it resolves a conflict; a change of the merge outside its conflicts counts as a push. The
+  required checks still apply, the merge queue tests the merged code, and the final review sees the resolution.
 
 The Budget check counts both.
 
