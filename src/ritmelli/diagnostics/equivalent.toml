@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/diagnostics/uncaught.py"
+function = "Ear.emit"
+change = "hearing == [self] and logging.lastResort -> hearing == [self]"
+why = "Only the type checker reads logging.lastResort as a value that can be None: neither the app nor a library it brings sets it."

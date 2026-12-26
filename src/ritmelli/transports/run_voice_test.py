@@ -1,6 +1,7 @@
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -60,6 +61,11 @@ class Pc:
         self.prepared.append((voice_engine, voices, layout))
 
 
+def of_the_pedal(recorded: list[dict[str, Any]], /) -> list[dict[str, Any]]:
+    pedal_off = "voice.pedal_off_"
+    return [each for each in recorded if each.get("code", "").startswith(pedal_off)]
+
+
 @pytest.mark.parametrize(
     ("saved_voice", "saved_hz", "voice", "hz"),
     [("high", 112.4, "high", 112.4), ("gone", 30.0, "deep", None)],
@@ -69,6 +75,7 @@ def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
     saved_hz: float,
     voice: str,
     hz: float | None,
+    recorded: list[dict[str, Any]],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -87,16 +94,23 @@ def test_with_a_card_and_every_voice_file_the_pedal_comes_next_to_the_alien(
     )
     folders = {"deep": VOICES / "deep-v1", "high": VOICES / "high-v1"}
     assert seen.prepared == [(VOICES / "engine-v1", folders, LAYOUT)]
+    assert of_the_pedal(recorded) == []
 
 
 @pytest.mark.parametrize(
-    ("cards", "missing", "blocker"),
+    ("cards", "missing", "blocker", "reason"),
     [
-        ([], [], "no graphics card for DirectML"),
+        (
+            [],
+            [],
+            "no graphics card for DirectML",
+            {"code": "voice.pedal_off_no_card", "numbers": {}},
+        ),
         (
             ["A graphics card"],
             [FIRST, "high-v1/voz.json"],
             MISSING,
+            {"code": "voice.pedal_off_files", "numbers": {"missing": 2}},
         ),
     ],
     ids=["no card", "two files missing"],
@@ -105,6 +119,8 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     cards: list[str],
     missing: list[str],
     blocker: str,
+    reason: dict[str, Any],
+    recorded: list[dict[str, Any]],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -117,6 +133,9 @@ def test_with_no_card_or_a_voice_file_missing_no_pedal_is_listed_and_the_log_say
     ids = [each.id for each in started.effects]
     assert (started.pedal, "voice-changer" in ids) == (None, False)
     assert capsys.readouterr().err == f"voice changer pedal off: {blocker}\n"
+    [told] = of_the_pedal(recorded)
+    stamp = {"at": told["at"], "up": told["up"], "process": "app"}
+    assert told == stamp | {"kind": "reason", "opens": False} | reason
 
 
 def test_the_exe_looks_for_the_voices_in_the_folder_next_to_it(
