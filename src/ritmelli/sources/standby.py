@@ -1,5 +1,6 @@
-"""Keep the upcoming autoplay track off the shelf. A transition and the deck
-can ask for the same audio while it is still being prepared."""
+"""Keep audio off the shelf: the upcoming autoplay track, and a track a person chose
+once its stream is refused. A transition and the deck can ask for the same audio while
+it is still being prepared."""
 
 import contextlib
 import stat
@@ -12,6 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Any
+from weakref import WeakSet
 
 from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
@@ -22,6 +24,9 @@ from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
+BACKUP_WAIT = Constant(
+    15, "s", why="The 20 s of skip less FREEZE_S. The address takes some of those 20 s."
+)
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
@@ -41,21 +46,22 @@ class Pending:
 
 kept: OrderedDict[str, Pending] = OrderedDict()
 evicted: dict[str, Pending] = {}
+told: WeakSet[Growing] = WeakSet()
 lock = Lock()
 
 
-def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
+def _release(cache: dict[str, Pending], ref: str, old: Pending | None) -> None:
     with lock:
-        if cache.get(ref) is old:
+        if old and cache.get(ref) is old:
             cache.pop(ref).folder.cleanup()
 
 
-def _said(target: str, error: Exception) -> None:
-    print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+def _said(target: str, error: Exception, subject: str = "autoplay") -> None:
+    print(f"{subject}: {type(error).__name__} preparing {target}", file=sys.stderr)
 
 
-def _report(target: str, error: Exception) -> None:
-    _said(target, error)
+def _report(target: str, error: Exception, subject: str = "autoplay") -> None:
+    _said(target, error, subject)
     match error:
         case children.NotRequested():
             return
@@ -70,7 +76,7 @@ def _report(target: str, error: Exception) -> None:
     diagnostics.reason(f"standby.{how}")
 
 
-def _download(target: str, timeout: float) -> Pending:
+def _download(target: str, timeout: float | None) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
     pending = Pending(folder, Future(), Future())
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
@@ -115,21 +121,25 @@ def _download(target: str, timeout: float) -> Pending:
 def _pending(
     effect: Resolve,
     target: str,
-    timeout: float,
+    timeout: float | None,
     retrying: bool,
     wanted: Callable[[], bool] | None = None,
 ) -> Pending | None:
     with lock:
         if wanted is not None and not wanted():
             return None
-        if retrying:
+        if effect.similar and retrying:
             previous = kept.get(effect.ref)
             return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
-        if effect.stream_error is not None:
+        if effect.similar and effect.stream_error is not None:
             return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
+        if saved and effect.stream_error is not None and saved.answer.done():
+            if isinstance(saved.answer.result(), children.SourceFailed):
+                saved.folder.cleanup()
+                saved = None
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
             pending = Pending(saved.folder, saved.answer, saved.ready)
@@ -198,7 +208,7 @@ def _wait(
     progressive: bool,
     timeout: float,
     wanted: Callable[[], None],
-) -> None:
+) -> float:
     deadline = download.deck_deadline or children.clock() + timeout
     left = deadline - children.clock()
     waiting: Future[Any] = download.ready if progressive else download.answer
@@ -208,19 +218,21 @@ def _wait(
         if left <= 0:
             raise TimeoutError
     wanted()
+    return deadline
 
 
 def _watch(
-    target: str, pending: Pending, playing: Growing, wanted: Callable[[], None]
+    pending: Pending, playing: Growing, wanted: Callable[[], None], subject: str
 ) -> None:
     def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
-        if playing.finished:
+        if playing.finished or playing in told:
             return
         answer = done.result()
         with contextlib.suppress(children.NotRequested):
             wanted()
+            told.add(playing)
             known = isinstance(answer, children.SourceFailed)
-            _report(target, answer if known else KeyError())
+            _report(Path(playing).stem, answer if known else KeyError(), subject)
 
     pending.answer.add_done_callback(ended)
 
@@ -232,13 +244,18 @@ def audio(
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
+    left: float = BACKUP_WAIT,
 ) -> Resolved | None:
-    timeout = PREPARE if effect.lane == "transition.next" else WAIT
+    recommended = PREPARE if effect.lane == "transition.next" else WAIT
+    timeout = recommended if effect.similar else left
+    subject = "autoplay" if effect.similar else "backup"
+    before = None if effect.similar else kept.get(effect.ref) or evicted.get(effect.ref)
     pending = None
     refused = None
     found = None
     try:
-        download = _pending(effect, target, timeout, retrying)
+        limit = timeout if effect.similar else None
+        download = _pending(effect, target, limit, retrying)
         if download is None:
             return None
         wanted()
@@ -248,17 +265,21 @@ def audio(
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
-        _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
+        first = effect.lane == "deck.load" and not retrying
+        end = _wait(download, first, timeout, wanted)
         pending = download
         if (
             not pending.answer.done()
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            _watch(target, pending, growing, wanted)
+            _watch(pending, growing, wanted, subject)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
+            if before and before.answer is pending.answer:
+                left = end - children.clock()
+                return audio(effect, target, wanted, retrying=retrying, left=left)
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
@@ -267,9 +288,8 @@ def audio(
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
     except HANDLED as error:
-        if pending:
-            _release(kept, effect.ref, pending)
-        _report(target, error)
+        _release(kept, effect.ref, pending)
+        _report(target, error, subject)
         return _fallback(found, refused)
     pending.served = True
     return Resolved(

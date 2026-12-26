@@ -15,13 +15,13 @@ from ritmelli.kernel.command import discover
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.children import SourceFailed, SourceGone, SourceLate, SourceQuit
-from ritmelli.sources.effects import Resolved, ResolveFailed
+from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT
 from ritmelli.sources.run_similar_test import FINDING, LOADING, QUEUE
 from ritmelli.sources.run_test import plant_ask
-from ritmelli.sources.skip_test import BACKUP, delayed
+from ritmelli.sources.skip_test import BACKUP, CHOSEN, delayed
 from ritmelli.sources.standby_test import DECK, NEXT, empty_cache, prepared
 
 type Told = list[dict[str, Any]]
@@ -69,13 +69,16 @@ def plant(monkeypatch: pytest.MonkeyPatch, error: SourceFailed) -> None:
     monkeypatch.setattr(children, "once", once)
 
 
-def play_what_came(monkeypatch: pytest.MonkeyPatch, emit: Emit) -> Callable[..., None]:
+def play_what_came(
+    monkeypatch: pytest.MonkeyPatch, emit: Emit, *effects: Resolve
+) -> Callable[..., None]:
     calls = delayed(monkeypatch)
     standby.prepare(EARLY, lambda: True)
     [(_, request, _, progress, done)] = calls
     (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
     progress(0.3)
-    run.resolve(DECK, emit)
+    for effect in effects or (DECK,):
+        run.resolve(effect, emit)
     return done
 
 
@@ -153,6 +156,8 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
     assert codes(recorded) == ["standby.late", "standby.malformed"]
     assert capsys.readouterr().err.split()[1::4] == ["SourceLate", "KeyError"]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
+    play_what_came(monkeypatch, lambda _: None, CHOSEN, CHOSEN)(SourceLate(TEXT))
+    assert capsys.readouterr().err == "backup: SourceLate preparing abcdefghijk\n"
     assert not caplog.records
 
 

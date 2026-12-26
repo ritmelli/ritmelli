@@ -101,7 +101,7 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
 
 def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
     owner = getattr(emit, "__self__", None)
-    if not effect.similar or not isinstance(owner, Keeper):
+    if not effect.takes_file or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
@@ -151,7 +151,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         name, target = children.split(effect.ref)
         ask = partial(_stream, effect, name, target, refused)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
+        if effect.takes_file and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             stream = None
             if effect.lane == "deck.load":

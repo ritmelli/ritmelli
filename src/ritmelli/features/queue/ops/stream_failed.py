@@ -17,6 +17,11 @@ from ritmelli.kernel import Message, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
 
 
+def saving(state: State, ref: str, /) -> bool:
+    downloads = state[LibraryState].downloads
+    return any(each.id == ref and each.status == "running" for each in downloads)
+
+
 def stream_failed(
     state: State, reason: str, waiting: Message | None, /
 ) -> Outcome[Result]:
@@ -25,10 +30,8 @@ def stream_failed(
     went = went_on(state) if retrying and not paused else None
     if went is not None:
         return went
-    downloads = state[LibraryState].downloads
-    running = {each.id for each in downloads if each.status == "running"}
     match state[PlaybackState]:
-        case PlaybackState(Track(ref, title) as track) as deck if ref in running:
+        case PlaybackState(Track(ref, title) as track) as deck if saving(state, ref):
             state = using_save(state, track, True)
             cleared = state.put(replace(deck, load_sent=False))
             return Outcome(errored(cleared, waiting), result=NowPlaying(ref, title))

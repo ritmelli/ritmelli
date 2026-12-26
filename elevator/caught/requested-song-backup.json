@@ -1,0 +1,9 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/standby.py", "rule": "C901", "time": "2026-12-26T07:47:52+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T07:48:45+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:50:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/queue/on_deck_stream_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T12:28:47+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "4cd4e81b8c9ca239474734c582db61edd5a47dff40cde0c4a7cf574fc66c1e88"
+}

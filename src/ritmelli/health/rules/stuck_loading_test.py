@@ -6,11 +6,11 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.health.episode import Episode
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Wrong, rules
-from ritmelli.health.rules.stuck_loading import stuck_loading
+from ritmelli.health.rules.stuck_loading import STUCK_LOADING_S, stuck_loading
 from ritmelli.kernel import State
 from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources.run import RESOLVE_TIMEOUT
-from ritmelli.sources.standby import WAIT
+from ritmelli.sources.standby import BACKUP_WAIT
 
 TRACK = Track("youtube:dQw4w9WgXcQ", "Nome Secreto", 158.0, "fulano", similar=True)
 OTHER = replace(TRACK, ref="youtube:aaaaaaaaaaa")
@@ -34,39 +34,41 @@ def watch(*looks: tuple[float, State]) -> None:
 def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
     recorded: Told,
 ) -> None:
-    stuck = loading(TRACK, sent=True)
-    watch((0.0, stuck), (54.0, stuck))
+    stuck, ended = loading(TRACK, sent=True), STUCK_LOADING_S + 3
+    watch((0.0, stuck), (STUCK_LOADING_S - 1, stuck))
     for status in ("paused", "ended"):
         left = State().put(PlaybackState(track=TRACK, status=status))
-        watch((0.0, left), (55.0, left))
+        watch((0.0, left), (STUCK_LOADING_S, left))
     assert recorded == []
     playing = State().put(PlaybackState(track=TRACK, status="playing"))
-    watch((0.0, stuck), (55.0, stuck), (57.0, stuck), (58.0, playing))
+    watch((0.0, stuck), (STUCK_LOADING_S, stuck), (ended - 1, stuck), (ended, playing))
     track = {"shelf": False, "youtube": True, "recommended": True}
     waits = {"sent_to_sound": True, "saving": False, "saved": 0.0}
     code = "playback.stuck_loading"
     assert [(each["code"], each["numbers"]) for each in recorded] == [
         (code, {"over": False, **track, **waits}),
-        (code, {"over": True, "lasted_seconds": 58.0}),
+        (code, {"over": True, "lasted_seconds": ended}),
     ]
 
 
-def test_a_slow_load_that_still_plays_is_not_stuck(recorded: Told) -> None:
+def test_only_a_load_past_the_slowest_that_still_plays_is_stuck(recorded: Told) -> None:
     ahead = address = RESOLVE_TIMEOUT
-    slow = ahead + address + FREEZE_S + WAIT + FREEZE_S
+    slow = ahead + address + FREEZE_S + BACKUP_WAIT + FREEZE_S
     watch((0.0, loading(TRACK)), (slow, loading(TRACK)))
     assert recorded == []
+    watch((0.0, loading(TRACK)), (slow + 5, loading(TRACK)))
+    assert len(recorded) == 1
 
 
 def test_another_track_and_a_save_that_moves_start_the_wait_over(
     recorded: Told,
 ) -> None:
-    other = loading(OTHER)
-    watch((0.0, loading(TRACK)), (30.0, other), (84.0, other))
+    other, told_at = loading(OTHER), 30 + STUCK_LOADING_S
+    watch((0.0, loading(TRACK)), (30.0, other), (told_at - 1, other))
     moved = loading(TRACK, replace(SAVE, progress=0.4567))
-    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (84.0, moved))
+    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (told_at - 1, moved))
     assert recorded == []
-    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (85.0, moved))
+    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (told_at, moved))
     [told] = recorded
     assert (told["numbers"]["saving"], told["numbers"]["saved"]) == (True, 0.46)
 
