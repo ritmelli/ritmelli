@@ -19,19 +19,23 @@ function apart(name) {
 
 /**
  * The dialog that asks whether to join the session of a link: who invites and to which place, what the people there can
- * do, and Join, off until the place is known. Only Join accepts, and it sends the invite the dialog shows, so the app
- * refuses a click that lands as another link takes the dialog. Not now, Escape, the back button and a click on the veil
- * decline: the link still opens until it expires. The focus starts on the title, and goes back to it when another link
- * takes the dialog, since the window can come forward while the person types. The microphone is offered only where it
- * can go without the music, and comes unmarked for each link. Its box is outside the form, where Enter would answer with
- * the first key. The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is
- * open, such as the place, never puts the box where a key was. When the link fails, the box and Join leave their room
- * empty, so a click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
+ * do, and Join, off until the place is known. Only Join accepts, with the invite the dialog shows. Not now, Escape, the
+ * back button and a click on the veil decline: the link still opens until it expires. A click of a mouse, a pen or a
+ * finger counts only when its press began on the same part of the dialog, with the same invite in it and, for Join,
+ * with Join on: an offer can come or change between the two, and the click of a finger lands on what is under it by
+ * then. A press on the dialog clicks nothing under it once it is gone. The click of a key or of a screen reader has no
+ * press, and always counts. The focus starts on the title, and goes back to it when another link takes the dialog,
+ * since the window can come forward while the person types. The microphone is offered only where it can go without the
+ * music, and comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
+ * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
+ * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
  *
- * `ask` is the last invite the dialog showed. Its `until` is the revision of the state from which that invite asks
- * again: -1 until the person answers, no revision while the app has not replied, and then the one of the reply, since
- * a state from before it still holds the offer. A dialog closed with `until` at -1 waits for its close event, which the
- * browser sends a frame later, or only once the page is seen again: by then another offer can have opened the dialog.
+ * `ask` is the last invite the dialog showed, a new object for each one and each time a refusal opens the dialog again,
+ * so a press from before that is old. Its `until` is the revision of the state from which that invite asks again: -1
+ * until the person answers, no revision while the app has not replied, and then the one of the reply, since a state
+ * from before it still holds the offer. A dialog closed with `until` at -1 waits for its close event, which the browser
+ * sends a frame later, or only once the page is seen again: by then another offer can have opened the dialog.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -51,6 +55,17 @@ export function mount(root, { send, mirror, t }) {
   yes.textContent = t("offer.join");
   refract(dialog, "floating");
   let ask = { invite: "", until: -1 };
+  let press = { part: /** @type {Element | null} */ (null), ask };
+
+  /**
+   * The part of the dialog a pointer is on: a key that is on, the microphone box with its text, or the dialog itself
+   * for all the rest, such as the veil and Join while it is off. Out of the dialog there is none.
+   * @param {EventTarget | null} target
+   */
+  function partAt(target) {
+    if (!(target instanceof Element && dialog.contains(target))) return null;
+    return target.closest("button:enabled, label, dialog");
+  }
 
   function open() {
     dialog.returnValue = "";
@@ -99,9 +114,21 @@ export function mount(root, { send, mirror, t }) {
       : await send("decline_session", {});
     mine.until = reply.ok ? reply.rev : -1;
     if (!reply.ok) notice(reply.error);
-    if (!reply.ok && ask === mine) open();
+    if (!reply.ok && ask === mine) {
+      ask = { ...mine };
+      open();
+    }
     draw();
   });
+  addEventListener("pointerdown", (event) => {
+    press = { part: partAt(event.target), ask };
+  }, true);
+  addEventListener("click", (event) => {
+    const part = partAt(event.target);
+    if (!event.pointerType || (part === press.part && (!part || ask === press.ask))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   mirror.subscribe(draw);
   draw();
 }
