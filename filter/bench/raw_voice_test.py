@@ -21,6 +21,7 @@ FIRST = 7
 SECOND = 9
 ABOUT = (3, 5, 48000)
 SAMPLES = 32768
+LONGEST = SAMPLES // 2
 ANYONE = "(A;;GA;;;WD)"
 READ_CONTROL = 0x20000
 SE_RESTORE_PRIVILEGE = 18
@@ -112,7 +113,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     read = read_only(name, fresh.nbytes)
     assert read.memory.tobytes() == fresh.tobytes()
     usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
-    edges = [(SAMPLES, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
+    edges = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
     start = count = 0
     for n, (frames, channels) in enumerate(usual + edges):
         voice = spoken(n, frames, channels)
@@ -121,7 +122,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
         heard[~np.isfinite(heard)] = 0
         about = (NOW + 10 * n, 1 + n, 0xF0000000 + n, 8000 + n)
         write_raw(opened.at, voice, FIRST, *about)
-        if 0 < frames <= SAMPLES:
+        if 0 < frames <= LONGEST:
             fresh["blocks"][0, count % 64] = (start, *about, frames)
             fresh["samples"][0, (start + np.arange(frames)) % SAMPLES] = heard
             start, count = start + frames, count + 1

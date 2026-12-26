@@ -57,12 +57,13 @@ static inline volatile std::atomic<std::remove_volatile_t<T>>& RawVoiceShared(T&
 }
 
 // Writes one block of the microphone, `frames` x `channels` interleaved, as mono. It never allocates, locks, waits or
-// logs. It writes nothing with no area open, for a block of no frames or of more than the area holds, or while another
-// instance owns the area. The oldest block and the samples under the new one are gone before `written` says so.
+// logs. It writes nothing with no area open, for a block of no frames or of more than RAW_VOICE_SAMPLES / 2, by the
+// reading rule at the top, or while another instance owns the area. The oldest block and the samples under the new one
+// are gone before `written` says so.
 static inline void RawVoiceWrite(RawVoiceArea* area, uint32_t owner, int64_t now, uint32_t permission,
                                  uint32_t microphone, uint32_t rate, const float* voice, uint32_t frames,
                                  uint32_t channels) {
-    if (!area || frames == 0 || frames > RAW_VOICE_SAMPLES) {
+    if (!area || frames == 0 || frames > RAW_VOICE_SAMPLES / 2) {
         return;
     }
     uint32_t holder = RawVoiceShared(area->owner).load();
@@ -85,7 +86,7 @@ static inline void RawVoiceWrite(RawVoiceArea* area, uint32_t owner, int64_t now
         const float mean = sum / (float)channels;
         area->samples[(start + i) % RAW_VOICE_SAMPLES] = std::isfinite(mean) ? mean : 0.0f;
     }
-    RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: up to it, each block is whole
+    RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: a block counts only once it is whole
 }
 
 #ifdef _WIN32
