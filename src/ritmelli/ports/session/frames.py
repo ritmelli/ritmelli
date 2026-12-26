@@ -1,4 +1,5 @@
-"""The raw voice as the server of a session reads it: at 24 kHz, in whole frames."""
+"""The raw voice as the server of a session reads it: at 24 kHz, in whole frames
+of 20 ms."""
 
 import numpy as np
 from numpy.typing import NDArray
@@ -12,8 +13,8 @@ FRAME = 480
 CUTOFF = Constant(
     0.4375,
     "of 24 kHz",
-    why="This is 10.5 kHz, above nearly all of speech. The low-pass falls from there to"
-    " 12 kHz, and what is still loud above that folds back into the voice as a hiss.",
+    why="This is 10.5 kHz, above nearly all of speech, and the low-pass is halfway down"
+    " there. What is still loud past 12 kHz folds back into the voice as a hiss.",
 )
 TAPS = Constant(
     61,
@@ -33,8 +34,8 @@ LOW_PASS = low_pass()
 
 
 class To24k:
-    """One voice with no gap, in whole frames. What is left of a block waits here for
-    the next one, so a voice that does not follow takes a new To24k."""
+    """The raw voice with no gap between its blocks. What is left of one waits here for
+    the next, and after a cut none of it comes out."""
 
     def __init__(self) -> None:
         self._next: tuple[int, int] | None = None
@@ -45,9 +46,11 @@ class To24k:
         return self._next == (block.generation, block.start)
 
     def __call__(self, block: RawBlock) -> NDArray[np.int16]:
-        """One row for each frame. A block has at most one second."""
+        """One row for each frame. A block has at most one second, and may be empty."""
+        if not self.follows(block):
+            self.__init__()
         self._next = block.generation, block.start + len(block.pcm)
-        at48k = self._to48k((block.pcm,), block.rate)
+        at48k = self._to48k((block.pcm,), block.rate) if len(block.pcm) else block.pcm
         sound = np.concatenate((self._left, at48k))
         voice = np.convolve(sound, LOW_PASS, "valid")[::2]
         frames = len(voice) // FRAME
