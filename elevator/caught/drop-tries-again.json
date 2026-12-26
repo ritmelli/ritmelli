@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/queue/enqueue_test.py", "rule": "command-cases-packed", "time": "2026-12-26T17:00:41+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:14+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "78e254a2754ea3ae5f23410faea540ce5d6c8327ac61af1f85075e104be1c79a"
+  "fingerprint": "569e5a72f49d0c13b60af31abda7ead5a2832e7a7fabd295bd737a5204ed521a"
 }
