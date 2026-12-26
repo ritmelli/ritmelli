@@ -6,7 +6,6 @@ import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from typing import Any, NamedTuple
-from weakref import WeakSet
 
 import aiohttp
 
@@ -17,7 +16,7 @@ SERVER_MESSAGE_BYTES = Constant(8192, "bytes", why="A long spoken request fits i
 SECRET_CHARS = Constant(64, "letters", why="The relay gives 43, with room to grow.")
 HEARTBEAT_S = Constant(10.0, "s", why="Only an unanswered ping shows a dead network.")
 OPEN_S = Constant(10.0, "s", why="Past this, a new try does more than to wait.")
-CLOSE_S = Constant(1.0, "s", why="A session has 2 s to leave when the app stops it.")
+CLOSE_S = Constant(1.0, "s", why="The app waits only a moment for one it stops.")
 CLOSED_AS: dict[int, EndReason] = {
     **dict.fromkeys((1002, 1007, 1009, 4400), "refused"),
     4401: "expired",
@@ -43,7 +42,7 @@ def read(text: str) -> Welcome | dict[str, Any] | int:
     if len(text.encode()) > SERVER_MESSAGE_BYTES:
         return 1009
     message: Any = None
-    with suppress(ValueError, RecursionError):
+    with suppress(ValueError):
         message = json.loads(text, parse_constant=int)
     match message:
         case {"type": "welcome", "session": str(s), "place": str(p), "resume": str(r)}:
@@ -64,7 +63,7 @@ class Link:
         self._app = app
         self._session = session
         self._socket: aiohttp.ClientWebSocketResponse | None = None
-        self._sending: WeakSet[asyncio.Task[None]] = WeakSet()
+        self._ended = False
 
     async def open(self, *, invite: str | None, resume: str | None) -> Welcome:
         """Once. With a `resume`, the `invite` stays. What fails to open is closed."""
@@ -77,7 +76,8 @@ class Link:
                     self._url, heartbeat=HEARTBEAT_S, compress=15, max_msg_size=size
                 )
             async with asyncio.timeout(OPEN_S):
-                await self.say(hello)
+                with suppress(OSError):
+                    await self.say(hello)
                 while not isinstance(told := await self._heard(), Welcome):
                     if told["type"] == "end":
                         raise Refused(told["reason"])
@@ -89,15 +89,14 @@ class Link:
             raise
 
     async def say(self, message: Mapping[str, object] | str) -> None:
-        """Waits while the relay reads too slowly, until the link closes. All sends wait
-        in aiohttp for one future: in a task each, a cancel stops only its own."""
+        """Waits while the relay reads too slowly: a caller cancels it once the link is
+        over, and that ends the wait of all, which aiohttp keeps as one. A send that
+        fails loses what the loop did not read, so it has two turns to read it first."""
         text = message if isinstance(message, str) else json.dumps(message)
-        sending = asyncio.ensure_future(self._up().send_str(text))
-        self._sending.add(sending)
-        await asyncio.wait({sending})
-        if sending.cancelled():
+        socket = await asyncio.sleep(0, await asyncio.sleep(0, self._up()))
+        if self._ended:
             raise ConnectionError
-        sending.result()
+        await socket.send_str(text)
 
     async def messages(self) -> AsyncIterator[dict[str, object]]:
         """Stops only after an `end`. A later type and a crooked command come as they
@@ -110,10 +109,11 @@ class Link:
                     return
 
     async def end(self, reason: str) -> None:
-        """Closes too. On a link that is down, there is nobody to tell."""
+        """Closes too, and is the last to say a thing. If it is down, nobody hears."""
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
-                await self.say({"type": "end", "reason": reason})
+                socket, self._ended = self._up(), True
+                await socket.send_str(json.dumps({"type": "end", "reason": reason}))
         await self.close(1000)
 
     async def close(self, code: int) -> None:
@@ -121,25 +121,25 @@ class Link:
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
                 await self._up().close(code=code)
-        self._let_go()
 
     def _up(self) -> aiohttp.ClientWebSocketResponse:
         if self._socket is None:
             raise ConnectionError
         return self._socket
 
-    def _let_go(self) -> None:
-        for sending in self._sending:
-            sending.cancel()
-
     async def _heard(self) -> Welcome | dict[str, Any]:
-        frame = await (socket := self._up()).receive()
-        code = 4400 if frame.type is aiohttp.WSMsgType.BINARY else socket.close_code
-        told = read(frame.data) if frame.type is aiohttp.WSMsgType.TEXT else code
-        if isinstance(told, Welcome | dict):
+        """On a link that is down, the pong of aiohttp raises, with more still to read
+        after the ping, and its answer to a close puts 1006 over the code it keeps."""
+        socket = self._up()
+        while True:
+            with suppress(OSError):
+                data: Any = (await socket.receive()).data
+                break
+        told = read(data) if isinstance(data, str) else 4400
+        if not isinstance(told, int):
             return told
-        if told in CLOSED_AS:
-            await self.close(told)
-            raise Refused(CLOSED_AS[told])
-        self._let_go()
+        code = told if isinstance(data, str | bytes) else getattr(data, "code", data)
+        if code in CLOSED_AS:
+            await self.close(code)
+            raise Refused(CLOSED_AS[code])
         raise ConnectionError
