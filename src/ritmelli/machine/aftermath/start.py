@@ -23,7 +23,7 @@ from ritmelli.storage import disk
 FILE = "aftermath.json"
 PYTEST_INI = Path(__file__).parents[4] / "pytest.ini"
 FIRST_S = Constant(20.0, "s", why="Until then the sound that starts has the PC.")
-EVERY_S = Constant(600.0, "s", why="The app can stay open for days.")
+EVERY_S = Constant(30.0, "s", why="The app can stay open for days.")
 STOP_S = Constant(
     1.0, "s", why="A read that hangs must not hold the app open once it is closed."
 )
