@@ -74,7 +74,7 @@ def follow(
     that is open here, so with the log open before the copy neither changes in the
     middle. A line with no end yet waits for the next read. With no bookmark, or a
     damaged one, only what comes from now on is told. A log shorter than its place was
-    emptied, and is told whole."""
+    emptied, and is told whole. The memory holds a whole line, so each must be short."""
     match bookmark:
         case []:
             places = dict[int, int]()
