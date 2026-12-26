@@ -36,21 +36,32 @@ def look(watched: jobs.Jobs, now: float, /) -> None:
 @pytest.fixture
 def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
     """What a watch that looks once a second tells of a rail. Each thread runs its
-    effects in a row, each by its name and for so many seconds."""
+    effects in a row, each by its name and for so many seconds. As the watch meets one,
+    a thread it does not know yet takes a job too."""
+    running = dict[int, box.Job]()
+
+    class Met(jobs.JobThread):
+        def __init__(self, job: box.Job, now: float, /) -> None:
+            super().__init__(job, now)
+            running[-1] = job._replace(thread=-1)
+
+    monkeypatch.setattr(jobs, "running", running)
+    monkeypatch.setattr(jobs, "JobThread", Met)
 
     def tell(rail: str, *threads: list[tuple[str, int]]) -> list[tuple[Any, ...]]:
-        numbers, running = count(), dict[int, box.Job]()
+        numbers = count()
         lived: dict[int, list[box.Job]] = {}
         for thread, effects in enumerate(threads):
             lived[thread] = []
             for name, seconds in effects:
                 lived[thread] += [box.Job(next(numbers), rail, name, thread)] * seconds
-        monkeypatch.setattr(jobs, "running", running)
         recorded.clear()
         watched = jobs.Jobs()
         for second in range(max(map(len, lived.values())) + 2):
             running.clear()
-            running |= {n: made[second] for n, made in lived.items() if made[second:]}
+            running.update(
+                {n: made[second] for n, made in lived.items() if made[second:]}
+            )
             look(watched, float(second))
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
 
