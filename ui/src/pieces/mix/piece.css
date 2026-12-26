@@ -17,7 +17,7 @@
 }
 #mix .sliders > div { display: contents; }
 #mix label { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--text); }
-#mix label svg { flex: none; width: 24px; height: 24px; }
+#mix label svg { width: 24px; height: 24px; }
 #mix label > span { text-box: trim-both cap alphabetic; }
 #mix .slider {
   --travel: calc((100% - var(--thumb-width)) * var(--value) / 100);
