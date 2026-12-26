@@ -17,4 +17,12 @@
   background: rgb(255 255 255 / 55%); box-shadow: 0 2px 8px rgb(0 0 0 / 28%), inset 0 0 0 1px rgb(255 255 255 / 85%);
 }
 @media (prefers-reduced-transparency: reduce) { .switch:active::after { background: rgb(255 255 255); } }
+/* A contrast theme paints the switch and its pin in one color, so there they take the system colors and an edge, inside
+   which the margin keeps the pin in its place. */
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; background: Canvas; }
+  .switch::after, .switch:active::after { margin: -1px; background: CanvasText; }
+  .switch[aria-checked="true"] { background: Highlight; }
+  .switch[aria-checked="true"]::after { background: HighlightText; }
+}
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: background 160ms ease, box-shadow 160ms ease; } }

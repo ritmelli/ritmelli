@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pressed_key_moves_off_the_pointer as rule
 import pytest
+from run_test import read
 
 TOP = """\
 #app :is(#pairing-open, #devices > button, #shutdown > button):active {
@@ -94,9 +95,5 @@ def test_it_flags_each_occurrence_and_not_the_key_with_its_layer(pr: str) -> Non
 def test_each_press_and_move_is_flagged_but_none_a_descendant_or_a_comment(
     tmp_path: Path,
 ) -> None:
-    for path in (*READ, "ui/shots/x.css"):
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).touch()
-    read = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.glob(rule.FILES))
-    assert read == list(READ)
+    assert read(rule.FILES, tmp_path, (*READ, "ui/shots/x.css")) == list(READ)
     assert flagged(1, FORMS) == [3, 4, 5, 6]

@@ -14,6 +14,10 @@ pt = "Toque na lupa para buscar uma música"
 en = "Tap Shelf or the magnifier"
 pt = "Toque em Prateleira ou na lupa"
 
+["player.hint_remote"]
+en = "Ask for a song to start."
+pt = "Peça uma música para começar."
+
 ["player.continue"]
 en = "Continue from {time} · {title}"
 pt = "Continuar de {time} · {title}"
