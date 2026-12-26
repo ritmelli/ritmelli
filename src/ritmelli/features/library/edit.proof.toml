@@ -1,6 +1,6 @@
 [seed.library]
 shelf = [
-    {id = "r1", title = "One", duration = 200.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
+    {id = "r1", title = "One", duration = 200.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00", album_title = "One of the album", album_artist = "Singer"},
     {id = "r2", title = "Two", duration = 20.0, youtube_id = "bbbbbbbbbbb", thumb = "", channel = "", added = "2000-01-01T00:00:00", quick = true},
 ]
 unread = ["library/library.json"]
@@ -21,10 +21,17 @@ role = "pc"
 command = "edit"
 args = {id = "r1", title = " ", quick = true}
 reply = {ok = true}
-state = {"library.shelf" = [{id = "r1", title = "One", quick = true}, {id = "r2", title = "Deux", quick = true}], "playback.track" = {ref = "shelf:r2", title = "Deux"}}
+state = {"library.shelf" = [{id = "r1", title = "One", quick = true, album_title = "One of the album"}, {id = "r2", title = "Deux", quick = true}], "playback.track" = {ref = "shelf:r2", title = "Deux"}}
 
 [[step]]
 role = "phone"
 command = "edit"
 args = {id = "r3", title = "Three"}
 reply = {ok = false, status = 409, error = {key = "library.missing"}}
+
+[[step]]
+role = "pc"
+command = "edit"
+args = {id = "r1", title = "Un"}
+reply = {ok = true}
+state = {"library.shelf" = [{id = "r1", title = "Un", album_title = "Un", album_artist = "Singer"}, {id = "r2", title = "Deux"}]}

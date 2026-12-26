@@ -24,6 +24,27 @@ OTHERS = (
 HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
 TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
 RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED)
+MINE = Record(
+    "two",
+    "Mine",
+    170.0,
+    None,
+    "thumb",
+    "Channel",
+    "1999-01-01T00:00:00",
+    last_position=42.0,
+    plays=3,
+    quick=True,
+    lufs=-9.0,
+    album_title="Album",
+    album_artist="Artist",
+    video_thumb="video",
+    cover_looked_up=True,
+    tempo=Tempo(120.0, None),
+    short_title="M",
+    played_at=ADDED,
+    icon="bell",
+)
 
 
 @pytest.mark.parametrize(("similar", "seed"), [(False, None), (True, "One")])
@@ -37,7 +58,8 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     deck = PlaybackState(
         Track(fetched, "x", similar=similar, seed_title=seed), "loading", None, True, AT
     )
-    start = State().put(LibraryState(downloads=(running, other))).put(deck)
+    library = LibraryState(shelf=(RECORD,), downloads=(running, other))
+    start = State().put(library).put(deck)
     start = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, tempo),)))
     hit = Hit(VIDEO, "Two", 180.0, "Channel", "thumb")
     event = Downloaded(DownloadAudio(fetched, fetched), f"{ID}.webm", hit, ADDED)
@@ -47,19 +69,20 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
         f"shelf:{ID}", "Two", 180.0, "Channel", "thumb", tempo, LINK, similar, seed
     )
     assert downloaded(start, event) == Outcome(
-        start.put(LibraryState(shelf=(record,), downloads=(done, other))),
-        effects=(SaveShelf((record,), (AudioFile(ID, f"{ID}.webm"),)),),
+        start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),
+        effects=(SaveShelf((RECORD, record), (AudioFile(ID, f"{ID}.webm"),)),),
         events=(DeckAsked(track, 30.0, True),),
     )
 
 
 @pytest.mark.parametrize("deck", OTHERS)
-def test_the_old_copy_goes_and_another_deck_stays(deck: PlaybackState) -> None:
-    kept = replace(RECORD, id="one")
-    start = State().put(LibraryState(shelf=(kept, replace(RECORD, title="Old"))))
-    assert downloaded(start.put(deck), TWO) == Outcome(
-        start.put(LibraryState(shelf=(kept, RECORD))).put(deck),
-        effects=(SaveShelf((kept, RECORD), (AudioFile("two", "two.mock"),)),),
+def test_a_record_on_the_shelf_stays_as_it_is_and_another_deck_too(
+    deck: PlaybackState,
+) -> None:
+    shelf = (replace(RECORD, id="one"), MINE, replace(RECORD, id="three"))
+    start = State().put(LibraryState(shelf=shelf)).put(deck)
+    assert downloaded(start, TWO) == Outcome(
+        start, effects=(SaveShelf(shelf, (AudioFile("two", "two.mock"),)),)
     )
 
 
