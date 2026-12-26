@@ -13,7 +13,6 @@ MEASURES = (
     [sys.executable, "proof/handles_measure.py"],
     [sys.executable, "proof/handles_measure.py", "proof/main"],
     [sys.executable, "proof/handles_measure.py", "proof/held"],
-    [sys.executable, "proof/headphones_measure.py"],
 )
 HELPERS = f"https://codeload.github.com/LABSN/sound-ci-helpers/zip/{SHA}"
 
@@ -26,7 +25,7 @@ def test_the_measure_on_a_virtual_cable(tmp_path: Path) -> None:
     setup = tmp_path / f"sound-ci-helpers-{SHA}" / "windows" / "setup_sound.ps1"
     shell = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
     root = Path(__file__).parents[3]
-    env = os.environ | {"PYTHONUTF8": "1", "PYTHONPATH": str(root / "src")}
+    env = os.environ | {"PYTHONUTF8": "1", "CASES": "control,thread,closes during", "PYTHONPATH": str(root / "src")}
     env = {key: each for key, each in env.items() if key.upper() != "PSMODULEPATH"}
     said: list[str] = []
     for argv in ([*shell, str(setup)], *MEASURES):

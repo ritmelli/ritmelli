@@ -157,13 +157,13 @@ def reopen_once():
         failures.add(f"{type(error).__name__}: {error}")
 
 
-def tries(name, once, fails, again):
+def tries(name, once, fails, again, watch_s=3600.0):
     """The app open, one warm-up try, then what is open after 1, 2 and 20 tries, after a try that works, and closed."""
     if not asked(name):
         return
     failures.clear()
     before = now()[1]
-    stop = begin()
+    stop = begin(watch_s)
     if now()[0] != "1 mic 1 out":
         raise SystemExit(f"INVALID: the app did not open its devices, {now()[0]}")
     lib.fails = fails
@@ -215,6 +215,57 @@ def cycles(name, in_the_middle):
     print(f"{name:34} | {' | '.join(row)}", flush=True)
 
 
+def on_the_watch_thread():
+    """The same looks, each one run by the thread of the watch, as in the app, and not by this one."""
+    turn, done = threading.Semaphore(0), threading.Semaphore(0)
+
+    def gated(listed):
+        if turn.acquire(blocking=False):
+            ended()
+            look(listed)
+            done.release()
+
+    def once():
+        turn.release()
+        if not done.acquire(timeout=5):
+            raise SystemExit("INVALID: the watch did not look")
+
+    kept, start._open_headphones_again = start._open_headphones_again, gated
+    tries("watch thread: the open is refused", once, "out refused", once, 0.02)
+    tries("watch thread: opened, not started", once, "out not started", once, 0.02)
+    tries("watch thread: each open works", once, None, once, 0.02)
+    start._open_headphones_again = kept
+
+
+def new_threads(name, work):
+    """A thread that works and ends, 1, 2 and 20 times: what Windows keeps of a thread, and not of an open."""
+    if not asked(name):
+        return
+    stop, row, done = begin(), [], 0
+
+    def one():
+        thread = threading.Thread(target=work)
+        thread.start()
+        thread.join()
+
+    one()
+    first = now()[1]
+    for goal in (1, 2, 20):
+        while done < goal:
+            one()
+            done += 1
+        streams, count = now()
+        row.append(f"after {goal}: {streams}, handles {count - first:+d}")
+    stop()
+    print(f"{name:34} | {' | '.join(row)}", flush=True)
+
+
+def reopen_and_leave_com():
+    reopen_once()
+    if WINDOWS:
+        ctypes.WinDLL("ole32").CoUninitialize()
+
+
 def lists():
     if not asked("the list of devices read"):
         return
@@ -263,8 +314,12 @@ if look is not None:
             look_once()
 
         tries("look: held in exclusive mode", held_once, None, let_go)
+    on_the_watch_thread()
     cycles("the app closes during the open", True)
 cycles("control: the app opens and closes", False)
+new_threads("new thread: reads the list, ends", read_list)
+new_threads("new thread: reopens, ends", reopen_once)
+new_threads("new thread: reopens, leaves COM", reopen_and_leave_com)
 tries("reopen: the headphones refuse", reopen_once, "out refused", reopen_once)
 tries("reopen: headphones not started", reopen_once, "out not started", reopen_once)
 tries("reopen: the microphone refuses", reopen_once, "mic refused", reopen_once)
