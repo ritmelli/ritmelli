@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import AdoptDeck, ArmTransition, DeckHandedOver
 from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.library.state import DeckHeard, LibraryState, Record, Tempo
@@ -48,10 +50,11 @@ def test_the_next_track_takes_the_deck_and_the_overlap_keeps_the_plan() -> None:
 def test_a_new_first_entry_stays_and_the_armed_one_leaves_the_queue() -> None:
     finding = TransitionState(stage="finding", qid="q3", armed=Armed(TWO, PLAN))
     state = State().put(PlaybackState(ONE, "playing")).put(finding)
-    state = state.put(QueueState(items=(THREE, TWO)))
-    done = deck_handed_over(state, HANDED).state
-    assert done[QueueState].items == (THREE,)
-    assert done[PlaybackState].track == Track(TWO.ref, "Two", video="bbbbbbbbbbb")
+    for title in ("Two", "Two, renamed since it was armed"):
+        queue = QueueState(items=(THREE, replace(TWO, title=title)))
+        done = deck_handed_over(state.put(queue), HANDED).state
+        assert done[QueueState].items == (THREE,)
+        assert done[PlaybackState].track == Track(TWO.ref, title, video="bbbbbbbbbbb")
 
 
 def test_an_entry_taken_off_the_queue_comes_on_air_from_the_arm() -> None:

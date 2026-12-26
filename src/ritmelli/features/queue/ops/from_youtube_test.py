@@ -13,7 +13,10 @@ from ritmelli.kernel import State
 ID = "private-keY"
 VIDEO = f"youtube:{ID}"
 LINK = f"youtube:https://www.youtube.com/live/{ID}"
-SURE = Record(ID, "Mine", 180.0, ID, "cover", "Channel", "", from_youtube=True)
+SURE = Record(ID, "My song", 180.0, ID, "cover", "Channel", "", from_youtube=True)
+MINE = replace(
+    SURE, album_title="A", album_artist="B", video_thumb="C", short_title="D"
+)
 
 
 def test_only_a_song_asked_by_the_id_of_its_video_is_sure() -> None:
@@ -38,31 +41,41 @@ def test_a_pasted_link_is_sure_when_it_names_the_video_and_an_id_alone_is_not() 
     assert {each: pasted_from_youtube(each) for each in given} == given
 
 
-def test_each_unsure_song_of_the_id_takes_the_name_of_its_record_and_keeps_the_rest() -> (
-    None
-):
+def test_each_song_of_the_id_but_a_similar_one_takes_the_name_of_its_record() -> None:
     tempo = Tempo(127.46, None)
     page = Entry("q1", VIDEO, "Page", 200.0, "Page channel", "page", VIDEO, tempo=tempo)
-    other = Entry("q2", "youtube:abcdefghijk", "Mine", 200.0, "Page channel", "page")
+    other = Entry("q2", "youtube:abcdefghijk", "My song", 200.0, "Page channel", "page")
     bare = Entry("q3", VIDEO, ID, pinned=True)
     link = Entry("q4", LINK, "Page", video=ID)
     similar = Entry("q5", VIDEO, "Found", similar=True, from_youtube=True)
-    pasted = Entry("q6", VIDEO, "Link", from_youtube=True)
-    rest, played = (link, similar, pasted), (Track(VIDEO, "Page"),)
-    queue = QueueState(items=(page, other, bare, *rest), history=played, next_qid=7)
-    first, third = (
-        replace(each, title="Mine", channel="Channel", thumb="cover", from_youtube=True)
-        for each in (page, bare)
+    pasted = Entry("q6", VIDEO, f"https://youtu.be/{ID}", from_youtube=True)
+    answered = replace(page, qid="q7", from_youtube=True)
+    requested = Entry("q8", f"youtube:{ID}", "My song", video=ID, from_youtube=True)
+    near = replace(other, qid="q9", ref=VIDEO.lower(), from_youtube=True)
+    pinned = replace(similar, qid="q10", pinned=True, from_youtube=False)
+    shelved = replace(other, qid="q11", ref=f"shelf:{ID}")
+    changed = (page, bare, pasted, answered, requested)
+    items = (page, other, bare, link, similar, *changed[2:], near, pinned, shelved)
+    queue = QueueState(items, (Track(VIDEO, "Page"),), True, ("q3", "q1"), (VIDEO,))
+    queue = replace(queue, stopped_empty=True, next_qid=12, seed=3)
+    queue = replace(queue, retrying=VIDEO, retries=1)
+    name = {"title": "My song", "channel": "Channel", "thumb": "cover"}
+    named = tuple(
+        replace(each, **name, from_youtube=True) if each in changed else each
+        for each in items
     )
-    left = downloaded_from_youtube(State().put(queue), VIDEO, SURE)
-    assert left == State().put(replace(queue, items=(first, other, third, *rest)))
+    left = downloaded_from_youtube(State().put(queue), VIDEO, MINE)
+    assert left == State().put(replace(queue, items=named))
 
 
 def test_no_song_changes_for_an_unsure_record_another_id_or_a_download_by_a_link() -> (
     None
 ):
-    songs = (Entry("q1", VIDEO, "Page"), Entry("q2", LINK, "Page"))
+    page, link = Entry("q1", VIDEO, "Page"), Entry("q2", LINK, "Page")
+    songs = (page, link, replace(page, qid="q3", from_youtube=True))
     state = State().put(QueueState(items=songs))
     unsure, another = replace(SURE, from_youtube=False), replace(SURE, id="abcdefghijk")
-    for asked, record in ((VIDEO, unsure), (VIDEO, another), (LINK, SURE)):
-        assert downloaded_from_youtube(state, asked, record) == state
+    near = replace(SURE, id=ID.lower())
+    cases = ((VIDEO, unsure), (VIDEO, another), (VIDEO, near), (LINK, SURE))
+    left = [downloaded_from_youtube(state, *each) for each in cases]
+    assert left == [state] * 4

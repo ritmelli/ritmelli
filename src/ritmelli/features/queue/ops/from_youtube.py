@@ -27,7 +27,7 @@ def downloaded_from_youtube(state: State, asked: str, record: Record, /) -> Stat
             thumb=record.thumb,
             from_youtube=True,
         )
-        if each.ref == asked and not each.from_youtube
+        if each.ref == asked and not each.similar
         else each
         for each in queue.items
     )
