@@ -14,11 +14,9 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.kernel.remote_test import Bump
-from ritmelli.ports.session import local_app
 from ritmelli.ports.session.child import Asked, Child
 from ritmelli.ports.session.cut_test import queued
 from ritmelli.ports.session.link import Link
-from ritmelli.ports.session.link_test import until
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.outbound import Outbound
@@ -29,6 +27,11 @@ from ritmelli.transports.http_local_test import Client, Planted, served
 
 SKIP: dict[str, Any] = FROM_SERVER["a command with no arguments"]
 STOP = SKIP | {"id": "a5", "name": "stop"}
+
+
+async def until(done: Callable[[], object], turns: int = 10**5) -> None:
+    while not done() and (turns := turns - 1):
+        await asyncio.sleep(0)
 
 
 class Bench:
@@ -112,12 +115,13 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         early = FROM_PC["a reply with no data"] | {"rev": 4, "data": {"n": 1}}
         assert (await bench.heard(6))[5:] == [early]
         await bench.ask(*(SKIP | {"id": f"b{n}"} for n in range(5)))
+        ids = {"b0", "b1", "b2", "b4"}
+        await until(lambda: ids <= {each.get("id") for each in messages})
         await until(lambda: messages[-1] == state | {"rev": 4})
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
         assert messages[6] == FROM_PC["too many commands"] | {"id": "b4", "rev": 1}
-        ids = {each["id"] for each in messages[6:] if each["type"] == "reply"}
-        assert ids == {"b0", "b1", "b2", "b4"}
+        assert "b3" not in [each.get("id") for each in messages]
         assert messages[-1] == FROM_PC["the person pressed stop"]
 
     monkeypatch.setattr(LocalApp, "post", post)
@@ -149,5 +153,5 @@ def test_an_app_that_is_back_gives_its_caps_and_its_cut_snapshot_on_the_same_lin
         assert (await bench.ended, bench.said) == ("host_left", ["linked"])
         assert bench.relay.messages[7:] == [FROM_PC["the app closed"]]
 
-    monkeypatch.setattr(local_app, "sleep", Time().sleep)
+    monkeypatch.setattr("ritmelli.ports.session.local_app.sleep", Time().sleep)
     between(request, said, given)
