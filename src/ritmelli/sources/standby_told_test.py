@@ -129,7 +129,10 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
 
 
 def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
-    monkeypatch: pytest.MonkeyPatch, recorded: Told, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: Told,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     whole = {"file": "abcdefghijk.webm", "hit": SENT | {"ref": DECK.ref}}
     for answer, state in (
@@ -144,6 +147,7 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
         monkeypatch.setattr(keeper, "snapshot", Mock(return_value=now))
         ends(answer)
     assert codes(recorded) == ["standby.late", "standby.malformed"]
+    assert capsys.readouterr().err.split()[1::4] == ["SourceLate", "KeyError"]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
     assert not caplog.records
 
