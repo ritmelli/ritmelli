@@ -41,9 +41,9 @@ type Listener = Callable[[Record], None]
 
 class Previous(NamedTuple):
     """The run before this one. last_alive is the time of its file, at most PULSE_S
-    older than its end. cause is None when it did not say how it ended, as one that was
-    killed. last is what its last TAIL_BYTES hold, and opened its last MOST_OPENED
-    records that open a report, of those its file and the copy still have."""
+    older than its end while the disk takes that mark. cause is None when it told none,
+    as one that was killed. last is what its last TAIL_BYTES hold, and opened its last
+    MOST_OPENED records that open a report, of those its file and copy still have."""
 
     start: Record
     last_alive: float
@@ -82,7 +82,8 @@ def previous_of(file: Path, /) -> Previous | None:
     closed and the cut left something, such as zeros, after its end line. A run that
     filled a file goes on in the next one, under the same start line."""
     try:
-        told, last_alive = file.read_bytes(), file.stat().st_mtime
+        with file.open("rb") as live:
+            told, seen = live.read(), os.fstat(live.fileno())
     except OSError:
         return None
     first, _, rest = told[told.rfind(b'{"kind": "start"') :].partition(b"\n")
@@ -90,15 +91,15 @@ def previous_of(file: Path, /) -> Previous | None:
     gone = re.search(rb'{"kind": "end".*\n.', rest)
     if start is None or gone or _marked(told):
         return None
-    with contextlib.suppress(OSError):
-        copy = Path(f"{file}.previous").read_bytes()
-        _, same_run, older = copy.rpartition(first)
-        rest = older + rest if same_run else rest
+    with contextlib.suppress(OSError), Path(f"{file}.previous").open("rb") as full:
+        _, same_run, older = full.read().rpartition(first)
+        if same_run and not os.path.samestat(seen, os.fstat(full.fileno())):
+            rest = older + b"\n" + rest
     last = tuple(_records(rest[-TAIL_BYTES:].splitlines()))
     lines = (each for each in reversed(rest.splitlines()) if b'"opens": true' in each)
     opened = islice(_records(lines), MOST_OPENED)
     cause = last[-1].get("cause") if last else None
-    return Previous(start, last_alive, cause, last, tuple(opened)[::-1])
+    return Previous(start, seen.st_mtime, cause, last, tuple(opened)[::-1])
 
 
 def _hand(listener: Listener, line: bytes, /) -> None:

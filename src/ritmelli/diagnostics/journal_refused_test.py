@@ -72,6 +72,8 @@ def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_g
     made.end("closed")
     assert aside.stat().st_size == ceiling - 1
     [start, back, end] = lines(file)
+    before = journal.previous_of(file)
+    assert before and before.last == (back, end)
     assert (start, back, end["lost"]) == (lines(aside)[0], {"n": 1}, 8)
     text = f"the journal leaves lines out: {kept.value.strerror}\n"
     assert said.getvalue() == text
