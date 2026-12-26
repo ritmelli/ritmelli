@@ -50,11 +50,18 @@ def _opened_after(listed: DeviceListChanged) -> State:
     return devices_opened(device_list_changed(chose.state, listed).state, opened).state
 
 
-@pytest.mark.parametrize("inputs", [(), ("Headset", "CABLE Output")])
+@pytest.mark.parametrize(
+    ("inputs", "outputs"),
+    [
+        ((), ("Speakers",)),
+        (("Headset", "CABLE Output"), ("Speakers",)),
+        (("Headset",), ()),
+    ],
+)
 def test_a_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
-    inputs: tuple[str, ...],
+    inputs: tuple[str, ...], outputs: tuple[str, ...]
 ) -> None:
-    left = _opened_after(DeviceListChanged(inputs, ("Speakers",), None, "Speakers"))
+    left = _opened_after(DeviceListChanged(inputs, outputs, None, "Speakers"))
     said = left[PlaybackState].error
     failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
     ended = mic_setup_ended(left, failed)
