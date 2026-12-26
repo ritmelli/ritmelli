@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
+from ritmelli.features.library.on_downloaded_test import ADDED, RECORD, TWO
 from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
@@ -9,11 +10,6 @@ from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit, Resolve
 from ritmelli.storage.effects import AudioFile, SaveShelf
-
-ADDED = "2000-01-01T00:00:00"
-HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
-TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
-RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED)
 
 
 def test_an_ended_deck_of_the_downloaded_track_does_not_reload() -> None:

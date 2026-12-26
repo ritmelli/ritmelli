@@ -53,18 +53,15 @@ def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file_paused_o
 
 
 @pytest.mark.parametrize(
-    ("download", "deck"),
-    (
-        (replace(RUNNING, status="done"), LOADING),
-        (replace(RUNNING, id="youtube:ccccccccccc"), LOADING),
-    ),
+    "download",
+    (replace(RUNNING, status="done"), replace(RUNNING, id="youtube:ccccccccccc")),
 )
 def test_a_deck_with_no_download_of_its_video_running_waits_for_a_temporary_one(
-    download: Download, deck: PlaybackState
+    download: Download,
 ) -> None:
     library = State().put(LibraryState(downloads=(download,)))
-    sent = library.put(replace(deck, load_sent=True))
+    sent = library.put(replace(LOADING, load_sent=True))
     backup = Resolve(TWO, stream_error="403", lane="deck.load")
-    waiting = library.put(replace(deck, backup=(backup,)))
+    waiting = library.put(replace(LOADING, backup=(backup,)))
     assert deck_failed(sent, FORBIDDEN) == Outcome(waiting, reply_on=backup)
     assert deck_failed(waiting, FORBIDDEN).rejected is not None

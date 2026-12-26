@@ -1,0 +1,23 @@
+[[step]]
+role = "pc"
+command = "list_reports"
+args = {}
+reply = {ok = true, data = {reports = []}}
+
+[[step]]
+role = "pc"
+command = "draft_report"
+args = {}
+reply = {ok = true, data = {id = "00000000000000000000000000000000"}}
+
+[[step]]
+role = "pc"
+command = "send_report"
+args = {id = "00000000000000000000000000000000"}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "list_reports"
+args = {}
+reply = {ok = true, data = {reports = [{id = "00000000000000000000000000000000", at = "2026-01-01T00:00:00+00:00", sent = false}]}}
