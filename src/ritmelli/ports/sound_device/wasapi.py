@@ -56,9 +56,12 @@ class Wasapi:
 class Opened(NamedTuple):
     device: Wasapi
     mic: str
-    headphones: str | None
     close: Callable[[], None]
     output: Headphones | None
+
+    @property
+    def headphones(self) -> str | None:
+        return None if self.output is None else self.output.name
 
 
 def _chosen(
@@ -106,23 +109,18 @@ def open_devices(
                 **shared,
             )
         )
-        if out is None:
-            return Opened(
-                device, mic_device["name"], None, streams.pop_all().close, None
+        output = None
+        if out is not None:
+            made = partial(
+                sd.OutputStream,
+                device=out[0],
+                channels=CHANNELS,
+                callback=device.to_headphones,
+                **shared,
             )
-        out_at, out_device = out
-        made = partial(
-            sd.OutputStream,
-            device=out_at,
-            channels=CHANNELS,
-            callback=device.to_headphones,
-            **shared,
-        )
-        output = Headphones(made, device.forget_queued)
-        streams.callback(output.close)
-        output.open()
-        close = streams.pop_all().close
-        return Opened(device, mic_device["name"], out_device["name"], close, output)
+            output = Headphones(out[1]["name"], made, device.forget_queued)
+            streams.callback(output.close)
+        return Opened(device, mic_device["name"], streams.pop_all().close, output)
 
 
 def _enhanced(endpoint: str) -> bool:

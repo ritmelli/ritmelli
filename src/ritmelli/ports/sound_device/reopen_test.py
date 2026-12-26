@@ -2,6 +2,7 @@ import sys
 import threading
 import types
 from collections.abc import Callable, Iterable
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -181,13 +182,10 @@ def test_headphones_that_ended_open_again_alone_on_an_equal_list_that_has_them(
     def headphones_end() -> None:
         sd.streams[-1].end()
 
-    def reopened() -> None:
-        start.reopen("default", "default")
-
     def refused() -> None:
         sd.refused = 1
         with pytest.raises(PortAudioError):
-            reopened()
+            start.reopen("default", "default")
 
     laps: list[tuple[Callable[[], object], Devices, list[int]]] = [
         (nothing, BOTH, []),
@@ -198,12 +196,12 @@ def test_headphones_that_ended_open_again_alone_on_an_equal_list_that_has_them(
         (nothing, NO_MIC, [out]),
         (nothing, BOTH, []),
         (nothing, BOTH, []),
-        (reopened, BOTH, [mic, out]),
+        (partial(start.reopen, "default", "default"), BOTH, [mic, out]),
         (start.one_mic_setup.acquire, BOTH, []),
         (headphones_end, BOTH, []),
         (start.one_mic_setup.release, BOTH, [out]),
+        (partial(start.reopen, "default", None), BOTH, [mic]),
         (refused, BOTH, [mic]),
-        (nothing, BOTH, []),
     ]
     left, before_each = iter(laps), list[int]()
 

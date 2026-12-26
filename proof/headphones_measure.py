@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
-from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import record_with
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.ports.sound_device import start, wasapi
 from ritmelli.ports.sound_device.watch import watch
@@ -63,7 +63,7 @@ def taken(seconds):
 
 
 enter_com()
-diagnostics.record_with(told)
+record_with(told)
 print(sd.__version__, sd.get_portaudio_version()[1], devices(), flush=True)
 RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like 'CABLE Input*' -and $_.InstanceId -like '*{0.0.0.*' }).InstanceId")
 CARD = shell("(Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' }).InstanceId")
@@ -74,6 +74,7 @@ for name, act, seconds in (
     ("the whole card leaves, for less than a look", card, 0),
 ):
     print(f"\n## {name}", flush=True)
+    BEGAN = time.monotonic()
     opened = start._opened = wasapi.open_devices(sd, MIC, OUT, 8)
     stop, heard = threading.Event(), []
     sound = threading.Thread(target=play, args=(opened, stop, heard), daemon=True)

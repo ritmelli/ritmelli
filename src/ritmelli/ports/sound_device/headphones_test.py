@@ -1,4 +1,5 @@
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -34,62 +35,104 @@ def published(mapping: Mapping) -> tuple[int, int]:
     return int(target[0]), int(mute[0])
 
 
+@pytest.fixture
+def pc(monkeypatch: pytest.MonkeyPatch, layout: Path) -> tuple[Mapping, Sd, Pc]:
+    mapping, sd = Mapping(layout, 0), Sd(1, 2)
+    fakes = Pc(monkeypatch, mapping, voiced(lambda: None), 123)
+    fakes.target_of_mic.side_effect = None
+    fakes.target_of_mic.return_value = 123
+    no_com(monkeypatch)
+    monkeypatch.setattr(start, "open_devices", wasapi.open_devices)
+    monkeypatch.setattr(start, "rescan", mock.Mock())
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    return mapping, sd, fakes
+
+
+def started(
+    layout: Path, request: pytest.FixtureRequest, fakes: Pc
+) -> tuple[Any, list[Event]]:
+    setup, posted = (
+        SoundSetup("default", "default", FFMPEG, layout, None, None, None),
+        list[Event](),
+    )
+    request.addfinalizer(start.start(posted.append, setup))
+    return fakes.watch.call_args.args[2], posted
+
+
 def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_the_mic(
     monkeypatch: pytest.MonkeyPatch,
     layout: Path,
     request: pytest.FixtureRequest,
     recorded: list[dict[str, Any]],
+    pc: tuple[Mapping, Sd, Pc],
 ) -> None:
-    mapping, sd, during = Mapping(layout, 0), Sd(1, 2), list[tuple[int, int]]()
-    output = sd.OutputStream
+    (mapping, sd, fakes), during = pc, list[tuple[int, int]]()
+    output, now = sd.OutputStream, mock.Mock()
 
     def opens(**settings: Any) -> Stream:
         if len(sd.streams) > 1:
             during.append(published(mapping))
         return output(**settings)
 
-    pc = Pc(monkeypatch, mapping, voiced(lambda: None), 123)
-    no_com(monkeypatch)
-    now = mock.Mock()
-    monkeypatch.setattr(headphones, "monotonic", now)
-    monkeypatch.setattr(start, "open_devices", wasapi.open_devices)
     monkeypatch.setattr(sd, "OutputStream", opens)
-    monkeypatch.setitem(sys.modules, "sounddevice", sd)
-    setup = SoundSetup("default", "default", FFMPEG, layout, None, None, None)
-    posted = list[Event]()
-    request.addfinalizer(start.start(posted.append, setup))
-    [(_, _, look)] = [each.args for each in pc.watch.call_args_list]
+    look, posted = started(layout, request, fakes)
     run.mute_voice(MuteVoice(True), posted.append)
     assert until(lambda: bool(mapping.record["sem_voz"][0]))
-    [_, taken], said = sd.streams, posted.copy()
-    sd.refused = 2
-    taken.end()
-    seen: list[tuple[int, int, tuple[int, int]]] = []
-    for seconds in (0, 4, 5, 10, 99):
-        now.return_value = seconds
+    monkeypatch.setattr(headphones, "monotonic", now)
+    sd.streams[1].settings["finished_callback"]()
+    said, sd.refused, seen = posted.copy(), 2, list[tuple[int, int]]()
+    for now.return_value in (0, 4, 5, 10, 99):
         look(BOTH)
-        seen.append((len(during), len(sd.streams), published(mapping)))
+        seen.append((len(during), len(sd.streams)))
     muted = (123, 1)
-    tries_and_streams = [(1, 2), (1, 2), (2, 2), (3, 3), (3, 3)]
-    assert during == [muted] * 3
-    assert seen == [(*each, muted) for each in tries_and_streams]
-    states = [stream.state for stream in sd.streams]
-    assert (states, posted) == (["open", "closed", "open"], said)
+    assert (seen, posted) == ([(1, 2), (1, 2), (2, 2), (3, 3), (3, 3)], said)
+    assert [*during, published(mapping)] == [muted] * 4
+    assert [stream.state for stream in sd.streams] == ["open", "closed", "open"]
     told = [(each["where"], each["opens"]) for each in recorded]
     assert told == [("headphones_again", False)]
 
 
-def test_headphones_back_play_from_now_and_not_what_was_queued_while_they_were_out(
+def test_a_choice_of_device_waits_for_the_headphones_that_are_opening(
+    layout: Path,
+    request: pytest.FixtureRequest,
+    pc: tuple[Mapping, Sd, Pc],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    no_com(monkeypatch)
-    sd = Sd(1, 2)
+    _, sd, fakes = pc
+    output, log = sd.OutputStream, list[str]()
+    choice = threading.Thread(target=start.reopen, args=("default", None))
+
+    def opens(**settings: Any) -> Stream:
+        if len(sd.streams) > 1:
+            choice.start()
+            choice.join(0.1)
+            log.append("opened")
+        return output(**settings)
+
+    def rescanned(_: object) -> None:
+        log.append("rescan")
+
+    monkeypatch.setattr(start, "rescan", rescanned)
+    monkeypatch.setattr(sd, "OutputStream", opens)
+    look, _ = started(layout, request, fakes)
+    sd.streams[1].settings["finished_callback"]()
+    look(BOTH)
+    choice.join(1)
+    assert log == ["opened", "rescan"]
+    states = [stream.state for stream in sd.streams]
+    assert states == ["closed", "closed", "closed", "open"]
+
+
+def test_headphones_back_play_from_now_and_not_what_was_queued_while_they_were_out(
+    pc: tuple[Mapping, Sd, Pc],
+) -> None:
+    _, sd, _ = pc
     opened = wasapi.open_devices(sd, "default", "default", 2)
     assert opened.output is not None
-    sd.streams[1].end()
+    sd.streams[1].settings["finished_callback"]()
     for level in (1, 2, 3):
         opened.device.headphones(np.full((BLOCK, 2), level, np.float32))
-    opened.output.open_again()
+    opened.output.open_again(BOTH.outputs)
     opened.device.headphones(np.full((BLOCK, 2), 4, np.float32))
     played = np.zeros((2, BLOCK, 2), np.float32)
     for block in played:

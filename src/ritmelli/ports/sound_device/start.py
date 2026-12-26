@@ -91,14 +91,13 @@ def report_filter(post: Emit, mic: str, target: int) -> None:
 
 def _open_headphones_again(listed: Devices) -> None:
     with _one_open:
-        opened = _opened
-        if opened is None or opened.output is None or one_mic_setup.locked():
+        output = None if _opened is None else _opened.output
+        if output is None or one_mic_setup.locked():
             return
-        if opened.headphones in listed.outputs:
-            try:
-                opened.output.open_again()
-            except Exception as error:
-                diagnostics.fault(error, "headphones_again", expected=True)
+        try:
+            output.open_again(listed.outputs)
+        except Exception as error:
+            diagnostics.fault(error, "headphones_again", expected=True)
 
 
 def chain_of() -> Callable[[bytes], Chain | str]:
@@ -178,19 +177,23 @@ def started() -> bool:
     return _sound is not None
 
 
-def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
+def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    with _one_open:
-        _sound.use(Nothing(), 0)
-        old, _opened = _opened, None
-        if old is not None:
-            old.close()
-        import sounddevice as sd
+    _sound.use(Nothing(), 0)
+    old, _opened = _opened, None
+    if old is not None:
+        old.close()
+    import sounddevice as sd
 
-        rescan(sd)
-        opened, target = _open(sd, mic, headphones)
-        _opened = opened
-        _sound.use(opened.device, target)
-        return opened, target
+    rescan(sd)
+    opened, target = _open(sd, mic, headphones)
+    _opened = opened
+    _sound.use(opened.device, target)
+    return opened, target
+
+
+def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
+    with _one_open:
+        return _reopen(mic, headphones)

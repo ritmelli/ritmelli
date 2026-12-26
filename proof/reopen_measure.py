@@ -173,12 +173,9 @@ RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object 
 CARD = shell("(Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' }).InstanceId")
 print("render endpoint:", RENDER, "card:", CARD, flush=True)
 for name, act, amount in (
-    ("only the headphones leave, 0 s", endpoint_off, 0),
     ("only the headphones leave, 4 s", endpoint_off, 4),
     ("taken by another program for 5 s", taken, 5),
-    ("taken by another program for 5 s, again", taken, 5),
     ("the whole card leaves for 0.3 s", cable_off, 0.3),
-    ("the whole card leaves for 4 s", cable_off, 4),
     ("the audio service restarts", service, 0),
 ):
     print(f"\n## {name}", flush=True)

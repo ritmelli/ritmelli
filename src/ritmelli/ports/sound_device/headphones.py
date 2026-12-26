@@ -11,24 +11,28 @@ from ritmelli.ports.sound_device.tuning import HEADPHONES_AGAIN_S
 class Headphones:
     """The stream of the headphones, which opens again with the microphone open."""
 
-    def __init__(self, made: Callable[..., Any], forget_queued: Callable[[], None]):
+    def __init__(
+        self, name: str, made: Callable[..., Any], forget_queued: Callable[[], None]
+    ) -> None:
+        self.name = name
         self._made, self._forget_queued = made, forget_queued
         self._stream = contextlib.ExitStack()
-        self._ended = Event()
         self._tried_at = -math.inf
+        self._ended = self._open()
 
-    def open(self) -> None:
+    def _open(self) -> Event:
         self._stream.close()
         self._forget_queued()
         ended = Event()
         self._stream.enter_context(self._made(finished_callback=ended.set))
-        self._ended = ended
+        return ended
 
-    def open_again(self) -> None:
-        now = monotonic()
-        if self._ended.is_set() and now - self._tried_at >= HEADPHONES_AGAIN_S:
+    def open_again(self, listed: tuple[str, ...]) -> None:
+        if self.name not in listed or not self._ended.is_set():
+            return
+        if (now := monotonic()) - self._tried_at >= HEADPHONES_AGAIN_S:
             self._tried_at = now
-            self.open()
+            self._ended = self._open()
 
     def close(self) -> None:
         self._stream.close()
