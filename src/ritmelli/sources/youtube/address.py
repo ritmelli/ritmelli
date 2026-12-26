@@ -1,7 +1,9 @@
 import time
+from collections import Counter
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, LiteralString, NamedTuple
 
+from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.sources.youtube import attested, client, errors, failures, ids
 
@@ -25,6 +27,16 @@ PAUSE = Constant(
 clock = time.time
 sleep = time.sleep
 breaker = 0
+
+
+class StreamPath(NamedTuple):
+    fast: bool
+    attested: bool
+
+
+type Failure = tuple[StreamPath, Exception]
+
+USUAL = StreamPath(fast=False, attested=False)
 
 
 def stream_options(fast: bool) -> dict[str, Any]:
@@ -71,15 +83,19 @@ def _found(info: Mapping[str, Any]) -> dict[str, str | float | None]:
     }
 
 
-def _attempt(target: str, audio: str) -> dict[str, str | float | None]:
+def _attempt(
+    target: str, audio: str, failed: list[Failure]
+) -> tuple[StreamPath, dict[str, str | float | None]]:
     global breaker
     before = breaker
     fast = ""
     if breaker < TRIP:
         asked = attested.visitor()
+        path = StreamPath(fast=True, attested=bool(asked))
         try:
             found = _stream(target, stream_options(True))
         except Exception as error:
+            failed.append((path, error))
             fast = str(error)
             if failures.kind(error) == "bot":
                 breaker = int(TRIP)
@@ -88,27 +104,59 @@ def _attempt(target: str, audio: str) -> dict[str, str | float | None]:
                 breaker += 1
         else:
             breaker = 0
-            return found
+            return path, found
     try:
-        return _stream(target, stream_options(False) | {"format": audio})
+        return USUAL, _stream(target, stream_options(False) | {"format": audio})
     except Exception as error:
         if errors.video_error(fast) and errors.video_error(str(error)):
             breaker = before
         raise
 
 
+def _tell(failed: list[Failure], recovered: bool) -> None:
+    counted: Counter[tuple[LiteralString, StreamPath]] = Counter(
+        (failures.kind(error), path) for path, error in failed
+    )
+    for (kind, path), times in counted.items():
+        diagnostics.reason(
+            f"youtube.stream_{kind}",
+            fast=path.fast,
+            attested=path.attested,
+            times=times,
+            recovered=recovered,
+            yt_dlp=failures.VERSION,
+        )
+    for _, error in failed:
+        failures.unexplained(error, "resolve")
+
+
 def resolve(text: str) -> dict[str, str | float | None]:
+    """Tells what failed on each path, and the path that gave the address: when YouTube
+    refuses the audio later, to ffmpeg, only that record says how its address came."""
     target = ids.target(text)
     attested.refresh()
-    failed: list[Exception] = []
+    fast_off = breaker >= TRIP
+    failed: list[Failure] = []
     for audio in ATTEMPTS:
         if failed:
             sleep(PAUSE)
         try:
-            return _attempt(target, audio)
+            path, found = _attempt(target, audio, failed)
         except Exception as error:
+            failed.append((USUAL, error))
             if errors.video_error(str(error)):
-                raise
+                break
             client.forget()
-            failed.append(error)
-    raise failed[-1]
+        else:
+            _tell(failed, recovered=True)
+            diagnostics.reason(
+                "youtube.stream_given",
+                fast=path.fast,
+                attested=path.attested,
+                tries=len(failed) + 1,
+                fast_off=fast_off,
+                yt_dlp=failures.VERSION,
+            )
+            return found
+    _tell(failed, recovered=False)
+    raise failed[-1][1]
