@@ -43,6 +43,8 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
     save("devices.chosen_mic", "Desk mic")
     path.unlink()
     save("mix.volume", 0.3)
+    [kept] = (each for each in path.parent.iterdir() if each != path)
+    assert kept.read_bytes() == whole(theirs, later=8, more=[1])
 
     values = {"mix.volume": 0.3, "autoplay.on": False, "devices.chosen_mic": "Desk mic"}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": [1]}
@@ -73,3 +75,4 @@ def test_a_file_held_past_the_wait_of_a_save_takes_that_choice_with_the_next_one
     values = {**CHOSEN, "mix.volume": 0.4, "autoplay.on": False}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
     assert len(outside.waits) == 120
+    assert [each.name for each in path.parent.iterdir()] == [run.NAME]

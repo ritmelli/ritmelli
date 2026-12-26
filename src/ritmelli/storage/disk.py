@@ -27,8 +27,8 @@ class Unreadable:
 type Held = bytes | Unreadable | None
 
 
-def _patiently[T](act: Callable[[], T], /) -> T:
-    for _ in range(int(TRIES) - 1):
+def _patiently[T](act: Callable[[], T], tries: float, /) -> T:
+    for _ in range(int(tries) - 1):
         with suppress(PermissionError):
             return act()
         time.sleep(STEP)
@@ -100,19 +100,38 @@ def _temporary(path: Path, data: bytes, /) -> Path:
     return Path(name)
 
 
-def write_bytes(path: Path, data: bytes, /) -> None:
+def write_bytes(path: Path, data: bytes, /, tries: float = TRIES) -> None:
     temporary = _temporary(path, data)
     try:
-        _patiently(partial(os.replace, temporary, path))
+        _patiently(partial(os.replace, temporary, path), tries)
     except BaseException:
         temporary.unlink()
         raise
 
 
-def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
+def keep(path: Path, held: bytes | Unreadable, beside: Path, /) -> None:
+    """Gives what path holds the name beside too, with a link, which needs no read and
+    no room. A disk with no links gets a copy of what was read. A file no one can read
+    gets its link only when it can be swapped: moved to its own name, it stays."""
+    try:
+        os.replace(path, path)
+        os.link(path, beside)
+    except OSError:
+        if isinstance(held, Unreadable):
+            raise
+        write_bytes(beside, held, tries=1)
+
+
+def rewrite[T](
+    path: Path,
+    made: Callable[[Held], tuple[bytes, T]],
+    kept: Callable[[Held], None],
+    /,
+) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try reads path, and swaps only if path still holds what it
-    read, so nothing goes unseen. A folder that takes no new file fails with no wait."""
+    came with them. Each try reads path, has kept save what must not be lost, and swaps
+    only if path still holds what it read, so nothing goes unseen. A folder that takes
+    no new file fails with no wait."""
     temporaries: list[Path] = []
 
     @cache
@@ -124,6 +143,7 @@ def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
     def swap() -> T:
         held = contents(path)
         temporary, result = ready(held)
+        kept(held)
         if contents(path) != held:
             raise PermissionError(f"{path.name} changed as it was saved")
         os.replace(temporary, path)
@@ -131,7 +151,7 @@ def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
 
     try:
         ready(contents(path))
-        return _patiently(swap)
+        return _patiently(swap, TRIES)
     finally:
         for each in temporaries:
             each.unlink(missing_ok=True)

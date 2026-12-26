@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
+from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
 
@@ -12,6 +13,7 @@ from ritmelli.storage.legacy import config, pedal
 from ritmelli.storage.legacy.folder import LIBRARY
 
 NAME = "settings.json"
+BESIDE = "settings.unopened"
 VERSION = 1
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
@@ -23,6 +25,7 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
+    known: disk.Held
     blocked: str | None
 
 
@@ -80,7 +83,23 @@ def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
     if not isinstance(settings, disk.Unreadable):
         values, unknown = {**settings[0], **values}, {**settings[1], **unknown}
     data = disk.encoded({"version": VERSION, "values": values, **unknown})
-    return data, now._replace(values=values, unknown=unknown)
+    return data, now._replace(values=values, unknown=unknown, known=data)
+
+
+def _keep_beside(now: Opened, held: disk.Held, /) -> None:
+    """A file that the run neither opened nor wrote gets a name of its own, once."""
+    if held is None or held == now.known:
+        return
+    for n in count(1):
+        beside = now.path.with_name(f"{BESIDE}-{n}.json")
+        match disk.contents(beside):
+            case None:
+                disk.keep(now.path, held, beside)
+                return
+            case bytes(there) if there == held:
+                return
+            case _:
+                pass
 
 
 def opened(
@@ -108,7 +127,8 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    settings = _settings(disk.contents(path))
+    held = disk.contents(path)
+    settings = _settings(held)
     if isinstance(settings, disk.Unreadable):
         notes.append(
             f"{LIBRARY}/{NAME} is blocked ({settings.reason}):"
@@ -125,7 +145,7 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown, blocked)]
+    memory[:] = [Opened(path, fields, values, unknown, held, blocked)]
     return state, tuple(notes)
 
 
@@ -148,4 +168,6 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    memory[0] = disk.rewrite(now.path, partial(_joined, now))
+    memory[0] = disk.rewrite(
+        now.path, partial(_joined, now), partial(_keep_beside, now)
+    )

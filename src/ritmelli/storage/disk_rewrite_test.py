@@ -46,6 +46,9 @@ def after(held: disk.Held, /) -> tuple[bytes, disk.Held]:
     return b"new after " + (held if isinstance(held, bytes) else b"none"), held
 
 
+def nothing(_: disk.Held, /) -> None: ...
+
+
 def test_a_file_held_for_99_tries_is_read_and_swapped_on_the_100th_and_so_is_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -55,10 +58,12 @@ def test_a_file_held_for_99_tries_is_read_and_swapped_on_the_100th_and_so_is_non
     outside.holds(True)
     outside.at[99] = lambda: outside.holds(False)
 
-    assert (disk.rewrite(path, after), path.read_bytes()) == (b"old", b"new after old")
+    assert disk.rewrite(path, after, nothing) == b"old"
+    assert path.read_bytes() == b"new after old"
     assert outside.waits == [0.01] * 99
     path.unlink()
-    assert (disk.rewrite(path, after), path.read_bytes()) == (None, b"new after none")
+    assert disk.rewrite(path, after, nothing) is None
+    assert path.read_bytes() == b"new after none"
     assert len(outside.waits) == 99
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
@@ -71,12 +76,12 @@ def test_a_file_held_the_whole_time_stays_and_a_folder_that_takes_none_fails_at_
     outside = Outside(path, monkeypatch)
     outside.swaps = True
     with pytest.raises(PermissionError):
-        disk.rewrite(path, after)
+        disk.rewrite(path, after, nothing)
     assert len(outside.waits) == 99
     outside.swaps = False
     monkeypatch.setattr(tempfile, "mkstemp", Mock(side_effect=REFUSED))
     with pytest.raises(PermissionError):
-        disk.rewrite(path, after)
+        disk.rewrite(path, after, nothing)
 
     assert (len(outside.waits), path.read_bytes()) == (99, b"old")
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
@@ -92,12 +97,35 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     outside.at[2] = lambda: path.write_bytes(b"theirs")
     outside.at[4] = lambda: outside.holds(False)
 
-    def made(held: disk.Held, /) -> tuple[bytes, disk.Held]:
+    def kept(held: disk.Held, /) -> None:
         seen.append(held)
-        if held == b"theirs":
+        if len(seen) == 5:
             path.write_bytes(b"last")
-        return after(held)
 
-    assert (disk.rewrite(path, made), path.read_bytes()) == (b"last", b"new after last")
-    assert (seen, len(outside.waits)) == ([b"old", b"theirs", b"last"], 4)
+    assert disk.rewrite(path, after, kept) == b"last"
+    assert path.read_bytes() == b"new after last"
+    assert seen == [b"old", b"old", b"theirs", b"theirs", b"theirs", b"last"]
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+
+
+def test_a_file_with_no_read_is_kept_by_a_link_and_one_read_by_a_copy_with_no_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, beside = tmp_path / "settings.json", tmp_path / "beside-1.json"
+    path.write_bytes(b"old")
+    outside, unread = Outside(path, monkeypatch), disk.Unreadable("refused")
+    outside.swaps = True
+    with pytest.raises(PermissionError):
+        disk.keep(path, unread, beside)
+    assert not beside.exists()
+    outside.swaps = False
+    disk.keep(path, unread, beside)
+    assert (beside.samefile(path), path.read_bytes()) == (True, b"old")
+    monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
+    copied = tmp_path / "beside-2.json"
+    with pytest.raises(OSError, match="Not supported"):
+        disk.keep(path, unread, copied)
+    disk.keep(path, b"old", copied)
+
+    assert (copied.samefile(path), copied.read_bytes()) == (False, b"old")
+    assert outside.waits == []
