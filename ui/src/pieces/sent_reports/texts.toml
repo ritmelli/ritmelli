@@ -1,0 +1,43 @@
+["sent_reports.open"]
+en = "See what was sent"
+pt = "Ver o que foi enviado"
+
+["sent_reports.title"]
+en = "Latest reports"
+pt = "Últimos relatórios"
+
+["sent_reports.close"]
+en = "Close"
+pt = "Fechar"
+
+["sent_reports.reading"]
+en = "Reading the list…"
+pt = "Lendo a lista…"
+
+["sent_reports.none"]
+en = "No reports in this list. It shows only the latest ones and leaves out those that older versions sent."
+pt = "Nenhum relatório nesta lista. Ela mostra só os últimos e não inclui os que versões antigas enviaram."
+
+["sent_reports.failed"]
+en = "Couldn't read the list of reports. {reason}"
+pt = "Não foi possível ler a lista de relatórios. {reason}"
+
+["sent_reports.sent"]
+en = "Sent on {when}"
+pt = "Enviado em {when}"
+
+["sent_reports.waiting"]
+en = "Waiting to leave"
+pt = "Esperando para sair"
+
+["sent_reports.by_person"]
+en = "Made by you"
+pt = "Feito por você"
+
+["sent_reports.by_app"]
+en = "Made by Ritmelli"
+pt = "Feito pelo Ritmelli"
+
+["sent_reports.code"]
+en = "Report code:"
+pt = "Código do relatório:"
