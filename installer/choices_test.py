@@ -1,16 +1,18 @@
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "installer" / "choices.iss").read_text(encoding="utf-8-sig")
-POLICY = (ROOT / "PRIVACIDADE.md").read_text(encoding="utf-8")
 LINK = "https://github.com/ritmelli/ritmelli/blob/main/PRIVACIDADE.md"
 CONTACT = {
     "pt": f"[o e-mail que está na política de privacidade]({LINK})",
     "en": f"[the e-mail in the privacy policy]({LINK}#ritmelli-privacy-policy)",
 }
+HALVES = (ROOT / "PRIVACIDADE.md").read_text(encoding="utf-8").split("\n---\n")
+POLICY = dict(zip(CONTACT, HALVES, strict=True))
 
 
 def on_the_page(language: str) -> list[str]:
@@ -25,8 +27,7 @@ def on_the_page(language: str) -> list[str]:
 def in_the_policy(language: str) -> list[str]:
     """The same of the policy, without Markdown, each web link as its address, and the
     link to the policy in place of the e-mail of the contact."""
-    text = POLICY.replace("[English below](#ritmelli-privacy-policy)", "")
-    text = dict(zip(CONTACT, text.split("\n---\n"), strict=True))[language]
+    text = POLICY[language].replace("[English below](#ritmelli-privacy-policy)", "")
     text = re.sub(r"\[[^]]+\]\(mailto:[^)]+\)", CONTACT[language], text)
     text = re.sub(r"\[([^]]+)\]\(#[^)]+\)", r"\1", text)
     text = re.sub(r"\[([^]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
@@ -38,6 +39,13 @@ def in_the_policy(language: str) -> list[str]:
 @pytest.mark.parametrize("language", CONTACT)
 def test_the_page_says_the_whole_policy(language: str) -> None:
     assert on_the_page(language) == in_the_policy(language)
+
+
+@pytest.mark.parametrize("language", CONTACT)
+def test_the_policy_names_the_devices_dialog_as_the_app_does(language: str) -> None:
+    texts = ROOT / "ui" / "src" / "pieces" / "devices" / "texts.toml"
+    name = tomllib.loads(texts.read_text(encoding="utf-8"))["devices.button"][language]
+    assert f"**{name}**" in " ".join(POLICY[language].split())
 
 
 def test_the_page_holds_no_e_mail() -> None:
