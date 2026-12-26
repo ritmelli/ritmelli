@@ -109,7 +109,9 @@ def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
 def test_an_envelope_goes_through_the_proxy_of_the_pc(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    server = Server("http://0123abcd@example.com/4512")
+    monkeypatch.delattr(post, "tls")
     monkeypatch.setattr(urllib.request, "getproxies", lambda: {"http": dsn})
-    behind = "http://0123abcd@example.com/4512"
-    assert answered(behind, b"HTTP/1.1 200 OK\r\n\r\n") == Answer(200, 0.0)
+    Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
+    assert server.post(ENVELOPE) == Answer(200, 0.0)
     assert Answering.received[-1][0] == "http://example.com/api/4512/envelope/"
