@@ -61,6 +61,8 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
         pc = HTTPConnection(ports["pc"].removeprefix("http://"), timeout=1)
         sent(phone, "search", {"text": "one"}, {})
         talked["skip"] = sent(pc, "skip", {}, {REMOTE: ports["remote"]})
+        hosted = ports["hosted"].removeprefix("http://")
+        talked["hosted"] = role_heard(asked(hosted, "GET", "/api/events"))
         talked["open"] = phone
         return ""
 
@@ -68,6 +70,7 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main(["--seed", str(seed)]) == 0
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
+    assert talked["hosted"] == "remote"
     assert talked["open"].sock.recv(1) == b""
 
 
