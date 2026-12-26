@@ -1,0 +1,73 @@
+import http.client
+import json
+import threading
+import urllib.request
+from unicodedata import category
+from urllib.error import HTTPError
+
+from ritmelli.kernel import Constant, Emit, runs
+from ritmelli.ports.http.run import tls
+from ritmelli.ports.invite.effects import (
+    FindInvite,
+    InviteFound,
+    InviteRefused,
+    InviteUnreached,
+)
+
+RELAY = "https://session.ritmelli.com"
+MOST_BYTES = 4096
+MOST_LETTERS = 100
+TIMEOUT = Constant(
+    10.0, "s", why="Past this the person is better told that the relay did not answer."
+)
+
+type Answer = InviteFound | InviteRefused | InviteUnreached
+
+
+class Unmoved(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_moved: object, **_named: object) -> None:
+        """No request follows a redirect, which stays the error status it is: the place
+        of an invite never comes from another address."""
+
+
+def _line(text: str, /) -> str:
+    shown = "".join(each for each in text if category(each) != "Cc")
+    return shown.strip()[:MOST_LETTERS].rstrip()
+
+
+def _asked(effect: FindInvite, /) -> Answer:
+    request = urllib.request.Request(
+        f"{RELAY}/session/v1/invite",
+        data=json.dumps({"invite": effect.invite}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        https = urllib.request.HTTPSHandler(context=tls())
+        opener = urllib.request.build_opener(Unmoved, https)
+        with opener.open(request, timeout=TIMEOUT) as reply:
+            status, said = reply.status, json.loads(reply.read(MOST_BYTES))
+    except HTTPError as answer:
+        gone = answer.code == 404
+        return InviteRefused(effect) if gone else InviteUnreached(effect)
+    except (OSError, http.client.HTTPException, ValueError):
+        return InviteUnreached(effect)
+    match status, said:
+        case 200, {"place": str(place), "by": str(by)} if _line(place) and _line(by):
+            return InviteFound(effect, _line(place), _line(by))
+        case _:
+            return InviteUnreached(effect)
+
+
+def _answered(effect: FindInvite, emit: Emit, /) -> None:
+    """The timeout of a request holds for each step of its socket, so a relay that sends
+    a letter at a time outlasts it. This one holds for the whole answer."""
+    said: list[Answer] = []
+    asker = threading.Thread(target=lambda: said.append(_asked(effect)))
+    asker.start()
+    asker.join(TIMEOUT)
+    emit(said[0] if said else InviteUnreached(effect))
+
+
+@runs(FindInvite, rail="general")
+def find_invite(effect: FindInvite, emit: Emit, /) -> None:
+    threading.Thread(target=_answered, args=(effect, emit), daemon=True).start()
