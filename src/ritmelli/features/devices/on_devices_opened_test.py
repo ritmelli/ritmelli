@@ -52,35 +52,34 @@ def test_a_choice_that_names_no_device_opens_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("sent", "mic", "headphones", "missing", "again"),
+    ("sent", "gives", "missing", "again"),
     [
         (
             ChooseDevices("default"),
-            "default",
-            "Phones",
+            ("Mic", "Buds"),
             "devices.missing_headphones",
             (OpenDevices("default", "Phones"),),
         ),
         (
             ChooseDevices(headphones="default"),
-            "Gone",
-            "default",
+            ("Mic", "Buds"),
             "devices.missing_mic",
             (OpenDevices("default", "default"),),
         ),
-        (ChooseDevices("Mic", ""), "Mic", "", None, ()),
+        (ChooseDevices("Mic", ""), ("Mic", None), None, ()),
     ],
 )
 def test_a_choice_is_saved_then_one_left_out_that_is_back_or_a_default_that_moved_opens(
     sent: ChooseDevices,
-    mic: str,
-    headphones: str,
+    gives: tuple[str, str | None],
     missing: str | None,
     again: tuple[OpenDevices, ...],
 ) -> None:
     chose = run(replace(GONE, list_read=True), sent)
     assert isinstance(chose.reply_on, OpenDevices)
-    answer = DevicesOpened(chose.reply_on, "Mic", "Buds")
+    answer = DevicesOpened(chose.reply_on, *gives)
+    mic = GONE.chosen_mic if sent.mic is None else sent.mic
+    headphones = "Phones" if sent.headphones is None else sent.headphones
     saved = (
         SaveSettings("devices.chosen_mic", mic),
         SaveSettings("devices.chosen_headphones", headphones),
@@ -90,7 +89,7 @@ def test_a_choice_is_saved_then_one_left_out_that_is_back_or_a_default_that_move
         assert (kept.effects, kept.state[DevicesState].list_reopens) == (saved, 0)
     later = device_list_changed(chose.state, LATER)
     opened = devices_opened(later.state, answer)
-    listed = replace(OPEN, **asdict(LATER), list_read=True, list_reopens=len(again))
-    after = replace(listed, chosen_mic=mic, chosen_headphones=headphones)
+    active = DevicesState(mic, headphones, *gives, **asdict(LATER), list_read=True)
+    after = replace(active, list_reopens=len(again))
     seen = (opened.state[DevicesState], opened.effects, _missing(opened))
     assert (later.effects, seen) == ((), (after, saved + again, missing))

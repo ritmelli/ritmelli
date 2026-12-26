@@ -9,9 +9,7 @@ from ritmelli.kernel import Message, Outcome, Rejected, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.ports.sound_device.effects import DevicesFailed, OpenDevices
 
-OPEN = DevicesState(
-    "Mic", "Phones", "Mic", "Phones", reader_lost=True, reader_reopens=1, list_reopens=3
-)
+OPEN = DevicesState("Mic", "Phones", "Mic", "Phones", reader_lost=True, list_reopens=1)
 CLOSED = State().put(DevicesState("Mic", "Phones"))
 
 

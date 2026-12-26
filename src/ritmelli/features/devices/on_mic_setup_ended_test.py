@@ -39,10 +39,14 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -
 
 
 def test_a_mic_setup_that_ended_waits_for_a_choice_then_opens_the_devices() -> None:
-    choosing = State().put(replace(CHOSEN[DevicesState], choosing="devices.choose_mic"))
+    choosing = replace(CHOSEN[DevicesState], choosing="devices.choose_mic")
+    checked = replace(choosing, mic_setup_for=(USB,), silent_checked=True)
     later = Wait(WATCH_S, lane="devices.mic_setup")
     turn = Waited(later, "2026-01-01T00:00:00+00:00")
-    ended = mic_setup_ended(choosing, MicSetupEnded(RunMicSetup(USB), None))
-    assert ended.effects == (later, CheckDevices(only_recorded=False))
+    ended = mic_setup_ended(
+        State().put(choosing), MicSetupEnded(RunMicSetup(USB), None)
+    )
+    every = CheckDevices(only_recorded=False)
+    assert ended == Outcome(State().put(checked), effects=(later, every))
     assert waited(ended.state, turn) == Outcome(ended.state, effects=(later,))
     assert waited(CHOSEN, turn).effects == (OpenDevices(USB, "Phones"),)

@@ -17,8 +17,9 @@ def mic_setup_ended(state: State, event: MicSetupEnded, /) -> Outcome[Result]:
     if event.error is None:
         checked = replace(ended, silent_checked=True)
         every = CheckDevices(only_recorded=False)
-        later = Wait(WATCH_S, lane="devices.mic_setup")
-        reopen = later if devices.choosing else wanted(state)
-        return Outcome(state.put(checked), effects=(reopen, every))
+        if devices.choosing is not None:
+            later = Wait(WATCH_S, lane="devices.mic_setup")
+            return Outcome(state.put(checked), effects=(later, every))
+        return Outcome(state.put(checked), effects=(wanted(state), every))
     not_ready = message(__name__, "devices.mic_not_ready", name=event.of.mic)
     return Outcome(errored(state.put(ended), not_ready))
