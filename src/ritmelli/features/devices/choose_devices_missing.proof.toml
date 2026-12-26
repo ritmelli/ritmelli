@@ -1,7 +1,6 @@
 [seed.devices]
 list_read = true
-inputs = ["Mock device"]
-outputs = ["Speakers"]
+inputs = ["Usb mic"]
 chosen_mic = "Gone mic"
 
 [[step]]

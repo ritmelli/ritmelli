@@ -13,7 +13,7 @@ DESK = DevicesState("Mic", "Phones", inputs=("Mic", "Usb"), outputs=("Phones",))
 def test_empty_headphones_open_no_headphones_with_the_mic_left_out() -> None:
     asked = OpenDevices("Mic", None, lane="devices.choose_headphones")
     assert run(DESK, ChooseDevices(headphones="")) == Outcome(
-        State().put(replace(DESK, choosing=asked.lane)), reply_on=asked
+        State().put(replace(DESK, choosing=asked.lane, list_reopens=1)), reply_on=asked
     )
 
 
@@ -21,7 +21,7 @@ def test_a_device_left_out_and_missing_opens_the_windows_default() -> None:
     gone = replace(DESK, outputs=("Buds",), list_read=True)
     older = replace(gone, choosing="devices.choose_headphones")
     assert run(older, SENT) == Outcome(
-        State().put(replace(gone, choosing="devices.choose_mic")),
+        State().put(replace(gone, choosing="devices.choose_mic", list_reopens=1)),
         reply_on=OpenDevices("default", "default", lane="devices.choose_mic"),
     )
 

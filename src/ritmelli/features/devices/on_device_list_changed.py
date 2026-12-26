@@ -14,7 +14,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
     listed = replace(before, **asdict(event), list_read=True)
     after = state.put(listed)
     if before.choosing is not None:
-        return Outcome(after)
+        return Outcome(state.put(replace(listed, list_reopens=0)))
     asked = wanted(after)
     if before.list_read:
         mic_moved = default_mic(listed) not in (None, default_mic(before))
