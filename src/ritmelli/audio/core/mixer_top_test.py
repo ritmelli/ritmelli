@@ -68,10 +68,10 @@ def test_quiet_stops_every_quick_sound_and_one_not_ready_never_plays() -> None:
 
 
 def test_the_tone_never_plays_with_the_voice_cut_nor_its_rest_after() -> None:
-    parts = Parts(CutVoice(True), Tone())
+    parts = Parts(CutVoice(True), Tone(1))
     blocks = [parts.mixer.render().game.copy()]
     for on in (False, None, False, True, False, None):
-        parts.inbox.append(Tone() if on is None else CutVoice(on))
+        parts.inbox.append(Tone(1) if on is None else CutVoice(on))
         blocks.append(parts.mixer.render().game.copy())
     sounded = [bool(block.any()) for block in blocks]
     assert sounded == [False, False, True, True, False, False, True]
@@ -79,6 +79,7 @@ def test_the_tone_never_plays_with_the_voice_cut_nor_its_rest_after() -> None:
 
 
 def test_the_tone_adds_to_the_music_in_float32_as_v0_7_0() -> None:
-    alone, under = Parts(Tone()), Parts(MusicGain(1.0), QuickSoundPlay(1, 1), Tone())
+    alone = Parts(Tone(1))
+    under = Parts(MusicGain(1.0), QuickSoundPlay(1, 1), Tone(1))
     under.slots[1] = sound(BLOCK)
     assert (under.mixer.render().game == 0.5 + alone.mixer.render().game).all()

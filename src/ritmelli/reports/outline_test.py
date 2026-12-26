@@ -10,8 +10,9 @@ from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.voice.state import VoiceState
-from ritmelli.kernel import Message, State
+from ritmelli.kernel import Message, Role, State
 from ritmelli.kernel.command import discover
+from ritmelli.kernel.state import visible
 from ritmelli.reports.outline import RULES, Outline
 
 SLICES = discover(ritmelli.features).slices
@@ -143,7 +144,7 @@ def test_the_state_leaves_as_counts_yes_or_no_and_closed_words() -> None:
         "window.chromeless": False,
         "window.maximized": False,
     }
-    every = sum(len(get_type_hints(kind)) for kind in SLICES)
+    every = sum(map(len, visible(State(at_rest), Role.PC).values()))
     assert outline.left_out == every - len(outline.fields)
 
 

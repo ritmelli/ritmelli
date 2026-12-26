@@ -25,8 +25,12 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
     if not count_stands:
         return Outcome(state)
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)
-    reopen = replace(wanted(state), lane="devices.reader_reopen")
+    asked = replace(wanted(state), lane="devices.reader_reopen")
+    headphones_play_with_no_mic = (
+        not devices.inputs and devices.active_headphones in devices.outputs
+    )
+    reopen = () if headphones_play_with_no_mic else (asked,)
     if counted.reader_reopens >= READER_REOPENS:
-        return Outcome(state.put(counted), effects=(reopen,))
+        return Outcome(state.put(counted), effects=reopen)
     again = Wait(READER_AGAIN_S, lane="devices.reader")
-    return Outcome(state.put(counted), effects=(reopen, again))
+    return Outcome(state.put(counted), effects=(*reopen, again))
