@@ -156,7 +156,7 @@ def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:
     assert json.loads(text)["error"]["key"] == "kernel.bad_token"
 
 
-def test_the_run_mode_notes_the_host_a_phone_came_by_until_the_pc_disconnects_it(
+def test_the_run_mode_notes_the_host_of_each_phone_until_the_pc_disconnects_the_last(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     library = tmp_path / folder.NEW / folder.LIBRARY
@@ -169,19 +169,20 @@ def test_the_run_mode_notes_the_host_a_phone_came_by_until_the_pc_disconnects_it
     running = run.served(0)
     try:
         for source, name, key in (
-            (run.HOST, "localhost", "two"),
+            (run.HOST, run.HOST, "one"),
             ("127.0.0.2", "localhost", "one"),
-            ("127.0.0.2", run.HOST, "two"),
+            ("127.0.0.2", "localhost", "two"),
         ):
             headers = {"Host": f"{name}:{running.port}", "Cookie": f"{COOKIE}={key}"}
             opened = HTTPConnection(run.HOST, running.port, 1, (source, 0))
             with closing(opened) as client:
                 client.request("GET", "/api/contract", headers=headers)
                 assert client.getresponse().status == 200
-        came = running.phone_hosts()
-        posted(f"{run.HOST}:{running.port}", "disconnect", {"id": "p1"})
-        left = running.phone_hosts()
+        noted = [running.phone_hosts()]
+        for phone in ("p1", "p2"):
+            posted(f"{run.HOST}:{running.port}", "disconnect", {"id": phone})
+            noted.append(running.phone_hosts())
     finally:
         running.close()
-    here = f"{run.HOST}:{running.port}"
-    assert (came, left) == ({f"localhost:{running.port}", here}, {here})
+    came = {f"localhost:{running.port}"}
+    assert noted == [came, came, set()]

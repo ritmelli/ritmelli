@@ -8,9 +8,9 @@ import sys
 import threading
 import webbrowser
 from asyncio import sleep
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from operator import attrgetter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -59,7 +59,7 @@ from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
-from ritmelli.transports.phone import by_address, noted, online
+from ritmelli.transports.phone import Visits, by_address, online
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
@@ -76,6 +76,7 @@ class Served(NamedTuple):
     port: int
     hosts: set[str]
     phone_hosts: Callable[[], set[str]]
+    forget_host: Callable[[str], None]
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
@@ -208,7 +209,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
     token = remote_token(data_folder)
     keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    role_of, phone_hosts = noted(keeper, by_address(keeper, token))
+    visits = Visits(keeper)
+    role_of = visits.noting(by_address(keeper, token))
     made = app(keeper, contract(registry), role_of, hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
@@ -246,7 +248,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_sound()
         children.close()
 
-    return Served(given, hosts, phone_hosts, runner, loop, close, keeper.post)
+    came = visits.hosts, visits.forget
+    return Served(given, hosts, *came, runner, loop, close, keeper.post)
 
 
 def routed_address() -> str | None:
@@ -259,15 +262,26 @@ def routed_address() -> str | None:
     return None if address.startswith(("127.", "169.254.")) else address
 
 
-def home_address(adapters: Sequence[HomeAdapter], /) -> str | None:
-    """The address the default route leaves by. While some adapter has a gateway of a
-    home network and that route leaves by none of them, such as with a VPN on, the one
-    of the lowest metric among them."""
+def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
+    """The ones that can have a site while the default route leaves by something else:
+    a real card with a gateway, and an address that no other adapter has."""
+    had = Counter(each.address for each in adapters)
+    real = [each for each in adapters if each.hardware and each.gateway]
+    return [each for each in real if had[each.address] == 1]
+
+
+def home_address(
+    adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
+) -> str | None:
+    """The address the default route leaves by. When that is a VPN, the home network of
+    last, the one before the VPN, or else the one of the lowest metric."""
     routed = routed_address()
-    homes = [each for each in adapters if each.gateway]
-    if not homes or routed in [each.address for each in homes]:
+    by_route = [each for each in adapters if each.address == routed]
+    found = homes(adapters)
+    if routed is None or not found or any(e.hardware or e.gateway for e in by_route):
         return routed
-    return min(homes, key=attrgetter("metric")).address
+    before = last and last[:3]
+    return min(found, key=lambda each: (each[:3] != before, each.metric)).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
@@ -282,39 +296,47 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
     return Home(address, lambda: listening.fileno() == -1, site.stop)
 
 
+def stayed(known: HomeAdapter, adapters: Sequence[HomeAdapter], /) -> bool:
+    """The PC is still on that network: only its card has the address, with the same
+    gateway, or with none, which a VPN may have taken off."""
+    now = [each for each in adapters if each.address == known.address]
+    found = [(each.adapter, each.gateway or known.gateway) for each in now]
+    return found == [(known.adapter, known.gateway)]
+
+
 class HomeSites:
-    """The sites open on the home network. An address that a phone came by keeps its
-    site while another one has the route, for as long as that phone is paired and this
-    PC has the address."""
+    """The sites open on the home network. Beside the chosen address, one stays open
+    only on the network by which a phone still paired came, for as long as each look
+    finds the PC on it. Another network that gives the same address does not get it."""
 
     def __init__(self, running: Served, /) -> None:
         self._running = running
         self._open: dict[str, Home] = {}
-        self._chosen: str | None = None
-        self._kept: set[str] = set()
+        self._networks: dict[str, HomeAdapter] = {}
         self._refused: set[str] = set()
 
     def _host(self, address: str, /) -> str:
         return f"{address}:{self._running.port}"
 
+    def _wanted(
+        self, address: str | None, adapters: Sequence[HomeAdapter], /
+    ) -> set[str]:
+        """The address, and the ones to keep. While one is kept, an address that is not
+        of a home network, such as the one of a VPN, is left out."""
+        known = {at: net for at, net in self._networks.items() if stayed(net, adapters)}
+        real = {each.address: each for each in homes(adapters)}
+        if address in real and address not in known:
+            self._running.forget_host(self._host(address))
+            known[address] = real[address]
+        hosts = self._running.phone_hosts()
+        kept = {each for each in known if self._host(each) in hosts}
+        self._networks = {at: known[at] for at in known if at in kept or at == address}
+        return {*kept, address} if address and (address in real or not kept) else kept
+
     async def follow(
         self, address: str | None, adapters: Sequence[HomeAdapter], /
     ) -> None:
-        """Opens address, and closes the others but the ones to keep. An address with no
-        gateway of a home network, such as a VPN has, opens only while none is kept."""
-        homes = {each.address for each in adapters if each.gateway}
-        if address in homes:
-            self._chosen = address
-            self._kept.add(address)
-        phones = self._running.phone_hosts()
-        self._kept = {
-            each
-            for each in self._kept
-            if each == self._chosen or self._host(each) in phones
-        }
-        wanted = self._kept & {each.address for each in adapters}
-        if address and not wanted:
-            wanted.add(address)
+        wanted = self._wanted(address, adapters)
         for home in list(self._open.values()):
             if home.fell() or home.address not in wanted:
                 self._running.hosts.discard(self._host(home.address))
@@ -346,12 +368,15 @@ class HomeSites:
 
 async def at_home(running: Served, /) -> None:
     sites = HomeSites(running)
+    last: HomeAdapter | None = None
     broke = False
     url: str | None = None
     while True:
         try:
             adapters = home_adapters()
-            address = home_address(adapters)
+            address = home_address(adapters, last)
+            here = (each for each in homes(adapters) if each.address == address)
+            last = next(here, last)
             try:
                 await sites.follow(address, adapters)
             finally:

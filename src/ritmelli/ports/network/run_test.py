@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.ports.network.run import Adapter, Address, HomeAdapter, home_adapters
+from ritmelli.ports.network.run import Adapter, Address, Unicast, home_adapters
 
 ETHERNET = 6
 WIFI = 71
@@ -19,6 +19,8 @@ DOWN = 2
 LOWER_LAYER_DOWN = 7
 OVERFLOW = 111
 ERROR_NO_DATA = 232
+ERROR_NOT_FOUND = 1168
+REAL = 0b101
 ROUTER = ["192.168.0.1"]
 ZEROTIER = ["25.255.255.254"]
 runner = pytest.mark.skipif(
@@ -28,11 +30,12 @@ runner = pytest.mark.skipif(
 
 
 class Windows:
-    """GetAdaptersAddresses over adapters of (type, status, gateways, addresses), whose
-    table grows once between two calls."""
+    """iphlpapi.dll over adapters of (type, status, gateways, addresses with the length
+    of their subnet), whose table grows once between two calls."""
 
     def __init__(self, *given: tuple[int, int, list[str], list[str]]) -> None:
         self.error = 0
+        self.flags = dict.fromkeys(range(len(given)), REAL)
         self.asked: list[tuple[int, int, int]] = []
         self.needed = [8, ctypes.sizeof(Adapter)]
         self.kept: list[object] = []
@@ -42,17 +45,21 @@ class Windows:
                 status=status,
                 gateway=self.listed(gateways),
                 unicast=self.listed(addresses),
-                ipv4_metric=metric,
+                ipv4_metric=10 * luid,
+                luid=luid,
             )
-            for metric, (kind, status, gateways, addresses) in enumerate(given)
+            for luid, (kind, status, gateways, addresses) in enumerate(given)
         ]
         self.link(self.adapters)
 
     def listed(self, addresses: list[str]) -> int | None:
-        inet = [bytes(4) + socket.inet_aton(each) for each in addresses]
-        sockaddrs = [ctypes.create_string_buffer(each) for each in inet]
-        made = [Address(sockaddr=ctypes.addressof(each)) for each in sockaddrs]
-        self.kept += [sockaddrs, made]
+        made: list[Unicast] = []
+        for address, _, prefix in (each.partition("/") for each in addresses):
+            sockaddr = ctypes.create_string_buffer(bytes(4) + socket.inet_aton(address))
+            self.kept.append(sockaddr)
+            at = ctypes.addressof(sockaddr)
+            made.append(Unicast(sockaddr=at, prefix=int(prefix or 0)))
+        self.kept.append(made)
         return self.link(made)
 
     def link(self, made: list[Any]) -> int | None:
@@ -71,32 +78,51 @@ class Windows:
         ctypes.memmove(table, ctypes.addressof(self.adapters[0]), len(table))
         return self.error
 
+    def GetIfEntry2(self, row: Any) -> int:
+        luid = int.from_bytes(bytes(row), "little")
+        assert ctypes.sizeof(row) == 1352
+        ctypes.memset(ctypes.addressof(row) + 1152, self.flags.get(luid, REAL), 1)
+        return 0 if luid in self.flags else ERROR_NOT_FOUND
+
 
 def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_listed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    subnets = ["10.1.1.20/24", "192.168.0.11/25", "192.168.0.200/25"]
     windows = Windows(
-        (VPN, UP, ROUTER, ["10.66.0.2"]),
-        (ETHERNET, UP, ROUTER, ["26.1.2.3", "192.168.0.10", "169.254.7.7"]),
-        (WIFI, UP, [], ["10.0.0.9", "172.16.0.1", "172.32.0.1"]),
-        (WIFI, DOWN, ROUTER, ["192.168.0.12"]),
-        (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13"]),
-        (PPP, UP, ROUTER, ["10.0.0.7"]),
-        (MOBILE, UP, ROUTER, ["10.0.0.6"]),
-        (ETHERNET, UP, ROUTER, ["100.64.0.5", "172.31.255.254"]),
-        (ETHERNET, UP, ZEROTIER, ["10.255.255.254", "9.255.255.254", "11.0.0.1"]),
-        (WIFI, UP, [*ZEROTIER, *ROUTER], ["192.168.255.254", "192.169.0.1"]),
-        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254", "192.167.255.254", "10.0.0.8"]),
+        (VPN, UP, ROUTER, ["10.66.0.2/24"]),
+        (ETHERNET, UP, ROUTER, ["26.1.2.3/8", "192.168.0.10/24", "169.254.7.7/16"]),
+        (WIFI, UP, [], ["10.0.0.9/8", "172.16.0.1/16", "172.32.0.1/16"]),
+        (WIFI, DOWN, ROUTER, ["192.168.0.12/24"]),
+        (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13/24"]),
+        (PPP, UP, ROUTER, ["10.0.0.7/8"]),
+        (MOBILE, UP, ROUTER, ["10.0.0.6/8"]),
+        (ETHERNET, UP, ["172.31.0.1"], ["100.64.0.5/10", "172.31.255.254/16"]),
+        (ETHERNET, UP, ZEROTIER, ["10.255.255.254/24", "9.255.255.254/8"]),
+        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254/16", "11.0.0.1/8", "10.0.0.8/8"]),
+        (ETHERNET, UP, ["192.168.255.1"], ["192.168.255.254/24", "192.169.0.1/16"]),
+        (WIFI, UP, ROUTER, ["192.167.255.254/16", "192.168.0.14/255"]),
+        (ETHERNET, UP, [*ZEROTIER, *ROUTER], subnets),
+        (WIFI, UP, ROUTER, subnets[::-1]),
     )
+    windows.flags |= {7: 0b001, 8: 0b100, 9: 0b010, 10: 0xFF}
+    del windows.flags[12]
     monkeypatch.setattr(ctypes, "WinDLL", {"iphlpapi": windows}.get, raising=False)
     assert home_adapters() == [
-        HomeAdapter("192.168.0.10", gateway=True, metric=1),
-        HomeAdapter("10.0.0.9", gateway=False, metric=2),
-        HomeAdapter("172.16.0.1", gateway=False, metric=2),
-        HomeAdapter("172.31.255.254", gateway=True, metric=7),
-        HomeAdapter("10.255.255.254", gateway=False, metric=8),
-        HomeAdapter("192.168.255.254", gateway=True, metric=9),
-        HomeAdapter("10.0.0.8", gateway=False, metric=10),
+        ("192.168.0.10", 1, "192.168.0.1", True, 10),
+        ("10.0.0.9", 2, None, True, 20),
+        ("172.16.0.1", 2, None, True, 20),
+        ("172.31.255.254", 7, "172.31.0.1", False, 70),
+        ("10.255.255.254", 8, None, False, 80),
+        ("10.0.0.8", 9, None, False, 90),
+        ("192.168.255.254", 10, "192.168.255.1", True, 100),
+        ("192.168.0.14", 11, None, True, 110),
+        ("10.1.1.20", 12, None, False, 120),
+        ("192.168.0.11", 12, "192.168.0.1", False, 120),
+        ("192.168.0.200", 12, None, False, 120),
+        ("192.168.0.200", 13, None, True, 130),
+        ("192.168.0.11", 13, "192.168.0.1", True, 130),
+        ("10.1.1.20", 13, None, True, 130),
     ]
     sizes = [0, 8, ctypes.sizeof(Adapter)]
     assert windows.asked == [(2, 0x80, size) for size in sizes]
@@ -105,21 +131,23 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
 def test_no_adapter_is_listed_when_windows_answers_with_an_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    windows = Windows((ETHERNET, UP, ROUTER, ["192.168.0.10"]))
+    windows = Windows((ETHERNET, UP, ROUTER, ["192.168.0.10/24"]))
     windows.error = ERROR_NO_DATA
     monkeypatch.setattr(ctypes, "WinDLL", {"iphlpapi": windows}.get, raising=False)
     assert home_adapters() == []
 
 
-def test_each_field_read_sits_where_the_iphlpapi_header_of_windows_puts_it() -> None:
+def test_each_field_read_sits_where_the_headers_of_windows_put_it() -> None:
     fields = Adapter.next, Adapter.unicast, Adapter.type, Adapter.status
     assert [each.offset for each in fields] == [8, 24, 100, 104]
-    assert (Adapter.gateway.offset, Adapter.ipv4_metric.offset) == (208, 216)
-    assert (Address.next.offset, Address.sockaddr.offset) == (8, 16)
+    fields = Adapter.gateway, Adapter.ipv4_metric, Adapter.luid
+    assert [each.offset for each in fields] == [208, 216, 224]
+    fields = Address.next, Address.sockaddr, Unicast.prefix
+    assert [each.offset for each in fields] == [8, 16, 56]
 
 
 @runner
-def test_the_adapter_of_the_default_route_of_the_runner_is_listed_with_its_gateway() -> (
+def test_the_adapter_of_the_default_route_of_the_runner_is_real_and_has_its_gateway() -> (
     None
 ):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -127,4 +155,5 @@ def test_the_adapter_of_the_default_route_of_the_runner_is_listed_with_its_gatew
         address = probe.getsockname()[0]
     [found] = [each for each in home_adapters() if each.address == address]
     assert found.gateway
+    assert found.hardware
     assert found.metric > 0

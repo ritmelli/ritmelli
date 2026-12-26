@@ -18,7 +18,7 @@ from ritmelli.transports import phone
 from ritmelli.transports.events_test import EVENTS, heard, leaving
 from ritmelli.transports.http_local import COOKIE, PHONE
 from ritmelli.transports.http_local_test import Client, served
-from ritmelli.transports.phone import by_address, by_cookie, noted, online
+from ritmelli.transports.phone import Visits, by_address, by_cookie, online
 
 TWO = (Phone("p1", "", "", "", hashed("one")), Phone("p2", "", "", "", hashed("two")))
 
@@ -48,13 +48,14 @@ def test_the_loopback_is_the_pc_and_a_phone_is_known_only_by_its_cookie() -> Non
     assert seen == [(Role.PC, None), (Role.PUBLIC, None), (Role.PHONE, "p1")]
 
 
-def test_only_the_hosts_the_paired_phones_came_by_are_noted_and_each_role_stays() -> (
+def test_the_host_of_a_paired_phone_is_noted_as_its_request_arrives_and_never_again() -> (
     None
 ):
     keeper = Keeper(
         Registry({}, (PairingState,), {}), {}, State().put(PairingState(phones=TWO))
     )
-    role_of, phone_hosts = noted(keeper, by_address(keeper, "token"))
+    visits = Visits(keeper)
+    role_of = visits.noting(by_address(keeper, "token"))
     asked = [
         ("127.0.0.1", "one", "pc:1", Role.PC),
         ("192.0.2.5", "no", "public:1", Role.PUBLIC),
@@ -62,11 +63,16 @@ def test_only_the_hosts_the_paired_phones_came_by_are_noted_and_each_role_stays(
         ("192.0.2.6", "one", "phone:2", Role.PHONE),
         ("192.0.2.6", "two", "phone:3", Role.PHONE),
     ]
+    streams: list[web.Request] = []
     for remote, key, host, role in asked:
         headers = {**keyed(key), "Host": host}
         request = make_mocked_request("GET", "/", headers=headers).clone(remote=remote)
         assert role_of(request) is role
-    assert phone_hosts() == {"phone:1", "phone:2", "phone:3"}
+        streams.append(request)
+    assert visits.hosts() == {"phone:1", "phone:2", "phone:3"}
+    visits.forget("phone:2")
+    assert [role_of(each) for each in streams] == [role for *_, role in asked]
+    assert visits.hosts() == {"phone:1", "phone:3"}
 
 
 def test_a_phone_is_seen_at_its_first_api_request_and_again_only_300_s_later(

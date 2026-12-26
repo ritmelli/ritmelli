@@ -58,21 +58,32 @@ def by_address(keeper: Keeper, token: str, /) -> RoleOf:
     return role_of
 
 
-def noted(keeper: Keeper, role_of: RoleOf, /) -> tuple[RoleOf, Callable[[], set[str]]]:
-    """The same roles, and a call that gives the hosts the phones still paired use."""
-    came: set[tuple[str, str]] = set()
+class Visits:
+    """The host by which each paired phone came, noted as its request arrives. A stream
+    left open notes nothing more: it can outlast the network it came by."""
 
-    def role_noted(request: web.Request, /) -> Role:
-        role = role_of(request)
-        if role is Role.PHONE:
-            came.add((request[PHONE], request.host))
-        return role
+    def __init__(self, keeper: Keeper, /) -> None:
+        self._keeper = keeper
+        self._came: set[tuple[str, str]] = set()
 
-    def phone_hosts() -> set[str]:
-        paired = {phone.id for phone in keeper.snapshot().state[PairingState].phones}
-        return {host for phone, host in came if phone in paired}
+    def noting(self, role_of: RoleOf, /) -> RoleOf:
+        def role_noted(request: web.Request, /) -> Role:
+            arrives = PHONE not in request
+            role = role_of(request)
+            if arrives and role is Role.PHONE:
+                self._came.add((request[PHONE], request.host))
+            return role
 
-    return role_noted, phone_hosts
+        return role_noted
+
+    def hosts(self) -> set[str]:
+        """The ones of the phones still paired."""
+        phones = self._keeper.snapshot().state[PairingState].phones
+        paired = {phone.id for phone in phones}
+        return {host for phone, host in self._came if phone in paired}
+
+    def forget(self, host: str, /) -> None:
+        self._came = {each for each in self._came if each[1] != host}
 
 
 def online(keeper: Keeper, /) -> Online:

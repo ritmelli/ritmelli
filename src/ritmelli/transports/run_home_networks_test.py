@@ -5,115 +5,119 @@ from ritmelli.transports import run
 from ritmelli.transports.run_home_test import LOCAL, Network, url, went
 
 VPN = "10.66.0.2"
-WIFI = HomeAdapter("192.168.0.10", gateway=True, metric=45)
-CABLE = HomeAdapter("192.168.0.11", gateway=True, metric=25)
-ZEROTIER = HomeAdapter("10.147.17.5", gateway=False, metric=5)
-GUEST = HomeAdapter("192.168.0.1", gateway=True, metric=45)
-BARE_WIFI = WIFI._replace(gateway=False)
-BARE_CABLE = CABLE._replace(gateway=False)
+WIFI = HomeAdapter("192.168.0.10", 1, "192.168.0.1", hardware=True, metric=45)
+CABLE = HomeAdapter("192.168.0.11", 2, "192.168.0.1", hardware=True, metric=25)
+ZEROTIER = HomeAdapter("10.147.17.5", 3, None, hardware=False, metric=5)
+VIRTUAL = HomeAdapter("10.8.0.2", 4, "10.8.0.1", hardware=False, metric=5)
+GUEST = WIFI._replace(gateway="192.168.0.254")
+BARE_WIFI = WIFI._replace(gateway=None)
 WIFI_SITE = f"{WIFI.address}:8799"
 CABLE_SITE = f"{CABLE.address}:8799"
+ONE = LOCAL | {WIFI_SITE}
+TWO = LOCAL | {CABLE_SITE}
 
 
-def test_the_address_of_the_route_gives_way_to_one_whose_adapter_has_a_home_gateway(
+def test_the_route_gives_way_only_to_a_real_card_with_a_gateway_and_only_to_a_vpn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    rounds: list[tuple[str | None, list[HomeAdapter], str]] = [
+    slow = CABLE._replace(metric=55)
+    twin = VIRTUAL._replace(address=WIFI.address)
+    rounds: list[tuple[str | None, list[HomeAdapter], str | None]] = [
         (WIFI.address, [CABLE, WIFI], WIFI.address),
-        (VPN, [ZEROTIER, WIFI, CABLE], CABLE.address),
+        (VPN, [ZEROTIER, VIRTUAL, WIFI, CABLE], CABLE.address),
+        (VPN, [slow, WIFI], WIFI.address),
         (ZEROTIER.address, [ZEROTIER, WIFI], WIFI.address),
-        (None, [CABLE, WIFI], CABLE.address),
         (ZEROTIER.address, [ZEROTIER], ZEROTIER.address),
+        (VIRTUAL.address, [VIRTUAL, WIFI], VIRTUAL.address),
+        (WIFI.address, [BARE_WIFI, CABLE], WIFI.address),
         (VPN, [BARE_WIFI], VPN),
+        (VPN, [VIRTUAL], VPN),
+        (VPN, [WIFI, twin], VPN),
+        (None, [ZEROTIER], None),
+        (None, [CABLE, WIFI, VIRTUAL], None),
     ]
-    routes, adapters, addresses = zip(*rounds, strict=True)
-    network = Network(routes, set(), set(), adapters=adapters)
-    monkeypatch.setattr(run, "routed_address", network.address)
-    assert tuple(run.home_address(network.home_adapters()) for _ in rounds) == addresses
+    for routed, adapters, address in rounds:
+        monkeypatch.setattr(run, "routed_address", lambda now=routed: now)
+        assert run.home_address(adapters, None) == address
 
 
-def test_a_vpn_that_takes_the_route_and_leaves_it_moves_neither_the_site_nor_the_url(
+def test_a_vpn_leaves_the_site_on_the_network_that_had_the_route_and_on_no_other_like_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    routes = [WIFI.address, VPN, ZEROTIER.address, None, WIFI.address]
-    adapters = [[WIFI], [WIFI], [ZEROTIER, WIFI], [WIFI], [WIFI]]
+    both, moved = [CABLE, WIFI], [CABLE, GUEST]
+    lone = WIFI._replace(adapter=5)
+    routes = [WIFI.address, VPN, ZEROTIER.address, None, VPN, VPN, VPN, WIFI.address]
+    adapters = [both, both, [ZEROTIER, *both], both, both, moved, both, both]
+    routes, adapters = [*routes, VPN, None], [*adapters, [CABLE, lone], both]
     network = went(monkeypatch, Network(routes, set(), set(), adapters=adapters))
-    assert network.done == [f"opened {WIFI_SITE}"]
-    assert network.posted == [url(WIFI.address)]
-    assert network.hosts == [LOCAL | {WIFI_SITE}] * 5
+    wifi, cable, none = url(WIFI.address), url(CABLE.address), url(None)
+    assert network.posted == [wifi, none, wifi, cable, wifi, cable, none]
+    assert network.hosts == [ONE, ONE, ONE, LOCAL, ONE, TWO, TWO, ONE, TWO, LOCAL]
 
 
-def test_a_vpn_that_takes_the_gateway_off_the_wifi_too_gets_no_site_with_no_phone_yet(
+def test_a_vpn_that_takes_the_gateway_off_the_wifi_of_a_phone_gets_no_site(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    routes = [WIFI.address, VPN, ZEROTIER.address, WIFI.address, CABLE.address]
-    adapters = [
-        [WIFI],
-        [BARE_WIFI],
-        [BARE_WIFI, ZEROTIER],
-        [WIFI, ZEROTIER],
-        [BARE_WIFI, CABLE],
-    ]
-    network = went(monkeypatch, Network(routes, set(), set(), adapters=adapters))
-    wifi, cable = f"opened {WIFI_SITE}", f"opened {CABLE_SITE}"
-    assert network.done == [wifi, f"closed {WIFI.address}", cable]
-    assert network.posted == [url(WIFI.address), url(CABLE.address)]
-
-
-def test_a_cable_opens_beside_the_wifi_of_a_phone_which_closes_lost_and_opens_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    routes = [WIFI.address, *[CABLE.address] * 4]
-    both = [WIFI, CABLE]
-    adapters = [[WIFI], both, [CABLE], both, both]
+    routes = [WIFI.address, VPN, ZEROTIER.address, VIRTUAL.address, None, WIFI.address]
+    others = [[], [ZEROTIER], [VIRTUAL], []]
+    adapters = [[WIFI], *[[BARE_WIFI, *each] for each in others], [WIFI]]
     phones = [WIFI.address]
-    network = went(monkeypatch, Network(routes, set(), {5}, OSError, adapters, phones))
-    assert network.done[:6] == [
-        f"opened {WIFI_SITE}",
-        f"opened {CABLE_SITE}",
-        f"closed {WIFI.address}",
-        f"opened {WIFI_SITE}",
-        f"closed {CABLE.address}",
-        f"closed {WIFI.address}",
-    ]
-    assert sorted(network.done[6:]) == [f"opened {WIFI_SITE}", f"opened {CABLE_SITE}"]
+    network = went(
+        monkeypatch, Network(routes, set(), set(), OSError, adapters, phones)
+    )
+    assert network.hosts == [ONE] * 6
+    assert network.posted == [url(WIFI.address)]
+
+
+def test_the_wifi_of_a_phone_stays_beside_the_cable_until_the_pc_leaves_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    both = [WIFI, CABLE]
+    routes = [WIFI.address, *[CABLE.address] * 6]
+    adapters = [[WIFI], both, both, [BARE_WIFI, CABLE], both, [CABLE], both]
+    phones = [WIFI.address, CABLE.address]
+    network = went(monkeypatch, Network(routes, set(), {3}, OSError, adapters, phones))
+    assert network.done[:2] == [f"opened {WIFI_SITE}", f"opened {CABLE_SITE}"]
+    assert network.done[2:4] == [f"closed {WIFI.address}", f"closed {CABLE.address}"]
+    assert sorted(network.done[4:6]) == sorted(network.done[:2])
+    assert network.done[6:] == [f"closed {WIFI.address}"]
+    assert network.hosts == [ONE, *[ONE | TWO] * 4, TWO, TWO]
     assert network.posted == [url(WIFI.address), url(CABLE.address)]
-    wifi, cable = LOCAL | {WIFI_SITE}, LOCAL | {CABLE_SITE}
-    assert network.hosts == [wifi, wifi | cable, cable, wifi | cable, wifi | cable]
+
+
+def test_another_network_that_gives_the_address_of_the_wifi_does_not_take_it_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    twin = VIRTUAL._replace(address=WIFI.address)
+    taken = [[GUEST], [WIFI._replace(adapter=5)], [twin], [WIFI, twin]]
+    both, phones = [CABLE, WIFI], [WIFI.address]
+    for moved in ([CABLE, *each] for each in taken):
+        for routed in (False, True):
+            second = WIFI.address if routed else CABLE.address
+            routes = [WIFI.address, second, CABLE.address, CABLE.address, None]
+            adapters = [[WIFI], moved if routed else both, moved, both, moved]
+            given = Network(routes, set(), set(), OSError, adapters, phones)
+            beside = ONE if routed else ONE | TWO
+            hosts = [ONE, beside, TWO, TWO, LOCAL]
+            assert went(monkeypatch, given).hosts == hosts
 
 
 def test_a_network_that_had_the_route_for_a_moment_closes_when_the_cable_is_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    passing = [(GUEST, GUEST.address), (ZEROTIER, ZEROTIER.address), (None, VPN)]
+    far = HomeAdapter("10.20.30.40", 1, "10.20.30.1", hardware=True, metric=45)
+    near = WIFI._replace(address="192.168.0.1", gateway="192.168.0.254")
+    passing = [far, near, GUEST, ZEROTIER, VIRTUAL, None]
     routes, adapters, done = [CABLE.address], [[CABLE]], [f"opened {CABLE_SITE}"]
-    for adapter, address in passing:
-        now = [adapter] if adapter else []
+    for adapter in passing:
+        now, address = [adapter] if adapter else [], adapter.address if adapter else VPN
         routes += [address, CABLE.address]
         adapters += [now, [*now, CABLE]]
         done += [f"closed {CABLE.address}", f"opened {address}:8799"]
         done += [f"closed {address}", f"opened {CABLE_SITE}"]
-    phones = [CABLE.address, ZEROTIER.address, VPN]
+    phones = [CABLE.address, ZEROTIER.address, VIRTUAL.address, VPN]
     network = went(
         monkeypatch, Network(routes, set(), set(), OSError, adapters, phones)
     )
     assert network.done == done
-    assert network.hosts[::2] == [LOCAL | {CABLE_SITE}] * 4
-
-
-def test_with_no_site_on_the_route_another_is_shown_until_its_phone_is_disconnected(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    routes = [WIFI.address, *[CABLE.address] * 2, None, CABLE.address, None, VPN]
-    both, bare = [WIFI, CABLE], [BARE_CABLE, BARE_WIFI]
-    adapters = [[WIFI], both, both, [BARE_WIFI], both, bare, bare]
-    phones = [WIFI.address]
-    network = went(
-        monkeypatch, Network(routes, {2}, set(), OSError, adapters, phones, 7)
-    )
-    wifi, cable = url(WIFI.address), url(CABLE.address)
-    assert network.posted == [wifi, cable, wifi, cable, wifi, cable]
-    one, two = LOCAL | {WIFI_SITE}, LOCAL | {WIFI_SITE, CABLE_SITE}
-    assert network.hosts == [one, one, two, one, two, two, LOCAL | {CABLE_SITE}]
-    said = f"home network: no site on {CABLE_SITE}: no {CABLE.address}\n"
-    assert capsys.readouterr().err == said
+    assert network.hosts[::2] == [TWO] * 7

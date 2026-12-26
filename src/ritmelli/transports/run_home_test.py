@@ -90,10 +90,10 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
-        hosts, phone_hosts = network.allowed, network.phone_hosts.copy
+        came = network.phone_hosts.copy, network.phone_hosts.discard
         posted = network.posted.append
         await run.at_home(
-            run.Served(8799, hosts, phone_hosts, runner, loop, loop.stop, posted)
+            run.Served(8799, network.allowed, *came, runner, loop, loop.stop, posted)
         )
 
     with pytest.raises(Ended):
@@ -163,7 +163,7 @@ def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_l
             return given.pop(0), 50000
 
     monkeypatch.setattr(socket, "socket", Probe)
-    found = [run.home_address([]) for _ in range(4)]
+    found = [run.home_address([], None) for _ in range(4)]
     assert found == ["192.0.2.5", None, None, None]
     assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 4
 
