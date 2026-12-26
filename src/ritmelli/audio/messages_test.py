@@ -88,10 +88,11 @@ def test_hold_jump_and_continue_by_name_give_their_events_and_starved() -> None:
     jump = Jump(token=3, deck=0, generation=2, seconds=4.0)
     inbox.extend([Hold(token=2, deck=0), jump, Continue(token=4, deck=0)])
     mixer.render()
-    _, starved, held, moved, continued = outbox
+    _, starved, held, moved, continued, again = outbox
     assert isinstance(starved, Starved) and isinstance(held, Held)
     assert isinstance(moved, Moved) and isinstance(continued, Continued)
     assert (starved.token, starved.frame) == (1, 960)
+    assert again == Starved(token=1, frame=1440)
     assert (held.token, held.frame, held.seconds) == (2, 1440, 0.01)
     assert (moved.token, moved.frame, moved.seconds) == (3, 1440, 4.0)
     assert (continued.token, continued.frame, continued.seconds) == (4, 1440, 4.0)

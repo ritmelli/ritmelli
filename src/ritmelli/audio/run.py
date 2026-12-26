@@ -17,12 +17,14 @@ from ritmelli.audio.effects import (
     ArmTransition,
     DeckEnded,
     DeckFailed,
+    DeckFed,
     DeckHandedOver,
     DeckMarked,
     DeckMoved,
     DeckPaused,
     DeckResumed,
     DeckStarted,
+    DeckStarved,
     DrawWaveform,
     DropTransition,
     DuckMusic,
@@ -81,6 +83,7 @@ from ritmelli.audio.messages import (
     DuckGame,
     Ended,
     Failed,
+    Fed,
     HandedOver,
     Held,
     Hold,
@@ -104,6 +107,7 @@ from ritmelli.audio.messages import (
     SpliceDone,
     Started,
     StartTransition,
+    Starved,
     Tone,
     TransitionLate,
     Unload,
@@ -186,7 +190,7 @@ class Attached:
         self.prepared: tuple[LoadDeck, Feed, Planned] | None = None
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
-        self.held: list[Ended | Measured] | None = None
+        self.held: list[Ended | Measured | Starved | Fed] | None = None
         self.lock = RLock()
 
     def ask(self, answer: Callable[[int, float], Event]) -> int:
@@ -236,20 +240,30 @@ def _started(attached: Attached, load: LoadDeck, event: Started) -> None:
         attached.post(GainAimed(load, goal))
 
 
+def _deck_said(load: LoadDeck | AdoptDeck, event: Ended | Starved | Fed) -> Event:
+    match event:
+        case Ended():
+            return DeckEnded(load, event.frame, event.seconds)
+        case Starved():
+            return DeckStarved(load)
+        case Fed():
+            return DeckFed(load)
+
+
 def _of_load(
     attached: Attached,
     load: LoadDeck | AdoptDeck,
-    event: Started | Failed | Ended | Measured,
+    event: Started | Failed | Ended | Measured | Starved | Fed,
 ) -> None:
     match event:
-        case Ended() | Measured() if attached.held is not None:
+        case Ended() | Measured() | Starved() | Fed() if attached.held is not None:
             attached.held.append(event)
         case Started() if isinstance(load, LoadDeck):
             _started(attached, load, event)
         case Failed() if isinstance(load, LoadDeck):
             attached.post(DeckFailed(load, event.reason))
-        case Ended():
-            attached.post(DeckEnded(load, event.frame, event.seconds))
+        case Ended() | Starved() | Fed():
+            attached.post(_deck_said(load, event))
         case Measured() if _says_nothing_new(attached, event):
             pass
         case Measured():
@@ -269,7 +283,7 @@ def _of_load(
 def on_event(event: AudioEvent) -> None:
     attached = _sound()
     match event:
-        case Started() | Failed() | Ended() | Measured() if (
+        case Started() | Failed() | Ended() | Measured() | Starved() | Fed() if (
             load := attached.loads.get(event.token)
         ) is not None:
             _of_load(attached, load, event)

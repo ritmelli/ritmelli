@@ -25,6 +25,7 @@ from ritmelli.audio.messages import (
     DuckGame,
     Ended,
     Failed,
+    Fed,
     HandedOver,
     Held,
     Hold,
@@ -64,6 +65,7 @@ class Loaded:
     over: bool = False
     paused: bool = False
     fed: bool = False
+    starved: bool = False
     cued: bool = False
     played: int = 0
     jump: Jump | None = None
@@ -322,6 +324,7 @@ class Mixer:
         into = Loaded(
             start.in_token,
             started=True,
+            fed=True,
             cued=True,
             played=start.in_from_block,
             measure=measure,
@@ -423,6 +426,8 @@ class Mixer:
         if loaded is None:
             return 0.0
         loaded.paused = paused and not loaded.over
+        if loaded.starved and not paused:
+            loaded.starved, loaded.fed = False, True
         return self.seconds
 
     def _jump(self, jump: Jump) -> None:
@@ -467,6 +472,9 @@ class Mixer:
                 loaded.started, self.aired = True, self.frame
                 self._outbox.append(Started(loaded.token, self.frame, seconds))
             self._settle(loaded)
+            if loaded.starved:
+                loaded.starved = False
+                self._outbox.append(Fed(loaded.token, self.frame))
             loaded.fed = True
             loaded.played += 1
             self._lift(loaded, block)
@@ -482,7 +490,7 @@ class Mixer:
         elif deck.ended:
             loaded.fed = False
         elif loaded.fed:
-            loaded.fed = False
+            loaded.fed, loaded.starved = False, True
             self._outbox.append(Starved(loaded.token, self.frame))
 
     def _reach(self, deck: Deck, loaded: Loaded) -> None:

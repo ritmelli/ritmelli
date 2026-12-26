@@ -1,7 +1,7 @@
 /**
  * The deck on air: the second it is at, a time as a clock, the time to the next transition, the tempo of a beat
  * transition and its pace as text, the tempo it plays at, the plan of a transition read at a second of the track on
- * air, how far the tracks crossed, and the track that went out.
+ * air, how far the tracks crossed, the track that went out, and the status of the deck.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -29,6 +29,17 @@ export function nextOnAir(mirror) {
 }
 
 /**
+ * The status of the deck, but playing while a slow stream leaves it with no sound, which the state gives as loading:
+ * the track still plays, and goes on by itself. A track on its way is told apart by its anchor, at frame 0 until it
+ * starts.
+ * @param {Tools["mirror"]} mirror
+ */
+export function deckStatus(mirror) {
+  const { status, anchor } = mirror.state.playback ?? {};
+  return status === "loading" && anchor?.frame ? "playing" : status;
+}
+
+/**
  * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
  * came on air after the anchor reads the next one, before the state of its handover comes. The track on the deck is
  * then at the second the sound handed it over at, `out_seconds` of the meter, moved on by the frames since the next one
@@ -39,7 +50,7 @@ export function deckSecond(mirror) {
   const { playback, transition } = mirror.state;
   const { frame = 0, seconds = 0 } = playback?.anchor ?? {};
   const heard = mirror.meter, speed = transition?.coming?.speed_out ?? 1;
-  if (playback?.status !== "playing" || heard === null || heard.frame < frame) return seconds;
+  if (deckStatus(mirror) !== "playing" || heard === null || heard.frame < frame) return seconds;
   if (!nextOnAir(mirror)) return heard.seconds;
   return heard.out_seconds + (speed * (heard.frame - heard.aired)) / RATE;
 }
@@ -280,8 +291,8 @@ export function liveTransition(mirror, handover) {
   remember();
   return (tail = AFTER_S) => {
     const { playback, transition } = mirror.state;
-    const track = playback?.track;
-    if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
+    const track = playback?.track, status = deckStatus(mirror);
+    if (!track || playback.starting || (status !== "playing" && status !== "paused")) return null;
     const { done, stage } = transition ?? {};
     const preview = comingIn(mirror);
     if (preview) {

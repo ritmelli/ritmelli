@@ -41,6 +41,8 @@ FEATURE_OF = {
     effects.DeckMoved: None,
     effects.PositionRead: None,
     effects.DeckEnded: "queue",
+    effects.DeckStarved: "playback",
+    effects.DeckFed: "playback",
     effects.DeckMarked: None,
     effects.VoicePresetTaken: None,
     effects.VoiceByAppFailed: "voice",

@@ -42,7 +42,8 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     ref = f"youtube:{live}"
     mine = Record(vid, "Mine", 180.0, vid, None, "Channel", ADDED)
     asked = Download(ref, "download", live, "running", 0.5, None, None, True, 0.0)
-    deck = PlaybackState(Track(ref, live), "loading", anchor=Anchor(0, 0.0))
+    at = Anchor(0, 0.0)
+    deck = PlaybackState(Track(ref, live), "loading", anchor=at, starting=True)
     seed = AutoplayState(found_of=f"youtube:{vid}", seed_title=live)
     start = State().put(LibraryState(shelf=(mine,), downloads=(asked,)))
     hit = Hit(f"youtube:{vid}", "Two", 180.0, "Channel", None)

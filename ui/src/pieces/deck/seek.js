@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { clock, position } from "./air.js";
+import { clock, deckStatus, position } from "./air.js";
 
 /** @import { Tools } from "../../main.js" */
 
@@ -24,7 +24,7 @@ const KEY_ROOM_S = 0.5;
 export function seekBar(bar, elapsed, { send, mirror, t }) {
   const held = () => {
     const deck = mirror.state.playback;
-    return JSON.stringify([deck?.track?.ref, deck?.status, deck?.starting, deck?.anchor]);
+    return JSON.stringify([deck?.track?.ref, deckStatus(mirror), deck?.starting, deck?.anchor]);
   };
   let seen = held();
   let settle = 0;
