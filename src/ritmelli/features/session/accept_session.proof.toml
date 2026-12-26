@@ -1,0 +1,23 @@
+[seed.session]
+ready = true
+voice_ready = true
+offer = {invite = "saturday-0123456789abcdef", place = "Saturday crew / General"}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "monday-0123456789abcdef", voice = false}
+reply = {ok = false, status = 409, error = {key = "session.offer_changed"}}
+
+[[step]]
+role = "phone"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true}
+reply = {ok = false, status = 403}
+
+[[step]]
+role = "pc"
+command = "accept_session"
+args = {invite = "saturday-0123456789abcdef", voice = true}
+reply = {ok = true}
+state = {"session.ready" = true, "session.current" = {place = "Saturday crew / General", status = "on", voice = true}}
