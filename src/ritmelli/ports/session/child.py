@@ -1,26 +1,49 @@
-"""One session: it follows the app on this PC as the `remote` role, and only then links
-to the relay, again after each drop."""
+"""One session, in a process of its own: it follows the app on this PC as the `remote`
+role, and only then links to the relay, again after each drop. The first line of its
+input is the json that USAGE names. Then `stop` is the person ending the session, and
+the end of the input is the app closing. Each fact is a line of its output: `linked`,
+`lost` and, as the last one, `ended <reason>`."""
 
 import asyncio
 import json
+import os
+import sys
 from asyncio import FIRST_COMPLETED
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import suppress
 from functools import partial
-from typing import Any, NamedTuple
+from io import StringIO
+from random import random
+from threading import Thread
+from time import monotonic, sleep
+from typing import Any, NamedTuple, NoReturn
 from weakref import WeakSet
 
 from aiohttp import ClientSession, WSCloseCode
 
+from ritmelli import diagnostics
+from ritmelli.kernel import Constant
+from ritmelli.ports.http.run import tls
+from ritmelli.ports.process.stdout import say
 from ritmelli.ports.session.commands import Broken, Commands
 from ritmelli.ports.session.cut import Cut
 from ritmelli.ports.session.link import Link, Refused
 from ritmelli.ports.session.local_app import LocalApp
+from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.pace import Pace
 from ritmelli.ports.session.relink import Clock, Relink
 from ritmelli.ports.session.states import States
 
+FAILED = 1
+CANNOT_RUN = 2
 BROKEN = 4400
+USAGE = "--session reads the json of relay, app, port, remote, invite, voice and abi"
+LEAVE_S = Constant(
+    1.5,
+    "s",
+    why="The app kills a child that takes 2 s to leave, but nobody kills one whose app"
+    " died, and the goodbye to a relay that reads nothing takes longer than this.",
+)
 
 
 class Asked(NamedTuple):
@@ -147,3 +170,56 @@ class Child:
         with suppress(OSError):
             await self._link.say(reply)
             self._states.replied(reply["rev"])
+
+
+def end(reason: str | None) -> NoReturn:
+    """At once: a thread that still looks up a name would hold a return from main."""
+    try:
+        say(f"ended {reason}")
+    finally:
+        os._exit(0)
+
+
+def listen(lines: Iterable[str], leave: Callable[[str], object]) -> None:
+    reason = "host_ended" if "stop" in map(str.strip, lines) else "host_left"
+    leave(reason)
+    sleep(LEAVE_S)
+    end(reason)
+
+
+async def session(asked: Asked, lines: Iterable[str]) -> NoReturn:
+    left = asyncio.Queue[str]()
+    leave = partial(asyncio.get_running_loop().call_soon_threadsafe, left.put_nowait)
+    Thread(target=listen, args=(lines, leave)).start()
+    clock = Clock(monotonic, asyncio.sleep, random)
+    try:
+        async with Outbound(tls()).opened() as out:
+            ended = await Child(asked, out, say, clock).run(left)
+    except Exception as error:
+        diagnostics.fault(error, "session")
+        os._exit(FAILED)
+    end(ended)
+
+
+def main(args: Sequence[str]) -> int:
+    """No voice goes out yet, so nothing reads `voice` and `abi`."""
+    lines = StringIO() if args or sys.stdin is None else sys.stdin
+    given: Any = None
+    with suppress(ValueError):
+        given = json.loads(lines.readline())
+    match given:
+        case {
+            "relay": str(relay),
+            "app": str(app),
+            "port": int(port),
+            "remote": str(remote),
+            "invite": str(invite),
+            "voice": bool(),
+            "abi": str(),
+        }:
+            asked = Asked(relay, app, port, remote, invite)
+        case _:
+            print(USAGE, file=sys.stderr)
+            return CANNOT_RUN
+    diagnostics.to_stderr()
+    return asyncio.run(session(asked, lines))
