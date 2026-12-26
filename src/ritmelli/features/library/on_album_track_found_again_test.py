@@ -45,10 +45,15 @@ def test_a_name_with_no_album_is_looked_up_once_more_by_the_title_of_the_source(
     assert _looked(record, AGAIN, None) == replace(record, cover_looked_up=True)
 
 
-@pytest.mark.parametrize("name", ["Mine", SAVED.title])
-def test_the_album_of_the_source_title_gives_all_but_the_name(name: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "asked"),
+    [("Mine", AGAIN), (SAVED.title, AGAIN), ("Two", _by("Two"))],
+)
+def test_the_album_of_either_title_gives_the_cover_and_keeps_the_name(
+    name: str, asked: FindAlbumTrack
+) -> None:
     record = replace(SAVED, title=name)
-    assert _looked(record, AGAIN, ALBUM) == replace(
+    assert _looked(record, asked, ALBUM) == replace(
         record,
         thumb=COVER,
         video_thumb=VIDEO,
