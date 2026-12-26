@@ -14,6 +14,6 @@ FAILURES_BEFORE_WAIT = Constant(
 NEXT_TRY_AFTER = Constant(
     30.0,
     "s",
-    why="With 60, the wait of the similar search, an internet drop of 10 s could leave"
-    " a minute of silence. Much less uses up more of the list while the drop lasts.",
+    why="With 60, an internet drop of 10 s could leave a minute of silence. Much less"
+    " uses up more of the list while the drop lasts.",
 )

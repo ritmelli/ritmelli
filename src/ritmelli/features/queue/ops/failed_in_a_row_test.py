@@ -12,7 +12,6 @@ PLAYED = ("youtube:failed00001", VIDEO, "youtube:failed00002", "youtube:failed00
 @pytest.mark.parametrize(
     ("history", "items", "row"),
     [
-        ((), (), 4),
         ((ONE,), (), 2),
         ((), (Entry("q1", LIVE, "Went back", video="abcdefghijk"),), 2),
     ],

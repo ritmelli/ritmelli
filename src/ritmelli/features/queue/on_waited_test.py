@@ -2,9 +2,9 @@ import pytest
 
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed_test import MOVED
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State, message
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import Resolve
@@ -25,7 +25,7 @@ def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
     assert waited(QUEUED.put(PlaybackState(error=FAILED)), ENDED) == Outcome(
         after.put(AutoplayState(last_similar=NEXT.ref)),
         effects=(Resolve(NEXT.ref, lane="deck.load", similar=True),),
-        events=(DeckChanged(moved=True),),
+        events=MOVED,
     )
 
 

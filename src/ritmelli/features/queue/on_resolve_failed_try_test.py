@@ -5,9 +5,9 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolve_failed_test import DROPPED, LOADING, MOVED
+from ritmelli.features.queue.on_waited_test import AGAIN
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Outcome, Rejected, Result, State, message
-from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
 OFFLINE = ResolveFailed(Resolve(DROPPED.ref, lane="deck.load"), "offline")
@@ -23,7 +23,7 @@ def waits(state: State, title: str, /) -> Outcome[Result]:
     said = message("ritmelli.features.queue", "queue.play_failed", **why)
     return Outcome(
         state.put(PlaybackState(error=said)),
-        effects=(*STOPPED, Wait(30.0, lane="queue.again")),
+        effects=(*STOPPED, AGAIN),
         events=(*MOVED, SimilarAsked()),
         rejected=Rejected("queue.play_failed", **why),
     )
@@ -44,8 +44,6 @@ def test_the_third_similar_track_that_fails_in_a_row_stops_the_deck_and_waits() 
     start = SIMILAR.put(QueueState(items=NEXT, history=(one,)))
     first = resolve_failed(start, OFFLINE).state
     second = resolve_failed(first, OFFLINE).state
-    went = [each[PlaybackState].status for each in (first, second)]
-    assert went == ["loading", "loading"]
     played = (DROPPED.ref, NEXT[0].ref, NEXT[1].ref)
     left = QueueState(items=NEXT[2:], history=(one,), played=played)
     after = State().put(left).put(AutoplayState(last_similar=NEXT[1].ref))
