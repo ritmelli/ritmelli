@@ -15,4 +15,5 @@ def stopped(state: State, /) -> tuple[State, tuple[Effect, ...]]:
     )
     uncounted = replace(state[AutoplayState], counted=None)
     emptied = PlaybackState(next_play=state[PlaybackState].next_play)
-    return no_retries(state.put(emptied).put(uncounted)), effects
+    state = no_retries(state)
+    return state.put(emptied).put(uncounted), effects

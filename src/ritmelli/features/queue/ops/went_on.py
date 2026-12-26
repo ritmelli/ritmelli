@@ -10,7 +10,8 @@ from ritmelli.kernel import Outcome, Result, State
 
 
 def went_on(state: State, saved: str | None = None, /) -> Outcome[Result] | None:
-    error, items = state[PlaybackState].error, state[QueueState].items
+    error = state[PlaybackState].error
+    items = state[QueueState].items
     advanced = advance(state, qid=saved)
     if advanced is None:
         return None

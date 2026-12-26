@@ -72,7 +72,8 @@ class Enqueue(Command):
         if isinstance(found, Rejected):
             return Outcome(state, rejected=found)
         before, tempo = state, tempo_of(state, found.ref)
-        state, entry = numbered(make_way(state, found.ref), replace(found, tempo=tempo))
+        state = make_way(state, found.ref)
+        state, entry = numbered(state, replace(found, tempo=tempo))
         state, at = place(state, entry, self.next)
         asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()
         idle = state[PlaybackState].status in ("idle", "ended")

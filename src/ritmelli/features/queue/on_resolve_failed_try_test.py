@@ -7,7 +7,7 @@ from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolve_failed_test import DROPPED, LOADING, MOVED
 from ritmelli.features.queue.on_waited_test import AGAIN
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
-from ritmelli.kernel import Effect, Outcome, Rejected, Result, State, message
+from ritmelli.kernel import Outcome, Rejected, Result, State, message
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
@@ -56,22 +56,18 @@ def test_the_waits_double_up_to_the_longest_and_then_the_app_gives_up() -> None:
     queue, waiting = QueueState(items=NEXT), Waiting(DROPPED, 200.0, 1)
     start = State().put(LOADING).put(replace(queue, waiting=waiting))
     tried = resolve_failed(start, late)
-    waited = list[Effect]()
-    while tried.rejected is None:
-        waited += tried.effects
+    for wait in (4.0, 8.0, 16.0, *[30.0] * 19):
+        assert tried == Outcome(tried.state, effects=(Wait(wait, lane="deck.load"),))
         start, tried = tried.state, resolve_failed(tried.state, late)
-    assert waited == [Wait(s, lane="deck.load") for s in (4.0, 8.0, 16.0, *[30.0] * 19)]
-    assert tried.effects == (*STOPPED, AGAIN)
+    assert tried.rejected and tried.effects == (*STOPPED, AGAIN)
     left = replace(queue, history=(DROPPED,), played=(DROPPED.ref,))
     assert tried.state[QueueState] == left
+    for similar, after in ((False, left), (True, queue)):
+        placed = Entry("q1", DROPPED.ref, "Dropped", similar=similar)
+        held = replace(queue, waiting=replace(waiting, tries=23, entry=placed))
+        assert resolve_failed(start.put(held), late).state == tried.state.put(after)
     for quiet in (AutoplayState(on=False), replace(LOADING, status="paused")):
         assert resolve_failed(start.put(quiet), late).effects == STOPPED
-    placed = Entry("q1", DROPPED.ref, "Dropped")
-    mine = replace(queue, waiting=replace(waiting, tries=23, entry=placed))
-    assert resolve_failed(start.put(mine), late).state == tried.state
-    similar = replace(waiting, tries=23, entry=replace(placed, similar=True))
-    done = resolve_failed(start.put(replace(queue, waiting=similar)), late)
-    assert done.state[QueueState] == queue
 
 
 def test_a_queued_song_refused_after_a_wait_leaves_the_queue_as_it_is() -> None:

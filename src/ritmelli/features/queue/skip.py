@@ -2,7 +2,7 @@
 deck goes to the end of the history. The reply waits for the deck to start and gives
 the track that plays. Two skips in a row skip two entries. With an empty queue, the deck
 stops as with stop, and the reply says it stopped. With autoplay on, though, a track
-that has not started yet goes on loading, and the reply says it did not stop: the queue
+that neither started nor failed loads on, and the reply says it did not stop: the queue
 may be empty only until autoplay fills it again, and a second skip at the same time
 would stop the music. With an empty queue and nothing on the deck, or once the app is
 closing, skip refuses.
@@ -47,7 +47,9 @@ class Skip(Command):
         deck = state[PlaybackState]
         if deck.track is None:
             return Outcome(state, rejected=Rejected("queue.empty"))
-        never_started = deck.starting and state[QueueState].retrying is None
+        queue = state[QueueState]
+        failed = queue.retrying or (queue.waiting and queue.waiting.tries)
+        never_started = deck.starting and not failed
         if never_started and state[AutoplayState].on:
             return Outcome(state, result=Stopped(stopped=False))
         state, read = retire(state)
