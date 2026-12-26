@@ -55,5 +55,5 @@
     {"file": "tools/lint/parameter_only_tests_pass_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:56:13+00:00", "tool": "pytest"},
     {"file": "tools/lint/parameter_only_tests_pass_value_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:56:13+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "c41b2aded025f874d4c78d82f2158f06e23ce6826891b53c38acf1f2a859614c"
+  "fingerprint": "5e04439fcbba6018dea1ff5f530ec3fc5890771066f7798d24727559a84e21c5"
 }
