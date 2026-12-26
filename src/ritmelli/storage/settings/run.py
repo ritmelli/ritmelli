@@ -91,7 +91,8 @@ def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
 
 def _keep_beside(now: Opened, held: disk.Held, /) -> None:
     """A file that the run neither opened nor wrote gets a name of its own, once. In a
-    run that opened with none of the settings, one that no one can read stays."""
+    run that opened with none of the settings, one that no one can read stays until a
+    save works."""
     if isinstance(held, disk.Unreadable) and isinstance(now.known, disk.Unreadable):
         raise PermissionError(held.reason)
     if held is None or held == now.known:

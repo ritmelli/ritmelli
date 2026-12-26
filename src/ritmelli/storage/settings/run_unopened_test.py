@@ -105,5 +105,6 @@ def test_the_page_names_the_file_and_its_copy_as_the_storage_does() -> None:
     piece = (PIECE / "piece.js").read_text("utf-8")
 
     assert f'"{run.FILE}"' in piece
+    assert '[SETTINGS_FILE]: "shelf.settings_unread"' in piece
     said = texts["shelf.settings_unread"].values()
     assert [run.BESIDE in each for each in said] == [True, True]
