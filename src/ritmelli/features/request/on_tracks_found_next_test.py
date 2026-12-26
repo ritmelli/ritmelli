@@ -87,19 +87,25 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     second = QueueState((moved, asked_for), shuffle=True, built_order=("q2", "q3"))
     alone = replace(second, items=(moved,), built_order=("q2",))
     drawn = replace(alone, seed=draw(0, 1)[1])
-    ahead = replace(drawn, items=(chosen, moved), built_order=("q3", "q2"))
+    ahead = replace(drawn, items=(chosen, moved), built_order=("q2", "q3"))
     first = QueueState((replace(asked_for, pinned=True), Q1), next_qid=5)
     swapped, left = replace(first, items=(chosen, Q1)), replace(first, items=(Q1,))
-    for queue, after, handed_over, changed in (
-        (second, ahead, drawn, NextChanged()),
-        (first, swapped, left, NextChanged(swapped=True)),
+    last = QueueState((SIMILAR, Q1, asked_for), next_qid=5)
+    behind = replace(last, items=(SIMILAR, Q1, chosen))
+    pinned = replace(last, items=(SIMILAR, replace(asked_for, pinned=True)))
+    kept = replace(last, items=(SIMILAR, chosen))
+    for queue, after, handed_over, changed, position in (
+        (second, ahead, drawn, (NextChanged(),), 1),
+        (first, swapped, left, (NextChanged(swapped=True),), 1),
+        (last, behind, replace(last, items=(SIMILAR, Q1)), (), 3),
+        (pinned, kept, replace(last, items=(SIMILAR,)), (), 2),
     ):
         done = found(PLAYING.put(queue), (NEW,), "queue")
         assert take(done.state, "q3") == (PLAYING.put(handed_over), NEW_TRACK)
         assert done == Outcome(
             PLAYING.put(after),
-            events=(changed, TempoAsked()),
-            result=Requested("queued", "New", 1),
+            events=(*changed, TempoAsked()),
+            result=Requested("queued", "New", position),
         )
     more = tuple(
         Similar(Hit(f"mock:more{at}", "More", None, None, None), "song")

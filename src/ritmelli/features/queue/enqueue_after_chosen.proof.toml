@@ -1,0 +1,59 @@
+[seed.playback]
+status = "playing"
+track = {ref = "mock:four", title = "Four", similar = true}
+
+[seed.library]
+shelf = [
+    {id = "r1", title = "Shelf One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"},
+]
+
+[seed.queue]
+next_qid = 4
+history = [{ref = "mock:zero", title = "Zero"}]
+items = [
+    {qid = "q1", ref = "mock:one", title = "One"},
+    {qid = "q2", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q3", ref = "mock:three", title = "Three", similar = true},
+]
+
+[[step]]
+role = "phone"
+command = "previous"
+args = {}
+reply = {ok = true, data = {did = "previous"}}
+state = {"queue.items" = [{qid = "q4", ref = "mock:four", similar = true}, {qid = "q1"}, {qid = "q2"}, {qid = "q3"}]}
+
+[[step]]
+role = "pc"
+command = "enqueue"
+args = {id = "r1"}
+reply = {ok = true, data = {qid = "q5", position = 3, playing = false}}
+state = {"queue.items" = [{qid = "q4"}, {qid = "q1"}, {qid = "q5", ref = "shelf:r1"}, {qid = "q2"}, {qid = "q3"}]}
+
+[[step]]
+role = "phone"
+command = "move"
+args = {qid = "q3", to = 0}
+reply = {ok = true}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q4"}, {qid = "q1"}, {qid = "q5"}, {qid = "q2"}]}
+
+[[step]]
+role = "phone"
+command = "enqueue"
+args = {id = "r1"}
+reply = {ok = true, data = {qid = "q6", position = 5, playing = false}}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q4"}, {qid = "q1"}, {qid = "q5"}, {qid = "q6"}, {qid = "q2"}]}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "two", mode = "queue"}
+reply = {ok = true, data = {outcome = "queued", title = "Two", position = 6}}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q4"}, {qid = "q1"}, {qid = "q5"}, {qid = "q6"}, {qid = "q2", similar = false}]}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "three", mode = "queue"}
+reply = {ok = true, data = {outcome = "queued", title = "Three", position = 1}}
+state = {"queue.items" = [{qid = "q3", similar = false}, {qid = "q4"}, {qid = "q1"}, {qid = "q5"}, {qid = "q6"}, {qid = "q2"}]}

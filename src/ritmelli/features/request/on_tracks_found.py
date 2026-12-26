@@ -12,7 +12,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
-from ritmelli.features.queue.ops.place import place
+from ritmelli.features.queue.ops.place import chosen_or_moved, place
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
@@ -98,7 +98,12 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
 def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, int]:
     if old is None:
         return place(*numbered(state, entry), False)
-    placed, at = place(state, replace(entry, qid=old.qid), False)
+    queue, entry = state[QueueState], replace(entry, qid=old.qid)
+    at = queue.items.index(old)
+    if any(map(chosen_or_moved, queue.items[at:])):
+        items = (*queue.items[:at], entry, *queue.items[at + 1 :])
+        return state.put(replace(queue, items=items)), at
+    placed, at = place(state, entry, False)
     queue = placed[QueueState]
     items = tuple(each for each in queue.items if each != old)
     order = tuple(dict.fromkeys(queue.built_order))
