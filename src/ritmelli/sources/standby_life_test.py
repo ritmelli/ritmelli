@@ -75,9 +75,15 @@ def test_a_download_the_deck_plays_from_ends_once_the_deck_closes_it_or_it_hangs
     assert not list(blocks)
     assert end_of(now, left) == heard + standby.WAIT
     now[0] -= standby.RECHECK
-    heard, again = now[0], stream.blocks(Event())
-    assert next(again) == b"part"
+    heard, seeks = now[0], Event()
+    blocks = stream.blocks(seeks)
+    assert next(blocks) == b"part"
     progress(0.6)
+    now[0] += standby.HUNG - 1.0
+    assert left() == standby.RECHECK
+    if refused:
+        seeks.set()
+        assert not list(blocks)
     assert end_of(now, left) == heard + standby.HUNG
     assert standby.HUNG <= STREAM_AHEAD * BLOCK / RATE
 
@@ -85,12 +91,7 @@ def test_a_download_the_deck_plays_from_ends_once_the_deck_closes_it_or_it_hangs
 def test_a_download_ends_once_another_song_is_on_the_deck_and_nothing_reads_its_file(
     monkeypatch: pytest.MonkeyPatch, now: list[float]
 ) -> None:
-    left_the_deck: list[bool] = []
-
-    def wanted() -> None:
-        if left_the_deck:
-            raise children.NotRequested("no longer requested")
-
+    wanted = Mock()
     stream, left, progress = growing(monkeypatch, now, wanted)
     stopped = Event()
     blocks = stream.blocks(stopped)
@@ -98,23 +99,12 @@ def test_a_download_ends_once_another_song_is_on_the_deck_and_nothing_reads_its_
     now[0] += standby.WAIT
     progress(0.2)
     assert left() == standby.RECHECK
-    left_the_deck.append(True)
+    wanted.side_effect = children.NotRequested("no longer requested")
     now[0] += standby.WAIT
     assert left() == standby.RECHECK
     stopped.set()
     assert not list(blocks)
     assert left() <= 0
-    left_the_deck.clear()
-    again = Event()
-    blocks = stream.blocks(again)
-    assert next(blocks) == b"part"
-    progress(0.3)
-    heard = now[0]
-    now[0] += standby.HUNG - 1.0
-    assert left() == standby.RECHECK
-    again.set()
-    assert not list(blocks)
-    assert end_of(now, left) == heard + standby.HUNG
 
 
 @pytest.mark.parametrize(
@@ -137,6 +127,7 @@ def test_a_download_lasts_as_long_as_the_last_request_waits_and_no_longer(
     [call] = calls
     now[0] = age
     ended: list[float] = []
+    other = standby.PREPARE + 0.5
 
     def look() -> None:
         ended.append(end_of(now, call[2]))
@@ -145,13 +136,14 @@ def test_a_download_lasts_as_long_as_the_last_request_waits_and_no_longer(
     def leaves() -> None:
         look()
         if len(ended) > 1:
+            standby.kept[REF].life.ends.append(other)
             raise children.NotRequested("no longer requested")
 
     pending = Mock(return_value=SimpleNamespace(done=False))
     monkeypatch.setattr(standby, "wait", pending)
     assert standby.audio(asking, REF[8:], leaves) is None
     look()
-    assert ended == [standby.PREPARE, ends, standby.PREPARE]
+    assert ended == [standby.PREPARE, ends, other]
     ended.clear()
 
     def refuse() -> Resolved:
@@ -166,4 +158,4 @@ def test_a_download_lasts_as_long_as_the_last_request_waits_and_no_longer(
     monkeypatch.setattr(standby, "wait", complete)
     stream = refuse if asking == DECK else None
     assert standby.audio(asking, REF[8:], lambda: None, stream) is not None
-    assert set(ended) == {ends}
+    assert set(ended) == {max(ends, other)}

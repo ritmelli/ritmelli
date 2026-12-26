@@ -1,4 +1,4 @@
-from collections.abc import Generator, Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
@@ -36,7 +36,7 @@ class Growing(str):
         finally:
             self._readers.remove(stopped)
 
-    def blocks(self, stopped: Event) -> Iterator[bytes]:
+    def blocks(self, stopped: Event) -> Generator[bytes]:
         with self._reading(stopped), Path(self).open("rb") as file:
             while True:
                 with self._changed:

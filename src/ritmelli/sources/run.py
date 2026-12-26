@@ -125,6 +125,14 @@ def _retrying(effect: Resolve, emit: Emit) -> bool:
     )
 
 
+def _dry(emit: Emit) -> bool:
+    owner = getattr(emit, "__self__", None)
+    if not isinstance(owner, Keeper):
+        return False
+    deck = owner.snapshot().state[PlaybackState]
+    return deck.status == "loading" and not deck.starting
+
+
 def _stream(
     effect: Resolve, name: str, target: str, refused: list[Exception], end: float
 ) -> Resolved:
@@ -158,7 +166,12 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
                 stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
-                effect, target, wanted, stream, retrying=_retrying(effect, emit)
+                effect,
+                target,
+                wanted,
+                stream,
+                retrying=_retrying(effect, emit),
+                dry=partial(_dry, emit),
             )
             if prepared is None and effect.stream_error is not None:
                 wanted(effect.stream_error)

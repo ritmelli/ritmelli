@@ -17,15 +17,14 @@ from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
 from ritmelli.features.queue.ops.video_id import VIDEO
 from ritmelli.kernel import Constant
+from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources import children
 from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
-HUNG = Constant(
-    30, "s", why="With no byte for 20 s, yt-dlp ends by itself. This is for the rest."
-)
+HUNG = Constant(30, "s", why="The most a deck plays with no more of its file coming.")
 RECHECK = Constant(
     0.25, "s", why="See soon that the queue or the deck changed during a download."
 )
@@ -34,26 +33,30 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 class Life:
     """A download goes on while a request waits for it, and while the deck reads its
-    file, until it is HUNG. To seek, the deck closes the file: while the song is still
-    on the deck, it has WAIT to open the file again."""
+    file, until it is HUNG, or gave nothing for FREEZE_S and the deck is dry. To seek,
+    the deck closes the file: while the song is still on the deck, it has WAIT to open
+    the file again."""
 
     def __init__(self, seconds: float) -> None:
         self._read = self._piece = children.clock()
         self.ends = [self._piece + seconds]
-        self._deck: tuple[Growing, Callable[[], None]] | None = None
+        self._deck: tuple[Growing, Callable[[], None], Callable[[], bool]] | None = None
 
     def grew(self) -> None:
         self._piece = children.clock()
 
-    def play(self, stream: Growing, wanted: Callable[[], None]) -> None:
+    def play(
+        self, stream: Growing, wanted: Callable[[], None], dry: Callable[[], bool]
+    ) -> None:
         self._read = children.clock()
-        self._deck = stream, wanted
+        self._deck = stream, wanted, dry
 
     def left(self) -> float:
-        now, hung = children.clock(), self._piece + HUNG
+        now = children.clock()
         ends = [*self.ends]
         if self._deck is not None:
-            stream, wanted = self._deck
+            stream, wanted, dry = self._deck
+            hung = self._piece + (FREEZE_S if dry() else HUNG)
             if stream.has_reader:
                 self._read = now
                 ends.append(hung)
@@ -274,6 +277,7 @@ def audio(
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
+    dry: Callable[[], bool] = lambda: False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
     pending = None
@@ -297,7 +301,7 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            pending.life.play(growing, wanted)
+            pending.life.play(growing, wanted, dry)
             _watch(target, pending, growing, wanted)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()

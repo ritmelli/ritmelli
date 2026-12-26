@@ -216,10 +216,8 @@ def once(
     """The child ends after `timeout` seconds. A function gives the seconds until it is
     asked again, and the child ends once it gives none."""
     answering = Lock()
-    if callable(timeout):
-        fixed, left = None, timeout
-    else:
-        fixed, left = timeout, _left(timeout)
+    fixed = None if callable(timeout) else timeout
+    left = timeout if callable(timeout) else _left(timeout)
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):

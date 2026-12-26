@@ -1,8 +1,6 @@
-from collections.abc import Generator
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
 from threading import Condition, Event, Thread
-from typing import cast
 
 import pytest
 
@@ -69,7 +67,7 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     with pytest.raises(OSError, match="the download failed during playback"):
         next(stream.blocks(Event()))
     assert stream.has_reader
-    cast(Generator[bytes], closed).close()
+    closed.close()
     assert not stream.has_reader
 
 
