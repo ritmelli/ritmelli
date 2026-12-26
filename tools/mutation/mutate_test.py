@@ -1,5 +1,7 @@
 import io
+import multiprocessing
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -237,10 +239,14 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(written, encoding="cp1252"))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.setattr(sys, "argv", [str(TOOL), planted[1]])
+    monkeypatch.setattr(multiprocessing, "cpu_count", lambda: 2)
     monkeypatch.chdir(planted[0])
+    before = signal.getsignal(signal.SIGTERM)
     with pytest.raises(SystemExit) as done:
         runpy.run_path(str(TOOL), run_name="__main__")
     code = done.value.code
+    assert signal.signal(signal.SIGTERM, before) is signal.default_int_handler
+    assert [*tmp_path.rglob("*-1")] == []
     failing = "bad/calls.py: the tests the check runs for it fail with no change\n"
     assert (written.getvalue().decode(), code) == (failing + SHOWN, 1)
     out, err = capfd.readouterr()
@@ -292,12 +298,18 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    def stalled(command: list[str], timeout: float, **_: object) -> None:
-        raise subprocess.TimeoutExpired(command, timeout)
+    killed: list[subprocess.Popen[bytes]] = []
 
-    monkeypatch.setattr(subprocess, "run", stalled)
+    def stalled(run: subprocess.Popen[bytes], timeout: float) -> None:
+        raise subprocess.TimeoutExpired(run.args, timeout)
+
+    def kill(run: subprocess.Popen[bytes]) -> None:
+        killed.append(run)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", stalled)
+    monkeypatch.setattr(subprocess.Popen, "kill", kill)
     caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
-    assert caught == b"the tests ran past 120 s\n"
+    assert (caught, len(killed)) == (b"the tests ran past 120 s\n", 1)
 
 
 @pytest.mark.timeout(10)
