@@ -10,6 +10,6 @@ KEPT_AFTER_DELETE = Constant(
     60.0,
     "s",
     why="A deleted record can come back, whole and with its file, for this long. The"
-    " notice shows Undo for 5 s, and the page of a phone or of a hidden tab can be late"
-    " to take it away. Longer, the file only takes disk. v0.7.0 deleted it at once.",
+    " page of a phone or of a hidden tab can be late to take the notice with Undo away."
+    " Longer, the file only takes disk. v0.7.0 deleted it at once.",
 )

@@ -9,6 +9,7 @@ from ritmelli.features.library.ops.analysis_if_due import (
 )
 from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.played import played
+from ritmelli.features.library.ops.tuning import RETRY
 from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.library.tuning import COVER_STEP
 from ritmelli.features.playback.ops.plays import plays
@@ -42,6 +43,9 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
             and event.of.lane == "library.listen"
         ):
             record = played(state, ref)
+            gone = replace(library, shelf=tuple(e.record for e in library.removed))
+            if record is None and played(state.put(gone), ref):
+                return Outcome(state, effects=(Wait(RETRY, lane="library.listen"),))
         case _:
             record = None
     if record is None:

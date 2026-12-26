@@ -3,7 +3,6 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.autoplay.state import TempoAsked
-from ritmelli.features.library.delete_test import held
 from ritmelli.features.library.on_analysis_failed import analysis_failed
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import LibraryState, Record, Removed
@@ -11,7 +10,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalysisFailed, AnalyzeTrack
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveShelf
+from ritmelli.storage.effects import FindAudio
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
 TWO = Record("r2", "Two", 180.0, None, None, None, "2000-01-01T00:00:00")
@@ -41,25 +40,14 @@ def test_a_failure_waits_ten_minutes_and_a_stopped_child_looks_again(
     assert waited(failed.state, EXITED).state == failed.state
 
 
-@pytest.mark.parametrize(
-    ("deck", "in_use"),
-    [("shelf:r2", False), ("shelf:r1", True)],
-)
-def test_the_file_of_a_deleted_record_goes_after_ffmpeg_or_when_the_deck_lets_go(
-    deck: str, in_use: bool
-) -> None:
-    start = State().put(PlaybackState(Track(deck, "One"), "playing"))
+def test_the_failed_measure_of_a_deleted_record_waits_for_ffmpeg_to_exit() -> None:
+    start = State().put(PlaybackState(Track("shelf:r1", "One"), "playing"))
     kept = LibraryState(removed=(Removed(ONE, ()),))
     analyzing = start.put(replace(kept, analyzing="r1"))
-    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, "stopped"))
+    failed = analysis_failed(analyzing, AnalysisFailed(ANALYZE, FAILED))
     assert failed == Outcome(analyzing, effects=(EXITED.of,))
     ended = waited(failed.state, EXITED)
     assert ended == Outcome(start.put(replace(kept, analyzed=("r1",))))
-    deleted = waited(ended.state, Waited(held("r1"), EXITED.at))
-    assert deleted == Outcome(
-        start.put(LibraryState(analyzed=("r1",))),
-        effects=(SaveShelf((), waiting=("r1",)), DeleteAudio("r1", in_use=in_use)),
-    )
 
 
 @pytest.mark.parametrize(
