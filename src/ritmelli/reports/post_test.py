@@ -1,9 +1,12 @@
 import http.client
 import http.server
+import socket
 import ssl
 import urllib.request
 from collections.abc import Iterator
+from time import sleep
 from typing import ClassVar, NoReturn
+from unittest import mock
 
 import pytest
 
@@ -39,8 +42,8 @@ def answered(dsn: str, reply: bytes) -> Answer:
     return Server(dsn).post(ENVELOPE)
 
 
-def test_an_envelope_reaches_the_project_of_the_dsn_whole_and_with_its_key(
-    dsn: str,
+def test_an_envelope_reaches_its_project_whole_unless_a_no_comes_during_the_lookup(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert answered(dsn, b"HTTP/1.1 200 OK\r\n\r\n") == Answer(200, 0.0)
     assert Answering.received[-1] == (
@@ -49,6 +52,13 @@ def test_an_envelope_reaches_the_project_of_the_dsn_whole_and_with_its_key(
         "Sentry sentry_version=7, sentry_key=0123abcd, sentry_client=ritmelli",
         ENVELOPE,
     )
+    lookup = mock.Mock(wraps=socket.getaddrinfo)
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    with pytest.raises(post.Withdrawn):
+        Server(dsn).post(ENVELOPE, lambda: not lookup.called)
+    while len(Answering.received) < 2:
+        sleep(0.01)
+    assert Answering.received[-1][3] == b""
 
 
 def test_the_longest_wait_the_server_asks_for_comes_with_any_status(dsn: str) -> None:
@@ -106,10 +116,12 @@ def test_a_redirect_is_the_answer_and_https_takes_the_roots_of_the_port(
     assert asked == [(post.TIMEOUT, CONTEXT)]
 
 
-def test_an_envelope_goes_through_the_proxy_of_the_pc(
+def test_a_post_reads_the_proxy_of_the_pc_and_not_the_certificates_again(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    server = Server("http://0123abcd@example.com/4512")
+    monkeypatch.delattr(post, "tls")
     monkeypatch.setattr(urllib.request, "getproxies", lambda: {"http": dsn})
-    behind = "http://0123abcd@example.com/4512"
-    assert answered(behind, b"HTTP/1.1 200 OK\r\n\r\n") == Answer(200, 0.0)
+    Answering.reply = b"HTTP/1.1 200 OK\r\n\r\n"
+    assert server.post(ENVELOPE) == Answer(200, 0.0)
     assert Answering.received[-1][0] == "http://example.com/api/4512/envelope/"

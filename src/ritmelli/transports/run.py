@@ -34,7 +34,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.health import shelf_gone
+from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
@@ -207,7 +207,7 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
     opens = loaded.put(seeded).put(voiced).put(SessionState(ready=True))
-    return Keeper(boxed(registry), railed(mixed_executors()), opens), setup
+    return Keeper(ends.heard(boxed(registry)), railed(mixed_executors()), opens), setup
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
