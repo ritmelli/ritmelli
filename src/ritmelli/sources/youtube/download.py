@@ -1,7 +1,6 @@
 import contextlib
 import ctypes
 import filecmp
-import itertools
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -16,12 +15,24 @@ BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 Saved = tuple[Path, dict[str, Any]]
 
 
+def _mark(fresh: Path) -> Path:
+    return fresh.with_name(f"{fresh.name}.taken")
+
+
 def _free(folder: Path, video: str) -> Path:
+    """The mark holds the name until the download ends, so two at once get two names."""
     folder.mkdir(parents=True, exist_ok=True)
-    taken = {each.name.partition(".")[0] for each in folder.iterdir()}
-    again = (f"{video}~{number}" for number in itertools.count(2))
-    names = itertools.chain([video], again)
-    return folder / next(name for name in names if name not in taken)
+    fresh, number = folder / video, 1
+    while True:
+        mark = _mark(fresh)
+        with contextlib.suppress(FileExistsError):
+            mark.touch(exist_ok=False)
+            if [*folder.glob(f"{fresh.name}.*")] == [mark]:
+                return fresh
+            with contextlib.suppress(PermissionError):
+                mark.unlink()
+        number += 1
+        fresh = folder / f"{video}~{number}"
 
 
 class NamingPP(PostProcessor):
@@ -52,10 +63,11 @@ def _clear(fresh: Path) -> None:
             left.unlink()
 
 
-def _only(file: Path, video: str) -> Path:
+def _only(fresh: Path, file: Path, video: str) -> Path:
     """The same bytes again leave one file: the one there, which a deck can hold. The
     first by name stays, so two downloads at once never drop both."""
     with contextlib.suppress(OSError):
+        _mark(fresh).unlink()
         for each in file.parent.glob(f"{video}*{file.suffix}"):
             if each.name < file.name and filecmp.cmp(each, file, shallow=False):
                 file.unlink()
@@ -73,17 +85,17 @@ def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     ydl.add_post_processor(naming, when="pre_process")
     try:
         info: Any = ydl.extract_info(url, download=True)
+        if info.get("entries"):
+            info = info["entries"][0]
+        file = Path(ydl.prepare_filename(info))
+        if not file.exists():
+            raise RuntimeError("the download finished without an audio file")
     except Exception:
         if naming.fresh:
             _clear(naming.fresh)
         raise
-    if info.get("entries"):
-        info = info["entries"][0]
-    file = Path(ydl.prepare_filename(info))
-    if not file.exists():
-        raise RuntimeError("the download finished without an audio file")
     if naming.fresh:
-        file = _only(file, info["id"])
+        file = _only(naming.fresh, file, info["id"])
     return file, client.trimmed(info)
 
 

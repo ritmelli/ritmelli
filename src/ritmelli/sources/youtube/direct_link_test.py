@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from yt_dlp.downloader.http import HttpFD
 from yt_dlp.utils import UnavailableVideoError
 
 from ritmelli.sources.youtube import address, client
@@ -104,6 +105,7 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
         (f"{ID}~2", {f"{ID}.webm": bytes(len(WHOLE["Youtube"]))}),
         (f"{ID}~2", {f"{ID}.webm": b"", f"{ID}~3.webm": OLD}),
         (f"{ID}~2", {f"{ID}.webm.part": OLD[:900]}),
+        (f"{ID}~2", {f"{ID}.webm.part": OLD[:900], f"{ID}.taken": b""}),
         (f"{ID}~2", {f"{ID}.webm.ytdl": b"{}", f"{ID}.webm.part-Frag1": OLD}),
         (f"{ID}~3", {f"{ID}.mp4": OLD * 2, f"{ID}~2.webm.part": OLD[:9]}),
     ]
@@ -184,3 +186,22 @@ def test_a_file_windows_does_not_let_go_of_loses_no_error_and_no_download(
     assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.webm"
     with pytest.raises(UnavailableVideoError, match="the app closed"):
         download(ID, tmp_path, closed)
+
+
+@pytest.mark.timeout(10)
+def test_a_download_that_fails_leaves_the_file_of_another_one_of_the_same_video(
+    one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    real = HttpFD.real_download
+    saved: list[object] = []
+
+    def after_another(self: Any, filename: str, info: Any) -> Any:
+        monkeypatch.setattr(HttpFD, "real_download", real)
+        saved.append(download(ID, tmp_path, lambda _: None)["file"])
+        return real(self, filename, info)
+
+    monkeypatch.setattr(HttpFD, "real_download", after_another)
+    with pytest.raises(UnavailableVideoError, match="the app closed"):
+        download(ID, tmp_path, closed)
+    assert saved == [f"{ID}~2.webm"]
+    assert kept(tmp_path) == {f"{ID}~2.webm": WHOLE["Youtube"]}
