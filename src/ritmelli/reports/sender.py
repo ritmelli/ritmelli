@@ -64,7 +64,7 @@ class Sender:
             except Exception as error:
                 diagnostics.fault(error, NAME)
                 wait = self._after_a_failure()
-                self._try_at = monotonic() + wait
+                self._try_at = max(self._try_at, monotonic() + wait)
             self._woken.wait(min(wait, RETRIES[-1]))
             self._woken.clear()
 

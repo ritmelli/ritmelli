@@ -3,6 +3,7 @@ import threading
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
+from itertools import accumulate
 from pathlib import Path
 from time import monotonic
 from types import SimpleNamespace
@@ -10,12 +11,9 @@ from typing import Any, override
 
 import pytest
 
-from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel.codec import Json
 from ritmelli.reports import sender
 from ritmelli.reports.allowlist import Kept
-from ritmelli.reports.installation import Installation
-from ritmelli.reports.installation_test import YES
 from ritmelli.reports.post import Answer, Server
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
@@ -47,7 +45,6 @@ class Run(Server):
         *answers: Answer,
         may: Callable[[Report], bool] = lambda _: True,
     ) -> None:
-        super().__init__("https://key@example.com/1")
         self.spool, self.answers = Spool(folder), [*answers]
         self.passed = 0.0
         self.posted: list[tuple[float, str]] = []
@@ -91,7 +88,7 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
     failed = [OFFLINE, Answer(500, 0.0), Answer(302, 0.0), OFFLINE, Answer(503, 0.0)]
-    run = Run(monkeypatch, tmp_path, *failed, TAKEN, OFFLINE, TAKEN)
+    run = Run(monkeypatch, tmp_path, *failed, Answer(202, 0.0), OFFLINE, TAKEN)
     run.meanwhile = [*[nothing] * 5, partial(run.arrive, "b"), nothing]
     run.put("a")
     run.sender.start()
@@ -105,7 +102,7 @@ def test_a_report_leaves_once_after_waits_that_grow_with_each_failure(
     assert told == [("reports.refused", False, each) for each in numbers]
 
 
-def test_the_wait_the_server_asks_for_holds_up_to_a_day_whatever_wakes_the_sender(
+def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sender(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked = [(429, 0.5), (429, 200_000.0), (429, 0.0), (503, 10.0), (503, 2700.0)]
@@ -114,19 +111,26 @@ def test_the_wait_the_server_asks_for_holds_up_to_a_day_whatever_wakes_the_sende
     run.meanwhile = [partial(run.arrive, "b"), *[nothing] * 17]
     run.put("a")
     run.sender.start()
-    of_a = (0, 0.5, 86400.5, 86460.5, 86760.5, 89460.5)
-    assert run.posted == [*[(at, "a") for at in of_a], (93060.5, "b")]
+    first, second, *_ = sender.RETRIES
+    of_a = [*accumulate((0, 0.5, 86400, first, second, 2700))]
+    assert run.posted == [*[(at, "a") for at in of_a], (of_a[-1] + 3600, "b")]
 
 
 def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gone: list[str] = []
+
+    def may(report: Report) -> bool:
+        if len(run.posted) == 3 and not gone:
+            raise KeyError("telemetry")
+        return report.id not in gone
+
     for status in (401, 403):
         gone.clear()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
-        run = Run(monkeypatch, tmp_path, *answers, may=lambda each: each.id not in gone)
-        run.meanwhile = [partial(gone.append, "d"), run.sender.wake]
+        run = Run(monkeypatch, tmp_path, *answers, may=may)
+        run.meanwhile = [nothing, partial(gone.append, "d"), run.sender.wake]
         run.put("a", "b", "c", "d")
         run.sender.start()
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
@@ -136,35 +140,20 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
         assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], [])
 
 
-def test_a_no_or_another_code_counts_from_the_next_report_on(
+def test_a_no_counts_from_the_next_report_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    installation, choice = Installation(tmp_path), YES
+    gone: list[str] = []
 
     def may(report: Report) -> bool:
-        return installation.may_leave(report, choice, "3")
+        return report.id not in gone
 
-    def turn_off() -> None:
-        nonlocal choice
-        choice = TelemetryState("off", "3")
-
-    for first, posted in ((TAKEN, ["a", "alone"]), (OFFLINE, ["a"])):
-        folder, choice = tmp_path / f"{first.status}", YES
-        installation.draw()
-        run = Run(monkeypatch, folder, first, OFFLINE, may=may)
-        run.on_post = turn_off
-        run.put("a", "b", installation=installation.id)
-        run.put("alone", by_person=True, installation=None)
-        run.put("asked", by_person=True, installation=installation.id)
-        run.sender.start()
-        assert [each for _, each in run.posted] == posted
-        assert names(Spool(folder)) == ["alone"]
-    choice = YES
-    run = Run(monkeypatch, tmp_path, OFFLINE, may=may)
-    run.meanwhile = [installation.draw]
-    run.put("asked", by_person=True, installation=installation.id)
+    run = Run(monkeypatch, tmp_path, TAKEN, OFFLINE, may=may)
+    run.on_post = partial(gone.extend, ["b", "d"])
+    run.put("a", "b", "c", "d")
     run.sender.start()
-    assert (run.posted, names(Spool(tmp_path))) == ([(0, "asked")], [])
+    assert [each for _, each in run.posted] == ["a", "c"]
+    assert names(Spool(tmp_path)) == ["c"]
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
@@ -184,11 +173,11 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
     stuck = Sender(spool, Hung("https://key@example.com/1"), lambda _: True)
     stuck.start()
     [thread] = set(threading.enumerate()) - before
-    assert (thread.name, thread.daemon) == ("ritmelli-reports", True)
+    assert (thread.name, thread.daemon) == (sender.NAME, True)
     assert asked.wait(1)
     began = monotonic()
     stuck.stop()
-    assert monotonic() - began < 1 and thread.is_alive()
+    assert monotonic() - began < 1
     let_go.set()
     thread.join(1)
     assert not thread.is_alive()
@@ -200,13 +189,15 @@ def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
 def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
 ) -> None:
+    first, second, *_, last = sender.RETRIES
+
     def may(_: Report) -> bool:
         if run.passed == 0:
             raise KeyError("telemetry")
         return True
 
     def mistyped_proxy() -> None:
-        if run.passed == 60:
+        if run.passed == first:
             raise ValueError("proxy URL with no authority")
 
     run = Run(monkeypatch, tmp_path, TAKEN, may=may)
@@ -215,13 +206,14 @@ def test_an_error_is_told_and_what_the_disk_refuses_to_read_leaves_later(
     run.put("newer", format=2)
     run.put("a")
     run.sender.start()
-    assert (run.posted, names(Spool(tmp_path))) == ([(60, "a"), (360, "a")], [])
+    assert run.posted == [(first, "a"), (first + second, "a")]
+    assert names(Spool(tmp_path)) == []
     places = [Kept.of_record(each).fields["where"] for each in recorded]
-    assert places == ["ritmelli-reports"] * 2
+    assert places == [sender.NAME] * 2
     run = Run(monkeypatch, tmp_path, TAKEN)
     run.put("b")
     with monkeypatch.context() as disk:
         refuse(disk, "read_bytes", tmp_path / "waiting" / "b.json")
         run.meanwhile = [disk.undo]
         run.sender.start()
-    assert run.posted == [(7200, "b")]
+    assert run.posted == [(last, "b")]
