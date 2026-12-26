@@ -420,7 +420,9 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}
     attached.sound.feed(attached.deck, feed)
-    attached.sound.send(Load(token, attached.deck, feed.generation, effect.start))
+    attached.sound.send(
+        Load(token, attached.deck, feed.generation, effect.start, effect.paused)
+    )
     attached.sound.send(Loop(effect.repeat))
     if effect.lufs is not None:
         attached.sound.send(DeckGain(attached.deck, gain_db(effect.lufs)))
