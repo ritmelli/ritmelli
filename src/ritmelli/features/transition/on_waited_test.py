@@ -18,7 +18,7 @@ from ritmelli.features.transition.on_transition_planned import transition_planne
 from ritmelli.features.transition.on_transition_planned_test import PLANNED
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import NextChanged, TransitionState
-from ritmelli.features.transition.upcoming_test import EARLY, PLAYING, SHELF
+from ritmelli.features.transition.upcoming_test import EARLY, PLAYING, SHELF, WAITING
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Waited
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
@@ -43,6 +43,8 @@ def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now() -> None:
         after = TransitionState(stage="finding", qid="q3")
         assert ended == Outcome(state.put(after), effects=(LOOKUP,))
         assert waited(ended.state, WAITED) == Outcome(ended.state)
+        early = PLAYING.put(deck).put(replace(WAITING, burst="changed"))
+        assert waited(early, WAITED) == Outcome(early.put(WAITING), effects=(EARLY,))
 
 
 def test_a_queue_emptied_in_a_burst_asks_nothing_at_its_end() -> None:
@@ -52,17 +54,22 @@ def test_a_queue_emptied_in_a_burst_asks_nothing_at_its_end() -> None:
 
 
 def test_the_end_of_a_wait_with_nothing_left_to_ask_asks_nothing() -> None:
+    waiting = replace(WAITING, burst="changed")
     asked = [
         queue.put(deck).put(TransitionState(stage=stage, qid="q3", burst="asked"))
         for queue in (NOW_FIRST, PLAYING, SHELF, State())
         for deck in (PlaybackState(), ON_AIR, PAUSED, STARVED, LOADING, REPEATED)
-        for stage in ("finding", "planning", "armed", "idle")
+        for stage in ("waiting", "finding", "planning", "armed", "idle")
     ]
     for state in (
         *asked,
         NOW_FIRST.put(CHANGED),
         NOW_FIRST.put(LOADING).put(CHANGED),
         NOW_FIRST.put(REPEATED).put(CHANGED),
+        PLAYING.put(LOADING).put(waiting),
+        PLAYING.put(REPEATED).put(waiting),
+        PLAYING.put(QueueState()).put(waiting),
+        SHELF.put(waiting),
         State().put(ON_AIR).put(TransitionState(stage="due", burst="changed")),
     ):
         ended = replace(state[TransitionState], burst=None)
@@ -99,6 +106,14 @@ def test_a_jump_in_a_burst_leaves_one_request_to_the_mark_after_it() -> None:
             changed = deck_changed(each, MOVED)
             assert changed.effects == (MARKED.of,)
             assert deck_marked(changed.state, MARKED).effects == (LOOKUP,)
+    early = PLAYING.put(WAITING)
+    for burst in ("asked", "changed"):
+        jumped, seek = rewound(early.put(replace(WAITING, burst=burst)))
+        assert jumped == early
+        for each in (jumped, cued(jumped, DeckMoved(seek, 9, 0.0)).state):
+            assert waited(each, WAITED) == Outcome(each)
+            assert next_changed(each, NextChanged()).effects == (EARLY, WAIT)
+            assert deck_changed(each, MOVED).effects == (MARKED.of, EARLY)
 
 
 def test_a_song_back_in_a_burst_is_asked_twice_in_all_and_its_mix_is_armed() -> None:
