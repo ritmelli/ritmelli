@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.kernel import Event, Message, Role, shown, slice_
+from ritmelli.kernel import Event, Message, Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -63,9 +63,9 @@ class LibraryState:
     listen_ref: str | None = None
     listen_from: float = 0.0
     listen_left: float = 0.0
-    analyzed: tuple[str, ...] = ()
+    analyzed: tuple[str, ...] = unseen(())
     analyzing: str | None = None
-    loudness: tuple[VideoLoudness, ...] = ()
+    loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
     channels_asked: tuple[str, ...] = ()
 
