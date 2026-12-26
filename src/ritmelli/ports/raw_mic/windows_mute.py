@@ -16,6 +16,7 @@ class Found(NamedTuple):
     target: int
     began: float
     shut: Blocked | None
+    told: int
 
 
 class WindowsMute:
@@ -25,24 +26,24 @@ class WindowsMute:
     another thread calls `shut`."""
 
     _target = 0
+    _last = Found(_target, -math.inf, None, 0)
 
     def __init__(self, mute_of: Callable[[int], ReadMute | None]) -> None:
         self._mute_of = mute_of
-        self._last: Found | None = None
         self._shuts = self._seen = 0
 
     def shut(self, target: int) -> Blocked | None:
         """Why the voice of the target may not leave now, or None. A reason that a turn
         found shuts the next look, also when the next turn no longer finds it, unless
-        that look is at no microphone, which has none."""
-        self._target, last = target, self._last
-        before, self._seen = self._seen, self._shuts
+        that look is at no microphone, or at another one that was read since."""
+        self._target, last, before = target, self._last, self._seen
+        self._seen = max(before, last.told)
         if target == 0:
             return None
-        if last is None or last.target != target:
+        if last.target != target:
             return "windows_mute"
         old = perf_counter() - last.began > MUTE_FRESH_S
-        if last.shut is None and (old or self._seen != before):
+        if last.shut is None and (old or last.told > before):
             return "windows_mute"
         return last.shut
 
@@ -85,5 +86,6 @@ class WindowsMute:
         except Exception as error:
             diagnostics.fault(error, "hear")
         self._shuts += shut is not None
-        self._last = Found(target, began, shut)
+        told = self._last.told if self._last.target == target else 0
+        self._last = Found(target, began, shut, told if shut is None else self._shuts)
         return kept

@@ -68,7 +68,7 @@ def test_a_read_that_hangs_shuts_and_its_late_answer_is_already_old(
     seen = list[str | None]()
 
     def hangs() -> bool:
-        for now[0] in (0.1, 0.11, 0.5):
+        for now[0] in (0.07, 0.08, 0.5):
             seen.append(mute.shut(7))
         return False
 
@@ -87,7 +87,7 @@ def test_a_read_that_hangs_shuts_and_its_late_answer_is_already_old(
     assert mute.shut(7) == "windows_mute"
     mute.turn(held)
     assert mute.shut(7) is None
-    now[0] += 0.1001
+    now[0] += 0.0701
     assert mute.shut(7) == "windows_mute"
 
 
@@ -133,7 +133,7 @@ def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
     assert [each["opens"] for each in recorded] == [True] * 3
 
 
-def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
+def test_its_thread_keeps_one_read_until_it_is_closed(now: list[float]) -> None:
     closed, turns = Event(), list[bool]()
     threads = list[Thread]()
 
@@ -150,6 +150,7 @@ def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
     mute.keep(closed)
     assert (len(turns), mute_of.call_count, mute.shut(7)) == (3, 1, None)
     assert 2 * MUTE_POLL_S <= MUTE_FRESH_S
+    assert round(MUTE_POLL_S + 0.05, 6) <= MUTE_FRESH_S
     waits = mock.Mock(side_effect=[False, False, False, True])
     mute.keep(mock.Mock(wait=waits))
     assert (len(turns), waits.mock_calls) == (6, [mock.call(MUTE_POLL_S)] * 4)

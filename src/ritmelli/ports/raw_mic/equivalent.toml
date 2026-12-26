@@ -2,4 +2,4 @@
 file = "src/ritmelli/ports/raw_mic/windows_mute.py"
 function = "WindowsMute.__init__"
 change = "0 -> 1"
-why = "The two counts start equal at any number, and shut only asks whether they differ."
+why = "The two counts start equal: at 1 as at 0, the first mute is told one above what was seen."

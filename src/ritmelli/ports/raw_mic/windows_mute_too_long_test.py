@@ -3,6 +3,8 @@ from unittest import mock
 
 import pytest
 
+from ritmelli.audio.raw_voice.gate import Gate, RawBlock
+from ritmelli.audio.raw_voice.gate_test import OPEN, said
 from ritmelli.ports.raw_mic import windows_mute
 from ritmelli.ports.raw_mic.tuning import MUTE_FRESH_S, MUTE_HANG_S
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
@@ -53,6 +55,13 @@ def test_a_mute_that_ended_is_not_told_after_a_look_at_another_or_at_none() -> N
         mute.turn(mute.turn(mute.held))
         mute.shut(other)
         assert mute.shut(7) is None
+    mute = Interrupted()
+    mute.turn((7, lambda: mute.shut(263) is not None))
+    mute.turn((263, lambda: False))
+    assert [mute.shut(263), mute.shut(263)] == [None, None]
+    mute.after, mute.then = "_shuts", lambda: mute.shut(int("263"))
+    mute.turn(mute.turn(None))
+    assert [mute.shut(263), mute.shut(263)] == ["windows_mute", None]
 
 
 def test_a_slow_search_does_not_make_its_first_answer_old(now: list[float]) -> None:
@@ -64,6 +73,23 @@ def test_a_slow_search_does_not_make_its_first_answer_old(now: list[float]) -> N
     mute.shut(9)
     mute.turn(None)
     assert mute.shut(9) is None
+
+
+def test_a_mute_told_80_ms_late_gives_no_voice(now: list[float]) -> None:
+    """Before the mute, of 0 to 19 ms, `said` is negative. The read at 99 ms is slow."""
+
+    def passes(ms: int) -> None:
+        for at in range(round(1000 * now[0]) + 1, round(1000 * now[0]) + ms + 1):
+            now[0] = at / 1000
+            if at % 10 == 0:
+                out.extend(gate.take(now[0], OPEN._replace(pcm=said(at)), mute.shut(7)))
+
+    for slow in (0, 48, 500):
+        gate, mute, out = Gate(), WindowsMute(mock.Mock()), list[RawBlock]()
+        now[0] = -0.721
+        for read in (*[bool] * 40, lambda ms=slow: passes(ms) is None, *[bool] * 5):
+            mute.turn((7, passes(20) or read))
+        assert {block.pcm[0] < 0 for block in out} == {True}
 
 
 def test_the_close_gives_its_thread_no_more_than_the_limit(
