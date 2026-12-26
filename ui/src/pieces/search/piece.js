@@ -317,9 +317,7 @@ export function mount(root, { send, mirror, t }) {
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
     const words = unpunctuated(asked).match(/\S+/g) ?? [];
-    /** @type {LibraryRecord[]} */
     const whole = [];
-    /** @type {LibraryRecord[]} */
     const apart = [];
     for (const each of (asked && mirror.state.library?.shelf) || []) {
       const names = folded([each.title, each.channel, each.album_title, each.album_artist].join("\n"));
