@@ -111,15 +111,17 @@ def write_bytes(path: Path, data: bytes, /, tries: float = TRIES) -> None:
 
 def keep(path: Path, held: bytes | Unreadable, beside: Path, /) -> None:
     """Gives what path holds the name beside too, with a link, which needs no read and
-    no room. A disk with no links gets a copy of what was read. A file no one can read
-    gets its link only when it can be swapped: moved to its own name, it stays."""
+    no room. A disk with no links gets a copy of what was read, and a file that no one
+    can read moves there. One held against a swap refuses the move to its own name, and
+    then only a copy of what was read is made."""
     try:
         os.replace(path, path)
         os.link(path, beside)
     except OSError:
         if isinstance(held, Unreadable):
-            raise
-        write_bytes(beside, held, tries=1)
+            os.replace(path, beside)
+        else:
+            write_bytes(beside, held, tries=1)
 
 
 def rewrite[T](

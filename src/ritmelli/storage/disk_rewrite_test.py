@@ -30,7 +30,7 @@ class Outside:
         patch.setattr(disk.time, "sleep", self._slept)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
-        if self.swaps and target == self._path:
+        if self.swaps and self._path in (source, target):
             raise REFUSED
         self._replace(source, target)
 
@@ -108,7 +108,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
-def test_a_file_with_no_read_is_kept_by_a_link_and_one_read_by_a_copy_with_no_links(
+def test_a_file_is_kept_by_a_link_and_with_no_links_by_a_copy_or_by_moving_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path, beside = tmp_path / "settings.json", tmp_path / "beside-1.json"
@@ -122,10 +122,10 @@ def test_a_file_with_no_read_is_kept_by_a_link_and_one_read_by_a_copy_with_no_li
     disk.keep(path, unread, beside)
     assert (beside.samefile(path), path.read_bytes()) == (True, b"old")
     monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
-    copied = tmp_path / "beside-2.json"
-    with pytest.raises(OSError, match="Not supported"):
-        disk.keep(path, unread, copied)
+    copied, moved = tmp_path / "beside-2.json", tmp_path / "beside-3.json"
     disk.keep(path, b"old", copied)
-
     assert (copied.samefile(path), copied.read_bytes()) == (False, b"old")
+    disk.keep(path, unread, moved)
+
+    assert (path.exists(), moved.read_bytes()) == (False, b"old")
     assert outside.waits == []
