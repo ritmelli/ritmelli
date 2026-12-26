@@ -36,18 +36,13 @@ def hold(monkeypatch: pytest.MonkeyPatch, *names: str, code: int = EACCES) -> No
     monkeypatch.undo()
     write = disk.write
 
-    def unlink(path: Path) -> None:
+    def tried(path: Path, data: Json = None) -> None:
         if path.name in names:
             raise OSError(code, "held")
-        os.unlink(path)
+        os.unlink(path) if data is None else write(path, data)
 
-    def written(path: Path, data: Json) -> None:
-        if path.name in names:
-            raise OSError(code, "held")
-        write(path, data)
-
-    monkeypatch.setattr(Path, "unlink", unlink)
-    monkeypatch.setattr(disk, "write", written)
+    monkeypatch.setattr(Path, "unlink", tried)
+    monkeypatch.setattr(disk, "write", tried)
 
 
 def waiting_of(folder: Path, /) -> list[str]:
