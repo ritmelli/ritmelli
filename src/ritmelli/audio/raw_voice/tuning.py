@@ -8,7 +8,7 @@ RAW_HOLD_S = Constant(
 RAW_DISCARD_S = Constant(
     0.5,
     "s",
-    why="What the filter gets right after a mute ends was said before it ended. The slowest microphone measured, a Bluetooth one, comes about 90 ms late; one slower than the discard would leak.",
+    why="What the filter gets right after a mute ends was said before it ended, so the gate waits this long and also drops this much sound. By time alone, an old block that a stalled filter gives late would leave; by sound alone, old sound that comes all at once would. The slowest microphone measured, a Bluetooth one, comes about 90 ms late; one about as late as the discard would leak.",
 )
 APP_FRESH_MS = Constant(
     60,

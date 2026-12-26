@@ -71,6 +71,7 @@ class Look(Protocol):
 class Opening:
     origin: tuple[object, ...]
     since: float
+    heard: int = 0
     frames: int = 0
     held: deque[tuple[float, RawBlock]] = field(
         default_factory=deque[tuple[float, RawBlock]]
@@ -104,11 +105,14 @@ class Gate:
         opening = self._opening
         if opening is None or opening.origin != origin:
             self._generation += 1
-            opening = self._opening = Opening(origin, now)
-        if before - opening.since >= RAW_DISCARD_S and len(look.pcm):
+            self._opening = Opening(origin, now)
+            return ()
+        waited = before - opening.since >= RAW_DISCARD_S
+        if waited and opening.heard >= RAW_DISCARD_S * look.rate and len(look.pcm):
             block = RawBlock(self._generation, opening.frames, look.rate, look.pcm)
             opening.held.append((now, block))
             opening.frames += len(look.pcm)
+        opening.heard += len(look.pcm)
         out: list[RawBlock] = []
         while opening.held and now - opening.held[0][0] >= RAW_HOLD_S:
             out.append(opening.held.popleft()[1])

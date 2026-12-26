@@ -63,6 +63,19 @@ def test_the_voice_comes_out_whole_after_the_hold_and_without_its_start() -> Non
     assert voice.tolist() == list(range(4 * 480))
 
 
+def test_a_block_the_filter_kept_past_the_discard_never_comes_out() -> None:
+    gate = Gate()
+    full = int(RAW_DISCARD_S * OPEN.rate) // 480
+    back = DISCARD + 1
+    assert hear(gate, -1, full) == []
+    for look in range(full, back):
+        gate.take(look * LOOK_S, Seen(voice_ms=94), None)
+    for look, frames in ((back, 479), (back + 1, 1)):
+        gate.take(look * LOOK_S, Seen(pcm=said(look)[:frames]), None)
+    [(look, first)] = hear(gate, back + 2, back + 2 + HOLD + 1)
+    assert (look, first.start, first.pcm[0]) == (back + 2 + HOLD, 0, (back + 2) * 480)
+
+
 def test_another_permission_microphone_rate_or_source_starts_a_generation() -> None:
     for changed in (
         Seen(permission=8),
