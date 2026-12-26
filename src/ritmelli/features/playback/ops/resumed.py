@@ -21,6 +21,7 @@ def resumed(state: State, /) -> Outcome[Result]:
     if deck.status != "paused":
         return Outcome(state)
     if deck.starting:
-        return Outcome(state.put(replace(deck, status="loading")))
+        loading = state.put(replace(deck, status="loading"))
+        return Outcome(loading, effects=(ResumeDeck(),) if deck.load_sent else ())
     playing = state.put(replace(deck, status="playing"))
     return Outcome(playing, effects=(ResumeDeck(),))

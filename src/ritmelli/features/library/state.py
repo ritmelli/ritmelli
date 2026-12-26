@@ -31,6 +31,7 @@ class Record:
     short_title: str | None = None
     played_at: str | None = None
     icon: str | None = None
+    from_youtube: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class LibraryState:
     analyzing: str | None = None
     loudness: tuple[VideoLoudness, ...] = ()
     youtube_down: bool = shown(False, to={Role.PHONE})
+    channels_asked: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
