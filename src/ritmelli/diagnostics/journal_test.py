@@ -30,7 +30,7 @@ def test_each_run_says_which_build_it_is_and_how_the_one_before_it_ended(
     monkeypatch.setattr(sys, "getwindowsversion", lambda: pc, raising=False)
     build = {"version": "1.2.0", "commit": "0" * 40, "channel": "production"}
     file = tmp_path / journal.FILE
-    file.write_bytes(b'\xffend", "cause": "x"')
+    file.write_bytes(b'{"kind": "\xffend", "cause": "x"')
     for system in ("win32", "linux"):
         monkeypatch.setattr(sys, "platform", system)
         journal.Journal(tmp_path, build).end("closed")
@@ -71,7 +71,7 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
     made.put(stuck)
     inside.wait()
-    for _ in range(5002):
+    for _ in range(journal.MOST_WAITING + 2):
         made.put({})
     made.end("closed")
     leave.set()
