@@ -12,6 +12,7 @@ select = [
 "**/*_test.py" = ["ARG", "A002"]
 "**/*_measure.py" = ["ARG", "A002"]
 "src/ritmelli/app_test.py" = ["W505"]
+"src/ritmelli/diagnostics/stall.py" = ["SLF001"]
 "src/ritmelli/machine/tasks.py" = ["W505"]
 "src/ritmelli/ports/sound_device/rescan.py" = ["SLF001"]
 
