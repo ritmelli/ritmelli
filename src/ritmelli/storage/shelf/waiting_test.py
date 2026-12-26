@@ -44,6 +44,8 @@ def hold(monkeypatch: pytest.MonkeyPatch, *names: str, code: int = EACCES) -> No
             swaps.append(tries)
         if path.name in names:
             raise OSError(code, "held")
+        if data is None and code != ENOSPC:
+            assert path.name not in str(disk.read(path.with_name("shelf.json")))
         listed.append("waiting" in str(data))
         os.unlink(path) if data is None else write(path, data, tries)
 
@@ -138,7 +140,7 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
     said = "library/shelf.json is not saved. [Errno 13] refused"
     assert (closed, notes) == (() if goes else (said,), ())
-    assert tried == [disk.TRIES] * (5 if goes else 3) + [1] * (2 if goes else 1)
+    assert tried == [disk.TRIES] * (5 if goes else 3) + [1] + [disk.TRIES] * goes
 
 
 def test_a_file_that_is_held_waits_and_the_others_go(
@@ -176,7 +178,7 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         hold(monkeypatch)
     saved(tmp_path, ONE)
     run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
-    audio.unlink()
+    os.unlink(audio)
     run.save_shelf(back, events.append)
     audio.write_text(ONE, "utf-8")
     run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)

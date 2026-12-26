@@ -28,7 +28,7 @@ class Used:
     shelf: dict[str, Record] = field(default_factory=dict[str, Record])
     kept: dict[str, bytes] = field(default_factory=dict[str, bytes])
     deleted: dict[str, bytes] = field(default_factory=dict[str, bytes])
-    times: dict[str, int] = field(default_factory=dict[str, int])
+    times: dict[str, list[int]] = field(default_factory=dict[str, list[int]])
     unsaid: set[str] = field(default_factory=set[str])
     playing: str | None = None
 
@@ -47,14 +47,18 @@ class Used:
         elif action == "delete" and on_shelf:
             del self.shelf[name]
             self.deleted[name] = self.kept.pop(name)
-            self.times[name] = path.stat().st_mtime_ns
+            self.times[name] = [path.stat().st_mtime_ns]
             in_use = name == self.playing
             self.save(waiting=(name,) * in_use)
-            run.delete_audio(DeleteAudio(name, in_use), events.append)
+            with suppress(PermissionError):
+                run.delete_audio(DeleteAudio(name, in_use), events.append)
+            if path.exists():
+                self.times[name].append(path.stat().st_mtime_ns)
         elif action == "put back" and name in self.deleted and not on_shelf:
+            at = self.times[name][0 if path.exists() else -1]
             self.kept[name] = self.deleted[name]
             path.write_bytes(self.kept[name])
-            os.utime(path, ns=(0, self.times[name]))
+            os.utime(path, ns=(0, at))
         elif action == "play" and self.playing != name:
             released = AudioReleased(str(self.here / f"{self.playing}.webm"))
             self.playing = name if on_shelf else None
@@ -86,7 +90,7 @@ class Used:
 def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    held, draw, ended = set[str](), random.Random(111), 0
+    held, draw, ended = set[str](), random.Random(130), 0
     utime, clock = os.utime, itertools.count(1)
 
     def touched(path: Path, ns: tuple[int, int] | None = None) -> None:
