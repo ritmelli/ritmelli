@@ -108,11 +108,12 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         path.write_bytes(f"after {held!r}"[:200].encode() + bytes(len(outside.waits)))
         return b"new", None
 
+    monkeypatch.setattr(disk, "TRIES", 3)
     with pytest.raises(
         PermissionError, match=r"^settings\.json changed as it was saved$"
     ):
         disk.rewrite(path, chased, nothing)
-    assert len(outside.waits) == 3 + WAITS
+    assert len(outside.waits) == 3 + 2
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
