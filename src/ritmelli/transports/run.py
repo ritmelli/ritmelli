@@ -33,7 +33,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.health import shelf_gone
+from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
@@ -43,6 +43,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
@@ -194,7 +195,9 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+        ends.heard(boxed(registry)),
+        railed(mixed_executors()),
+        loaded.put(seeded).put(voiced),
     )
     return keeper, setup
 
@@ -231,6 +234,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:
@@ -239,6 +243,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
         stop_health()
         voice_changer.stop()
         stop_sound()
