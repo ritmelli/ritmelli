@@ -56,13 +56,13 @@ def _on_offer(fault: Any, /) -> bool:
     return fault["where"] == "download" or "_install" in steps
 
 
-def _broke(state: dict[str, Any], offered: Number, mine: Number, /) -> bool:
+def _broke(state: dict[str, Any], *, reached: bool) -> bool:
     """Whether an error stopped the round. One about a version that this app already
     reached is past, such as a setup that the person then ran by hand."""
     fault = state.get("fault")
     if fault is not None and not _on_offer(fault):
         return True
-    return bool(state.get("erro")) and not () < offered <= mine
+    return bool(state.get("erro")) and not reached
 
 
 def _told(kept: dict[str, Any], /) -> dict[Number, int]:
@@ -105,9 +105,10 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     before = _told(kept)
     told = {v: min(n, before.get(v, 0)) for v, n in counts.items()}
     ahead = {v: n for v, n in counts.items() if v > mine}
-    ended = state.get("erro") or () < offered <= mine
+    reached = () < offered <= mine
+    ended = state.get("erro") or reached
     under_way = not ended and state.get("estado") in UNDER_WAY
-    broke = _broke(state, offered, mine)
+    broke = _broke(state, reached=reached)
     more = any(n > told[v] for v, n in ahead.items())
     tells = not under_way and (broke or more)
     if tells:

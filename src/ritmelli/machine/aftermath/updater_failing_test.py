@@ -90,13 +90,21 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     offered_again = [(day, setup_failed) for day in (4.2, 4.4, 4.6)]
     clock_set_back = [(5.0, WRONG), (6.0, ready), (9.0, WRONG), (2.0, WRONG)]
     went_in = {"estado": "instalando", "nova": MINE}
-    later = [(4.5, WRONG), (6.0, went_in)]
+    later = [
+        (4.5, WRONG),
+        (6.0, went_in),
+        (6.5, WRONG),
+        (8.0, {**went_in, "nova": OLDER}),
+        (8.5, WRONG),
+        (9.0, {"estado": "pronta", "nova": MINE, "falhas": {"1.2.0": 1}}),
+    ]
     later += [(day, WRONG) for day in (10.5, 11.5 - 1 / 86400, 11.5)]
     for day, state in [*failures, *offered_again, *clock_set_back, *later]:
         pc.round_ends(day, **state)
         days.append(pc.reads("days"))
     told = [[0], [2], [], [], [2], [2], [3], [3], [], [], [4]]
-    assert days == [*told, [], [0], [0], [2], [], [0], [0], [1]]
+    started_again = [[], [0], [], [0], [], [0]]
+    assert days == [*told, [], [0], [0], [2], *started_again, [0], [1]]
     pc.round_ends(12.5, estado="instalando", **WRONG)
     assert pc.reads("days") == [2]
     both = [(each["process"], each.get("where"), each["opens"]) for each in pc.recorded]
@@ -184,7 +192,7 @@ def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
     """The next version comes out before the round that finds it. The person installs a
     version by hand, or goes back to an old one. The server takes an offer back."""
     first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
-    again = {"1.2.0": 1, "1.11.0": 1}
+    again, twice = {"1.2.0": 1, "1.11.0": 1}, {**both, "1.11.0": 2}
     told = list[list[float]]()
     for version, estado, nova, falhas in (
         ("1.2.0", "pronta", NEWEST, first),
@@ -193,7 +201,9 @@ def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
         ("1.10.0", "pronta", NEWEST, both),
         ("1.10.0", "parado", None, both),
         ("1.10.0", "pronta", NEWEST, both),
+        ("1.10.0", "pronta", NEWEST, twice),
         ("1.2.0", "pronta", NEWEST, both),
+        ("1.2.0", "pronta", NEWEST, twice),
         ("1.2.0", "instalando", NEWEST, {}),
         ("1.2.0", "pronta", NEWEST, again),
         ("1.1.0", "pronta", NEWEST, again),
@@ -201,8 +211,8 @@ def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
         pc.version = version
         pc.round_ends(len(told) + 1, estado=estado, nova=nova, falhas=falhas)
         told.append(pc.reads("setups_failed"))
-    assert told == [[1], [], [3], [], [], [], [], [], [1], [2]]
-    assert pc.recorded[-1]["numbers"] == {"days": 1, "setups_failed": 2}
+    assert told == [[1], [], [3], [], [], [], [2], [], [4], [], [1], [2]]
+    assert pc.recorded[-1]["numbers"] == {"days": 5, "setups_failed": 2}
 
 
 def test_a_setup_that_did_not_go_in_is_told_after_the_round_with_no_fault(
