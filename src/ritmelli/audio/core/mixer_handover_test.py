@@ -79,7 +79,8 @@ def test_the_end_of_the_outgoing_track_hands_over_before_its_block() -> None:
     rig.mixer.render()
     rig.put(0, 0.125)
     rig.decks[0].end(1, BLOCK)
-    assert rig.heard(2) == [0.125, 0.375]
+    assert rig.heard(1) == [0.125]
+    assert rig.mixer.render().game[[0, 95, 96], 0].tolist() == [0.125, 0.125, 0.375]
     handed = HandedOver(2, 2 * BLOCK, 29.99, BLOCK / RATE)
     assert list(rig.outbox) == [Started(1, BLOCK, 0.0), handed]
 
