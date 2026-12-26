@@ -1,3 +1,4 @@
+import errno
 import json
 import logging
 import os
@@ -15,6 +16,7 @@ from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
+from ritmelli.storage import disk
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.events_test import EVENTS
@@ -86,6 +88,54 @@ def test_the_token_rotates_even_if_a_reader_briefly_holds_the_old_file(
     token = run.remote_token(data)
     assert seen == [b"old", b"old"]
     assert path.read_text("ascii") == token
+
+
+@pytest.mark.parametrize(
+    "error", [PermissionError(), OSError(errno.ENOSPC, "No space left on device")]
+)
+def test_a_token_that_cannot_be_saved_does_not_stop_the_start_nor_revive_the_old_one(
+    error: OSError,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data = tmp_path / folder.NEW
+    data.mkdir()
+    path = data / "remote-token"
+    path.write_bytes(b"old")
+    replace = os.replace
+
+    def refused(source: str, target: Path) -> None:
+        if target == path:
+            raise error
+        replace(source, target)
+
+    def known(_size: int, /) -> str:
+        return "known"
+
+    monkeypatch.setattr(os, "replace", refused)
+    monkeypatch.setattr(disk, "STEP", 0)
+    monkeypatch.setattr(secrets, "token_urlsafe", known)
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    quiet(monkeypatch, [])
+    running = run.served(0)
+    address = f"{run.HOST}:{running.port}"
+    replies: list[int] = []
+    try:
+        for headers in ({}, {REMOTE: "old"}, {REMOTE: "known"}):
+            with closing(HTTPConnection(address, timeout=1)) as client:
+                client.request("GET", "/api/contract", headers=headers)
+                with client.getresponse() as reply:
+                    replies.append(reply.status)
+    finally:
+        running.close()
+    err = capsys.readouterr().err
+    assert replies == [200, 401, 200]
+    assert path.read_bytes() == b"old"
+    assert not list(data.glob("*.tmp"))
+    told = "remote token not saved, no remote gets in until the next start"
+    assert err == f"{told}: {error}\n"
 
 
 def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:

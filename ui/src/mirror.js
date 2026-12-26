@@ -4,10 +4,13 @@
  * A piece is ui/src/pieces/<piece>/piece.js, with its piece.css, and its texts.toml when it shows text. It exports
  * mount(root, {send, mirror, t}), and its layout in ui/src/layouts/ calls it in its place. The ambient, behind every
  * layout, mounts itself when ui/src/main.js imports it, before the first state can come.
- * - mirror.role: "pc", "phone" or "public", from the caps event that opens each connection; null before the first.
- * - mirror.caps: the commands this role may send.
- * - mirror.state: the slices this role sees. A slice can be missing, as in an empty --mock or for a role that does not
- *   see it, and so can a field the phone does not see: check before you read.
+ * - mirror.role: "pc", "phone", "public" or "remote", from the caps event that opens each connection; null before the
+ *   first.
+ * - mirror.caps: the commands this role may send. Show no control whose command is not in it, and read it in each draw,
+ *   not in mount.
+ * - mirror.state: the slices this role sees. A slice is missing before the first state and when this role sees no field
+ *   of it, and so is a field this role does not see: check before you read. tsc asks for the check of a field only when
+ *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.subscribe(fn): fn runs after each change of any of these.
@@ -34,7 +37,7 @@
  */
 
 /** @import { Commands, State } from "./contract.js" */
-/** @typedef {"pc" | "phone" | "public"} Role */
+/** @typedef {"pc" | "phone" | "public" | "remote"} Role */
 /**
  * @typedef {{frame: number, seconds: number, aired: number, out_seconds: number, track: number, mic: number,
  *   out: number, readers: number}} Meter
@@ -131,7 +134,10 @@ function connect() {
     tell();
   });
   source.addEventListener("state", (event) => {
-    ({ rev, state } = JSON.parse(event.data, (_, value) => Object.freeze(value)));
+    const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+    const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
+    ({ rev } = given);
+    state = Object.freeze(Object.fromEntries(seen));
     tell();
   });
   source.addEventListener("meter", (event) => {
