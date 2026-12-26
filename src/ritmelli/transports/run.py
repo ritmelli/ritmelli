@@ -16,6 +16,7 @@ from typing import NamedTuple
 from aiohttp import web
 
 import ritmelli.features
+from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.features.devices.state import DevicesState
@@ -110,8 +111,10 @@ def voices_folder() -> Path:
 def pedal_of(manifest: VoiceManifest, voices: Path, /) -> Pedal | None:
     blocker = None
     if not graphics.cards():
+        diagnostics.reason("voice.pedal_off_no_card")
         blocker = "no graphics card for DirectML"
     elif lacking := voice_manifest.missing(manifest, voices):
+        diagnostics.reason("voice.pedal_off_files", missing=len(lacking))
         blocker = (
             f"{len(lacking)} of the voice files missing or of another size"
             f" in {voices}, the first {lacking[0]}"

@@ -10,6 +10,7 @@ from typing import Any, Protocol, Self
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
@@ -535,7 +536,8 @@ class Lap:
         self._retry_at = now + RING_RETRY_S
         if now >= self._quiet_until:
             self._quiet_until = self._retry_at
-            self._outbox.append(RingFailed(str(error)))
+            fault = diagnostics.described(error, "lap")
+            self._outbox.append(RingFailed(str(error), fault))
 
 
 def loop(lap: Lap, running: Callable[[], bool]) -> None:

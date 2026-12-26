@@ -14,6 +14,7 @@ from threading import Condition, Event, Lock, Thread
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.meters import Headroom, Laps, Levels, Meter
@@ -526,10 +527,12 @@ class Sound:
                     self.bank.release(event.slot)
                 if isinstance(event, DryOut):
                     self._hour.add(event)
+                if isinstance(event, RingFailed):
+                    diagnostics.kept(event.fault | {"opens": False})
                 if self._m1_log is not None and isinstance(event, DryOut | RingFailed):
-                    self._log(
-                        self._m1_log, {"event": type(event).__name__, **asdict(event)}
-                    )
+                    said = asdict(event)
+                    said.pop("fault", None)
+                    self._log(self._m1_log, {"event": type(event).__name__, **said})
                 self._on_event(event)
                 self._follow(event)
             for released in self._claims.released():
