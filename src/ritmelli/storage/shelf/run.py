@@ -166,8 +166,12 @@ def _seen(path: Path, /) -> Waiting | None:
     return Waiting(path.name, found.st_size, found.st_mtime_ns)
 
 
-def _write(now: Opened, waiting: Iterable[Waiting], /) -> None:
-    now.shelf = replace(now.shelf, waiting=tuple(waiting))
+def _cited(now: Opened, /) -> set[str]:
+    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
+    return now.cited | _names(now.shelf.records) | aside
+
+
+def _save(now: Opened, /) -> None:
     disk.write(now.here / NAME, file.data(now.shelf))
     now.saved = now.shelf
 
@@ -175,33 +179,31 @@ def _write(now: Opened, waiting: Iterable[Waiting], /) -> None:
 def _catch_up(now: Opened, /) -> None:
     """The disk says that a record left before its file goes: one that comes back at the
     next start needs its file. On a full disk, the file goes first and makes room."""
-    if now.saved is not now.shelf:
-        try:
-            _write(now, now.shelf.waiting)
-        except OSError as error:
-            if error.errno != ENOSPC:
-                raise
-
-
-def _unlink(now: Opened, path: Path, /) -> None:
-    shelf = now.shelf
-    aside = _names(row for row in shelf.aside if isinstance(row, dict))
-    cited = now.cited | _names(shelf.records) | aside
-    left = [each for each in shelf.waiting if each.file == path.name]
-    if left == [_seen(path)] and ntpath.normcase(path.name) not in cited:
-        path.unlink()
+    try:
+        _save(now)
+    except OSError as error:
+        if error.errno != ENOSPC:
+            raise
 
 
 def _delete(now: Opened, path: Path, /) -> None:
-    """The list on the disk loses the file at the next write: one more write for each
-    delete dries the sound."""
-    _catch_up(now)
-    full = now.saved is not now.shelf
-    _unlink(now, path)
-    left = tuple(each for each in now.shelf.waiting if each.file != path.name)
-    now.shelf = replace(now.shelf, waiting=left)
-    if full:
-        _write(now, left)
+    """The list has a file only while it waits: one put back later is the person's."""
+    listed = [each for each in now.shelf.waiting if each.file == path.name]
+    others = tuple(each for each in now.shelf.waiting if each.file != path.name)
+    seen, behind = _seen(path), now.saved != now.shelf
+    same = not listed or seen in listed
+    if seen and same and ntpath.normcase(path.name) not in _cited(now):
+        now.shelf = replace(now.shelf, waiting=(*others, seen))
+        if behind:
+            _catch_up(now)
+        try:
+            path.unlink()
+        except OSError:
+            _save(now)
+            raise
+    now.shelf = replace(now.shelf, waiting=others)
+    if now.saved != now.shelf:
+        _save(now)
 
 
 def delete_waiting() -> tuple[str, ...]:
@@ -213,13 +215,16 @@ def delete_waiting() -> tuple[str, ...]:
     held: list[Waiting] = []
     notes: list[str] = []
     for each in now.shelf.waiting:
+        path = now.here / each.file
         try:
-            _unlink(now, now.here / each.file)
+            if each == _seen(path) and ntpath.normcase(each.file) not in _cited(now):
+                path.unlink()
         except OSError as error:
             held.append(each)
             notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
+    now.shelf = replace(now.shelf, waiting=tuple(held))
     try:
-        _write(now, held)
+        _save(now)
     except OSError as error:
         notes.append(f"{LIBRARY}/{NAME} is not saved. {error}")
     return tuple(notes)
@@ -238,18 +243,18 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    paths = [_audio(now.here, names.get(record)) for record in effect.deleted]
-    waiting = [seen for path in paths if path and (seen := _seen(path))]
     now.shelf, _ = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
-    back = _names(now.shelf.records)
-    for each in now.shelf.waiting:
-        if ntpath.normcase(each.file) not in back:
-            waiting.append(each)
-        else:
-            with suppress(OSError):
-                os.utime(now.here / each.file)
-    _write(now, waiting)
+    cited = _cited(now)
+    left = () if now.undeletable else effect.waiting
+    paths = [_audio(now.here, names.get(record)) for record in left]
+    found = [*now.shelf.waiting, *(_seen(path) for path in paths if path)]
+    kept = [each for each in found if each and ntpath.normcase(each.file) not in cited]
+    for back in {*now.shelf.waiting} - {*kept}:
+        with suppress(OSError):
+            os.utime(now.here / back.file)
+    now.shelf = replace(now.shelf, waiting=tuple(kept))
+    _save(now)
 
 
 @runs(FindAudio, rail="storage")
