@@ -1,6 +1,9 @@
+import ctypes
 import math
+import struct
 from collections import deque
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -8,9 +11,11 @@ from time import perf_counter
 from typing import NamedTuple, Self
 
 from ritmelli import diagnostics
+from ritmelli.audio.raw_voice.area import Area, AreaLayout
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, Look, RawBlock
-from ritmelli.audio.ring import Layout, RawLook
+from ritmelli.audio.ring import Layout, RawLook, Ring
 from ritmelli.ports.raw_mic.tuning import (
+    AREA_STOPPED_MS,
     AREA_WAIT_S,
     MUTE_POLL_S,
     RAW_KEEP_S,
@@ -19,9 +24,14 @@ from ritmelli.ports.raw_mic.tuning import (
 )
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.realtime.run import sound_thread
-from ritmelli.ports.shared_memory.filter_ring import OpenedRing, opened_ring
+from ritmelli.ports.shared_memory.filter_ring import opened_ring
+from ritmelli.ports.shared_memory.run import Mapped, open_read_only, tick_ms
 
 FROM_AREA = -1
+OWNER_SECURITY_INFORMATION = 1
+DESCRIPTOR = struct.Struct("<2BH4I68s")
+LOCAL_SYSTEM = bytes.fromhex("01 01 000000000005 12000000")
+LOCAL_SERVICE = bytes.fromhex("01 01 000000000005 13000000")
 
 
 class OpenedArea(NamedTuple):
@@ -101,17 +111,90 @@ class AreaOrRing:
         return seen._replace(source=(FROM_AREA, *seen.source))
 
 
+OpenedVoice = tuple[AreaOrRing, Callable[[], None]]
+
+
+def made_by_windows(handle: int) -> bool:
+    """Whether SYSTEM or LOCAL SERVICE owns the map of this handle. When Windows does
+    not tell the owner, the buffer keeps its zeros, which are neither."""
+    held, needed = ctypes.create_string_buffer(DESCRIPTOR.size), ctypes.c_ulong()
+    asked = ctypes.c_void_p(handle), OWNER_SECURITY_INFORMATION, held, len(held)
+    ctypes.WinDLL("advapi32").GetKernelObjectSecurity(*asked, ctypes.byref(needed))
+    _, _, _, owner, *_ = DESCRIPTOR.unpack(held)
+    return held.raw[owner:].startswith((LOCAL_SYSTEM, LOCAL_SERVICE))
+
+
+def trusted(name: str, size: int) -> Mapped | None:
+    """The map, when Windows made it and refuses this account a write. Its handle is
+    open from the first step on, so the name goes on meaning the same map."""
+    import _winapi
+
+    mapped = open_read_only(name, size)
+    if mapped is None:
+        return None
+    denied = False
+    try:
+        _winapi.CloseHandle(
+            _winapi.OpenFileMapping(_winapi.FILE_MAP_WRITE, False, name)
+        )
+    except OSError as error:
+        denied = error.winerror == _winapi.ERROR_ACCESS_DENIED
+    if not (denied and made_by_windows(mapped.handle)):
+        mapped.close()
+        return None
+    return mapped
+
+
+def area_layout(abi: Path) -> AreaLayout | None:
+    """None with no file, or with one this app cannot read: the ring serves then."""
+    layout, file = None, abi / "raw_voice.layout.json"
+    try:
+        if file.exists():
+            layout = AreaLayout.parse(file.read_text("utf-8"))
+    except Exception as error:
+        diagnostics.fault(error, "load")
+    return layout
+
+
+def opened_area(layout: AreaLayout, ring: Ring) -> OpenedArea | None:
+    mapped = trusted(layout.map, layout.size)
+    if mapped is None:
+        return None
+    try:
+        area = Area(mapped.memory, layout, ring, tick_ms)
+    except ValueError:
+        mapped.close()
+        raise
+    return OpenedArea(area.raw_voice, int(AREA_STOPPED_MS), mapped.close)
+
+
+def opened_voice(layout: Layout, area: AreaLayout | None) -> OpenedVoice | None:
+    """The area reads the ring through a copy, which has its own place in the sound:
+    what lands between the two looks of a turn still reaches the gate."""
+    opened = opened_ring(layout)
+    if opened is None:
+        return None
+    ring, close_ring = opened
+    voice = AreaOrRing(
+        ring.raw_voice,
+        close_ring,
+        lambda: opened_area(area, copy(ring)) if area else None,
+        perf_counter,
+    )
+    return voice, voice.close
+
+
 class RawMic:
     """The raw voice of the microphone in use, for a session. `blocked` is why none of
     it may leave, or None. `take` gives what may, each block once, and never waits. What
     nobody takes for RAW_KEEP_S goes, and the voice after it is a new generation."""
 
     def __init__(
-        self, open_ring: Callable[[], OpenedRing | None], windows: WindowsMute
+        self, open_ring: Callable[[], OpenedVoice | None], windows: WindowsMute
     ) -> None:
         self._open_ring, self._windows = open_ring, windows
         self._gate = Gate()
-        self._opened: OpenedRing | None = None
+        self._opened: OpenedVoice | None = None
         self._retry_at = -math.inf
         self._told: str | None = None
         self._allowed = False
@@ -124,7 +207,8 @@ class RawMic:
     @classmethod
     def open(cls, abi: Path, mute_of: Callable[[int], ReadMute | None]) -> Self:
         layout = Layout.parse((abi / "ring.layout.json").read_text("utf-8"))
-        return cls(lambda: opened_ring(layout), WindowsMute(mute_of)).listen()
+        area = area_layout(abi)
+        return cls(lambda: opened_voice(layout, area), WindowsMute(mute_of)).listen()
 
     def listen(self) -> Self:
         looks = Thread(None, self._keep_looking, "look", daemon=True)
@@ -162,7 +246,7 @@ class RawMic:
             self._let_go()
 
     def look(self) -> None:
-        """One turn of the thread that looks, the only one that reads the ring."""
+        """One turn of the thread that looks, the only one that reads the voice."""
         with self._lock:
             try:
                 self._pass_on(perf_counter())

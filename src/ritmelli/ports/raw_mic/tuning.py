@@ -14,3 +14,8 @@ AREA_WAIT_S = Constant(
     "s",
     why="After a mute, only a new block shows that the area is alive. The filter writes one each 10 ms, and this gives it time for ten. The wait ends inside the discard of the gate, so the change to the area cuts no voice that the ring already gives.",
 )
+AREA_STOPPED_MS = Constant(
+    500,
+    "ms",
+    why="The filter writes a block each 10 ms. Another copy takes the place of one that stalls only after this long, RAW_VOICE_BEAT_MS, and writes nothing for as long again.",
+)
