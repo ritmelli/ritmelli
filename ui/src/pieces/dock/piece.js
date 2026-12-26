@@ -38,7 +38,7 @@ document.head.append(sheet);
  * draws it: previous, play or pause, next and repeat; in the middle the first of the queue with its cover and duration,
  * or Ready to play with nothing on the deck, whose click opens the queue; at the right the Autoplay switch
  * and the button of the queue with its count. With nothing on the deck nor in the history, play plays the first of the
- * queue, or with an empty shelf opens the search. Space does on the whole page what play does, and Esc stops the deck.
+ * queue, or with an empty shelf opens the search. Space does what play does, by `pageKeys`, and Esc stops the deck.
  * While a track is on the deck and the column has scrolled `#hero` out of sight, the middle shows that track, with its
  * artist and a thin bar of its time, and its click scrolls back to the hero. The two middles cross-fade, or swap at
  * once with reduced motion, and the one that leaves hands its focus to the other. A hidden hero is never out of sight;
