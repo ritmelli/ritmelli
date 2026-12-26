@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/process/dump_test.py", "rule": "local-hides-module-function", "time": "2026-12-26T05:44:35+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "e9aefc8981786505abe6c1d091c28214d73ab4774e421f94f15d3e3b7dec429f"
+  "fingerprint": "1a7f1914290a7e7b8ca528b898c2f61afda99b7bcc32b559aafcdde75d259304"
 }

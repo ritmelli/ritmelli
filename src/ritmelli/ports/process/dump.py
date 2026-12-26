@@ -45,7 +45,9 @@ def _frame(file: str, line: str, function: str) -> dict[str, Json]:
 
 class Dump:
     """It keeps only the thread that crashed, which can come after hundreds of lines of
-    the others, and of it the calls nearest to the crash."""
+    the others, and of it the calls nearest to the crash. Others write on the same
+    stderr too, so a header can come after half a line, and an empty line in the middle
+    of a stack."""
 
     def __init__(self) -> None:
         self._head = self._thread = ""
@@ -53,10 +55,10 @@ class Dump:
 
     def read(self, line: str) -> None:
         if FATAL in line or EXCEPTION in line:
-            self._head, self._frames = line, []
-        elif line.startswith((CRASHED, ANOTHER)):
+            self._head, self._thread, self._frames = line, "", []
+        elif CRASHED in line or ANOTHER in line:
             self._thread = line
-        elif self._thread.startswith(CRASHED) and len(self._frames) < MOST_FRAMES:
+        elif CRASHED in self._thread and len(self._frames) < MOST_FRAMES:
             if call := CALL.fullmatch(line):
                 self._frames.append(_frame(*call.groups()))
 
