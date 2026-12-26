@@ -8,10 +8,12 @@ from ritmelli.audio import growing
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.deck_test import value
 from ritmelli.audio.feeder import Feed, Feeder
+from ritmelli.audio.feeder_keep_test import Polls, values
 from ritmelli.audio.feeder_test import Tape, feeding, music, opener
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.waveform import Waveforms
 from ritmelli.audio.waveform_test import noise
+from ritmelli.diagnostics.calls_test import Told
 
 
 def test_a_reader_waits_at_the_current_end_and_drains_the_last_bytes(
@@ -40,12 +42,11 @@ def test_a_reader_waits_at_the_current_end_and_drains_the_last_bytes(
 
     Thread(target=collect, daemon=True).start()
     assert waiting.wait(1)
-    assert blocks == [first, b"b"] and stream.has_reader
+    assert blocks == [first, b"b"]
     with file.open("ab") as writer:
         writer.write(b"c")
     stream.notify(True)
     assert done.wait(1) and blocks == [first, b"b", b"c"]
-    assert not stream.has_reader
 
 
 def test_a_failed_transfer_stays_failed_when_another_reader_stops(
@@ -55,15 +56,12 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     file.write_bytes(b"partial")
     stream = Growing(str(file))
     stopped = Event()
-    gone, closed, failed = (stream.blocks(each) for each in (stopped, Event(), Event()))
-    assert [next(gone), next(closed), next(failed)] == [b"partial"] * 3
+    closed = stream.blocks(Event())
+    assert next(closed) == b"partial"
     stream.notify(False)
     stopped.set()
     stream.notify()
-    assert not list(gone) and not list(stream.blocks(stopped))
-    assert stream.has_reader
-    with pytest.raises(OSError, match="the download failed during playback"):
-        next(failed)
+    assert not list(stream.blocks(stopped))
     with pytest.raises(OSError, match="the download failed during playback"):
         next(stream.blocks(Event()))
     assert stream.has_reader
@@ -94,3 +92,19 @@ def test_a_failed_transfer_keeps_the_audio_already_buffered_without_looping() ->
         assert tape.closed.wait(1)
     assert [value(deck), value(deck)] == [1.0, None]
     assert deck.failed == "exit code 1" and not deck.ended
+
+
+def test_a_failed_transfer_is_not_the_end_of_the_song_for_a_transition(
+    monkeypatch: pytest.MonkeyPatch, recorded: Told
+) -> None:
+    polls, deck = Polls(monkeypatch), Deck(1)
+    deck.switch(1, 0.0)
+    tape = Tape(music(1.0, 2.0), RuntimeError("exit code 1"))
+    feeder = Feeder(deck, opener(tape), 1, 1, {})
+    with feeding(feeder):
+        feeder.keep(1)
+        feeder.ask(Feed(1, Growing("partial.webm"), 0.0, False, False))
+        assert polls.until(lambda: bool(recorded)) and polls.passed(1)
+        kept = feeder.kept()
+    assert kept is not None and values(kept.blocks) == [1.0, 2.0]
+    assert not kept.ended

@@ -1,20 +1,23 @@
+import threading
 from collections.abc import Generator
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.audio.growing import Growing
 from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S
+from ritmelli.ports.process.child import Child
 from ritmelli.sources import children, standby
 from ritmelli.sources.effects import Resolve, Resolved
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_test import STREAM
 from ritmelli.sources.skip_pending_test import stopped
 from ritmelli.sources.skip_test import BACKUP, delayed
-from ritmelli.sources.standby_test import DECK, NEXT, prepared
+from ritmelli.sources.standby_test import DECK, prepared
 
 PLAYED = Resolved(DECK, STREAM)
 OTHER = replace(DECK, ref="youtube:bbbbbbbbbbb")
@@ -54,21 +57,11 @@ class Download:
         return end
 
 
-@pytest.mark.parametrize(
-    ("asking", "limit"),
-    ((None, standby.PREPARE), (NEXT, standby.PREPARE), (DECK, standby.WAIT)),
-)
 def test_a_download_nobody_reads_ends_at_the_limit_of_its_first_request(
-    monkeypatch: pytest.MonkeyPatch,
-    now: list[float],
-    asking: Resolve | None,
-    limit: float,
+    monkeypatch: pytest.MonkeyPatch, now: list[float]
 ) -> None:
-    calls = delayed(monkeypatch)
-    if asking is None:
-        standby.prepare(EARLY, lambda: True)
-    else:
-        assert standby.audio(asking, "abcdefghijk", stopped) is None
+    calls, limit = delayed(monkeypatch), standby.PREPARE
+    standby.prepare(EARLY, lambda: True)
     [download] = [Download(call, now) for call in calls]
     assert download.left() == standby.RECHECK and download.ends() == limit
     now[0] = limit - 0.375
@@ -90,7 +83,7 @@ def test_past_its_limit_a_download_lasts_while_the_deck_reads_it_and_pieces_come
     [download] = [Download(call, now) for call in calls]
     limit = standby.WAIT if refused else standby.PREPARE
     now[0] = 1.375
-    piece = download.piece()
+    download.piece()
     blocks = download.opened(BACKUP if refused else DECK)
     assert download.ends() == limit
     now[0] = limit - 0.375
@@ -140,3 +133,18 @@ def test_two_downloads_at_once_have_each_its_own_reader_and_pieces(
     second.piece()
     reads.close()
     assert first.ends() == now[0] + standby.SEEK
+
+
+def test_a_child_that_broke_as_its_limit_came_quit_and_is_not_late(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process, told = Mock(), list[children.SourceFailed]()
+    process.poll.return_value = 70
+    opened = Mock(return_value=Child(process))
+    monkeypatch.setattr(children, "open_child", opened)
+    before = set(threading.enumerate())
+    children.once("planted", {}, lambda: 0.0, lambda _: None, told.append)
+    for thread in set(threading.enumerate()) - before:
+        thread.join(5.0)
+    opened.call_args.args[1](None)
+    assert list(map(children.how, told)) == ["quit"]

@@ -393,6 +393,7 @@ class Feeder:
         frames = 0
         reason = "the decoder gave no audio"
         whole = feed.seconds == 0
+        cut = False
         try:
             while (
                 self._wants(feed)
@@ -414,7 +415,7 @@ class Feeder:
             reason = str(error)
             whole = False
             if isinstance(reading.feed.stream, Growing):
-                frames = 0
+                frames, cut = 0, True
         finally:
             if accumulator is not None:
                 accumulator.flush()
@@ -422,7 +423,7 @@ class Feeder:
             if whole and reading.feed.keep_waveform and frames and not live:
                 self._waves.finish(key)
             reading.measuring.stop(whole)
-        reading.ended = True
+        reading.ended = not cut
         self._until(feed, partial(self._drained, reading))
         return frames, reason
 
