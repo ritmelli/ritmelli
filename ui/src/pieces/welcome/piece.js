@@ -101,7 +101,7 @@ export function mount(root, { send, mirror, t }) {
   function light() {
     const music = micReach(mirror);
     lamp.dataset.state = music;
-    notReady.hidden = music !== "warn";
+    notReady.style.visibility = music === "warn" ? "" : "hidden";
   }
 
   let asked = false;
