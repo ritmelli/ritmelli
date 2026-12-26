@@ -42,7 +42,7 @@ def test_a_fault_has_its_last_lines_and_what_came_before_it_and_no_text() -> Non
         "type": "ValueError",
         "frames": [*deep, last, outside],
         "causes": [before],
-        "numbers": {},
+        "numbers": {"errno": 2},
     }
 
 
@@ -58,13 +58,17 @@ def test_a_fault_keeps_the_nearest_causes_and_a_cycle_of_causes_ends() -> None:
     assert causes(again, KeyError(), again) == ["KeyError"]
 
 
-def test_only_the_listed_numbers_of_an_error_enter() -> None:
+def test_only_the_listed_numbers_enter_and_the_nearest_error_wins() -> None:
     class Ended(Exception):
         errno, winerror, status, returncode, verify_code = 2, 32, 403, 9, 20
         pid, cmd = 4012, "Nome Secreto"
 
     numbers = {"errno": 2, "winerror": 32, "http": 403, "exit": 9, "verify_code": 20}
     assert traced(Ended())["numbers"] == numbers
+    wrapped, near = ValueError(), OSError(13, "")
+    wrapped.__cause__, near.__cause__ = near, Ended()
+    nearest = numbers | {"errno": 13}
+    assert traced(wrapped)["numbers"] == traced(near)["numbers"] == nearest
 
 
 def test_a_file_loses_the_folder_of_the_person() -> None:
