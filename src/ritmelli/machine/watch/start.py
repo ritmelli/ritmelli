@@ -26,7 +26,10 @@ class Clocks(NamedTuple):
 
 
 def clocks() -> Clocks:
-    return Clocks(awake(), time.monotonic(), time.process_time())
+    """In Windows, awake() frees Python, and a thread that waits can hold it before the
+    call comes back. Read last, the three are from before that."""
+    worked, real = time.process_time(), time.monotonic()
+    return Clocks(awake(), real, worked)
 
 
 class Watch:
