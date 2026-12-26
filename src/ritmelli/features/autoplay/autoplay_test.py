@@ -21,7 +21,8 @@ ASKED = FindSimilar(VIDEO, 50, 60.0, 600.0, lane="autoplay.similar")
 
 
 def test_off_takes_the_similar_entries_out_and_saves_it_off() -> None:
-    start = State().put(QUEUE).put(AutoplayState(refused=("mock:gone",)))
+    waiting = replace(QUEUE, stopped_empty=True)
+    start = State().put(waiting).put(AutoplayState(refused=("mock:gone",)))
     assert run(start, Autoplay(on=False)) == Outcome(
         State()
         .put(QueueState(items=(MINE,)))
@@ -66,3 +67,7 @@ def test_on_fills_from_the_list_tells_an_ended_deck_and_asks_with_none_left() ->
         effects=(SaveSettings("autoplay.on", True), ASKED, lookup, again),
         events=(SimilarOrderedAfterEnd(), AnalysisAsked(RECORD)),
     )
+    skipped = start.put(PlaybackState()).put(replace(QUEUE, stopped_empty=True))
+    waiting = run(skipped, Autoplay(on=True))
+    assert waiting.state[QueueState].stopped_empty
+    assert SimilarOrderedAfterEnd() in waiting.events

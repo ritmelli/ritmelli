@@ -4,6 +4,7 @@ from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Message, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
@@ -13,7 +14,9 @@ def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -
     refused = Message("queue.play_failed", {}, "Could not play Two.")
     one = Track("mock:one", "One", 200.0)
     before = PlaybackState(error=refused, gain_db=9.0, load_sent=True)
-    state, effect = load(State().put(before), one, 500.0, True)
+    start = State().put(before).put(QueueState(stopped_empty=True))
+    state, effect = load(start, one, 500.0, True)
+    assert state[QueueState] == QueueState()
     cut = Anchor(0, 199.95)
     assert state[PlaybackState] == PlaybackState(
         one, "loading", repeat=True, anchor=cut, starting=True

@@ -4,6 +4,7 @@ from ritmelli.audio.effects import LoadDeck, PauseDeck, SilenceQuickSounds, Stop
 from ritmelli.features.playback.ops.paused import paused
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Message, Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
@@ -37,4 +38,7 @@ def test_a_pause_once_the_load_went_to_the_sound_holds_the_new_track() -> None:
 def test_a_pause_with_nothing_playing_ends_the_wait_to_try_the_next_track() -> None:
     failed = Message("queue.play_failed", {}, "")
     idle = State().put(PlaybackState(error=failed, on_top=ON_TOP))
-    assert paused(idle) == (State().put(PlaybackState(error=failed)), (QUIET,))
+    left = State().put(PlaybackState(error=failed))
+    assert paused(idle) == (left, (QUIET,))
+    waiting = idle.put(QueueState(stopped_empty=True))
+    assert paused(waiting) == (left.put(QueueState()), (QUIET,))

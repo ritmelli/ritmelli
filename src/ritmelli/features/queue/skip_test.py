@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import ReadPosition
-from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
@@ -54,7 +54,25 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
         stop.state, rejected=Rejected("queue.empty")
     )
     playing = State().put(PlaybackState(zero, "playing"))
-    assert run(playing, Skip()).effects[0] == ReadPosition("save:mock:zero")
+    waiting = run(playing, Skip())
+    left = QueueState(history=(zero,), stopped_empty=True)
+    assert waiting == Outcome(
+        State().put(left).put(PlaybackState()).put(AutoplayState()),
+        effects=(ReadPosition("save:mock:zero"), *STOP),
+        events=(*MOVED, SimilarAsked()),
+        result=Stopped(stopped=True),
+    )
+    similar = replace(zero, similar=True)
+    ended = State().put(PlaybackState(similar, "ended", repeat=True))
+    after = waiting.state.put(replace(left, history=(similar,)))
+    assert run(ended, Skip()) == replace(waiting, state=after, effects=STOP)
+    assert run(waiting.state, Skip()) == Outcome(
+        waiting.state, rejected=Rejected("queue.empty")
+    )
+    asking = waiting.state.put(AutoplayState(asking_similar=True))
+    assert run(asking, Skip()) == Outcome(asking, result=Stopped(stopped=True))
+    idle = asking.put(replace(left, stopped_empty=False))
+    assert run(idle, Skip()) == Outcome(idle, rejected=Rejected("queue.empty"))
     starved = State().put(PlaybackState(zero, "loading"))
     assert run(starved, Skip()) == run(playing, Skip())
     late = playing.put(WindowState(closing=True))
@@ -100,5 +118,9 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
     assert run(sent, Skip()) == Outcome(sent, result=kept)
     more = first.state.put(replace(left, items=(Entry("q2", "mock:two", "Two"),)))
     assert run(more, Skip()).reply_on == Resolve("mock:two", lane="deck.load")
-    alone = State().put(replace(queue, items=())).put(deck)
-    assert run(alone, Skip()).result == Stopped(stopped=True)
+    alone = replace(queue, items=())
+    gone = run(State().put(alone).put(deck), Skip())
+    assert gone.result == Stopped(stopped=True)
+    left = replace(left, retrying=dropped.ref, retries=1, stopped_empty=True)
+    assert gone.state[QueueState] == left
+    assert gone.events == (*MOVED, SimilarAsked())

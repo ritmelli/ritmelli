@@ -12,6 +12,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.video_of import video_of
+from ritmelli.features.queue.ops.waits_for_similar import waits_for_similar
 from ritmelli.features.queue.state import Entry, QueueState, SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, Result, State
@@ -102,7 +103,6 @@ def order_by_tempo(state: State, /) -> Outcome[Result]:
         state = state.put(replace(autoplay, found=found))
     ordered = _ordered(state, autoplay.on)
     asked = next_album_lookups(ordered)
-    ended = state[PlaybackState].status == "ended"
-    told = (SimilarOrderedAfterEnd(),) if ended else ()
+    told = (SimilarOrderedAfterEnd(),) if waits_for_similar(state) else ()
     events = (*next_changed(state, asked.state), *told)
     return Outcome(asked.state, effects=asked.effects, events=events)

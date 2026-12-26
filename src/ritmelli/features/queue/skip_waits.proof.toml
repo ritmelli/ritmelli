@@ -1,0 +1,15 @@
+[seed.playback]
+track = {ref = "youtube:dQw4w9WgXcQ", title = "Mine", duration = 180.0}
+status = "playing"
+anchor = {frame = 0, seconds = 0.0}
+
+[seed.autoplay]
+found_of = "youtube:dQw4w9WgXcQ"
+seed_title = "Mine"
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {stopped = true}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "mock:one", similar = true, seed_title = "Mine"}, "queue.stopped_empty" = false, "queue.history" = [{ref = "youtube:dQw4w9WgXcQ"}]}

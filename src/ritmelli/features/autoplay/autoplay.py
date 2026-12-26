@@ -21,6 +21,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.queue.ops.drop_similar import drop_similar
 from ritmelli.features.queue.ops.next_changed import next_changed
+from ritmelli.features.queue.ops.waits_for_similar import ends_wait
 from ritmelli.kernel import Command, Outcome, Result, Role, State, command
 from ritmelli.storage.effects import SaveSettings
 
@@ -34,7 +35,7 @@ class Autoplay(Command):
 
     def apply(self, state: State, /) -> Outcome[Result]:
         switched = state.put(replace(state[AutoplayState], on=self.on))
-        kept = switched if self.on else drop_similar(switched)
+        kept = switched if self.on else ends_wait(drop_similar(switched))
         filled = order_by_tempo(kept)
         asked = ask_similar(filled.state)
         saved = SaveSettings("autoplay.on", self.on)
