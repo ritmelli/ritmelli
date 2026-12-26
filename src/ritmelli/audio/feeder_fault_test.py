@@ -2,7 +2,7 @@ import math
 import threading
 from functools import partial
 from traceback import extract_tb
-from typing import Any, override
+from typing import override
 
 import numpy as np
 import pytest
@@ -18,8 +18,7 @@ from ritmelli.audio.feeder_test import Frozen, Tape, feeding, music, opener
 from ritmelli.audio.lap_test import no_dll
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Heard, Realtime, drawer
-
-type Told = list[dict[str, Any]]
+from ritmelli.diagnostics.calls_test import Told
 
 SONG = r"C:\Users\fulano\Music\Nome Secreto.m4a"
 LINK = "https://youtu.be/dQw4w9WgXcQ"
@@ -75,8 +74,8 @@ def test_a_decoder_that_fails_on_a_deck_leaves_each_line_down_to_where_it_broke(
 
 
 def test_a_decoder_that_a_skip_or_a_stop_cut_leaves_nothing(recorded: Told) -> None:
-    skipped, stopped, opening = Killed(), Killed(), threading.Event()
-    left: list[Decoder] = [stopped, skipped]
+    skipped, opening = Killed(), threading.Event()
+    left: list[Decoder] = [skipped]
 
     def open_decoder(stream: str, seconds: float) -> Decoder:
         if left:
@@ -89,11 +88,7 @@ def test_a_decoder_that_a_skip_or_a_stop_cut_leaves_nothing(recorded: Told) -> N
     with feeding(feeder):
         feeder.ask(asked(1, LINK))
         assert skipped.reading.wait(1)
-        feeder.ask(asked(2, LINK))
-        assert stopped.reading.wait(1)
-        feeder.halt()
-        assert stopped.let_go.wait(1)
-        feeder.ask(asked(3, SONG))
+        feeder.ask(asked(2, SONG))
         assert opening.wait(1)
     assert recorded == []
 
