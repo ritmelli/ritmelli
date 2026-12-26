@@ -1,3 +1,7 @@
+from dataclasses import replace
+
+import pytest
+
 from ritmelli.features.autoplay.on_album_track_found import swap_for_album_track
 from ritmelli.features.autoplay.on_album_track_found_test import (
     ALBUM,
@@ -8,11 +12,15 @@ from ritmelli.features.autoplay.on_album_track_found_test import (
     found,
 )
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, VideoTempo
+from ritmelli.features.library.ops.rows_to_keep_test import FULL, LISTED
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.state import QueueState
-from ritmelli.kernel import State
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import AlbumTrackFound, FindAlbumTrack, Hit, Similar
+from ritmelli.storage.effects import SaveAlbumTracks
+
+QUEUED = Entry("q1", ALBUM, "Song", 238.0, "Artist", similar=True, kind="song")
 
 
 def test_the_album_track_with_no_tempo_yet_goes_after_the_one_in_reach() -> None:
@@ -48,3 +56,24 @@ def test_a_second_answer_for_a_video_replaces_its_row() -> None:
     done = swap_for_album_track(first, AlbumTrackFound(ASKED, None)).state
     rows = (VideoAlbumTrack(VIDEO.ref, None),)
     assert done[AutoplayState].looked_up == rows
+
+
+@pytest.mark.parametrize(
+    ("queue", "autoplay"),
+    [
+        (QueueState(items=(QUEUED,), next_qid=2), AutoplayState(found=(LISTED,))),
+        (QueueState(), AutoplayState(refused=(ALBUM,))),
+        (QueueState(played=(ALBUM,)), AutoplayState()),
+    ],
+)
+def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(
+    queue: QueueState, autoplay: AutoplayState
+) -> None:
+    known = VideoAlbumTrack(LISTED.hit.ref, found(None).track)
+    old = tuple(VideoAlbumTrack(ref, None) for ref in FULL)
+    start = State().put(queue).put(replace(autoplay, looked_up=(known, *old)))
+    looked_up = (known, *old[1:], VideoAlbumTrack(VIDEO.ref, None))
+    assert swap_for_album_track(start, AlbumTrackFound(ASKED, None)) == Outcome(
+        start.put(replace(autoplay, looked_up=looked_up)),
+        effects=(SaveAlbumTracks(looked_up),),
+    )
