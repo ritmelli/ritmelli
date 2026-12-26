@@ -14,7 +14,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
-from ritmelli.audio.device import Device, Nothing
+from ritmelli.audio.device import Device, NoMicrophone, Nothing
 from ritmelli.audio.effects import NO_FILTER
 from ritmelli.audio.live_input import LiveInput, OpenLive
 from ritmelli.audio.messages import (
@@ -548,7 +548,8 @@ class Lap:
     def _block(self, device: Device) -> NDArray[np.float32]:
         if self._live is not None:
             self._mixer.live(self._live[0].take(BLOCK))
-        self._mixer.voice(self._voice_block(), self._voice_by_app)
+        monitored = not isinstance(device, NoMicrophone)
+        self._mixer.voice(self._voice_block(), self._voice_by_app, monitored)
         game, headphones = self._mixer.render()
         if headphones is not None:
             device.headphones(headphones)

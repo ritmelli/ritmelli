@@ -29,3 +29,17 @@ class Nothing:
 
     def voice(self) -> None:
         pass
+
+
+class NoMicrophone:
+    """Headphones open with no microphone. They can be speakers that the person did not
+    choose, so no voice plays in them, not even one that waited in the queue."""
+
+    def __init__(self, opened: Device) -> None:
+        self._opened = opened
+
+    def headphones(self, block: NDArray[np.float32]) -> None:
+        self._opened.headphones(block)
+
+    def voice(self) -> None:
+        pass
