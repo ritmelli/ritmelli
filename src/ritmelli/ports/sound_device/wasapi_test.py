@@ -25,7 +25,7 @@ DEVICES = [
     ("CABLE Input (VB-Audio Virtual Cable)", 1, 0, 2),
 ]
 MONITOR = "LG ULTRAWIDE (NVIDIA High Definition Audio)"
-TWO_EQUAL_MONITORS = [*DEVICES, (MONITOR, 1, 0, 2), (MONITOR, 1, 0, 2)]
+EQUAL_NAMES = [*DEVICES, (MONITOR, 1, 0, 2), (MONITOR, 1, 0, 2), (HEADSET_MIC, 1, 1, 0)]
 MICS = [
     ("{5D2A-A1}", "IN 2", "BEHRINGER UMC 404HD 192k", True),
     ("{0DIS-AB}", "Microphone", "Headset", False),
@@ -125,7 +125,7 @@ def test_default_is_the_windows_default_and_never_a_virtual_cable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     no_com(monkeypatch)
-    pcs = (Sd(1, 2), Sd(4, 5), Sd(1, 7, TWO_EQUAL_MONITORS))
+    pcs = (Sd(1, 2), Sd(4, 5), Sd(8, 7, EQUAL_NAMES))
     opened = [wasapi.open_devices(sd, "default", "default", 8) for sd in pcs]
     found = [(each.mic, each.headphones) for each in opened]
     assert found == [(HEADSET_MIC, HEADSET_OUT), (UMC, None), (HEADSET_MIC, MONITOR)]
