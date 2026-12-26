@@ -7,6 +7,7 @@ from ritmelli.audio.effects import (
     SetMonitorGain,
     SetVoiceMonitor,
     SetVoiceMonitorGain,
+    ShareRawVoice,
     ToneSent,
 )
 from ritmelli.audio.mock import send_test_tone, sent
@@ -21,6 +22,7 @@ def test_the_mock_keeps_each_mix_and_voice_effect_and_emits_nothing() -> None:
         SetMonitorGain(0.5),
         SetAutoLevel(False),
         MuteVoice(True),
+        ShareRawVoice(True),
         SetVoiceMonitor(True),
         SetVoiceMonitorGain(0.3),
     ]

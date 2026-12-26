@@ -1,4 +1,5 @@
 import sys
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -20,22 +21,24 @@ def test_a_real_folder_in_another_case_is_real(tmp_path: Path) -> None:
     assert folder.is_real(tmp_path / "RITMELLI", tmp_path) is True
 
 
-def test_a_folder_is_real_when_it_or_its_library_resolves_into_a_real_folder(
+def test_a_folder_is_real_when_it_or_its_library_or_logs_resolve_into_a_real_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    local, draft = tmp_path / "local", tmp_path / "draft"
-    resolve = Path.resolve
+    local, resolve = tmp_path / "local", Path.resolve
+    parts = ("", "library", "logs")
+    links = [*product(("Ritmelli", "Vitrola"), parts, parts)]
+    drafts = [tmp_path / "-".join(link) for link in links]
+    junctions: dict[Path, Path] = {}
+    for draft, (name, part, given) in zip(drafts, links, strict=True):
+        away = tmp_path / "away" / f"{name}-{part}"
+        junctions[local / name / part] = away
+        junctions[draft / given] = away
 
     def through_junctions(path: Path) -> Path:
-        if path in (draft / "library", local / "Ritmelli" / "library"):
-            return tmp_path / "music"
-        if path == local / "Ritmelli" / "logs" / "library":
-            return tmp_path / "elsewhere"
-        return resolve(path)
+        return junctions.get(path) or resolve(path)
 
     monkeypatch.setattr(Path, "resolve", through_junctions)
-    assert folder.is_real(draft, local) is True
-    assert folder.is_real(local / "Ritmelli" / "logs", local) is True
+    assert [folder.is_real(each, local) for each in drafts] == [True] * 18
 
 
 def test_the_data_folder_of_a_draft_base_is_not_real(tmp_path: Path) -> None:

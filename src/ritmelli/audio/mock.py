@@ -39,6 +39,7 @@ from ritmelli.audio.effects import (
     SetMusicGain,
     SetVoiceMonitor,
     SetVoiceMonitorGain,
+    ShareRawVoice,
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
@@ -195,6 +196,11 @@ def set_auto_level(effect: SetAutoLevel, _emit: Emit, /) -> None:
 
 @runs(MuteVoice, rail="sound")
 def mute_voice(effect: MuteVoice, _emit: Emit, /) -> None:
+    sent.append(effect)
+
+
+@runs(ShareRawVoice, rail="sound")
+def share_raw_voice(effect: ShareRawVoice, _emit: Emit, /) -> None:
     sent.append(effect)
 
 
