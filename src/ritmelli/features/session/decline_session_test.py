@@ -17,6 +17,10 @@ def test_the_offer_leaves_the_screen_and_the_rest_of_the_session_stays() -> None
     assert run(LOUD.put(failed), DeclineSession()) == Outcome(
         LOUD.put(SessionState(ready=True, ended=OVER))
     )
+    looking = SessionState(ready=True, offer=Offer("monday-0123456789abcdef"))
+    assert run(LOUD.put(looking), DeclineSession()) == Outcome(
+        LOUD.put(SessionState(ready=True))
+    )
 
 
 def test_with_no_offer_on_the_screen_it_answers_ok_and_changes_nothing() -> None:

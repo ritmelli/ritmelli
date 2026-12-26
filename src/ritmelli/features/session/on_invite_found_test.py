@@ -43,6 +43,7 @@ def test_each_failure_goes_to_the_offer_with_its_own_text() -> None:
     assert invite_refused(asked, InviteRefused(FIND)) == shown(ENDED, used)
     silent = Offer(INVITE, error=SILENT)
     asked = LOUD.put(JOINED)
+    assert invite_refused(asked, InviteRefused(FIND)) == shown(JOINED, used)
     assert invite_unreached(asked, InviteUnreached(FIND)) == shown(JOINED, silent)
 
 

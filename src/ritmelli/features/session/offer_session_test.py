@@ -30,6 +30,8 @@ def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
     joined = SessionState(ready=True, voice_ready=True, offer=found, current=ON)
     whole = OfferSession(MADE_BY_THE_SERVER)
     assert run(LOUD.put(joined), whole) == asks(whole.invite, joined)
+    alone = SessionState(ready=True, offer=found)
+    assert run(LOUD.put(alone), whole) == asks(whole.invite, READY)
     looking = SessionState(ready=True, offer=Offer(LONGEST), ended=OVER)
     assert run(LOUD.put(looking), OfferSession(SHORTEST)) == asks(SHORTEST, READY)
     failed = SessionState(ready=True, offer=Offer(SHORTEST, error=USED), ended=OVER)
@@ -45,6 +47,8 @@ def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
 def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
     looking = SessionState(ready=True, offer=Offer(SENT.invite), current=ON)
     assert run(LOUD.put(looking), SENT) == Outcome(LOUD.put(looking))
+    asked = asks(SENT.invite, READY).state
+    assert run(asked, SENT) == Outcome(asked)
     found = Offer(SENT.invite, "Here", "Ana")
     shown = SessionState(ready=True, offer=found, ended=OVER)
     assert run(LOUD.put(shown), SENT) == Outcome(LOUD.put(shown))
@@ -52,6 +56,12 @@ def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
     assert run(LOUD.put(used), SENT) == asks(SENT.invite, READY)
     silent = SessionState(ready=True, offer=Offer(SENT.invite, error=SILENT))
     assert run(LOUD.put(silent), SENT) == asks(SENT.invite, READY)
+    joined = SessionState(ready=True, voice_ready=True, offer=found, current=ON)
+    assert run(LOUD.put(joined), SENT) == Outcome(LOUD.put(joined))
+    again = replace(joined, offer=Offer(SENT.invite, error=USED))
+    assert run(LOUD.put(again), SENT) == asks(SENT.invite, again)
+    unheard = replace(joined, offer=Offer(SENT.invite, error=SILENT))
+    assert run(LOUD.put(unheard), SENT) == asks(SENT.invite, unheard)
 
 
 def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
