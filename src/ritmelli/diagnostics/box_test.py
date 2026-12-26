@@ -1,5 +1,6 @@
 import sys
 import threading
+import time
 from collections import Counter
 from dataclasses import dataclass
 from queue import SimpleQueue
@@ -10,7 +11,7 @@ import pytest
 from ritmelli.diagnostics import box
 from ritmelli.diagnostics.calls import Record
 from ritmelli.kernel import Command, Effect, Emit, Event, Outcome, Role, State, command
-from ritmelli.kernel.command import Registry
+from ritmelli.kernel.command import Registry, Rejected
 from ritmelli.kernel.command_test import Done
 from ritmelli.kernel.effect import Executor
 from ritmelli.kernel.keeper import Keeper, Reply
@@ -34,6 +35,8 @@ class Try(Command):
     def apply(self, state: State, /) -> Outcome[Done]:
         if self.fails == "apply":
             raise LookupError(self.fails)
+        if self.fails == "rule":
+            return Outcome(state, rejected=Rejected("kernel.not_allowed"))
         return Outcome(state, reply_on=Ask(self.fails))
 
 
@@ -59,7 +62,7 @@ def runs(effect: Ask, emit: Emit, /) -> None:
 
 REGISTRY = Registry({"try": Try, "shell": Shell}, (), {("box_test", Asked): reacts})
 EXECUTORS: dict[type[Effect], Executor] = {Ask: Executor(Ask, "general", runs)}
-FAILS = ("nothing", "apply", "reaction", "effect")
+FAILS = ("nothing", "apply", "reaction", "effect", "rule")
 
 
 def replies(
@@ -90,26 +93,31 @@ def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack
     assert wrapped.reactions["box_test", Asked].__module__ == reacts.__module__
 
 
-def test_each_step_says_who_asked_or_which_feature_reacted_and_how_it_ended(
-    recorded: list[Any],
+def test_each_step_says_who_asked_or_which_feature_reacted_how_it_ended_and_its_time(
+    recorded: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    wrapped = box.boxed(REGISTRY)
-    outside_the_keeper: Any = getattr(wrapped.commands["try"], "apply", None)
-    outside_the_keeper(Try("nothing"), State())
-    keeper = Keeper(wrapped, box.railed(EXECUTORS), State())
+    keeper = Keeper(box.boxed(REGISTRY), box.railed(EXECUTORS), State())
     keeper.start()
-    asked = [*zip((Role.PHONE, Role.PC, Role.REMOTE, Role.PC), FAILS, strict=True)]
-    for role, fails in [*asked, (Role.PUBLIC, "nothing")]:
+    roles = (Role.PHONE, Role.PC, Role.REMOTE, Role.PC, Role.PHONE)
+    for role, fails in [*zip(roles, FAILS, strict=True), (Role.PUBLIC, "nothing")]:
         keeper.submit("try", {"fails": fails}, role, "").result(1)
     keeper.stop()
-    told = [each() for each in recorded if not isinstance(each, dict)]
+    clock = [10.0]
+
+    def lasts(*_given: object) -> None:
+        clock.append(12.5)
+
+    monkeypatch.setattr(time, "perf_counter", lambda: clock[-1])
+    box.railed({Ask: Executor(Ask, "general", lasts)})[Ask].run(Ask("nothing"), print)
+    *told, timed = [each() for each in recorded if not isinstance(each, dict)]
+    assert timed["ms"] == 2500.0
     ended = [(e["name"], e.get("role") or e.get("of"), e["result"]) for e in told]
     assert [each for each in ended if each[0] == "try"] == [
-        ("try", None, "ok"),
         ("try", "phone", "ok"),
         ("try", "pc", "defect"),
         ("try", "remote", "ok"),
         ("try", "pc", "ok"),
+        ("try", "phone", "kernel.not_allowed"),
     ]
     assert Counter(each for each in ended if each[0] != "try") == {
         ("Ask", None, "ok"): 2,

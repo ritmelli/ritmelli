@@ -1,8 +1,8 @@
-"""Each apply, reaction and executor, wrapped from outside the kernel. Each leaves a
-step as it ends. What raises there also goes to kept as a fault with its lines, and its
-stack to stderr unless kept leaves that fault out; then it goes on to the keeper, which
-answers as with no wrapper. The emit goes in as it came: an executor finds its keeper by
-it. running holds, by thread, the job each one runs now."""
+"""Each apply, reaction and executor, wrapped from outside the kernel. As each ends,
+recent keeps it as a step or only counts it. What raises there also goes to kept as a
+fault with its lines, and its stack to stderr unless kept leaves that fault out; then it
+goes on to the keeper, which answers as with no wrapper. The emit goes in as it came: an
+executor finds its keeper by it. running holds, by thread, the job each one runs now."""
 
 import contextlib
 import itertools

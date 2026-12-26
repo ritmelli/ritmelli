@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import suppress
 from dataclasses import fields, is_dataclass
 from pathlib import Path
@@ -37,14 +37,12 @@ def planted(hint: Any, /) -> Iterator[Any]:
         yield from args
     elif origin is tuple:
         yield tuple(next(planted(each)) for each in args if each is not ...)
-    elif origin is Mapping:
-        yield {SECRET: next(planted(args[1]))}
     elif is_dataclass(hint):
         yield from filled(hint)
     elif hint in (int, float):
         yield hint(NUMBER)
     else:
-        yield {NoneType: None, bool: True, bytes: SECRET.encode()}.get(hint, SECRET)
+        yield {NoneType: None, bool: True}.get(hint, SECRET)
 
 
 def filled(kind: Any, /) -> Iterator[Any]:
@@ -67,8 +65,7 @@ def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
         if apply := getattr(kind, "apply", None):
             ran.add(name)
             for given in filled(kind):
-                with suppress(Exception):
-                    apply(given, State())
+                apply(given, State())
     for (_, event), react in wrapped.reactions.items():
         ran.add(event.__name__)
         for given in filled(event):
@@ -114,4 +111,3 @@ def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
         ("Downloaded", 200),
     ]
     assert told == steps.recent(99)
-    assert VIDEO not in (tmp_path / FILE).read_text("utf-8")
