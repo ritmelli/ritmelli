@@ -1,6 +1,7 @@
 import asyncio
 import json
 import secrets
+import socket
 import time
 import weakref
 from asyncio import sleep
@@ -18,7 +19,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.run import meter
 from ritmelli.diagnostics import steps
-from ritmelli.kernel import Role
+from ritmelli.kernel import Constant, Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 from ritmelli.kernel.message import Message, message
@@ -33,6 +34,12 @@ REQUEST_ID = "X-Ritmelli-Id"
 COOKIE = "ritmelli_celular"
 CHROME_KEEPS_A_COOKIE = 400 * 86400
 TICK = 1 / 15
+UNSENT = Constant(
+    16_384,
+    "bytes",
+    why="Left alone, the system queues megabytes of old states for a phone on a slow"
+    " network, and the files of the page wait behind them.",
+)
 METERED = (Role.PC, Role.PHONE)
 READS = ("GET", "HEAD", "OPTIONS")
 STATUS = {
@@ -243,6 +250,10 @@ async def _stream(
 ) -> None:
     role = request[ROLE]
     written: Snapshot | None = None
+    if role is Role.PHONE:
+        request.get_extra_info("socket").setsockopt(
+            socket.SOL_SOCKET, socket.SO_SNDBUF, int(UNSENT)
+        )
     while now := await newest.take():
         if role_of(request) is not role:
             await response.write(_event("disconnected", encode({})))
