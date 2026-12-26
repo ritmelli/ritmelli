@@ -15,13 +15,14 @@ export function noReply() {
 }
 
 /**
- * Sends a command, and never rejects. With the app out of reach it sends nothing and says no reply at once: the network
- * would hold the command, and run it when it comes back.
+ * Sends a command, and never rejects. With the card of the app out of reach up, it sends nothing and says no reply at
+ * once: the network would hold the command, and run it when it comes back. The public role has no card, so a code typed
+ * there always goes.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
  * @returns {Promise<Reply>}
  */
 export async function send(name, args) {
-  return mirror.online ? command(name, args) : noReply();
+  return mirror.online || mirror.role === "public" ? command(name, args) : noReply();
 }

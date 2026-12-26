@@ -12,16 +12,11 @@ const timers = new Map();
 let [now, last, shown] = [0, 0, () => {}];
 globalThis.setTimeout = (fn, ms) => (timers.set(++last, [now + ms, fn]), last);
 globalThis.clearTimeout = (id) => timers.delete(id);
-AbortSignal.timeout = (ms) => {
-  const limit = new AbortController();
-  setTimeout(() => limit.abort(), ms);
-  return limit.signal;
-};
 globalThis.location = { reload() { throw Error("the page loaded again"); } };
 globalThis.document = { hidden: false, addEventListener: (_, fn) => { shown = fn; } };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
-let [made, streams, asks, sent] = [0, 0, 0, 0];
+let [role, made, streams, asks, sent] = ["phone", 0, 0, 0, 0];
 globalThis.EventSource = class {
   heard = {};
   up = true;
@@ -38,7 +33,7 @@ globalThis.EventSource = class {
     if (closed) return this.heard.error();
     this.opened = true;
     this.heard.open();
-    this.tell("caps", { role: "phone", commands: [], run: "one" });
+    this.tell("caps", { role, commands: [], run: "one" });
     setTimeout(() => { this.tell("state", { rev: made, state: {} }); this.beat(); }, slow);
   }
   beat() {
@@ -162,6 +157,24 @@ say(await quick, sent);
         [True, "done", 1],
         ["done", 2],
     ]
+
+
+def test_a_code_typed_on_the_pairing_screen_with_the_app_out_of_reach_is_sent() -> None:
+    told = ran("""
+role = "public";
+const code = { code: "123456", device: "" };
+const pair = () => send("pair", code).then(({ ok }) => ok);
+await pass(1);
+alive = false;
+await pass(14);
+const early = pair();
+await pass(1);
+alive = true;
+const late = pair();
+await pass(1);
+say(online, await early, await late, sent);
+""")
+    assert told == [[False, True, True, 2]]
 
 
 def test_out_of_view_a_page_asks_nothing_and_an_answer_it_waited_for_is_left() -> None:
