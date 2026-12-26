@@ -3,12 +3,13 @@ person: the journal counts it, and a report the server may still take waits on d
 
 import math
 from collections.abc import Callable
+from functools import partial
 from threading import Event, Thread
 from time import monotonic, time
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
-from ritmelli.reports.post import Server
+from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import Spool
 
@@ -28,8 +29,8 @@ LONGEST_ASKED = Constant(
 
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
-    all that wait, and right before the post once more about that one, so the choice of
-    that moment counts. A report that may not leave goes from the disk."""
+    all that wait, right before the post once more about that one, and again on the open
+    connection. A report that may not leave goes from the disk."""
 
     def __init__(
         self, spool: Spool, server: Server, may: Callable[[Report], bool], /
@@ -93,10 +94,14 @@ class Sender:
     def _send(self, report: Report, /) -> None:
         now = time()
         envelope = report.envelope(now)
-        if not self._may(report):
+        may = partial(self._may, report)
+        try:
+            if not may():
+                raise Withdrawn
+            status, asked = self._server.post(envelope, may)
+        except Withdrawn:
             self._spool.drop(report.id)
             return
-        status, asked = self._server.post(envelope)
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
             self._spool.sent(report.id, now)

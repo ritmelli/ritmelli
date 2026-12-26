@@ -13,7 +13,7 @@ import pytest
 from ritmelli.kernel.codec import Json
 from ritmelli.reports import sender
 from ritmelli.reports.allowlist import Kept
-from ritmelli.reports.post import Answer, Server
+from ritmelli.reports.post import Answer, Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
@@ -57,7 +57,9 @@ class Run(Server, threading.Event):
         return True
 
     @override
-    def post(self, envelope: bytes) -> Answer:
+    def post(self, envelope: bytes, may: Callable[[], bool] | None = None) -> Answer:
+        if may is None or not may():
+            raise Withdrawn
         head = json.loads(envelope.split(b"\n")[0])
         sent_at = datetime.fromisoformat(head["sent_at"]).timestamp()
         self.posted.append((sent_at - NOW, head["event_id"]))
@@ -137,20 +139,21 @@ def test_a_no_counts_from_the_next_report_on(
         run.sender.wake()
         if report.id == "b":
             gone.extend(["a", "b"])
-        return report.id not in gone
+        return report.id not in gone and asked[-2:] != ["e", "e"]
 
     def no_and_close(report: Report, now: float) -> bytes:
-        if report.id == "e":
-            gone.append("e")
+        if report.id == "f":
+            gone.append("f")
             run.sender.stop()
         return envelope(report, now)
 
     monkeypatch.setattr(Report, "envelope", no_and_close)
     run = Run(monkeypatch, tmp_path, TAKEN)
     run.may, run.on_post = may, lambda: gone.extend(["d", asked[-1]])
-    run.put("a", "b", "c", "d", "e", "f")
+    run.put("a", "b", "c", "d", "e", "f", "g")
     run.sender.start()
-    assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["f"])
+    assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["g"])
+    assert asked.count("a") == 2
 
 
 def test_stop_leaves_a_hung_server_behind_and_the_next_run_sends_what_stayed(
