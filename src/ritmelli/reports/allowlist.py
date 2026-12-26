@@ -34,7 +34,7 @@ PLACES = (
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
-    " _check_apart _convert_all _copy _decode _reserve _tell"
+    " _check_apart _copy _decode _reserve _tell"
 ).split()
 CODE = re.compile(r"[a-z_]+\.[a-z_]+")
 NUMBERS = {

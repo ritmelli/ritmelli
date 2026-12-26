@@ -1,7 +1,7 @@
 """What hears an error that nobody caught: one the kernel hands to sys.excepthook, one
-that ends a thread, one raised where Python has no caller to give it to, and one that a
-library logs, such as asyncio, aiohttp or pywebview. Each tells its fault, and then
-Python does what it did before."""
+that ends a thread, one raised where Python has no caller to give it to, and one that
+the app or a library logs, such as the retry of the home network, asyncio, aiohttp or
+pywebview. Each tells its fault, and then Python does what it did before."""
 
 import logging
 import re
