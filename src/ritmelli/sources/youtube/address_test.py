@@ -52,6 +52,7 @@ def test_the_fast_stream_of_a_video_also_of_a_link_with_a_list(
     }
     fast = client.options() | {
         "noplaylist": True,
+        "playlist_items": "1",
         "skip_download": True,
         "format": AUDIO,
         "extractor_args": {"youtube": youtube},

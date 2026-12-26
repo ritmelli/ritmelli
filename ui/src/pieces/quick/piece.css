@@ -69,6 +69,16 @@
   html[data-refraction] #quick:not(.desk *) .sound { mask-image: none; }
   html[data-refraction] #quick:not(.desk *) .sound > * { mask-image: var(--fade); }
 }
+/* In a contrast theme the pill that plays takes the system colors of a selection, with its bar in the color of its
+   text. */
+@media (forced-colors: active) {
+  #quick .sound[data-playing] {
+    --text: HighlightText; forced-color-adjust: none; border-color: Highlight; background: Highlight; box-shadow: none;
+  }
+  #quick .sound[data-playing] .play { outline-color: CanvasText; }
+  #quick .sound[data-playing] :is(.more, kbd, .time) { color: HighlightText !important; }
+  #quick .bar > span { background: HighlightText !important; }
+}
 
 /* Below 1000 px wide the desk shows them in their tab as the prototype's grid of three columns, under the line of the
    keys: each sound a pad with its number in a key at its top left and its ⋯ at its top right, its icon, its name and

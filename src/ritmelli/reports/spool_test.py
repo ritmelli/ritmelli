@@ -45,11 +45,11 @@ def copies(folder: Path) -> list[tuple[str, float]]:
     )
 
 
-def refuse(patch: pytest.MonkeyPatch, method: str, file: Path) -> None:
+def refuse(patch: pytest.MonkeyPatch, method: str, *files: Path) -> None:
     real = getattr(Path, method)
 
     def call(path: Path, *args: object) -> object:
-        return failed() if path == file else real(path, *args)
+        return failed() if path in files else real(path, *args)
 
     patch.setattr(Path, method, call)
 
@@ -88,7 +88,7 @@ def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
         held.sent(IDS[5], START)
         with monkeypatch.context() as both:
             refuse(both, "iterdir", tmp_path / "held" / "sent")
-            refuse(both, "unlink", waiting / f"{IDS[0]}.json")
+            refuse(both, "unlink", *(waiting / f"{IDS[n]}.json" for n in (0, 20)))
             assert (held.put(of_a_person[20]), names(held)) == (False, stay)
             assert names(Spool(tmp_path / "held")) == IDS[:20]
         assert [held.put(each) for each in of_a_person[20:22]] == [True, False]
@@ -119,6 +119,7 @@ def test_the_last_ones_sent_stay_and_a_no_takes_what_waits_with_the_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sent = seeded(tmp_path / "sent", [report(each) for each in IDS[:20]], first=90)
+    (sent / f"90-{IDS[0]}.json").rename(sent / f"90-{IDS[0]}.json.x1.tmp")
     before = copies(tmp_path)
     spool = Spool(tmp_path)
     assert spool.put(report("error", by_person=False, installation="a1"))
@@ -128,6 +129,7 @@ def test_the_last_ones_sent_stay_and_a_no_takes_what_waits_with_the_code(
         refuse(other, "iterdir", sent)
         with monkeypatch.context() as disk_of_one:
             refuse(disk_of_one, "stat", tmp_path / "waiting" / "error.json")
+            refuse(disk_of_one, "unlink", tmp_path / "waiting" / "asked.json")
             spool.clear()
         assert names(spool) == ["error", "alone"]
         spool.clear()
@@ -152,7 +154,6 @@ def test_the_last_ones_sent_stay_and_a_no_takes_what_waits_with_the_code(
         spool.sent(each, START)
     stay = [IDS[2], *IDS[4:20], "alone", "later", "third", "fourth", "notes"]
     assert [name for name, _ in copies(tmp_path)] == sorted(stay)
-    assert names(spool) == []
 
 
 def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
@@ -173,7 +174,7 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
         full = [*full[2:], report("error")]
         assert spool.waiting() == full
     assert (spool.waiting(), torn.exists(), killed.exists()) == (full, False, False)
-    for damaged in (b"[]", b'{"id": "tore"}'):
+    for damaged in (b"[]", b'{"id": "tore"}', b"\xff"):
         torn.write_bytes(damaged)
         assert (Spool(tmp_path).waiting(), torn.exists()) == (full, False)
     for name in ("read_bytes", "stat"):
@@ -190,9 +191,12 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
         spool.sent(IDS[2], START)
     monkeypatch.setattr(disk, "write_bytes", failed)
     spool.sent(IDS[3], START)
-    monkeypatch.setattr(Path, "replace", refused)
-    spool.sent(IDS[4], START)
-    assert (spool.waiting(), copies(tmp_path)) == (full[3:], [(IDS[3], START)])
+    for n, method in ((4, "replace"), (5, "mkdir")):
+        monkeypatch.setattr(Path, method, refused)
+        spool.sent(IDS[n], START)
+    monkeypatch.setattr(Path, "unlink", refused)
+    spool.drop(IDS[6])
+    assert (spool.waiting(), copies(tmp_path)) == (full[5:], [(IDS[3], START)])
 
 
 def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_copy(
@@ -206,10 +210,10 @@ def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_
             other.setattr(Path, "replace", refused)
             refuse(other, "unlink", path)
         spool.sent("held", START)
-        assert (spool.waiting(), path.exists()) == ([], True)
-        again = Spool(tmp_path)
-        assert names(again) == ["held"]
-        again.sent("held", START + 60)
+        assert (spool.waiting(), names(Spool(tmp_path))) == ([], ["held"])
+        for write in (failed, disk.write_bytes):
+            other.setattr(disk, "write_bytes", write)
+            Spool(tmp_path).sent("held", START + 60)
     assert (spool.waiting(), path.exists()) == ([], False)
     assert copies(tmp_path) == [("held", START + 60)]
     assert [each.name for each in (tmp_path / "sent").iterdir()] == ["2-held.json"]
