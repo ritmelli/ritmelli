@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import permutations
 
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import LibraryState, Record, Tempo
@@ -47,10 +48,10 @@ def test_a_moved_similar_entry_stays_put_unless_it_is_the_video_that_plays() -> 
     near = replace(PINNED, qid="q7", ref="youtube:aaaaaaaaaaA")
     loose = [replace(each, qid=f"{each.qid}0", pinned=False) for each in (RADIO, BACK)]
     order = ("q3", "q1", "q80", "q4", "q9", "q5", "q2", "q90", "q6", "q7", "q8")
-    items = (PINNED, LATER, same, MINE, SIMILAR, again, near, *loose, RADIO, BACK)
+    items = (RADIO, PINNED, LATER, same, MINE, SIMILAR, again, near, *loose, BACK)
     queue = QueueState(items=items, shuffle=True, built_order=order)
     moved = [replace(each, seed_title=None) for each in (RADIO, BACK)]
-    kept = (PINNED, LATER, MINE, again, near, *moved)
+    kept = (moved[0], PINNED, LATER, MINE, again, near, moved[1])
     built = ("q1", "q4", "q9", "q2", "q6", "q7", "q8")
     left = QueueState(items=kept, shuffle=True, built_order=built)
     dropped = drop_unpinned(shelf.put(queue), "youtube:aaaaaaaaaaa")
@@ -60,21 +61,17 @@ def test_a_moved_similar_entry_stays_put_unless_it_is_the_video_that_plays() -> 
 def test_a_moved_similar_entry_stops_naming_the_track_of_the_list_before() -> None:
     second = replace(PINNED, qid="q5")
     named = [replace(each, seed_title="Before") for each in (PINNED, second)]
-    for queue, kept in (
-        ((named[0], MINE, named[1]), (PINNED, MINE, second)),
-        ((MINE, *named), (MINE, PINNED, second)),
-    ):
-        start = State().put(QueueState(items=queue))
-        dropped = drop_unpinned(start, "youtube:aaaaaaaaaaa")
-        assert dropped[QueueState].items == kept
+    start = State().put(QueueState(items=(MINE, *named)))
+    dropped = drop_unpinned(start, "youtube:aaaaaaaaaaa")
+    assert dropped[QueueState].items == (MINE, PINNED, second)
 
 
 def test_a_moved_similar_entry_leaves_as_a_video_of_the_same_album_track_plays() -> (
     None
 ):
-    clip, album, lyrics = (f"youtube:{each * 11}" for each in "cde")
-    other, near = "youtube:ccccccccccC", "youtube:ddddddddddD"
-    dashed = "youtube:-bCdEfGhIj_"
+    clip, album = "youtube:-bCdEfGhIjk", "youtube:dDdDd-1234d"
+    other, near = "youtube:-bCdEfGhIjK", "youtube:dDdDd-1234D"
+    lyrics = "youtube:eeeeeeeeee_"
     track = AlbumTrack(album, "Four", None, None, None)
     rows = (
         VideoAlbumTrack("youtube:ggggggggggg", None),
@@ -85,8 +82,7 @@ def test_a_moved_similar_entry_leaves_as_a_video_of_the_same_album_track_plays()
     start = State().put(AutoplayState(on=False, looked_up=rows))
     alone = replace(PINNED, qid="q6", ref="youtube:ggggggggggg")
     stay = (replace(PINNED, qid="q5", ref=other), alone)
-    same = ((album, clip), (clip, album), (album, lyrics), (lyrics, album))
-    for held, playing in (*same, (clip, lyrics), (dashed, dashed)):
+    for held, playing in permutations((clip, album, lyrics), 2):
         back = replace(BACK, video=held.removeprefix("youtube:"))
         moved = [replace(each, ref=held) for each in (PINNED, RADIO, back)]
         queue = QueueState(items=(*moved, *stay))

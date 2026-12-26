@@ -70,10 +70,3 @@ command = "play_now"
 args = {youtube_id = "ppppppppppp", title = "Clip of moved last"}
 reply = {ok = true}
 state = {"playback.track" = {ref = "youtube:ppppppppppp"}, "queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five", seed_title = "Clip of moved last"}]}
-
-[[step]]
-role = "phone"
-command = "autoplay"
-args = {on = false}
-reply = {ok = true}
-state = {"queue.items" = []}

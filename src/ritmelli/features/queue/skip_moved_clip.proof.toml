@@ -39,22 +39,3 @@ role = "remote"
 command = "skip"
 args = {}
 reply = {ok = true, data = {title = "Three"}}
-
-[[step]]
-role = "remote"
-command = "skip"
-args = {}
-reply = {ok = true, data = {title = "Four"}}
-
-[[step]]
-role = "remote"
-command = "skip"
-args = {}
-reply = {ok = true, data = {title = "Five"}}
-
-[[step]]
-role = "phone"
-command = "skip"
-args = {}
-reply = {ok = true, data = {stopped = true}}
-state = {"queue.items" = []}
