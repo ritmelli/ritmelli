@@ -35,6 +35,8 @@ def answered(now: Any) -> object:
 @pytest.mark.usefixtures("first", "local_relay")
 def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice(
     monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     lines = SimpleQueue[str]()
     child = Mock(send=lines.put)
@@ -61,6 +63,9 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
         given = json.loads(lines.get(timeout=1))
     finally:
         running.close()
+    logged = "".join([*capfd.readouterr(), caplog.text])
+    caplog.clear()
+    assert (INVITE in logged, USED in logged) == (False, False)
     argv = [each.args[0] for each in open_child.call_args_list]
     assert argv == [app_argv("--session")]
     opened = given["invite"], given["voice"], given["port"]
