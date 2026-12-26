@@ -4,9 +4,13 @@ whether it left, and `text`, its JSON."""
 
 from dataclasses import dataclass
 
-from ritmelli.kernel import Command, Role, command
+from ritmelli.features.reports.on_reports_read import Listed
+from ritmelli.kernel import Command, Outcome, Role, State, command
+from ritmelli.ports.reports.effects import ReadReports
 
 
-@command(roles={Role.PC}, example=None)
+@command(roles={Role.PC}, example={})
 @dataclass(frozen=True)
-class ListReports(Command): ...
+class ListReports(Command):
+    def apply(self, state: State, /) -> Outcome[Listed]:
+        return Outcome(state, reply_on=ReadReports())

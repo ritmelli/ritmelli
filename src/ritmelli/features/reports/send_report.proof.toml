@@ -1,0 +1,23 @@
+[[step]]
+role = "pc"
+command = "draft_report"
+args = {}
+reply = {ok = true, data = {id = "00000000000000000000000000000000"}}
+
+[[step]]
+role = "pc"
+command = "volume"
+args = {level = 0.3}
+reply = {ok = true, data = {level = 0.3}}
+
+[[step]]
+role = "pc"
+command = "send_report"
+args = {id = "00000000000000000000000000000000", said = "The music stopped."}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "send_report"
+args = {id = "made-up", said = "The music stopped."}
+reply = {ok = false, status = 409, error = {key = "send_report.gone"}}

@@ -1,0 +1,35 @@
+["draft_report.limit"]
+en = "You've already sent all the reports one day allows. Try again tomorrow."
+pt = "Você já enviou todos os relatórios que um dia permite. Tente de novo amanhã."
+
+["draft_report.gone"]
+en = "That report is no longer valid. Open a new one."
+pt = "Este relatório não vale mais. Abra outro."
+
+["draft_report.closed"]
+en = "This version of Ritmelli doesn't send reports yet."
+pt = "Esta versão do Ritmelli ainda não envia relatórios."
+
+["draft_report.unsaved"]
+en = "Couldn't put the report together. Try again."
+pt = "Não foi possível montar o relatório. Tente de novo."
+
+["send_report.too_long"]
+en = "What you wrote is longer than 1,000 characters. Shorten it and send it again."
+pt = "O que você escreveu passa de 1.000 caracteres. Encurte o texto e envie de novo."
+
+["send_report.limit"]
+en = "You've already sent all the reports one day allows. Try again tomorrow."
+pt = "Você já enviou todos os relatórios que um dia permite. Tente de novo amanhã."
+
+["send_report.gone"]
+en = "That report is no longer valid. Open a new one and send it."
+pt = "Este relatório não vale mais. Abra outro e envie de novo."
+
+["send_report.closed"]
+en = "This version of Ritmelli doesn't send reports yet."
+pt = "Esta versão do Ritmelli ainda não envia relatórios."
+
+["send_report.unsaved"]
+en = "Couldn't keep the report. Check your internet connection and disk space, and try again."
+pt = "Não foi possível guardar o relatório. Confira a internet e o espaço em disco, e tente de novo."
