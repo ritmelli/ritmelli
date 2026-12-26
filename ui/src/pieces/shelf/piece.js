@@ -79,6 +79,14 @@ function item(name, drawing, text = "") {
 }
 
 /**
+ * Whether a click on `target` plays a record: anywhere on the button that holds its cover, its song and its artist.
+ * @param {EventTarget | null} target
+ */
+export function playsRecord(target) {
+  return target instanceof Element && Boolean(target.closest(".records .play"));
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -557,4 +565,5 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   openMenuOnHold();
   mirror.subscribe(draw);
   draw();
+  return { unread, files: unreadFiles, records };
 }

@@ -10,7 +10,7 @@ const REFUSED_MS = 6000;
 const DONE_MS = 3200;
 const ACTION_MS = 5000;
 
-const box = Object.assign(document.createElement("p"), {
+export const box = Object.assign(document.createElement("p"), {
   id: "notice",
   className: "glass-floating capsule",
   hidden: true,

@@ -7,4 +7,13 @@ export default [
     languageOptions: { globals: globals.browser },
     rules: { eqeqeq: "error" },
   },
+  {
+    files: ["src/layouts/*.js"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "CallExpression[callee.property.name=/^(querySelector(All)?|closest)$/][arguments.0.value=/[.#[]/]",
+        message: "Take the part from what the mount of its piece returns: see ui/src/mirror.js.",
+      }],
+    },
+  },
 ];

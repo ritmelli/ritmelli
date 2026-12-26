@@ -2,6 +2,7 @@ import { said } from "../../texts.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
+import "../sheen.js";
 import { when } from "../when.js";
 import { screen } from "./screen.js";
 import { say, written } from "./written.js";
@@ -16,7 +17,7 @@ const QR_MIN_PX = 3;
 const QR_BORDER = 4;
 const BLOCK = 3;
 const COPIED_MS = 1400;
-const PANEL = `<button id="pairing-open" type="button">${icon("phone")}<span data-text="pairing.open"></span></button>
+const PANEL = `<button id="pairing-open" class="sheen" type="button">${icon("phone")}<span class="sr" data-text="pairing.open"></span></button>
 <dialog class="glass-floating" aria-labelledby="pairing-title"><form method="dialog">
 <div class="head"><h2 id="pairing-title" data-text="pairing.title"></h2><button class="close">${icon("x")}</button></div>
 <div class="scroll">
