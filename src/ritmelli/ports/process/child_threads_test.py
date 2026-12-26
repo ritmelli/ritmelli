@@ -6,6 +6,7 @@ from queue import SimpleQueue
 
 import pytest
 
+import ritmelli
 from ritmelli.ports.process.child import Child, open_child, spawn
 from ritmelli.ports.process.child_exit_test import PYTHON, lived
 from ritmelli.ports.process.child_test import FOREVER
@@ -66,10 +67,11 @@ def test_a_child_that_the_app_kills_takes_the_program_it_runs_with_it() -> None:
 @on_windows
 @pytest.mark.timeout(10)
 def test_an_app_killed_takes_the_program_of_a_source_and_lets_the_voice_changer_settle(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import _winapi
 
+    monkeypatch.setenv("PYTHONPATH", str(Path(ritmelli.__file__).parents[1]))
     settled = tmp_path / "settled"
     app = spawn([sys.executable, "-c", APP, PYTHON, RUNS, SETTLES, str(settled)])
     pid = int(app.stdout.readline())
