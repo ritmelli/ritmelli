@@ -139,11 +139,12 @@ def test_a_log_that_cannot_be_opened_for_a_moment_keeps_its_place(
     assert told(tmp_path, recorded, line) == []
     bookmarks = tmp_path / "data/logs/aftermath.json"
     kept, aside = bookmarks.read_bytes(), log.replace(log.with_name("aside"))
-    log.mkdir()
-    opened(tmp_path, None)
-    assert [each["where"] for each in recorded] == ["aftermath.filter_log"]
+    for refused in (log, log.with_name("micfx.log.1")):
+        refused.mkdir()
+        opened(tmp_path, None)
+        refused.rmdir()
+    assert [each["where"] for each in recorded] == ["aftermath.filter_log"] * 2
     assert bookmarks.read_bytes() == kept
-    log.rmdir()
     aside.replace(log)
     assert told(tmp_path, recorded, line) == [("filter.loaded", {"count": 1})]
 
