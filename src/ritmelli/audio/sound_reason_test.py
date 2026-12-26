@@ -1,11 +1,9 @@
-import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, override
+from typing import Any
 
-import numpy as np
 import pytest
-from numpy.typing import NDArray
 
 from ritmelli.audio import messages
 from ritmelli.audio.a_to_b_test import (
@@ -18,32 +16,18 @@ from ritmelli.audio.a_to_b_test import (
     started,
 )
 from ritmelli.audio.effects import Plan
-from ritmelli.audio.feeder import Feed, Kept, OpenDecoder
+from ritmelli.audio.feeder import Feed, OpenDecoder
 from ritmelli.audio.feeder_test import Tape, music
+from ritmelli.audio.growing import Growing
 from ritmelli.audio.ring_test import text as text
-from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_journal_test import planned
 from ritmelli.audio.sound_transition_test import bending
-from ritmelli.audio.transition.planner import Planned, plan
+from ritmelli.audio.transition.planner import VOLUME, Planned, plan
 
 type Records = list[dict[str, Any]]
 
 TITLE = "C:\\Users\\fulano\\Music\\Nome Secreto.m4a"
 LINK = "https://youtu.be/dQw4w9WgXcQ"
-
-
-class Stuck(Tape):
-    def __init__(self, audio: NDArray[np.float32]) -> None:
-        super().__init__(audio, None)
-        self.stuck = threading.Event()
-
-    @override
-    def read(self, frames: int) -> NDArray[np.float32] | None:
-        block = super().read(frames)
-        if block is None:
-            self.stuck.set()
-            self.closed.wait()
-        return block
 
 
 def named(tapes: dict[str, Tape]) -> OpenDecoder:
@@ -104,80 +88,85 @@ def test_a_plan_armed_after_the_end_is_too_late_and_a_cancelled_one_is_not(
 def test_a_track_that_ends_before_the_next_is_ready_tells_how_much_of_it_was(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
-    told, a = Told(), Tape(music(*[0.25] * 100), None)
-    polls, b = Polls(monkeypatch, told), Stuck(music(*[0.25] * 500))
-    with rigged(text, told, named({"a.webm": a, TITLE: b})) as (sound, _):
-        sound.prepare(next_track(2, TITLE), (None, None), told)
-        assert b.stuck.wait(1)
+    told, a = Told(), Tape(music(*[0.25] * 400), None)
+    polls, b = Polls(monkeypatch, told), Tape(music(*[0.25] * 100), None)
+    slow = Gate(music(*[0.25] * 500), 500)
+    tapes = {"a.webm": a, "b.webm": b, TITLE: slow}
+    with rigged(text, told, named(tapes)) as (sound, _):
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
+        assert told.wait(Planned)
+        sound.drop()
+        sound.prepare(next_track(3, TITLE), (None, None), told)
+        assert slow.allow(500)
         sound.send(messages.Continue(6, 0))
         assert told.wait(messages.Ended)
-        sound.drop()
-        assert polls.rested(2)
-        sound.prepare(next_track(3, "gone.webm"), (None, None), told)
-        assert polls.quiet()
         sound.drop()
         assert polls.rested(3)
         sound.prepare(next_track(4, "gone.webm"), (None, None), told)
         assert polls.quiet()
-    assert reasons(recorded) == [
+        sound.drop()
+        assert polls.rested(4)
+        sound.prepare(next_track(5, "gone.webm"), (None, None), told)
+        assert polls.quiet()
+    [_, *ends] = reasons(recorded)
+    assert ends == [
         ("transition.next_not_ready", {"ready_whole": False, "ready_seconds": seconds})
         for seconds in (5.0, 0.0)
     ]
 
 
-def test_a_skip_with_30_s_left_or_on_a_frozen_or_an_empty_deck_tells_nothing(
+def test_a_dropped_plan_or_a_skip_with_the_track_still_on_or_no_track_tells_nothing(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
     told, a = Told(), Tape(music(*[0.25] * 3000), None)
     polls, frozen = Polls(monkeypatch, told), Gate(music(*[0.25] * 400), 50)
-    b, c = Stuck(music(0.25)), Tape(music(0.25), None)
-    tapes = {"a.webm": a, TITLE: b, "frozen.webm": frozen, LINK: c}
+    b, c, d = Tape(music(0.25), None), Gate(music(0.25), 1), Tape(music(0.25), None)
+    tapes = {"a.webm": a, "b.webm": b, TITLE: c, "frozen.webm": frozen, LINK: d}
     with rigged(text, told, named(tapes)) as (sound, _):
 
         def skipped(times: int) -> bool:
             sound.drop()
             return polls.rested(times)
 
-        sound.prepare(next_track(2, TITLE), (None, None), told)
-        assert polls.quiet() and skipped(2)
-        sound.feed(0, Feed(3, "frozen.webm", 60.0, False, False))
-        sound.send(messages.Load(3, 0, 3, 60.0))
+        def dropped(*_: object) -> Plan:
+            sound.drop()
+            return replace(VOLUME, reason="no_end")
+
+        monkeypatch.setattr("ritmelli.audio.sound.plan", dropped)
+        sound.prepare(next_track(2, "b.webm"), (None, None), told)
+        assert polls.rested(2)
+        sound.prepare(next_track(3, TITLE), (None, None), told)
+        assert polls.quiet() and skipped(3)
+        sound.feed(0, Feed(4, "frozen.webm", 60.0, False, False))
+        sound.send(messages.Load(3, 0, 4, 60.0))
         assert told.wait(messages.Starved)
-        sound.prepare(next_track(4, LINK), (None, None), told)
+        sound.prepare(next_track(5, LINK), (None, None), told)
         assert polls.quiet() and frozen.allow(100)
-        assert told.wait(messages.Starved, 2)[1:] and polls.quiet() and skipped(3)
+        assert told.wait(messages.Starved, 2)[1:] and polls.quiet() and skipped(4)
         sound.halt(0)
         sound.send(messages.Unload(4, 0))
         sound.send(messages.Hold(5, 0))
         assert told.wait(messages.Held, 2)[1:]
-        sound.prepare(next_track(5, "gone.webm"), (None, None), told)
-        assert polls.quiet() and skipped(4)
+        sound.prepare(next_track(6, "gone.webm"), (None, None), told)
+        assert polls.quiet() and skipped(5)
     assert recorded == []
 
 
 def test_a_next_track_read_whole_tells_no_seconds_which_would_be_its_duration(
     text: str, monkeypatch: pytest.MonkeyPatch, recorded: Records
 ) -> None:
-    advance = manual_playback(monkeypatch)
-    told, a = Told(), Gate(music(*[0.25] * 400), 399)
-    b = Tape(music(*[0.25] * 100), None)
-
-    class Busy(Sound):
-        @override
-        def _both(self, out: int, into: int) -> tuple[Kept, Kept] | None:
-            both, coming = super()._both(out, into), self._feeders[into].kept()
-            if both is None and coming is not None and coming.ended:
-                a.allow(401)
-                self.send(messages.Continue(6, 0))
-                while self._mixer.state() != "silent" and self._running():
-                    advance(1)
-                self.drop()
-            return both
-
-    tapes = named({"a.webm": a, TITLE: b})
-    with rigged(text, told, tapes, advance=advance, engine=Busy) as (sound, _):
-        sound.prepare(next_track(2, TITLE), (None, None), told)
-        assert b.closed.wait(1)
+    told, broken = Told(), Growing("broken.webm")
+    a = Tape(music(*[0.25] * 50), OSError("the download failed during playback"))
+    polls, b = Polls(monkeypatch, told), Gate(music(*[0.25] * 100), 101)
+    tapes = {"a.webm": Tape(music(0.25), None), broken: a, TITLE: b}
+    with rigged(text, told, named(tapes)) as (sound, _):
+        sound.feed(0, Feed(3, broken, 60.0, False, False))
+        sound.send(messages.Load(3, 0, 3, 60.0))
+        assert told.wait(messages.Ended) and a.closed.wait(1)
+        sound.prepare(next_track(4, TITLE), (None, None), told)
+        assert b.allow(101) and polls.quiet()
+        sound.drop()
+        assert polls.rested(2)
     assert reasons(recorded) == [("transition.next_not_ready", {"ready_whole": True})]
 
 

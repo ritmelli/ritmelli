@@ -409,13 +409,13 @@ class Sound:
 
     def _plan(self) -> None:
         for prepare, out, into in iter(self._begun, None):
-            on_air = self._mixer.loaded(out)
+            on_air, ready = self._mixer.loaded(out), _ready(None)
             with self._planning:
                 while (both := self._both(out, into)) is None and self._wanted(prepare):
+                    ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
             if both is None:
                 if self._running() and on_air is not None and on_air.over:
-                    ready = _ready(self._feeders[into].kept())
                     diagnostics.reason("transition.next_not_ready", **ready)
                 self.halt(into)
                 continue
