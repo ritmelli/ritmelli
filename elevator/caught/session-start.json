@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T13:44:37+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "I001", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "2394a5e46b7e2638e843604763042730e1aefc00b831b23437c635d214529439"
+}

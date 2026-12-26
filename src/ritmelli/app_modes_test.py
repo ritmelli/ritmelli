@@ -19,6 +19,7 @@ from ritmelli.machine.build_test import COMMIT
 from ritmelli.machine.installed import MIC_MODE, UPDATE_MODE
 from ritmelli.ports.analysis import child as analysis_child
 from ritmelli.ports.process.child import open_child
+from ritmelli.ports.session import child as session_child
 from ritmelli.ports.voice_changer import child as voice_changer_child
 from ritmelli.sources import child as source_child
 from ritmelli.transports import contract, link, mock, run
@@ -31,6 +32,7 @@ MODULES = {
     "--run": run,
     "--source": source_child,
     "--voice-changer": voice_changer_child,
+    "--session": session_child,
     "--analyze": analysis_child,
     MIC_MODE: mic_setup,
 }

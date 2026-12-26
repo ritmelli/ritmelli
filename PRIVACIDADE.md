@@ -20,8 +20,11 @@ e o seu instalador acessam a internet nas seguintes situações:
   [ritmelli-voices](https://github.com/ritmelli/ritmelli-voices) os arquivos do motor e das vozes, verificados por
   SHA-256, também sem enviar nenhum dado seu. O GitHub é um serviço da Microsoft, sujeito à
   [declaração de privacidade do GitHub](https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement).
+- **Sessões do Discord:** só quando você abre um convite e durante uma sessão que você aceitou. Veja
+  [Sessões do Discord](#sessões-do-discord).
 
-A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e só vai para onde o
+A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo,
+e a voz convertida só vai para onde o
 seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
 telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
 conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
@@ -39,6 +42,47 @@ As versões até a 0.7.0 enviavam, com a escolha ligada, dados anônimos de uso 
 som e código aleatório da instalação) para o PostHog (mantidos por até 1 ano) e relatórios de erro para o Sentry
 (mantidos por até 90 dias), ambos armazenados na União Europeia; os detalhes completos estão na
 [política da versão 0.7.0](https://github.com/ritmelli/ritmelli/blob/v0.7.0/PRIVACIDADE.md).
+
+## Sessões do Discord
+
+Esta parte vale para as versões do Ritmelli que têm as sessões do Discord. Elas vêm prontas para usar, mas nada acontece
+sozinho: o Ritmelli só se conecta ao servidor das sessões quando você abre um convite.
+
+Numa sessão, as pessoas de uma chamada do Discord veem a música que toca, a fila e o volume do seu Ritmelli, e podem
+mudá-los até você encerrar. Quando você abre um convite, o Ritmelli o envia a um serviço nosso (`session.ritmelli.com`),
+que fica no Brasil, para mostrar de quem e de onde ele é. A sessão só começa se você aceitar na tela. O Ritmelli então
+abre uma conexão cifrada com esse serviço:
+
+- **O que ele envia:** o convite, a versão do Ritmelli, os dados da música que toca e das músicas da fila (título,
+  canal, álbum, duração, andamento, capa, identificador, ou o endereço, quando você colou um link, e, numa sugestão, a
+  música que a originou), a posição, o volume e a resposta de cada comando. Como em qualquer conexão, o servidor vê o
+  seu endereço IP.
+- **O que ele recebe:** só comandos de música, como tocar, pausar, pular, voltar, pedir, mover e tirar músicas, mudar ou
+  abaixar o volume e tocar um bipe de teste. Uma música pedida é buscada pelo seu computador.
+- **O seu microfone:** só nas versões em que a sessão tem essa opção, e só com a sua escolha, feita no aceite ou durante
+  a sessão. O som dele, sem a música e sem os efeitos de voz, vai para o nosso serviço, que entende os pedidos e
+  responde na chamada. O envio para quando você corta a voz no Ritmelli, se silencia no Discord, desliga o microfone da
+  sessão ou encerra a sessão. O aviso de que você se silenciou no Discord passa pelo nosso serviço e pode demorar: até
+  ele chegar, um trecho da sua voz ainda pode ser enviado e virar texto. Para parar na hora, corte a voz no Ritmelli ou
+  desligue o microfone da sessão. Um programa que já roda no seu computador, na sua conta do Windows ou em outra aberta
+  ao mesmo tempo, pode ouvir ou imitar o seu microfone, com ou sem uma sessão.
+
+Empresas que contratamos, algumas fora do Brasil, transformam em texto a fala de quem está na chamada e geram as
+respostas. A lista delas, o que cada uma recebe e a política de cada uma estão em
+[ritmelli.com/sessao/privacidade](https://ritmelli.com/sessao/privacidade/).
+
+O Ritmelli não envia a esse serviço a música em si, os seus arquivos, a sua prateleira nem os nomes dos seus aparelhos.
+A música vai para a chamada pelo seu microfone, como sempre. O serviço também participa da chamada e recebe o som dela:
+o seu chega ali com a música misturada, mesmo com o microfone da sessão desligado, e só serve para conferir se a música
+está saindo. Esse som não vira texto.
+
+Guardamos por até 90 dias a data, a duração, o motivo do fim, o uso e o custo de cada sessão; por até 30 dias, os erros
+e a conta do Discord que a abriu. A conta de quem pede para não ser ouvido fica até a pessoa voltar atrás, e sai das
+nossas cópias em até um dia. Não guardamos o áudio nem o texto do que foi dito.
+
+A base é o seu consentimento, que você dá ao abrir e aceitar um convite e retira quando quiser: basta encerrar a sessão.
+Quem tem menos de 18 anos precisa da autorização de um responsável. Para saber o que temos sobre você,
+corrigir ou apagar, use o canal de **Controlador dos dados**, abaixo.
 
 ## Controlador dos dados
 
@@ -69,8 +113,11 @@ connect to the internet in the following situations:
   [ritmelli-voices](https://github.com/ritmelli/ritmelli-voices), verified by SHA-256, also without sending any of your
   data. GitHub is a Microsoft service, covered by the
   [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- **Discord sessions:** only when you open an invite and during a session you accepted. See
+  [Discord sessions](#discord-sessions).
 
-The voice changer works on your computer: your voice is converted right there, on the graphics card, and only goes
+The voice changer works on your computer: your voice is converted right there, on the graphics card,
+and the converted voice only goes
 where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
 comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
 runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
@@ -88,6 +135,48 @@ Versions up to 0.7.0 sent, when that option was turned on, anonymous usage data 
 health, and a random installation ID) to PostHog (kept for up to 1 year) and error reports to Sentry (kept for up to 90
 days), both stored in the European Union; full details are in the
 [version 0.7.0 policy](https://github.com/ritmelli/ritmelli/blob/v0.7.0/PRIVACIDADE.md#ritmelli-privacy-policy).
+
+## Discord sessions
+
+This part applies to versions of Ritmelli that have Discord sessions. They come ready to use, but nothing happens on its
+own: Ritmelli only connects to the session server when you open an invite.
+
+In a session, the people in a Discord call see the song that is playing, the queue and the volume in your Ritmelli, and
+can change them until you end it. When you open an invite, Ritmelli sends it to a service of ours
+(`session.ritmelli.com`), located in Brazil, to show who and where it is from. The session only starts if you accept it
+on the screen. Ritmelli then opens an encrypted connection to that service:
+
+- **What it sends:** the invite, the Ritmelli version, the details of the song that is playing and of the songs in the
+  queue (title, channel, album, length, tempo, cover, ID, or the address, when you pasted a link, and, for a suggestion,
+  the song it came from), the position, the volume and the reply to each command. As with any connection, the server
+  sees your IP address.
+- **What it receives:** only music commands, such as play, pause, skip, go back, request, move and remove songs, change
+  or lower the volume, and play a test beep. A requested song is searched for by your computer.
+- **Your microphone:** only in versions where the session has this option, and only if you choose to, when you accept or
+  during the session. Its sound, without the music and without the voice effects, goes to our service, which understands
+  the requests and answers in the call. It stops when you mute your voice in Ritmelli, mute yourself in Discord, turn
+  off the session's microphone or end the session. The notice that you muted yourself in Discord comes through our
+  service and can take a moment: until it arrives, part of your voice can still be sent and turned into text. To stop at
+  once, mute your voice in Ritmelli or turn off the session's microphone. A program that already runs on your computer,
+  in your Windows account or in another one open at the same time, can listen to or imitate your microphone, with or
+  without a session.
+
+Companies we hire, some of them outside Brazil, turn the speech of the people in the call into text and generate the
+answers. The list of companies, what each one receives and each one's policy are at
+[ritmelli.com/en/session/privacy](https://ritmelli.com/en/session/privacy/).
+
+Ritmelli doesn't send that service the music itself, your files, your shelf or the names of your devices. The music goes
+to the call through your microphone, as always. The service is also in the call and receives its sound: yours arrives
+there mixed with the music, even with the session's microphone off, and is only used to check that the music is coming
+through. That sound is not turned into text.
+
+For up to 90 days, we keep the date, length, reason it ended, usage and cost of each session; for up to 30 days, the
+errors and the Discord account that opened it. The account of anyone who asks not to be heard stays until they change
+their mind, and leaves our backups within a day. We don't keep the audio or the text of what was said.
+
+The legal basis is your consent, which you give when you open and accept an invite and can withdraw at any time by
+ending the session. Anyone under 18 needs permission from a parent or guardian. To see, correct or delete what we have
+about you, use the contact under **Data controller**, below.
 
 ## Data controller
 

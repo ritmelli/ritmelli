@@ -96,6 +96,9 @@ en.VoicesError=Setup couldn't download the voices for the voice changer pedal (%
 pt.UnprotectedFolder=O Ritmelli não pode ser instalado em %1, porque essa pasta não está protegida contra alterações de outros usuários e programas (%2).%n%nAs tarefas do Ritmelli rodam como sistema e só usam uma pasta que apenas os administradores podem alterar.
 en.UnprotectedFolder=Ritmelli can't be installed in %1, because that folder isn't protected from changes by other users and programs (%2).%n%nRitmelli's tasks run as the system and only use a folder that only administrators can change.
 
+; the page with the privacy policy: choices.iss brings its own sections, and its event is marked
+#include "choices.iss"
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -121,6 +124,14 @@ Source: "{#App}\..\TERCEIROS.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Ritmelli"; Filename: "{app}\ritmelli.exe"
 Name: "{autodesktop}\Ritmelli"; Filename: "{app}\ritmelli.exe"; Tasks: desktopicon
+
+[Registry]
+; the session link, which the page of an invite opens. Each setup registers it, an update in
+; silence too. Without --link, the exe would read the address as a mode and exit with 2
+Root: HKLM; Subkey: "Software\Classes\ritmelli"; ValueType: string; ValueData: "URL:Ritmelli"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ritmelli"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\ritmelli\DefaultIcon"; ValueType: string; ValueData: "{app}\ritmelli.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ritmelli\shell\open\command"; ValueType: string; ValueData: """{app}\ritmelli.exe"" --link ""%1"""
 
 [Run]
 ; the phone reaches the PC on the home network. Private and public: many home Wi-Fi
