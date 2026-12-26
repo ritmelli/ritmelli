@@ -194,11 +194,7 @@ class Dropping(Relay):
 
     def sending(self, sends: Call) -> Call:
         async def send(socket: Any, text: str, compress: int | None = None) -> None:
-            """The send of what a link drops on goes out, and does not return. The link
-            leaves the error of a send that nobody waits for any more."""
-            task = asyncio.current_task()
-            assert task is not None
-            task.add_done_callback(lambda done: done.cancelled() or done.exception())
+            """The send of what a link drops on goes out, and does not return."""
             kind = json.loads(text)["type"]
             if kind == "caps":
                 self.pairs.append((self.said[-1:], ["lost"] * bool(self.said)))

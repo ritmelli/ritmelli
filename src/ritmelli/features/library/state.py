@@ -54,6 +54,12 @@ class VideoLoudness:
     lufs: float
 
 
+@dataclass(frozen=True)
+class Removed:
+    record: Record
+    before: tuple[str, ...]
+
+
 @slice_
 @dataclass(frozen=True)
 class LibraryState:
@@ -69,6 +75,7 @@ class LibraryState:
     loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
     channels_asked: tuple[str, ...] = ()
+    removed: tuple[Removed, ...] = unseen(())
 
 
 @dataclass(frozen=True)

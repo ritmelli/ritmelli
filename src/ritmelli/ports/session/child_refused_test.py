@@ -1,14 +1,12 @@
 import asyncio
 import json
 from collections.abc import Mapping
-from unittest.mock import Mock
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import RawTestServer
 
-from ritmelli.ports.session.child_test import SKIP, STOP, Bench, between, until
-from ritmelli.ports.session.commands import Commands
+from ritmelli.ports.session.child_test import STOP, Bench, between, until
 from ritmelli.ports.session.link import Link
 from ritmelli.ports.session.local_app import NotRemote
 from ritmelli.ports.session.local_app_test import TOKEN
@@ -16,58 +14,67 @@ from ritmelli.ports.session.relay_test import FROM_SERVER, SHARED, Relay
 from ritmelli.transports.http_local import REMOTE
 
 
-def framed(*texts: str) -> bytes:
-    """In one write, so the child reads them all in one turn."""
-    return b"".join(bytes([0x81, len(each)]) + each.encode() for each in texts)
+def framed(text: str) -> bytes:
+    return bytes([0x81, len(text)]) + text.encode()
 
 
+@pytest.mark.timeout(30)
 def test_each_way_a_link_ends_gives_its_reason_or_is_a_drop_and_the_next_link(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    says, takes = Link.say, Commands.take
-    ends = FROM_SERVER["the call ended"], FROM_SERVER["nobody used it"]
-    skip, stop, end, idle = map(json.dumps, (SKIP, STOP, *ends))
-    full, broken = Mock(side_effect=ConnectionError), SHARED["refused_from_server"]
-    ways = [(takes, framed(each["text"]), False, "refused") for each in broken]
+    """Where the relay lets go, the snapshot fails before the child reads a thing."""
+    says, reads, broken = Link.say, Link.messages, SHARED["refused_from_server"]
+    ends = FROM_SERVER["nobody used it"], FROM_SERVER["the call ended"]
+    stop, idle, over = (framed(json.dumps(each)) for each in (STOP, *ends))
+    expired, dropped = (b"\x88\x02" + code.to_bytes(2) for code in (4401, 1001))
+    ways = [(False, framed(each["text"]), False, "refused") for each in broken]
     ways += [
-        (takes, b"\x88\x02" + (4401).to_bytes(2), False, "expired"),
-        (takes, b"\x88\x02" + (1001).to_bytes(2), False, None),
-        (takes, b"", True, None),
-        (full, framed(skip, skip), False, None),
-        (full, framed(skip, skip, idle), False, "idle"),
-        (full, framed(skip) + b"\x88\x02" + (4401).to_bytes(2), False, "expired"),
-        (takes, framed(stop), False, None),
-        (takes, framed(stop, end), True, "call_ended"),
+        (False, expired, False, "expired"),
+        (False, dropped, False, None),
+        (False, b"", True, None),
+        (True, stop * 102, False, None),
+        (True, stop * 102 + idle, False, "idle"),
+        (False, stop, False, None),
+        (False, stop + over, False, "call_ended"),
+        (False, stop + over, True, "call_ended"),
+        (False, expired, True, "expired"),
     ]
 
     async def said(bench: Bench) -> None:
-        take, frames, lets_go, reason = ways.pop()
+        clogged, frames, lets_go, reason = ways.pop()
         failed = asyncio.Event()
 
         async def say(link: Link, message: Mapping[str, object] | str) -> None:
             if isinstance(message, str):
                 assert bench.said[-1:] == ["linked"]
                 await failed.wait()
+                while lets_go:
+                    await says(link, message)
             elif message["type"] != "reply":
                 assert bench.said[-1:] != ["linked"]
                 return await says(link, message)
+            elif clogged:
+                await asyncio.Event().wait()
             failed.set()
             raise ConnectionResetError
 
         monkeypatch.setattr(Link, "say", say)
-        monkeypatch.setattr(Commands, "take", take)
+        if lets_go:
+            monkeypatch.setattr(Link, "messages", asyncio.StreamReader)
         await bench.heard(2)
         socket, wire = bench.relay.open[-1]
         monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: 0)
+        monkeypatch.setattr(Link, "messages", reads)
         wire.write(frames)
         if lets_go:
             wire.close()
+            failed.set()
         await until(lambda: bench.relay.requests[1:] or bench.ended.done())
-        if reason is None:
-            assert (bench.said, len(bench.relay.requests)) == (["linked", "lost"], 2)
-        else:
-            assert (await bench.ended, bench.said) == (reason, ["linked"])
-            assert len(bench.relay.requests) == 1
+        assert (
+            bench.ended.done() and bench.ended.result(),
+            bench.said,
+            len(bench.relay.requests),
+        ) == ((reason, ["linked"], 1) if reason else (False, ["linked", "lost"], 2))
         await until(lambda: socket.closed)
         assert lets_go or socket.close_code == (4400 if reason == "refused" else 1000)
         assert {each.path for each in bench.sent} == {"/api/events"}

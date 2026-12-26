@@ -65,7 +65,7 @@ class Child:
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
         self._made = partial(Link, asked.relay, asked.app, out)
-        self._link = self._made()
+        self._link, self._dropped = self._made(), asyncio.Event()
         self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
@@ -121,6 +121,7 @@ class Child:
             return "refused"
         finally:
             await link.close(code)
+            self._dropped.set()
 
     async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
         """The reason in the `end` of the relay, after each command before it."""
@@ -134,7 +135,7 @@ class Child:
         """The replies go to this link only from here on: one before its caps would
         break the protocol. The goodbye goes while _ended still reads: only then does a
         close wait for the relay, and an exit drops what is on its way."""
-        self._link = link
+        self._link, self._dropped = link, asyncio.Event()
         try:
             await link.say(self._offered)
             self._states.again()
@@ -153,10 +154,10 @@ class Child:
         await self._link.say(snapshot)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
-        """One that its link does not take is lost: the relay asks again on the next."""
+        """One that does not go out before the drop is lost: the relay asks again."""
         with suppress(OSError):
-            await self._link.say(reply)
-            self._states.replied(reply["rev"])
+            if not await first(self._link.say(reply), self._dropped.wait()):
+                self._states.replied(reply["rev"])
 
 
 def end(reason: str | None) -> NoReturn:

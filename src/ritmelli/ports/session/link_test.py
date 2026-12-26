@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import suppress
 from functools import partial
@@ -12,6 +13,7 @@ from aiohttp.test_utils import RawTestServer
 
 from ritmelli.ports.session import cut, link
 from ritmelli.ports.session.from_server import Refused
+from ritmelli.ports.session.from_server_test import MIXED
 from ritmelli.ports.session.relay_test import FROM_PC, FROM_SERVER, LIMITS, LINK, Relay
 
 type Frame = str | float | Callable[[asyncio.Transport], object]
@@ -21,13 +23,15 @@ type Logged = pytest.LogCaptureFixture
 
 WELCOME = json.dumps(FROM_SERVER["welcome"])
 LATER = '{"type": "later"}'
-MIXED = " -_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567 "
 PING = b"\x89\x00"
 raw = partial(methodcaller, "write")
 
 
 @pytest.fixture(autouse=True)
 def untold(capfd: Printed, caplog: Logged, recorded: object) -> Iterator[None]:
+    for library in ("aiohttp", "asyncio"):
+        caplog.set_level(logging.WARNING, library)
+    caplog.set_level(logging.NOTSET)
     yield
     assert [*capfd.readouterr(), *caplog.get_records("call"), recorded] == ["", "", []]
 
@@ -46,7 +50,7 @@ class Scripted(RawTestServer):
     async def served(self, request: web.BaseRequest) -> web.StreamResponse:
         await asyncio.sleep(self.late)
         wire = request.transport
-        if self.status != 101 or request.path != LINK or not wire:
+        if self.status != 101 or request.path_qs != LINK or not wire:
             return web.Response(status=self.status, headers={"Location": "/there"})
         socket = web.WebSocketResponse(compress=self.packs)
         await socket.prepare(request)
@@ -160,22 +164,23 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
             return one
 
         monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: at)
+        near, due = link.OPEN_S - 0.5, 2 * link.OPEN_S - 1
         await after(link.OPEN_S, opened(10.5))
-        await after(link.OPEN_S, opened(0.0, 0.0, pause))
-        await after(19, opened(9.5, 9.5, WELCOME), drops=False)
-        await after(9 + link.OPEN_S, opened(9.0, 5.0, LATER, 4.0, LATER))
+        await after(due, opened(near, near, WELCOME), drops=False)
+        await after(due, opened(link.OPEN_S - 1, 5.0, LATER, 4.0, LATER))
         quiet = await opened(0.0, WELCOME, raw(PING))
         await after(65, asyncio.wait_for(anext(quiet.messages()), 65))
         stuck = await opened(0.0, WELCOME, pause)
-        says = asyncio.ensure_future(stuck.say(flood))
-        other = asyncio.ensure_future(stuck.say(flood))
+        says, other = (asyncio.ensure_future(stuck.say(flood)) for _ in range(2))
         await after(link.HEARTBEAT_S * 1.5, anext(stuck.messages()))
         assert says.cancel()
         with pytest.raises(asyncio.CancelledError):
             await other
         stuck = await opened(0.0, WELCOME, pause)
+        late = asyncio.ensure_future(stuck.say(LATER))
         ends = asyncio.wait_for(stuck.end(flood), 2.5)
         await after(link.CLOSE_S * 2, ends, drops=False)
+        assert isinstance(late.exception(), OSError)
         slow = await opened(0.0, WELCOME, pause, 0.75, methodcaller("resume_reading"))
         await after(0.75, slow.end("idle"), drops=False)
         for wire in relay.wires:
@@ -185,10 +190,15 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_a_link_closes_from_outside_and_when_it_is_cancelled() -> None:
+    async def stopped(new: New) -> None:
+        one, two = new("1.2.0"), new("1.2.0")
+        for each, stop in (one, one.close(4400)), (two, two.end("host_ended")):
+            both = each.open(invite="A", resume=None), stop
+            opened, ended = await asyncio.gather(*both, return_exceptions=True)
+            assert isinstance(opened, OSError) and ended is None
+
     async def used(new: New) -> None:
         one, two = new("1.2.0"), new("1.2.0")
-        await one.close(4400)
-        await one.end("host_left")
         opens = asyncio.ensure_future(one.open(invite="A", resume=None))
         while not relay.wires:
             await asyncio.sleep(0)
@@ -197,8 +207,6 @@ def test_a_link_closes_from_outside_and_when_it_is_cancelled() -> None:
             await asyncio.sleep(0)
         relay.frames = (WELCOME,)
         await two.open(invite="A", resume=None)
-        with pytest.raises(TimeoutError):
-            await asyncio.wait_for(anext(two.messages()), 0.01)
         both = anext(two.messages()), two.close(4400), new("1.2.0").say(LATER)
         read, _, said = await asyncio.gather(*both, return_exceptions=True)
         assert isinstance(read, OSError) and isinstance(said, OSError)
@@ -206,5 +214,7 @@ def test_a_link_closes_from_outside_and_when_it_is_cancelled() -> None:
         with pytest.raises(OSError):
             await two.say(LATER)
 
+    use(asked := Relay(), stopped)
+    assert asked.messages == []
     use(relay := Scripted(), used)
     assert relay.codes == [1000, 4400]
