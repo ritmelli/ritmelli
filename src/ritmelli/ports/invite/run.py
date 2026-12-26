@@ -38,7 +38,14 @@ class Lines(io.BufferedReader):
 
     last = b"\r\n"
 
-    def readline(self, size: int | None = None, /) -> bytes:
+    def read(self, size: int, /) -> bytes:
+        """A chunk can give a negative size, and a read of -1 goes on until the relay
+        hangs up."""
+        if size < 0:
+            raise ValueError
+        return super().read(size)
+
+    def readline(self, size: int, /) -> bytes:
         self.last = super().readline(size)
         return self.last
 
@@ -79,7 +86,7 @@ def _asked(effect: FindInvite, /) -> Answer:
             return InviteUnreached(effect)
 
 
-def _answered(effect: FindInvite, emit: Emit, /) -> None:
+def _tell(effect: FindInvite, emit: Emit, /) -> None:
     """The timeout of a request holds for each step of its socket, so a relay that sends
     a letter at a time outlasts it. This one holds for the whole answer."""
     said: list[Answer] = []
@@ -91,4 +98,4 @@ def _answered(effect: FindInvite, emit: Emit, /) -> None:
 
 @runs(FindInvite, rail="general")
 def find_invite(effect: FindInvite, emit: Emit, /) -> None:
-    threading.Thread(target=_answered, args=(effect, emit), daemon=True).start()
+    threading.Thread(target=_tell, args=(effect, emit), daemon=True).start()
