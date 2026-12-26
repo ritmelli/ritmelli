@@ -58,6 +58,8 @@ const parts = [t("queue.bpm", { bpm }), length];
 for (const each of parts) line.append(each);
 const brackets = ["(", ")"];
 brackets.map(icon);
+const icons = ["", "bell"];
+icons.map(part);
 const stack = [root];
 while (stack.length) stack.push(...stack.pop().children);
 const sounds = [first];
