@@ -1,0 +1,112 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    name: Throwaway proof
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus the proof files
+        run: |
+          git rev-parse HEAD^
+          git diff --stat HEAD^ HEAD
+      - name: Item 6, the sweep
+        if: ${{ !cancelled() }}
+        run: uv run python proof/sweep_code.py
+      - name: Item 6, the tests of the reports
+        if: ${{ !cancelled() }}
+        run: uv run pytest -q -rs src/ritmelli/reports
+      - name: Item 6, plant, the conversion with no care
+        if: ${{ !cancelled() }}
+        run: |
+          uv run python proof/plant.py conversion
+          if ($LASTEXITCODE -ne 0) { throw 'the plant did not go in' }
+          git diff -U0 -- src
+          uv run pytest -q src/ritmelli/reports
+          $code = $LASTEXITCODE
+          uv run python proof/sweep_code.py
+          $sweep = $LASTEXITCODE
+          git checkout -q -- src
+          "with the plant: pytest exit $code, sweep exit $sweep"
+          if ($code -ne 1 -or $sweep -ne 1) { throw 'the plant was expected to fail both' }
+          exit 0
+      - name: Item 7, the refusal at the two ends of the calendar, in five time zones
+        if: ${{ !cancelled() }}
+        run: |
+          $wrong = 0
+          foreach ($zone in 'UTC', 'E. South America Standard Time', 'Tokyo Standard Time', 'Line Islands Standard Time', 'Dateline Standard Time') {
+            Set-TimeZone -Id $zone
+            "== $((Get-TimeZone).Id)"
+            uv run python proof/refusals.py
+            if ($LASTEXITCODE -ne 0) { $wrong++ }
+          }
+          "zones with a wrong answer: $wrong"
+          "key left in HKCU: $(Test-Path 'HKCU:\Software\ritmelli-setup-test-*')"
+          if ($wrong) { throw 'refusal() raised or lost the refusal' }
+          exit 0
+      - name: Item 4, the clock leaves UTC
+        if: ${{ !cancelled() }}
+        run: |
+          Set-TimeZone -Id 'E. South America Standard Time'
+          "now: $((Get-TimeZone).Id)"
+          uv run python -c "from datetime import datetime; print(datetime(2026, 4, 3, 10, 20, 30).astimezone())"
+      - name: Item 4, the tests of the setup choice
+        if: ${{ !cancelled() }}
+        run: uv run pytest -v -rs src/ritmelli/machine/setup_choice_test.py
+      - name: Item 4, the key is gone after the run
+        if: ${{ !cancelled() }}
+        run: |
+          $left = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          "after the run: $left"
+          New-Item 'HKCU:\Software\ritmelli-setup-test-control' | Out-Null
+          $seen = Test-Path 'HKCU:\Software\ritmelli-setup-test-*'
+          Remove-Item 'HKCU:\Software\ritmelli-setup-test-control'
+          "with a key left on purpose: $seen"
+          if ($left -or -not $seen) { throw 'a key of the test stayed in HKCU, or Test-Path does not see one' }
+      - name: Item 5, plant, the day read as the month
+        if: ${{ !cancelled() }}
+        run: |
+          $file = 'src/ritmelli/machine/setup_choice.py'
+          (Get-Content $file -Raw).Replace('"%Y-%m-%d %H:%M:%S"', '"%Y-%d-%m %H:%M:%S"') | Set-Content $file -NoNewline
+          if (-not (git diff --name-only -- $file)) { throw 'the plant changed nothing' }
+          git diff -U0 -- $file
+          uv run pytest -q src/ritmelli/machine/setup_choice_test.py
+          $code = $LASTEXITCODE
+          git checkout -q -- $file
+          "with the plant: pytest exit $code"
+          if ($code -ne 1) { throw 'the plant was expected to fail the tests' }
+          exit 0
+      - name: Control, a time read as UTC fails with this clock
+        if: ${{ !cancelled() }}
+        run: |
+          $file = 'src/ritmelli/machine/setup_choice.py'
+          (Get-Content $file -Raw).Replace('.astimezone()', '.replace(tzinfo=__import__("datetime").UTC)') | Set-Content $file -NoNewline
+          if (-not (git diff --name-only -- $file)) { throw 'the control changed nothing' }
+          git diff -U0 -- $file
+          uv run pytest -q src/ritmelli/machine/setup_choice_test.py
+          $code = $LASTEXITCODE
+          git checkout -q -- $file
+          "with a time read as UTC: pytest exit $code"
+          if ($code -ne 1) { throw 'the control was expected to fail the tests' }
+          exit 0
+      - name: Item 8, the script of the card and the sweep
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          bash proof/item8.sh
+          uv run python proof/sweep_text.py
