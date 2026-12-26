@@ -1,9 +1,15 @@
+from dataclasses import replace
+
+from ritmelli.features.devices.on_device_list_changed import device_list_changed
+from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.sound_device.effects import (
     CheckDevices,
+    DeviceListChanged,
+    DevicesOpened,
     MicSetupEnded,
     OpenDevices,
     RunMicSetup,
@@ -31,3 +37,20 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -
     assert error is not None and done.effects == ()
     assert done.state[DevicesState].mic_setup_for == ("Headset", USB)
     assert (error.key, error.params) == ("devices.mic_not_ready", {"name": USB})
+
+
+def test_a_mic_setup_that_ended_as_a_choice_opens_is_read_by_its_answer() -> None:
+    choice = OpenDevices("usb", None, lane="devices.choose")
+    choosing = replace(CHOSEN[DevicesState], choosing=choice.lane, list_reopens=1)
+    done, every = MicSetupEnded(RunMicSetup(USB), None), CheckDevices(False)
+    ended = mic_setup_ended(State().put(choosing), done)
+    checked = replace(choosing, mic_setup_for=(USB,), silent_checked=True)
+    assert ended == Outcome(
+        State().put(replace(checked, list_reopens=-1)), effects=(every,)
+    )
+    listed = device_list_changed(
+        ended.state, DeviceListChanged((USB,), ("Phones",), USB, "Phones")
+    )
+    for each, asked in ((ended.state, "usb"), (listed.state, USB)):
+        answered = devices_opened(each, DevicesOpened(choice, USB, None))
+        assert answered.effects[2:] == (OpenDevices(asked, None),)
