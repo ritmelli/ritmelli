@@ -1,53 +1,37 @@
 import asyncio
 import ssl
-from collections.abc import Awaitable, Callable
 
 import aiohttp
 import pytest
 from aiohttp import web
-from aiohttp.test_utils import TestServer
+from aiohttp.test_utils import RawTestServer
 
 from ritmelli.ports.session.outbound import Outbound
 
 TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
-def serving(
-    answer: Callable[[web.Request], Awaitable[web.StreamResponse]],
-) -> TestServer:
-    made = web.Application()
-    made.router.add_get("/{asked}", answer)
-    return TestServer(made, host="127.0.0.1")
-
-
-async def raised(asking: Awaitable[object]) -> tuple[type[Exception], str] | None:
-    try:
-        await asking
-    except Exception as error:
-        return type(error), str(error)
-    return None
-
-
 def test_each_redirect_raises_and_the_address_it_names_is_never_asked() -> None:
     reached: list[str] = []
 
-    async def elsewhere(request: web.Request) -> web.Response:
+    async def elsewhere(request: web.BaseRequest) -> web.Response:
         reached.append(request.path)
         return web.Response()
 
-    async def told(status: int) -> list[tuple[type[Exception], str] | None]:
-        async def redirect(_: web.Request) -> web.Response:
+    async def told(status: int) -> list[tuple[type, str]]:
+        async def redirect(_: web.BaseRequest) -> web.Response:
             there = str(other.make_url("/there"))
             return web.Response(status=status, headers={"Location": there})
 
         async with (
-            serving(elsewhere) as other,
-            serving(redirect) as relay,
+            RawTestServer(elsewhere) as other,
+            RawTestServer(redirect) as relay,
             Outbound(TLS).opened() as session,
         ):
             here = relay.make_url("/here")
             asked = session.get(here), session.ws_connect(here)
-            return [await raised(each) for each in asked]
+            ended = await asyncio.gather(*asked, return_exceptions=True)
+            return [(type(each), str(each)) for each in ended]
 
     for status in (301, 302, 303, 307, 308):
         refused = aiohttp.ClientError, f"the relay answered {status}, a redirect"
@@ -55,7 +39,7 @@ def test_each_redirect_raises_and_the_address_it_names_is_never_asked() -> None:
 
 
 def test_with_no_redirect_a_get_and_a_websocket_go_through() -> None:
-    async def answer(request: web.Request) -> web.StreamResponse:
+    async def answer(request: web.BaseRequest) -> web.StreamResponse:
         if request.path == "/get":
             return web.Response(text="got")
         socket = web.WebSocketResponse()
@@ -64,7 +48,7 @@ def test_with_no_redirect_a_get_and_a_websocket_go_through() -> None:
         return socket
 
     async def talk() -> tuple[str, str]:
-        async with serving(answer) as relay, Outbound(TLS).opened() as session:
+        async with RawTestServer(answer) as relay, Outbound(TLS).opened() as session:
             async with session.get(relay.make_url("/get")) as response:
                 got = await response.text()
             async with session.ws_connect(relay.make_url("/socket")) as socket:
