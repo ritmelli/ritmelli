@@ -17,7 +17,7 @@ from ritmelli.ports.invite.effects import (
 )
 from ritmelli.update.download_test import local_url
 
-INVITE = "Saturday-0123456789_aBcDeF"
+INVITE = "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"
 GOOD = '{"place": "Turma do sábado / Geral", "by": "Ana", "expires_in_s": 540}'.encode()
 CUT = 0
 
@@ -54,13 +54,17 @@ class Relay(http.server.BaseHTTPRequestHandler):
 
 
 @pytest.fixture
-def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def local_relay(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> Iterator[None]:
     no_roots = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     monkeypatch.setattr(run, "tls", lambda: no_roots)
     Relay.asked.clear()
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
         yield
+    printed, logged = capsys.readouterr()
+    assert printed == "" and INVITE not in logged
 
 
 pytestmark = pytest.mark.usefixtures("local_relay")
@@ -71,13 +75,16 @@ def answer(status: int, body: bytes, *fields: int | str) -> tuple[FindInvite, Ev
     sent = FindInvite(INVITE)
     told: SimpleQueue[Event] = SimpleQueue()
     run.find_invite(sent, told.put)
-    return sent, told.get()
+    event = told.get()
+    assert isinstance(event, InviteFound | InviteRefused | InviteUnreached)
+    assert event.of is sent
+    return sent, event
 
 
 def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -> None:
     sent, event = answer(200, GOOD)
-    assert event == InviteFound(sent, "Turma do sábado / Geral", "Ana")
-    body = b'{"invite": "Saturday-0123456789_aBcDeF"}'
+    assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
+    body = b'{"invite": "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"}'
     assert Relay.asked == [("/session/v1/invite", "application/json", body)]
 
 
@@ -89,7 +96,7 @@ def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
         "by": f"\u2029\u3000{kept}\r\n\u2028\u2029{'n' * 100}\u2028",
     }
     sent, event = answer(200, json.dumps(said).encode())
-    assert event == InviteFound(sent, kept + "x" * 73, kept + "n" * 74)
+    assert event == InviteFound(sent, place=kept + "x" * 73, by=kept + "n" * 74)
 
 
 def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
@@ -125,7 +132,7 @@ def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
     good = (full, 4096), (said, 30, padded), (bom,), (chunks, coded), (trailed, coded)
     for body, *fields in good:
         sent, event = answer(200, body, *fields)
-        assert event == InviteFound(sent, "Here", "Ana")
+        assert event == InviteFound(sent, place="Here", by="Ana")
     joined, spaced = "Content-Length: 30, 128", "Content-Length : 128"
     sizes = [(31,), (-30,), (30, 128), (30, 30, 128), (30, 128, 30), (128, 30, 30)]
     bad: list[tuple[bytes, *tuple[int | str, ...]]] = [(said, *each) for each in sizes]
