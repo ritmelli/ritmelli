@@ -4,5 +4,6 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 
 @on(TransitionFailed)
-def transition_failed(state: State, _event: TransitionFailed, /) -> Outcome[Result]:
-    return given_up(state, "planning")
+def transition_failed(state: State, event: TransitionFailed, /) -> Outcome[Result]:
+    dropped = event.of.load.streaming and event.reason == "short_start"
+    return given_up(state, "planning", again=dropped)
