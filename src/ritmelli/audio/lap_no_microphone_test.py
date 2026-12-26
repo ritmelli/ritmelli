@@ -21,7 +21,7 @@ def voiced(memory: Memory) -> int:
     return sum(bool(block.any()) for block in memory.blocks)
 
 
-def test_the_rest_of_a_converted_voice_never_plays_in_the_speakers_or_later() -> None:
+def test_the_rest_of_a_converted_voice_drains_and_never_plays_in_the_speakers() -> None:
     heard = list[int]()
     for alone in (False, True):
         ring, speakers = Fake(), Memory()
