@@ -1,5 +1,6 @@
 """The stall watch: a thread that asks each part of the app, each TURN_S, whether it
-goes on, and records one that does not. It only reads, and restarts nothing."""
+goes on, and records one that does not. It also records a sleep, a suspension and a
+held interpreter. It only reads, and restarts nothing."""
 
 import time
 from collections import defaultdict
@@ -42,7 +43,8 @@ def _read() -> Clocks:
 
 def clocks() -> Clocks:
     """What holds the app between two of the clocks counts in one and not in the other.
-    So a read held for TORN_S or more is thrown away for a second one, the last."""
+    So a read held for TORN_S or more is thrown away for a second one, the last. When
+    that one is held too, `turn` makes up for it, so no hold is told as a sleep."""
     now = _read()
     return _read() if time.monotonic() - now.real >= TORN_S else now
 
@@ -62,8 +64,10 @@ class StallWatch:
         self._quiet_until = defaultdict[str, float](float)
 
     def turn(self, now: Clocks, /, *, last: bool) -> None:
-        before, self._before = self._before, now
-        turn, real, worked = map(sub, now, before)
+        before = self._before
+        real = max(now.real, before.real + now.awake - before.awake)
+        self._before = now._replace(real=real)
+        turn, real, worked = map(sub, self._before, before)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
         if held and worked >= turn * WORKED:
             stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
@@ -75,7 +79,7 @@ class StallWatch:
             slept = partial(diagnostics.reason, lasted_seconds=asleep)
             self._tell(slept, "app.slept", asleep)
         for part in self._parts:
-            if max(turn, real) >= LONG_TURN_S:
+            if real >= LONG_TURN_S:
                 part.skip(now.awake, turn)
             if part.told or not last:
                 part.see(now.awake)
@@ -89,11 +93,14 @@ class StallWatch:
 
 
 def start() -> Callable[[], None]:
-    """Gives what stops it. A turn that breaks leaves a fault, and the next one runs."""
+    """Gives what stops it. A turn that breaks leaves a fault, and the next one runs.
+    The first read of the clocks is kept, since no other shows a hold right after it.
+    But when the time awake went on in it, the hold came between two of the clocks."""
     stopped = Event()
 
     def watch() -> None:
-        now = clocks()
+        began, first = awake(), _read()
+        now = clocks() if first.awake - began >= TORN_S else first
         watching, last = StallWatch(parts(now.awake), now), False
         while not last:
             last = stopped.wait(TURN_S)

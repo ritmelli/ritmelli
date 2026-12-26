@@ -59,6 +59,7 @@ def test_a_long_turn_held_the_interpreter_only_when_the_app_worked_in_it(
     assert opens == [("reason", False)] * 2
     assert pc.told(Clocks(4.0, 4.0, 0.5)) == [interpreter(5.0)]
     assert pc.told(Clocks(19.0, 19.0, 1.0)) == [suspended(20.0)]
+    assert pc.told(Clocks(19.0, 19.0, 1.95)) == [suspended(20.0)]
     assert pc.told(2.0, sound="x") == [suspended(3.0)]
     shorter = [("stall.sound", {"seconds": 3.5})]
     assert pc.told(0.0, held(1.5), sound="xxx") == shorter
@@ -84,6 +85,16 @@ def test_a_hold_is_told_whole_as_the_clocks_are_read_and_not_as_the_app_closes(
     assert pc.told(held(4.0)) == [interpreter(5.0)]
     pc.after = 2, 6
     assert pc.told(1.5, sound="xx") == [suspended(4.0)]
+    assert pc.told(4.0, asleep(2.5)) == [suspended(9.0)]
+    assert pc.told(0.0, starting=4.0) == []
+    for reads in (1, 2, 3):
+        pc.after = (reads,)
+        assert pc.told(0.0, starting=4.0) == []
+        assert pc.told(asleep(2.5), starting=1.0) == []
+    assert pc.told(0.0, starting=NIGHT) == [SLEPT]
+    pc.after = (4,)
+    first = [pc.told(0.0, starting=each) for each in (held(5.0), 90.0, NIGHT)]
+    assert first == [[interpreter(6.0)], [suspended(91.0)], [SLEPT]]
 
 
 def test_what_repeats_is_told_once_a_minute_and_what_lasts_a_minute_always(
@@ -99,6 +110,12 @@ def test_what_repeats_is_told_once_a_minute_and_what_lasts_a_minute_always(
         slept,
         SLEPT,
     ]
+    assert pc.told(59.0, 4.0) == [long]
+    assert pc.told(4.0, *[0.0] * 54, 4.0) == [often]
+    assert pc.told(4.0, Clocks(9.0, 28809.0, 0.5)) == [often, SLEPT]
+    both = pc.told(held(4.0), Clocks(9.0, 28809.0, 1.0))
+    assert both == [interpreter(5.0), SLEPT]
+    assert pc.told(asleep(4.0), Clocks(57.0, 61.0, 0.0)) == [slept, suspended(58.0)]
     assert pc.told(4.0, 49.0, writing=10.0) == [often, long]
     told = pc.told(held(4.0), held(49.0), writing=10.0)
     assert told == [interpreter(5.0), interpreter(60.0)]
@@ -114,3 +131,4 @@ def test_the_minute_goes_from_when_a_line_is_out_in_time_awake_for_each_code_apa
     slept = ("app.slept", {"lasted_seconds": 4.0})
     turns = held(4.0), 4.0, asleep(4.0)
     assert pc.told(*turns, *turns) == [interpreter(5.0), suspended(5.0), slept]
+    assert pc.told(*turns[::-1]) == [slept, suspended(5.0), interpreter(5.0)]

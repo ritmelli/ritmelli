@@ -60,17 +60,24 @@ class Pc:
         self,
         *held: Clocks | float,
         sound: str | Sequence[Meter | None] = "",
+        starting: Clocks | float = 0.0,
         closed: Clocks | float = 0.0,
         writing: Clocks | float = 0.0,
     ) -> list[tuple[str, Any]]:
         """The code and the numbers of each line. A number held the app with no work,
         for so many seconds. `sound` is the script of the sound, or the meters the one
-        of the app gives: the first as the watch starts, and the last from then on. The
-        app closes `closed` after the last turn, and `writing` holds the first line
-        before it is out. The `at` of a line is its second awake."""
+        of the app gives: the first as the watch starts, and the last from then on.
+        `starting` holds the app in the first read of the clocks, which begins with one
+        more of the time awake. The app closes `closed` after the last turn, and
+        `writing` holds the first line before it is out. The `at` of a line is its
+        second awake."""
         now, left, ended = Clocks(100.0, 28900.0, 7.0), iter(held), threading.Event()
-        holds: Iterator[Clocks | float] = iter(())
-        delay, after = iter([writing]), self.after
+
+        def after(by: Clocks | float, /) -> Iterator[Clocks | float]:
+            return iter([by if reads in self.after else 0.0 for reads in range(8)])
+
+        holds, delay = after(starting), iter([writing])
+        next(holds)
 
         def go_on(by: Clocks | float, /) -> None:
             nonlocal now
@@ -98,7 +105,7 @@ class Pc:
                     ended.set()
                 else:
                     go_on(timeout or 0.0)
-                holds = iter([by if reads in after else 0.0 for reads in range(8)])
+                holds = after(by)
                 go_on(next(holds))
                 return ended.is_set()
 
