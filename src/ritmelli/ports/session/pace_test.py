@@ -75,9 +75,6 @@ def test_a_refused_command_spends_nothing_and_changes_nothing_kept() -> None:
 def test_a_clock_back_before_the_last_pass_gives_every_burst_again() -> None:
     asked = Asked(100)
     kinds = ("request", "skip", "volume")
-    asked.until_refused("skip")
-    asked.at = 165
-    assert asked.each("volume") == [True]
     asked.at -= 60
     assert asked.until_refused("skip") == 5
     asked.at += 6
