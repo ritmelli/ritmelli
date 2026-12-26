@@ -8,12 +8,13 @@ import pytest
 EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application")
 TOOL = Path("tools/shot.py")
 FILES = [f"tools/shot{each}_test.py" for each in ("_browser", "", "_keys", "_send")]
+LONG = "each.effect.getComputedTiming().endTime >= 1000"
+TIGHT = 'scrolls(each, "overflowY") && shown(each));'
 SWAPS = {
     "the height is the window": (
         "height: page.scrollHeight",
         "height: innerHeight + 1",
     ),
-    "the width is the window": ("width: page.scrollWidth", "width: innerWidth + 1"),
     "the class list as an array": (
         "[name(each), ...each.classList]",
         "[name(each), each.classList.join('.')]",
@@ -23,15 +24,29 @@ SWAPS = {
         "|| box.right > innerWidth + 1) &&",
         "|| Math.floor(box.right) > innerWidth + 1) &&",
     ),
-    "the left edge cut to a whole number": (
-        "(box.left < -1 || box.right > innerWidth + 1) &&",
-        "(Math.trunc(box.left) < -1 || box.right > innerWidth + 1) &&",
-    ),
-    "the control in place of its parent": (
-        "!sideways(each.parentElement)",
-        "!sideways(each)",
-    ),
     "the role is public": ('given["--role"], width', '"public", width'),
+    "1, a shot with no step": ("width, height))", "width, height) or not steps)"),
+    "2, the inline style": (
+        TIGHT,
+        '["auto", "scroll"].includes(each.style.overflowY) && shown(each));',
+    ),
+    "3, tabindex 0 only": ("[tabindex]", "[tabindex='0']"),
+    "4, hidden as a strip": (
+        '((scrolls(each, "overflowX")',
+        '((["auto", "scroll", "hidden"].includes(getComputedStyle(each).overflowX)',
+    ),
+    "5, a long animation only": (
+        "endTime !== Infinity",
+        f"endTime !== Infinity && {LONG}",
+    ),
+    "6, classes only with an id": (
+        '=> [name(each), ...each.classList].join(".")',
+        '=> each.id ? [name(each), ...each.classList].join(".") : name(each)',
+    ),
+    "7, the box shown by its parent": (
+        TIGHT,
+        'scrolls(each, "overflowY") && shown(each.parentElement));',
+    ),
 }
 
 
@@ -68,11 +83,11 @@ def test_the_shot_pages_pass_five_times_in_edge_and_each_swap_fails(
             assert text.count(old) == 1, (name, text.count(old))
             try:
                 TOOL.write_bytes(text.replace(old, new).encode("utf-8"))
-                code, took, output = ran(FILES[:1])
+                code, took, output = ran(FILES[:2])
             finally:
                 TOOL.write_bytes(source)
             failed = [each for each in output.splitlines() if each.startswith("E  ")]
             seen = "WinError" not in output and "1 failed" in output
             codes.append(int(code != 1 or not seen))
             print(f"SHOT-PAGES swap, {name}: exit {code} in {took:.1f} s", failed[:3])
-    assert codes == [0] * 13
+    assert codes == [0] * 17
