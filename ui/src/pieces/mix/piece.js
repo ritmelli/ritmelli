@@ -155,7 +155,6 @@ export function mount(root, { send, mirror, t }) {
       });
     };
     const settleKept = () => {
-      if (!alone()) kept = edit = null;
       if (!kept || mirror.rev < 0) return;
       const last = kept;
       kept = edit = null;
