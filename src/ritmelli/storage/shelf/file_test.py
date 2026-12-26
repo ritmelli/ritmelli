@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.kernel.codec import Json
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf
+from ritmelli.storage.shelf.file import Shelf, Waiting
 
 
 def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
@@ -107,3 +107,5 @@ def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None
 def test_a_shelf_is_frozen() -> None:
     with pytest.raises(FrozenInstanceError):
         delattr(file.opened(None, None), "records")
+    with pytest.raises(FrozenInstanceError):
+        delattr(Waiting("a.webm", 1, 1), "size")
