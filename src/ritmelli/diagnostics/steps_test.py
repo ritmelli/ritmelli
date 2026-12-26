@@ -136,24 +136,35 @@ def test_the_last_steps_come_oldest_first_also_while_another_is_added() -> None:
     assert names == [[*map(str, range(3, 1003))], [], ["1001", "1002"], ["1003"]]
 
 
+def test_a_refusal_no_apply_gave_is_a_step_that_takes_the_count_before_it(
+    recorded: list[Any],
+) -> None:
+    recent = Recent()
+    recent.add("waveform", None, Role.PHONE, (PICK, STATE), 0.0, WAITS)
+    recent.refuse("waveform", Role.PHONE, "no.room", 1.2345678)
+    [step] = recent(9)
+    assert [made() for made in recorded] == [step]
+    del step["at"], step["up"]
+    ended = {"role": "phone", "result": "no.room", "ms": 1234.6, "counted": 1}
+    assert step == {"kind": "step", "opens": False, "name": "waveform", **ended}
+
+
 @pytest.mark.usefixtures("recorded")
 def test_steps_that_cross_are_told_in_the_order_they_are_kept() -> None:
     recent = Recent()
     told, rivals = list[str](), list[threading.Thread]()
 
-    def adds(name: str, /) -> None:
-        recent.add(name, None, None, (PICK, print), 0.0, None)
-
     def put(made: Callable[[], calls.Record], /) -> None:
         name = made()["name"]
         if name == "first":
-            rivals.append(threading.Thread(target=adds, args=("another thread",)))
+            refused = ("another thread", Role.PC, "no.room", 0.0)
+            rivals.append(threading.Thread(target=recent.refuse, args=refused))
             rivals[0].start()
             rivals[0].join(0.2)
         told.append(name)
 
     calls.record_with(put)
-    adds("first")
+    recent.add("first", None, None, (PICK, print), 0.0, None)
     rivals[0].join()
     names = ["first", "another thread"]
     assert told == [each["name"] for each in recent(9)] == names

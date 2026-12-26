@@ -1,9 +1,11 @@
 import asyncio
 import json
 import secrets
+import time
 import weakref
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
+from concurrent.futures import Future
 from contextlib import suppress
 from dataclasses import asdict
 from typing import Any
@@ -11,8 +13,10 @@ from typing import Any
 from aiohttp import web
 from aiohttp.typedefs import Handler, Middleware
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.run import meter
+from ritmelli.diagnostics import steps
 from ritmelli.kernel import Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
@@ -40,6 +44,10 @@ STATUS = {
     "kernel.timeout": 504,
 }
 REFUSED = 409
+NOT_FROM_APPLY = frozenset(
+    "kernel.unknown_command kernel.not_allowed kernel.not_implemented"
+    " kernel.bad_argument kernel.timeout kernel.superseded".split()
+)
 ROLE = web.RequestKey("role", Role)
 PHONE = web.RequestKey("phone", str)
 
@@ -123,6 +131,20 @@ def _paired(reply: Reply, /) -> web.Response:
 
 def _refused(keeper: Keeper, key: str, /) -> web.Response:
     return _replied(keeper.snapshot().rev, None, message("ritmelli.kernel", key))
+
+
+async def _answered(
+    asked: Future[Reply], name: str, role: Role, contract: dict[str, Any], /
+) -> Reply:
+    began = time.perf_counter()
+    reply = await asyncio.wrap_future(asked)
+    if reply.error is not None and (key := reply.error.key) in NOT_FROM_APPLY:
+        waited = time.perf_counter() - began
+        known = name if name in contract["commands"] else "?"
+        steps.recent.refuse(known, role, key, waited)
+        if key == "kernel.timeout":
+            diagnostics.reason("command.timed_out", waited_seconds=waited)
+    return reply
 
 
 def _event(name: str, text: str, /) -> bytes:
@@ -245,7 +267,7 @@ def app(
             return _refused(keeper, "kernel.bad_body")
         name, role = request.match_info["name"], request[ROLE]
         asked = keeper.submit(name, args, role, request.headers.get(REQUEST_ID, ""))
-        reply = await asyncio.wrap_future(asked)
+        reply = await _answered(asked, name, role, contract)
         return _paired(reply) if name == "pair" else _replied(*reply)
 
     async def served(_: web.Request) -> web.Response:

@@ -1,6 +1,7 @@
-"""The steps: each command, event and effect the keeper ran, with no content. A step has
-its name, who asked, how it ended, how long it took, and the fields whose type is
-closed, so a field that comes later stays out unless its type lets it in."""
+"""The steps: each command, event and effect the keeper ran, and each command it refused
+before it ran or stopped waiting for, with no content. A step has its name, who asked,
+how it ended, how long it took, and the fields whose type is closed, so a field that
+comes later stays out unless its type lets it in."""
 
 import threading
 import time
@@ -109,13 +110,32 @@ class Recent:
                 if waits or (name in QUIET and result == "ok"):
                     self._counted += 1
                     return
-                counted, self._counted = self._counted, 0
-                told = name, of, role, result, took, held, counted
-                step = partial(_record, time.time(), time.monotonic(), *told)
-                self._steps.append(step)
-                calls.tell_later(step)
+                self._keep(name, of, role, result, took, held)
         except Exception as error:
             calls.fault(error, name)
+
+    def refuse(self, name: str, role: Role, key: str, waited: float, /) -> None:
+        """A command that ended in a refusal its apply did not give. When the apply ran,
+        its own step, or its count for a name in QUIET, came before this one."""
+        with self._door:
+            self._keep(name, None, role, key, waited, {})
+
+    def _keep(
+        self,
+        name: str,
+        of: str | None,
+        role: Role | None,
+        result: str,
+        took: float,
+        held: dict[str, object],
+        /,
+    ) -> None:
+        """Only with the door held."""
+        counted, self._counted = self._counted, 0
+        told = name, of, role, result, took, held, counted
+        step = partial(_record, time.time(), time.monotonic(), *told)
+        self._steps.append(step)
+        calls.tell_later(step)
 
 
 recent = Recent()
