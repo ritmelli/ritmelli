@@ -24,6 +24,12 @@ SDK_ORDER = [
     "SetMasterVolumeLevelScalar",
     "GetMasterVolumeLevel",
     "GetMasterVolumeLevelScalar",
+    "SetChannelVolumeLevel",
+    "SetChannelVolumeLevelScalar",
+    "GetChannelVolumeLevel",
+    "GetChannelVolumeLevelScalar",
+    "SetMute",
+    "GetMute",
 ]
 UNPLUGGED = 0x88890004 - (1 << 32)
 
