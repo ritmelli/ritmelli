@@ -26,10 +26,11 @@ function apart(name) {
  * then. So does its mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the
  * focus. A press on the dialog does nothing under it once it is gone. The click of a key or of a screen reader has no
  * press, and always counts. The focus starts on the title, since the window can come forward while the person types. It
- * goes back there when another link takes the dialog, with the text at its top, and when a click does not count: a
- * press of the mouse on Join leaves it on that key, where a Space would join. No press drags the text that is selected,
- * since the browser sends no click after a drag. The microphone is offered only where it can go without the music, and
- * comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * goes back there when another link takes the dialog, with the text at its top, and when a press does not count: the
+ * browser takes it to Join on the press, where a Space would then join. Only the main button counts, since the press
+ * of any other one takes the focus too and brings no click. No press drags the text that is selected, since the browser
+ * sends no click after a drag. The microphone is offered only where it can go without the music, and comes unmarked for
+ * each link. Its box is outside the form, where Enter would answer with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
@@ -131,7 +132,7 @@ export function mount(root, { send, mirror, t }) {
     addEventListener(type, (event) => {
       const part = partAt(event.target);
       const typed = event instanceof PointerEvent && !event.pointerType;
-      if (typed || (part === press.part && (!part || ask === press.ask))) return;
+      if (typed || (part === press.part && (!part || (!event.button && ask === press.ask)))) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (dialog.open) title.focus({ preventScroll: true });
