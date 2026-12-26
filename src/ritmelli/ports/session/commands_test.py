@@ -28,13 +28,13 @@ def error(key: str, **params: str) -> dict[str, Any]:
 
 AWAY = error("session.app_away")
 ASKED: Any = (
+    ("request", {}, error("kernel.bad_argument")),
     ("request", {"text": "three"}, {"data": FOUND}),
     ("skip", {}, error("kernel.effect_failed")),
     ("skip", {}, error("queue.play_failed", title=" Two\nÉ ")),
     ("skip", {}, error("queue.play_failed", title="")),
     ("skip", {}, error("queue.audio_missing", title="goNe" * 251)),
     ("skip", {}, error("queue.empty")),
-    ("request", {}, error("kernel.bad_argument")),
     ("volume", {"level": 1 / 3}, {"data": {"level": 1 / 3}}),
     ("pause", {}, {"data": None}),
     ("duck", {"db": 6.0, "ms": 2000}, {"data": {"duck": {"db": 6.0, "ms": 2000}}}),
