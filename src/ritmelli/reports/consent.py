@@ -26,7 +26,7 @@ def text(page: Path, /) -> str | None:
     return version
 
 
-def _sends(version: str | None, /) -> bool:
+def sends(version: str | None, /) -> bool:
     """Whether this version of the usage text says that the reports go out."""
     return version is not None and version.isdecimal() and int(version) >= SENDING
 
@@ -35,7 +35,7 @@ def agreed(telemetry: TelemetryState, shown: str | None, /) -> bool:
     """Whether the person said yes to the usage text the app shows, and that text says
     that the reports go out."""
     same = telemetry.text_version == shown
-    return telemetry.choice == "on" and same and _sends(shown)
+    return telemetry.choice == "on" and same and sends(shown)
 
 
 def started(
@@ -54,8 +54,8 @@ def started(
     again."""
     if refused is not None:
         later = since is None or (refused.at is not None and refused.at > since)
-        over = later or not _sends(telemetry.text_version)
-        if telemetry.choice is None or (_sends(refused.text) and over):
+        over = later or not sends(telemetry.text_version)
+        if telemetry.choice is None or (sends(refused.text) and over):
             return replace(telemetry, choice="off", text_version=refused.text)
     if since is None and agreed(telemetry, shown):
         return replace(telemetry, choice=None, text_version=None)

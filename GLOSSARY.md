@@ -175,6 +175,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - regra de saúde = health rule (a rule that tells something wrong that raised no error, such as a track that never leaves loading)
 - relatório = report (what the app writes down to send about one error, or when the person asks: where the error was, the last steps, the outline of the state and the version)
 - relay = relay (the server that the session child connects to)
+- remetente = sender (the thread that sends the reports that wait in the spool, and asks before each one which of them may still leave)
 - reprodução = playback (the feature that holds the deck, its track and its anchor)
 - reserva = reserve (a source child opened and warmed ahead, that answers one request and ends: a channel lookup takes one and opens another in its place)
 - resumo dos fontes = sources digest (a sha256 that changes only when a filter source changes)
