@@ -30,10 +30,10 @@
 #queue .section > .shuffle { margin-left: auto; }
 #queue :is(.shuffle, .repeat) svg { width: 17px; height: 17px; }
 #queue :is(.shuffle, .repeat)[aria-pressed="true"] { color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%); }
-/* In a contrast theme they take the system colors of a selection, under the mouse too, and on the phone, where they lie
-   on the cover, the one that is off takes the background of the page. */
+/* In a contrast theme they take the system colors of a selection, and on the phone, where they lie on the cover, the one
+   that is off takes the background of the page: both at rest, under the mouse and held down. */
 @media (forced-colors: active) {
-  [data-role="phone"] #queue :is(.shuffle, .repeat) { background: Canvas; }
+  [data-role="phone"] #queue :is(.shuffle, .repeat) { background: Canvas !important; }
   #queue :is(.shuffle, .repeat)[aria-pressed="true"] { color: HighlightText; background: Highlight !important; }
 }
 #queue li[data-qid] {
