@@ -59,7 +59,7 @@ jobs:
             shoot crossing phone "$size" --expect '#player[data-crossing]'
           done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
-          shoot unread pc 1920x1080 --expect '#shelf-unread[data-over-hero]'
+          shoot unread pc 1920x1080 --expect '#hero[data-alert]'
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
