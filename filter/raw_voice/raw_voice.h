@@ -159,8 +159,7 @@ struct RawVoiceMapped : RawVoiceInstance {
         }
     }
 
-    // Never in real time. It gives the place back as Free does at `now`: in the wait, it only beats. A second close
-    // does nothing
+    // Never in real time. It calls Free first. A second close does nothing
     void Close(int64_t now) {
         Free(now);
         if (area) {

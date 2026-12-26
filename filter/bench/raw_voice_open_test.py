@@ -28,6 +28,7 @@ READ_CONTROL = 0x20000
 SE_RESTORE_PRIVILEGE = 18
 TOKEN_DUPLICATE_AND_QUERY = 10
 LUA_TOKEN = 4
+PAGE_READWRITE = 4
 
 
 @pytest.fixture
@@ -85,6 +86,42 @@ def read_only(name: str, size: int) -> Mapped:
     return Mapped(handle, _winapi.MapViewOfFile(handle, reads, 0, 0, size), size)
 
 
+def map_of_the_system(name: str, access: str, size: int) -> ctypes.c_void_p:
+    """A map of `size` bytes that the system owns, with nothing written in it yet."""
+    kernel, advapi = ctypes.WinDLL("kernel32"), ctypes.WinDLL("advapi32")
+    nowhere, security = ctypes.c_void_p(-1), (ctypes.c_void_p * 3)(24)
+    read = advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    assert read(f"O:SY{access}", 1, ctypes.byref(security, 8), None)
+    made = kernel.CreateFileMappingW(nowhere, security, PAGE_READWRITE, 0, size, name)
+    kernel.LocalFree(ctypes.c_void_p(security[1]))
+    return ctypes.c_void_p(made)
+
+
+def open_maps_of_the_system(name: str, access: str, fresh: NDArray[np.void]) -> None:
+    """One too small for the area, which is let go of, and a whole one, made ready."""
+    for size in (4096, fresh.nbytes):
+        made, whole = map_of_the_system(name, access, size), size > 4096
+        raw = RawVoice(SECOND)
+        assert (raw.open(name, access) is not None) is whole
+        with closing(read_only(name, size)) as read:
+            wanted = fresh.view(np.uint8) if whole else 0
+            np.testing.assert_array_equal(read.memory, wanted)
+        if whole:
+            raw.close(NOW)
+        ctypes.WinDLL("kernel32").CloseHandle(made)
+
+
+def lose_the_place_in_a_wait_and_close(
+    name: str, text: str, loser: RawVoice, other: RawVoice
+) -> None:
+    other.open(name, text)
+    other.write(noise(4, 480, 1), NOW + 1043, NOW + 1043, *ABOUT)
+    loser.open(name, text)
+    loser.write(noise(5, 480, 1), NOW + 1544, NOW + 1600, *ABOUT)
+    other.write(noise(6, 480, 1), NOW + 2045, NOW + 2045, *ABOUT)
+    loser.close(NOW + 2050)
+
+
 def hand_over(name: str, text: str, other: int, fresh: NDArray[np.void]) -> None:
     first, second = RawVoice(FIRST), RawVoice(other)
     first.open(name, text)
@@ -110,12 +147,13 @@ def test_a_reader_of_an_open_area_gets_each_block_as_written(
 ) -> None:
     raw = RawVoice(FIRST)
     assert raw.open(name, access) is not None
-    with closing(read_only(name, fresh.nbytes)) as read:
-        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
-        read_back(raw, read.memory, fresh, UP_TO_HALF, spoken)
-        raw.close(NOW)
-        fresh["owner"] = 0
-        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
+    read = read_only(name, fresh.nbytes)
+    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
+    read_back(raw, read.memory, fresh, UP_TO_HALF, spoken)
+    raw.close(NOW)
+    fresh["owner"] = 0
+    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
+    read.close()
 
 
 def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_it(
@@ -136,6 +174,7 @@ def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_i
     squatter.close(NOW)
     with pytest.raises(FileNotFoundError):
         read_only(name, 1)
+    assert refused.open(name, access) is not None
     refused.close(NOW)
 
 
@@ -146,6 +185,7 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     at = raw.open(name, access)
     assert at is not None
     advapi = ctypes.WinDLL("advapi32")
+    kernel = ctypes.WinDLL("kernel32")
     security = ctypes.create_string_buffer(1024)
     size = ctypes.byref(ctypes.c_uint32())
     for token in (nullcontext(), no_administrator()):
@@ -160,6 +200,7 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     whole, reads = "CCDCLCSWRPSDRCWDWO", "CCLCRC"
     wanted = f"(A;;{whole};;;SY)(A;;{whole};;;LS)(A;;{reads};;;IU)(A;;{reads};;;WD)"
     assert re.sub(r"^D:\w*", "", text.value or "") == wanted
+    kernel.LocalFree(text)
     for again, wrong in ((name, access), (f"{name}b", "no access")):
         assert refused.open(again, wrong) is None
         refused.close(NOW)
@@ -170,7 +211,9 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
         np.testing.assert_array_equal(area["samples"][0, :480], noise(1, 480))
         left = area.copy()
         raw.close(NOW)
+        others = [kernel.CreateEventW(None, True, False, None) for _ in range(1000)]
         raw.close(NOW)
+        assert all(kernel.CloseHandle(ctypes.c_void_p(each)) for each in others)
         assert (area["owner"], area["written"]) == (0, 1)
         left["owner"] = 0
         np.testing.assert_array_equal(read.memory, left.view(np.uint8))
@@ -184,6 +227,8 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
     stranger.open(name, f"O:NS{access}{ANYONE}")
     assert RawVoice(SECOND).open(name, access + ANYONE) is None
     stranger.close(NOW)
+    stranger.open(f"{name}b", access)
+    open_maps_of_the_system(name, access + ANYONE, fresh)
     for maker, other in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
         text = f"O:{maker}{access}{ANYONE}"
         hand_over(name, text, other, fresh)
@@ -192,6 +237,7 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
         first.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
         mapped = open_existing(name, fresh.nbytes)
         assert mapped is not None
+        assert open_existing(name, fresh.nbytes + 4096) is None
         left = mapped.memory.copy()
         second.open(name, text)
         second.write(noise(2, 480, 1), NOW + 1, NOW + 1, *ABOUT)
@@ -210,6 +256,8 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
             (1040, 1040, 1040, FIRST, 1040, 2),
             (1041, 1041, 1042, 0, 1041, 3),
         ):
+            assert first.open(name, "no access") is None
+            assert first.open(f"{name}b", access) is None
             first.open(name, text)
             first.write(noise(3, 480, 1), NOW + ms, NOW + later, *ABOUT)
             first.close(NOW + closes)
@@ -217,4 +265,8 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
             assert (area["owner"], area["written"]) == (owner, written)
             assert area["owner_beat"] == NOW + beat
         second.close(NOW + 1042)
+        lose_the_place_in_a_wait_and_close(name, text, first, second)
+        assert (area["owner"], area["owner_beat"]) == (other, NOW + 2045)
+        second.close(NOW + 2050)
         mapped.close()
+    stranger.close(NOW)
