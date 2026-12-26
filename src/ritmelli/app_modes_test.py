@@ -97,8 +97,7 @@ def test_a_round_that_breaks_before_it_starts_fails_and_the_state_says_where(
         state: dict[str, Any] = run_state.read(folder)
         where, fault = state["fault"]["where"], state["fault"]["fault"]
         ours = [each["function"] for each in fault["frames"] if each["ours"]]
-        assert (state["estado"], where) == ("instalando", "round")
-        assert ours == ["_round", "_logged_round"]
+        assert (state["estado"], where, ours) == ("instalando", "round", ["_round"])
         assert fault["type"] == raised.type.__name__
         assert state["erro"] == f"{raised.type.__name__}: {raised.value}"
 
