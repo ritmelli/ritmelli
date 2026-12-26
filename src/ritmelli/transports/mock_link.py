@@ -26,10 +26,10 @@ status is not on, the rev of a refusal is -1.
 The server of a hosted page differs:
 - It sends a state only when what the page sees changed, so a page cannot wait for one
   with the rev of its reply.
-- Its age is null in a new session until the deck changes, and after a change while the
-  app was away. It stands while a song is paused or over, or waits in loading for its
-  stream, and a new status at the same anchor does not start it again. Here age always
-  counts from the last change, in every status. --mock never waits for a stream.
+- Its age is null until the deck changes: in a new session, and when the app comes back
+  with a change or with a song in loading. It stands while a song is paused or over, or
+  waits in loading for its stream, and a new status at the same anchor does not start it
+  again. Here age always counts from the last change. --mock never waits for a stream.
 - It refuses commands that come too fast, with link.slow_down, and args it does not
   know, with link.not_allowed. This link lets the app answer both.
 - Of data it sends only outcome, title and position, and a long text can come cut. Of an
