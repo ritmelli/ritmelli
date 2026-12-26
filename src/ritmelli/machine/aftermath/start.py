@@ -42,7 +42,7 @@ def _names() -> list[str]:
 class Reading:
     """The file keeps the bookmark of each reader in a line of JSON of its own, so a
     line that a power cut damaged loses only that one. While the file cannot be read, no
-    reader runs: with no bookmark it would tell again what it told. What breaks leaves
+    reader runs: with no bookmark it would tell twice or never. What breaks leaves
     one fault until it goes well again. A reader that ends once the app closes leaves no
     bookmark: the journal can be closed too, and it is better told twice than lost."""
 
