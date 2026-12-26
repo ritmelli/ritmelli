@@ -21,6 +21,10 @@ from ritmelli.audio.tuning import (
 type Done = Callable[[NDArray[np.uint8] | None, str], None]
 
 
+class NoWaveform(LookupError):
+    """No waveform of the track is kept: a refusal, not a failure."""
+
+
 def columns(sound: NDArray[np.float32], rate: int) -> NDArray[np.uint8]:
     size = round(rate * WAVE_STEP_S)
     count = len(sound) // size
@@ -76,6 +80,9 @@ class Waveforms:
     def get(self, key: str) -> NDArray[np.uint8] | None:
         with self._lock:
             return self._kept.get(key)
+
+    def count(self) -> int:
+        return len(self._kept)
 
     def whole(self, key: str) -> bool:
         with self._lock:
