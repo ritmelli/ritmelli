@@ -1,5 +1,5 @@
 """On real Windows, with the code of the app: the watch, the list of Windows, open_devices and the recovery of the
-headphones, on a virtual cable. What plays in "CABLE Input" is heard in "CABLE Output", so the voice that open_devices
+headphones, on a virtual cable. What plays in its "Speakers" is heard in "CABLE Output", so the voice that open_devices
 reads tells when the headphones really play. About a minute and a half in all.
 
 Usage: python headphones_measure.py   (needs reopen_measure.py next to it, for the other program that takes the card)"""
@@ -19,7 +19,7 @@ from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.win_volume.com import enter_com
 from ritmelli.ports.win_volume.run import devices
 
-OUT, MIC = "CABLE Input", "CABLE Output"
+OUT, MIC = "Speakers (VB-Audio Virtual Cable)", "CABLE Output (VB-Audio Virtual Cable)"
 BEGAN = time.monotonic()
 
 
@@ -65,16 +65,10 @@ def taken(seconds):
 enter_com()
 record_with(told)
 print(sd.__version__, sd.get_portaudio_version()[1], devices(), flush=True)
-RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like 'CABLE Input*' -and $_.InstanceId -like '*{0.0.0.*' }).InstanceId")
+RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like 'Speakers (VB-Audio*' -and $_.InstanceId -like '*{0.0.0.*' }).InstanceId")
 CARD = shell("(Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' }).InstanceId")
-for name, act, seconds in (
-    ("only the headphones leave, for less than a look", endpoint, 0),
-    ("only the headphones leave, for 5 s", endpoint, 5),
-    ("another program takes them for 7 s", taken, 7),
-    ("the whole card leaves, for less than a look", card, 0),
-):
-    print(f"\n## {name}", flush=True)
-    BEGAN = time.monotonic()
+
+def measure(act, seconds):
     opened = start._opened = wasapi.open_devices(sd, MIC, OUT, 8)
     stop, heard = threading.Event(), []
     sound = threading.Thread(target=play, args=(opened, stop, heard), daemon=True)
@@ -84,7 +78,10 @@ for name, act, seconds in (
     at = time.monotonic()
     act(seconds)
     done = time.monotonic()
-    time.sleep(9)
+    time.sleep(8)
+    played = opened.device._played
+    time.sleep(1)
+    played = opened.device._played - played
     end = time.monotonic()
     stop_watch()
     queued = opened.device._written - opened.device._played
@@ -95,9 +92,23 @@ for name, act, seconds in (
     gaps = [(round(a - at, 2), round(b - at, 2)) for a, b in zip(edges, edges[1:]) if b - a > 0.2]
     times = [each for each, _ in heard]
     widest = max((b - a for a, b in zip(times, times[1:])), default=0)
-    say(f"the act took {done - at:.2f} s; the headphones silent {gaps}; playing at the end {bool(loud) and end - loud[-1] < 0.3}, blocks queued {queued}")
+    say(f"the act took {done - at:.2f} s; the headphones silent {gaps}; playing at the end {bool(loud) and end - loud[-1] < 0.3}, blocks queued {queued}, blocks the new stream took in the last second {played}")
     say(f"microphone: last block {end - times[-1]:.2f} s before the end, widest gap {1000 * widest:.0f} ms")
     start._opened = None
     opened.close()
     sd._terminate()
     sd._initialize()
+
+
+for name, act, seconds in (
+    ("only the headphones leave, for less than a look", endpoint, 0),
+    ("only the headphones leave, for 5 s", endpoint, 5),
+    ("another program takes them for 7 s", taken, 7),
+    ("the whole card leaves, for less than a look", card, 0),
+):
+    print(f"\n## {name}", flush=True)
+    BEGAN = time.monotonic()
+    try:
+        measure(act, seconds)
+    except Exception as error:
+        print(f"  CRASHED {type(error).__name__}: {error}", flush=True)

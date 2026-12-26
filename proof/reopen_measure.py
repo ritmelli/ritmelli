@@ -1,6 +1,6 @@
 """On real Windows, with the sounddevice of the app and a virtual cable: does an output open again, with no
 Pa_Terminate, after its stream ended by itself, while the stream of the microphone stays open?
-What plays in "CABLE Input" is heard in "CABLE Output", so the microphone tells when the output really plays."""
+What plays in its "Speakers" is heard in "CABLE Output", so the microphone tells when the output really plays."""
 import subprocess
 import sys
 import threading
@@ -13,7 +13,7 @@ from ritmelli.ports.win_volume.com import enter_com
 from ritmelli.ports.win_volume.run import devices
 
 RATE, BLOCK = 48000, 480
-OUT, MIC = "CABLE Input", "CABLE Output"
+OUT, MIC = "Speakers (VB-Audio Virtual Cable)", "CABLE Output (VB-Audio Virtual Cable)"
 SHARED = {"samplerate": RATE, "blocksize": BLOCK, "dtype": "float32"}
 
 
@@ -169,7 +169,7 @@ if sys.argv[1:2] == ["hold"]:
 enter_com()
 print(sd.__version__, sd.get_portaudio_version()[1])
 print(devices())
-RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like 'CABLE Input*' -and $_.InstanceId -like '*{0.0.0.*' }).InstanceId")
+RENDER = shell("(Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like 'Speakers (VB-Audio*' -and $_.InstanceId -like '*{0.0.0.*' }).InstanceId")
 CARD = shell("(Get-PnpDevice -Class MEDIA -PresentOnly | Where-Object { $_.HardwareID -contains 'VBAudioVACWDM' }).InstanceId")
 print("render endpoint:", RENDER, "card:", CARD, flush=True)
 for name, act, amount in (
