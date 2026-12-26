@@ -20,12 +20,12 @@ class Episode:
     more than LATE_S late ends a wait at the look before it, and the wait starts over. A
     rule with no wait tells each `of` once each time it comes, and nothing when it ends,
     however late a look is. `counted` has the `once` of each time that counts in this
-    run of the app, of all the rules in the file of this one. With none given, the rule
-    counts by itself. The line that says a wait ended is never worth a report."""
+    run of the app, of all the rules in the file of this one. The line that says a wait
+    ended is never worth a report."""
 
-    def __init__(self, rule: Rule, counted: list[object] | None = None, /) -> None:
+    def __init__(self, rule: Rule, counted: list[object], /) -> None:
         self._rule = rule
-        self._counted = list[object]() if counted is None else counted
+        self._counted = counted
         self._began: tuple[object, float] | None = None
         self._told = False
         self._quiet_until = -math.inf

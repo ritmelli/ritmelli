@@ -16,5 +16,6 @@ def silent_midway(now: Look, before: Look, /) -> Wrong | None:
     said = {each.state[PlaybackState].status for each in (before, now)}
     if said != {"playing"} or now.meter.frame == before.meter.frame:
         return None
-    silent = wrong_on_deck(now)._replace(alone=of_a_file(now.state))
-    return silent if now.meter.seconds == before.meter.seconds else None
+    if now.meter.seconds != before.meter.seconds:
+        return None
+    return wrong_on_deck(now)._replace(alone=of_a_file(now.state))

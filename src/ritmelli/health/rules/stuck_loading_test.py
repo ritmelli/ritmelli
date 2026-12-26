@@ -26,7 +26,7 @@ def loading(track: Track, *downloads: Download, sent: bool = False) -> State:
 
 def watch(*looks: tuple[float, State]) -> None:
     [found] = [each for each in rules if each.check is stuck_loading]
-    episode = Episode(found)
+    episode = Episode(found._replace(opens=1), [])
     for now in [look(at, state) for at, state in looks]:
         episode.see(now, now)
 
@@ -49,6 +49,7 @@ def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
         (code, {"over": False, **track, **waits}),
         (code, {"over": True, "lasted_seconds": 58.0}),
     ]
+    assert [each["opens"] for each in recorded] == [True, False]
 
 
 def test_a_slow_load_that_still_plays_is_not_stuck(recorded: Told) -> None:
@@ -66,9 +67,10 @@ def test_another_track_and_a_save_that_moves_start_the_wait_over(
     moved = loading(TRACK, replace(SAVE, progress=0.4567))
     watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (84.0, moved))
     assert recorded == []
-    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (85.0, moved))
-    [told] = recorded
+    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (85.0, moved), (90.0, other))
+    told, over = recorded
     assert (told["numbers"]["saving"], told["numbers"]["saved"]) == (True, 0.46)
+    assert (told["opens"], over["opens"]) == (False, False)
 
 
 def test_it_says_the_kind_of_the_track_and_a_save_it_waits_for_does_not_count() -> None:

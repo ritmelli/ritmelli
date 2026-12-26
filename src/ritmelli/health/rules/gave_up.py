@@ -1,10 +1,11 @@
 import re
 
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.video_id import video_id
 from ritmelli.features.queue.state import QueueState
 from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.sources.offline import offline
-from ritmelli.sources.video_error import video_error
+from ritmelli.sources.rate_limit import RATE_LIMIT
 
 FFMPEG_EXIT = re.compile(r"ffmpeg did not exit with code 0: (\d+)?")
 SERVER_REFUSED = 8
@@ -24,13 +25,14 @@ def _audio_lost(said: str, /) -> bool:
 
 
 def _counted_once(said: str, title: object, /) -> object:
-    """The song of a failure that says nothing of YouTube or of the app when the person
-    asks for it again: a video that does not play, and one with no text, such as a file
-    that is gone. The id of the video, when the text has it, is the same by any link."""
-    if said and not video_error(said):
-        return None
+    """The song that failed. Asked for again it says nothing new, whatever its failure,
+    so it counts once. The id of its video is the same by any link: the text begins with
+    it, or the title is still the link. YouTube holding this PC back is of no song, and
+    counts each time. Its words come after the id, which can have 429 in it."""
     video = VIDEO_ID.match(said)
-    return video[0] if video else title
+    if RATE_LIMIT.search(said, video.end() if video else 0):
+        return None
+    return video[0] if video else video_id(str(title)) or title
 
 
 def _failed(now: Look, before: Look, /) -> Wrong | None:

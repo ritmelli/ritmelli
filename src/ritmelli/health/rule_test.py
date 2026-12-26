@@ -17,7 +17,7 @@ OPENS = {
 
 
 def test_a_rule_joins_the_list_with_its_code_and_its_wait() -> None:
-    assert Rule("voice.effect_not_taken", UNTAKEN_S, untaken_effect) in rules
+    assert Rule("voice.effect_not_taken", UNTAKEN_S, untaken_effect, 0) in rules
 
 
 def test_only_these_rules_are_ever_worth_a_report() -> None:

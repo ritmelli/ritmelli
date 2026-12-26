@@ -28,7 +28,7 @@ def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list
             return wrong._replace(once=of)
         return None if of == "." else wrong
 
-    episode = Episode(Rule("deck.odd", after, check, opens))
+    episode = Episode(Rule("deck.odd", after, check, opens), [])
     looks = [look(float(second), State()) for second in range(len(seconds))]
     told_at: list[float] = []
     for before, now in pairwise(looks):
@@ -83,7 +83,7 @@ def always(
         return Wrong("a", {"now": now.at}) if now.at < until else None
 
     recorded.clear()
-    episode = Episode(Rule("deck.odd", after, check))
+    episode = Episode(Rule("deck.odd", after, check, 0), [])
     looks = [look(at, State()) for at in ats]
     for before, now in pairwise([looks[0], *looks]):
         episode.see(now, before)

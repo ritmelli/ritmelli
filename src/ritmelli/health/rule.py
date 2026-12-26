@@ -46,7 +46,7 @@ class Rule(NamedTuple):
     code: LiteralString
     after: float
     check: Check
-    opens: int = 0
+    opens: int
 
 
 rules: list[Rule] = []
