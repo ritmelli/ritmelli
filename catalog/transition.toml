@@ -5,7 +5,12 @@ stage = {type = "Literal['idle', 'waiting', 'due', 'finding', 'planning', 'armed
 qid = {type = "str | None", default = "None", shown = ["phone"]}
 armed = {type = "Armed | None", default = "None"}
 burst = {type = "Literal['asked', 'changed'] | None", default = "None"}
+passed = {type = "PassedOver | None", default = "None"}
 
 [type.Armed]
 entry = {type = "Entry"}
 plan = {type = "Plan"}
+
+[type.PassedOver]
+song = {type = "str"}
+count = {type = "int"}
