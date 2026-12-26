@@ -65,6 +65,9 @@ class Meeting(threading.Condition):
 
             def __exit__(self, *_: object) -> None:
                 self.lock.release()
+                name = threading.current_thread().name
+                if name == "ritmelli-planner" and "blocked" in met.steps:
+                    assert met.until("dropped")
 
         class Raced(Claims):
             @override
