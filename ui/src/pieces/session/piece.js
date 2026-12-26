@@ -20,9 +20,10 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * leaves the reason, for the roles that see it, until the person closes it or the state drops it.
  *
  * A click of a mouse, a pen or a finger counts only when its press began on the same key: the alert can come, change or
- * leave between the two, and the click of a finger lands on what is under it by then. The second click of a double
- * click on End or on the close button acts on nothing that moved up there. When the key with the focus leaves, the
- * focus goes to the other key of the alert, or with the alert gone to the search pill, or on the phone to the first
+ * leave between the two, and the click of a finger lands on what is under it by then. One that does not count gives the
+ * focus back to what had it before the press, since the browser moves it to what the finger left. The second click of a
+ * double click on End or on the close button acts on nothing that moved up there. When the key with the focus leaves,
+ * the focus goes to the other key of the alert, or with the alert gone to the search pill, or on the phone to the first
  * button under it. It leaves the alert too when another session takes the place of the one it was on, as after Join in
  * the dialog of an offer, so a key typed next answers nothing for the new one.
  * @param {HTMLElement} root
@@ -42,8 +43,7 @@ export function mount(root, { send, mirror, t }) {
   let closed = false;
   /** @type {SessionCurrent | null | undefined} */
   let last;
-  /** @type {Element | null} */
-  let pressed = null;
+  let press = { key: /** @type {Element | null} */ (null), focus: /** @type {Element | null} */ (null) };
 
   /** @param {EventTarget | null} target */
   const keyAt = (target) => (target instanceof Element && root.contains(target) ? target.closest("button") : null);
@@ -65,7 +65,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    const { current, ended, voice_ready: ready } = mirror.state.session ?? {};
+    const { current, ended, voice_ready: voiceReady } = mirror.state.session ?? {};
     if (!ended) closed = false;
     const connects = current?.status === "connecting" && last?.status !== "connecting";
     const begins = Boolean(current) && (connects || current?.place !== last?.place);
@@ -74,7 +74,7 @@ export function mount(root, { send, mirror, t }) {
     const showed = !root.hidden;
     root.hidden = !current && (!ended || closed);
     if (showed && root.hidden) leaves();
-    mic.hidden = !current || !mirror.caps.includes("session_voice") || !(ready || current.voice);
+    mic.hidden = !current || !mirror.caps.includes("session_voice") || !(voiceReady || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
     if (current) {
@@ -92,10 +92,13 @@ export function mount(root, { send, mirror, t }) {
   }
 
   addEventListener("pointerdown", (event) => {
-    pressed = keyAt(event.target);
+    press = { key: keyAt(event.target), focus: document.activeElement };
   }, true);
   addEventListener("click", (event) => {
-    if (event.pointerType && keyAt(event.target) !== pressed) event.stopImmediatePropagation();
+    if (!event.pointerType || keyAt(event.target) === press.key) return;
+    event.stopImmediatePropagation();
+    if (press.focus === document.body) /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
+    else /** @type {HTMLElement | null} */ (press.focus)?.focus({ preventScroll: true });
   }, true);
   mic.addEventListener("click", () => told(send("session_voice", { on: !mirror.state.session?.current?.voice })));
   end.addEventListener("click", () => told(send("end_session", {})));
