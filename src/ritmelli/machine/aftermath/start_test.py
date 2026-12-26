@@ -39,6 +39,7 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(calls, "AGAIN_S", 0.0)
+        patch.setattr(start, "STOP_S", 9.0)
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         paced = {"wait": wait, "is_set": bool}
         patch.setattr(start, "Event", type("Paced", (threading.Event,), paced))
@@ -118,20 +119,20 @@ def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     file, given = tmp_path / "data/logs/aftermath.json", list[Json]()
+    attempts = iter([tmp_path, tmp_path, file])
 
     def odd(_opening: Opening, bookmark: Json, /) -> Json:
         given.append(bookmark)
         return bookmark
 
+    def refused_twice(_file: Path, stopped: threading.Event, /) -> Iterator[bytes]:
+        return lines(next(attempts), stopped)
+
     monkeypatch.setattr(start, "readers", {"odd": odd})
-    file.mkdir(parents=True)
-    opened(tmp_path, None, None)
-    broken = [each["where"] for each in recorded]
-    assert (broken, given) == (["aftermath.bookmarks"], [])
-    file.rmdir()
-    damaged = [b'{"a": \xff}', b"5", b'{"odd": 7}', b'{"b": 8}', b'{"o']
-    file.write_bytes(b"\n".join(damaged))
-    opened(tmp_path, None)
+    monkeypatch.setattr(start, "lines", refused_twice)
+    disk.write_bytes(file, b'{"a": \xff}\n5\n{"odd": 7}\n{"b": 8}\n{"o')
+    opened(tmp_path, None, None, None)
+    assert [each["where"] for each in recorded] == ["aftermath.bookmarks"]
     assert (given, file.read_bytes()) == ([7], b'{"odd": 7}\n{"b": 8}\n')
 
 
