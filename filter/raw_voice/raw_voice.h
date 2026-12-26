@@ -126,7 +126,7 @@ struct RawVoiceInstance {
 };
 
 #ifdef _WIN32
-// The shell: the area as a map of Windows
+// The area as a map of Windows
 #include <windows.h>
 #include <sddl.h>
 
