@@ -14,7 +14,7 @@ CHOSEN: dict[str, Json] = {MIC: "Usb mic", HEADPHONES: "Headset", "mix.volume": 
 WHOLE = json.dumps({"version": 1, "values": CHOSEN, "later": 7}).encode()
 
 
-def test_a_file_let_go_within_the_wait_opens_and_is_saved_with_no_mark_and_no_copy(
+def test_a_file_let_go_within_the_wait_keeps_each_choice_also_when_cut_or_gone_since(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     refused, waits = unopened.holding(monkeypatch)
@@ -22,14 +22,18 @@ def test_a_file_let_go_within_the_wait_opens_and_is_saved_with_no_mark_and_no_co
     save("mix.volume", 0.3)
     assert waits == []
     path = unopened.planted(tmp_path, WHOLE)
-    refused[:] = [path] * 99
-    assert opened(tmp_path) == ((), 0.2, True)
-    refused[:] = [path] * 99
-    save("mix.volume", 0.3)
-
-    assert (waits, beside(path)) == ([0.01] * 198, {})
     values = {**CHOSEN, "mix.volume": 0.3}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+    for change in (path.exists, lambda: path.write_bytes(WHOLE[:40]), path.unlink):
+        path.write_bytes(WHOLE)
+        refused[:] = [path] * 99
+        assert opened(tmp_path) == ((), 0.2, True)
+        change()
+        refused[:] = [path] * 99
+        save("mix.volume", 0.3)
+        assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+
+    assert waits == [0.01] * 594
+    assert beside(path) == {"settings.unopened-1.json": WHOLE[:40]}
 
 
 def test_a_file_refused_the_whole_time_is_never_written_over_and_is_waited_for_once(

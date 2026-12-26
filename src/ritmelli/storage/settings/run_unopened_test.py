@@ -1,6 +1,7 @@
 import os
 import random
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -88,10 +89,7 @@ def test_a_copy_that_fails_leaves_the_file_and_the_next_save_brings_both_choices
 ) -> None:
     path = planted(tmp_path, CUT)
     opened(tmp_path)
-
-    def full(_: int) -> None:
-        raise OSError(28, "No space left on device")
-
+    full = Mock(side_effect=OSError(28, "No space left on device"))
     with monkeypatch.context() as patched:
         patched.setattr(os, "fsync", full)
         with pytest.raises(OSError, match="No space left"):

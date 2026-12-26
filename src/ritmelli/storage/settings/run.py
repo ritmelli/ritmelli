@@ -83,10 +83,9 @@ def _keep_beside(path: Path, data: bytes, /) -> None:
 
 
 def _ready_to_write(now: Opened, /) -> Opened:
-    """The save writes over the file, so one that does not open, or did not as the app
-    opened, is copied beside first, on disk before this returns. The settings of one
-    that opens join those of the run, which win. One refused for the whole wait is not
-    waited for again, so the saves do not hold the shelf and the closing."""
+    """Copies beside, on disk before this returns, a file that does not open or did not
+    as the app opened. The settings of one that opens join those of the run, which win.
+    One refused for the whole wait gets no other wait, which would hold the closing."""
     try:
         data = disk.read_bytes(now.path, now.tries)
     except FileNotFoundError:

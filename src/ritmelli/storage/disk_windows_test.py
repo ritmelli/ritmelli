@@ -25,6 +25,5 @@ def test_a_refused_file_is_unreadable_with_no_second_try(
 ) -> None:
     refused = Mock(side_effect=PermissionError(13, "Permission denied"))
     monkeypatch.setattr(Path, "read_bytes", refused)
-    said = disk.Unreadable("[Errno 13] Permission denied")
-    assert disk.read(tmp_path / "shelf.json") == said
+    assert disk.read(tmp_path) == disk.Unreadable("[Errno 13] Permission denied")
     refused.assert_called_once_with()
