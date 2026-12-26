@@ -3,8 +3,8 @@ en = "Type the song you want to hear."
 pt = "Digite a música que você quer ouvir."
 
 ["request.search_failed"]
-en = "The search for the song failed ({detail}). Check your internet connection and try again."
-pt = "A busca da música falhou. Verifique a conexão com a internet e tente novamente."
+en = "The search for the song failed ({detail}). Check the link, if you sent one, and your internet connection, and try again."
+pt = "A busca da música falhou. Verifique o link, se você mandou um, e a conexão com a internet, e tente novamente."
 
 ["request.too_long"]
 en = "Ritmelli can't play or queue a video longer than a day."
