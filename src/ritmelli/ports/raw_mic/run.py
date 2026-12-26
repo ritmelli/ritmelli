@@ -43,7 +43,7 @@ class RawMic:
     def listen(self) -> Self:
         looks = Thread(None, self._keep_looking, "look", daemon=True)
         looks.start()
-        self._ends = [looks.join, self._windows.listen()]
+        self._ends = [self._windows.listen(), looks.join]
         return self
 
     @property
