@@ -105,7 +105,6 @@ def test_a_file_waits_while_a_shelf_file_does_not_open(tmp_path: Path) -> None:
         run.opened(tmp_path, State())
         assert audio.exists() == stays
         audio.with_name("library.json").unlink(missing_ok=True)
-
     disk.write(audio.with_name("library.json"), {})
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((), waiting=(IDS[1],)), events.append)
@@ -133,7 +132,6 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
         with suppress(PermissionError):
             run.delete_audio(DeleteAudio(name, in_use=False), events.append)
     state, notes = run.opened(tmp_path, State())
-
     left = () if goes else IDS
     assert tuple(each.id for each in state[LibraryState].shelf) == left
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
@@ -202,5 +200,4 @@ def test_a_file_replaced_and_one_v070_lists_stay(tmp_path: Path) -> None:
     assert "waiting" not in shelf_file_of(tmp_path)
     (here / "library.json").unlink()
     run.opened(tmp_path, State())
-
     assert {path.stem for path in here.glob("*.webm")} == {IDS[2], "replaced"}
