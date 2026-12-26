@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T16:05:17+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "c707d49aed95cd4113ee5c1e058c603009e6377544883c60beab7170615e3152"
+  "fingerprint": "c6f0c0d8cbf4ea77cc00c82fe99607c47362d15b6e588a3a4144d559ee5356da"
 }
