@@ -128,11 +128,11 @@ class Layout:
 
 
 class RawLook(NamedTuple):
-    """One look at the raw voice in the ring. `source` changes each time a copy of the
-    filter on the target opens, closes or takes over the voice: a closed one leaves its
-    last heartbeat there as a negative number, which no id is. With `stranger`, a copy
-    that does not know its microphone may write the voice. Not `whole`, the filter may
-    have written over part of `pcm`, or counted back."""
+    """One look at the raw voice in the ring. `source` changes when the voice gets
+    another owner, and when a copy of the filter takes or lets go of a slot of the
+    target: a slot let go shows its last heartbeat as a negative number, which no id is.
+    With `stranger`, a copy that does not know its microphone may write the voice. Not
+    `whole`, the filter may have written over part of `pcm`, or counted back."""
 
     permission: int
     target: int
