@@ -31,7 +31,7 @@ from ritmelli.audio.feeder import (
     OpenDecoder,
     QuickSoundBank,
 )
-from ritmelli.audio.growing import Growing, streaming
+from ritmelli.audio.growing import complete, streaming
 from ritmelli.audio.live_input import OpenLive
 from ritmelli.audio.loudness.meter import gain_db
 from ritmelli.audio.messages import (
@@ -85,7 +85,10 @@ BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
 PLAYING = ("playing", "planning", "overlap")
 
 type Prepare = tuple[
-    Feed, tuple[float | None, float | None], Callable[[Planned | Plan], None]
+    Feed,
+    tuple[float | None, float | None],
+    Callable[[Planned | Plan], None],
+    float | None,
 ]
 
 
@@ -299,9 +302,10 @@ class Sound:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
+        before: float | None = None,
     ) -> None:
         with self._planning:
-            self._preparing = (feed, lufs, done)
+            self._preparing = (feed, lufs, done, before)
             self._planning.notify()
 
     def arm(self, start: StartTransition) -> None:
@@ -341,9 +345,7 @@ class Sound:
                 if feed is None or not feed.keep_waveform or feed.tag != key:
                     continue
                 stream = feed.stream
-                if not streaming(stream) or (
-                    isinstance(stream, Growing) and stream.finished
-                ):
+                if complete(stream):
                     break
             else:
                 return None
@@ -494,6 +496,9 @@ class Sound:
     def _planned(
         self, prepare: Prepare, feeder: Feeder, out: Kept, into: Kept
     ) -> Planned | Plan:
+        before, end = prepare[3], second(out, len(out.blocks))
+        if before is not None and end < before and not complete(out.stream):
+            return replace(VOLUME, reason="no_end")
         out_db, in_db = map(self._db, prepare[1], (out, into))
         splice, generation = self._mixer.splice, prepare[0].generation
         now, bend = (

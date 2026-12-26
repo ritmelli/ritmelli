@@ -142,6 +142,7 @@ class Kept(NamedTuple):
     ended: bool
     lufs: float | None
     bent: tuple[int, Sequence[float]] | None = None
+    stream: str = ""
 
 
 def relabel(
@@ -279,7 +280,9 @@ class Feeder:
         first, blocks = kept
         feed, lufs = reading.feed, reading.measuring.lufs
         seconds, bent = feed.seconds + reading.shift / RATE, reading.bent
-        return Kept(feed.generation, seconds, first, [*blocks], ended, lufs, bent)
+        return Kept(
+            feed.generation, seconds, first, [*blocks], ended, lufs, bent, feed.stream
+        )
 
     def forget(self) -> None:
         self._keeping = None

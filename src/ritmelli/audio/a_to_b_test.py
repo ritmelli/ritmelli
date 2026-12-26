@@ -173,6 +173,7 @@ def rigged(
     *commands: messages.AudioCommand,
     advance: Callable[[int], None] | None = None,
     engine: type[Sound] = Sound,
+    on_air: str = "a.webm",
 ) -> Generator[tuple[Sound, Clocked]]:
     ring = reading(text, messages.BLOCK)[0]
     sound = engine(ring, no_dll, opened, drawer(), 12000, Realtime(), told, None, None)
@@ -182,7 +183,7 @@ def rigged(
     new = {*threading.enumerate()} - before
     [planner] = [thread for thread in new if thread.name == "ritmelli-planner"]
     try:
-        sound.feed(0, Feed(1, "a.webm", 60.0, False, False))
+        sound.feed(0, Feed(1, on_air, 60.0, False, False))
         load = messages.Load(1, 0, 1, 60.0)
         for command in (messages.MonitorMusic(True, 1.0), load, *commands):
             sound.send(command)

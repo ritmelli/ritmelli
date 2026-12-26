@@ -12,7 +12,6 @@ from ritmelli.audio.effects import (
     DeckStarted,
     LoadDeck,
     PauseDeck,
-    Plan,
     PrepareTransition,
     RepeatDeck,
     ResumeDeck,
@@ -75,7 +74,8 @@ class HandsOverAtOnce(Sound):
         self,
         feed: Feed,
         lufs: tuple[float | None, float | None],
-        done: Callable[[Planned | Plan], None],
+        done: Callable[..., None],
+        before: float | None = None,
     ) -> None:
         done(Planned(900, 850, 700, 7.0, 3.0, VOLUME))
 

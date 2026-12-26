@@ -7,6 +7,8 @@ from ritmelli.features.library.ops.ref_by_id import ref_by_id
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.ops.waveform_key import keep_waveform
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.dropped_before import dropped_before
 from ritmelli.features.queue.ops.wants_channel import wants_channel
 from ritmelli.features.queue.state import ChannelWanted, QueueState
 from ritmelli.features.transition.state import TransitionState
@@ -31,7 +33,9 @@ def prepare(state: State, ref: str, found: Resolved | AudioFound, /) -> Outcome[
     head = filled(queue.items[0], found)
     kept = replace(queue, items=(head, *queue.items[1:]))
     wanted = (ChannelWanted(),) if wants_channel(head) else ()
-    preparing = PrepareTransition(load, lane="transition.plan")
+    track = state[PlaybackState].track
+    before = None if track is None else dropped_before(track, queue.retries)
+    preparing = PrepareTransition(load, before, lane="transition.plan")
     busy = (
         state[LibraryState].analyzing is not None
         or state[AutoplayState].analyzing is not None

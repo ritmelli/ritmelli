@@ -59,7 +59,7 @@ def armed_with(load: LoadDeck) -> tuple[Recorded, list[Event], ArmTransition]:
 def test_the_next_track_is_fed_and_planned_then_armed_from_the_deck_on_air() -> None:
     sound, posted = attached()
     run.load_deck(A, posted.append)
-    run.prepare_transition(prepare := PrepareTransition(B), posted.append)
+    run.prepare_transition(prepare := PrepareTransition(B, 295.0), posted.append)
     sound.dones[-1](PLANNED)
     run.arm_transition(ArmTransition("q1"), posted.append)
     assert sound.calls[4:] == [
@@ -79,6 +79,7 @@ def test_the_next_track_is_fed_and_planned_then_armed_from_the_deck_on_air() -> 
         ),
     ]
     assert posted == [TransitionPlanned(prepare, VOLUME)]
+    assert sound.dropped_before == [295.0]
 
 
 def test_with_no_track_on_air_no_lufs_goes_out_and_a_refused_plan_lets_go() -> None:

@@ -46,6 +46,7 @@ class Wired:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
+        before: float | None,
     ) -> None:
         raise AssertionError(feed)
 

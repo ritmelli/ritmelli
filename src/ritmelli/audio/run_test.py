@@ -39,6 +39,7 @@ class Recorded:
         self.decks: list[int] = []
         self.now: Meter | None = NOW
         self.dones: list[Callable[[Planned | Plan], None]] = []
+        self.dropped_before: list[float | None] = []
         self.asked: list[tuple[str, Callable[[float | None], None]]] = []
         self.killed: list[str] = []
         self.remembered: dict[str, float] = {}
@@ -82,9 +83,11 @@ class Recorded:
         feed: Feed,
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
+        before: float | None,
     ) -> None:
         self.calls.append((feed, lufs))
         self.dones.append(done)
+        self.dropped_before.append(before)
 
     def arm(self, start: StartTransition) -> None:
         self.calls.append(start)
