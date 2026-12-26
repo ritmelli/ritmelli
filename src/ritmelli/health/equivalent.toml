@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/health/watch.py"
+function = "shipped"
+change = "encoding='utf-8' -> **{}"
+why = "pytest.ini holds only ASCII, which reads the same in UTF-8 and in the code page of any PC."

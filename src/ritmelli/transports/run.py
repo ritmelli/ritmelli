@@ -17,6 +17,7 @@ from aiohttp import web
 
 import ritmelli.features
 from ritmelli import diagnostics
+from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
@@ -30,6 +31,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
+from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
@@ -183,16 +185,16 @@ def served(port: int, /) -> Served:
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
     hosts: set[str] = set()
-    role_of = by_address(keeper, token)
-    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
+    made = app(
+        keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
+    )
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
     closing: asyncio.Future[None] = loop.create_future()
-    serving = _closed(runner, closing)
     thread = threading.Thread(
-        target=loop.run_until_complete, args=(serving,), daemon=True
+        target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
     )
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
@@ -200,6 +202,7 @@ def served(port: int, /) -> Served:
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()
+    stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
     thread.start()
 
@@ -210,6 +213,7 @@ def served(port: int, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()

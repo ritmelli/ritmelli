@@ -4,6 +4,10 @@ from ritmelli import diagnostics
 from ritmelli.health.rule import Look, Rule
 from ritmelli.kernel import Constant
 
+LOOK_S = Constant(1.0, "s", why="The shortest wait of a rule is a few seconds.")
+LATE_S = Constant(
+    5.0, "s", why="A look this late means the PC slept, and a wait counts time awake."
+)
 QUIET_S = Constant(
     60.0, "s", why="A wait that comes and goes would fill the journal with its lines."
 )
@@ -12,8 +16,10 @@ QUIET_S = Constant(
 class Episode:
     """Tells what one rule finds. A wait is told once it lasts `after` seconds, and
     again with `over` when it ends. The next one, also of something else, is told only
-    QUIET_S after the last one told ended, and never when it ends before that. A rule
-    with no wait tells each `of` once each time it comes, and nothing when it ends."""
+    QUIET_S after the last one told ended, and never when it ends before that. A look
+    more than LATE_S late ends a wait at the look before it, and the wait starts over. A
+    rule with no wait tells each `of` once each time it comes, and nothing when it ends,
+    however late a look is."""
 
     def __init__(self, rule: Rule, /) -> None:
         self._rule = rule
@@ -24,8 +30,9 @@ class Episode:
     def see(self, now: Look, before: Look, /) -> None:
         code, after, check = self._rule
         wrong = check(now, before)
-        if self._began and (wrong is None or wrong.of != self._began[0]):
-            lasted = now.at - self._began[1]
+        slept = after and now.at - before.at > LOOK_S + LATE_S
+        if self._began and (slept or wrong is None or wrong.of != self._began[0]):
+            lasted = (before if slept else now).at - self._began[1]
             if self._told and after:
                 self._quiet_until = now.at + QUIET_S
                 diagnostics.health(code, opens=False, over=True, lasted_seconds=lasted)

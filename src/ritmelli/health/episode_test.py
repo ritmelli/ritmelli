@@ -2,6 +2,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.health.episode import Episode
 from ritmelli.health.rule import Look, Rule, Wrong
@@ -63,3 +64,33 @@ def test_a_wait_that_comes_and_goes_is_told_once_in_a_while(recorded: Told) -> N
     assert over == [False, True, False, True, False, True, False]
     thirds = zip(told_at, told_at[2:], strict=False)
     assert all(third - first >= 60 for first, third in thirds)
+
+
+def always(recorded: Told, after: float, *ats: float) -> list[Record]:
+    """The same thing is wrong at each look. Gives the numbers of each line told."""
+
+    def check(now: Look, _before: Look, /) -> Wrong:
+        return Wrong("a", {"now": now.at})
+
+    recorded.clear()
+    episode = Episode(Rule("deck.odd", after, check))
+    looks = [look(at, State()) for at in ats]
+    for before, now in pairwise([looks[0], *looks]):
+        episode.see(now, before)
+    return [each["numbers"] for each in recorded]
+
+
+def test_a_night_asleep_is_no_part_of_a_wait_and_starts_it_over(recorded: Told) -> None:
+    night = 8 * 3600.0
+    told = {"over": False, "now": 10.0}
+    assert always(recorded, 10.0, 0.0, 5.0, night, night + 9) == []
+    assert always(recorded, 10.0, 0.0, 5.0, 10.0, night, night + 5) == [
+        told,
+        {"over": True, "lasted_seconds": 10.0},
+    ]
+    assert always(recorded, 10.0, 0.0, 4.0, 10.0) == [told]
+    assert always(recorded, 10.0, 0.0, 3.5, 10.0) == []
+
+
+def test_a_night_asleep_does_not_tell_again_what_has_no_wait(recorded: Told) -> None:
+    assert always(recorded, 0.0, 0.0, 1.0, 8 * 3600.0) == [{"now": 0.0}]
