@@ -1,7 +1,6 @@
 import ctypes
 import json
 import re
-import sys
 import uuid
 from collections.abc import Generator, Iterator
 from contextlib import closing, contextmanager, nullcontext
@@ -9,14 +8,13 @@ from contextlib import closing, contextmanager, nullcontext
 import numpy as np
 import pytest
 from bench import RawArea, dll, write_raw
+from filter_test import NOW, noise
+from filter_test import pytestmark as pytestmark
 from numpy.typing import DTypeLike, NDArray
 
 from ritmelli.audio.ring import laid_out
 from ritmelli.ports.shared_memory.run import Mapped, open_existing
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="a Windows DLL")
-
-NOW = 1 << 40
 FIRST = 0x9C400001
 SECOND = 0x9C400002
 OF_ANOTHER_PROCESS = 0x1A2C0001
@@ -101,12 +99,6 @@ def read_only(name: str, size: int) -> Mapped:
     return Mapped(handle, _winapi.MapViewOfFile(handle, reads, 0, 0, size), size)
 
 
-def spoken(seed: int, frames: int, channels: int = 1) -> NDArray[np.float32]:
-    """A voice in steps of 1/1024, so that no sum of its channels is rounded."""
-    steps = np.random.default_rng(seed).integers(-1024, 1025, (frames, channels))
-    return (steps / 1024).astype(np.float32)
-
-
 def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     name: str, access: str, fresh: NDArray[np.void]
 ) -> None:
@@ -117,7 +109,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     edges = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
     start = count = 0
     for n, (frames, channels) in enumerate(usual + edges):
-        voice = spoken(n, frames, channels)
+        voice = noise(n, frames, channels)
         voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
         heard = voice.mean(axis=1)
         heard[~np.isfinite(heard)] = 0
@@ -131,6 +123,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
             fresh["written"] = count
         assert read.memory.tobytes() == fresh.tobytes()
     opened.close(FIRST)
+    assert not ctypes.WinDLL("kernel32").UnmapViewOfFile(ctypes.c_void_p(opened.at))
     fresh["owner"] = 0
     assert read.memory.tobytes() == fresh.tobytes()
     read.close()
@@ -145,7 +138,7 @@ def test_of_two_instances_one_writes_and_the_other_only_500_ms_after_its_last_bl
     owners = (FIRST, SECOND, SECOND, FIRST, SECOND, SECOND, FIRST, FIRST, FIRST)
     for owner, ms in zip(owners, turns, strict=True):
         writes = ms in (0, 300, 801, 1302, 5000)
-        voice = spoken(1 + ms, 441 + ms)
+        voice = noise(1 + ms, 441 + ms, 1)
         before = area.tobytes()
         write_raw(area.ctypes.data, voice, owner, NOW + ms, *ABOUT)
         assert (area.tobytes() != before) is writes
@@ -162,12 +155,12 @@ def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_i
     squatter = RawArea(name, access + ANYONE)
     mapped = open_existing(name, fresh.nbytes)
     assert mapped is not None
-    noise = np.random.default_rng(1).integers(0, 256, fresh.nbytes, np.uint8)
-    mapped.memory[:] = noise
+    theirs = np.random.default_rng(1).integers(0, 256, fresh.nbytes, np.uint8)
+    mapped.memory[:] = theirs
     refused = RawArea(name, access + ANYONE)
     assert refused.at is None
-    write_raw(refused.at, spoken(1, 480), SECOND, NOW, *ABOUT)
-    assert mapped.memory.tobytes() == noise.tobytes()
+    write_raw(refused.at, noise(1, 480, 1), SECOND, NOW, *ABOUT)
+    assert mapped.memory.tobytes() == theirs.tobytes()
     mapped.close()
     squatter.close(FIRST)
     with pytest.raises(FileNotFoundError):
@@ -207,15 +200,15 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
     for maker, after in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
         text = f"O:{maker}{access}{ANYONE}"
         first = RawArea(name, text)
-        write_raw(first.at, spoken(1, 480), FIRST, NOW, *ABOUT)
+        write_raw(first.at, noise(1, 480, 1), FIRST, NOW, *ABOUT)
         second = RawArea(name, text)
         mapped = open_existing(name, fresh.nbytes)
         assert mapped is not None
         area = mapped.memory.view(fresh.dtype)
-        write_raw(second.at, spoken(2, 480), after, NOW + 1, *ABOUT)
+        write_raw(second.at, noise(2, 480, 1), after, NOW + 1, *ABOUT)
         assert (area["owner"], area["written"]) == (FIRST, 1)
         first.close(FIRST)
-        write_raw(second.at, spoken(2, 480), after, NOW + 2, *ABOUT)
+        write_raw(second.at, noise(2, 480, 1), after, NOW + 2, *ABOUT)
         assert (area["owner"], area["written"]) == (after, 2)
         RawArea(name, text).close(FIRST)
         assert (area["owner"], area["written"]) == (after, 2)
