@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -24,6 +25,7 @@ pytestmark = pytest.mark.timeout(10)
 OPTIONS = ("--version", "1.2.3", "--link", "link/")
 OTHERS = ("--version", "12.34.56", "--link", "A b/")
 TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
+STOPS = (OSError, ValueError, KeyboardInterrupt)
 THERE = ("full", "full/a", "empty", "empty/missing/..")
 NOWHERE = ("new/far/deep", "full/a/new")
 REFUSED = (
@@ -130,12 +132,9 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
             return write(file, content)
         raise OSError(errno.ENOSPC, "it failed")
 
-    def after(step: Callable[..., object], error: BaseException) -> Callable[..., None]:
-        def fake(*args: object) -> None:
-            step(*args)
-            raise error
-
-        return fake
+    def fail(step: Callable[..., object], end: BaseException, *args: object) -> None:
+        step(*args)
+        raise end
 
     def press_ctrl_c_and_clean(folder: Path, ignore_errors: bool) -> None:
         signal.raise_signal(signal.SIGINT)
@@ -143,22 +142,22 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
 
     before = folders_and_files()
     stop = KeyboardInterrupt("it failed")
-    refused = PermissionError(errno.EACCES, "it failed")
+    refuse = mock.Mock(side_effect=PermissionError(errno.EACCES, "it failed"))
     failures = (
         (Path, "write_bytes", write_to_a_full_disk),
         (os, "mkdir", mock.Mock(side_effect=stop)),
-        (os, "mkdir", after(os.mkdir, stop)),
-        (page, "built", after(page.built, ValueError("it failed"))),
-        (os, "rename", mock.Mock(side_effect=refused)),
+        (os, "mkdir", partial(fail, os.mkdir, stop)),
+        (page, "built", partial(fail, page.built, ValueError("it failed"))),
+        (os, "rename", refuse),
     )
-    stops = (OSError, ValueError, KeyboardInterrupt)
     outs = ("new", "empty/deep")
     for out, failure in itertools.product(outs, failures):
-        with monkeypatch.context() as broken, pytest.raises(stops, match="it failed"):
+        with monkeypatch.context() as broken, pytest.raises(STOPS, match="it failed"):
             broken.setattr(*failure)
             page.main([out, *OPTIONS])
         assert folders_and_files() == before
-    with mock.patch.object(signal, "signal", side_effect=stop), pytest.raises(stops):
+    assert refuse.call_args.args[0].match(f"{Path.cwd()}/empty/ritmelli-page-*/page")
+    with mock.patch.object(signal, "signal", side_effect=stop), pytest.raises(STOPS):
         page.main(["new", *OPTIONS])
     monkeypatch.setattr(page, "rmtree", press_ctrl_c_and_clean)
     page.main(["empty/deep", *OPTIONS])
@@ -170,20 +169,21 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
 def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
     ui: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def rename_after_another_run(old: Path, new: Path) -> None:
-        assert old.match(f"{Path.cwd()}/ritmelli-page-*/page")
-        monkeypatch.setattr(os, "rename", os.replace)
-        page.main([new.name, *OPTIONS])
-        if new.name == "stopped":
+    def after_another_run(*given: object) -> object:
+        broken.undo()
+        page.main([out, *OPTIONS])
+        if out == "stopped":
             raise KeyboardInterrupt
-        os.replace(old, new)
+        return step(*given)
 
-    for out in ("new", "stopped"):
-        monkeypatch.setattr(os, "rename", rename_after_another_run)
-        with pytest.raises((OSError, KeyboardInterrupt)):
+    built, move = (page, "built"), (os, "rename")
+    for out, at in (("before", built), ("meanwhile", move), ("stopped", move)):
+        step = getattr(*at)
+        with monkeypatch.context() as broken, pytest.raises(STOPS):
+            broken.setattr(*at, after_another_run)
             page.main([out, *OTHERS])
-    assert [held(Path(out)) for out in ("new", "stopped")] == [whole(ui)] * 2
-    assert sorted(os.listdir()) == ["clone", "empty", "new", "stopped"]
+        assert held(Path(out)) == whole(ui)
+    assert sorted(os.listdir()) == ["before", "clone", "empty", "meanwhile", "stopped"]
 
 
 def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commit(
