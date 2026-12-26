@@ -27,7 +27,6 @@ PAUSE = Constant(
 clock = time.time
 sleep = time.sleep
 breaker = 0
-taken: str | None = None
 
 
 def fast_off() -> bool:
@@ -36,11 +35,9 @@ def fast_off() -> bool:
 
 def fast_visitor() -> tuple[str, bool]:
     """The visitor that the fast stream sends, and whether Edge attested it. One read
-    says both: between two, it can expire, or another process can drop it. With none
-    attested, the one of YouTube Music that the fast stream took last comes before a
-    new one, until a request with it fails."""
+    says both: between two, it can expire, or be refused to another process."""
     asked = attested.visitor()
-    visitor = asked or taken or client.music().headers.get("X-Goog-Visitor-Id")
+    visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
     if not visitor:
         raise RuntimeError("no YouTube Music visitor id")
     return visitor, asked is not None
@@ -95,48 +92,47 @@ class StreamPath(NamedTuple):
 
 
 type Failure = tuple[StreamPath, Exception]
-
-USUAL = StreamPath(fast=False, attested=False)
-
-
-def _usual_refused_too(failed: list[Failure]) -> bool:
-    """A refusal skips the fast stream only where the usual one answers: with neither,
-    no song plays. The fast one is then in `failed`, so a song asks it once."""
-    paths = {path for path, _ in failed}
-    return breaker < TRIP and paths == {USUAL} and failures.kind(failed[-1][1]) == "bot"
+type Given = tuple[StreamPath, dict[str, str | float | None]]
 
 
-def _attempt(
-    target: str, audio: str, failed: list[Failure]
-) -> tuple[StreamPath, dict[str, str | float | None]]:
-    global breaker, taken
-    before = breaker
-    fast = ""
-    if not fast_off() or _usual_refused_too(failed):
-        visitor, trusted = None, False
-        try:
-            visitor, trusted = fast_visitor()
-            found = _stream(target, stream_options(True, visitor))
-        except Exception as error:
-            taken = taken if trusted else None
-            failed.append((StreamPath(fast=True, attested=trusted), error))
-            failures.unexplained(error, "resolve")
-            fast = str(error)
-            if failures.kind(error) == "bot":
-                if not attested.forget(visitor):
-                    breaker = int(TRIP)
-            else:
-                breaker += 1
-        else:
-            breaker = 0
-            taken = taken if trusted else visitor
-            return StreamPath(fast=True, attested=trusted), found
+def _ask(target: str, audio: str, fast: bool, failed: list[Failure]) -> Given | None:
+    global breaker
+    visitor, trusted = "", False
     try:
-        return USUAL, _stream(target, stream_options(False) | {"format": audio})
+        if fast:
+            visitor, trusted = fast_visitor()
+        found = _stream(target, stream_options(fast, visitor) | {"format": audio})
     except Exception as error:
-        if errors.video_error(fast) and errors.video_error(str(error)):
-            breaker = before
-        raise
+        failed.append((StreamPath(fast, trusted), error))
+        failures.unexplained(error, "resolve")
+        if fast and failures.kind(error) == "bot":
+            attested.forget(visitor)
+        elif fast:
+            breaker += 1
+        return None
+    breaker = 0 if fast else breaker
+    return StreamPath(fast, trusted), found
+
+
+def _usual_error(failed: list[Failure]) -> Exception:
+    return [error for path, error in failed if not path.fast][-1]
+
+
+def _attempt(target: str, audio: str, off: bool, failed: list[Failure]) -> Given:
+    """Asks one stream and then the other until one answers, the fast one last when it
+    is off as the song starts. The breaker skips it, and so does its "not a bot" in
+    this song, also when a new visitor came since."""
+    global breaker
+    before = breaker
+    refused = any(path.fast and failures.kind(error) == "bot" for path, error in failed)
+    for fast in (not off, off):
+        if fast and (breaker >= TRIP or refused):
+            continue
+        if given := _ask(target, audio, fast, failed):
+            return given
+    if all(errors.video_error(str(error)) for _, error in failed[-2:]):
+        breaker = before
+    raise _usual_error(failed)
 
 
 def _tell(failed: list[Failure], recovered: bool) -> None:
@@ -165,10 +161,8 @@ def resolve(text: str) -> dict[str, str | float | None]:
         if failed:
             sleep(PAUSE)
         try:
-            path, found = _attempt(target, audio, failed)
+            path, found = _attempt(target, audio, off, failed)
         except Exception as error:
-            failed.append((USUAL, error))
-            failures.unexplained(error, "resolve")
             if errors.video_error(str(error)):
                 break
             client.forget()
@@ -184,4 +178,4 @@ def resolve(text: str) -> dict[str, str | float | None]:
             )
             return found
     _tell(failed, recovered=False)
-    raise failed[-1][1]
+    raise _usual_error(failed)

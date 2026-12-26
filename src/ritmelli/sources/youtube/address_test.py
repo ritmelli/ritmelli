@@ -122,6 +122,17 @@ def test_a_video_error_on_both_streams_stops_and_keeps_the_fast_one_on(
     assert address.resolve(OTHER)["stream"] == STREAM
     assert [fake.asked for fake in made] == [[WATCH, WATCH, other], [WATCH, WATCH]]
     assert slept == []
+    answers = iter([FORBIDDEN, FORBIDDEN, aged, aged, FORBIDDEN, aged])
+
+    def answer(_: dict[str, Any]) -> object:
+        return next(answers)
+
+    plant_music(monkeypatch, *(FakeMusic(f"visitor-{n}", {}) for n in (1, 2)))
+    plant_youtube_dl(monkeypatch, {WATCH: answer})
+    for failures_in_a_row in (1, 2):
+        with pytest.raises(RuntimeError, match="confirm your age"):
+            address.resolve(VIDEO)
+        assert address.breaker == failures_in_a_row
 
 
 def test_three_attempts_a_second_apart_each_after_a_failure_with_new_clients(

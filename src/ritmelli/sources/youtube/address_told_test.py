@@ -46,9 +46,11 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
 
     def dropped_once_read() -> str | None:
         visitor = read()
-        attested.forget(visitor)
+        plant(None, attested.clock())
         return visitor
 
+    monkeypatch.setattr(attested, "refresh", lambda: None)
+    monkeypatch.setattr(address, "fast_off", lambda: False)
     monkeypatch.setattr(attested, "visitor", dropped_once_read)
     made = plant_youtube_dl(monkeypatch, {WATCH: INFO})
     assert address.resolve(VIDEO)["stream"] == STREAM
@@ -56,8 +58,6 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
     assert address.resolve(VIDEO)["stream"] == STREAM
     sent = [each.options["extractor_args"]["youtube"]["visitor_data"] for each in made]
     assert sent == [["visitor-1"], ["attested-1"]]
-    plant(None, attested.clock())
-    monkeypatch.setattr(address, "taken", None)
     plant_music(monkeypatch, FakeMusic("", {}), FakeMusic("", {}))
     with pytest.raises(RuntimeError, match="no YouTube Music visitor id"):
         address.fast_visitor()
