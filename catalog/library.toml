@@ -34,6 +34,7 @@ args.start = {type = "int", default = "0"}
 shelf = {type = "tuple[Record, ...]", default = "()", shown = ["phone"]}
 downloads = {type = "tuple[Download, ...]", default = "()", shown = ["phone"]}
 unread = {type = "tuple[str, ...]", default = "()", shown = ["phone"]}
+unsaved = {type = "tuple[str, ...]", default = "()", shown = ["phone"]}
 listen_ref = {type = "str | None", default = "None"}
 listen_from = {type = "float", default = "0.0"}
 listen_left = {type = "float", default = "0.0"}
