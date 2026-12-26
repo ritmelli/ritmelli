@@ -58,7 +58,7 @@ NUMBERS = {
     "playback.stuck_loading": "shelf youtube recommended sent_to_sound saving saved over lasted_seconds",
     "playback.silent_midway playback.sounds_while_*": "shelf youtube at_seconds repeat over",
     "playback.gave_up queue.stopped": "queued offline",
-    "queue.stream_again queue.ended_early": "shelf youtube retries at_seconds lost_most queued",
+    "queue.stream_again queue.ended_early transition.ended_early": "shelf youtube retries at_seconds lost_most queued",
     "transition.*": "ready_seconds ready_whole near_end",
     "sound.dried": "lap_seconds readers in_a_transition over more",
     "youtube.attested youtube.attest_*": "took_seconds",
