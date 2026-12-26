@@ -13,7 +13,7 @@ from collections import Counter
 from ctypes import wintypes
 from pathlib import Path
 
-SHARD = 1
+SHARD = 2
 MAIN = "bc9a0bc456821b10f77ad282c350b667176bdf16"
 OURS = "943793147b8972952dd162f75622b1b53c24b126"
 WAITS = (0.2, 0.6, 1.0, 2.0)
