@@ -12,7 +12,7 @@ role = "remote"
 command = "request"
 args = {text = "three", mode = "queue"}
 reply = {ok = true, data = {outcome = "queued", title = "Three", position = 1}}
-state = {"queue.items" = [{ref = "mock:three", similar = false}, {qid = "q1", ref = "mock:two", similar = true}]}
+state = {"queue.items" = [{qid = "q2", ref = "mock:three", similar = false}, {qid = "q1", ref = "mock:two", similar = true}]}
 
 [[step]]
 role = "pc"
