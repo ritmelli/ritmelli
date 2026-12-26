@@ -1,3 +1,4 @@
+import { NOTICE } from "./pieces/overlay.js";
 import { pressUnderFinger } from "./pieces/press.js";
 import { refract } from "./pieces/refraction.js";
 import { said } from "./texts.js";
@@ -10,11 +11,16 @@ const REFUSED_MS = 6000;
 const DONE_MS = 3200;
 const ACTION_MS = 5000;
 
+/**
+ * With an id that is not the one of NOTICE, the box would lose its place and its size, and an open notice would hold
+ * the keys of the desk, with no error: it throws here instead, and the page never gets ready.
+ */
 export const box = Object.assign(document.createElement("p"), {
   id: "notice",
   className: "glass-floating capsule",
   hidden: true,
 });
+if (!box.matches(NOTICE)) throw new Error(`The box of the notice is not ${NOTICE}`);
 const lamp = Object.assign(document.createElement("span"), { className: "lamp" });
 const words = document.createElement("span");
 const act = Object.assign(document.createElement("button"), { type: "button" });
