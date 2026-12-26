@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/machine/mic_setup_result_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T00:57:28+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/mic_setup_result_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T00:57:28+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/mic_setup_result_test.py", "rule": "reportPossiblyUnboundVariable", "time": "2026-12-26T00:57:28+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "15c4f4a01f6f1a62e1ba9cfa9400b2edf9865d04e8ecd611f8ec7c55673cd3cb"
+}
