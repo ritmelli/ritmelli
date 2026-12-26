@@ -42,10 +42,11 @@ def test_a_vpn_leaves_the_site_on_the_network_that_had_the_route_and_on_no_other
 ) -> None:
     both, moved = [CABLE, WIFI], [CABLE, GUEST]
     lone = WIFI._replace(adapter=5)
-    routes = [WIFI.address, VPN, ZEROTIER.address, VPN, VPN, WIFI.address, VPN, None]
-    adapters = [both, both, [ZEROTIER, *both], moved, both, both, [CABLE, lone], both]
+    routes = [WIFI.address, VPN, ZEROTIER.address, None, VPN, VPN, VPN, WIFI.address]
+    adapters = [both, both, [ZEROTIER, *both], both, both, moved, both, both]
+    routes, adapters = [*routes, VPN, None], [*adapters, [CABLE, lone], both]
     network = went(monkeypatch, Network(routes, set(), set(), adapters=adapters))
-    wifi, cable = url(WIFI.address), url(CABLE.address)
-    assert network.posted == [wifi, cable, wifi, cable, url(None)]
+    wifi, cable, none = url(WIFI.address), url(CABLE.address), url(None)
+    assert network.posted == [wifi, none, wifi, cable, wifi, cable, none]
     one, two = LOCAL | {f"{WIFI.address}:8799"}, LOCAL | {f"{CABLE.address}:8799"}
-    assert network.hosts == [one, one, one, two, two, one, two, LOCAL]
+    assert network.hosts == [one, one, one, LOCAL, one, two, two, one, two, LOCAL]
