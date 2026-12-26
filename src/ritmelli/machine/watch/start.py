@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from threading import Event, Thread
 
 from ritmelli import diagnostics
+from ritmelli.machine.watch.jobs import Jobs
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.tuning import LAST_TURN_S, LONG_TURN_S, TURN_S
 
@@ -17,7 +18,7 @@ class Watch:
     suspended the app. It says nothing of a part, so the wait of each starts over."""
 
     def __init__(self, watched: Sequence[Part], now: float, /) -> None:
-        self._parts, self._before = watched, now
+        self._parts, self._before = [*watched, Jobs()], now
 
     def turn(self, now: float, /) -> None:
         turn, self._before = now - self._before, now

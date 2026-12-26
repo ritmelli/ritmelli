@@ -8,6 +8,7 @@ import pytest
 
 from ritmelli.audio import run as audio
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.box import Job, running
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part
@@ -83,6 +84,15 @@ def test_a_stall_already_told_goes_on_without_the_turn_the_app_was_suspended(
         ("stall.sound", {"seconds": 3.0}),
         ("stall.sound", {"over": True, "lasted_seconds": 4.0}),
     ]
+
+
+def test_a_job_that_does_not_end_is_told_and_a_night_asleep_is_no_part_of_it(
+    pc: Pc,
+) -> None:
+    pc.patch.setitem(running, 0, Job(0, "box", "skip", 0))
+    held = (0.0, 0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, 0.0)
+    assert pc.told(*held, sound="") == []
+    assert pc.told(*held, 0.0, sound="") == [("stall.box", {"seconds": 5.0})]
 
 
 @pytest.mark.timeout(10)

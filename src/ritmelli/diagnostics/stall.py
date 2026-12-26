@@ -32,8 +32,16 @@ def _threads(stuck: int | None, /) -> list[dict[str, Any]]:
 
 
 def stall(
-    rule: LiteralString, /, *, opens: bool, thread: int | None, **numbers: float
+    rule: LiteralString,
+    /,
+    *,
+    opens: bool,
+    thread: int | None,
+    job: str | None = None,
+    **numbers: float,
 ) -> None:
-    """`thread` is the ident of the stuck one, None when nobody knows which it is."""
+    """`thread` is the ident of the stuck one, None when nobody knows which it is. `job`
+    is the name of the command, the event or the effect that holds it."""
     record = {"kind": "stall", "opens": opens, "code": rule, "numbers": numbers}
-    tell(record | {"threads": _threads(thread)})
+    held = {"job": job} if job else {}
+    tell(record | held | {"threads": _threads(thread)})

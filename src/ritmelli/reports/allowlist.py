@@ -1,5 +1,5 @@
-"""What a report may take from the journal, by name. A field, a place, a step or a
-number that is neither listed here nor declared by the app stays on the PC, and
+"""What a report may take from the journal, by name. A field, a place, a job, a step or
+a number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
 from collections.abc import Callable, Iterable, Mapping
@@ -101,6 +101,7 @@ def _declared() -> tuple[Mapping[str, type], Rules, Rules]:
         "process": {*PROCESSES}.__contains__,
         "where": {*PLACES, *kinds}.__contains__,
         "code": CODE.fullmatch,
+        "job": kinds.__contains__,
     }
     step: Rules = {
         "ago": _is_number,

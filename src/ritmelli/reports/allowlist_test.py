@@ -95,8 +95,12 @@ def test_a_record_keeps_its_place_and_process_and_counts_what_is_not_listed() ->
         assert kept == ({"kind": "fault", "where": place, "numbers": numbers}, 0)
     child = Kept.of_record(journaled("child", process="deno", numbers="torn"))
     assert child == ({"kind": "child", "process": "deno", "numbers": {}}, 1)
-    stall = Kept.of_record(journaled("stall", code="stall.box", threads=[], job="Wait"))
-    assert stall == ({"kind": "stall", "code": "stall.box", "numbers": {}}, 1)
+    held: Raw = {"kind": "stall", "code": "stall.box", "numbers": {}}
+    for job in ("skip", "DeckStarted", "OpenDevices"):
+        stall = Kept.of_record(journaled("stall", **held, threads=[], job=job))
+        assert stall == (held | {"job": job}, 0)
+    unknown = Kept.of_record(journaled("stall", **held, threads=[], job="lap"))
+    assert unknown == (held, 1)
     assert Kept.of_record({"kind": "crash", "module": "micfx.dll"}) == ({}, 2)
 
 
