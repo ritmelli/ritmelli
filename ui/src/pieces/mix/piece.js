@@ -4,10 +4,12 @@ import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
+/** @typedef {{level: number, at: number, sent: number}} Kept */
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
 const ALONE_EVERY_MS = 400;
+const KEPT_MS = 5000;
 const FINGER_PX = 24;
 const MINUS = "−";
 const DEFAULT_MIX = { volume: 0.6, monitor_volume: 0.6, monitor: true };
@@ -37,6 +39,34 @@ function answered(reply) {
 }
 
 /**
+ * @param {string} name
+ * @param {Kept | null} edit
+ */
+function keep(name, edit) {
+  try {
+    if (edit) sessionStorage.setItem(`mix.${name}`, JSON.stringify(edit));
+    else sessionStorage.removeItem(`mix.${name}`);
+  } catch {
+    return;
+  }
+}
+
+/**
+ * @param {string} name
+ * @returns {Kept | null}
+ */
+function takeKept(name) {
+  try {
+    const edit = JSON.parse(sessionStorage.getItem(`mix.${name}`) ?? "null");
+    return edit && Math.abs(Date.now() - edit.at) < KEPT_MS ? edit : null;
+  } catch {
+    return null;
+  } finally {
+    keep(name, null);
+  }
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -63,12 +93,16 @@ export function mount(root, { send, mirror, t }) {
   /**
    * @param {string} name
    * @param {() => Promise<Reply>} sending
+   * @param {(reply: Reply) => void} [replied]
    */
-  function soon(name, sending) {
+  function soon(name, sending, replied) {
     clearTimeout(later[name]);
     const go = () => {
       sentAt[name] = Date.now();
-      sending().then(answered);
+      sending().then((reply) => {
+        answered(reply);
+        replied?.(reply);
+      });
     };
     const every = alone() ? ALONE_EVERY_MS : EVERY_MS;
     if (Date.now() - (sentAt[name] ?? 0) > every) go();
@@ -85,7 +119,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {"volume" | "monitor_volume" | "mic_volume"} command
    * @param {boolean} cubed
    * @param {() => number} read
-   * @param {(gain: number) => void} moved
+   * @param {(gain: number, replied?: (reply: Reply) => void) => void} moved
    */
   function fader(command, cubed, read, moved) {
     const row = /** @type {HTMLElement} */ (root.querySelector(`.${command.replace("_", "-")}`));
@@ -94,6 +128,8 @@ export function mount(root, { send, mirror, t }) {
     let held = false;
     let release = 0;
     let offThumb = false;
+    /** @type {{level: number, at: number, rev: number} | null} */
+    let edit = null;
     refract(/** @type {HTMLElement} */ (slider.firstElementChild), "droplet");
     /** @param {number} gain */
     const paint = (gain) => {
@@ -101,9 +137,22 @@ export function mount(root, { send, mirror, t }) {
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
-      const gain = read();
+      const gain = edit?.level ?? read();
       range.value = String(Math.round((cubed ? Math.cbrt(gain) : gain) * 100));
       paint(gain);
+    };
+    /**
+     * @param {number} level
+     * @param {number} at
+     */
+    const stay = (level, at) => {
+      const mine = { level, at, rev: Infinity };
+      edit = mine;
+      moved(level, (reply) => {
+        if (edit !== mine) return;
+        mine.rev = reply.ok ? reply.rev : -1;
+        draw();
+      });
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
@@ -122,20 +171,34 @@ export function mount(root, { send, mirror, t }) {
         fromState();
         return;
       }
+      const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
+      paint(gain);
+      if (alone()) {
+        stay(gain, Date.now());
+        return;
+      }
       held = true;
       clearTimeout(release);
       release = setTimeout(() => {
         held = false;
         draw();
-      }, HOLD_MS + (alone() ? ALONE_EVERY_MS : 0));
-      const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
-      paint(gain);
+      }, HOLD_MS);
       moved(gain);
     });
     faders.push(() => {
       row.hidden = !mirror.caps.includes(command);
+      if (edit && mirror.rev >= edit.rev) edit = null;
       if (!row.hidden && !held) fromState();
     });
+    if (!alone()) return;
+    addEventListener("pagehide", () => {
+      const waiting = edit?.rev === Infinity ? edit : null;
+      keep(command, waiting && { level: waiting.level, at: waiting.at, sent: sentAt[command] });
+    });
+    const kept = takeKept(command);
+    if (!kept) return;
+    sentAt[command] = kept.sent;
+    stay(kept.level, kept.at);
   }
 
   function draw() {
@@ -144,8 +207,8 @@ export function mount(root, { send, mirror, t }) {
     for (const each of faders) each();
   }
 
-  fader("volume", true, () => now().mix.volume, (level) => {
-    soon("volume", () => send("volume", { level }));
+  fader("volume", true, () => now().mix.volume, (level, replied) => {
+    soon("volume", () => send("volume", { level }), replied);
   });
   fader(
     "monitor_volume",
