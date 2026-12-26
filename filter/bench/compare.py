@@ -23,7 +23,8 @@ from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.preset_of import preset_of
 from ritmelli.ports.shared_memory.run import open_existing
 
-TEXT = (Path(__file__).parents[1] / "abi" / "ring.layout.json").read_text("utf-8")
+JSON = Path(__file__).parents[1] / "abi" / "ring.layout.json"
+TEXT = str(JSON.read_bytes(), "utf-8")
 LAYOUT = Layout.parse(TEXT)
 FIELDS = {
     field["name"]: slice(field["offset"], field["offset"] + field["size"])
@@ -32,6 +33,7 @@ FIELDS = {
 MICROPHONE = "{a1b2c3d4-0000-4000-8000-000000000001}"
 ANOTHER = "{a1b2c3d4-0000-4000-8000-000000000002}"
 EFFECTS = ["none", *(each.id for each in effects())]
+CHAINS = ("filter",), ("first", "second"), ("voice only", "host")
 STATES = "unpicked", "app stopped", "music", "mute", "track", "track stopped", "silence"
 Steps = Generator[tuple[str, dict[str, object]], None, None]
 preset = cache(preset_of)
@@ -66,45 +68,50 @@ def lap(ring: Ring, draw: np.random.Generator, on: dict[str, bool]) -> None:
 
 def play(seed: int) -> Steps:
     """The sequence of that seed on the build of this context: a block of each size from
-    1 to 960 frames, each after a change of the effect or of a state. The clock goes 1
-    ms a frame, so a program or an app that waits a few blocks counts as gone."""
+    1 to 960 frames, each after a change of the effect or of a state. A block takes 249
+    to 251 ms, so 2 or 4 of them end on each side of the limits of 500 and 1000 ms. The
+    voice only filter feeds the host. A block marked as silence holds other samples."""
     draw = np.random.default_rng(seed)
-    scenes = [*product((48000, 44100, 16000), (1, 2), (1, 2))]
+    scenes = [*product((48000, 44100, 16000), (1, 2), CHAINS)]
     sizes = draw.permutation(range(1, 961))
     deck, now = cycle(draw.permutation(EFFECTS)), [LAYOUT.constants["MICFX_APP_MS"]]
-    for n, (rate, channels, copies) in enumerate(scenes):
+    for turn, (rate, channels, chain) in enumerate(scenes):
         name = rf"Local\RitmelliTest{uuid4().hex}"
-        where = f"{rate} Hz, channels {channels}, copies {copies}"
-        on, effect = defaultdict[str, bool](bool), "none"
+        where = f"{rate} Hz, channels {channels}, {' and '.join(chain)}"
+        on, effect, filters = defaultdict[str, bool](bool), "none", list[Bench]()
         with ExitStack() as closes:
             clock(now[0])
             closes.callback(clock, -1)
-            made = (Bench(name, MICROPHONE, rate, channels) for _ in range(copies))
-            filters = [closes.enter_context(closing(each)) for each in made]
+            for kind in chain:
+                made = Bench(name, MICROPHONE, rate, channels, host=kind == "host")
+                filters.append(closes.enter_context(closing(made)))
+                if kind == "voice only":
+                    made.unlock()
+                    made.voice_only(True)
+                    made.lock()
             if (mapped := open_existing(name, LAYOUT.size)) is None:
                 raise OSError("no ring")
             memory = closes.enter_context(closing(mapped)).memory
             ring = Ring(memory, LAYOUT, lambda: now[0])
             yield f"{where}, open", seen(memory)
-            for size in sizes[n :: len(scenes)]:
+            for size in sizes[turn :: len(scenes)]:
                 changed = str(draw.choice([*STATES, "effect", "effect"]))
                 if changed == "effect":
                     effect = str(next(deck))
                     ring.preset(preset(effect, rate))
                 else:
                     on[changed] = not on[changed]
-                now[0] += int(size)
+                now[0] += int(draw.integers(249, 252))
                 clock(now[0])
                 lap(ring, draw, on)
-                copy = int(draw.integers(copies))
-                voice = noise(draw, size, channels)
-                heard, silent = filters[copy].block(voice, on["silence"])
-                samples = np.array(heard, np.float32).tobytes()
                 states = ", ".join([effect, *(state for state in STATES if on[state])])
-                yield (
-                    f"{where}, {size} frames on copy {copy}, {states}",
-                    {"samples": samples, "silence mark": silent, **seen(memory)},
-                )
+                voice, silent = noise(draw, size, channels), on["silence"]
+                for n in (0, 1) if "host" in chain else [draw.integers(len(chain))]:
+                    heard, silent = filters[n].block(voice + silent, silent)
+                    voice = np.array(heard, np.float32)
+                    got = {"samples": voice.tobytes(), "silence mark": silent}
+                    block = f"{size} frames on {chain[n]}, {states}"
+                    yield f"{where}, {block}", got | seen(memory)
             for each in filters:
                 each.close()
                 yield f"{where}, close", seen(memory)
