@@ -5,7 +5,6 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
-from unittest.mock import Mock
 
 import pytest
 
@@ -44,7 +43,7 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(calls, "AGAIN_S", 0.0)
         patch.setattr(start, "STOP_S", 9.0)
-        patch.setattr(windows_log, "events", Mock(return_value=iter(())))
+        patch.setattr(windows_log, "events", mock.Mock(return_value=iter(())))
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         patch.setattr(start, "Event", type("Paced", (threading.Event,), {"wait": wait}))
         patch.setattr(start.Event, "is_set", bool)
@@ -76,7 +75,7 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
     assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
     monkeypatch.delitem(readers.readers, "odd")
-    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
+    opens = [*[mock.DEFAULT] * 3, PermissionError(13, "x"), *[mock.DEFAULT] * 3]
     monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
     assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
