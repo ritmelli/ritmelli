@@ -1,5 +1,7 @@
 import json
+import os
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -95,16 +97,8 @@ def test_a_saved_setting_comes_back_and_a_failed_save_reaches_the_file_with_the_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    written: list[Json] = []
-    write = disk.write
-
-    def full_once(path: Path, data: Json, /) -> None:
-        written.append(data)
-        if len(written) == 1:
-            raise OSError(28, "No space left on device")
-        write(path, data)
-
-    monkeypatch.setattr(disk, "write", full_once)
+    full_once = Mock(side_effect=[OSError(28, "No space left on device"), None])
+    monkeypatch.setattr(os, "fsync", full_once)
 
     _, notes = run.opened(folder, SLICES, State())
     created = folder.exists()
@@ -177,11 +171,11 @@ def test_a_settings_file_of_version_2_or_with_no_values_object_is_noted_and_kept
 
     assert newer_note == (
         "library/settings.json does not open (its version 2 is newer than 1):"
-        " none of its settings come in this run, and the first save copies it beside"
+        " none of its settings come in this run, and the first save keeps it beside"
     )
     assert state[MixState].volume == 0.7
     assert listed_note == (
         "library/settings.json does not open (its values is not a dict):"
-        " none of its settings come in this run, and the first save copies it beside"
+        " none of its settings come in this run, and the first save keeps it beside"
     )
     assert (kept, beside, events, old.read_bytes()) == (newer, newer, [], before)

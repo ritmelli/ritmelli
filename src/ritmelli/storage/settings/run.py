@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple, get_type_hints
@@ -16,7 +17,6 @@ NAME = "settings.json"
 FILE = f"{LIBRARY}/{NAME}"
 BESIDE = "settings.unopened"
 VERSION = 1
-WAIT = int(disk.TRIES)
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -27,8 +27,8 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
-    unread: bool
-    tries: int
+    known: disk.Held
+    tries: float
 
 
 memory: list[Opened] = []
@@ -62,9 +62,10 @@ def _old_pedal(folder: Path, /) -> dict[str, float | str] | disk.Unreadable:
             return pedal.values(data)
 
 
-def _held(
-    data: Json | disk.Unreadable | None, /
+def _settings(
+    held: disk.Held, /
 ) -> tuple[dict[str, Json], dict[str, Json]] | disk.Unreadable:
+    data = disk.parsed(held)
     if not isinstance(data, disk.Unreadable | None):
         data = disk.versioned(data, VERSION, {"values": dict})
     match data:
@@ -76,30 +77,35 @@ def _held(
             return {}, {}
 
 
-def _keep_beside(path: Path, data: bytes, /) -> None:
-    names = (path.with_name(f"{BESIDE}-{n}.json") for n in count(1))
-    mine = (each for each in names if not each.exists() or each.read_bytes() == data)
-    disk.write_bytes(next(mine), data)
+def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
+    """What the save writes, and the memory once it is written. The settings of a file
+    that opens join those of the run, which win."""
+    values, unknown = now.values, now.unknown
+    settings = _settings(held)
+    if not isinstance(settings, disk.Unreadable):
+        values, unknown = {**settings[0], **values}, {**settings[1], **unknown}
+    data = disk.encoded({"version": VERSION, "values": values, **unknown})
+    written = now._replace(values=values, unknown=unknown, known=data)
+    return data, written._replace(tries=disk.TRIES)
 
 
-def _ready_to_write(now: Opened, /) -> Opened:
-    """Copies beside, on disk before this returns, a file that does not open or did not
-    as the app opened. The settings of one that opens join those of the run, which win.
-    One refused for the whole wait gets no other wait, which would hold the closing."""
-    try:
-        data = disk.read_bytes(now.path, now.tries)
-    except FileNotFoundError:
-        return now
-    except PermissionError:
-        memory[0] = now._replace(tries=1)
-        raise
-    held = _held(disk.parsed(data))
-    if now.unread or isinstance(held, disk.Unreadable):
-        _keep_beside(now.path, data)
-    if isinstance(held, disk.Unreadable):
-        return now
-    values, unknown = held
-    return now._replace(values={**values, **now.values}, unknown=unknown)
+def _keep_beside(now: Opened, held: disk.Held, /) -> None:
+    """A file that the run neither opened nor wrote gets a name of its own, once. In a
+    run that opened with none of the settings, one that no one can read stays."""
+    if isinstance(held, disk.Unreadable) and isinstance(now.known, disk.Unreadable):
+        raise PermissionError(held.reason)
+    if held is None or held == now.known:
+        return
+    for n in count(1):
+        beside = now.path.with_name(f"{BESIDE}-{n}.json")
+        match disk.contents(beside):
+            case None:
+                disk.keep(now.path, held, beside)
+                return
+            case bytes(there) if there == held:
+                return
+            case _:
+                pass
 
 
 def opened(
@@ -127,16 +133,17 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    held = _held(disk.read(path, WAIT))
-    if isinstance(held, disk.Unreadable):
+    held = disk.contents(path, disk.TRIES)
+    settings = _settings(held)
+    if isinstance(settings, disk.Unreadable):
         notes.append(
-            f"{FILE} does not open ({held.reason}):"
-            " none of its settings come in this run, and the first save copies it beside"
+            f"{FILE} does not open ({settings.reason}):"
+            " none of its settings come in this run, and the first save keeps it beside"
         )
         state = state.put(replace(state[LibraryState], unread=(FILE,)))
-        values, unknown, unread = {}, {}, True
+        values, unknown, known = {}, {}, settings
     else:
-        values, unknown, unread = *held, False
+        values, unknown, known = *settings, held
     for name, value in {**old_pedal, **choices, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
@@ -145,7 +152,8 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown, unread, WAIT)]
+    tries = 1 if isinstance(held, disk.Unreadable) else disk.TRIES
+    memory[:] = [Opened(path, fields, values, unknown, known, tries)]
     return state, tuple(notes)
 
 
@@ -163,5 +171,5 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
         )
     _set(State(), now.fields, effect.name, effect.value)
     now.values[effect.name] = effect.value
-    now = memory[0] = _ready_to_write(now)._replace(unread=False, tries=WAIT)
-    disk.write(now.path, {"version": VERSION, "values": now.values, **now.unknown})
+    joined, kept = partial(_joined, now), partial(_keep_beside, now)
+    memory[0] = disk.rewrite(now.path, joined, kept, tries=now.tries)
