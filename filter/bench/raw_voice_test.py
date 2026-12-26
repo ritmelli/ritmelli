@@ -7,7 +7,7 @@ from contextlib import closing, contextmanager, nullcontext
 
 import numpy as np
 import pytest
-from bench import RawArea, dll, write_raw
+from bench import RawVoice, dll
 from filter_test import NOW, noise
 from filter_test import pytestmark as pytestmark
 from numpy.typing import DTypeLike, NDArray
@@ -20,7 +20,7 @@ SECOND = 0x9C400002
 OF_ANOTHER_PROCESS = 0x1A2C0001
 ABOUT = (3, 5, 48000)
 SAMPLES = 32768
-LONGEST = SAMPLES // 2
+LONGEST = SAMPLES // 4
 ANYONE = "(A;;GA;;;WD)"
 READ_CONTROL = 0x20000
 SE_RESTORE_PRIVILEGE = 18
@@ -42,6 +42,103 @@ def fresh(pytestconfig: pytest.Config) -> NDArray[np.void]:
     area = np.zeros(1, struct("RawVoiceArea", blocks=blocks, samples=("<f4", SAMPLES)))
     area["magic"], area["version"] = layout["magic"], layout["version"]
     return area
+
+
+def take_turns(
+    fresh: NDArray[np.void], *turns: tuple[int, int, int | None, int, int, int]
+) -> None:
+    """Instances of the filter on one plain memory. A turn is the id of one, the ms of
+    its block and those of the second reading of its clock, or None when it frees the
+    place. Then what the area has: the owner, the ms of the last beat and the blocks."""
+    area, wanted = fresh.copy(), fresh.copy()
+    ids = {turn[0] for turn in turns}
+    instances = {each: RawVoice(each, area.ctypes.data) for each in ids}
+    start = 0
+    for who, ms, later, owner, beat, written in turns:
+        voice = noise(written, 441 + written, 1)
+        if later is None:
+            instances[who].free(NOW + ms)
+        else:
+            instances[who].write(voice, NOW + ms, NOW + later, *ABOUT)
+        if written > wanted["written"]:
+            block = (start, NOW + ms, *ABOUT, len(voice))
+            wanted["blocks"][0, written - 1] = block
+            wanted["samples"][0, start : start + len(voice)] = voice[:, 0]
+            start += len(voice)
+        wanted["owner"], wanted["owner_beat"] = owner, NOW + beat
+        wanted["written"] = written
+        both = area.view(np.uint8), wanted.view(np.uint8)
+        np.testing.assert_array_equal(*both, f"at {ms} ms")
+
+
+def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
+    fresh: NDArray[np.void],
+) -> None:
+    area = fresh.copy()
+    raw = RawVoice(FIRST, area.ctypes.data)
+    usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
+    edges = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
+    start = count = 0
+    for n, (frames, channels) in enumerate(usual + edges):
+        voice = noise(n, frames, channels)
+        voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
+        heard = voice.mean(axis=1)
+        heard[~np.isfinite(heard)] = 0
+        now = NOW + (10 * n if n % 3 else -n)
+        about = (1 + n, 0xF0000000 + n, 8000 + n)
+        raw.write(voice, now, now + 1, *about)
+        if 0 < frames <= LONGEST:
+            fresh["blocks"][0, count % 64] = (start, now, *about, frames)
+            fresh["samples"][0, (start + np.arange(frames)) % SAMPLES] = heard
+            start, count = start + frames, count + 1
+            fresh["owner"], fresh["owner_beat"] = FIRST, now
+            fresh["written"] = count
+        np.testing.assert_array_equal(area.view(np.uint8), fresh.view(np.uint8))
+
+
+def test_who_takes_the_place_of_a_stopped_owner_only_beats_for_500_ms_more(
+    fresh: NDArray[np.void],
+) -> None:
+    take_turns(
+        fresh,
+        (FIRST, 0, 900, FIRST, 0, 1),
+        (SECOND, -1, -1, FIRST, 0, 1),
+        (SECOND, 1, 1, FIRST, 0, 1),
+        (SECOND, 2, None, FIRST, 0, 1),
+        (FIRST, 300, 300, FIRST, 300, 2),
+        (SECOND, 800, 800, FIRST, 300, 2),
+        (SECOND, 801, 840, SECOND, 801, 2),
+        (FIRST, 841, 841, SECOND, 801, 2),
+        (SECOND, 1340, 1340, SECOND, 1340, 2),
+        (SECOND, 1341, 1341, SECOND, 1341, 3),
+        (SECOND, 5000, 5000, SECOND, 5000, 4),
+        (FIRST, 5501, 5501, FIRST, 5501, 4),
+        (FIRST, 9000, 9000, FIRST, 9000, 5),
+    )
+
+
+def test_a_place_that_its_owner_freed_is_written_at_once_and_a_wait_frees_nothing(
+    fresh: NDArray[np.void],
+) -> None:
+    other = OF_ANOTHER_PROCESS
+    take_turns(
+        fresh,
+        (FIRST, 0, 0, FIRST, 0, 1),
+        (other, 1, None, FIRST, 0, 1),
+        (FIRST, 2, None, 0, 0, 1),
+        (other, 2, 900, other, 2, 2),
+        (FIRST, 503, 540, FIRST, 503, 2),
+        (FIRST, 1040, None, FIRST, 503, 2),
+        (FIRST, 1041, None, 0, 503, 2),
+        (other, 1041, 1041, other, 1041, 3),
+        (FIRST, 1542, 3000, FIRST, 1542, 3),
+        (other, 2043, 2043, other, 2043, 3),
+        (other, 2544, 2544, other, 2544, 4),
+        (FIRST, 3000, 3000, other, 2544, 4),
+        (other, 3001, None, 0, 2544, 4),
+        (FIRST, 3001, 3001, FIRST, 3001, 5),
+        (FIRST, 3002, None, 0, 3001, 5),
+    )
 
 
 @pytest.fixture
@@ -99,79 +196,32 @@ def read_only(name: str, size: int) -> Mapped:
     return Mapped(handle, _winapi.MapViewOfFile(handle, reads, 0, 0, size), size)
 
 
-def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
-    name: str, access: str, fresh: NDArray[np.void]
-) -> None:
-    opened = RawArea(name, access)
-    read = read_only(name, fresh.nbytes)
-    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
-    usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
-    edges = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
-    start = count = 0
-    for n, (frames, channels) in enumerate(usual + edges):
-        voice = noise(n, frames, channels)
-        voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
-        heard = voice.mean(axis=1)
-        heard[~np.isfinite(heard)] = 0
-        about = (NOW + (10 * n if n % 3 else -n), 1 + n, 0xF0000000 + n, 8000 + n)
-        write_raw(opened.at, voice, FIRST, *about)
-        if 0 < frames <= LONGEST:
-            fresh["blocks"][0, count % 64] = (start, *about, frames)
-            fresh["samples"][0, (start + np.arange(frames)) % SAMPLES] = heard
-            start, count = start + frames, count + 1
-            fresh["owner"], fresh["owner_beat"] = FIRST, about[0]
-            fresh["written"] = count
-        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
-    opened.close(FIRST)
-    assert not ctypes.WinDLL("kernel32").UnmapViewOfFile(ctypes.c_void_p(opened.at))
-    fresh["owner"] = 0
-    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
-    read.close()
-
-
-def test_of_two_instances_one_writes_and_the_other_only_500_ms_after_its_last_block(
-    fresh: NDArray[np.void],
-) -> None:
-    area = np.zeros_like(fresh)
-    said: list[float] = []
-    turns = (0, -1, 1, 300, 800, 801, 802, 1302, 5000)
-    owners = (FIRST, SECOND, SECOND, FIRST, SECOND, SECOND, FIRST, FIRST, FIRST)
-    for owner, ms in zip(owners, turns, strict=True):
-        writes = ms in (0, 300, 801, 1302, 5000)
-        voice = noise(1 + ms, 441 + ms, 1)
-        before = area.tobytes()
-        write_raw(area.ctypes.data, voice, owner, NOW + ms, *ABOUT)
-        assert (area.tobytes() != before) is writes
-        if writes:
-            said += voice[:, 0].tolist()
-            assert (area["owner"], area["owner_beat"]) == (owner, NOW + ms)
-    np.testing.assert_array_equal(area["samples"][0, : len(said)], said)
-    assert area["written"] == 5
-
-
 def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_it(
     name: str, access: str, fresh: NDArray[np.void]
 ) -> None:
-    squatter = RawArea(name, access + ANYONE)
+    squatter, refused = RawVoice(FIRST), RawVoice(SECOND)
+    squatter.open(name, access + ANYONE)
     mapped = open_existing(name, fresh.nbytes)
     assert mapped is not None
     theirs = np.random.default_rng(1).integers(0, 256, fresh.nbytes, np.uint8)
     mapped.memory[:] = theirs
-    refused = RawArea(name, access + ANYONE)
-    assert refused.at is None
-    write_raw(refused.at, noise(1, 480, 1), SECOND, NOW, *ABOUT)
+    assert refused.open(name, access + ANYONE) is None
+    refused.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
+    refused.free(NOW)
     np.testing.assert_array_equal(mapped.memory, theirs)
     mapped.close()
-    squatter.close(FIRST)
+    squatter.close(NOW)
     with pytest.raises(FileNotFoundError):
         read_only(name, 1)
-    refused.close(SECOND)
+    refused.close(NOW)
 
 
 def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     name: str, access: str, fresh: NDArray[np.void]
 ) -> None:
-    opened = RawArea(name, access)
+    raw, refused = RawVoice(FIRST), RawVoice(SECOND)
+    at = raw.open(name, access)
+    assert at is not None
     advapi = ctypes.WinDLL("advapi32")
     security = ctypes.create_string_buffer(1024)
     size = ctypes.byref(ctypes.c_uint32())
@@ -188,29 +238,43 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     wanted = f"(A;;{whole};;;SY)(A;;{whole};;;LS)(A;;{reads};;;IU)(A;;{reads};;;WD)"
     assert re.sub(r"^D:\w*", "", text.value or "") == wanted
     for again, wrong in ((name, access), (f"{name}b", "no access")):
-        refused = RawArea(again, wrong)
-        assert refused.at is None
-        refused.close(SECOND)
-    opened.close(FIRST)
+        assert refused.open(again, wrong) is None
+    with closing(read_only(name, fresh.nbytes)) as read:
+        raw.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
+        area = read.memory.view(fresh.dtype)
+        assert (area["owner"], area["written"]) == (FIRST, 1)
+        np.testing.assert_array_equal(area["samples"][0, :480], noise(1, 480))
+        raw.close(NOW)
+        raw.close(NOW)
+        assert (area["owner"], area["written"]) == (0, 1)
+    assert not ctypes.WinDLL("kernel32").UnmapViewOfFile(ctypes.c_void_p(at))
 
 
 def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_instance(
     name: str, access: str, fresh: NDArray[np.void], any_maker: None
 ) -> None:
-    for maker, after in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
+    for maker, other in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
         text = f"O:{maker}{access}{ANYONE}"
-        first = RawArea(name, text)
-        write_raw(first.at, noise(1, 480, 1), FIRST, NOW, *ABOUT)
-        second = RawArea(name, text)
+        first, second = RawVoice(FIRST), RawVoice(other)
+        first.open(name, text)
+        first.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
+        second.open(name, text)
         mapped = open_existing(name, fresh.nbytes)
         assert mapped is not None
         area = mapped.memory.view(fresh.dtype)
-        write_raw(second.at, noise(2, 480, 1), after, NOW + 1, *ABOUT)
         assert (area["owner"], area["written"]) == (FIRST, 1)
-        first.close(FIRST)
-        write_raw(second.at, noise(2, 480, 1), after, NOW + 2, *ABOUT)
-        assert (area["owner"], area["written"]) == (after, 2)
-        RawArea(name, text).close(FIRST)
-        assert (area["owner"], area["written"]) == (after, 2)
-        second.close(after)
+        first.close(NOW + 1)
+        second.write(noise(2, 480, 1), NOW + 1, NOW + 1, *ABOUT)
+        assert (area["owner"], area["written"]) == (other, 2)
+        for ms, later, closes, owner, written in (
+            (2, 2, 2, other, 2),
+            (502, 540, 1040, FIRST, 2),
+            (1040, 1040, 1040, FIRST, 2),
+            (1041, 1041, 1042, 0, 3),
+        ):
+            first.open(name, text)
+            first.write(noise(3, 480, 1), NOW + ms, NOW + later, *ABOUT)
+            first.close(NOW + closes)
+            assert (area["owner"], area["written"]) == (owner, written)
+        second.close(NOW + 1042)
         mapped.close()

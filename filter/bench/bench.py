@@ -94,27 +94,36 @@ class Bench:
         return self._handle
 
 
-class RawArea:
-    """The raw voice area of that name, open as an instance of the filter opens it. `at`
-    is where its memory is, None when the area stayed closed."""
+class RawVoice:
+    """An instance of the filter with that `owner` as its id, as the raw voice area sees
+    one. It starts closed, or open at `at`, where the test has plain memory for it."""
 
-    def __init__(self, name: str, access: str) -> None:
+    def __init__(self, owner: int, at: int | None = None) -> None:
         self._made = ctypes.c_void_p()
-        area = ctypes.c_void_p()
         made = ctypes.byref(self._made)
-        dll().bench_raw_open(name, access, ctypes.byref(area), made)
-        self.at = area.value
+        dll().bench_raw_make(owner, ctypes.c_void_p(at), made)
 
-    def close(self, owner: int) -> None:
-        """Close it, once, as the instance that writes with this `owner`."""
-        dll().bench_raw_close(self._made, owner)
+    def write(
+        self, voice: NDArray[np.float32], now: int, later: int, *about: int
+    ) -> None:
+        """Give it one block of the microphone, a row per frame. Its clock says `now` at
+        the start of the block, and `later` when it looks again. `about` is the voice
+        permission, the hash of the microphone and its rate."""
+        block = voice.ctypes, *voice.shape
+        readings = ctypes.c_int64(now), ctypes.c_int64(later)
+        dll().bench_raw_write(self._made, *block, *readings, *about)
 
+    def free(self, now: int) -> None:
+        """Give the place back between two blocks, as with a permission of 0."""
+        dll().bench_raw_free(self._made, ctypes.c_int64(now))
 
-def write_raw(
-    at: int | None, voice: NDArray[np.float32], owner: int, now: int, *about: int
-) -> None:
-    """Give the raw voice area at that address one block of the microphone, a row per
-    frame. `about` is the voice permission, the hash of the microphone and its rate."""
-    block = voice.ctypes, *voice.shape
-    beat = ctypes.c_int64(now)
-    dll().bench_raw_write(ctypes.c_void_p(at), *block, owner, beat, *about)
+    def open(self, name: str, access: str) -> int | None:
+        """Open the area of that name. Returns where its memory is, or None when the
+        area stays closed."""
+        area = ctypes.c_void_p()
+        dll().bench_raw_open(self._made, name, access, ctypes.byref(area))
+        return area.value
+
+    def close(self, now: int) -> None:
+        """Close the area. A second close does nothing."""
+        dll().bench_raw_close(self._made, ctypes.c_int64(now))

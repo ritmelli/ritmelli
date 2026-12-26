@@ -2,6 +2,7 @@
 // names the ring and can hold the clock. bench.py is the Python side.
 #define INITGUID  // with it, mmdeviceapi.h gives PKEY_AudioEndpoint_GUID its value
 #include <windows.h>
+#include <list>
 #include <memory>
 #include <string>
 
@@ -164,30 +165,40 @@ extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
 }
 
-// Who may write and who may read the raw voice area, as an instance makes it
+// The instances of bench_raw_make, which go with the bench
+static std::list<RawVoiceMapped> g_raw;
+
+// Gives in `made` an instance of the filter with this id, as the raw voice area sees one. It is closed, or open on
+// `area`, plain memory of the test
+extern "C" __declspec(dllexport) void bench_raw_make(unsigned id, RawVoiceArea* area, RawVoiceInstance** made) {
+    g_raw.push_back({{id, area}});
+    *made = &g_raw.back();
+}
+
+// One block of the microphone, which starts at `now`. The clock says `later` when the instance reads it again
+extern "C" __declspec(dllexport) void bench_raw_write(RawVoiceInstance* raw, const float* voice, unsigned frames,
+                                                      unsigned channels, LONGLONG now, LONGLONG later,
+                                                      unsigned permission, unsigned microphone, unsigned rate) {
+    raw->Write(now, [later] { return later; }, permission, microphone, rate, voice, frames, channels);
+}
+
+// Between two blocks, as with a permission of 0
+extern "C" __declspec(dllexport) void bench_raw_free(RawVoiceInstance* raw, LONGLONG now) {
+    raw->Free(now);
+}
+
+// Who may write and who may read the area, as an instance makes it
 extern "C" __declspec(dllexport) const wchar_t* bench_raw_access() {
     return RAW_VOICE_ACCESS;
 }
 
-// Opens the raw voice area of this name, as an instance does. Leaves in `area` where it is, null when the area stays
-// closed. `made` is for bench_raw_close, also then
-extern "C" __declspec(dllexport) void bench_raw_open(const wchar_t* name, const wchar_t* access, RawVoiceArea** area,
-                                                     RawVoiceMapped** made) {
-    *made = new RawVoiceMapped;
-    (*made)->Open(name, access);
-    *area = (*made)->area;
+// Opens the area of this name, as an instance does. Leaves in `area` where it is, null when it stays closed
+extern "C" __declspec(dllexport) void bench_raw_open(RawVoiceInstance* raw, const wchar_t* name, const wchar_t* access,
+                                                     RawVoiceArea** area) {
+    static_cast<RawVoiceMapped*>(raw)->Open(name, access);
+    *area = raw->area;
 }
 
-// One block of the microphone to an area, which bench_raw_open gave or which is plain memory of the test
-extern "C" __declspec(dllexport) void bench_raw_write(RawVoiceArea* area, const float* voice, unsigned frames,
-                                                      unsigned channels, unsigned owner, LONGLONG now,
-                                                      unsigned permission, unsigned microphone, unsigned rate) {
-    RawVoiceWrite(area, owner, now, permission, microphone, rate, voice, frames, channels);
-}
-
-// Closes it as bench_free closes the ring: once to leave it, and once more before the memory goes
-extern "C" __declspec(dllexport) void bench_raw_close(RawVoiceMapped* made, unsigned owner) {
-    made->Close(owner);
-    made->Close(owner);
-    delete made;
+extern "C" __declspec(dllexport) void bench_raw_close(RawVoiceInstance* raw, LONGLONG now) {
+    static_cast<RawVoiceMapped*>(raw)->Close(now);
 }

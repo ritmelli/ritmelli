@@ -62,38 +62,62 @@ static inline volatile std::atomic<std::remove_volatile_t<T>>& RawVoiceShared(T&
     return reinterpret_cast<volatile Shared&>(field);
 }
 
-// Writes one block of the microphone, `frames` x `channels` interleaved, as mono. It never allocates, locks, waits or
-// logs. It writes nothing with no area open, for a block of no frames or of more than RAW_VOICE_SAMPLES / 2, by the
-// reading rule at the top, or while another instance owns the area. The oldest block and the samples under the new one
-// are gone before `written` says so.
-static inline void RawVoiceWrite(RawVoiceArea* area, uint32_t owner, int64_t now, uint32_t permission,
-                                 uint32_t microphone, uint32_t rate, const float* voice, uint32_t frames,
-                                 uint32_t channels) {
-    if (!area || frames == 0 || frames > RAW_VOICE_SAMPLES / 2) {
-        return;
-    }
-    uint32_t holder = RawVoiceShared(area->owner).load();
-    if (holder != owner && holder != 0 && area->owner_beat >= now - RAW_VOICE_BEAT_MS) {
-        return;
-    }
-    area->owner_beat = now;  // before the swap: whoever finds the new owner must not find the old beat
-    if (holder != owner && !RawVoiceShared(area->owner).compare_exchange_strong(holder, owner)) {
-        return;
-    }
-    const uint64_t written = RawVoiceShared(area->written).load();
-    const RawVoiceBlock& last = area->blocks[(written - 1) % RAW_VOICE_BLOCKS];
-    const uint64_t start = (uint64_t)last.start + last.frames;
-    area->blocks[written % RAW_VOICE_BLOCKS] = {(int64_t)start, now, permission, microphone, rate, frames};
-    for (uint32_t i = 0; i < frames; i++) {
-        float sum = 0.0f;
-        for (uint32_t c = 0; c < channels; c++) {
-            sum += voice[i * channels + c];
+// One instance of the filter, for its whole life and not only while the area is open: one that closes in its wait
+// leaves its id in the area, and goes on with that wait when it opens again
+struct RawVoiceInstance {
+    const uint32_t id;                // never 0, and of no other instance
+    RawVoiceArea* area = nullptr;     // null while it is closed
+    int64_t waits_until = INT64_MIN;  // the last ms of its wait, by the rule at the top. A free place gives none
+
+    // Writes one block of the microphone, `frames` x `channels` interleaved, as mono. `now` is GetTickCount64 at the
+    // start of the block, and `clock` reads it again. It never allocates, locks, sleeps or logs. It writes nothing with
+    // no area open, for a block of no frames or of more than RAW_VOICE_SAMPLES / 4, or while another instance owns the
+    // area, and in the wait only the beat. The oldest block and the samples under the new one are gone before `written`
+    // says so.
+    template <typename Clock>
+    void Write(int64_t now, Clock clock, uint32_t permission, uint32_t microphone, uint32_t rate, const float* voice,
+               uint32_t frames, uint32_t channels) {
+        if (!area || frames == 0 || frames > RAW_VOICE_SAMPLES / 4) {
+            return;
         }
-        const float mean = sum / (float)channels;
-        area->samples[(start + i) % RAW_VOICE_SAMPLES] = std::isfinite(mean) ? mean : 0.0f;
+        uint32_t holder = RawVoiceShared(area->owner).load();
+        if (holder != id && holder != 0 && area->owner_beat >= now - RAW_VOICE_BEAT_MS) {
+            return;
+        }
+        area->owner_beat = now;  // before the swap: whoever finds the new owner must not find the old beat
+        if (holder != id) {
+            if (!RawVoiceShared(area->owner).compare_exchange_strong(holder, id)) {
+                return;
+            }
+            waits_until = holder == 0 ? INT64_MIN : (int64_t)clock() + RAW_VOICE_BEAT_MS;
+        }
+        if (now <= waits_until) {
+            return;
+        }
+        const uint64_t written = RawVoiceShared(area->written).load();
+        const RawVoiceBlock& last = area->blocks[(written - 1) % RAW_VOICE_BLOCKS];
+        const uint64_t start = (uint64_t)last.start + last.frames;
+        area->blocks[written % RAW_VOICE_BLOCKS] = {(int64_t)start, now, permission, microphone, rate, frames};
+        for (uint32_t i = 0; i < frames; i++) {
+            float sum = 0.0f;
+            for (uint32_t c = 0; c < channels; c++) {
+                sum += voice[i * channels + c];
+            }
+            const float mean = sum / (float)channels;
+            area->samples[(start + i) % RAW_VOICE_SAMPLES] = std::isfinite(mean) ? mean : 0.0f;
+        }
+        RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: a block counts once it is whole
     }
-    RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: a block counts only once it is whole
-}
+
+    // Frees the place, so that the next instance writes at once. Only outside a block: when the permission is 0, when
+    // the app picked another microphone, and to close. It does nothing in the wait, or when another one has the place
+    void Free(int64_t now) {
+        uint32_t owner = id;
+        if (area && now > waits_until) {
+            RawVoiceShared(area->owner).compare_exchange_strong(owner, 0);
+        }
+    }
+};
 
 #ifdef _WIN32
 // The shell: the area as a map of Windows
@@ -104,9 +128,8 @@ static inline void RawVoiceWrite(RawVoiceArea* area, uint32_t owner, int64_t now
 // right here, not even an administrator
 static const wchar_t RAW_VOICE_ACCESS[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GR;;;IU)";
 
-// The area as one instance holds it: `area` is null while it is closed
-struct RawVoiceMapped {
-    RawVoiceArea* area = nullptr;
+// An instance and its map
+struct RawVoiceMapped : RawVoiceInstance {
     HANDLE map = nullptr;
 
     // Never in real time, and only while closed. On any failure the area stays closed, and the sound goes on
@@ -130,11 +153,10 @@ struct RawVoiceMapped {
         }
     }
 
-    // Never in real time. An area that this instance owns as `owner` goes to the next one to write. A second close does
-    // nothing
-    void Close(uint32_t owner) {
+    // Never in real time. It frees the place, as Free does at `now`. A second close does nothing
+    void Close(int64_t now) {
+        Free(now);
         if (area) {
-            RawVoiceShared(area->owner).compare_exchange_strong(owner, 0);
             UnmapViewOfFile(area);
         }
         if (map) {
