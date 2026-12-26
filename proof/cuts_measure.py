@@ -25,7 +25,7 @@ CUTS = [
         '        STDMETHOD(HRESULT, "SetMute"),\n',
         "",
         HELD,
-        r"\['RegisterControlChangeNotify', 'SetMute'",
+        r"At index 1 diff: 'SetMute' != 'GetMute'",
     ),
     ("count += 1 into pass", "self.count += 1", "pass", UNDONE, r"\(False, False\)"),
     (
