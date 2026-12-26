@@ -44,6 +44,12 @@ def lost(hz: float, rate: int) -> float:
     return 10 * float(np.log10(np.mean(np.square(sent)) / np.mean(np.square(left))))
 
 
+def folded(hz: float, rate: int, to: int) -> float:
+    """In dB, how far under the tone that came in is what comes out at `to` Hz."""
+    voice = heard(tone(hz, 0.5, 1, rate), rate)[12000:] / 32768
+    return -20 * float(np.log10(np.abs(np.fft.rfft(voice))[to // 2] / 3000))
+
+
 def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> None:
     for rate in RATES:
         voice = heard(tone(1000, 0.5, 2, rate), rate)
@@ -56,10 +62,13 @@ def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:
     for hz in (200, 4000, 9500):
         assert abs(lost(hz, 48000)) < 0.5
     assert abs(lost(10500, 48000) - 6.02) < 0.005
+    assert abs(lost(11500, 48000) - 29.7) < 0.1
     for hz in (12100, 12500, 15000, 23000):
         assert lost(hz, 48000) > 50
     for rate in (44100, 96000):
         assert lost(15000, rate) > 30
+    assert folded(3500, 8000, 11500) > 50
+    assert folded(7000, 16000, 1000) > 50
 
 
 def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
@@ -72,6 +81,7 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
             assert whole.dtype == np.int16
             assert whole.shape == (len(pcm) * 50 // rate, 480)
             sizes = draw.choices((0, 1, 2, 7, rate // 100, rate * 8 // 100), k=300)
+            sizes[9:9] = [1] * 1000
             pieces = np.concatenate(turned(to24k, voice, sizes))
             assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
 
@@ -81,9 +91,11 @@ def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
     after = RawBlock(4, 0, 44100, new)
     late, gap = after._replace(start=1234), after._replace(generation=3, start=1235)
     for cut in (after, late, gap, gap._replace(start=0)):
-        to24k = To24k()
-        to24k(RawBlock(3, 0, 44100, old))
-        assert np.array_equal(to24k(cut), To24k()(cut))
+        for empty in ((), (cut._replace(pcm=new[:0]),)):
+            to24k = To24k()
+            for block in (RawBlock(3, 0, 44100, old), *empty):
+                to24k(block)
+            assert np.array_equal(to24k(cut), To24k()(cut))
 
 
 def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
@@ -97,3 +109,5 @@ def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
     assert (first, last) == (480, 510)
     shape = voice[first : last + 1].tolist()
     assert shape == shape[::-1]
+    louder = heard(2 * click, 48000)
+    assert np.abs(louder - 2 * voice.astype(np.int32)).max() <= 1
