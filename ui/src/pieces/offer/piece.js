@@ -27,9 +27,9 @@ function apart(name) {
  * focus. A press on the dialog does nothing under it once it is gone. The click of a key or of a screen reader has no
  * press, and always counts. The focus starts on the title, since the window can come forward while the person types. It
  * goes back there when another link takes the dialog, with the text at its top, and when a click does not count: a
- * press of the mouse on Join leaves it on that key, where a Space would join. The microphone is offered only where it
- * can go without the music, and comes unmarked for each link. Its box is outside the form, where Enter would answer
- * with the first key.
+ * press of the mouse on Join leaves it on that key, where a Space would join. No press drags the text that is selected,
+ * since the browser sends no click after a drag. The microphone is offered only where it can go without the music, and
+ * comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
@@ -123,6 +123,7 @@ export function mount(root, { send, mirror, t }) {
     }
     draw();
   });
+  dialog.addEventListener("dragstart", (event) => event.preventDefault());
   addEventListener("pointerdown", (event) => {
     press = { part: partAt(event.target), ask };
   }, true);
