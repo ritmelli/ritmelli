@@ -27,6 +27,8 @@ def swapped(state: State, entry: Entry, track: AlbumTrack | None, /) -> Entry:
         entry,
         ref=track.ref,
         video=None,
+        album_title=None,
+        album_artist=None,
         title=track.title,
         duration=track.duration,
         channel=track.artist,

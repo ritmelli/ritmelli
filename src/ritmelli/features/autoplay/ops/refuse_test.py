@@ -1,6 +1,9 @@
+from dataclasses import replace
+
 from ritmelli.features.autoplay.ops.refuse import refuse, refuse_with_songs
-from ritmelli.features.autoplay.ops.swap_test import CLIP, HEAD, QUEUED, SAVED
+from ritmelli.features.autoplay.ops.swap_test import CLIP, HEAD, RECORD, SAVED
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
 
@@ -26,6 +29,10 @@ def test_a_person_refusing_leaves_out_the_song_of_a_similar_entry_only() -> None
     assert refuse_with_songs(State(), (common, similar)) == State().put(refused)
 
 
-def test_a_saved_song_taken_out_or_deleted_stays_out_by_its_video() -> None:
-    for state in (SAVED, QUEUED):
-        assert refuse(state, (HEAD,))[AutoplayState].refused == (CLIP,)
+def test_saved_songs_taken_out_or_deleted_stay_out_by_their_videos() -> None:
+    two = replace(RECORD, id="r2", youtube_id="Song0000002")
+    second = replace(HEAD, qid="q2", ref="shelf:r2")
+    both = SAVED.put(LibraryState(shelf=(RECORD, two)))
+    out = refuse(both, (HEAD, COMMON, second))[AutoplayState].refused
+    assert out == (CLIP, "youtube:Song0000002")
+    assert refuse(State(), (HEAD,))[AutoplayState].refused == (CLIP,)

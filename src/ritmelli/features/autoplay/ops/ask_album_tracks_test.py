@@ -1,5 +1,5 @@
 from ritmelli.features.autoplay.ops.ask_album_tracks import next_album_lookups
-from ritmelli.features.autoplay.ops.swap_test import CLIP, SAVED
+from ritmelli.features.autoplay.ops.swap_test import CASED, CLIP, SAVED
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import FindAlbumTrack, Hit, Similar
@@ -31,6 +31,8 @@ def test_a_repeated_ref_in_the_radio_is_asked_once() -> None:
 
 
 def test_the_album_track_of_a_saved_clip_is_asked() -> None:
-    saved = Similar(Hit(CLIP, "Clip", 200.0, None, None), "video")
-    asked = next_album_lookups(SAVED.put(AutoplayState(found=(saved,))))
+    refs = (CASED.ref, CLIP)
+    cased, saved = (Similar(Hit(r, r, 200.0, None, None), "video") for r in refs)
+    autoplay = AutoplayState(found=(cased, saved), refused=(CASED.ref,))
+    asked = next_album_lookups(SAVED.put(autoplay))
     assert asked.effects == (FindAlbumTrack(saved.hit, "video"),)
