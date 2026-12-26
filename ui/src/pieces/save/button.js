@@ -6,6 +6,9 @@
  * The piece places the button and paints it again on each change of the mirror. A click on the ⊕ sends save, and a click
  * on the ✓ sends delete, with Undo in the notice, but in the queue, whose ✓ takes no press. A click while it downloads
  * says that it is already downloading.
+ * Undo sends save too, so the video downloads again. Once it is on the shelf, also after a failed download and a Retry,
+ * one edit gives its record what the removed one had and it lacks: the title, the place in Quick sounds, the icon and
+ * the short title. With no Undo, the ⊕ saves a new record.
  * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
@@ -14,9 +17,9 @@
  * the sheet of the button showing the one of the look.
  */
 
-import { notice, noticeDone } from "../../notice.js";
+import { notice, noticeDone, told } from "../../notice.js";
 
-/** @import { LibraryRecord, State } from "../../contract.js" */
+/** @import { Commands, LibraryRecord, State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const SAVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
@@ -34,6 +37,12 @@ const LOOK_RANK = { save: 0, retry: 1, downloading: 2, saved: 3 };
 const offShelf = new Set();
 /** @type {Map<string, string>} */
 const onDeck = new Map();
+/**
+ * The removed records that Undo brings back, by the video of the click, each until its video is on the shelf again. rev
+ * is the revision of the delete: a mirror behind it still shows the removed record.
+ * @type {Map<string, {kept: LibraryRecord, rev: number, send: Tools["send"], mirror: Tools["mirror"]}>}
+ */
+const undone = new Map();
 
 document.head.append(
   Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("button.css", import.meta.url).href }),
@@ -122,14 +131,34 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
+ * Sends the edit of each Undo whose video is on the shelf again. One function serves them all: the mirror keeps a
+ * listener once, however many times it subscribes, and never lets it go.
+ */
+function giveBack() {
+  for (const [video, { kept, rev, send, mirror }] of undone) {
+    const back = mirror.rev < rev ? undefined : saveLook(mirror.state, video).kept;
+    if (!back) continue;
+    undone.delete(video);
+    /** @type {Commands["edit"]["args"]} */
+    const args = { id: back.id };
+    if (kept.title !== back.title) args.title = kept.title;
+    if (kept.quick && !back.quick) args.quick = true;
+    if (kept.icon && kept.icon !== back.icon) args.icon = kept.icon;
+    if (kept.short_title && kept.short_title !== back.short_title) args.short_title = kept.short_title;
+    if (Object.keys(args).length > 1) told(send("edit", args));
+  }
+}
+
+/**
  * @param {HTMLButtonElement} button
  * @param {Tools} tools
  */
 export function pressSave(button, { send, mirror, t }) {
   const args = saveArgs(button);
+  const { video = "" } = button.dataset;
   const keep = () =>
     send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
-  const { look, kept } = saveLook(mirror.state, button.dataset.video);
+  const { look, kept } = saveLook(mirror.state, video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
@@ -139,8 +168,14 @@ export function pressSave(button, { send, mirror, t }) {
     return;
   }
   send("delete", { id: kept.id }).then((reply) => {
+    const undo = async () => {
+      await keep();
+      undone.set(video, { kept, rev: reply.rev, send, mirror });
+      mirror.subscribe(giveBack);
+      giveBack();
+    };
     if (!reply.ok) notice(reply.error);
-    else noticeDone(t("save.removed"), { label: t("save.undo"), run: keep });
+    else noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
   });
 }
 
