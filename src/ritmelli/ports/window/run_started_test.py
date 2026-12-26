@@ -16,9 +16,9 @@ class COMError(Exception):
     HResult = property(lambda self: self.args[0])
 
 
-NO_RUNTIME = COMError(-0x7FF8FFFE)
+NO_ACCESS = COMError(-0x7FFF0001)
 ABORTED = COMError(-0x7FFFBFFC)
-FAILED = {"opens": True, "where": "window.started", "fault": traced(NO_RUNTIME)}
+FAILED = {"opens": True, "where": "window.started", "fault": traced(NO_ACCESS)}
 
 
 class TooOld:
@@ -44,7 +44,7 @@ def too_old_for_the_drag_region(window: Window) -> None:
 @pytest.mark.parametrize(
     ("life", "told"),
     [
-        (partial(failed_to_start, NO_RUNTIME), [FAILED]),
+        (partial(failed_to_start, NO_ACCESS), [FAILED]),
         (partial(failed_to_start, ABORTED), []),
         (too_old_for_the_drag_region, [{"kind": "child", "process": "page"}]),
     ],

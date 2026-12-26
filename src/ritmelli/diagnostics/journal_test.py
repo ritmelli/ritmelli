@@ -71,7 +71,7 @@ def test_a_stuck_disk_holds_the_close_a_while_and_a_full_queue_ends_with_no_paus
     monkeypatch.setattr(threading.Thread, "join", joined)
     made = journal.Journal(tmp_path, {})
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
-    for _ in range(41):
+    for _ in range(2 * journal.SLICE + 1):
         made.put({})
     made.put(stuck)
     inside.wait()
@@ -80,9 +80,11 @@ def test_a_stuck_disk_holds_the_close_a_while_and_a_full_queue_ends_with_no_paus
     made.end("closed")
     leave.set()
     join(writer)
-    assert (writer.daemon, waited, slept) == (True, [1.0], [0.002] * 3)
+    assert writer.daemon
+    assert (waited, slept) == ([journal.LAST_WORDS_S], [journal.PAUSE_S] * 3)
     [_, *told, end] = lines(tmp_path / journal.FILE)
-    assert (len(told), end["cause"], end["lost"]) == (5042, "closed", 2)
+    assert len(told) == 2 * journal.SLICE + 2 + journal.MOST_WAITING
+    assert (end["cause"], end["lost"]) == ("closed", 2)
 
 
 def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(

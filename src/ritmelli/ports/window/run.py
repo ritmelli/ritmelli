@@ -276,8 +276,9 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 
     The title bar comes off before the window shows. Once the WebView2 started, the
     drag region of the page turns on and post tells WindowShown. A WebView2 that
-    takes no drag region, too old or failed to start, gets the title bar back first.
-    A control with no start event keeps the title bar and tells nothing.
+    takes no drag region, too old or failed to start after the window was made, gets
+    the title bar back first. A control with no start event keeps the title bar and
+    tells nothing.
 
     pywebview runs each maximized and restored on a thread of its own, so they can
     come out of order. Each reads Windows under one lock and tells WindowResized
