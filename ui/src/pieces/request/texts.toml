@@ -1,0 +1,35 @@
+["request.prompt"]
+en = "Song or YouTube link"
+pt = "Música ou link do YouTube"
+
+["request.later"]
+en = "Add to queue"
+pt = "Adicionar à fila"
+
+["request.now"]
+en = "Play now"
+pt = "Tocar agora"
+
+["request.only_videos"]
+en = "Only links to a YouTube video work here."
+pt = "Só link de um vídeo do YouTube funciona aqui."
+
+["request.not_found"]
+en = "No song found. Check the name or the link and try again."
+pt = "Nenhuma música encontrada. Confira o nome ou o link e tente novamente."
+
+["request.playing_now"]
+en = "Playing: {title}"
+pt = "Tocando: {title}"
+
+["request.already_playing"]
+en = "Already playing: {title}"
+pt = "Já está tocando: {title}"
+
+["request.queued"]
+en = "Added to the queue, number {position}: {title}"
+pt = "Na fila, número {position}: {title}"
+
+["request.already_queued"]
+en = "Already in the queue, number {position}: {title}"
+pt = "Já está na fila, número {position}: {title}"

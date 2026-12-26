@@ -23,6 +23,7 @@ list_reopens = {type = "int", default = "0"}
 mic_setup_for = {type = "tuple[str, ...]", default = "()"}
 silent_checked = {type = "bool", default = "False"}
 silent_warned = {type = "tuple[str, ...]", default = "()"}
+choosing = {type = "str | None", default = "None"}
 
 [type.FilterStatus]
 ring = {type = "bool"}

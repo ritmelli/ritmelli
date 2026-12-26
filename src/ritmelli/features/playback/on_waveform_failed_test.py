@@ -4,6 +4,6 @@ from ritmelli.kernel import Outcome, Rejected, State
 
 
 def test_a_failed_waveform_refuses_with_its_reason() -> None:
-    failed = WaveformFailed(DrawWaveform("https://a"), "superseded")
-    refused = Rejected("playback.no_waveform", detail="superseded")
+    failed = WaveformFailed(DrawWaveform("https://a"), "stopped")
+    refused = Rejected("playback.no_waveform", detail="stopped")
     assert waveform_failed(State(), failed) == Outcome(State(), rejected=refused)

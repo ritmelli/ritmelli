@@ -36,6 +36,15 @@
 :is(#shelf, #shelf-order) .order [aria-pressed="true"] {
   border-color: rgb(255 255 255 / 22%); color: var(--text); background: rgb(255 255 255 / 15%);
 }
+/* In a contrast theme the order picked takes the system colors of a selection, over each look below, and the others the
+   background of the page, since the order lies on the cover. */
+@media (forced-colors: active) {
+  :is(#shelf, #shelf-order) .order button { background: Canvas; }
+  :is(#shelf, #shelf-order) .order [aria-pressed="true"] {
+    forced-color-adjust: none; outline-color: CanvasText; border-color: Highlight !important;
+    background: Highlight !important; box-shadow: none !important; color: HighlightText !important; text-shadow: none;
+  }
+}
 /* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so the title row leaves, and the
    order lies under the tabs, in their place for it, #shelf-order. There it shows while the shelf tab is open and the
    column is scrolled, as in the prototype, or while a key put the focus in it, or held for the frame in which such a
@@ -187,14 +196,6 @@
   position: relative; display: block; aspect-ratio: 1; overflow: hidden;
   background: var(--glass-opaque); container-type: inline-size;
 }
-:is(#shelf, .flying-record) .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-:is(#shelf, .flying-record) .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
-:is(#shelf, .flying-record) .cover .ring { border: 1.8cqw solid; opacity: .9; }
-:is(#shelf, .flying-record) .cover .name {
-  position: absolute; left: 9cqw; right: 9cqw; bottom: 9cqw; overflow: hidden; overflow-wrap: anywhere;
-  font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
-}
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
 #shelf .tag { display: contents; }
 #shelf .play:is(:active, .down) .cover { filter: brightness(.88); }
@@ -220,12 +221,7 @@
 }
 #shelf .sleeve > svg { width: 30px; height: 30px; color: var(--ruby); }
 #shelf .download .error { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--ruby); overflow-wrap: anywhere; }
-#shelf .retry {
-  justify-self: start; min-height: 36px; margin-top: 8px; padding: 0 14px 2px; border: 1px solid #FFFFFF31;
-  border-radius: 999px; font-size: 13.5px; font-weight: 500; line-height: 1.15; color: var(--text);
-  background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
-}
-@media (hover: hover) and (pointer: fine) { #shelf .retry:hover { background: #FFFFFF35; } }
+#shelf .retry { justify-self: start; margin-top: 8px; line-height: 1.15; }
 /* The first open, with no record, no download and no file of the shelf unread, as the approved prototype draws it: a
    tile of glass with a waveform, tilted over a record, then a title and where to look for music. While a file is
    unread, whose records may be missing, the shelf shows its title and the warning in its place. On the desk the stage
@@ -236,7 +232,7 @@
 .desk #shelf .empty { min-height: clamp(350px, calc(100dvh - 235px), 555px); }
 #shelf .first-record { position: relative; width: 144px; height: 104px; margin-bottom: 32px; }
 #shelf .first-record::before {
-  content: ""; position: absolute; right: 0; top: 2px; width: 98px; height: 98px; border: 1px solid #FFFFFF33;
+  content: ""; position: absolute; right: 0; top: 2px; width: 100px; height: 100px; border: 1px solid #FFFFFF33;
   border-radius: 50%; box-shadow: inset 0 0 0 3px #0D111A, 0 9px 20px #01050F4A;
   background: radial-gradient(circle, #121726 3%, #99AECB 4%, #53698C 28%, #10131A 29%, transparent 30%),
     repeating-radial-gradient(circle, #FFFFFF09 0 1px, transparent 1px 2.7px),
@@ -285,6 +281,7 @@
 #shelf .heading strong { font-size: 15px; font-weight: 500; line-height: 1.3; color: white; }
 #shelf .heading small { margin-top: 1px; font-size: 13px; color: rgb(243 246 255 / 80%); }
 #shelf .menu hr { height: 1px; margin: 5px 10px; border: 0; background: rgb(255 255 255 / 16%); }
+@media (forced-colors: active) { #shelf .menu hr { background: CanvasText !important; } }
 #shelf .menu button {
   display: flex; align-items: center; gap: 11px; width: 100%; height: 35px; padding: 0 11px; border: 0; border-radius: 15px;
   background: none; color: rgb(246 249 255 / 94%); font-size: 14.5px; transition: background 130ms ease, color 130ms ease;
@@ -312,46 +309,60 @@
 #shelf:not(.desk *) .menu .delete, #shelf:not(.desk *) .menu .delete svg { color: #FF8C9B; }
 /* Rename and Delete ask in compact dialogs of floating glass, as the approved prototype asks before a record leaves the
    shelf, with the keys of the glass dialogs, Delete in the red of the menu. Renaming a quick sound also gives it the
-   short title its pill shows on the phone and its icon, in a row of round keys. */
-#shelf form { display: grid; gap: 14px; }
+   short title its pill shows on the phone and its icon, in a row of round keys. Where the window is too short for one
+   of them, as a phone on its side, its form scrolls inside the glass and keeps room for the focus ring. The hidden
+   radio of an icon is as tall as the icon, so in Chrome and WebKit the focus scrolls the whole icon into view; Firefox
+   can leave up to 6 px of it cut. */
+#shelf dialog[open] { display: flex; flex-direction: column; }
+#shelf form { display: grid; gap: 14px; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 #shelf dialog h2 { overflow-wrap: anywhere; }
 #shelf form > label { display: grid; gap: 6px; }
 #shelf :is(form > label, legend) { font-size: 14px; color: var(--text-soft); }
 #shelf form > label > input {
-  height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 20px;
+  width: 100%; height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 20px;
   background: linear-gradient(165deg, rgb(255 255 255 / 15%), rgb(255 255 255 / 5%)); box-shadow: inset 0 1px rgb(255 255 255 / 8%);
   font-size: 14.5px; color: white;
 }
 #shelf input::placeholder { color: var(--text-muted); }
 #shelf fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
 #shelf legend { float: left; width: 100%; padding: 0; }
-#shelf fieldset label { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--text-soft); }
+#shelf fieldset label {
+  position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  color: var(--text-soft);
+}
+#shelf fieldset input { height: 100%; }
 @media (hover: hover) { #shelf fieldset label:hover { background: rgb(255 255 255 / 12%); } }
 #shelf fieldset label:has(:checked) { background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%); color: white; }
+@media (forced-colors: active) { #shelf fieldset label:has(:checked) { color: HighlightText; background: Highlight; } }
 #shelf fieldset label:has(:focus-visible) { outline: 2px solid var(--text); }
 #shelf fieldset svg { width: 20px; height: 20px; }
 #shelf form p:last-child { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 
-/* Dragging a record from the shelf onto the dock of the desk, at any width, as v0.7.0 dragged it onto a deck of its
-   two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf dims, and
-   dropping outside returns it to the shelf. */
+/* Dragging a record from the shelf onto the dock of the desk or its open queue, at any width, as v0.7.0 dragged it onto
+   a deck of its two-deck desk: the lifted cover follows the pointer tilted with a hard shadow, its slot on the shelf
+   dims, and dropping outside returns it to the shelf. The cover is a popover, to show over the open queue, with none of
+   the look the browser gives one. */
 .desk #shelf li.lifted { opacity: .35; }
 body.dragging-record, body.dragging-record * { cursor: grabbing !important; }
-body > .flying-record { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; will-change: transform; }
+body > .flying-record {
+  margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none;
+  will-change: transform;
+}
 body > .flying-record.returning { transition: transform .18s ease-in, opacity .18s ease-in; opacity: .4; }
 body > .flying-record > .cover {
   border: 2px solid #0E0703; box-shadow: 6px 6px 0 rgba(12, 2, 0, .45);
   transform: rotate(-4deg) scale(1.06); animation: lift-record .12s ease-out;
 }
-/* Over the dock, the label of what the drop does sits above the lifted cover, clear of its tilted corner: v0.7.0 put it
-   on the top edge of its deck because the cover hid it in the middle, and the dock is lower than the cover. Near an
-   edge of the window the drag moves it in by --label-shift. A notice, such as the one of the last drop, shows just
-   above the dock in the top layer, over every z-index: it hides while a record is in flight, so it cannot cover the
-   label. */
+/* Over the dock or the open queue, the label of what the drop does sits above the lifted cover, clear of its tilted
+   corner: v0.7.0 put it on the top edge of its deck because the cover hid it in the middle, and the dock is lower than
+   the cover. Near a side of the window the drag moves it in by --label-shift, and near the top it lowers it by
+   --label-lower, onto the cover. A notice shows just above the dock or the open queue, and the desk puts it back on top
+   of the top layer each time it changes, over the cover: it hides while a record is in flight, so one that comes
+   meanwhile cannot cover the label. */
 body.dragging-record #notice { visibility: hidden; }
 body > .flying-record > .drop-label {
   position: absolute; left: calc(50% + var(--label-shift, 0px));
-  bottom: calc(100% + 18px); translate: -50%;
+  bottom: calc(100% + 18px); translate: -50% var(--label-lower);
   padding: 8px 14px 9px; white-space: nowrap; border-radius: 999px;
   font-size: clamp(20px, min(1.125vw, 2vh), 25px); font-weight: 700; line-height: 1;
 }

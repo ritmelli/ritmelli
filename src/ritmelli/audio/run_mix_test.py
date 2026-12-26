@@ -81,10 +81,10 @@ def test_a_duck_of_37_ms_lasts_1776_frames_of_the_sound() -> None:
     assert (sound.calls, posted) == ([DuckGame(db=6.0, frames=1776)], [])
 
 
-def test_the_test_tone_is_sent_as_a_tone() -> None:
+def test_the_test_tone_is_sent_as_a_tone_and_says_nothing_until_it_is_taken() -> None:
     sound, posted = attached()
     run.send_test_tone(SendTestTone(), posted.append)
-    assert (sound.calls, posted) == ([Tone()], [])
+    assert (sound.calls, posted) == ([Tone(token=1)], [])
 
 
 def test_the_monitor_turns_on_and_off_at_the_level_it_has() -> None:
