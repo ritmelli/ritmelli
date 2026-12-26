@@ -10,10 +10,9 @@ import pytest
 
 SHA = "19599c3a177e6420c061a473b5aa63d1bc73c925"
 MEASURES = (
-    [sys.executable, "proof/handles_measure.py"],
-    [sys.executable, "proof/handles_measure.py", "proof/main"],
-    [sys.executable, "proof/handles_measure.py", "proof/held"],
-    [sys.executable, "proof/headphones_measure.py"],
+    [sys.executable, "proof/hold_measure.py"],
+    [sys.executable, "proof/hold_measure.py", "proof/main"],
+    [sys.executable, "proof/hold_measure.py", "proof/held"],
 )
 HELPERS = f"https://codeload.github.com/LABSN/sound-ci-helpers/zip/{SHA}"
 
