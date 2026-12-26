@@ -3,13 +3,10 @@ offer on the screen is of another invite, or has no place yet."""
 
 from dataclasses import dataclass, replace
 
-from ritmelli.audio.effects import DuckMusic
-from ritmelli.features.mix.ops.ducked import ducked
+from ritmelli.features.session.ops.unducked import unducked
 from ritmelli.features.session.state import Current, Offer, SessionState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.ports.session.effects import OpenSession
-
-OFF = 0
 
 
 @command(
@@ -36,4 +33,4 @@ class AcceptSession(Command):
         link = OpenSession(self.invite, voice, lane="session.link")
         if asking.current is None:
             return Outcome(joined, effects=(link,))
-        return Outcome(ducked(joined, OFF, OFF), effects=(DuckMusic(0.0, 0), link))
+        return unducked(joined, link)
