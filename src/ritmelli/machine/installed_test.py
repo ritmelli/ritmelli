@@ -21,3 +21,9 @@ def test_the_filter_has_the_same_clsids_and_saved_key() -> None:
     saved = installed.SAVED_KEY.replace("\\", "\\\\")
     assert f'kSalvo[] = L"{saved}";' in source
     assert f'L"{installed.HOSTED}%d"' in source
+
+
+def test_the_filter_writes_the_log_the_app_reads_next_to_its_dll() -> None:
+    log = installed.FILTER_LOG.partition("/")[2].replace("/", r"\\")
+    source = MICFX.read_text(encoding="utf-8")
+    assert [each for each in (log, f"{log}.1") if f'L"%s{each}"' not in source] == []
