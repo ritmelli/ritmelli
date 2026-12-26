@@ -98,10 +98,6 @@
     forced-color-adjust: none; outline-color: CanvasText; color: HighlightText; background: Highlight !important; box-shadow: none;
   }
 }
-/* A record dragged from the shelf over the dock: an outline, as the two-deck desk of v0.7.0 drew on its deck, in the
-   white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than
-   the dock and paints over it under the pointer. */
-#dock[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
 
 /* In the narrowest two-column windows, leave room for Up next inside the button that opens the queue. */
 @media (1000px <= width < 1140px) {
