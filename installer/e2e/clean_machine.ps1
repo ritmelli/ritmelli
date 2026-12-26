@@ -348,4 +348,5 @@ try {
   Remove-TestHook
 }
 # netsh without the rule (1) and curl on the event stream (28) or closed port (7) leave a non-zero $LASTEXITCODE
+& "$PSScriptRoot\..\..\proof\count.ps1" -Exe $exe
 exit 0

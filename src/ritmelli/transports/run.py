@@ -291,6 +291,10 @@ async def at_home(running: Served, /) -> None:
 
 @uncaught.heard()
 def main(args: Sequence[str]) -> int:
+    def put(record: diagnostics.calls.Record) -> None:
+        sys.stderr.write(f"RECORD {__import__('json').dumps(record, default=float)}\n")
+
+    __import__("ritmelli.diagnostics.calls").diagnostics.calls.record_with(put)
     if args:
         print("--run takes no argument", file=sys.stderr)
         return UNKNOWN
