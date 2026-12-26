@@ -99,13 +99,17 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     monkeypatch.setattr(journal, "FileIO", Stuck)
     made = journal.Journal(tmp_path, {})
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
-    made.put({})
-    inside.wait()
-    for _ in range(journal.MOST_WAITING + 2):
+    try:
         made.put({})
-    made.end("closed")
-    leave.set()
-    join(writer)
+        inside.wait()
+        for _ in range(journal.MOST_WAITING + 2):
+            made.put({})
+        made.end("closed")
+    finally:
+        leave.set()
+        if not waited:
+            made.end("closed")
+        join(writer)
     assert (writer.daemon, waited, slept) == (True, [(1.0, False)], [0.002] * 251)
     [_, *told, end] = lines(tmp_path / journal.FILE)
     assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 3)
