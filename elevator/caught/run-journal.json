@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "uv run pytest", "time": "2026-12-26T02:23:41+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/transports/run_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T05:33:35+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "d581f91a607683afd18dd147e36129561319ed1bd74a835528cb7524ebb5f122"
+  "fingerprint": "bb26b6eccc5de74d967322a230742f440aa01d11f75c6882f9179416027a63ab"
 }
