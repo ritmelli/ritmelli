@@ -43,6 +43,8 @@ class Pick(Effect):
     how: Literal["now", "next"] | None = "next"
     either: bool | str = True
     times: int = 2
+    left: float | None = 42.5
+    plays: int | None = 3
     listed: tuple[bool, ...] = (True,)
     inner: Settled = Settled()
 
@@ -62,9 +64,11 @@ class Wait(Effect):
 
 @dataclass(frozen=True)
 class Torn(Effect):
+    error: type[Exception] = LookupError
+
     @property
     def whole(self) -> bool:
-        raise LookupError
+        raise self.error
 
 
 PICK = Pick("One")
@@ -103,6 +107,7 @@ def test_a_step_has_no_text_and_no_number_of_what_it_ran(
             given = STATE, Settled(title=secret)
             recent.add("Settled", "queue", None, given, 11.0, done)
             told += [step | ran | {"result": result} for ran in (played, picked, moved)]
+    assert calls.stamped({}) == when
     monkeypatch.setattr(time, "time", lambda: 1767229200.75)
     monkeypatch.setattr(time, "monotonic", lambda: calls.BEGAN + 3601.5)
     assert recent(99) == told
@@ -142,7 +147,10 @@ def test_what_repeats_and_ends_well_is_only_a_count_in_the_next_step(
         ("waveform", Outcome[Any](STATE, rejected=Rejected("no.room"))),
         ("Pick", None),
     ):
-        recent.add(name, "queue", None, (STATE, Settled()), 0.0, done)
+        recent.add(name, "queue", None, (STATE, Settled(title="One")), 0.0, done)
+    for name, role in (("Wait", None), ("DrawWaveform", None), ("waveform", Role.PC)):
+        recent.add(name, None, role, (PICK, STATE), 0.0, role and WAITS)
+    recent.add("waveform", None, Role.PC, (PICK, STATE), 0.0, LookupError())
     told = [(each["name"], each["result"], each.get("counted")) for each in recent(99)]
     assert told == [
         ("Waited", "ok", 2),
@@ -154,7 +162,9 @@ def test_what_repeats_and_ends_well_is_only_a_count_in_the_next_step(
         ("Settled", "ok", None),
         ("waveform", "no.room", 5),
         ("Pick", "ok", None),
+        ("waveform", "defect", 3),
     ]
+    assert "One" not in str(recent(99))
     assert [made() for made in recorded] == recent(99)
 
 
@@ -222,8 +232,10 @@ def test_a_step_that_cannot_be_made_is_a_fault_and_the_next_one_comes_out(
 ) -> None:
     recent = Recent()
     recent.add("Torn", None, None, (Torn(), print), 0.0, None)
+    recent.add("Torn", None, None, (Torn(TypeError), print), 0.0, None)
     recent.add("Settled", "queue", None, (STATE, Settled()), 0.0, Outcome(STATE))
-    [fault, step] = recorded
+    [fault, other, step] = recorded
     assert (fault["where"], fault["fault"]["type"]) == ("Torn", "LookupError")
+    assert (other["opens"], other["fault"]["type"]) == (True, "TypeError")
     assert [step()] == recent(9)
     assert step()["name"] == "Settled"

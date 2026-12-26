@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import runpy
 from http.client import IncompleteRead
 from typing import Any
 
@@ -24,6 +25,7 @@ def test_no_destination_tells_nothing(capsys: pytest.CaptureFixture[str]) -> Non
     assert [diagnostics.kept(told), diagnostics.kept(told)] == [True, True]
     diagnostics.reason("deck.late")
     calls.tell_later(dict)
+    runpy.run_path(calls.__file__)["tell_later"](dict)
     assert capsys.readouterr() == ("", "")
 
 
