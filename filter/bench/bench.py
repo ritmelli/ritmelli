@@ -31,8 +31,8 @@ def clock(ms: int) -> None:
 
 
 def meanwhile(first: Callable[[], object], second: Callable[[], object]) -> None:
-    """Run `first`, and `second` in the middle of it: right after the next swap of any
-    filter, such as the one that takes a place in the ring."""
+    """Run `first`, and `second` in the middle of it: right after the next swap in the
+    ring, by any filter, such as the one that takes a place there."""
     step = ctypes.CFUNCTYPE(None)(second)
     dll().bench_meanwhile(step)
     first()

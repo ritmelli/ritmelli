@@ -188,7 +188,7 @@ extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
 }
 
-// Runs `step` once, right after the next swap of any instance: what another program does at that very moment
+// Runs `step` once, right after the next swap of any instance in the ring: what another program does at that moment
 extern "C" __declspec(dllexport) void bench_meanwhile(void (*step)()) {
     g_meanwhile = step;
 }
