@@ -38,8 +38,9 @@ LOST_S = Constant(
 LAST_TRY_S = Constant(
     5.0,
     "s",
-    why="The last wait is cut so that a try starts this long before the time is over. A"
-    " network that is back by then counts, and the link has time to come up.",
+    why="The last wait is cut so that one more try starts in these last seconds, at a"
+    " moment the draw picks, early enough for the link to come up. A try that ends in"
+    " them is the last one.",
 )
 
 Once = Callable[[Callable[[], None]], Awaitable[str | None]]
@@ -113,8 +114,9 @@ class Relink:
                 self._say("lost")
                 until, reason = self._clock.now() + LOST_S, "lost"
             left = until - self._clock.now()
-            wait = min(self._waits.after_drop(), left - LAST_TRY_S)
-            if wait < FIRST_WAIT_S:
+            if left <= LAST_TRY_S:
                 await self._clock.sleep(left)
                 return reason
-            await self._clock.sleep(wait)
+            last = left - LAST_TRY_S * (1 - WAIT_SPREAD * self._clock.draw())
+            wait = min(self._waits.after_drop(), last)
+            await self._clock.sleep(max(wait, FIRST_WAIT_S))

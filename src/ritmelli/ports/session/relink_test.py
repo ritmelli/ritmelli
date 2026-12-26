@@ -3,7 +3,15 @@ from collections.abc import Callable
 
 import pytest
 
-from ritmelli.ports.session.relink import UNREACHABLE_S, Clock, Once, Relink, Waits
+from ritmelli.ports.session.relink import (
+    LAST_TRY_S,
+    UNREACHABLE_S,
+    WAIT_SPREAD,
+    Clock,
+    Once,
+    Relink,
+    Waits,
+)
 
 
 class Time:
@@ -42,16 +50,27 @@ def test_only_a_link_that_stayed_up_takes_the_wait_back_to_the_first_one() -> No
 
 
 def test_with_no_first_link_the_tries_end_as_unreachable() -> None:
-    time = Time()
-    tried: list[float] = []
+    def tried(ends: float, drawn: float, back: float = 60) -> tuple[str, list[float]]:
+        time = Time()
+        time.drawn = drawn
+        starts: list[float] = []
 
-    async def refused(up: Callable[[], None]) -> None:
-        tried.append(time.at)
-        if time.at == 0:
-            time.at = 9
+        async def refused_until_back(up: Callable[[], None]) -> str | None:
+            starts.append(time.at)
+            if time.at >= back:
+                return "call_ended"
+            time.at = max(time.at, ends)
+            return None
 
-    assert ran(refused, time) == ("unreachable", [])
-    assert (tried, time.at) == ([0, 10, 12, 16, 24, 25], 30)
+        reason, _ = ran(refused_until_back, time)
+        return reason, [*starts, time.at]
+
+    last = 30 - LAST_TRY_S
+    latest = last + LAST_TRY_S * WAIT_SPREAD
+    assert tried(8, drawn=0) == ("unreachable", [0, 9, 11, 15, 23, last, 30])
+    assert tried(8, drawn=1) == ("unreachable", [0, 9.5, 12.5, 18.5, latest, 30])
+    assert tried(last - 0.5, drawn=0) == ("unreachable", [0, last + 0.5, 30])
+    assert tried(8, drawn=0, back=25)[0] == "call_ended"
 
 
 def test_a_link_that_does_not_come_back_is_lost() -> None:
@@ -63,7 +82,8 @@ def test_a_link_that_does_not_come_back_is_lost() -> None:
             time.at = 40
 
     assert ran(dropped, time) == ("lost", ["linked", "lost"])
-    assert time.slept == [1, 2, 1, 2, 4, 8, *[10] * 10, 5]
+    assert time.slept[:8] == [1, 2, 1, 2, 4, 8, 10, 10]
+    assert time.at == 40 + 120
 
 
 def test_a_network_that_drops_after_each_return_goes_on_with_few_links() -> None:
