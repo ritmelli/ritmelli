@@ -99,6 +99,10 @@ def _hardware(windows: ctypes.CDLL, luid: int, /) -> bool:
     return bytes(row)[MIB_IF_ROW2_FLAGS] & real == real
 
 
+def _home(address: IPv4Address, /) -> bool:
+    return any(address in network for network in HOME_NETWORKS)
+
+
 def home_adapters() -> list[HomeAdapter]:
     """Each address of a home network this PC has now on an Ethernet or Wi-Fi adapter
     that is up. The list is empty when Windows answers with an error."""
@@ -123,5 +127,5 @@ def home_adapters() -> list[HomeAdapter]:
         if adapter.type in (IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211)
         and adapter.status == IF_OPER_STATUS_UP
         for unicast in _linked(Unicast, adapter.unicast)
-        if any((address := _ip(unicast)) in network for network in HOME_NETWORKS)
+        if _home(address := _ip(unicast))
     ]

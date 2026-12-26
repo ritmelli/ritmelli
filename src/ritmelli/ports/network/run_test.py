@@ -93,7 +93,7 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
         (MOBILE, UP, ROUTER, ["10.0.0.6/8"]),
         (ETHERNET, UP, ["172.31.0.1"], ["172.31.255.254/16"]),
         (ETHERNET, UP, ZEROTIER, ["10.255.255.254/24"]),
-        (WIFI, UP, ["0.0.0.0"], ["172.15.255.254/16", "11.0.0.1/8"]),
+        (WIFI, UP, [], ["172.15.255.254/16", "11.0.0.1/8", "172.16.0.1/16"]),
         (ETHERNET, UP, ["192.168.255.1"], ["192.168.255.254/24", "192.169.0.1/16"]),
         (WIFI, UP, ROUTER, ["192.168.0.14/255"]),
         (ETHERNET, UP, [*ZEROTIER, *ROUTER], subnets),
@@ -104,6 +104,7 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
     assert home_adapters() == [
         ("172.31.255.254", 3, "172.31.0.1", False, 30),
         ("10.255.255.254", 4, None, False, 40),
+        ("172.16.0.1", 5, None, True, 50),
         ("192.168.255.254", 6, "192.168.255.1", True, 60),
         ("192.168.0.14", 7, None, True, 70),
         ("10.1.1.20", 8, None, False, 80),
