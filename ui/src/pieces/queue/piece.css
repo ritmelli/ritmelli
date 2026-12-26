@@ -4,7 +4,8 @@
    entry show while the pointer is over it or the focus is in it, in place of SYNC ready; on a touch screen they always
    show, with no name under them but Saved, and Remove draws the × of the phone in place of its trash can. Save keeps
    the size of the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged
-   entry is opaque, so the rows it passes do not show through it. */
+   entry is opaque, so the rows it passes do not show through it, and during a drag the browser anchors the scroll on no
+   row, as it would follow a row that makes room and take the list to its end at once. */
 #queue { gap: 14px; color: var(--text); }
 #queue header { display: flex; align-items: center; gap: 8px; padding-inline: 11px; }
 #queue h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
@@ -29,6 +30,12 @@
 #queue .section > .shuffle { margin-left: auto; }
 #queue :is(.shuffle, .repeat) svg { width: 17px; height: 17px; }
 #queue :is(.shuffle, .repeat)[aria-pressed="true"] { color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%); }
+/* In a contrast theme they take the system colors of a selection, and on the phone, where they lie on the cover, the one
+   that is off takes the background of the page: both at rest, under the mouse and held down. */
+@media (forced-colors: active) {
+  [data-role="phone"] #queue :is(.shuffle, .repeat) { background: Canvas !important; }
+  #queue :is(.shuffle, .repeat)[aria-pressed="true"] { color: HighlightText; background: Highlight !important; }
+}
 #queue li[data-qid] {
   display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: center; column-gap: 4px;
   padding: 7px 10px; border-radius: 16px; cursor: pointer; transition: background 150ms ease;
@@ -75,6 +82,7 @@
   #queue .first button:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 38%); }
   #queue :is(.remove, .handle, .save:not(.saved, .retry)):hover { color: #FFF; }
 }
+#queue ol:has(> .dragged) { overflow-anchor: none; }
 #queue li[data-qid].dragged { z-index: 2; background: linear-gradient(rgb(255 255 255 / 10%) 0 0) var(--glass-opaque); }
 @media (hover: none) { #queue :is(.get > .name, .remove > .name, .remove svg:first-of-type) { display: none; } }
 #queue .play:is(:active, .down) .cover { filter: brightness(.6); }
@@ -111,11 +119,19 @@
    SYNC ready in a pill. Clear dims while pressed, and Remove only while it is down, which a touch puts only where it
    removes, as :active comes on a touch anywhere on the key; Play and Save keep the press of the desk. The empty
    queue says so in the middle of the room under the name. On a phone too narrow for Up next, Shuffle, Repeat and
-   Autoplay on one line, Autoplay goes under them. */
+   Autoplay on one line, Autoplay goes under them. An empty layer around each of the three controls, for the finger,
+   takes a touch as tall as the keys of a row, and that of Autoplay stays under Shuffle and Repeat. It belongs to the
+   switch and covers the word too: Chrome gives a touch on a layer of the label to a button near it. So the switch has
+   no position of its own, and its pin lies in the flow, in the same place. */
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
 [data-role="phone"] #queue header { flex-wrap: wrap; padding: 0; }
 [data-role="phone"] #queue h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: normal; }
-[data-role="phone"] #queue .autoplay { gap: 9px; font-size: 13.5px; }
+[data-role="phone"] #queue header :is(.shuffle, .repeat) { position: relative; z-index: 1; }
+[data-role="phone"] #queue header :is(.shuffle, .repeat)::after { content: ""; position: absolute; inset: -7px -4px; }
+[data-role="phone"] #queue .autoplay { position: relative; gap: 9px; font-size: 13.5px; }
+[data-role="phone"] #queue .switch { position: static; display: grid; padding: 0; }
+[data-role="phone"] #queue .switch::before { content: ""; position: absolute; inset: -13px 0 -10px; }
+[data-role="phone"] #queue .switch::after { position: relative; }
 [data-role="phone"] #queue .section {
   height: 38px; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--text);
 }

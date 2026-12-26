@@ -18,6 +18,19 @@ uv sync --locked
 
 `docs/recovery.md` says why the clone turns `core.longpaths` on.
 
+On Windows, some tests load a DLL built from `filter/` and fail without it, so run both builds once in each clone or
+worktree, from its root:
+
+```sh
+cmd //c 'filter\apo\compila.bat 0.900.0'
+powershell -ExecutionPolicy Bypass -File filter/bench/build.ps1
+```
+
+After a change in `filter/apo/`, run both again; after one in `filter/bench/`, only the second. `0.900.0` can be any
+version `X.Y.Z`, and the builds need Visual Studio 2022 or newer, or its Build Tools, with C++ and ATL, and the Windows
+SDK that the first lines of `filter/apo/compila.bat` name. Outside Windows, these tests are skipped and nothing has to
+be built.
+
 Before each push, run the Check in one command, from the root of the clone:
 
 ```sh
@@ -235,9 +248,10 @@ that line on the current head, so a push after the proof asks for the proof agai
 base, also when it resolved a conflict: then the step names the head the proof ran on.
 
 The `Proof` step of the Check runs `tools/proof/prove.py`. It starts the app with `--mock`: every effect but those of
-`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on three free ports
-of `127.0.0.1`: one for `pc`, one for `phone`, and one for `public`, where the cookie of a paired phone gives `phone`.
-The `remote` goes in through the `pc` port, with a token. The step reads the commands from `GET /api/contract`:
+`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on four free ports
+of `127.0.0.1`: one for `pc`, one for `phone`, one for `public`, where the cookie of a paired phone gives `phone`, and
+one named `hosted`, where the page opens as `remote`. The step sends as `remote` through the `pc` port, with a token.
+It reads the commands from `GET /api/contract`:
 
 - a shell answers 501 to `{}`, through the first of its roles among `pc`, `phone` and `remote`;
 - a filled command answers its `example` with 200, or with 409 for a refusal, through each of its roles but `public`,

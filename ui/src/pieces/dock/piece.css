@@ -22,6 +22,7 @@
 #dock:not([data-pausing]) .toggle svg + svg, #dock[data-pausing] .toggle svg:first-child { display: none; }
 #dock .buttons button:disabled { opacity: .42; }
 #dock .divider { flex: none; width: 1px; height: 38px; background: rgb(255 255 255 / 22%); }
+@media (forced-colors: active) { #dock .divider { background: CanvasText; } }
 #dock .middle { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 #dock .middle > button {
   display: flex; grid-area: 1 / 1; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 12px;
@@ -43,6 +44,16 @@
 #dock .on-deck small { margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #dock :is(.time, .crossed) { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
 #dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
+/* In a contrast theme the filled part is a bar in the color of a selection and the rest a line, since two colors of a
+   theme may be close to each other. */
+@media (forced-colors: active) {
+  #dock :is(.time, .crossed) {
+    --end: calc(var(--f, 0) * 100%); forced-color-adjust: none;
+    background: linear-gradient(to right, Highlight var(--end), transparent 0),
+      linear-gradient(to right, transparent var(--end), CanvasText 0) center / 100% 1px no-repeat;
+  }
+  #dock :is(.time, .crossed)::before { content: none; }
+}
 #dock .line { display: flex; align-items: center; gap: 10px; }
 #dock .words { flex: 1; min-width: 0; }
 #dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
@@ -81,6 +92,12 @@
 }
 #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
   color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%);
+}
+/* In a contrast theme it takes the system colors of a selection, under the mouse too. */
+@media (forced-colors: active) {
+  #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
+    forced-color-adjust: none; outline-color: CanvasText; color: HighlightText; background: Highlight !important; box-shadow: none;
+  }
 }
 /* A record dragged from the shelf over the dock: an outline, as the two-deck desk of v0.7.0 drew on its deck, in the
    white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than

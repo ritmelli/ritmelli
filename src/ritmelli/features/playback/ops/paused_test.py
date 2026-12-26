@@ -4,11 +4,12 @@ from ritmelli.audio.effects import LoadDeck, PauseDeck, SilenceQuickSounds, Stop
 from ritmelli.features.playback.ops.paused import paused
 from ritmelli.features.playback.ops.play_stream import play_stream
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
-from ritmelli.kernel import Outcome, State
+from ritmelli.kernel import Message, Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
 ONE = Track("mock:one", "One")
 ON_TOP = (QuickSound("shelf:r2", "Two", 0),)
+QUIET = SilenceQuickSounds(lane="queue.again")
 
 
 def test_a_pause_while_a_track_loads_stops_the_old_one_and_not_the_load() -> None:
@@ -16,7 +17,7 @@ def test_a_pause_while_a_track_loads_stops_the_old_one_and_not_the_load() -> Non
     loading = PlaybackState(ONE, "loading", anchor=start, on_top=ON_TOP, starting=True)
     state, effects = paused(State().put(loading))
     held = PlaybackState(ONE, "paused", anchor=start, starting=True)
-    stop_old = (StopDeck(), SilenceQuickSounds())
+    stop_old = (StopDeck(), QUIET)
     assert (state[PlaybackState], effects) == (held, stop_old)
     resolved = Resolved(Resolve("mock:one", lane="deck.load"), "memory:mock:one")
     load_deck = LoadDeck(
@@ -30,9 +31,10 @@ def test_a_pause_while_a_track_loads_stops_the_old_one_and_not_the_load() -> Non
 def test_a_pause_once_the_load_went_to_the_sound_holds_the_new_track() -> None:
     sent = PlaybackState(ONE, "loading", starting=True, load_sent=True)
     held = State().put(replace(sent, status="paused"))
-    assert paused(State().put(sent)) == (held, (PauseDeck(), SilenceQuickSounds()))
+    assert paused(State().put(sent)) == (held, (PauseDeck(), QUIET))
 
 
-def test_with_nothing_playing_only_the_quick_sounds_stop() -> None:
-    idle = State().put(PlaybackState(on_top=ON_TOP))
-    assert paused(idle) == (State().put(PlaybackState()), (SilenceQuickSounds(),))
+def test_a_pause_with_nothing_playing_ends_the_wait_to_try_the_next_track() -> None:
+    failed = Message("queue.play_failed", {}, "")
+    idle = State().put(PlaybackState(error=failed, on_top=ON_TOP))
+    assert paused(idle) == (State().put(PlaybackState(error=failed)), (QUIET,))
