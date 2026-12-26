@@ -18,6 +18,7 @@ from ritmelli.audio.run_waveform_test import encoded
 from ritmelli.audio.sound_test import drawer
 from ritmelli.audio.waveform import columns
 from ritmelli.kernel import Event
+from ritmelli.ports.shared_memory import run as shared_memory
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
@@ -66,7 +67,6 @@ class Pc:
                 mapping if mapping is not None and name == mapping.layout.map else None
             )
 
-        self.open_existing = mock.Mock(side_effect=open_map)
         self.decoder = mock.Mock(return_value=opener(Tape(music(0.5), None)))
         self.waveform_decoder = mock.Mock(return_value=drawer(Tape(music(0.5), None)))
         self.open_devices = mock.Mock(side_effect=[opened])
@@ -77,6 +77,8 @@ class Pc:
         self.FileLoudness = mock.Mock()
         for name, fake in vars(self).items():
             monkeypatch.setattr(start, name, fake)
+        self.open_existing = mock.Mock(side_effect=open_map)
+        monkeypatch.setattr(shared_memory, "open_existing", self.open_existing)
         monkeypatch.setattr(start, "_opened", None)
         monkeypatch.setattr(run, "_attached", None)
 
