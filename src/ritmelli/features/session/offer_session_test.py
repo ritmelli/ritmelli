@@ -17,11 +17,28 @@ ON = Current("There", "on", voice=True)
 OVER = message("ritmelli.features.session", "session.ended.idle", name="There")
 USED = message("ritmelli.features.session", "session.invite_refused")
 SILENT = message("ritmelli.features.session", "session.invite_unreached")
+AFTER = SessionState(ready=True, ended=OVER)
+DURING = SessionState(ready=True, voice_ready=True, current=ON)
+WAITS = Offer(LONGEST)
+FOUND = Offer(LONGEST, "Here", "Ana")
+SPENT = Offer(LONGEST, error=USED)
+UNHEARD = Offer(LONGEST, error=SILENT)
 
 
 def asks(invite: str, rest: SessionState) -> Outcome[Result]:
     asked = LOUD.put(replace(rest, offer=Offer(invite)))
     return Outcome(asked, effects=(FindInvite(invite, lane="session.offer"),))
+
+
+def takes(link: str, rest: SessionState, offer: Offer | None) -> None:
+    before = LOUD.put(replace(rest, offer=offer))
+    assert run(before, OfferSession(link)) == asks(link, replace(rest, ended=None))
+
+
+def refuses(text: str, rest: SessionState, offer: Offer | None) -> None:
+    kept = LOUD.put(replace(rest, offer=offer))
+    refused = Outcome[Result](kept, rejected=Rejected("session.bad_invite"))
+    assert run(kept, OfferSession(text)) == refused
 
 
 def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
@@ -42,6 +59,13 @@ def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
     assert run(asks(other, READY).state, whole) == asks(whole.invite, READY)
     assert run(asks(cut, READY).state, whole) == asks(whole.invite, READY)
     assert run(asks(whole.invite, READY).state, OfferSession(cut)) == asks(cut, READY)
+    takes("__AMZ--amz__059--AMZ_amz_-", AFTER, None)
+    takes("-_zma_ZMA--950__zma--ZMA__", DURING, None)
+    takes("__AMZ--amz__059--AMZ_amz_-", DURING, WAITS)
+    takes("-_zma_ZMA--950__zma--ZMA__", AFTER, FOUND)
+    takes(SENT.invite, DURING, SPENT)
+    takes(SHORTEST, AFTER, UNHEARD)
+    takes(MADE_BY_THE_SERVER, DURING, UNHEARD)
 
 
 def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
@@ -62,6 +86,16 @@ def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
     assert run(LOUD.put(again), SENT) == asks(SENT.invite, again)
     unheard = replace(joined, offer=Offer(SENT.invite, error=SILENT))
     assert run(LOUD.put(unheard), SENT) == asks(SENT.invite, unheard)
+    takes(SENT.invite, READY, Offer(SENT.invite, error=USED))
+    takes(SENT.invite, AFTER, Offer(SENT.invite, error=SILENT))
+    alone = LOUD.put(replace(READY, offer=found))
+    assert run(alone, SENT) == Outcome(alone)
+    ended = LOUD.put(replace(AFTER, offer=Offer(SENT.invite)))
+    assert run(ended, SENT) == Outcome(ended)
+    asking = LOUD.put(replace(DURING, offer=Offer(SENT.invite)))
+    assert run(asking, SENT) == Outcome(asking)
+    before_a_decline = run(LOUD.put(READY), SENT)
+    assert run(LOUD.put(READY), SENT).effects[0] is not before_a_decline.effects[0]
 
 
 def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
@@ -81,5 +115,21 @@ def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
     assert run(on, OfferSession(f"{SENT.invite}\n")) == refused
     over = LOUD.put(SessionState(ready=True, ended=OVER))
     assert run(over, OfferSession(f"{SENT.invite}/")) == replace(refused, state=over)
+    refuses(f"{SENT.invite}?x=1", READY, WAITS)
+    refuses(f"{SENT.invite}#now", AFTER, WAITS)
+    refuses(f"{SENT.invite}&x=1", DURING, WAITS)
+    refuses(f"{SENT.invite}.", READY, SPENT)
+    refuses(f"{SENT.invite}=", AFTER, SPENT)
+    refuses(f"{SENT.invite} ", DURING, SPENT)
+    refuses(f" {SENT.invite}", READY, UNHEARD)
+    refuses(f"\ufeff{SENT.invite}", AFTER, UNHEARD)
+    refuses(f"{SENT.invite}\u200b", DURING, UNHEARD)
+    refuses(f'"{SENT.invite}"', READY, FOUND)
+    refuses(f"%73{SENT.invite[1:]}", AFTER, FOUND)
+    refuses("saturday 0123456789abcdef", DURING, FOUND)
+    refuses(f"ritmelli://session/{SENT.invite}", READY, None)
+    refuses(f"/{SENT.invite}", AFTER, None)
+    refuses(f"x:{SENT.invite}", DURING, None)
+    refuses("", READY, None)
     taken = {each for each in map(chr, range(0x110000)) if INVITE.fullmatch(each * 22)}
     assert taken == {*ascii_letters, *digits, "_", "-"}
