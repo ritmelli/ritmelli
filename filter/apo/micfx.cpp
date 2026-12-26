@@ -125,7 +125,7 @@ static void LogFormato(const char* onde, IAudioMediaType* t, HRESULT hr) {
 // [0, GANHO_MAX]; e a soma de voz e musica que passa do joelho dobra suave ate 1,0 em vez de estourar (abaixo do
 // joelho nada muda: a 48 kHz a musica segue bit a bit).
 static const float GANHO_MAX = 4.0f;
-static const float JOELHO = 0.9f;
+static const float JOELHO = 0.8f;
 
 static inline float Finito(float x) {
     return std::isfinite(x) ? x : 0.0f;
