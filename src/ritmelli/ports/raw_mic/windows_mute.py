@@ -32,7 +32,8 @@ class WindowsMute:
 
     def shut(self, target: int) -> Blocked | None:
         """Why the voice of the target may not leave now, or None. A reason that a turn
-        found shuts at least once, also when the next turn no longer finds it."""
+        found shuts the next look, also when the next turn no longer finds it, unless
+        that look is at no microphone, which has none."""
         self._target, last = target, self._last
         before, self._seen = self._seen, self._shuts
         if target == 0:
