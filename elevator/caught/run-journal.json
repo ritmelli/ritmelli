@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "uv run pytest", "time": "2026-12-26T02:23:41+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "4845508453327ab37148888947056d2eb69c7426879c9e0a879d7dfdfc9de479"
+  "fingerprint": "883e2ee5d92925e34737b9bbdec28f1d52c9385fb887d59036200154ff61858f"
 }
