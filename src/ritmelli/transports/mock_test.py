@@ -91,7 +91,7 @@ def test_each_port_answers_its_role_from_memory_and_closes_when_stdin_does(
     assert talked["skip"] == {"ref": "mock:one", "title": "One"}
     assert talked["hosted"][:2] == [(200, "text/html"), (200, "text/javascript")]
     assert [status for status, _ in talked["hosted"][2:]] == [404, 404]
-    assert talked["policy"].startswith("default-src 'self';")
+    assert talked["policy"] == mock.POLICY
     assert b'<meta name="ritmelli-link" content="/link/">' in talked["page"]
     assert talked["passes"] == [b'{"pass": "mock-%d"}' % n for n in (1, 2, 3, 4)]
     assert talked["link"] == "/link"

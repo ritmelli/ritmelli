@@ -17,14 +17,14 @@ import { open } from "./transport.js";
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
  * - mirror.outage: why the page is not live, null while it is. "link" says that online is false. Only a hosted page has
  *   the others: "host_away", the computer that plays the music does not answer; "no_session", which also empties the
- *   state; and "not_known", the link no longer knows who opened the page, the only one that never ends.
+ *   state; and "not_known", the link no longer knows who opened the page.
  * - mirror.subscribe(fn): fn runs after each change of any of these.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
  *   the frame its track came on air at, the frame of the anchor of a start or a handover: past the frame of the anchor
  *   in the state, the meter reads a track the state does not show yet. out_seconds is the second the outgoing track
- *   was at in the last handover. On a hosted page it only counts from the anchor, with no level, and is null while the
- *   track does not play or its second is not known.
+ *   was at in the last handover. On a hosted page it only counts from the anchor, with no level, and is null when it
+ *   cannot tell the second.
  * - mirror.hear(fn): fn runs after each new meter, and subscribe does not.
  *
  * When a layout moves, measures or listens to parts of a piece, mount returns them in an object, as in

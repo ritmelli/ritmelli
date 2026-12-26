@@ -41,7 +41,7 @@ export async function command(name, args) {
 }
 
 /** @param {MessageEvent<string>} event */
-function frozen(event) {
+export function frozen(event) {
   return JSON.parse(event.data, (_, value) => Object.freeze(value));
 }
 

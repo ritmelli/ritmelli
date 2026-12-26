@@ -1,4 +1,5 @@
 import { UNANSWERED } from "../no_reply.js";
+import { frozen } from "./local.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -24,7 +25,7 @@ let ask = null;
 let sent = 0;
 
 /**
- * Sends a command. It never rejects: no reply comes back as UNANSWERED, at once when the socket is closed or closes.
+ * Sends a command. It never rejects: no reply comes back as UNANSWERED, at once with no connection or when it closes.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -37,15 +38,15 @@ export async function command(name, args) {
 /**
  * Opens the connection that writes the mirror, and returns what closes it. The page takes the remote role at once, with
  * the commands of the connection before, so it draws with no link and keeps its controls while it connects again. The
- * page also opens a new one each time it comes back into view: the socket of the one before stays until the commands
- * sent on it have their reply, since the other end drops what a closed socket asked.
+ * page also opens a new one each time it comes back into view. A command asked before the socket opens goes right after
+ * the hello. The connection before stays until its commands have their reply, which a closed socket never brings.
  * @param {Page} page
  */
 export function open(page) {
   let closed = false, silence = 0, pulse = 0, counted = -1;
   /** @type {WebSocket | null} */
   let socket = null;
-  /** @type {Map<string, (reply: Reply) => void>} */
+  /** @type {Map<string, {text: string, done: (reply: Reply) => void}>} */
   const waiting = new Map();
 
   function leave() {
@@ -54,6 +55,7 @@ export function open(page) {
 
   function close() {
     closed = true;
+    ask = null;
     clearTimeout(silence);
     clearInterval(pulse);
     leave();
@@ -64,7 +66,7 @@ export function open(page) {
    * @param {Reply} reply
    */
   function answer(id, reply) {
-    waiting.get(id)?.(reply);
+    waiting.get(id)?.done(reply);
     waiting.delete(id);
     leave();
   }
@@ -85,29 +87,29 @@ export function open(page) {
   }
 
   /**
-   * Meters a track from its anchor, `age` seconds old: the link brings no meter. A track past its end is on another lap
-   * of Repeat, which moves no anchor, so its second is not known.
+   * Meters a track that played `age` seconds since its anchor: the link brings no meter. One that waits for a slow
+   * stream stands still. One past its end is on another lap of Repeat, which moves no anchor: its second is not known.
    * @param {{duration: number | null}} track
    * @param {{frame: number, seconds: number}} anchor
    * @param {number} age
+   * @param {boolean} plays
    */
-  function meter(track, { frame, seconds }, age) {
+  function meter(track, { frame, seconds }, age, plays) {
     const start = performance.now() / 1000 - age - seconds;
     const last = (track.duration ?? Infinity) + LAPPED_S;
     const tick = () => {
       const now = performance.now() / 1000 - start;
-      const heard = { frame: frame + 1, seconds: now, aired: frame, out_seconds: 0 };
       if (now > last) unmeter();
-      else page.meter(Object.freeze({ ...heard, track: 0, mic: 0, out: 0, readers: 0 }));
+      else page.meter(Object.freeze({ frame: frame + 1, aired: frame, seconds: now, out_seconds: 0, track: 0, mic: 0, out: 0, readers: 0 }));
     };
     counted = frame;
-    pulse = setInterval(tick, METER_MS);
+    if (plays) pulse = setInterval(tick, METER_MS);
     tick();
   }
 
   /** @param {MessageEvent<string>} event */
   function take(event) {
-    const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+    const given = frozen(event);
     if (given.type === "reply") answer(given.id, given);
     if (closed) return;
     heard();
@@ -123,7 +125,8 @@ export function open(page) {
       const held = status === "paused" && anchor?.frame === counted;
       page.state(given);
       clearInterval(pulse);
-      if (status === "playing" && anchor && given.age !== null) meter(track, anchor, given.age);
+      const plays = status === "playing", waits = status === "loading" && anchor?.frame;
+      if ((plays || waits) && anchor && given.age !== null) meter(track, anchor, given.age, plays);
       else if (!held) unmeter();
     }
   }
@@ -131,37 +134,32 @@ export function open(page) {
   async function connect() {
     try {
       const response = await fetch(new URL("pass", link), { method: "POST" });
-      const pass = response.status === 401 ? null : (await response.json()).pass;
-      if (closed) return;
-      if (pass === null) {
-        page.refused();
-        return;
-      }
+      if (response.status === 401 && !closed) page.refused();
+      // A 401 has no body, so it ends in the catch, which answers who waits.
+      const { pass } = await response.json();
+      if (closed && !waiting.size) return;
       const live = new URL("live", link);
       live.protocol = live.protocol.replace("http", "ws");
       const wire = new WebSocket(live);
-      wire.addEventListener("open", () => wire.send(JSON.stringify({ type: "hello", protocol: 1, pass })));
+      wire.addEventListener("open", () => {
+        wire.send(JSON.stringify({ type: "hello", protocol: 1, pass }));
+        for (const { text } of waiting.values()) wire.send(text);
+      });
       wire.addEventListener("message", take);
       wire.addEventListener("close", lost);
       socket = wire;
-      ask = (name, args) => new Promise((done) => {
-        if (wire.readyState !== WebSocket.OPEN) {
-          done(UNANSWERED);
-          return;
-        }
-        sent += 1;
-        const id = String(sent), late = setTimeout(answer, REPLY_MS, id, UNANSWERED);
-        waiting.set(id, (reply) => {
-          clearTimeout(late);
-          done(reply);
-        });
-        wire.send(JSON.stringify({ type: "command", id, name, args }));
-      });
     } catch {
       lost();
     }
   }
 
+  ask = (name, args) => new Promise((done) => {
+    sent += 1;
+    const id = String(sent), text = JSON.stringify({ type: "command", id, name, args });
+    waiting.set(id, { text, done });
+    setTimeout(answer, REPLY_MS, id, UNANSWERED);
+    if (socket?.readyState === WebSocket.OPEN) socket.send(text);
+  });
   page.caps({ role: "remote", commands });
   heard();
   connect();

@@ -125,16 +125,17 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     runners: list[web.AppRunner] = []
     sampled = partial(_meter, keeper)
     link = PageLink(keeper)
-    roles = {
-        Role.PC: partial(_pc_or_remote, token),
-        Role.PHONE: _phone,
-        Role.PUBLIC: by_cookie(keeper),
-    }
-    apps = {
-        role.value: app(keeper, built, role_of, hosts, online(keeper), sampled)
-        for role, role_of in roles.items()
-    }
-    for name, made in {**apps, "hosted": _hosted(built)}.items():
+    for name, role_of in (
+        (Role.PC.value, partial(_pc_or_remote, token)),
+        (Role.PHONE.value, _phone),
+        (Role.PUBLIC.value, by_cookie(keeper)),
+        ("hosted", None),
+    ):
+        made = (
+            app(keeper, built, role_of, hosts, online(keeper), sampled)
+            if role_of
+            else _hosted(built)
+        )
         link.join(made)
         runner = web.AppRunner(made)
         await runner.setup()
