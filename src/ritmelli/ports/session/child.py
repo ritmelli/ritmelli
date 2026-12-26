@@ -1,8 +1,7 @@
 """One session, in a process of its own: it follows the app on this PC as the `remote`
-role, and only then links to the relay, again after each drop. The first line of its
-input is the json that USAGE names. Then `stop` is the person ending the session, and
-the end of the input is the app closing. Each fact is a line of its output: `linked`,
-`lost` and, as the last one, `ended <reason>`."""
+role, and only then links to the relay, again after each drop. Its input is the json
+that USAGE names, and then `stop`, from the person, or the end, as the app closes. Its
+output has a line for each fact: `linked`, `lost` and, as the last, `ended <reason>`."""
 
 import asyncio
 import json
@@ -36,12 +35,7 @@ from ritmelli.ports.session.states import States
 FAILED = 1
 CANNOT_RUN = 2
 USAGE = "--session reads the json of relay, app, port, remote, invite, voice and abi"
-LEAVE_S = Constant(
-    1.5,
-    "s",
-    why="A session that is over leaves in under 2 s. The goodbye to a relay that reads"
-    " nothing can take longer, and nobody kills a child whose app died.",
-)
+LEAVE_S = Constant(1.5, "s", why="A session has 2 s to leave, also when its app died.")
 
 
 class Asked(NamedTuple):
@@ -59,9 +53,9 @@ async def first[T](*works: Coroutine[Any, Any, T]) -> T:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         return next(task for task in tasks if task.done()).result()
     finally:
-        for task in tasks:
+        for task in reversed(tasks):
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(task, return_exceptions=True)
 
 
 class Child:
@@ -126,11 +120,7 @@ class Child:
             code = 4400
             return "refused"
         finally:
-            if self._goodbye:
-                await self._commands.close()
-                await link.end(self._goodbye)
-            else:
-                await link.close(code)
+            await link.close(code)
 
     async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
         """The reason in the `end` of the relay, after each command before it."""
@@ -142,12 +132,18 @@ class Child:
 
     async def _tell(self, link: Link, up: Callable[[], None]) -> None:
         """The replies go to this link only from here on: one before its caps would
-        break the protocol."""
+        break the protocol. The goodbye goes while _ended still reads: only then does a
+        close wait for the relay, and an exit drops what is on its way."""
         self._link = link
-        await link.say(self._offered)
-        self._states.again()
-        up()
-        await self._states.run()
+        try:
+            await link.say(self._offered)
+            self._states.again()
+            up()
+            await self._states.run()
+        finally:
+            if self._goodbye:
+                await self._commands.close()
+                await link.end(self._goodbye)
 
     async def _show(self, snapshot: str) -> None:
         """The app gives its caps again when the child is back to it after a drop."""
