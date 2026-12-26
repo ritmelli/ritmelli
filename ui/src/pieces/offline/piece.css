@@ -1,4 +1,4 @@
 #offline h2:focus { outline: none; }
-#offline .scroll { margin-top: 6px; }
+#offline .scroll { margin-top: 6px; app-region: no-drag; }
 #offline code { font-family: inherit; font-weight: 700; color: var(--text); }
 #offline .retrying { margin-top: 12px; font-size: 13px; color: var(--text-muted); }
