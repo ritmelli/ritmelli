@@ -1,0 +1,425 @@
+"""installer/e2e/raw_voice_area.ps1 under the Windows PowerShell of a runner of GitHub
+Actions: its refusals as a person sees them, and its pieces with names of the test. No
+setup runs, and the way back is never called whole. raw_voice_area_script_test.ps1
+prints a line for each thing it saw, and every line goes to the log of the job."""
+
+import contextlib
+import difflib
+import hashlib
+import os
+import secrets
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true",
+    reason="a runner of GitHub Actions with Windows",
+)
+
+ID = f"RitmelliTest{secrets.token_hex(4)}"
+ROOT = Path(__file__).parents[3]
+SCRIPT = ROOT / "installer" / "e2e" / "raw_voice_area.ps1"
+PIECES = Path(__file__).with_suffix(".ps1")
+SHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+REFUSED = "raw_voice_area: FAIL at note: "
+NO_SETUPS = REFUSED + "give two setups: -Tested <setup> -Published"
+NOT_INSTALLED = REFUSED + "Ritmelli is not installed"
+FAKE = r"""
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from ritmelli.machine import mic_slots
+from ritmelli.machine.installed import FILTER_CLSID, LFX
+from ritmelli.machine.mic_slots_test import Registry
+from ritmelli.ports.sound_device import wasapi
+
+MIC = "{A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF}"
+wasapi.capture_names = lambda: {MIC.lower(): "A MIC"}
+mic_slots.winreg = sys.modules["winreg"] = registry = Registry()
+registry.mic({LFX: FILTER_CLSID}, MIC)
+
+
+def query_hostapis():
+    return [{"name": "MME"}, {"name": "Windows WASAPI"}]
+
+
+def query_devices():
+    rows = [("A MIC", 0, 2), ("A MIC", 1, 0), ("A MIC", 1, 2)]
+    return [{"name": n, "hostapi": a, "max_input_channels": c} for n, a, c in rows]
+
+
+def WasapiSettings(exclusive=False, auto_convert=False):
+    return "shared" if auto_convert and not exclusive else "not as the app"
+
+
+class InputStream:
+    def __init__(self, rate, size, device, channels, dtype, *, extra_settings, callback):
+        got = rate, size, device, channels, dtype, extra_settings
+        if got != (48000, 960, 2, 2, "float32", "shared"):
+            raise ValueError(f"opened with {got}")
+        self.callback, self.over = callback, False
+
+    def __enter__(self):
+        Path(os.environ["RITMELLI_TEST_MIC"]).write_text(str(os.getpid()))
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def __exit__(self, *_):
+        self.over = True
+
+    def run(self):
+        sent = 0
+        while not self.over:
+            t = (np.arange(960) + 960 * sent) / 48000
+            one = 0.1 * np.sin(2 * np.pi * 880 * t)
+            self.callback(np.stack([one, one], axis=1).astype(np.float32), 960, None, None)
+            sent += 1
+            time.sleep(0.02)
+"""
+PRESS = r"""
+import ctypes
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+sys.stdout.reconfigure(errors="replace")
+holding, *argv = sys.argv[1:]
+k.SetConsoleCtrlHandler(None, False)
+child = subprocess.Popen(argv, creationflags=subprocess.CREATE_NEW_CONSOLE)
+end = time.monotonic() + 45
+while not Path(holding).exists() and child.poll() is None and time.monotonic() < end:
+    time.sleep(0.1)
+print("PRESS the loop runs:", Path(holding).exists(), "exit:", child.poll())
+time.sleep(2)
+k.FreeConsole()
+attached = k.AttachConsole(child.pid)
+print("PRESS attached to its console:", bool(attached), ctypes.get_last_error())
+k.SetConsoleCtrlHandler(None, True)
+sent, pressed = k.GenerateConsoleCtrlEvent(0, 0), time.monotonic()
+print("PRESS sent the Ctrl+C:", bool(sent), ctypes.get_last_error())
+try:
+    code = child.wait(45)
+except subprocess.TimeoutExpired:
+    code = "none, it still ran after 45 s"
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)])
+print(f"PRESS it ended {time.monotonic() - pressed:.1f} s after it, with the code", code)
+k.CreateFileW.restype = ctypes.c_void_p
+name = ctypes.c_wchar_p("CONOUT$")
+screen = ctypes.c_void_p(k.CreateFileW(name, 0xC0000000, 3, None, 3, 0, None))
+info = (ctypes.c_short * 11)()
+k.GetConsoleScreenBufferInfo(screen, info)
+width, last = info[0], info[3]
+print(f"PRESS the console has {width} columns, and the cursor is at line {last}")
+for row in range(last + 1):
+    text, read = ctypes.create_unicode_buffer(width + 1), ctypes.c_ulong()
+    at = ctypes.c_ulong(row << 16)
+    k.ReadConsoleOutputCharacterW(screen, text, width, at, ctypes.byref(read))
+    print("SCREEN|" + text.value.rstrip())
+"""
+
+Say = Callable[[str], None]
+Run = Callable[..., tuple[int, str]]
+
+
+@pytest.fixture
+def say(capfd: pytest.CaptureFixture[str]) -> Say:
+    def tell(text: str) -> None:
+        with capfd.disabled():
+            for line in text.splitlines():
+                print(f"[script] {line}", flush=True)
+
+    return tell
+
+
+def read(log: Path) -> str:
+    return log.read_bytes().decode("cp437")
+
+
+def stop(child: subprocess.Popen[bytes]) -> None:
+    subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], check=False)
+
+
+def start(argv: list[str], log: Path, **more: str) -> subprocess.Popen[bytes]:
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env.pop("VIRTUAL_ENV", None)
+    with log.open("wb") as out:
+        return subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            env=env | more,
+        )
+
+
+def finish(
+    child: subprocess.Popen[bytes], log: Path, seconds: float
+) -> tuple[int, str]:
+    try:
+        code = child.wait(seconds)
+    except subprocess.TimeoutExpired:
+        stop(child)
+        code = -1
+    said = read(log)
+    return code, said + (f"\nFAIL it still ran after {seconds} s" if code == -1 else "")
+
+
+def pieces(part: str, work: Path) -> list[str]:
+    named = ["-Part", part, "-Script", str(SCRIPT), "-Work", str(work), "-Id", ID]
+    return [
+        SHELL,
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(PIECES),
+        *named,
+    ]
+
+
+def run(part: str, work: Path, seconds: float, **more: str) -> tuple[int, str]:
+    log = work / f"{part}.txt"
+    return finish(start(pieces(part, work), log, **more), log, seconds)
+
+
+def script(work: Path, *argv: str) -> tuple[int, str]:
+    log = work / "script.txt"
+    as_a_person = [
+        SHELL,
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(SCRIPT),
+    ]
+    return finish(start([*as_a_person, *argv], log), log, 40)
+
+
+def lock() -> Path:
+    return Path(os.environ["ProgramFiles"], "RawVoiceArea.lock")
+
+
+def changed(before: str, after: str) -> list[str]:
+    lines = difflib.unified_diff(before.splitlines(), after.splitlines(), n=0)
+    return list(lines)
+
+
+def failures(code: int, said: str) -> list[str]:
+    bad = [line for line in said.splitlines() if line.startswith("FAIL")]
+    return bad or ([f"exit {code}: {said[-1500:]}"] if code else [])
+
+
+@pytest.fixture(scope="module", autouse=True)
+def clean_runner(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    found = [
+        str(path)
+        for name in ("Ritmelli*", "RawVoiceArea*")
+        for path in Path(os.environ["ProgramFiles"]).glob(name)
+    ]
+    if sys.platform == "win32":
+        import winreg
+
+        with contextlib.suppress(FileNotFoundError):
+            winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Ritmelli").Close()
+            found.append(r"HKLM\SOFTWARE\Ritmelli")
+    if found:
+        pytest.fail(f"this runner already has {', '.join(found)}: nothing ran")
+    yield
+    code, said = run("clean", tmp_path_factory.mktemp("clean"), 30)
+    print(said)
+    assert not failures(code, said)
+
+
+@pytest.mark.timeout(60)
+def test_windows_powershell_parses_the_three_scripts(tmp_path: Path, say: Say) -> None:
+    code, said = run("parser", tmp_path, 45)
+    say("=== 1. the parser\n" + said)
+    assert not failures(code, said)
+    assert "SEEN Windows PowerShell 5.1." in said
+
+
+@pytest.mark.timeout(170)
+def test_a_start_with_no_setup_or_no_ritmelli_changes_nothing(
+    tmp_path: Path, say: Say
+) -> None:
+    say("=== 2. the refusals of the start")
+    files = [tmp_path / "tested.exe", tmp_path / "published.exe"]
+    for file in files:
+        file.write_text("a file that is no setup")
+    two = ["-Tested", str(files[0]), "-Published", str(files[1])]
+    before = run("pc", tmp_path, 40)[1]
+    bad: list[str] = []
+    for label, argv, want in (
+        ("no argument", [], NO_SETUPS),
+        ("two files, and no Ritmelli", two, NOT_INSTALLED),
+    ):
+        code, said = script(tmp_path, *argv)
+        flat = " ".join(said.split())
+        ok = code == 1 and " ".join(want.split()) in flat and not lock().exists()
+        say(
+            f"{'PASS' if ok else 'FAIL'} {label}: exit {code}, the lock is there: {lock().exists()}, it said: {flat}"
+        )
+        bad += [] if ok else [label]
+    diff = changed(before, run("pc", tmp_path, 40)[1])
+    count = len(before.splitlines())
+    say(
+        f"{'FAIL' if diff else 'PASS'} Program Files and the registry before and after, {count} lines: {diff or 'the same'}"
+    )
+    assert not bad and not diff and count > 50
+
+
+@pytest.mark.timeout(200)
+def test_a_run_is_refused_while_another_holds_the_lock(
+    tmp_path: Path, say: Say
+) -> None:
+    say("=== 3. the lock")
+    log = tmp_path / "hold.txt"
+    holder = start(pieces("hold-lock", tmp_path), log)
+    end = time.monotonic() + 30
+    while not (tmp_path / "held").exists() and time.monotonic() < end:
+        time.sleep(0.1)
+    try:
+        assert (tmp_path / "held").exists(), read(log)
+        before = run("pc", tmp_path, 40)[1]
+        code, said = script(tmp_path)
+        diff = changed(before, run("pc", tmp_path, 40)[1])
+        held = lock().exists() and holder.poll() is None
+    finally:
+        holder.kill()
+        holder.wait(5)
+    flat = " ".join(said.split())
+    refused = (
+        code == 1 and "being used by another process" in flat and REFUSED not in flat
+    )
+    say(
+        f"{'PASS' if refused and held and not diff else 'FAIL'} while another process holds it: exit {code}, held to the end: {held}, changed: {diff or 'nothing'}, it said: {flat}"
+    )
+    end = time.monotonic() + 5
+    while lock().exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    gone = not lock().exists()
+    code, said = script(tmp_path)
+    flat = " ".join(said.split())
+    again = code == 1 and NO_SETUPS in flat and gone and not lock().exists()
+    say(
+        f"{'PASS' if again else 'FAIL'} after that process was killed: the lock went with it: {gone}, exit {code}, it said: {flat}"
+    )
+    assert refused and held and not diff and again
+
+
+@pytest.mark.timeout(260)
+def test_the_functions_alone(tmp_path: Path, say: Say) -> None:
+    say("=== 4. the functions alone")
+    bad: list[str] = []
+    for part, seconds in (("maps", 90), ("hashes", 20), ("note", 75), ("uv", 60)):
+        work = tmp_path / part
+        work.mkdir()
+        code, said = run(part, work, seconds)
+        say(f"--- {part}\n{said}")
+        bad += failures(code, said)
+        if part == "hashes":
+            accents = ["Microfone (\u00c1udio USB)", "\u00edm\u00e3", "Zebra", "abc"]
+            cases = {
+                "one": ["abc"],
+                "many": ["b", "a", "C", "B"],
+                "none": [],
+                "accents": accents,
+            }
+            for name, lines in cases.items():
+                sha = hashlib.sha256("\n".join(sorted(lines)).encode()).digest()
+                ok = f"HASH {name} {sha.hex('-').upper()}" in said.splitlines()
+                say(
+                    f"{'PASS' if ok else 'FAIL'} Get-Sha of {name}: the hash of Python for the same lines, sorted"
+                )
+                bad += [] if ok else [f"Get-Sha of {name}"]
+    assert not bad
+
+
+@pytest.mark.timeout(310)
+def test_the_calls_that_need_windows(tmp_path: Path, say: Say) -> None:
+    say(
+        "=== 5. the event log, the watch, the check of the devices, the hook and the child"
+    )
+    hang, mic, more = tmp_path / "hang", tmp_path / "mic", tmp_path / "windows"
+    for folder in (hang, mic, more, tmp_path / "py"):
+        folder.mkdir()
+    hanging = start(pieces("hang", hang), hang / "hang.txt")
+    (tmp_path / "py" / "sounddevice.py").write_text(FAKE)
+    fake = {"PYTHONPATH": str(tmp_path / "py"), "RITMELLI_TEST_MIC": str(mic / "pid")}
+    code, said = run("windows", more, 80)
+    say(said)
+    bad = failures(code, said)
+    code, said = run("mic", mic, 60, **fake)
+    say(said)
+    bad += failures(code, said)
+    holder = start(pieces("hold-mic", mic), mic / "hold.txt", **fake)
+    end = time.monotonic() + 40
+    while (
+        not (mic / "ids").exists() and holder.poll() is None and time.monotonic() < end
+    ):
+        time.sleep(0.1)
+    opened = (mic / "ids").exists()
+    holder.kill()
+    holder.wait(5)
+    code, said = (
+        run("after-the-kill", mic, 40)
+        if opened
+        else (1, "FAIL the child never opened: " + read(mic / "hold.txt"))
+    )
+    say(said)
+    bad += failures(code, said)
+    code, said = finish(hanging, hang / "hang.txt", 80)
+    say(said)
+    assert not bad + failures(code, said)
+
+
+@pytest.mark.timeout(150)
+def test_a_ctrl_c_still_runs_the_finally_to_its_end(tmp_path: Path, say: Say) -> None:
+    say("=== 6. Ctrl+C, in a console of its own")
+    (tmp_path / "py").mkdir()
+    (tmp_path / "py" / "sounddevice.py").write_text(FAKE)
+    fake = {
+        "PYTHONPATH": str(tmp_path / "py"),
+        "RITMELLI_TEST_MIC": str(tmp_path / "pid"),
+    }
+    log = tmp_path / "press.txt"
+    argv = [
+        sys.executable,
+        "-I",
+        "-c",
+        PRESS,
+        str(tmp_path / "holding"),
+        *pieces("ctrl-c", tmp_path),
+    ]
+    code, said = finish(start(argv, log, **fake), log, 110)
+    say(said)
+    screen = "".join(
+        line[7:] for line in said.splitlines() if line.startswith("SCREEN|")
+    )
+    wants = (
+        "the loop runs",
+        "the child after the Ctrl+C: -",
+        "ring: the permission and the target read 0 and 0",
+        "back: 1.1.3, the filter DLL ",
+        "the hook are as in the note",
+    )
+    missing = [
+        want for want in wants if want.replace(" ", "") not in screen.replace(" ", "")
+    ]
+    say(
+        f"{'FAIL' if missing else 'PASS'} what the finally printed is on the screen{f', but not {missing}' if missing else ''}"
+    )
+    after, told = run("after-the-ctrl-c", tmp_path, 30, **fake)
+    say(told)
+    assert not missing and not code and not failures(after, told)
