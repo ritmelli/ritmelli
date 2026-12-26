@@ -10,11 +10,12 @@ MOVED = Entry("q5", "mock:five", "Five", similar=True, pinned=True)
 NEW = Entry("q9", "mock:nine", "Nine")
 
 
-def test_the_entry_goes_after_the_last_chosen_or_moved_one_with_no_draw() -> None:
+def test_the_entry_goes_after_the_last_chosen_and_the_ones_moved_behind_it() -> None:
     for before, after in (
-        ((Q1, S3, Q2), ()),
+        ((Q1, S3, Q2, MOVED), ()),
         ((S3, Q1), (S4,)),
-        ((Q1, MOVED), (S3, S4)),
+        ((MOVED,), (S3, S4)),
+        ((Q1,), (S3, MOVED)),
         ((), (S3, S4)),
     ):
         start = State().put(QueueState(items=(*before, *after), seed=3))

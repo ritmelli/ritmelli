@@ -92,13 +92,17 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     swapped, left = replace(first, items=(chosen, Q1)), replace(first, items=(Q1,))
     last = QueueState((SIMILAR, Q1, asked_for), next_qid=5)
     behind = replace(last, items=(SIMILAR, Q1, chosen))
-    pinned = replace(last, items=(SIMILAR, replace(asked_for, pinned=True)))
-    kept = replace(last, items=(SIMILAR, chosen))
+    pinned = replace(asked_for, pinned=True)
+    tail = replace(last, items=(SIMILAR, pinned))
+    raised = replace(last, items=(chosen, SIMILAR))
+    near = replace(last, items=(Q1, pinned, SIMILAR))
+    kept = replace(last, items=(Q1, chosen, SIMILAR))
     for queue, after, handed_over, changed, position in (
         (second, ahead, drawn, (NextChanged(),), 1),
         (first, swapped, left, (NextChanged(swapped=True),), 1),
         (last, behind, replace(last, items=(SIMILAR, Q1)), (), 3),
-        (pinned, kept, replace(last, items=(SIMILAR,)), (), 2),
+        (tail, raised, replace(last, items=(SIMILAR,)), (NextChanged(),), 1),
+        (near, kept, replace(last, items=(Q1, SIMILAR)), (), 2),
     ):
         done = found(PLAYING.put(queue), (NEW,), "queue")
         assert take(done.state, "q3") == (PLAYING.put(handed_over), NEW_TRACK)
