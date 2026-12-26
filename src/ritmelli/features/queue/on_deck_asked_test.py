@@ -32,9 +32,11 @@ def test_the_load_takes_the_second_repeat_and_pause_unless_the_app_closes() -> N
 
 def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> None:
     zero, one = Track("mock:zero", "Zero"), Track("shelf:r1", "One", 200.0)
-    playing = State().put(PlaybackState(zero, "playing", anchor=Anchor(9, 12.0)))
+    other = Download("mock:zero", "download", "", "done", 1.0, None, "r0", False, 0.0)
+    start = State().put(LibraryState(downloads=(other,)))
+    playing = start.put(PlaybackState(zero, "playing", anchor=Anchor(9, 12.0)))
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 199.95), starting=True)
-    after = State().put(QueueState(history=(zero,))).put(deck)
+    after = start.put(QueueState(history=(zero,))).put(deck)
     asked = DeckAsked(one, 500.0, False)
     read = ReadPosition("save:mock:zero")
     assert deck_asked(playing, asked) == Outcome(
