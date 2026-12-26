@@ -142,8 +142,8 @@ def test_the_age_starts_again_when_only_the_track_the_status_or_the_anchor_chang
     linked(talk, STATE)
 
 
-def test_away_and_leave_stop_the_state_and_refuse_a_command_until_back(
-    linked: Linked,
+def test_away_and_leave_stop_the_state_not_the_beat_and_refuse_a_command_until_back(
+    linked: Linked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         page = await greeted(http)
@@ -167,6 +167,7 @@ def test_away_and_leave_stop_the_state_and_refuse_a_command_until_back(
             await far(http, "back")
             await ask(page, "duck", "3")
             assert await heard(page) == [refused("3", "not_allowed", now["rev"])]
+            await asked(page, "duck", " aB " * 9)
         held = Future[None]()
         keeper.subscribe(lambda _: held.result(5))
         await ask(page, "volume", "4", level=0.6)
@@ -176,6 +177,8 @@ def test_away_and_leave_stop_the_state_and_refuse_a_command_until_back(
         held.set_result(None)
         said = [each.get("is", each.get("id")) for each in await heard(page, 4)]
         assert said == ["no_session", "host_away", "no_session", "4"]
+        hop(monkeypatch, 100.4)
+        assert (await heard(late, 9))[4:] == [{"type": "beat"}] * 5
         for name in ("back", "drop"):
             await far(http, name)
         assert (await heard(await greeted(http), 2))[1] == BACK
@@ -212,7 +215,7 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
     linked(talk, STATE)
 
 
-def test_a_command_with_a_field_that_is_wrong_or_too_long_closes_its_page(
+def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_page(
     linked: Linked,
 ) -> None:
     async def talk(http: Client, _keeper: Keeper) -> None:
@@ -221,6 +224,7 @@ def test_a_command_with_a_field_that_is_wrong_or_too_long_closes_its_page(
             ('"1"', "1"),
             ('"skip"', "null"),
             ("{}", "[]"),
+            (', "args": {}', ""),
             ("{}", '{"text": "%s"}' % ("x" * 4096)),
             (good, "skip"),
         ):
