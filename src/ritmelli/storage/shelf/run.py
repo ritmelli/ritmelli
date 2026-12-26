@@ -3,7 +3,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path, PureWindowsPath
 
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Emit, State, message, runs
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.storage import disk
@@ -155,6 +155,13 @@ def _opened() -> Opened:
     return memory[0]
 
 
+def left() -> tuple[DownloadAsked, ...]:
+    """The downloads that the last runs did not end. While the shelf file does not open
+    there are none, since no record could be saved."""
+    rows = _opened().shelf.downloads
+    return tuple(DownloadAsked(str(row["ref"]), str(row["label"])) for row in rows)
+
+
 def _delete(now: Opened, path: Path, /) -> None:
     if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
         path.unlink(missing_ok=True)
@@ -173,7 +180,8 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf, data = file.written(now.shelf, rows, names)
+    asked = [asdict(each) for each in effect.asked]
+    now.shelf, data = file.written(now.shelf, rows, names, asked, effect.ended)
     now.files |= _files(now.shelf.records)
     disk.write(now.here / NAME, data)
 

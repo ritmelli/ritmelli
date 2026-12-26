@@ -24,7 +24,7 @@ from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue, LibraryState
+from ritmelli.features.library.state import CoversDue, DownloadsLeft, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -56,6 +56,7 @@ from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.run_log import logged
@@ -175,7 +176,7 @@ def remote_token(data_folder: Path, /) -> str:
 
 def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
     """Starts the sources, and gives the keeper with the state the app opens with and
-    the setup of the sound."""
+    the setup of the sound. The downloads that the last runs did not end go on."""
     loaded, notes = start.load(registry.slices, data_folder)
     shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
@@ -196,6 +197,8 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     keeper = Keeper(
         boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
+    if left := shelf.left():
+        keeper.post(DownloadsLeft(left))
     return keeper, setup
 
 

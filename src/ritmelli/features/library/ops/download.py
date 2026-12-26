@@ -1,21 +1,29 @@
 from dataclasses import replace
 
 from ritmelli.features.library.ops.left_to_file import left_to_file
-from ritmelli.features.library.state import Download, LibraryState
+from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
 from ritmelli.features.queue.ops.shelved import shelved
-from ritmelli.kernel import State
+from ritmelli.kernel import Effect, State
 from ritmelli.sources.effects import DownloadAudio
+from ritmelli.storage.effects import SaveShelf
 
 
-def download(
-    state: State, ref: str, label: str, /
-) -> tuple[State, tuple[DownloadAudio, ...]]:
+def running(state: State, ref: str, label: str, /) -> State:
     library = state[LibraryState]
-    running = [each.id for each in library.downloads if each.status == "running"]
-    if ref in running or shelved(state, ref.removeprefix("youtube:")):
-        return state, ()
     waits = left_to_file(state, ref)
     asked = Download(ref, "download", label, "running", 0.0, None, None, waits, 0.0)
     others = tuple(each for each in library.downloads if each.id != ref)
-    library = replace(library, downloads=(*others, asked))
-    return state.put(library), (DownloadAudio(ref, ref),)
+    return state.put(replace(library, downloads=(*others, asked)))
+
+
+def download(state: State, ref: str, label: str, /) -> tuple[State, tuple[Effect, ...]]:
+    """One that runs already goes on, and its starts count again."""
+    if shelved(state, ref.removeprefix("youtube:")):
+        return state, ()
+    library = state[LibraryState]
+    runs = {e.id: e.label for e in library.downloads if e.status == "running"}
+    asked = DownloadAsked(ref, runs.get(ref, label))
+    saved = SaveShelf(library.shelf, asked=(asked,))
+    if ref in runs:
+        return state, (saved,)
+    return running(state, ref, label), (saved, DownloadAudio(ref, ref))

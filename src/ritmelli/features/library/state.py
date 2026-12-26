@@ -77,6 +77,11 @@ class DownloadAsked(Event, feature="library"):
 
 
 @dataclass(frozen=True)
+class DownloadsLeft(Event, feature="library"):
+    downloads: tuple[DownloadAsked, ...]
+
+
+@dataclass(frozen=True)
 class DeckHeard(Event, feature="library"):
     ref: str
     seconds: float

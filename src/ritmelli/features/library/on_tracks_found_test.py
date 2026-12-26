@@ -1,7 +1,8 @@
 from ritmelli.features.library.on_tracks_found import Found, tracks_found
-from ritmelli.features.library.state import Download, LibraryState
+from ritmelli.features.library.state import Download, DownloadAsked, LibraryState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import DownloadAudio, Hit, SearchTracks, TracksFound
+from ritmelli.storage.effects import SaveShelf
 
 UP = State().put(LibraryState())
 DOWN = State().put(LibraryState(youtube_down=True))
@@ -21,7 +22,10 @@ def test_the_search_of_a_save_downloads_the_first_hit_and_no_hit_refuses() -> No
     )
     assert tracks_found(State(), found) == Outcome(
         State().put(LibraryState(downloads=(asked,))),
-        effects=(DownloadAudio("mock:one", "mock:one"),),
+        effects=(
+            SaveShelf((), asked=(DownloadAsked("mock:one", "One"),)),
+            DownloadAudio("mock:one", "mock:one"),
+        ),
     )
     none = TracksFound(SearchTracks("zzz", 1, 0, tag="save"), ())
     refused = Rejected("save.not_found")

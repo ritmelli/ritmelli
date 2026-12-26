@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ritmelli.features.autoplay.state import VideoAlbumTrack, VideoTempo
-from ritmelli.features.library.state import Record, VideoLoudness
+from ritmelli.features.library.state import DownloadAsked, Record, VideoLoudness
 from ritmelli.features.pairing.state import Phone
 from ritmelli.kernel import Effect, Event
 
@@ -23,8 +23,13 @@ class AudioFile:
 
 @dataclass(frozen=True)
 class SaveShelf(Effect):
+    """The next starts ask again for each download asked, until it is ended. In one
+    write with the shelf, no start finds a song both on the shelf and still to come."""
+
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
+    asked: tuple[DownloadAsked, ...] = ()
+    ended: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,7 @@ OTHERS = (
 )
 HIT = Hit("mock:two", "Two", 180.0, "Mock", None)
 TWO = Downloaded(DownloadAudio("mock:two", "mock:two"), "two.mock", HIT, ADDED)
+FILES = (AudioFile("two", "two.mock"),)
 RECORD = Record("two", "Two", 180.0, None, None, "Mock", ADDED)
 MINE = Record(
     "two",
@@ -66,12 +67,13 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     event = Downloaded(DownloadAudio(fetched, fetched), f"{ID}.webm", hit, ADDED)
     record = Record(ID, "Two", 180.0, ID, "thumb", "Channel", ADDED, tempo=tempo)
     done = replace(running, status="done", progress=1.0, record_id=ID, label="Two")
+    files = (AudioFile(ID, f"{ID}.webm"),)
     track = Track(
         f"shelf:{ID}", "Two", 180.0, "Channel", "thumb", tempo, LINK, similar, seed
     )
     assert downloaded(start, event) == Outcome(
         start.put(LibraryState(shelf=(RECORD, record), downloads=(done, other))),
-        effects=(SaveShelf((RECORD, record), (AudioFile(ID, f"{ID}.webm"),)),),
+        effects=(SaveShelf((RECORD, record), files, ended=(fetched,)),),
         events=(DeckAsked(track, 30.0, True),),
     )
 
@@ -83,7 +85,7 @@ def test_a_record_on_the_shelf_stays_as_it_is_and_another_deck_too(
     shelf = (replace(RECORD, id="one"), MINE, replace(RECORD, id="three"))
     start = State().put(LibraryState(shelf=shelf)).put(deck)
     assert downloaded(start, TWO) == Outcome(
-        start, effects=(SaveShelf(shelf, (AudioFile("two", "two.mock"),)),)
+        start, effects=(SaveShelf(shelf, FILES, ended=("mock:two",)),)
     )
 
 
@@ -94,6 +96,6 @@ def test_the_deck_on_the_stream_asks_for_the_file_of_its_record(
     start = State().put(PlaybackState(Track("mock:two", "Two"), status))
     assert downloaded(start, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
-        effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
+        effects=(SaveShelf((RECORD,), FILES, ended=("mock:two",)),),
         events=(SwapAsked("two"),),
     )

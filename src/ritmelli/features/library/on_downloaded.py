@@ -37,7 +37,8 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     state = state.put(
         replace(library, shelf=shelf, downloads=downloads, youtube_down=False)
     )
-    saved = SaveShelf(shelf, (AudioFile(video, event.file),))
+    file = AudioFile(video, event.file)
+    saved = SaveShelf(shelf, (file,), ended=(event.of.ref,))
     track = record_track(state, record)
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck is not None and deck.ref == event.of.ref and not deck.similar:

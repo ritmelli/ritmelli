@@ -3,12 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, SaveShelf
 from ritmelli.storage.shelf import run
+
+LEFT = '"downloads": [{"ref": "a", "label": "A", "starts": 0}]'
 
 
 def test_the_old_shelf_opens_in_order_and_a_record_that_did_not_fit_comes_once_fixed(
@@ -138,13 +140,14 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
     untitled: dict[str, Json] = {"id": "fixture0002", "added": "2000"}
     records: list[Json] = [kept, "loose", untitled]
     theme: dict[str, Json] = {"dark": True}
+    left: list[Json] = [{"ref": ref, "label": "L", "starts": 0} for ref in "abc"]
     shelf_file: dict[str, Json] = {
         "version": 1,
         "records": records,
         "imported": [],
         "theme": theme,
     }
-    disk.write(target, shelf_file)
+    disk.write(target, {**shelf_file, "downloads": left})
     events: list[Event] = []
     state, notes = run.opened(tmp_path, State())
     [record] = state[LibraryState].shelf
@@ -157,7 +160,10 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
 
     monkeypatch.setattr(disk, "write", held)
     with pytest.raises(PermissionError):
-        run.save_shelf(SaveShelf((renamed, new), (audio,)), events.append)
+        asked = (DownloadAsked("d", "D"),)
+        run.save_shelf(
+            SaveShelf((renamed, new), (audio,), asked, ("b",)), events.append
+        )
     monkeypatch.undo()
     run.save_shelf(SaveShelf((renamed, new)), events.append)
 
@@ -172,6 +178,11 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
             {**asdict(new), "file": "fixture0009.webm"},
             "loose",
             untitled,
+        ],
+        "downloads": [
+            {"ref": "a", "label": "L", "starts": 1},
+            {"ref": "c", "label": "L", "starts": 1},
+            {"ref": "d", "label": "D", "starts": 0},
         ],
     }
 
@@ -194,6 +205,8 @@ def test_a_shelf_file_that_does_not_open_is_never_saved_nor_anything_before_open
         '{"version": 1, "records": []}': "it has no imported",
         '{"version": 1, "records": [], "imported": [["fixture0001"]]}': "its imported holds a list or an object",
         '{"version": 1, "records": [': "Expecting value: line 1 column 28 (char 27)",
+        f'{{"version": 2, "records": [], "imported": [], {LEFT}}}': "its version 2 is newer than 1",
+        f'{{"version": 1, "records": {{}}, "imported": [], {LEFT}}}': "its records is not a list",
     }
     for text in reasons:
         (here / "shelf.json").write_text(text, encoding="utf-8")
@@ -201,7 +214,7 @@ def test_a_shelf_file_that_does_not_open_is_never_saved_nor_anything_before_open
         with pytest.raises(RuntimeError) as refused:
             run.save_shelf(SaveShelf(state[LibraryState].shelf), events.append)
         blocked = f"library/shelf.json does not open: {reasons[text]}. It is kept as it is, and the shelf is not saved in this run"
-        assert (notes, str(refused.value)) == ((blocked,), blocked)
+        assert (notes, str(refused.value), run.left()) == ((blocked,), blocked, ())
         assert [record.id for record in state[LibraryState].shelf] == ["fixture0001"]
         assert (here / "shelf.json").read_text(encoding="utf-8") == text
         assert (here / "library.json").read_bytes() == old
