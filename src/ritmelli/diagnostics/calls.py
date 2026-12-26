@@ -19,19 +19,21 @@ type Record = dict[str, Any]
 BEGAN = time.monotonic()
 AGAIN_S = 60.0
 
-_put: Callable[[Record], None] | None = None
+_put: Callable[[Any], None] | None = None
 _told: dict[tuple[object, ...], tuple[float, int]] = {}
 
 
-def record_with(put: Callable[[Record], None] | None, /) -> None:
-    """From now on every record goes to put, which must not raise."""
+def record_with(put: Callable[[Any], None] | None, /) -> None:
+    """From now on every record goes to put, which must not raise. A step goes as the
+    function that makes its record, for the thread that writes it to call."""
     global _put
     _put = put
     _told.clear()
 
 
 def to_stderr() -> None:
-    """The destination of a child: one line per record, its kind and then its JSON."""
+    """The destination of a child: one line per record, its kind and then its JSON. No
+    step comes here: a child runs no keeper."""
 
     def put(record: Record) -> None:
         with contextlib.suppress(Exception):
@@ -40,14 +42,24 @@ def to_stderr() -> None:
     record_with(put)
 
 
+def moment(at: float, up: float, /) -> Record:
+    """When a record happened, from time.time() and time.monotonic()."""
+    utc = datetime.fromtimestamp(at, UTC).isoformat(timespec="milliseconds")
+    return {"at": utc.replace("+00:00", "Z"), "up": round(up - BEGAN, 3)}
+
+
 def stamped(record: Record, /) -> Record:
-    at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-    return {"at": at, "up": round(time.monotonic() - BEGAN, 3)} | record
+    return moment(time.time(), time.monotonic()) | record
 
 
 def tell(record: Record, /) -> None:
     if (put := _put) is not None:
         put(stamped({"process": "app"} | record))
+
+
+def tell_later(made: Callable[[], Record], /) -> None:
+    if (put := _put) is not None:
+        put(made)
 
 
 def described(error: BaseException, where: str, /) -> Record:
