@@ -28,10 +28,12 @@ def watch(check: Check, /, *seen: tuple[State, float]) -> None:
 
 
 def test_it_says_the_kind_of_the_track_and_the_second_its_sound_is_at() -> None:
+    link = Track("youtube:https://example.com/Nome Secreto", "fulano")
     said = {"shelf": False, "youtube": False, "at_seconds": 20.5, "repeat": False}
     for deck, kind in (
         (PlaybackState(Track("shelf:dQw4w9WgXcQ", "Nome Secreto")), {"shelf": True}),
         (PlaybackState(Track("youtube:dQw4w9WgXcQ", "fulano")), {"youtube": True}),
+        (PlaybackState(link), {"youtube": False}),
         (PlaybackState(anchor=Anchor(480, 12.0), repeat=True), {"repeat": True}),
     ):
         now = heard(1, State().put(deck), 20.5)

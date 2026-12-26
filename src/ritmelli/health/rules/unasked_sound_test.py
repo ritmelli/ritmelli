@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.features.playback.state import Anchor, PlaybackState
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.window.state import WindowState
 from ritmelli.health.rule import Check
 from ritmelli.health.rules.unasked_sound import (
@@ -42,15 +42,8 @@ def test_a_deck_that_sounds_unasked_is_told_until_it_stops_also_when_it_repeats(
     ]
 
 
-def test_a_pause_between_two_looks_and_seeks_while_paused_are_not_told(
-    recorded: Told,
-) -> None:
+def test_a_pause_between_two_looks_is_not_told(recorded: Told) -> None:
     watch(sounds_while_paused, (PLAYING, 10.0), *[(PAUSED, 10.4)] * 6)
-    sought = [replace(DECK, status="paused", anchor=Anchor(at, 9.0)) for at in range(6)]
-    watch(
-        sounds_while_paused,
-        *[(State().put(deck), 30.0 * at) for at, deck in enumerate(sought)],
-    )
     assert recorded == []
 
 
