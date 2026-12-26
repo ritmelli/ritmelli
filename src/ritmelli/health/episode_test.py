@@ -6,17 +6,12 @@ from ritmelli.audio.mock import meter
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.health.episode import LATE_S, LOOK_S, Episode
-from ritmelli.health.rule import Check, Look, Rule, Wrong, rules
+from ritmelli.health.rule import Look, Rule, Wrong
 from ritmelli.kernel import State
 
 
 def look(at: float, state: State, /) -> Look:
     return Look(at, state, meter(0, 0.0), Path(), None)
-
-
-def episode_of(check: Check, /) -> Episode:
-    [found] = [each for each in rules if each.check is check]
-    return Episode(found, [])
 
 
 def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list[float]:
@@ -33,7 +28,7 @@ def watch(recorded: Told, after: float, seconds: str, /, opens: int = 0) -> list
             return wrong._replace(once=of)
         return None if of == "." else wrong
 
-    episode = Episode(Rule("deck.odd", after, check, opens), [])
+    episode = Episode(Rule("deck.odd", after, check, opens))
     looks = [look(float(second), State()) for second in range(len(seconds))]
     told_at: list[float] = []
     for before, now in pairwise(looks):
@@ -88,7 +83,7 @@ def always(
         return Wrong("a", {"now": now.at}) if now.at < until else None
 
     recorded.clear()
-    episode = Episode(Rule("deck.odd", after, check, 0), [])
+    episode = Episode(Rule("deck.odd", after, check))
     looks = [look(at, State()) for at in ats]
     for before, now in pairwise([looks[0], *looks]):
         episode.see(now, before)

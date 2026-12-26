@@ -4,8 +4,9 @@ from itertools import pairwise
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.mock import meter
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
-from ritmelli.health.episode_test import episode_of, look
-from ritmelli.health.rule import Check, Look, Wrong
+from ritmelli.health.episode import Episode
+from ritmelli.health.episode_test import look
+from ritmelli.health.rule import Check, Look, Wrong, rules
 from ritmelli.health.rules.stuck_loading_test import TRACK
 from ritmelli.health.wrong_on_deck import NEAR_END_S, wrong_on_deck
 from ritmelli.kernel import State
@@ -21,7 +22,8 @@ def heard(at: int, state: State, seconds: float, /) -> Look:
 
 def watch(check: Check, /, *seen: tuple[State, float]) -> None:
     """One look a second: what the app says, and the second its deck is at."""
-    episode = episode_of(check)
+    [found] = [each for each in rules if each.check is check]
+    episode = Episode(found)
     looks = [heard(at, state, seconds) for at, (state, seconds) in enumerate(seen)]
     for before, now in pairwise(looks):
         episode.see(now, before)

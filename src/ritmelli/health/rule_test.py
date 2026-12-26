@@ -5,7 +5,7 @@ from ritmelli.health.rules.untaken_effect import UNTAKEN_S, untaken_effect
 from ritmelli.health.watch import shipped
 
 OPENS = {
-    "playback.silent_midway": 1,
+    "playback.silent_midway": 3,
     "playback.sounds_while_paused": 1,
     "playback.sounds_while_stopped": 1,
     "playback.sounds_while_closing": 1,
@@ -17,7 +17,7 @@ OPENS = {
 
 
 def test_a_rule_joins_the_list_with_its_code_and_its_wait() -> None:
-    assert Rule("voice.effect_not_taken", UNTAKEN_S, untaken_effect, 0) in rules
+    assert Rule("voice.effect_not_taken", UNTAKEN_S, untaken_effect) in rules
 
 
 def test_only_these_rules_are_ever_worth_a_report() -> None:
@@ -36,4 +36,5 @@ def test_a_rule_is_worth_a_report_from_its_time_on_and_never_as_a_wait_ends(
     from_the_third = [False, False, False, True, False, True]
     assert opened(recorded, 3, 0.0, ".aBbcDe") == from_the_third
     assert opened(recorded, 3, 0.0, ".1a1b1") == [False, False, False, True, False]
-    assert opened(recorded, 1, 2.0, ".aaa.") == [True, False]
+    two_waits = f".aaa{'.' * 62}aaa."
+    assert opened(recorded, 1, 2.0, two_waits) == [True, False] * 2

@@ -3,8 +3,9 @@ from dataclasses import replace
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.health.episode_test import episode_of, look
-from ritmelli.health.rule import Wrong
+from ritmelli.health.episode import Episode
+from ritmelli.health.episode_test import look
+from ritmelli.health.rule import Wrong, rules
 from ritmelli.health.rules.stuck_loading import stuck_loading
 from ritmelli.kernel import State
 from ritmelli.ports.ffmpeg.tuning import FREEZE_S
@@ -24,7 +25,8 @@ def loading(track: Track, *downloads: Download, sent: bool = False) -> State:
 
 
 def watch(*looks: tuple[float, State]) -> None:
-    episode = episode_of(stuck_loading)
+    [found] = [each for each in rules if each.check is stuck_loading]
+    episode = Episode(found)
     for now in [look(at, state) for at, state in looks]:
         episode.see(now, now)
 

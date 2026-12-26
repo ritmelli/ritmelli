@@ -24,13 +24,15 @@ class Wrong(NamedTuple):
     """`of` is what is wrong, such as one track: when it changes, the wait starts over.
     `fields` are told, so they hold only numbers. With `counts` false this time is not
     worth a report, and is no step towards one that is. With `once`, such as a song, the
-    same is true of each time after the first with an equal one. Neither `of` nor `once`
-    is ever told."""
+    same is true of each time after the first with an equal one. With `alone` this time
+    is worth a report whatever the count, if its rule ever is, and is no step either.
+    Neither `of` nor `once` is ever told."""
 
     of: object
     fields: Mapping[str, float]
     counts: bool = True
     once: object = None
+    alone: bool = False
 
 
 type Check = Callable[[Look, Look], Wrong | None]
@@ -44,7 +46,7 @@ class Rule(NamedTuple):
     code: LiteralString
     after: float
     check: Check
-    opens: int
+    opens: int = 0
 
 
 rules: list[Rule] = []
