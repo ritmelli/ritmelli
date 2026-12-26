@@ -107,6 +107,11 @@ def test_two_pages_with_one_id_skip_twice_and_each_hears_only_its_own_reply(
         errors = {name: each["error"] for name, each in nine.items() if not each["ok"]}
         given = {name: (await pc(keeper, name)).error for name in NINE[4:]}
         assert errors == json.loads(encode(given))
+        odd = " \u00e9B " * 30
+        for args in ({"mode": odd}, {odd: 1}):
+            why = (await pc(keeper, "request", text="four", **args)).error
+            got = await asked(two, "request", "1", text="four", **args)
+            assert got["error"] == json.loads(encode(why))
 
     linked(talk, STATE)
 
@@ -160,6 +165,9 @@ def test_away_and_leave_stop_the_state_not_the_beat_and_refuse_a_command_until_b
                 assert await heard(each) == [{"type": "status", "is": gone}]
             no = [refused("1", gone, -1), refused("2", "not_allowed", -1)]
             assert await heard(page, 2) == no
+            hop(monkeypatch, 20.4)
+            for each in (page, late):
+                assert await heard(each) == [{"type": "beat"}]
             await far(http, "back")
             on, now = await heard(page, 2)
             assert (on, now["state"]["mix"]) == (BACK, {"volume": to})
@@ -179,6 +187,8 @@ def test_away_and_leave_stop_the_state_not_the_beat_and_refuse_a_command_until_b
         assert said == ["no_session", "host_away", "no_session", "4"]
         hop(monkeypatch, 100.4)
         assert (await heard(late, 9))[4:] == [{"type": "beat"}] * 5
+        hop(monkeypatch, 4000)
+        assert await heard(late, 200) == [{"type": "beat"}] * 200
         for name in ("back", "drop"):
             await far(http, name)
         assert (await heard(await greeted(http), 2))[1] == BACK
@@ -205,12 +215,18 @@ def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
         await far(http, "leave")
         await pc(keeper, "stop")
         hop(monkeypatch, 30.4)
-        for name in ("away", "leave", "drop"):
+        for name in ("away", "leave"):
             await far(http, name)
+            page = await greeted(http)
+            await heard(page, 2)
+            await far(http, "drop")
+            assert await closed(page) == 1001
         page = await greeted(http)
         assert (await heard(page, 2))[1]["is"] == "no_session"
         await far(http, "back")
         assert (await heard(page, 2))[1]["age"] == pytest.approx(30.4)
+        hop(monkeypatch, 60)
+        assert (await heard(await greeted(http), 3))[2]["age"] == pytest.approx(90.4)
 
     linked(talk, STATE)
 
