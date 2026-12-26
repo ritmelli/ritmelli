@@ -194,7 +194,8 @@ Ritmelli runs on your computer, and your phone talks to it directly on your netw
   ID for audio streams and for a second try when YouTube refuses a download;
 - find and show record covers and album tracks: it searches YouTube Music by title (with the channel name in front when
   the title doesn't include it) and loads covers from YouTube and YouTube Music image servers;
-- look up on YouTube Music the channel of a song that is playing or in the queue, by the 11-character ID saved with it;
+- look up on YouTube Music the channel of a song that is playing, in the queue, or that only downloaded on the second
+  try, by the song's 11-character ID;
 - check GitHub for new versions and download the installer from
   [ritmelli/ritmelli-releases](https://github.com/ritmelli/ritmelli-releases), and during installation download the
   voice changer voices from [ritmelli/ritmelli-voices](https://github.com/ritmelli/ritmelli-voices), sending none of
