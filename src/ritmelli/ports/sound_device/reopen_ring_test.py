@@ -67,7 +67,7 @@ def test_muted_a_game_keeps_the_last_mic_that_opened_while_no_device_is_open(
     assert after == [(0, 1), (123, 1), (123, 1), (0, 1)]
 
 
-def test_a_reader_lost_or_back_is_told_only_while_a_mic_with_a_filter_is_open(
+def test_a_reader_lost_or_back_is_told_only_while_the_mic_it_reads_is_open(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
 ) -> None:
     log, posted, ring = logged(monkeypatch), list[Event](), mapping.record
@@ -85,14 +85,14 @@ def test_a_reader_lost_or_back_is_told_only_while_a_mic_with_a_filter_is_open(
             lap_is_told()
 
     monkeypatch.setattr("ritmelli.audio.sound.PUMP_HZ", 100)
-    outcomes = [closing(log, 1), REFUSED, closing(log, 2), closing(log, 3)]
-    targets = [123, 0, 123]
+    outcomes = [closing(log, 1), REFUSED, *(closing(log, n) for n in (2, 3, 4))]
+    targets = [123, 0, 123, 456]
     started(monkeypatch, request, log, outcomes, targets, mapping, posted.append)
     game(True, False, True)
     with contextlib.suppress(OSError):
         start.reopen(UMC, None)
     game(False, True)
-    for mic in ("without a filter", UMC):
+    for mic in ("without a filter", UMC, "with a filter nobody reads"):
         start.reopen(mic, None)
         lap_is_told()
         lap_is_told()

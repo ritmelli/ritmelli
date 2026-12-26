@@ -100,6 +100,20 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
+def _readers_of_the_open_mic(post: Emit) -> Emit:
+    read_target: int | None = None
+
+    def tell(event: Event) -> None:
+        nonlocal read_target
+        if isinstance(event, FilterReaderBack):
+            read_target = _last_target
+        of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
+        if not of_a_reader or (_opened is not None and read_target == _last_target):
+            post(event)
+
+    return tell
+
+
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     global _opened, _sound, _last_target
     above_normal()
@@ -135,14 +149,8 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
-
-    def tell(event: Event) -> None:
-        of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
-        if not of_a_reader or (_opened is not None and _last_target != 0):
-            post(event)
-
     loudness = FileLoudness(setup.ffmpeg)
-    attach(sound, tell, loudness.measure)
+    attach(sound, _readers_of_the_open_mic(post), loudness.measure)
     sound.downbeat = open_downbeat(setup.downbeat)
     sound.start()
     analysis.use(setup.ffmpeg, setup.downbeat)
