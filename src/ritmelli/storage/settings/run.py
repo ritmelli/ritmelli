@@ -69,7 +69,7 @@ def _settings(
     match data:
         case disk.Unreadable():
             return data
-        case {"version": _, "values": dict(values), **unknown}:
+        case {"values": dict(values), **unknown}:
             return values, unknown
         case _:
             return {}, {}
@@ -82,7 +82,7 @@ def _joined(now: Opened, held: disk.Held, /) -> tuple[bytes, Opened]:
     settings = _settings(held)
     if not isinstance(settings, disk.Unreadable):
         values, unknown = {**settings[0], **values}, {**settings[1], **unknown}
-    data = disk.encoded({"version": VERSION, "values": values, **unknown})
+    data = disk.encoded({**unknown, "version": VERSION, "values": values})
     return data, now._replace(values=values, unknown=unknown, known=data)
 
 

@@ -132,8 +132,8 @@ def rewrite[T](
 ) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
     came with them. Each try reads path, has kept save what must not be lost, and swaps
-    only if path still holds what it read, so nothing goes unseen. A folder that takes
-    no new file fails with no wait."""
+    only if a second read gives the same. A folder that takes no new file fails with no
+    wait."""
     temporaries: list[Path] = []
 
     @cache
@@ -156,4 +156,5 @@ def rewrite[T](
         return _patiently(swap, TRIES)
     finally:
         for each in temporaries:
-            each.unlink(missing_ok=True)
+            with suppress(OSError):
+                each.unlink()
