@@ -16,13 +16,16 @@ HOME_NETWORKS = tuple(
 
 
 class HomeAdapter(NamedTuple):
+    """One address of a home network. gateway says whether its adapter has a gateway of
+    a home network: ZeroTier says it is Ethernet, and its gateway is 25.255.255.254."""
+
     address: str
     gateway: bool
     metric: int
 
 
-class Unicast(ctypes.Structure):
-    """The start of IP_ADAPTER_UNICAST_ADDRESS_LH."""
+class Address(ctypes.Structure):
+    """The start of IP_ADAPTER_UNICAST_ADDRESS_LH and IP_ADAPTER_GATEWAY_ADDRESS_LH."""
 
     _fields_ = [
         ("length_and_flags", ctypes.c_uint32 * 2),
@@ -60,6 +63,15 @@ def _linked[T: ctypes.Structure](kind: type[T], at: int | None, /) -> Iterator[T
         at = each.next
 
 
+def _home_addresses(first: int | None, /) -> list[str]:
+    at_home: list[str] = []
+    for each in _linked(Address, first):
+        address = IPv4Address(ctypes.string_at(each.sockaddr + SIN_ADDR, 4))
+        if any(address in network for network in HOME_NETWORKS):
+            at_home.append(str(address))
+    return at_home
+
+
 def home_adapters() -> list[HomeAdapter]:
     """Each address of a home network this PC has now on an Ethernet or Wi-Fi adapter
     that is up. The list is empty when Windows answers with an error."""
@@ -72,11 +84,11 @@ def home_adapters() -> list[HomeAdapter]:
     if error:
         return []
     return [
-        HomeAdapter(str(address), bool(adapter.gateway), adapter.ipv4_metric)
+        HomeAdapter(
+            address, bool(_home_addresses(adapter.gateway)), adapter.ipv4_metric
+        )
         for adapter in _linked(Adapter, ctypes.addressof(table))
         if adapter.type in (IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211)
         and adapter.status == IF_OPER_STATUS_UP
-        for unicast in _linked(Unicast, adapter.unicast)
-        for address in [IPv4Address(ctypes.string_at(unicast.sockaddr + SIN_ADDR, 4))]
-        if any(address in network for network in HOME_NETWORKS)
+        for address in _home_addresses(adapter.unicast)
     ]

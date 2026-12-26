@@ -5,7 +5,8 @@ import pytest
 from aiohttp import web
 
 from ritmelli.transports import run
-from ritmelli.transports.run_home_test import Network, url, went
+from ritmelli.transports.run_home_networks_test import CABLE, WIFI, WIFI_SITE
+from ritmelli.transports.run_home_test import LOCAL, Network, url, went
 
 
 def test_an_error_leaves_one_stack_until_a_try_works_and_no_address_while_no_site_is_open(
@@ -20,6 +21,26 @@ def test_an_error_leaves_one_stack_until_a_try_works_and_no_address_while_no_sit
         (each.name, each.exc_info and str(each.exc_info[1])) for each in caplog.records
     ]
     assert errors == [("home", "no a"), ("home", "no b")]
+
+
+def test_an_address_that_never_opens_holds_no_other_and_is_said_once(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    routes = [WIFI.address, *[CABLE.address] * 4]
+    adapters = [[WIFI], *[[WIFI, CABLE]] * 4]
+    phones = [WIFI.address]
+    refused = {CABLE.address}
+    network = went(
+        monkeypatch, Network(routes, refused, {3}, OSError, adapters, phones)
+    )
+    opened = f"opened {WIFI_SITE}"
+    assert network.done == [opened, f"closed {WIFI.address}", opened]
+    assert network.hosts == [LOCAL | {WIFI_SITE}] * 5
+    assert network.posted == [url(WIFI.address)]
+    said = f"home network: no site on {CABLE.address}:8799: no {CABLE.address}\n"
+    assert (capsys.readouterr().err, caplog.records) == (said, [])
 
 
 def test_a_site_that_fails_to_start_closes_its_socket_and_leaves_the_runner(

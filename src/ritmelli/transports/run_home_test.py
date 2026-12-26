@@ -28,16 +28,18 @@ class Network:
     def __init__(
         self,
         addresses: Sequence[str | None],
-        refused: set[int],
+        refused: set[int] | set[str],
         falls: set[int],
         error: type[Exception] = OSError,
         adapters: Sequence[list[HomeAdapter]] = (),
+        phones: Sequence[str] = (),
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
         self.error = error
         self.adapters = adapters
+        self.phone_hosts = {f"{each}:8799" for each in phones}
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -45,23 +47,24 @@ class Network:
         self.hosts: list[set[str]] = []
         self.waited: list[float] = []
 
-    def address(self) -> str | None:
+    def home_adapters(self) -> list[HomeAdapter]:
         if self.round == len(self.addresses):
             raise Ended
         self.round += 1
-        return self.addresses[self.round - 1]
-
-    def adapters_now(self) -> list[HomeAdapter]:
         return self.adapters[self.round - 1] if self.adapters else []
+
+    def address(self) -> str | None:
+        return self.addresses[self.round - 1]
 
     async def site(
         self, _runner: web.AppRunner, address: str, port: int, /
     ) -> run.Home:
-        if self.round in self.refused:
+        if self.round in self.refused or address in self.refused:
             raise self.error(f"no {address}")
         self.done.append(f"opened {address}:{port}")
 
         async def close() -> None:
+            assert f"{address}:{port}" not in self.allowed
             self.done.append(f"closed {address}")
 
         return run.Home(address, lambda: self.round in self.falls, close)
@@ -73,16 +76,17 @@ class Network:
 
 def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
     monkeypatch.setattr(run, "routed_address", network.address)
-    monkeypatch.setattr(run, "home_adapters", network.adapters_now)
+    monkeypatch.setattr(run, "home_adapters", network.home_adapters)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
     monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
+        hosts, phone_hosts = network.allowed, network.phone_hosts
         posted = network.posted.append
         await run.at_home(
-            run.Served(8799, network.allowed, runner, loop, loop.stop, posted)
+            run.Served(8799, hosts, phone_hosts, runner, loop, loop.stop, posted)
         )
 
     with pytest.raises(Ended):
@@ -131,10 +135,7 @@ def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_l
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked: list[object] = []
-    given: list[str] = ["192.0.2.5", "127.0.0.1", "169.254.7.7", "a", "192.0.2.5", ""]
-    slow, fast = HomeAdapter("a", True, 35), HomeAdapter("b", True, 25)
-    bare = HomeAdapter("c", False, 5)
-    adapters = [[bare], [bare], [bare], [slow, fast], [bare, slow, fast], [bare]]
+    given: list[str] = ["192.0.2.5", "127.0.0.1", "169.254.7.7", ""]
 
     class Probe:
         def __init__(self, family: int, kind: int, /) -> None:
@@ -155,10 +156,9 @@ def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_l
             return given.pop(0), 50000
 
     monkeypatch.setattr(socket, "socket", Probe)
-    monkeypatch.setattr(run, "home_adapters", lambda: adapters.pop(0))
-    found = [run.home_address() for _ in range(6)]
-    assert found == ["192.0.2.5", None, None, "a", "b", None]
-    assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 6
+    found = [run.home_address([]) for _ in range(4)]
+    assert found == ["192.0.2.5", None, None, None]
+    assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 4
 
 
 def test_a_home_site_listens_on_its_address_and_falls_once_its_socket_closed() -> None:
@@ -208,7 +208,7 @@ def test_the_run_mode_watches_the_home_network_and_stops_before_the_site_closes(
     monkeypatch.setattr(run, "PORT", 0)
     monkeypatch.setattr(single_instance, "claim", claim)
     monkeypatch.setattr(window, "show", show)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "sleep", sleep)
     run.main([])
     assert done == ["stopped"]

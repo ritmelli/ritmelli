@@ -58,6 +58,18 @@ def by_address(keeper: Keeper, token: str, /) -> RoleOf:
     return role_of
 
 
+def noted(role_of: RoleOf, phone_hosts: set[str], /) -> RoleOf:
+    """The same roles. The host each paired phone came by goes in phone_hosts."""
+
+    def role_noted(request: web.Request, /) -> Role:
+        role = role_of(request)
+        if role is Role.PHONE:
+            phone_hosts.add(request.host)
+        return role
+
+    return role_noted
+
+
 def online(keeper: Keeper, /) -> Online:
     streams: dict[str, int] = {}
     going: dict[str, asyncio.TimerHandle] = {}

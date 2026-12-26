@@ -12,7 +12,6 @@ import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
-from ritmelli.diagnostics.calls import Record
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
@@ -30,6 +29,7 @@ from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import asked, cold, heard, quiet
 from ritmelli.transports.run_test import first as first
 
@@ -145,7 +145,7 @@ def test_a_window_closed_by_hand_or_by_shutdown_saves_the_position_before_the_st
             posted(address, "shutdown", {})
 
     monkeypatch.setattr(run, "PORT", 0)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     monkeypatch.setattr(run, "mixed_executors", mixed)
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
@@ -221,12 +221,12 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
 
 
 def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
-    first: list[object], recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+    first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def show(*_: object) -> None:
         logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    faults = [told["where"] for told in recorded if told["kind"] == "fault"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
     assert faults == ["aiohttp.server"]
