@@ -38,7 +38,7 @@ function answered(reply) {
 
 /**
  * A row shows only while this role may send its command. With the volume alone, as in the remote role, it is called Music
- * and goes out less often, and its slider stays on the last level until the app has answered it. A level that waits for
+ * and goes out less often, its slider stays on the last level until the app has answered it, and a level that waits for
  * its turn goes as the page leaves. A page that the browser kept, and brings back, follows the app.
  * @param {HTMLElement} root
  * @param {Tools} tools
@@ -160,9 +160,7 @@ export function mount(root, { send, mirror, t }) {
       moved(gain);
     });
     addEventListener("pageshow", ({ persisted }) => {
-      if (!persisted) return;
-      edit = null;
-      draw();
+      if (persisted) edit = null;
     });
     faders.push(() => {
       row.hidden = !mirror.caps.includes(command);

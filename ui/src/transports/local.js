@@ -9,7 +9,7 @@ import { noReply } from "../send.js";
  */
 
 const ERROR_STATUS = "send.error_status";
-/** A browser refuses a fetch with keepalive once the bodies in flight pass 64 KiB. It takes 22 of these, at 3 bytes a letter. */
+/** A browser refuses a fetch with keepalive once the bodies in flight pass 64 KiB: over 20 of these, at 3 bytes a letter. */
 const KEPT_LETTERS = 1000;
 const ANSWER_MS = 4000;
 
@@ -25,7 +25,8 @@ function notJson(response) {
 
 /**
  * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY. One of up to KEPT_LETTERS
- * still comes to the app when the page leaves meanwhile.
+ * still comes to the app when the page leaves meanwhile. A search and a waveform only read, and can take seconds: they
+ * leave with the page, or they would hold the few connections that the browser gives the next one.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -38,7 +39,7 @@ export async function command(name, args) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
-      keepalive: body.length <= KEPT_LETTERS,
+      keepalive: name !== "search" && name !== "waveform" && body.length <= KEPT_LETTERS,
     });
     return await response.json().catch(() => notJson(response));
   } catch {
