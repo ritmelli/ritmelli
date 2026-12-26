@@ -133,7 +133,7 @@ def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
     keeper = Keeper(boxed(REGISTRY), railed({**EXECUTORS, **faked}), State())
     with journal(tmp_path, {}):
         keeper.start()
-        keeper.submit("save", {"youtube_id": VIDEO}, Role.PC, "").result(1)
+        keeper.submit("save", {"youtube_id": VIDEO}, Role.PC, "").result()
         keeper.stop()
     told = [each for each in lines(tmp_path / FILE) if each["kind"] == "step"]
     assert [(each["name"], each.get("counted")) for each in told[:4]] == [
