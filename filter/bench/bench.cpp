@@ -99,15 +99,16 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     return S_OK;
 }
 
-// One block as audiodg.exe gives it, frames x channels interleaved. Gives 1 when the filter marks what comes out as
-// silence, which the next program then takes for silence whatever the samples are
-extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float* out, unsigned frames, int silent) {
-    APO_CONNECTION_PROPERTY from = {reinterpret_cast<UINT_PTR>(in), frames, silent ? BUFFER_SILENT : BUFFER_VALID,
+// One block as audiodg.exe gives it, `frames` x channels interleaved. Leaves in `frames` how many the filter says are
+// valid. Gives 1 when it marks them as silence, which the next program then takes for silence whatever the samples are
+extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float* out, unsigned* frames, int silent) {
+    APO_CONNECTION_PROPERTY from = {reinterpret_cast<UINT_PTR>(in), *frames, silent ? BUFFER_SILENT : BUFFER_VALID,
                                     APO_CONNECTION_PROPERTY_SIGNATURE};
-    APO_CONNECTION_PROPERTY to = {reinterpret_cast<UINT_PTR>(out), 0, BUFFER_VALID, APO_CONNECTION_PROPERTY_SIGNATURE};
+    APO_CONNECTION_PROPERTY to = {reinterpret_cast<UINT_PTR>(out), 0, BUFFER_INVALID, from.u32Signature};
     APO_CONNECTION_PROPERTY* froms = &from;
     APO_CONNECTION_PROPERTY* tos = &to;
     bench->filter->APOProcess(1, &froms, 1, &tos);
+    *frames = to.u32BufferFlags == BUFFER_INVALID ? 0 : to.u32ValidFrameCount;
     return to.u32BufferFlags == BUFFER_SILENT;
 }
 

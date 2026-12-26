@@ -32,28 +32,39 @@ class Bench:
     def __init__(
         self, ring: str, microphone: str | None, rate: int = RATE, channels: int = 1
     ) -> None:
+        self._rate = rate
         self._handle = ctypes.c_void_p()
         made = ctypes.byref(self._handle)
         dll().bench_make(ring, ctypes.c_float(rate), channels, rate, microphone, made)
 
     def block(
         self, voice: NDArray[np.float32], silent: bool = False
-    ) -> tuple[NDArray[np.float32], bool]:
+    ) -> tuple[list[object], bool]:
         """What the game gets for one block of the microphone, a row per frame and at
-        most a second of them, and whether the filter marked it as silence."""
-        heard = np.full_like(voice, np.nan)
+        most a second of them: the frames the filter says are valid, NaN where it wrote
+        nothing, and whether it marked them as silence."""
+        heard = np.full((self._rate, *voice.shape[1:]), np.nan, np.float32)
+        frames = ctypes.c_uint(len(voice))
         marked = dll().bench_block(
-            self._handle, voice.ctypes, heard.ctypes, len(voice), silent
+            self._instance(), voice.ctypes, heard.ctypes, ctypes.byref(frames), silent
         )
-        return heard, bool(marked)
+        return heard[: frames.value].tolist(), bool(marked)
 
     def unlock(self) -> None:
         """Close the microphone. The instance leaves the ring and stays alive."""
-        dll().bench_unlock(self._handle)
+        dll().bench_unlock(self._instance())
 
     def lock(self) -> None:
         """Open it again, with the same instance."""
-        dll().bench_lock(self._handle)
+        dll().bench_lock(self._instance())
 
     def close(self) -> None:
-        dll().bench_free(self._handle)
+        """Free the instance. A second close does nothing, and any other call raises."""
+        if self._handle:
+            dll().bench_free(self._handle)
+            self._handle.value = None
+
+    def _instance(self) -> ctypes.c_void_p:
+        if not self._handle:
+            raise ValueError("close already freed this filter")
+        return self._handle

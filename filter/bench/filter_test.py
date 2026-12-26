@@ -1,6 +1,7 @@
 import sys
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import ExitStack, closing
 
 import numpy as np
 import pytest
@@ -44,22 +45,22 @@ def now() -> list[int]:
 @pytest.fixture
 def opened(layout: Layout, now: list[int]) -> Iterator[Open]:
     name = rf"Local\RitmelliTest{uuid.uuid4().hex}"
-    closes: list[Callable[[], None]] = []
+    closes = ExitStack()
 
     def on_a_test_ring(
         *microphones: str | None, **sound: int
     ) -> tuple[Ring, *tuple[Bench, ...]]:
-        filters = [Bench(name, each, **sound) for each in microphones]
+        made = (closing(Bench(name, each, **sound)) for each in microphones)
+        filters = [*map(closes.enter_context, made)]
         mapped = open_existing(name, layout.size)
         assert mapped is not None
-        closes.extend([*(each.close for each in filters), mapped.close])
+        closes.callback(mapped.close)
         return Ring(mapped.memory, layout, lambda: now[0]), *filters
 
     clock(NOW)
     yield on_a_test_ring
     clock(-1)
-    for close in closes:
-        close()
+    closes.close()
     assert open_existing(name, layout.size) is None
     assert dll().bench_alive() == 0
 
@@ -75,12 +76,10 @@ def test_with_no_effect_the_voice_passes_bit_for_bit_and_silence_stays_silence(
     ring, bench = opened(None, rate=44100, channels=2)
     ring.target(1)
     voice = noise(3, 441, 2)
-    heard, silent = bench.block(voice)
-    assert (heard.tolist(), silent) == (voice.tolist(), False)
+    assert bench.block(voice) == (voice.tolist(), False)
     assert raw(ring) == voice.mean(axis=1).tolist()
     assert ring.voice_rate() == 44100
-    heard, silent = bench.block(voice, silent=True)
-    assert (heard.any(), silent) == (False, True)
+    assert bench.block(voice, silent=True) == (np.zeros_like(voice).tolist(), True)
 
 
 def test_a_muted_voice_reaches_the_app_and_not_the_game_until_the_app_stops(
@@ -89,21 +88,23 @@ def test_a_muted_voice_reaches_the_app_and_not_the_game_until_the_app_stops(
     ring, bench = opened(None, channels=2)
     ring.target(1)
     voice = noise(3, BLOCK, 2)
+    spoken = voice.tolist(), False
+    muted = np.zeros_like(voice).tolist(), False
     ring.heartbeat(True)
-    assert not bench.block(voice)[0].any()
+    assert bench.block(voice) == muted
     assert raw(ring) == voice.mean(axis=1).tolist()
     ring.heartbeat(False)
-    assert bench.block(voice)[0].tolist() == voice.tolist()
+    assert bench.block(voice) == spoken
     ring.heartbeat(True)
     clock(NOW + layout.constants["MICFX_APP_MS"] - 1)
-    assert not bench.block(voice)[0].any()
+    assert bench.block(voice) == muted
     clock(NOW + layout.constants["MICFX_APP_MS"])
-    assert bench.block(voice)[0].tolist() == voice.tolist()
+    assert bench.block(voice) == spoken
     clock(-1)
-    assert not bench.block(voice)[0].any()
+    assert bench.block(voice) == muted
     now[0] = tick_ms() - layout.constants["MICFX_APP_MS"]
     ring.heartbeat(True)
-    assert bench.block(voice)[0].tolist() == voice.tolist()
+    assert bench.block(voice) == spoken
 
 
 def test_a_filter_that_does_not_know_its_microphone_writes_for_any_target(
@@ -111,13 +112,16 @@ def test_a_filter_that_does_not_know_its_microphone_writes_for_any_target(
 ) -> None:
     ring, aware, unaware = opened(MICROPHONE, None)
     ring.target(target_of(ANOTHER))
-    assert aware.block(ONE)[0].tolist() == ONE.tolist()
+    assert aware.block(ONE) == (ONE.tolist(), False)
     assert raw(ring) == []
     unaware.block(TWO)
     assert raw(ring) == TWO.tolist()
     ring.target(0)
     unaware.block(TWO)
     assert raw(ring) == []
+    ring.target(target_of(MICROPHONE))
+    aware.block(ONE)
+    assert raw(ring) == ONE.tolist()
 
 
 def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
@@ -148,3 +152,12 @@ def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
     first.block(ONE)
     second.block(TWO)
     assert raw(ring) == ONE.tolist()
+
+
+def test_a_closed_filter_is_freed_once_and_refuses_each_call(opened: Open) -> None:
+    _, bench = opened(None)
+    bench.close()
+    bench.close()
+    for call in (lambda: bench.block(ONE), bench.lock, bench.unlock):
+        with pytest.raises(ValueError, match="close already freed this filter"):
+            call()

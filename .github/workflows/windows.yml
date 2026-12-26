@@ -174,4 +174,5 @@ jobs:
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         run: |
           filter\bench\build.ps1
-          uv run --locked pytest filter/bench
+          uv run --locked pytest filter/bench | Tee-Object -Variable lines
+          if ($lines[-1] -notmatch '^=+ \d+ passed in ') { throw 'not every scenario of the filter bench ran and passed' }
