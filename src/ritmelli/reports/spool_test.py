@@ -174,7 +174,7 @@ def test_a_disk_that_refuses_raises_nothing_and_put_tells_what_it_holds(
         full = [*full[2:], report("error")]
         assert spool.waiting() == full
     assert (spool.waiting(), torn.exists(), killed.exists()) == (full, False, False)
-    for damaged in (b"[]", b'{"id": "tore"}'):
+    for damaged in (b"[]", b'{"id": "tore"}', b"\xff"):
         torn.write_bytes(damaged)
         assert (Spool(tmp_path).waiting(), torn.exists()) == (full, False)
     for name in ("read_bytes", "stat"):
@@ -210,10 +210,10 @@ def test_a_report_another_program_holds_open_goes_out_once_a_run_and_leaves_one_
             other.setattr(Path, "replace", refused)
             refuse(other, "unlink", path)
         spool.sent("held", START)
-        assert (spool.waiting(), path.exists()) == ([], True)
-        again = Spool(tmp_path)
-        assert names(again) == ["held"]
-        again.sent("held", START + 60)
+        assert (spool.waiting(), names(Spool(tmp_path))) == ([], ["held"])
+        for write in (failed, disk.write_bytes):
+            other.setattr(disk, "write_bytes", write)
+            Spool(tmp_path).sent("held", START + 60)
     assert (spool.waiting(), path.exists()) == ([], False)
     assert copies(tmp_path) == [("held", START + 60)]
     assert [each.name for each in (tmp_path / "sent").iterdir()] == ["2-held.json"]
