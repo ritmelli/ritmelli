@@ -1,4 +1,5 @@
 import os
+import time
 from contextlib import suppress
 from errno import EACCES, ENOSPC
 from pathlib import Path
@@ -14,6 +15,7 @@ from ritmelli.storage.shelf import run
 
 IDS = ("fixture0001", "fixture0002", "fixture0003")
 ONE = IDS[0]
+WINDOWS_TICK = 0.016
 events: list[Event] = []
 swaps: list[float] = []
 listed: list[bool] = []
@@ -183,6 +185,7 @@ def test_a_file_that_is_held_waits_and_the_others_go(
     audio.write_text(ONE, "utf-8")
     run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
     hold(monkeypatch, "shelf.json")
+    time.sleep(WINDOWS_TICK)
     with pytest.raises(PermissionError):
         run.save_shelf(back, events.append)
     hold(monkeypatch)
