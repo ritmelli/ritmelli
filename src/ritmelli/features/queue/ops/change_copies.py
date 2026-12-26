@@ -20,11 +20,8 @@ def change_copies(
     track = None if deck.track is None else changed(deck.track)
     on_arm = transition.armed
     armed = None if on_arm is None else replace(on_arm, entry=changed(on_arm.entry))
-    for part in (
-        replace(queue, items=items, history=history),
-        replace(deck, track=track),
-        replace(transition, armed=armed),
-    ):
-        if part != state[type(part)]:
-            state = state.put(part)
-    return state
+    return (
+        state.put(replace(queue, items=items, history=history))
+        .put(replace(deck, track=track))
+        .put(replace(transition, armed=armed))
+    )
