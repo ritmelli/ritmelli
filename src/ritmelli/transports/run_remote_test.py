@@ -12,8 +12,7 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from ritmelli.features.pairing.ops.hashed import hashed
-from ritmelli.features.pairing.state import PairingState, Phone
+from ritmelli.features.pairing.state import PairingState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.keeper import Keeper
@@ -25,6 +24,8 @@ from ritmelli.transports.events_test import EVENTS
 from ritmelli.transports.http_local import COOKIE, REMOTE
 from ritmelli.transports.http_local_test import Client, said, served
 from ritmelli.transports.phone import by_address
+from ritmelli.transports.phone_test import TWO
+from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_test import cold, quiet
 
 
@@ -155,25 +156,32 @@ def test_a_valid_remote_token_from_the_home_network_is_refused() -> None:
     assert json.loads(text)["error"]["key"] == "kernel.bad_token"
 
 
-def test_the_run_mode_notes_the_host_a_paired_phone_came_by_and_not_the_one_of_the_pc(
+def test_the_run_mode_notes_the_host_a_phone_came_by_until_the_pc_disconnects_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     library = tmp_path / folder.NEW / folder.LIBRARY
     library.mkdir(parents=True)
-    paired = asdict(Phone("p1", "", "", "", hashed("one")))
-    saved = json.dumps({"version": 1, "phones": [paired]})
+    saved = json.dumps({"version": 1, "phones": [asdict(each) for each in TWO]})
     (library / "phones.json").write_text(saved, "utf-8")
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
     running = run.served(0)
     try:
-        for source, name in ((run.HOST, run.HOST), ("127.0.0.2", "localhost")):
-            headers = {"Host": f"{name}:{running.port}", "Cookie": f"{COOKIE}=one"}
-            came = HTTPConnection(run.HOST, running.port, 1, (source, 0))
-            with closing(came) as client:
+        for source, name, key in (
+            (run.HOST, "localhost", "two"),
+            ("127.0.0.2", "localhost", "one"),
+            ("127.0.0.2", run.HOST, "two"),
+        ):
+            headers = {"Host": f"{name}:{running.port}", "Cookie": f"{COOKIE}={key}"}
+            opened = HTTPConnection(run.HOST, running.port, 1, (source, 0))
+            with closing(opened) as client:
                 client.request("GET", "/api/contract", headers=headers)
                 assert client.getresponse().status == 200
+        came = running.phone_hosts()
+        posted(f"{run.HOST}:{running.port}", "disconnect", {"id": "p1"})
+        left = running.phone_hosts()
     finally:
         running.close()
-    assert running.phone_hosts == {f"localhost:{running.port}"}
+    here = f"{run.HOST}:{running.port}"
+    assert (came, left) == ({f"localhost:{running.port}", here}, {here})

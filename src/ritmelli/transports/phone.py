@@ -58,16 +58,21 @@ def by_address(keeper: Keeper, token: str, /) -> RoleOf:
     return role_of
 
 
-def noted(role_of: RoleOf, phone_hosts: set[str], /) -> RoleOf:
-    """The same roles. The host each paired phone came by goes in phone_hosts."""
+def noted(keeper: Keeper, role_of: RoleOf, /) -> tuple[RoleOf, Callable[[], set[str]]]:
+    """The same roles, and a call that gives the hosts the phones still paired use."""
+    came: set[tuple[str, str]] = set()
 
     def role_noted(request: web.Request, /) -> Role:
         role = role_of(request)
         if role is Role.PHONE:
-            phone_hosts.add(request.host)
+            came.add((request[PHONE], request.host))
         return role
 
-    return role_noted
+    def phone_hosts() -> set[str]:
+        paired = {phone.id for phone in keeper.snapshot().state[PairingState].phones}
+        return {host for phone, host in came if phone in paired}
+
+    return role_noted, phone_hosts
 
 
 def online(keeper: Keeper, /) -> Online:

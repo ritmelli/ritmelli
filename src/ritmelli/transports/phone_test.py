@@ -48,22 +48,25 @@ def test_the_loopback_is_the_pc_and_a_phone_is_known_only_by_its_cookie() -> Non
     assert seen == [(Role.PC, None), (Role.PUBLIC, None), (Role.PHONE, "p1")]
 
 
-def test_only_the_host_a_paired_phone_came_by_is_noted_and_each_role_stays() -> None:
+def test_only_the_hosts_the_paired_phones_came_by_are_noted_and_each_role_stays() -> (
+    None
+):
     keeper = Keeper(
         Registry({}, (PairingState,), {}), {}, State().put(PairingState(phones=TWO))
     )
-    hosts: set[str] = set()
-    role_of = noted(by_address(keeper, "token"), hosts)
+    role_of, phone_hosts = noted(keeper, by_address(keeper, "token"))
     asked = [
         ("127.0.0.1", "one", "pc:1", Role.PC),
         ("192.0.2.5", "no", "public:1", Role.PUBLIC),
         ("192.0.2.5", "two", "phone:1", Role.PHONE),
+        ("192.0.2.6", "one", "phone:2", Role.PHONE),
+        ("192.0.2.6", "two", "phone:3", Role.PHONE),
     ]
     for remote, key, host, role in asked:
         headers = {**keyed(key), "Host": host}
         request = make_mocked_request("GET", "/", headers=headers).clone(remote=remote)
         assert role_of(request) is role
-    assert hosts == {"phone:1"}
+    assert phone_hosts() == {"phone:1", "phone:2", "phone:3"}
 
 
 def test_a_phone_is_seen_at_its_first_api_request_and_again_only_300_s_later(

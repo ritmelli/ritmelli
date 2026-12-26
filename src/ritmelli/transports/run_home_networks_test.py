@@ -8,7 +8,7 @@ VPN = "10.66.0.2"
 WIFI = HomeAdapter("192.168.0.10", gateway=True, metric=45)
 CABLE = HomeAdapter("192.168.0.11", gateway=True, metric=25)
 ZEROTIER = HomeAdapter("10.147.17.5", gateway=False, metric=5)
-GUEST = HomeAdapter("10.20.30.40", gateway=True, metric=45)
+GUEST = HomeAdapter("192.168.0.1", gateway=True, metric=45)
 BARE_WIFI = WIFI._replace(gateway=False)
 BARE_CABLE = CABLE._replace(gateway=False)
 WIFI_SITE = f"{WIFI.address}:8799"
@@ -101,17 +101,19 @@ def test_a_network_that_had_the_route_for_a_moment_closes_when_the_cable_is_back
     assert network.hosts[::2] == [LOCAL | {CABLE_SITE}] * 4
 
 
-def test_while_the_address_of_the_route_has_no_site_another_that_is_open_is_shown(
+def test_with_no_site_on_the_route_another_is_shown_until_its_phone_is_disconnected(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    routes = [WIFI.address, *[CABLE.address] * 2, None, CABLE.address, None]
-    both = [WIFI, CABLE]
-    adapters = [[WIFI], both, both, [BARE_WIFI], both, [BARE_CABLE, BARE_WIFI]]
+    routes = [WIFI.address, *[CABLE.address] * 2, None, CABLE.address, None, VPN]
+    both, bare = [WIFI, CABLE], [BARE_CABLE, BARE_WIFI]
+    adapters = [[WIFI], both, both, [BARE_WIFI], both, bare, bare]
     phones = [WIFI.address]
-    network = went(monkeypatch, Network(routes, {2}, set(), OSError, adapters, phones))
+    network = went(
+        monkeypatch, Network(routes, {2}, set(), OSError, adapters, phones, 7)
+    )
     wifi, cable = url(WIFI.address), url(CABLE.address)
-    assert network.posted == [wifi, cable, wifi, cable, wifi]
+    assert network.posted == [wifi, cable, wifi, cable, wifi, cable]
     one, two = LOCAL | {WIFI_SITE}, LOCAL | {WIFI_SITE, CABLE_SITE}
-    assert network.hosts == [one, one, two, one, two, two]
+    assert network.hosts == [one, one, two, one, two, two, LOCAL | {CABLE_SITE}]
     said = f"home network: no site on {CABLE_SITE}: no {CABLE.address}\n"
     assert capsys.readouterr().err == said

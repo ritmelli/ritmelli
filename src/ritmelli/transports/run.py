@@ -75,7 +75,7 @@ HOME_EVERY = 3.0
 class Served(NamedTuple):
     port: int
     hosts: set[str]
-    phone_hosts: set[str]
+    phone_hosts: Callable[[], set[str]]
     runner: web.AppRunner
     loop: asyncio.AbstractEventLoop
     close: Callable[[], None]
@@ -208,8 +208,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     token = remote_token(data_folder)
     keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    phone_hosts: set[str] = set()
-    role_of = noted(by_address(keeper, token), phone_hosts)
+    role_of, phone_hosts = noted(keeper, by_address(keeper, token))
     made = app(keeper, contract(registry), role_of, hosts, online(keeper))
     runner = web.AppRunner(made, shutdown_timeout=2.0)
     loop = asyncio.new_event_loop()
@@ -261,8 +260,9 @@ def routed_address() -> str | None:
 
 
 def home_address(adapters: Sequence[HomeAdapter], /) -> str | None:
-    """The address the default route leaves by, or while something else has that route,
-    such as a VPN, the one of the first adapter with a gateway of a home network."""
+    """The address the default route leaves by. While some adapter has a gateway of a
+    home network and that route leaves by none of them, such as with a VPN on, the one
+    of the lowest metric among them."""
     routed = routed_address()
     homes = [each for each in adapters if each.gateway]
     if not homes or routed in [each.address for each in homes]:
@@ -283,12 +283,14 @@ async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:
 
 
 class HomeSites:
-    """The sites open on the home network. An address that a paired phone came by keeps
-    its site while another one has the route, for as long as this PC has it."""
+    """The sites open on the home network. An address that a phone came by keeps its
+    site while another one has the route, for as long as that phone is paired and this
+    PC has the address."""
 
     def __init__(self, running: Served, /) -> None:
         self._running = running
         self._open: dict[str, Home] = {}
+        self._chosen: str | None = None
         self._kept: set[str] = set()
         self._refused: set[str] = set()
 
@@ -302,9 +304,14 @@ class HomeSites:
         gateway of a home network, such as a VPN has, opens only while none is kept."""
         homes = {each.address for each in adapters if each.gateway}
         if address in homes:
-            phones = self._running.phone_hosts
-            used = {each for each in self._kept if self._host(each) in phones}
-            self._kept = {*used, address}
+            self._chosen = address
+            self._kept.add(address)
+        phones = self._running.phone_hosts()
+        self._kept = {
+            each
+            for each in self._kept
+            if each == self._chosen or self._host(each) in phones
+        }
         wanted = self._kept & {each.address for each in adapters}
         if address and not wanted:
             wanted.add(address)

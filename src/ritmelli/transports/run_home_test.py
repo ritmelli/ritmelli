@@ -33,13 +33,16 @@ class Network:
         error: type[Exception] = OSError,
         adapters: Sequence[list[HomeAdapter]] = (),
         phones: Sequence[str] = (),
+        disconnected: int = 0,
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
         self.error = error
         self.adapters = adapters
-        self.phone_hosts = {f"{each}:8799" for each in phones}
+        self.phones = phones
+        self.disconnected = disconnected
+        self.phone_hosts: set[str] = set()
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -51,6 +54,8 @@ class Network:
         if self.round == len(self.addresses):
             raise Ended
         self.round += 1
+        if self.round == self.disconnected:
+            self.phone_hosts.clear()
         return self.adapters[self.round - 1] if self.adapters else []
 
     def address(self) -> str | None:
@@ -62,6 +67,8 @@ class Network:
         if self.round in self.refused or address in self.refused:
             raise self.error(f"no {address}")
         self.done.append(f"opened {address}:{port}")
+        if address in self.phones:
+            self.phone_hosts.add(f"{address}:{port}")
 
         async def close() -> None:
             assert f"{address}:{port}" not in self.allowed
@@ -83,7 +90,7 @@ def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
 
     async def going() -> None:
         loop, runner = asyncio.get_running_loop(), web.AppRunner(web.Application())
-        hosts, phone_hosts = network.allowed, network.phone_hosts
+        hosts, phone_hosts = network.allowed, network.phone_hosts.copy
         posted = network.posted.append
         await run.at_home(
             run.Served(8799, hosts, phone_hosts, runner, loop, loop.stop, posted)
