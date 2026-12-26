@@ -2,16 +2,18 @@ import { notice, noticeDone } from "../../notice.js";
 import { said } from "../../texts.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { IconName } from "../icons.js" */
 
 const RESUME_PAST_SECONDS = 5;
 const HOLD_MS = 450;
@@ -19,6 +21,7 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+/** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
 /** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
@@ -67,7 +70,7 @@ function made(tag, name, text = "") {
 
 /**
  * @param {string} name
- * @param {string} drawing
+ * @param {IconName} drawing
  * @param {string} [text]
  */
 function item(name, drawing, text = "") {
@@ -82,7 +85,7 @@ export function mount(root, { send, mirror, t }) {
   let order = ORDERS[0];
   const choices = SOUND_ICONS.map((name) => {
     const named = t(`shelf.icon_${name || "default"}`);
-    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
+    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${iconOf(name)}</label>`;
   });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
@@ -101,7 +104,7 @@ ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "tra
 ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
 <dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
-<p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
+<p><button class="glass-key" autofocus>${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
@@ -210,6 +213,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       };
       renaming.returnValue = "";
       openModal(renaming, more);
+      // The browser keeps where a form was scrolled when its dialog closes.
+      renaming.querySelector("form")?.scrollTo(0, 0);
       field.select();
     };
     toDelete.onclick = () => {
@@ -414,7 +419,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
       return;
     }
-    if (orders.checkVisibility()) {
+    if (seen(orders)) {
       orders.removeAttribute("data-held");
       return;
     }

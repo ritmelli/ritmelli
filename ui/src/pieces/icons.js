@@ -1,4 +1,3 @@
-/** @type {Readonly<Record<string, string>>} */
 const DRAWINGS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
   "mic-off": '<path d="M9 5a3 3 0 0 1 6 0v5"/><path d="M5 11a7 7 0 0 0 11.4 5.4"/><path d="M12 18v3"/><path d="M3 3l18 18"/>',
@@ -65,14 +64,23 @@ const DRAWINGS = {
   keyboard: '<rect x="1.6" y="5" width="20.8" height="14" rx="3"/><path d="M5.7 9h.1M10 9h.1M14 9h.1M18.2 9h.1M5.7 12h.1M10 12h.1M14 12h.1M18.2 12h.1M8 15.2h8"/>',
 };
 
+/** @typedef {keyof typeof DRAWINGS} IconName */
+
 /**
  * The markup of a line drawing of the icon set, by its name, with the stroke of the approved prototype in the color of
- * the text around it. A name with no drawing in the set, or no name, such as the look of a voice effect that has none,
- * draws the music note, as the prototype does. Its size is the CSS of the piece or the layout that shows it.
- * @param {string | null | undefined} name
+ * the text around it. Its size is the CSS of the piece or the layout that shows it.
+ * @param {IconName} name
  */
 export function icon(name) {
-  const drawing = name && Object.hasOwn(DRAWINGS, name) ? DRAWINGS[name] : DRAWINGS.music;
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"
-stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`;
+stroke-linejoin="round" aria-hidden="true">${DRAWINGS[name]}</svg>`;
+}
+
+/**
+ * The markup of the drawing of a name that comes from the app, such as the look of a voice effect or the icon of a
+ * quick sound. A name with no drawing in the set, or no name, draws the music note, as the prototype does.
+ * @param {string | null | undefined} name
+ */
+export function iconOf(name) {
+  return icon(name && Object.hasOwn(DRAWINGS, name) ? /** @type {IconName} */ (name) : "music");
 }
