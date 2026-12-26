@@ -170,21 +170,25 @@ def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_las
 def test_the_first_cause_told_is_the_end_and_a_slow_listener_holds_nobody(
     tmp_path: Path,
 ) -> None:
-    inside, leave, in_time = threading.Event(), threading.Event(), list[bool]()
+    inside, leave = threading.Semaphore(0), threading.Semaphore(0)
+    in_time = list[bool]()
 
     def slow(_: Record) -> None:
-        inside.set()
-        in_time.append(leave.wait(1))
+        inside.release()
+        in_time.append(leave.acquire(timeout=1))
 
     with journal.journal(tmp_path, {}):
+        diagnostics.health("a.before", opens=True)
         diagnostics.on_open(slow)
-        diagnostics.health("a.wrong", opens=True)
-        inside.wait()
+        inside.acquire()
+        diagnostics.health("a.live", opens=True)
+        leave.release()
+        inside.acquire()
         diagnostics.ended("session")
         diagnostics.ended("late")
-        leave.set()
+        leave.release()
     diagnostics.on_open(slow)
     diagnostics.ended("closed")
     assert (diagnostics.previous(), diagnostics.counted()) == (None, {})
-    [_, _, end] = lines(tmp_path / journal.FILE)
-    assert (in_time, end["cause"], end["lost"]) == ([True], "session", 0)
+    [_, _, _, end] = lines(tmp_path / journal.FILE)
+    assert (in_time, end["cause"], end["lost"]) == ([True, True], "session", 0)

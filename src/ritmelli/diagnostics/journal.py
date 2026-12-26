@@ -76,8 +76,9 @@ def _marked(told: bytes, /) -> bool:
 
 def previous_of(file: Path, /) -> Previous | None:
     """None before the first run, after one that left no line, or when the file cannot
-    be read. An older run still comes when the last one could not do what _mark_refused
-    does, or when a power cut took all its lines and the older one was killed. A run
+    be read. An older run still comes, with its own cause, when the last one could not
+    do what _mark_refused does, or when a power cut took all its lines, unless the older
+    one had closed and the cut left something, such as zeros, after its end line. A run
     that filled a file goes on in the next one, under the same start line."""
     try:
         told, last_alive = file.read_bytes(), file.stat().st_mtime
