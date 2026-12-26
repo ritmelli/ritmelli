@@ -2,12 +2,13 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.library.state import ChannelsDue
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_channel_found import channel_found
 from ritmelli.features.queue.on_channel_wanted import channel_wanted
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.state import ChannelWanted, Entry, QueueState
-from ritmelli.kernel import State
+from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import ChannelFound, FindChannel
 
@@ -38,7 +39,9 @@ def test_3_s_after_a_track_wants_its_channel_the_deck_and_the_next_ask_theirs(
     after = Entry("q2", "youtube:cdefghijklm", "Three")
     queue = QueueState(items=(first, after))
     state = State().put(PlaybackState(deck, "playing")).put(queue)
-    assert channel_wanted(state, ChannelWanted()).effects == (WAIT,)
+    assert channel_wanted(state, ChannelWanted()) == Outcome(
+        state, effects=(WAIT,), events=(ChannelsDue(),)
+    )
     found = waited(state, Waited(WAIT, "2026-01-01T00:00:00+00:00")).effects
     assert found == tuple(map(FindChannel, asked))
 

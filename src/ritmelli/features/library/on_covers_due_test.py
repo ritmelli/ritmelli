@@ -4,7 +4,9 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
 
 
-def test_the_covers_start_after_one_step_on_their_lane() -> None:
+def test_the_covers_and_the_channels_start_after_one_step_each_on_its_lane() -> None:
+    covers = Wait(2.0, lane="library.covers")
+    channels = Wait(15.0, lane="library.channels")
     assert covers_due(State(), CoversDue()) == Outcome(
-        State(), effects=(Wait(2.0, lane="library.covers"),)
+        State(), effects=(covers, channels)
     )

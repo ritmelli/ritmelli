@@ -92,5 +92,9 @@ class CoversDue(Event, feature="library"): ...
 
 
 @dataclass(frozen=True)
+class ChannelsDue(Event, feature="library"): ...
+
+
+@dataclass(frozen=True)
 class AnalysisAsked(Event, feature="library"):
     record: Record

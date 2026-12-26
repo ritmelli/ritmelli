@@ -7,6 +7,7 @@ from ritmelli.features.library.ops.analysis_if_due import (
     ask_or_wait,
     deck_analysis_if_due,
 )
+from ritmelli.features.library.ops.ask_channel import ask_channel
 from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.library.tuning import COVER_STEP
@@ -21,6 +22,8 @@ from ritmelli.storage.effects import SaveShelf
 def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "library.covers":
         return _next_cover(state)
+    if event.of.lane == "library.channels":
+        return ask_channel(state)
     library, deck = state[LibraryState], state[PlaybackState]
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
