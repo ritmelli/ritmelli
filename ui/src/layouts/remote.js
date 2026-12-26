@@ -14,8 +14,8 @@ document.head.append(...SHEETS.map((path) => Object.assign(document.createElemen
   rel: "stylesheet",
   href: new URL(path, import.meta.url).href,
 })));
-const links = /** @type {NodeListOf<HTMLLinkElement>} */ (document.head.querySelectorAll("link[rel=stylesheet]"));
-await Promise.all([...links].filter(({ sheet }) => !sheet).map((link) => new Promise((done) => {
+const links = [...document.head.querySelectorAll("link")].filter(({ rel, sheet }) => rel === "stylesheet" && !sheet);
+await Promise.all(links.map((link) => new Promise((done) => {
   link.onload = link.onerror = done;
 })));
 
