@@ -26,7 +26,7 @@ REQUESTS_AT_ONCE = Constant(
     4, "requests", why="Each one waits on a search, so they have a count of their own."
 )
 OTHERS_AT_ONCE = Constant(
-    8, "commands", why="The app answers most in milliseconds: this many means it hangs."
+    8, "commands", why="The app answers most in milliseconds, so few run at one time."
 )
 REPLIES_KEPT = Constant(
     500, "replies", why="More than go through while the relay still sends one again."

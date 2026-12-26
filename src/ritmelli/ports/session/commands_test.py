@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from aiohttp import ServerDisconnectedError
 
-from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.ports.session.commands import COMMAND_BURST, Broken, Commands
 
 REMOTE = "duck pause play play_queued previous request skip volume".split()
 DONE = {"ok": True, "rev": 11, "data": None}
@@ -57,8 +57,9 @@ class Child:
         return answer
 
     async def say(self, message: Mapping[str, object]) -> None:
-        if self.linked:
-            self.said.append(message)
+        if not self.linked:
+            raise ConnectionResetError
+        self.said.append(message)
 
     async def settled(self) -> None:
         for _ in range(4):
@@ -116,13 +117,13 @@ def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
     child.rev = 8
     child.take("a2", "../events")
     child.commands.allow(["stop"])
+    child.take("a1", "stop")
     assert child.each("stop", "skip") == ["ok", "session.not_offered"]
     child.commands = Commands(child.post, child.say, lambda: 0, lambda: 0.0)
     assert child.each("stop") == ["session.not_offered"]
-    assert child.said[:2] == [
-        reply("a1", refused("session.not_offered", 7)),
-        reply("a2", refused("session.not_offered", 8)),
-    ]
+    first = reply("a1", refused("session.not_offered", 7))
+    other = reply("a2", refused("session.not_offered", 8))
+    assert child.said[:3] == [first, other, first]
     assert [name for name, _, _ in child.asked] == ["stop"]
 
 
@@ -146,13 +147,16 @@ def test_a_command_sent_again_runs_once_and_gets_its_reply(child: Child) -> None
     child.take("a1", "skip")
     child.release()
     assert child.said[64:] == [reply("a1", DONE)]
+    failed = refused("queue.play_failed", 12, title="Four")
+    child.answers["previous"] = failed
     child.linked = False
     child.take("a2", "previous")
-    child.each(*["pause"] * 40)
+    child.each(*["pause"] * int(COMMAND_BURST))
     child.linked = True
     assert child.each("pause") == ["session.too_many"]
-    child.take("a2", "previous")
-    assert child.said[66:] == [reply("a2", DONE)]
+    for _ in range(2):
+        child.take("a2", "previous")
+    assert child.said[66:] == [reply("a2", failed)] * 2
     assert (child.times("skip"), child.times("previous")) == (1, 1)
 
 
