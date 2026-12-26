@@ -12,7 +12,7 @@ from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.start import SoundSetup
-from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
+from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
@@ -49,6 +49,7 @@ def started(
     log: list[str],
     outcomes: Iterable[Opened | Exception],
     targets: Iterable[int | Exception],
+    mapping: Mapping | None = None,
 ) -> Callable[[], None]:
     left = iter(outcomes)
 
@@ -59,7 +60,7 @@ def started(
             raise outcome
         return outcome
 
-    pc = Pc(monkeypatch, None, voiced(lambda: None), 0)
+    pc = Pc(monkeypatch, mapping, voiced(lambda: None), 0)
     pc.open_devices.side_effect = open_devices
     pc.target_of_mic.side_effect = targets
     monkeypatch.setattr(start, "_sound", None)
@@ -74,6 +75,7 @@ def test_two_reopens_keep_the_sound_threads_and_read_the_list_again_after_each_c
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     log = logged(monkeypatch)
+    monkeypatch.setattr(Sound, "meter", mock.Mock(return_value=None))
     first, second, third = (closing(log, n) for n in (1, 2, 3))
     before = set(threading.enumerate())
     stop = started(monkeypatch, request, log, [first, second, third], [123, 456, 789])
@@ -123,6 +125,7 @@ def test_a_reopen_that_fails_raises_its_cause_on_no_device_and_the_next_one_open
         *REREAD,
         "open in 2 None",
         *candidate_closed,
+        "use Nothing 123",
         "use Nothing 0",
         *REREAD,
         "open in 3 None",

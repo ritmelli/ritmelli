@@ -100,7 +100,7 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 
 
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
-    global _opened, _sound
+    global _opened, _sound, _last_target
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
 
@@ -126,10 +126,11 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     try:
         opened, target = _open(sd, setup.mic, setup.headphones)
     except Exception as error:
+        _last_target = 0
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened = opened
+        _opened, _last_target = opened, target
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
@@ -160,17 +161,23 @@ def started() -> bool:
 
 
 def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
-    global _opened
+    global _opened, _last_target
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), 0)
+    meter = _sound.meter()
+    nobody_reads = meter is None or not meter.readers
+    _sound.use(Nothing(), 0 if nobody_reads else _last_target)
     old, _opened = _opened, None
     if old is not None:
         old.close()
     import sounddevice as sd
 
     rescan(sd)
-    opened, target = _open(sd, mic, headphones)
-    _opened = opened
+    try:
+        opened, target = _open(sd, mic, headphones)
+    except Exception:
+        _sound.use(Nothing(), _last_target)
+        raise
+    _opened, _last_target = opened, target
     _sound.use(opened.device, target)
     return opened, target
