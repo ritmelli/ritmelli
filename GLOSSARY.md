@@ -125,7 +125,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - nome curto = short title (the name the pill of a quick sound shows on the phone, such as Horn for General Lee Horn; with none, the pill shows the title)
 - nome do PC = pc name (the name the computer has on the home network, that the pairing page of a phone shows)
 - oferta = offer (an invite that waits for the answer of the person on the screen)
-- olhada = look (the state, the meter and the time at one instant: a health rule compares the look of now with the one before)
+- olhada = look (the state, the meter and the time at one instant, with at most one deck end that no look before had: a health rule compares the look of now with the one before)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
 - ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)

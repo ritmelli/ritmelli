@@ -7,8 +7,8 @@ from ritmelli.health.episode_test import look
 from ritmelli.health.rules.ended_early_test import TWO, told
 from ritmelli.health.rules.gave_up import gave_up, queue_stopped
 from ritmelli.kernel import Message, State
+from ritmelli.sources.standby_told_test import BOT
 
-BOT = "Sign in to confirm you're not a bot"
 NO_INTERNET = "<urlopen error [Errno 11001] getaddrinfo failed>"
 TIMED_OUT = Track("youtube:dQw4w9WgXcQ", "Nome Secreto timed out")
 ALONE = State().put(PlaybackState(TIMED_OUT, "loading"))

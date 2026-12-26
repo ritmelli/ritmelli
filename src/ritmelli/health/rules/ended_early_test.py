@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.retry import STREAM_RETRIES
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.health.ends import DeckEnd
 from ritmelli.health.episode_test import look
@@ -38,15 +39,14 @@ def drops(
 def test_each_drop_of_a_stream_is_told_until_the_queue_gives_the_track_up(
     recorded: Told,
 ) -> None:
-    tries = [(QueueState(TWO, retrying=TRACK.ref, retries=n), 60.0) for n in (0, 1, 1)]
-    again, early = "queue.stream_again", "queue.ended_early"
+    most = int(STREAM_RETRIES)
+    tries = [(QueueState(TWO, retries=n), 60.0) for n in (0, 0, most)]
     kind = {"shelf": False, "youtube": True, "at_seconds": 60.0}
     rest = {**kind, "lost_most": True, "queued": 2}
-    assert drops(recorded, TRACK, *tries, (QueueState(TWO, retries=2), 60.0)) == [
-        (again, {**rest, "retries": 0}),
-        (again, {**rest, "retries": 1}),
-        (again, {**rest, "retries": 1}),
-        (early, {**rest, "retries": 2}),
+    assert drops(recorded, TRACK, *tries) == [
+        ("queue.stream_again", {**rest, "retries": 0}),
+        ("queue.stream_again", {**rest, "retries": 0}),
+        ("queue.ended_early", {**rest, "retries": most}),
     ]
 
 

@@ -1,6 +1,6 @@
 """The thread that runs the health rules while the app is open. It reads the state and
-the meter, and changes neither. It loads the rules too: when one does not load, none
-runs and a fault says so, but the app still opens."""
+the meter, takes each deck end, and changes nothing in the app. It loads the rules
+too: when one does not load, none runs and a fault says so, but the app still opens."""
 
 import configparser
 import importlib

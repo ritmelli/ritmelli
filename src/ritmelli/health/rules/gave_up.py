@@ -14,9 +14,10 @@ def _failed(now: Look, before: Look, /) -> Wrong | None:
         return None
     if error is before.state[PlaybackState].error:
         return None
-    detail = str(error.params.get("detail"))
+    detail = error.params.get("detail")
+    no_internet = isinstance(detail, str) and offline(detail)
     queued = len(now.state[QueueState].items)
-    return Wrong(now.at, {"queued": queued, "offline": offline(detail)})
+    return Wrong(now.at, {"queued": queued, "offline": no_internet})
 
 
 @rule("playback.gave_up", after=0.0)

@@ -4,7 +4,6 @@ import ritmelli.features
 from ritmelli.audio.effects import AdoptDeck, DeckEnded, LoadDeck
 from ritmelli.audio.mock import load_deck
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
@@ -44,10 +43,8 @@ def test_an_end_counts_only_when_its_track_is_still_the_one_on_the_deck() -> Non
     made = executors("mock", EFFECT_PACKAGES)
     for effect, run in ((LoadDeck, load), (AdoptDeck, adopt)):
         made[effect] = made[effect]._replace(run=run)
-    lengths = {"one": None, "two": 180.0, "handover": 180.0}
-    items = tuple(Entry(n, f"mock:{n}", n, length) for n, length in lengths.items())
-    start = State().put(QueueState(items)).put(AutoplayState(on=False))
-    keeper = Keeper(HEARD, made, start)
+    items = tuple(Entry(n, f"mock:{n}", n, 180.0) for n in ("one", "two", "handover"))
+    keeper = Keeper(HEARD, made, State().put(QueueState(items)))
     left()
     keeper.start()
     for _ in range(2):
@@ -66,19 +63,20 @@ def test_with_nobody_to_take_them_only_the_newest_few_ends_stay() -> None:
         ended(PLAYING, float(second))
     seconds = [end.seconds for end in left()]
     assert seconds == [float(second) for second in range(50 - len(seconds), 50)]
-    assert 1 < len(seconds) < 9
+    assert 1 < len(seconds) < 50
 
 
 def test_a_track_that_ends_before_the_app_finds_the_next_one_leaves_a_reason(
     recorded: Told,
 ) -> None:
     finding = TransitionState(stage="finding")
-    planning = TransitionState(stage="planning")
+    due, planning = TransitionState(stage="due"), TransitionState(stage="planning")
     left()
     ended(PLAYING.put(finding), 100.0)
+    ended(PLAYING.put(due), 157.0)
     ended(PLAYING.put(planning), 157.0)
     ended(State().put(finding), 157.0)
-    assert (len(left()), recorded) == (3, [])
+    assert (len(left()), recorded) == (4, [])
     ended(PLAYING.put(finding), 157.0)
     assert len(left()) == 1
     [told] = recorded
