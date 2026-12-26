@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import http.server
 import threading
 from collections.abc import Iterator, Sequence
@@ -21,7 +22,7 @@ class Planned(http.server.BaseHTTPRequestHandler):
 
     ("cut", n) sends n bytes and closes, as a network that fell. ("stall", n) sends n
     bytes and stops answering. "ignore" sends it all without looking at Range. "other"
-    answers 206 with another piece.
+    answers 206 with another piece. "garbage" answers a line that is not HTTP.
     """
 
     plan: ClassVar[list[Step]] = []
@@ -31,6 +32,9 @@ class Planned(http.server.BaseHTTPRequestHandler):
         kind, count = Planned.plan.pop(0) if Planned.plan else ("whole", None)
         asked = self.headers.get("Range")
         Planned.ranges.append(asked)
+        if kind == "garbage":
+            self.wfile.write(b"garbage\r\n")
+            return
         first = 0
         if asked and kind not in ("ignore", "other"):
             first = int(asked.removeprefix("bytes=").rstrip("-"))
@@ -119,3 +123,6 @@ def test_five_stalled_tries_in_a_row_stop_it(url: str, tmp_path: Path) -> None:
     with pytest.raises(OSError, match=r"stopped at 0\.0 of 3\.0 MB"):
         run(url, tmp_path / "setup.exe", [("cut", 1000)] + [("cut", 0)] * 5, waits)
     assert len(Planned.ranges) == 6 and waits == [2.0, 2.0, 5.0, 15.0, 30.0]
+    with pytest.raises(OSError, match="garbage") as stopped:
+        run(url, tmp_path / "setup.exe", [("garbage", None)] * 5, waits)
+    assert type(stopped.value.__cause__) is http.client.BadStatusLine

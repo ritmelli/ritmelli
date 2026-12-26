@@ -2,7 +2,6 @@
 number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
-import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
@@ -10,6 +9,7 @@ from functools import cache
 from typing import Any, Literal, NamedTuple, get_args, get_origin, get_type_hints
 
 import ritmelli.features
+from ritmelli.diagnostics.outside import CODE
 from ritmelli.kernel import Command, Effect, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.command import discover
@@ -33,8 +33,11 @@ PLACES = (
     " mic_check window.started resolve channel search songs similar album_track download"
     " warm pc.error pc.rejection pc.load pc.ready phone.error phone.rejection phone.load"
     " phone.ready public.error public.rejection public.load public.ready"
+    " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
+    " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
+    " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
+    " _check_apart _copy _decode _reserve _tell"
 ).split()
-CODE = re.compile(r"[a-z_]+\.[a-z_]+")
 VERSION = re.compile(r"[0-9.]+")
 DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
 MODULE: Rules = {"version": VERSION.fullmatch, "debug_id": DEBUG_ID.fullmatch}

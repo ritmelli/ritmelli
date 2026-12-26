@@ -19,6 +19,7 @@ import ritmelli.features
 from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
+from ritmelli.diagnostics import uncaught
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -281,6 +282,7 @@ async def at_home(running: Served, /) -> None:
         await sleep(HOME_EVERY)
 
 
+@uncaught.heard()
 def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
