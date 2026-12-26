@@ -17,6 +17,7 @@ CABLE = "CABLE Output"
         (("Usb", CABLE), ("Mic", "Usb", CABLE), 1),
         (("Mic", "Usb", CABLE), ("Mic", CABLE), 0),
         (("Mic", CABLE), (CABLE,), 0),
+        ((), (CABLE,), 0),
     ],
 )
 def test_with_a_cable_as_the_default_the_first_physical_microphone_is_followed(
