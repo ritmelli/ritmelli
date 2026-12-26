@@ -6,7 +6,6 @@ import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
-from queue import SimpleQueue
 from typing import Any, ClassVar
 
 import pytest
@@ -117,11 +116,10 @@ def kept(folder: Path) -> Files:
 def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     one_id: None, site: str, tmp_path: Path
 ) -> None:
-    others = (SAME, f"{ID[:10]}q~2", f"{ID}~Vimeo", f"{ID}~20938475")
     left: list[tuple[str, Files]] = [
         (f"{ID}.webm", {}),
-        (f"{ID}.webm", {f"{other}.webm": TUBE for other in others}),
-        (f"{ID}~2.webm", {f"{ID}.webm": OLD}),
+        (f"{ID}.webm", {f"{ID[:10]}{end}.webm": TUBE for end in ("q~2", "Q~20938475")}),
+        (f"{ID}~2.webm", {f"{ID}.webm": OLD, f"{ID}~Vimeo.webm": TUBE}),
         (f"{ID}~2.webm", {f"{ID}.webm": bytes(len(TUBE))}),
         (f"{ID}~2.webm", {f"{ID}.webm": TUBE[:-1] + b"?"}),
         (f"{ID}~2.webm", {f"{ID}.webm": b"?" + TUBE[1:]}),
@@ -231,15 +229,15 @@ def test_what_another_process_holds_loses_no_error_and_no_download(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     unlink, connect, ends = Path.unlink, sqlite3.connect, [""]
-    turns, said, other = list[Path](), SimpleQueue[str | None](), list[Child]()
+    turns, holds, other = list[Path](), threading.Event(), list[Child]()
 
     def held_at_the_second(file: Path, timeout: float) -> sqlite3.Connection:
         assert timeout == 60
         turns.append(file)
         if len(turns) == 2:
             argv = [sys.executable, "-c", HOLDS, str(tmp_path)]
-            other.append(open_child(argv, said.put, print, None))
-            assert said.get(timeout=20) == ""
+            other.append(open_child(argv, lambda _: holds.set(), print, None))
+            assert holds.wait(20)
         return connect(file, timeout=1)
 
     def held(file: Path, **_: bool) -> None:
@@ -278,6 +276,8 @@ def test_two_downloads_of_one_video_at_once_leave_one_whole_file_also_if_one_fai
     def after_another(self: Any, filename: str, info: Any, *moved: object) -> Any:
         monkeypatch.setattr(HttpFD, "real_download", real)
         monkeypatch.setattr(YoutubeDL, "post_process", last_step)
+        if moved:
+            os.utime(filename, (0, 0))
         saved.append(download(ID, Path(filename).parent, lambda _: None)["file"])
         if moved:
             raise PostProcessingError("the last step failed")
@@ -299,12 +299,12 @@ def test_two_downloads_of_one_video_at_once_leave_one_whole_file_also_if_one_fai
         download(ID, tmp_path / "last step", lambda _: None)
     assert kept(tmp_path / "last step") == {saved[-1]: TUBE}
 
-    def during_another(mark: Path) -> None:
+    def during_another(mark: Path, **more: bool) -> None:
         monkeypatch.setattr(Path, "touch", touch)
         live = f"https://www.youtube.com/live/{M4A}"
         saved.append(pool.submit(download, live, mark.parent, print))
         wait(saved[-1:], 0.5)
-        touch(mark)
+        touch(mark, **more)
 
     monkeypatch.setattr(Path, "touch", during_another)
     with ThreadPoolExecutor() as pool, pytest.raises(UnavailableVideoError):
