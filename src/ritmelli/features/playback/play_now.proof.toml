@@ -37,3 +37,10 @@ command = "play_now"
 args = {url = "https://youtu.be/abcdefghijk"}
 reply = {ok = true}
 state = {"playback.track" = {thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"}}
+
+[[step]]
+role = "pc"
+command = "play_now"
+args = {url = "https://www.facebook.com/watch/?v=1234567890123456"}
+reply = {ok = true}
+state = {"playback.track" = {ref = "youtube:https://www.facebook.com/watch/?v=1234567890123456"}}
