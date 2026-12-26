@@ -1,0 +1,12 @@
+/* The offer of a session is a compact dialog of floating glass, as the one that asks before Ritmelli shuts down. Other
+   people write its names, which can be long, so what grows scrolls in a box of its own and the keys stay in view. */
+#offer .roll {
+  max-height: calc(100dvh - 134px); overflow-y: auto; margin-inline: -6px; padding-inline: 6px;
+  scroll-padding-block: 6px; overflow-wrap: anywhere;
+}
+#offer h2 { outline: none; }
+#offer p { margin-top: 12px; }
+#offer label { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin-top: 16px; font-size: 14px; }
+#offer small { grid-column: 2; font-size: 13px; color: var(--text-soft); }
+#offer .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+#offer .yes:disabled { opacity: .5; }

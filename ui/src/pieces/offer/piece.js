@@ -1,0 +1,102 @@
+import { notice } from "../../notice.js";
+import { said } from "../../texts.js";
+import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
+
+/** @import { Tools } from "../../main.js" */
+
+const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
+document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
+
+/**
+ * A name that other people wrote, set apart so its writing direction does not reach the words around it. The marks of
+ * direction inside it go, since one of them can end that.
+ * @param {string} name
+ */
+function apart(name) {
+  return `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`;
+}
+
+/**
+ * The dialog that asks whether to join the session of a link: who invites and to which place, what the people there can
+ * do, and Join, off until the place is known. Only Join accepts, and it sends the invite the dialog shows, so the app
+ * refuses a click that lands as another link takes the dialog. Not now, Escape, the back button and a click on the veil
+ * decline: the link still opens until it expires. The focus starts on the title, and goes back to it when another link
+ * takes the dialog, since the window can come forward while the person types. The second click of a double click is no
+ * answer: a refusal of the first one can have opened the dialog again, with another link. The microphone is offered
+ * only where it can go without the music, and comes unmarked for each link.
+ *
+ * `ask` is the last invite the dialog showed. Its `until` is the revision of the state from which that invite asks
+ * again: -1 until the person answers, no revision while the app has not replied, and then the one of the reply, since
+ * a state from before it still holds the offer. A dialog closed with `until` at -1 waits for its close event, which the
+ * browser sends a frame later, or only once the page is seen again: by then another offer can have opened the dialog.
+ * @param {HTMLElement} root
+ * @param {Tools} tools
+ */
+export function mount(root, { send, mirror, t }) {
+  root.innerHTML = `<dialog class="glass-floating compact" aria-labelledby="offer-title"><form method="dialog"><div class="roll">
+<h2 id="offer-title" tabindex="-1" autofocus></h2><p></p><p></p>
+<label><input type="checkbox"><span></span><small></small></label></div>
+<div class="choices"><button class="no glass-key"></button><button class="yes glass-key" value="yes"></button></div></form></dialog>`;
+  const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
+  const title = /** @type {HTMLElement} */ (root.querySelector("h2"));
+  const [what, leaves] = root.querySelectorAll("p");
+  const label = /** @type {HTMLElement} */ (root.querySelector("label"));
+  const [voice, voiceName, voiceText] = /** @type {[HTMLInputElement, HTMLElement, HTMLElement]} */ ([...label.children]);
+  const choices = /** @type {HTMLElement} */ (root.querySelector(".choices"));
+  const [no, yes] = choices.querySelectorAll("button");
+  voiceName.textContent = t("offer.voice");
+  voiceText.textContent = t("offer.voice_text");
+  yes.textContent = t("offer.join");
+  refract(dialog, "floating");
+  let ask = { invite: "", until: -1 };
+
+  function open() {
+    dialog.returnValue = "";
+    openModal(dialog, null);
+  }
+
+  function draw() {
+    const { offer, current, voice_ready: ready } = mirror.state.session ?? {};
+    if (!offer) {
+      ask = { invite: "", until: -1 };
+      dialog.close();
+      return;
+    }
+    const { invite, by, place, error } = offer;
+    const same = invite === ask.invite;
+    if (same && mirror.rev < ask.until) return;
+    const asked = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
+    title.textContent = error ? t("offer.failed") : asked;
+    what.textContent = error ? said(error) : t("offer.what");
+    leaves.hidden = !current || Boolean(error);
+    leaves.textContent = t("offer.leaves", { place: apart(current?.place ?? "") });
+    label.hidden = !ready || !place;
+    yes.hidden = Boolean(error);
+    yes.disabled = !place;
+    no.textContent = t(error ? "offer.close" : "offer.not_now");
+    if (same && ask.until < 0) return;
+    ask = { invite, until: -1 };
+    voice.checked = false;
+    if (dialog.open) title.focus();
+    else open();
+  }
+
+  choices.addEventListener("click", (event) => {
+    if (event.detail > 1) event.preventDefault();
+  });
+  dialog.addEventListener("close", async () => {
+    if (!ask.invite || dialog.open) return;
+    const mine = ask;
+    mine.until = Infinity;
+    const reply = dialog.returnValue
+      ? await send("accept_session", { invite: mine.invite, voice: voice.checked })
+      : await send("decline_session", {});
+    mine.until = reply.ok ? reply.rev : -1;
+    if (!reply.ok) notice(reply.error);
+    if (!reply.ok && ask === mine) open();
+    draw();
+  });
+  mirror.subscribe(draw);
+  draw();
+}
