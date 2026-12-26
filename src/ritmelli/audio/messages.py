@@ -166,6 +166,11 @@ class Starved(AudioEvent):
 
 
 @dataclass(frozen=True)
+class Fed(AudioEvent):
+    token: int
+
+
+@dataclass(frozen=True)
 class Measured(AudioEvent):
     token: int
     lufs: float

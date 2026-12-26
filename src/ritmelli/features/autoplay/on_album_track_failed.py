@@ -20,4 +20,4 @@ def album_lookup_failed(state: State, event: AlbumTrackFailed, /) -> Outcome[Res
     next_up = next_album_lookups(kept)
     looked = look_again(next_up.state)
     effects = (Wait(FAILED_AGAIN_AFTER), *next_up.effects, *looked.effects)
-    return Outcome(looked.state, effects=effects)
+    return Outcome(looked.state, effects=effects, events=looked.events)
