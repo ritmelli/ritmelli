@@ -1,8 +1,10 @@
 import json
+from collections.abc import Iterator
 from contextlib import suppress
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, get_type_hints
+from types import NoneType, UnionType
+from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 
@@ -26,11 +28,20 @@ REGISTRY = discover(ritmelli.features)
 EXECUTORS = executors("mock", EFFECT_PACKAGES)
 
 
-def filled(kind: Any, /) -> Any:
-    """kind with SECRET in each text and NUMBER in each number."""
+def taken(hint: Any, /) -> list[Any]:
+    """The types a field of type hint takes, but for None, which holds nothing."""
+    types = get_args(hint) if get_origin(hint) in (Union, UnionType) else (hint,)
+    return [each for each in types if each is not NoneType]
+
+
+def filled(kind: Any, /) -> Iterator[Any]:
+    """kind once for each type of the field that takes the most, so each type of each
+    field has its turn, with SECRET in each text and NUMBER in each number."""
     hints = get_type_hints(kind)
-    names = [each.name for each in fields(kind)]
-    return kind(**{name: planted(hints[name], SECRET, NUMBER) for name in names})
+    types = {each.name: taken(hints[each.name]) for each in fields(kind)}
+    for turn in range(max(map(len, types.values()), default=1)):
+        held = {name: each[turn % len(each)] for name, each in types.items()}
+        yield kind(**{name: planted(held[name], SECRET, NUMBER) for name in held})
 
 
 def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
@@ -44,15 +55,18 @@ def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
     for name, kind in wrapped.commands.items():
         if apply := getattr(kind, "apply", None):
             ran.add(name)
-            apply(filled(kind), State())
+            for given in filled(kind):
+                apply(given, State())
     for (_, event), react in wrapped.reactions.items():
         ran.add(event.__name__)
-        given = filled(event)
-        with suppress(Exception):
-            react(State(), given)
+        for given in filled(event):
+            with suppress(Exception):
+                react(State(), given)
     for effect, each in EXECUTORS.items():
         ran.add(effect.__name__)
-        railed({effect: each._replace(run=idle)})[effect].run(filled(effect), print)
+        run = railed({effect: each._replace(run=idle)})[effect].run
+        for given in filled(effect):
+            run(given, print)
     told = [each() for each in recorded if not isinstance(each, dict)]
     for step in told:
         del step["at"], step["up"], step["ms"]
