@@ -31,10 +31,6 @@ def files_in(folder: Path, /) -> list[Path]:
     return []
 
 
-def json_files(files: list[Path], /) -> list[Path]:
-    return [path for path in files if path.suffix == ".json"]
-
-
 def unlinked(path: Path, /) -> bool:
     try:
         path.unlink()
@@ -99,7 +95,7 @@ class Spool:
         with self._lock:
             with suppress(OSError):
                 self._sent.mkdir(exist_ok=True)
-                copies = in_the_order_they_left(json_files(files_in(self._sent)))
+                copies = in_the_order_they_left(files_in(self._sent))
                 number = copies[-1][0] + 1 if copies else 1
                 copy = self._sent / f"{number}-{name}.json"
                 try:
@@ -129,7 +125,8 @@ class Spool:
         for path in files:
             if path.suffix == ".tmp" or path.stem in self._left:
                 unlinked(path)
-        for _, path in oldest_first(json_files(files)):
+        reports = [path for path in files if path.suffix == ".json"]
+        for _, path in oldest_first(reports):
             report: Json = None
             with suppress(OSError):
                 with suppress(ValueError):
