@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/run_home_networks_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T15:59:26+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/run_home_networks_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T15:59:26+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "1654e020e88a7eb4a604ef1fc24c874f6ce5216b0e6a8507ef8c15654966d849"
+}
