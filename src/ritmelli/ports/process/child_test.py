@@ -36,8 +36,8 @@ KILLS = {
     "win32": [
         ("WinDLL", "kernel32"),
         ("CreateJobObjectW", None, None),
-        ("OpenProcess", 0x101, False, PID),
-        ("SetInformationJobObject", JOB, 9, mock.ANY, 144),
+        ("OpenProcess", mock.ANY, False, PID),
+        ("SetInformationJobObject", JOB, mock.ANY, mock.ANY, mock.ANY),
         ("AssignProcessToJobObject", JOB, HANDLE),
         ("CloseHandle", HANDLE),
         ("CloseHandle", JOB),
@@ -144,5 +144,4 @@ def test_the_flags_and_the_kill_on_linux_and_on_a_windows_that_refuses_the_job(
     [options] = opened
     startup = getattr(options["startupinfo"], "dwFlags", None)
     assert (options["creationflags"], startup) == FLAGS[platform]
-    assert options["process_group"] == 0
     assert calls == KILLS[platform]

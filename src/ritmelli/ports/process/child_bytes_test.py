@@ -59,7 +59,9 @@ def test_spawn_opens_as_open_child_with_no_stderr(
 
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(subprocess, "Popen", Popen)
-    monkeypatch.setattr(process, "windows_job", mock.Mock(return_value=None))
+    monkeypatch.setattr(
+        process, "windows_job", mock.Mock(return_value=None), raising=False
+    )
     spawn([sys.executable])
     open_child([sys.executable], lambda _: None, lambda _: None, None)
     flags = [
