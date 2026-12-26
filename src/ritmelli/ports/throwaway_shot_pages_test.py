@@ -1,0 +1,77 @@
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application")
+TOOL = Path("tools/shot.py")
+FILES = [f"tools/shot{each}_test.py" for each in ("_browser", "", "_keys", "_send")]
+SWAPS = {
+    "the height is the window": (
+        "height: page.scrollHeight",
+        "height: innerHeight + 1",
+    ),
+    "the width is the window": ("width: page.scrollWidth", "width: innerWidth + 1"),
+    "the class list as an array": (
+        "[name(each), ...each.classList]",
+        "[name(each), each.classList.join('.')]",
+    ),
+    "only the last animation": ("getAnimations())", "getAnimations().slice(-1))"),
+    "the right edge rounded": (
+        "|| box.right > innerWidth + 1) &&",
+        "|| Math.floor(box.right) > innerWidth + 1) &&",
+    ),
+    "the left edge cut to a whole number": (
+        "(box.left < -1 || box.right > innerWidth + 1) &&",
+        "(Math.trunc(box.left) < -1 || box.right > innerWidth + 1) &&",
+    ),
+    "the control in place of its parent": (
+        "!sideways(each.parentElement)",
+        "!sideways(each)",
+    ),
+    "the role is public": ('given["--role"], width', '"public", width'),
+}
+
+
+def ran(files: list[str]) -> tuple[int, float, str]:
+    start = time.monotonic()
+    pytest_run = [sys.executable, "-m", "pytest", "-x", "-p", "no:cacheprovider"]
+    done = subprocess.run(
+        [*pytest_run, "-v", "--tb=short", "--durations=3", *files],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    return done.returncode, time.monotonic() - start, done.stdout + done.stderr
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Edge")
+@pytest.mark.timeout(420)
+def test_the_shot_pages_pass_five_times_in_edge_and_each_swap_fails(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    source = TOOL.read_bytes()
+    text = source.decode("utf-8")
+    codes: list[int] = []
+    with capfd.disabled():
+        versions = [each.name for each in EDGE.iterdir() if each.name[0].isdigit()]
+        print("\nSHOT-PAGES Edge", versions)
+        for turn in range(5):
+            code, took, output = ran(FILES)
+            codes.append(code)
+            print(f"SHOT-PAGES round {turn + 1}: exit {code} in {took:.1f} s")
+            print(output if code or not turn else output.splitlines()[-1])
+        for name, (old, new) in SWAPS.items():
+            assert text.count(old) == 1, (name, text.count(old))
+            try:
+                TOOL.write_bytes(text.replace(old, new).encode("utf-8"))
+                code, took, output = ran(FILES[:1])
+            finally:
+                TOOL.write_bytes(source)
+            codes.append(1 - code)
+            failed = [each for each in output.splitlines() if each.startswith("E  ")]
+            print(f"SHOT-PAGES swap, {name}: exit {code} in {took:.1f} s", failed[:1])
+    assert codes == [0] * 13
