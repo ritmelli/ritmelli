@@ -91,8 +91,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
 
   /**
    * The dock or the queue under the pointer takes the outline, and the flying cover the label of what the drop does, as
-   * the dock is lower than the cover, which would hide a label on it. Near an edge of the window the label moves in, so
-   * its text stays on the screen.
+   * the dock is lower than the cover, which would hide a label on it.
    * @param {Drag} active
    * @param {HTMLDivElement} flying
    * @param {HTMLElement | null} target
@@ -137,8 +136,8 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
-   * The browser shuts an open queue when a press and its release both land outside it. The queue captures the pointer
-   * of the drag, so the release lands on it.
+   * With the mouse, the browser shuts an open queue when a press and its release both land outside it, so the queue
+   * captures the pointer of the drag and the release lands on it.
    * @param {Drag} active
    */
   function lift(active) {

@@ -352,11 +352,13 @@ body > .flying-record > .cover {
    the cover. Near a side of the window the drag moves it in by --label-shift, and near the top it lowers it by
    --label-lower, onto the cover. A notice shows just above the dock or the open queue, and the desk puts it back on top
    of the top layer each time it changes, over the cover: it hides while a record is in flight, so one that comes
-   meanwhile cannot cover the label. */
+   meanwhile cannot cover the label. Over the open queue it can lie on the records, so one with no key lets the press
+   through, and the next record can be taken from under it. */
 body.dragging-record #notice { visibility: hidden; }
+:root:has(#queue:popover-open) #notice:not(:has(> button:not([hidden]))) { pointer-events: none; }
 body > .flying-record > .drop-label {
   position: absolute; left: calc(50% + var(--label-shift, 0px));
-  bottom: calc(100% + 18px); translate: -50% var(--label-lower, 0px);
+  bottom: calc(100% + 18px); translate: -50% var(--label-lower);
   padding: 8px 14px 9px; white-space: nowrap; border-radius: 999px;
   font-size: clamp(20px, min(1.125vw, 2vh), 25px); font-weight: 700; line-height: 1;
 }
