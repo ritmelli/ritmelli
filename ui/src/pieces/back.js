@@ -58,13 +58,14 @@ export function pushBack(key, close) {
 }
 
 /**
- * Takes back the entry of an overlay that closed by itself. The entries taken before the step back runs leave history
- * in that one step, and an overlay that opens before it runs takes one of them over.
+ * Takes back the entry of an overlay that closed by itself, also under another one. The entries taken before the step
+ * back runs leave history in that one step, and an overlay that opens before it runs takes one of them over.
  * @param {string} key
  */
 export function popBack(key) {
-  if (stack.at(-1)?.key !== key) return;
-  stack.pop();
+  const at = stack.findIndex((each) => each.key === key);
+  if (at < 0) return;
+  stack.splice(at, 1);
   queueMicrotask(settle);
 }
 

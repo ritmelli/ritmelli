@@ -18,18 +18,19 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * with Join on. A press on the dialog does nothing under it once it is gone. As it closes, `refocus` takes what had the
  * focus before it, and whether the person joined.
  * The focus starts on the title, since the window can come forward while the person types. It
- * goes back there when another link takes the dialog, and when a click does not count: a press of the mouse on Join
- * leaves it on that key, where a Space would join. The microphone is offered only where it can go without the music,
- * and comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * goes back there when another link takes the dialog, with the text at its top, and when a click does not count: a
+ * press of the mouse on Join leaves it on that key, where a Space would join. The microphone is offered only where it
+ * can go without the music, and comes unmarked for each link. Its box is outside the form, where Enter would answer
+ * with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
  *
  * `ask` is the last invite the dialog showed, a new object for each one and each time a refusal opens the dialog again,
  * so a press from before that is old. Its `until` is the revision of the state from which that invite asks again: -1
- * until the person answers, no revision while the app has not replied, and then the one of the reply, since a state
- * from before it still holds the offer. A dialog closed with `until` at -1 waits for its close event, which the browser
- * sends a frame later, or only once the page is seen again: by then another offer can have opened the dialog.
+ * until the app replies to the answer, and then the one of the reply, since a state from before it still holds the
+ * offer. The browser sends the close event of a dialog a frame later, or only once the page is seen again: by then
+ * another offer can have opened the dialog.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {(before: Element | null, joined: boolean) => void} refocus
@@ -94,6 +95,7 @@ export function mount(root, { send, mirror, t }, refocus) {
     voice.checked = false;
     if (dialog.open) {
       title.focus();
+      title.scrollIntoView();
       return;
     }
     dialog.style.removeProperty("--below");
@@ -106,7 +108,6 @@ export function mount(root, { send, mirror, t }, refocus) {
     refocus(before, Boolean(dialog.returnValue));
     if (!ask.invite) return;
     const mine = ask;
-    mine.until = Infinity;
     const reply = dialog.returnValue
       ? await send("accept_session", { invite: mine.invite, voice: voice.checked })
       : await send("decline_session", {});
