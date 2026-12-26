@@ -10,7 +10,15 @@ from bench import RawVoice, dll
 from filter_test import NOW, noise
 from filter_test import pytestmark as pytestmark
 from numpy.typing import NDArray
-from raw_voice_test import ABOUT, FIRST, OF_ANOTHER_PROCESS, SECOND
+from raw_voice_test import (
+    ABOUT,
+    FIRST,
+    OF_ANOTHER_PROCESS,
+    SECOND,
+    UP_TO_HALF,
+    read_back,
+    spoken,
+)
 from raw_voice_test import fresh as fresh
 
 from ritmelli.ports.shared_memory.run import Mapped, open_existing
@@ -77,6 +85,39 @@ def read_only(name: str, size: int) -> Mapped:
     return Mapped(handle, _winapi.MapViewOfFile(handle, reads, 0, 0, size), size)
 
 
+def hand_over(name: str, text: str, other: int, fresh: NDArray[np.void]) -> None:
+    first, second = RawVoice(FIRST), RawVoice(other)
+    first.open(name, text)
+    first.write(spoken(1, 480, 1), NOW, NOW, *ABOUT)
+    second.open(name, text)
+    mapped = open_existing(name, fresh.nbytes)
+    assert mapped is not None
+    area = mapped.memory.view(fresh.dtype)
+    second.write(spoken(2, 480, 1), NOW + 1, NOW + 1, *ABOUT)
+    assert (area["owner"], area["written"]) == (FIRST, 1)
+    first.close(NOW + 1)
+    second.write(spoken(2, 480, 1), NOW + 2, NOW + 2, *ABOUT)
+    assert (area["owner"], area["written"]) == (other, 2)
+    first.open(name, text)
+    first.close(NOW + 2)
+    assert (area["owner"], area["written"]) == (other, 2)
+    second.close(NOW + 2)
+    mapped.close()
+
+
+def test_a_reader_of_an_open_area_gets_each_block_as_written(
+    name: str, access: str, fresh: NDArray[np.void]
+) -> None:
+    raw = RawVoice(FIRST)
+    assert raw.open(name, access) is not None
+    with closing(read_only(name, fresh.nbytes)) as read:
+        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
+        read_back(raw, read.memory, fresh, UP_TO_HALF, spoken)
+        raw.close(NOW)
+        fresh["owner"] = 0
+        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
+
+
 def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_it(
     name: str, access: str, fresh: NDArray[np.void]
 ) -> None:
@@ -87,6 +128,7 @@ def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_i
     theirs = np.random.default_rng(1).integers(0, 256, fresh.nbytes, np.uint8)
     mapped.memory[:] = theirs
     assert refused.open(name, access + ANYONE) is None
+    refused.write(spoken(1, 480, 1), NOW, NOW, *ABOUT)
     refused.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
     refused.free(NOW)
     np.testing.assert_array_equal(mapped.memory, theirs)
@@ -120,6 +162,7 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     assert re.sub(r"^D:\w*", "", text.value or "") == wanted
     for again, wrong in ((name, access), (f"{name}b", "no access")):
         assert refused.open(again, wrong) is None
+        refused.close(NOW)
     with closing(read_only(name, fresh.nbytes)) as read:
         raw.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
         area = read.memory.view(fresh.dtype)
@@ -143,6 +186,7 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
     stranger.close(NOW)
     for maker, other in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
         text = f"O:{maker}{access}{ANYONE}"
+        hand_over(name, text, other, fresh)
         first, second = RawVoice(FIRST), RawVoice(other)
         first.open(name, text)
         first.write(noise(1, 480, 1), NOW, NOW, *ABOUT)
