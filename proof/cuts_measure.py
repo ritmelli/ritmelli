@@ -1,0 +1,275 @@
+import difflib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+FOLDER = Path("src/ritmelli/ports/win_volume")
+RUN = FOLDER / "run.py"
+MUTE = f"{FOLDER.as_posix()}/mic_mute_test.py"
+NOTIFIED = f"{FOLDER.as_posix()}/mute_notifications_test.py"
+COUNT = 11
+SCENARIO = re.compile(r"^\S+::\S+ (PASSED|FAILED|SKIPPED)", re.M)
+TOTAL = re.compile(r"^=+ (\d+ (?:passed|failed).* in [\d.]+s)", re.M)
+HELD = "test_the_mute_windows_holds_is_read_until_the_microphone_leaves"
+UNDONE = "test_a_mute_undone_between_two_reads_is_read_once"
+VOLUME = "test_a_change_of_volume_leaves_the_read_as_the_mute_is"
+NEXT = "test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails"
+ENDS = "test_a_thread_that_ends_has_ended_its_notifications"
+REFUSED = "test_a_registration_windows_refuses_gives_no_read_and_ends_nothing"
+READ = """        now = bool(self._endpoint.GetMute())
+        last, self._seen = self._seen, self._mutes.count
+        return now or self._seen != last
+"""
+EARLY = """        if self._endpoint.GetMute():
+            return True
+        last, self._seen = self._seen, self._mutes.count
+        return self._seen != last
+"""
+LATE = """        last, self._seen = self._seen, self._mutes.count
+        now = bool(self._endpoint.GetMute())
+        return now or self._seen != last
+"""
+END = """        _unless_windows_fails(
+            lambda: self._endpoint.UnregisterControlChangeNotify(self._listener)
+        )
+"""
+AFTER = """        told = self._mutes.count != self._seen
+        now = bool(self._endpoint.GetMute())
+        self._seen = self._mutes.count
+        return now or told
+"""
+LAST = "        self._last.registration = None\n"
+SAME = """        if target != getattr(self, "_target", None):
+            self._last.registration = None
+        self._target = target
+"""
+RETURNED = "        return None if lookup.registration is None else lookup.muted\n"
+KEPT = """        held = lookup.registration
+        return None if held is None else lambda: _unless_windows_fails(held.muted)
+"""
+REGISTERED = """    endpoint.RegisterControlChangeNotify(listener)
+    return _Registration(endpoint, mutes, listener)
+"""
+BEFORE = """    registration = _Registration(endpoint, mutes, listener)
+    endpoint.RegisterControlChangeNotify(listener)
+    return registration
+"""
+
+
+class Cut(NamedTuple):
+    name: str
+    old: str
+    new: str
+    scenario: str
+    seen: str
+    file: str = NOTIFIED
+
+
+CUTS = [
+    Cut(
+        "self.count += 1 into pass",
+        "self.count += 1",
+        "pass",
+        UNDONE,
+        r"assert \(False, False\) == \(True, False\)",
+    ),
+    Cut(
+        "self.count += 1 into self.count = 1",
+        "self.count += 1",
+        "self.count = 1",
+        UNDONE,
+        r"assert \(False, False\) == \(True, False\)",
+    ),
+    Cut(
+        "count each notification, not only those of a mute",
+        "if notification.contents.muted:",
+        "if notification:",
+        VOLUME,
+        r"assert True is False",
+    ),
+    Cut(
+        "take the context out of VolumeNotification",
+        '[("context", GUID), ("muted", c_int)]',
+        '[("muted", c_int)]',
+        VOLUME,
+        r"assert True is False",
+    ),
+    Cut(
+        "the read says muted before it keeps the count",
+        READ,
+        EARLY,
+        VOLUME,
+        r"assert True is False",
+    ),
+    Cut(
+        "the read keeps the count before it asks Windows",
+        READ,
+        LATE,
+        UNDONE,
+        r"assert \(False, False\) == \(True, False\)",
+    ),
+    Cut(
+        "a mute that comes while Windows answers the read is lost",
+        READ,
+        AFTER,
+        UNDONE,
+        r"assert \(False, False\) == \(True, False\)",
+    ),
+    Cut(
+        "one digit of the id of the listener",
+        "352752AF4F89",
+        "352752AF4F88",
+        UNDONE,
+        r"assert None is not None",
+    ),
+    Cut(
+        "the read of a thread that ended keeps its registration",
+        "class _Lookup(local):",
+        "class _Lookup:",
+        ENDS,
+        r"assert \(\[\(.*\], \d+\) == \(\[\], 0\)",
+    ),
+    Cut(
+        "nothing ends a registration",
+        END,
+        "        pass\n",
+        ENDS,
+        r"assert \(\[\(.*\], \d+\) == \(\[\], 0\)",
+    ),
+    Cut(
+        "let go of the pointer before the end of the registration",
+        END,
+        "        self._listener = None\n" + END,
+        ENDS,
+        r"assert \(\[\(.*\], \d+\) == \(\[\], 0\)",
+    ),
+    Cut(
+        "the old read still asks Windows",
+        RETURNED,
+        KEPT,
+        NEXT,
+        r"assert \[True, True, True\] == \[None, None, True\]",
+    ),
+    Cut(
+        "a new lookup does not end the last one",
+        LAST,
+        "",
+        NEXT,
+        r"assert \[True, True, True\] == \[None, None, True\]",
+    ),
+    Cut(
+        "a new lookup of the same microphone does not end the last one",
+        LAST,
+        SAME,
+        NEXT,
+        r"assert \[None, True, True\] == \[None, None, True\]",
+    ),
+    Cut(
+        "all the lookups share one place",
+        "lookup = self._last = _Lookup()",
+        "lookup = self._last",
+        NEXT,
+        r"assert \[True, True, True\] == \[None, None, True\]",
+    ),
+    Cut(
+        "the lookup of another thread hides the one of this thread",
+        "class MicMute(local):",
+        "class MicMute:",
+        NEXT,
+        r"assert \(\[\(.*\], 'GetMute'\) == \(\[\], 'Unregis",
+    ),
+    Cut(
+        "the error of the end of a registration gets out",
+        END,
+        "        self._endpoint.UnregisterControlChangeNotify(self._listener)\n",
+        HELD,
+        r"PytestUnraisableExceptionWarning",
+        MUTE,
+    ),
+    Cut(
+        "hold no pointer to the listener",
+        "mutes.QueryInterface(core_audio().IAudioEndpointVolumeCallback)",
+        "mutes",
+        HELD,
+        r"ArgumentError|TypeError",
+        MUTE,
+    ),
+    Cut(
+        "an OSError at the end of a registration gets out",
+        "    except (COMError, OSError):\n",
+        "    except COMError:\n",
+        NEXT,
+        r"assert \('Unregister.*, \d+\) == \('Unregister.*, 0\)",
+    ),
+    Cut(
+        "end what Windows refused to register",
+        REGISTERED,
+        BEFORE,
+        REFUSED,
+        r"Left contains one more item: 'UnregisterControlChangeNotify'|\+ .*'Unregister",
+    ),
+]
+
+
+def scenarios(*tests: str) -> tuple[int, list[str], str]:
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-vv", *tests],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1", "COLUMNS": "200"},
+        timeout=120,
+    )
+    text = done.stdout.decode("utf-8", "replace").replace("\r", "")
+    return done.returncode, SCENARIO.findall(text), text
+
+
+def passed() -> bool:
+    code, told, text = scenarios(MUTE, NOTIFIED)
+    good = code == 0 and told == ["PASSED"] * COUNT
+    print(f"CONTROL: exit {code}, {len(told)} scenarios\n{TOTAL.findall(text)}")
+    if not good:
+        print(text)
+    return good
+
+
+def fails(cut: Cut) -> bool:
+    source = RUN.read_bytes().decode()
+    if source.count(cut.old) != 1:
+        print(f"the text to cut is there {source.count(cut.old)} times: {cut.old!r}")
+        return False
+    left = source.replace(cut.old, cut.new)
+    lines = source.splitlines(), left.splitlines()
+    print("\n".join(difflib.unified_diff(*lines, "a", "b", n=1, lineterm="")))
+    RUN.write_bytes(left.encode())
+    try:
+        code, told, text = scenarios(f"{cut.file}::{cut.scenario}")
+    finally:
+        RUN.write_bytes(source.encode())
+    errors = re.findall(r"^E  .*", text.partition("= FAILURES =")[2], re.M)
+    print("\n".join(errors[:8]))
+    seen = any(re.search(cut.seen, line) for line in errors)
+    print(f"{cut.file}::{cut.scenario}\nexit {code}, {told}\n{TOTAL.findall(text)}")
+    good = code == 1 and bool(told) and set(told) == {"FAILED"} and seen
+    if not good:
+        print(text)
+    return good
+
+
+def main() -> int:
+    wrong = [] if passed() else ["control"]
+    for number, cut in enumerate(CUTS, 1):
+        print(f"\n##### CUT {number}: {cut.name}")
+        good = fails(cut)
+        print(f"=> {'fails as the card says' if good else 'WRONG'}")
+        wrong += [] if good else [cut.name]
+    print()
+    wrong += [] if passed() else ["control after the cuts"]
+    print(f"\n{len(CUTS)} cuts, wrong: {wrong}")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
