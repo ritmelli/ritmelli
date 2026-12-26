@@ -3,5 +3,5 @@
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T02:13:20+00:00", "tool": "lint-imports"},
     {"file": "src/ritmelli/features/queue/on_download_lost_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T02:13:37+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "086bec411459ddeba0b98f42fb22003d3cc63953054a1b1bf1d1308315979f2e"
+  "fingerprint": "84f0c17f6678d00c0f7697dcd7d148b0b1884f4f0f6a7de1fee8072fb46c27a0"
 }
