@@ -1,9 +1,11 @@
 from dataclasses import replace
 
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.on_deck_changed_test import PLAN
+from ritmelli.features.transition.on_deck_changed_test import ONE, PLAN
+from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_resolve_failed import resolve_failed
-from ritmelli.features.transition.state import Armed, TransitionState
+from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
@@ -20,8 +22,9 @@ AGAIN = Wait(20.0, lane="transition.again:q20")
 
 
 def _finding(first: Entry) -> State:
+    state = State().put(PlaybackState(ONE, "playing"))
     queue = QueueState(items=(first, AFTER))
-    return State().put(queue).put(TransitionState(stage="finding", qid="q20"))
+    return state.put(queue).put(TransitionState(stage="finding", qid="q20"))
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
@@ -32,11 +35,23 @@ def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
             assert resolve_failed(state, failed) == Outcome(due, effects=(AGAIN,))
 
 
-def test_an_entry_that_the_source_refuses_stays_until_its_turn() -> None:
-    for first in (SIMILAR, CHOSEN, MOVED):
+def test_a_refused_entry_that_a_person_put_there_stays_until_its_turn() -> None:
+    for first in (CHOSEN, MOVED):
         state = _finding(first)
         due = state.put(TransitionState(stage="due"))
         assert resolve_failed(state, REFUSED) == Outcome(due)
+
+
+def test_a_refused_similar_entry_leaves_the_last_one_is_tried_again() -> None:
+    left = resolve_failed(_finding(SIMILAR), REFUSED).state
+    assert left[QueueState].items == (AFTER,)
+    found = next_changed(left, NextChanged())
+    lookup = replace(LOOKUP, ref=AFTER.ref, similar=True, on_air=ONE.ref)
+    assert found.effects == (lookup,)
+    refused = resolve_failed(found.state, replace(REFUSED, of=lookup))
+    due = replace(left[TransitionState], stage="due")
+    again = replace(AGAIN, lane="transition.again:q21")
+    assert refused == Outcome(left.put(due), effects=(again,))
 
 
 def test_a_similar_entry_with_a_try_left_asks_it_and_waits_for_nothing() -> None:

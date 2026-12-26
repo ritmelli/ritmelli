@@ -13,6 +13,7 @@ from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.queue.tuning import FAILURES_BEFORE_WAIT, NEXT_TRY_AFTER
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Message, Outcome, Result, State
 from ritmelli.ports.clock.effects import Wait
 
@@ -46,7 +47,9 @@ def _similar_failed(state: State, reason: str, /) -> Outcome[Result]:
     retired, _ = retire(state)
     left = retired.put(replace(retired[QueueState], history=history))
     refused = play_failed(left, "queue.play_failed", detail=reason)
-    few = failed_in_a_row(left) < FAILURES_BEFORE_WAIT
+    passed = state[TransitionState].passed
+    row = failed_in_a_row(left) + (passed.count if passed else 0)
+    few = row < FAILURES_BEFORE_WAIT
     if few and (advanced := went_on(state)):
         queue = replace(advanced.state[QueueState], history=history)
         return replace(

@@ -1,0 +1,28 @@
+[seed.playback]
+track = {ref = "mock:one", title = "One", duration = 200.0}
+status = "playing"
+
+[seed.queue]
+items = [
+    {qid = "q1", ref = "mock:two", title = "Two"},
+    {qid = "q2", ref = "mock:refuse", title = "Refused", similar = true},
+    {qid = "q3", ref = "mock:three", title = "Three", similar = true},
+    {qid = "q4", ref = "mock:refuse", title = "Refused last", similar = true},
+]
+
+[seed.transition]
+stage = "due"
+
+[[step]]
+role = "remote"
+command = "remove"
+args = {qid = "q1"}
+reply = {ok = true}
+state = {"transition.stage" = "armed", "transition.qid" = "q3", "queue.items" = [{qid = "q3"}, {qid = "q4"}]}
+
+[[step]]
+role = "phone"
+command = "remove"
+args = {qid = "q3"}
+reply = {ok = true}
+state = {"transition.stage" = "due", "queue.items" = [{qid = "q4"}]}

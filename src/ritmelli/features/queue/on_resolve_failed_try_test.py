@@ -7,6 +7,7 @@ from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolve_failed_test import DROPPED, LOADING, MOVED
 from ritmelli.features.queue.on_waited_test import AGAIN
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import PassedOver, TransitionState
 from ritmelli.kernel import Outcome, Rejected, Result, State, message
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
@@ -61,4 +62,13 @@ def test_the_track_tried_after_the_wait_waits_again_when_it_fails() -> None:
     before = tuple(f"youtube:failed0000{n}" for n in (1, 2, 3))
     start = SIMILAR.put(QueueState(items=NEXT, played=before))
     left = State().put(QueueState(items=NEXT, played=(*before, DROPPED.ref)))
+    assert resolve_failed(start, OFFLINE) == waits(left, "Dropped")
+
+
+def test_the_songs_passed_over_while_the_last_one_played_count_on_the_deck() -> None:
+    one = Track("youtube:bbbbbbbbbbb", "One")
+    queue = QueueState(items=NEXT, history=(one,), played=(one.ref,))
+    passed = TransitionState(passed=PassedOver(one.ref, 2))
+    start = SIMILAR.put(queue).put(passed)
+    left = start.put(replace(queue, played=(one.ref, DROPPED.ref)))
     assert resolve_failed(start, OFFLINE) == waits(left, "Dropped")
