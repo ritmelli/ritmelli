@@ -27,6 +27,7 @@ def test_each_file_the_run_did_not_open_is_kept_byte_for_byte_and_every_choice_s
         values = {**CHOSEN, "mix.volume": n / 10}
         assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
+    save("mix.volume", 0.9)
     names = [f"settings.unopened-{n}.json" for n in range(1, 5)]
     assert beside(path) == dict(zip(names, strange, strict=False))
 
