@@ -1,3 +1,5 @@
+import pytest
+
 from ritmelli.kernel import Event
 from ritmelli.ports.invite.effects import (
     FindInvite,
@@ -55,7 +57,7 @@ def test_the_start_of_the_invite_picks_what_the_mock_answers() -> None:
         assert told(invite) == InviteUnreached(FindInvite(invite))
 
 
-def test_no_event_of_an_invite_shows_it() -> None:
+def test_no_event_of_an_invite_shows_it(capsys: pytest.CaptureFixture[str]) -> None:
     for invite in (*FOUND, *REFUSED, *UNREACHED):
-        shown = repr(told(invite))
+        shown = repr((told(invite), capsys.readouterr()))
         assert CODE not in shown and invite not in shown

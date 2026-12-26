@@ -1,3 +1,5 @@
+import pytest
+
 from ritmelli.kernel import Event
 from ritmelli.ports.invite.effects import FindInvite, InviteUnreached
 from ritmelli.ports.invite.run import find_invite
@@ -10,7 +12,9 @@ INVITES = (
 )
 
 
-def test_the_run_mode_says_that_no_answer_came_and_nothing_else() -> None:
+def test_the_run_mode_says_that_no_answer_came_and_nothing_else(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     for invite in INVITES * 2:
         asked = FindInvite(invite=invite)
         events: list[Event] = []
@@ -18,3 +22,4 @@ def test_the_run_mode_says_that_no_answer_came_and_nothing_else() -> None:
         assert events == [InviteUnreached(asked)]
         [event] = events
         assert isinstance(event, InviteUnreached) and event.of is asked
+    assert capsys.readouterr() == ("", "")
