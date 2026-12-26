@@ -15,3 +15,12 @@ FAILED_AGAIN_AFTER = Constant(
     " v0.7.0 did. Sooner, it takes the one analysis child of the app again and again."
     " A failed lookup of the album track of a similar clip waits as long, as in v0.7.0.",
 )
+NEWEST_ROWS = Constant(
+    500,
+    "rows",
+    why="The tempos, the album tracks and the loudness kept by video each keep this"
+    " many of their newest rows, and the older ones in use. A long night adds about 87"
+    " tempos, so this is about a week of evenings; a video with no row is measured or"
+    " looked up again. Each new order of the queue walks the tempos. v0.7.0 kept every"
+    " row.",
+)

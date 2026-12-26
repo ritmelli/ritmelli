@@ -3,13 +3,13 @@ import re
 from pathlib import Path
 
 FILES = "ui/src/**/*.js"
-SENDER = "ui/src/send.js"
+TRANSPORTS = "ui/src/transports"
 TEXTS = "ui/src/texts.js"
 FETCH = re.compile(r"\bfetch\(")
 TRY = re.compile(r"\btry\s*\{")
 ELSEWHERE = (
-    "a fetch outside send.js. Send with send(name, args), which turns no reply into"
-    " a refusal."
+    "a fetch outside ui/src/transports/. Send with send(name, args), which turns no"
+    " reply into a refusal."
 )
 UNCAUGHT = (
     "a fetch outside a try. With no reply it rejects, and the screen says nothing:"
@@ -32,12 +32,12 @@ def caught(source: str, at: int) -> bool:
 
 
 def check(path: Path, _tree: ast.Module, source: str) -> list[tuple[int, str]]:
-    where = path.as_posix()
-    if where == TEXTS:
+    if path.as_posix() == TEXTS:
         return []
-    message = UNCAUGHT if where == SENDER else ELSEWHERE
+    carries = path.parent.as_posix() == TRANSPORTS
+    message = UNCAUGHT if carries else ELSEWHERE
     return [
         (source.count("\n", 0, found.start()) + 1, message)
         for found in FETCH.finditer(source)
-        if where != SENDER or not caught(source, found.start())
+        if not carries or not caught(source, found.start())
     ]

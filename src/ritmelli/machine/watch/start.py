@@ -32,35 +32,37 @@ def clocks() -> Clocks:
     return Clocks(awake(), real, worked)
 
 
-class Watch:
+class StallWatch:
     """A turn of LONG_TURN_S or more held the watch too. It says nothing of a part, so
     the wait of each starts over, and the watch tells what it was. The PC slept, told
     only for more than LONG_TURN_S. Or the app worked, so a call in C held the
     interpreter: the lines of the threads show it, unless its thread already went on. Or
     the app did not work: Windows suspended it, or such a call only waited. Each is told
-    once in QUIET_S, but always when it lasts as long as that."""
+    once in QUIET_S, but always when it lasts as long as that. The last turn comes as
+    the app closes, when a part may stop on purpose, so it tells only that a stall
+    already told is over."""
 
     def __init__(self, watched: Sequence[Part], now: Clocks, /) -> None:
         self._parts, self._before = watched, now
         self._quiet_until = dict[str, float]()
 
-    def turn(self, now: Clocks, /) -> None:
+    def turn(self, now: Clocks, /, *, last: bool) -> None:
         before, self._before = self._before, now
         turn, real, worked = map(sub, now, before)
-        asleep = real - turn
-        if turn >= LONG_TURN_S and worked >= turn * WORKED:
+        asleep, held = real - turn, turn >= LONG_TURN_S and not last
+        if held and worked >= turn * WORKED:
             if self._due("stall.interpreter"):
                 diagnostics.stall(
                     "stall.interpreter", opens=True, thread=None, seconds=turn
                 )
-        elif turn >= LONG_TURN_S and self._due("app.suspended"):
+        elif held and self._due("app.suspended"):
             diagnostics.reason("app.suspended", lasted_seconds=turn)
-        if asleep > LONG_TURN_S and self._due("app.slept"):
+        if asleep > LONG_TURN_S and not last and self._due("app.slept"):
             diagnostics.reason("app.slept", lasted_seconds=asleep)
         for part in self._parts:
             if real >= LONG_TURN_S:
                 part.skip(now.awake, turn)
-            else:
+            if part.told or not last:
                 part.see(now.awake)
 
     def _due(self, code: str, /) -> bool:
@@ -77,10 +79,11 @@ def start() -> Callable[[], None]:
 
     def watch() -> None:
         now = clocks()
-        watching = Watch(parts(now.awake), now)
-        while not stopped.wait(TURN_S):
+        watching, last = StallWatch(parts(now.awake), now), False
+        while not last:
+            last = stopped.wait(TURN_S)
             try:
-                watching.turn(clocks())
+                watching.turn(clocks(), last=last)
             except Exception as error:
                 diagnostics.fault(error, NAME)
 

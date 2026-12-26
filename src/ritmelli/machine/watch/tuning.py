@@ -6,4 +6,5 @@ LONG_TURN_S = Constant(3.0, "s", why="A turn that nothing holds takes about TURN
 WORKED = Constant(
     0.1, "of the turn", why="A suspended app takes no processor, and waking takes some."
 )
+QUIET_S = Constant(60.0, "s", why="A part that comes and goes would fill the journal.")
 LAST_TURN_S = Constant(1.0, "s", why="A turn that hangs must not hold the app open.")

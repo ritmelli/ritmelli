@@ -1,0 +1,83 @@
+from itertools import count
+
+from ritmelli.ports.session.pace import Pace
+
+CHANGES = ("skip", "previous", "play", "play_queued", "resume")
+
+
+class Asked:
+    """A pace on a clock that only the test moves."""
+
+    def __init__(self, at: float = 0) -> None:
+        self.at = at
+        self.pace = Pace(lambda: self.at)
+
+    def each(self, *names: str) -> list[bool]:
+        return [self.pace.allows(name) for name in names]
+
+    def until_refused(self, name: str) -> int:
+        return next(passed for passed in count() if not self.pace.allows(name))
+
+
+def test_standing_still_a_burst_passes_and_no_more() -> None:
+    asked = Asked()
+    assert asked.each(*CHANGES) == [True] * 5
+    assert asked.each(*CHANGES) == [False] * 5
+    assert asked.each("volume", "pause", "request") == [True] * 3
+
+
+def test_after_the_burst_so_many_pass_and_an_hour_gives_only_the_burst() -> None:
+    asked = Asked()
+    kinds = ("request", "skip", "volume")
+    assert [asked.until_refused(kind) for kind in kinds] == [6, 5, 29]
+    asked.at = 1
+    assert asked.until_refused("volume") == 10
+    asked.at = 30
+    assert asked.until_refused("skip") == 5
+    asked.at = 60
+    assert asked.until_refused("skip") == 5
+    assert asked.until_refused("request") == 4
+    asked.at = 3660
+    assert [asked.until_refused(kind) for kind in kinds] == [6, 5, 29]
+
+
+def comes_back_every(seconds: int, name: str) -> None:
+    each_second = (*range(seconds - 1, 0, -1), 0.1)
+    for early, passing in (((), ()), (each_second, ()), (each_second, ("volume",))):
+        asked = Asked(1234.567)
+        asked.until_refused(name)
+        for credit in range(1, 201):
+            due = 1234.567 + seconds * credit
+            for before in early:
+                asked.at = due - before
+                assert asked.each(name, *passing) == [False, *[True] * len(passing)]
+            asked.at = due
+            assert asked.until_refused(name) == 1
+
+
+def test_each_credit_comes_at_its_exact_time_whatever_was_asked_before() -> None:
+    comes_back_every(6, "skip")
+    comes_back_every(15, "request")
+
+
+def test_a_refused_command_spends_nothing_and_changes_nothing_kept() -> None:
+    asked = Asked()
+    asked.until_refused("request")
+    assert asked.until_refused("volume") == 34
+    asked.at = 0.05
+    assert asked.each("skip", "volume", "request") == [False] * 3
+    asked.at = 0.02
+    assert asked.each("volume") == [False]
+    asked.at = 0.5
+    assert asked.until_refused("skip") == 5
+
+
+def test_a_clock_back_before_the_last_pass_gives_every_burst_again() -> None:
+    asked = Asked(100)
+    kinds = ("request", "skip", "volume")
+    asked.at -= 60
+    assert asked.until_refused("skip") == 5
+    asked.at += 6
+    assert [asked.until_refused(kind) for kind in kinds] == [6, 1, 33]
+    asked.at -= 1
+    assert [asked.until_refused(kind) for kind in kinds] == [6, 5, 29]

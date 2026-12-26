@@ -30,7 +30,7 @@ The Budget's Plan step fails each file outside its kind but `elevator/caught/`. 
   `parametrize` counts its cases. `tools/lint/command_scenarios_across_files.py` counts per command, and its `HELD`
   keeps the commands past 3 at their count.
 - A scenario calls `run(start, <Command>(...))` from `ritmelli.testing`, with a slice or a `State` as the start, and
-  compares the `Outcome` it returns. Each test has 2 s, the `timeout` of `pytest.ini`.
+  compares the `Outcome` it returns. The time limit of each test is the `timeout` of `pytest.ini`.
 - A refusal is `Outcome(state, rejected=Rejected("<key>", **params))`, and its reply is a 409. Its key is a table of
   the `messages.toml` of the feature, `["<key>"]` with `en = "..."` and `pt = "..."`: `run` fails a scenario whose key
   is not there, and `catalog_test.py` fails with no `pt`. A `{param}` of a text is a param of the `Rejected`: `name`,
@@ -79,9 +79,13 @@ state = {"queue.items" = [], "playback.status" = "playing"}
   seed on the same data folder. A script with it runs the app with `--data` on a new folder, where `storage` writes.
 - `reply` checks `ok`, `data` or `error`, and `status`, the HTTP code, which a refusal writes. `state` checks each
   `<subject>.<field>` that `pc` sees within 2 s after the reply. TOML has no null: check a `None` through another field.
+  A field its slice marks with `unseen(...)` reaches no page, so no `state` can check it.
 - The Proof step also sends the `example` of each filled command as each of its roles but `public`, for a 200 or 409.
 
 ## The Check and the PR
+
+On Windows, some tests load DLLs that have to be built first: "Set up and run the Check" of docs/CONTRIBUTING.md
+gives the two builds.
 
 On a branch, after the last change, run `uv run python tools/check.py` from the root of the clone. It runs each step of
 `.github/workflows/check.yml` that is one `uv` line. When all of them pass, it writes `elevator/caught/<branch>.json`,
