@@ -1,0 +1,137 @@
+# What the installed app of this Build tells of an update task that keeps failing. It wants a machine without Ritmelli.
+# Usage: failing_proof.ps1 -Build <the folder with build-info.json and the setup> -Case rounds|versions
+# rounds: real rounds of the installed task, as SYSTEM, with nothing listening at the address of its manifest.
+# versions: states written by hand. The app of another version is this one, with another number in its version.txt.
+#Requires -RunAsAdministrator
+param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][ValidateSet('rounds', 'versions')][string]$Case)
+. "$PSScriptRoot\test_build.ps1"
+$task, $script:wrong = 'Ritmelli Atualiza', 0
+
+function Say([bool]$Ok, [string]$What) {
+  if (-not $Ok) { $script:wrong++ }
+  Write-Host ('{0:HH:mm:ss} {1} {2}' -f [DateTime]::UtcNow, $(if ($Ok) { 'ok   ' } else { 'WRONG' }), $What)
+}
+
+# A new data folder: the app that opens on it has no journal and no bookmark.
+function New-Data([string]$Name) {
+  $env:LOCALAPPDATA = (New-Item -ItemType Directory "$env:RUNNER_TEMP\$Name\local").FullName
+  $env:XDG_CACHE_HOME = (New-Item -ItemType Directory "$env:RUNNER_TEMP\$Name\cache").FullName
+  $script:logs, $script:seen = "$env:LOCALAPPDATA\Ritmelli\logs", 0
+}
+
+# A state written by hand, as a round of so many days ago would leave it.
+function Set-Left([int]$DaysAgo, [string]$Estado, [string]$Offer, [hashtable]$Failed, [hashtable]$More = @{}) {
+  $day = [DateTime]::Now.AddDays(-$DaysAgo)
+  $nova = if ($Offer) { @{ versao = $Offer } }
+  $left = @{ estado = $Estado; nova = $nova; falhas = $Failed; quando = $day.ToString('s') } + $More
+  [IO.File]::WriteAllText($file, (ConvertTo-Json $left -Depth 9))
+  [IO.File]::SetLastWriteTime($file, $day)
+}
+
+# A real round of the installed task.
+function Invoke-Round {
+  $null = Enable-ScheduledTask -TaskName $task
+  $last = (Get-ScheduledTaskInfo -TaskName $task).LastRunTime
+  Start-ScheduledTask -TaskName $task
+  $done = Wait-Until 120 {
+    Get-ScheduledTaskInfo -TaskName $task | Where-Object { $_.LastRunTime -ne $last -and $_.LastTaskResult -notin 267009, 267011 }
+  }
+  $null = Disable-ScheduledTask -TaskName $task
+  $left = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+  $who = (Get-ScheduledTask -TaskName $task).Principal.UserId
+  Say ($done.LastTaskResult -eq 0 -and $left.erro -and $left.fault.where -eq 'check') "a round as ${who}: exit code $($done.LastTaskResult), $($left.erro), falhas $(ConvertTo-Json $left.falhas -Compress)"
+}
+
+# What the journal has more than at the last call, of the updater and of its reader, in its order.
+function Read-Told {
+  $left = (Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).fault.fault | ConvertTo-Json -Depth 9 -Compress
+  $all = @(Get-Content -LiteralPath "$logs\diagnostics.jsonl" -Encoding UTF8 | ForEach-Object { ConvertFrom-Json $_ })
+  $told = foreach ($each in $all | Select-Object -Skip $script:seen) {
+    if ($each.code -like 'updater.*') { "$($each.code) days $($each.numbers.days) setups_failed $($each.numbers.setups_failed)" }
+    if ($each.kind -eq 'fault' -and ($each.process -eq 'updater' -or $each.where -like 'aftermath.*')) {
+      $same = if (($each.fault | ConvertTo-Json -Depth 9 -Compress) -eq $left) { 'as the state has it' } else { 'CHANGED' }
+      "fault $($each.process) $($each.where) $($each.fault.type) $same"
+    }
+  }
+  $script:seen = $all.Count
+  if ($told) { $told -join ', ' } else { 'nothing' }
+}
+
+# The reads of the state by the app, as Windows logged them, in seconds after its start.
+function Get-Reads($App) {
+  Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = $App.StartTime } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Properties[6].Value -like '*\estado.json' -and [long]$_.Properties[10].Value -eq $App.Id } |
+    Sort-Object TimeCreated | ForEach-Object { [math]::Round(($_.TimeCreated - $App.StartTime).TotalSeconds, 1) }
+}
+
+# The app opens, reads the state as many times as there are texts in $Expected, each with what that read tells, and closes.
+function Test-Opening([string]$What, [string[]]$Expected) {
+  $app = Start-Process -FilePath $exe -WorkingDirectory $where -PassThru
+  $null = $app.Handle
+  for ($n = 1; $n -le $Expected.Count; $n++) {
+    $reads = @(Wait-Until 660 { $found = @(Get-Reads $app); if ($found.Count -ge $n) { $found } })
+    Start-Sleep 3
+    $told = Read-Told
+    Say ($reads.Count -eq $n -and $told -eq $Expected[$n - 1]) "$What, read $n, $($reads[-1]) s after the app opened: $told"
+  }
+  $closed = Wait-Until 60 { try { $null = Send-Command 'http://127.0.0.1:8799' 'shutdown' -Timeout 10 } catch { }; $app.WaitForExit(5000) }
+  if (-not $closed) { Stop-Process -Id $app.Id -Force }
+  $told, $kept = (Read-Told), [IO.File]::ReadAllText("$logs\aftermath.json").Trim()
+  $now = ($kept | ConvertFrom-Json).updater.seen -eq (Get-FileHash -LiteralPath $file).Hash
+  Say ($closed -and $app.ExitCode -eq 0 -and $told -eq 'nothing' -and $now) "  it closed with exit code $($app.ExitCode) and told $told more; the bookmark is of this state: $now, $($kept -replace '"seen": "(.{7}).*?"', '"seen": "$1"')"
+}
+
+$info, $setup = Get-Build (Resolve-Path $Build).Path
+Set-TestHook
+$null = New-ItemProperty -LiteralPath $HookKey -Name SoHttps -PropertyType DWord -Value 0
+Install $setup 0 "$env:RUNNER_TEMP\setup.log"
+$null = Disable-ScheduledTask -TaskName $task
+$where = "$env:ProgramFiles\Ritmelli"
+$exe, $file = "$where\ritmelli.exe", "$where\atualizacao\estado.json"
+$sha = (Get-FileHash -LiteralPath $exe).Hash
+Say ($sha -eq $info.artifacts.'ritmelli.exe'.sha256) "installed $($info.version) of the commit $($info.commit), ritmelli.exe with the sha256 $sha"
+
+# From here on Windows logs each read of a file in the folder of the update task.
+$folder = (New-Item -ItemType Directory -Force (Split-Path $file)).FullName
+$null = Invoke-Tool auditpol.exe '/set', '/subcategory:{0CCE921D-69AE-11D9-BED3-505054503030}', '/success:enable'
+$acl = [IO.Directory]::GetAccessControl($folder, 'Audit')
+$everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'
+$acl.AddAuditRule((New-Object Security.AccessControl.FileSystemAuditRule $everyone, 'ReadData', 'ContainerInherit, ObjectInherit', 'None', 'Success'))
+[IO.Directory]::SetAccessControl($folder, $acl)
+
+New-Data $Case
+if ($Case -eq 'rounds') {
+  $offline = 'fault updater check URLError as the state has it, updater.failing days {0} setups_failed 2'
+  Set-Left 4 'parado' '' @{ '0.899.9' = 4; '0.900.5' = 1; '0.900.7' = 1 }
+  Invoke-Round
+  [IO.File]::SetLastWriteTime($file, [DateTime]::Now.AddDays(-3))
+  Test-Opening 'a round that failed 3 days ago' ($offline -f 0), 'nothing'
+  Test-Opening 'the app opened again' 'nothing'
+  Invoke-Round
+  Test-Opening 'a round that failed now' ($offline -f 3)
+} else {
+  $one, $both = @{ '0.900.9' = 1 }, @{ '0.900.9' = 1; '0.900.10' = 1 }
+  $frames = @([ordered]@{ file = 'update/client.py'; function = '_download'; line = 1; ours = $true })
+  $refused = [ordered]@{ type = 'Refused'; frames = $frames; causes = @(); numbers = @{} }
+  $past = @{ erro = 'x'; fault = @{ kind = 'fault'; opens = $true; where = 'download'; fault = $refused } }
+  Set-Left 9 'pronta' '0.900.10' $one
+  Test-Opening 'the setup of 0.900.9 failed, and 0.900.10 is on offer' 'updater.failing days 0 setups_failed 1'
+  Set-Left 8 'pronta' '0.900.10' $one
+  Test-Opening 'a later round with the same count' 'nothing'
+  Set-Left 5 'pronta' '0.900.10' $both
+  Test-Opening 'the setup of 0.900.10 failed too' 'updater.failing days 0 setups_failed 2'
+  [IO.File]::WriteAllText("$where\_internal\version.txt", '0.900.9')
+  Set-Left 4 'pronta' '0.900.10' $both
+  Test-Opening 'the app is now 0.900.9' 'nothing'
+  Set-Left 3 'parado' '' $both
+  Test-Opening 'the offer of 0.900.10 is taken back' 'nothing'
+  Set-Left 2 'pronta' '0.900.10' $both
+  Test-Opening 'and given again' 'nothing'
+  Set-Left 1 'parado' '0.900.9' $both $past
+  Test-Opening 'a failed download of 0.900.9, which the app already has' 'nothing'
+  [IO.File]::WriteAllText("$where\_internal\version.txt", $info.version)
+  New-Data 'control'
+  Test-Opening "the same state, in the app of $($info.version) with no bookmark" 'fault updater download Refused as the state has it, updater.failing days 0 setups_failed 2'
+}
+Write-Host $(if ($wrong) { "${Case}: $wrong WRONG" } else { "${Case}: all as expected" })
+exit [int][bool]$wrong
