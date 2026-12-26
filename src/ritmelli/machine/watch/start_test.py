@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from ritmelli.audio import run as audio
+from ritmelli.audio.mock import meter
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part
@@ -54,9 +55,13 @@ def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     return Pc(recorded, monkeypatch)
 
 
-def test_a_sound_that_gives_no_frame_for_3_s_is_told_once(pc: Pc) -> None:
-    pc.patch.setattr(audio, "meter", lambda: None)
-    assert pc.told(*[0.0] * 9, sound=None) == [("stall.sound", {"seconds": 3.0})]
+def test_a_sound_that_gives_no_new_frame_is_told_once(pc: Pc) -> None:
+    frames = iter([0, 0, 0, 0, 0, 0, 1])
+    pc.patch.setattr(audio, "meter", lambda: meter(next(frames), 0.0))
+    assert pc.told(*[0.0] * 7, sound=None) == [
+        ("stall.sound", {"seconds": 3.0}),
+        ("stall.sound", {"over": True, "lasted_seconds": 6.0}),
+    ]
 
 
 def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -> None:
@@ -77,7 +82,7 @@ def test_a_stall_already_told_goes_on_without_the_turn_the_app_was_suspended(
 
 
 @pytest.mark.timeout(10)
-def test_a_turn_that_breaks_leaves_a_fault_and_stop_waits_a_second_for_one_that_hangs(
+def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_hangs(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hung, freed, broken = threading.Event(), threading.Event(), iter([True])
@@ -108,13 +113,3 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_waits_a_second_for_one_that_
     [fault] = recorded
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")
     assert not [each for each in SECRETS if each in str(recorded)]
-
-
-def test_a_watch_that_cannot_start_leaves_a_fault_and_the_app_goes_on(
-    recorded: Told, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refused = Mock(side_effect=RuntimeError("can't start new thread"))
-    monkeypatch.setattr(threading, "_start_new_thread", refused)
-    start.start()()
-    [fault] = recorded
-    assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "RuntimeError")

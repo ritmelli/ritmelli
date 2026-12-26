@@ -19,7 +19,7 @@ class Part:
     """`ask` says whether the part went on since it was last asked, and the ident of its
     thread, when known. One that stands still for `after` seconds is told once, with the
     lines of each thread, and again, with `over`, when it goes on. It is told anew only
-    QUIET_S after that, so one that comes and goes leaves two lines a minute at most."""
+    QUIET_S after that, so one that comes and goes leaves two lines each QUIET_S."""
 
     def __init__(
         self, code: LiteralString, after: float, ask: Ask, now: float, /

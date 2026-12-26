@@ -1,4 +1,4 @@
-"""The stall watch: a thread that asks each part of the app, once a second, whether it
+"""The stall watch: a thread that asks each part of the app, each TURN_S, whether it
 goes on, and records one that does not. It only reads, and restarts nothing."""
 
 import time
@@ -29,8 +29,7 @@ class Watch:
 
 
 def start() -> Callable[[], None]:
-    """Gives what stops it. A watch that breaks, or that cannot start, leaves a fault,
-    and the app goes on without it."""
+    """Gives what stops it. A turn that breaks leaves a fault, and the next one runs."""
     stopped = Event()
 
     def watch() -> None:
@@ -43,14 +42,10 @@ def start() -> Callable[[], None]:
                 diagnostics.fault(error, NAME)
 
     thread = Thread(target=watch, name=NAME, daemon=True)
-    try:
-        thread.start()
-    except Exception as error:
-        diagnostics.fault(error, NAME)
+    thread.start()
 
     def stop() -> None:
         stopped.set()
-        if thread.is_alive():
-            thread.join(LAST_TURN_S)
+        thread.join(LAST_TURN_S)
 
     return stop

@@ -43,7 +43,6 @@ def test_a_part_that_comes_and_goes_for_5_min_leaves_two_lines_a_minute_at_most(
 ) -> None:
     at = told_at(recorded, "xxxxxxxxxx..." * 23)
     assert at == [3, 11, 71, 76, 136, 141, 201, 206, 266, 271]
-    assert all(third - first >= 60 for first, third in zip(at, at[2:], strict=False))
 
 
 def test_a_sound_stuck_in_a_driver_is_told_from_its_first_block_with_its_line(
