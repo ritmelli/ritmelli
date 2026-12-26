@@ -12,6 +12,10 @@ def shown[T](default: T, /, *, to: set[Role]) -> T:
     return field(default=default, metadata={"to": to})
 
 
+def unseen[T](default: T, /) -> T:
+    return field(default=default, metadata={"unseen": True})
+
+
 def _holds_a_path(kind: object, walked: frozenset[object]) -> bool:
     if kind is LocalPath:
         return True
@@ -57,7 +61,8 @@ def visible(state: State, role: Role) -> dict[str, dict[str, object]]:
         type(part).__module__.split(".")[2]: {
             each.name: getattr(part, each.name)
             for each in fields(part)
-            if role is Role.PC or role in each.metadata.get("to", ())
+            if "unseen" not in each.metadata
+            and (role is Role.PC or role in each.metadata.get("to", ()))
         }
         for part in state.slices.values()
     }
