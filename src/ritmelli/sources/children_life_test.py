@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -76,15 +77,18 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plant_child(monkeypatch)
-    opened: list[tuple[float | None, Child]] = []
+    opened: list[tuple[float | None, Child, Mock]] = []
 
     def opening(*asked: Any) -> Child:
-        opened.append((asked[-1], open_child(*asked)))
-        return opened[-1][1]
+        child = open_child(*asked)
+        wait = Mock(wraps=child.wait)
+        monkeypatch.setattr(child, "wait", wait)
+        opened.append((asked[-1], child, wait))
+        return child
 
     monkeypatch.setattr(children, "open_child", opening)
     told: list[object] = []
-    hung, ended = [0.1, 0.1, 0.0, 0.0], [60.0, 60.0, 0.0]
+    hung, ended = [0.1, 0.2, 0.0, 60.0], [60.0, 0.0]
     for op, left in (("hang", hung), ("late", ended)):
         before = set(threading.enumerate())
         children.once(
@@ -95,6 +99,6 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
         for thread in started:
             thread.join(5.0)
     assert list(map(type, told)) == [children.SourceLate, children.SourceGone]
-    assert (hung, ended) == ([], [0.0])
-    limits_and_causes = [(limit, child.cause) for limit, child in opened]
-    assert limits_and_causes == [(None, "late"), (None, None)]
+    assert (hung, ended) == ([60.0], [0.0])
+    ends = [(limit, child.cause, wait.mock_calls) for limit, child, wait in opened]
+    assert ends == [(None, "late", [call(0.1), call(0.2)]), (None, None, [call(60.0)])]

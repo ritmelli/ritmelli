@@ -95,8 +95,9 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     after = before._replace(state=QUEUE)
     last = standby.RECHECK / 2
     end = standby.PREPARE
-    gone = 40 + standby.WAIT - last
-    times = iter([*[0] * 9, end - last, end, *[32] * 6, *[40] * 4, gone])
+    times = iter(
+        [*[0] * 9, end - last, end, *[32] * 6, *[40] * 4, 40 + standby.WAIT - last]
+    )
     monkeypatch.setattr(children, "clock", lambda: next(times))
     snapshots = [before, before, after, after]
     with patch.object(keeper, "snapshot", side_effect=snapshots):
@@ -125,5 +126,6 @@ def test_fallback_after_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     with patch.object(standby, "wait") as waiting:
         run.resolve(second, events.append)
     waiting.assert_not_called()
-    assert events == [Resolved(second, STREAM)] and calls[1][2]() == last
+    assert events == [Resolved(second, STREAM)]
+    assert calls[1][2]() == last
     assert 3.5 < asked[1][2] == run.RESOLVE_TIMEOUT - standby.WAIT

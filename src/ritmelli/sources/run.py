@@ -99,20 +99,24 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
+def _wanted(
+    effect: Resolve, emit: Emit, why: str = "no longer requested"
+) -> bool | None:
+    """Raises once nobody asks for the track any more. For the deck, says whether it is
+    dry on that track."""
     owner = getattr(emit, "__self__", None)
     if not effect.similar or not isinstance(owner, Keeper):
-        return
+        return None
     state = owner.snapshot().state
     if effect.lane == "transition.next":
         items = state[QueueState].items
         finding = state[TransitionState].stage == "finding"
         if finding and items and items[0].ref == effect.ref:
-            return
+            return None
     else:
-        track = state[PlaybackState].track
-        if track is not None and track.ref == effect.ref:
-            return
+        deck = state[PlaybackState]
+        if deck.track is not None and deck.track.ref == effect.ref:
+            return deck.status == "loading" and not deck.starting
     raise children.NotRequested(why)
 
 
@@ -123,14 +127,6 @@ def _retrying(effect: Resolve, emit: Emit) -> bool:
         and isinstance(owner, Keeper)
         and owner.snapshot().state[QueueState].retrying == effect.ref
     )
-
-
-def _dry(emit: Emit) -> bool:
-    owner = getattr(emit, "__self__", None)
-    if not isinstance(owner, Keeper):
-        return False
-    deck = owner.snapshot().state[PlaybackState]
-    return deck.status == "loading" and not deck.starting
 
 
 def _stream(
@@ -166,12 +162,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
                 stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
             prepared = standby.audio(
-                effect,
-                target,
-                wanted,
-                stream,
-                retrying=_retrying(effect, emit),
-                dry=partial(_dry, emit),
+                effect, target, wanted, stream, retrying=_retrying(effect, emit)
             )
             if prepared is None and effect.stream_error is not None:
                 wanted(effect.stream_error)

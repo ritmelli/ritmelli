@@ -198,6 +198,7 @@ def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(
     for timeout, at in ((find, early), (find, late), (None, 9e9)):
         now[0] = 5.0
         children.once("planted", {}, timeout, lambda _: None, told.append)
+        assert opened.call_args.args[-1] == timeout
         now[0] = at
         opened.call_args.args[1](None)
     child.send.side_effect = OSError(22, "Invalid argument")

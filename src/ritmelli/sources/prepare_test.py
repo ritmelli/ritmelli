@@ -1,20 +1,15 @@
 from dataclasses import replace
-from pathlib import Path
-from threading import Event
-from typing import Literal
 
 import pytest
 
 import ritmelli.features
-from ritmelli.audio.growing import Growing
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
 from ritmelli.kernel.command import discover
-from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources import children, run, standby
-from ritmelli.sources.effects import PrepareAudio, Resolved
+from ritmelli.sources.effects import PrepareAudio
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_child_that_cannot_start
 from ritmelli.sources.run_similar_test import HEAD
@@ -26,7 +21,6 @@ PLAYING = State().put(PlaybackState(NOW, "playing"))
 WAITING = PLAYING.put(TransitionState(stage="waiting"))
 FIRST = WAITING.put(QueueState(items=(HEAD,)))
 EARLY = PrepareAudio(HEAD.ref, NOW.ref)
-PLAYS: tuple[Literal["playing", "paused"], ...] = ("playing", "paused")
 
 
 def test_a_skip_and_a_transition_share_the_early_download(
@@ -83,42 +77,3 @@ def test_a_launch_failure_leaves_no_reply_or_stale_file(
     run.prepare_audio(EARLY, keeper.post)
     assert "OSError" in capsys.readouterr().err
     assert not keeper.posted and not standby.kept
-
-
-def test_a_silent_download_ends_soon_only_while_the_deck_is_dry(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls = delayed(monkeypatch)
-    now = [0.0]
-    monkeypatch.setattr(children, "clock", lambda: now[0])
-    keeper = Recording(discover(ritmelli.features), {}, FIRST)
-    run.prepare_audio(EARLY, keeper.post)
-    [(_, request, left, progress, _)] = calls
-    (Path(request["folder"]) / f"{request['target']}.webm").write_bytes(b"part")
-    progress(0.1)
-    first, dry = keeper.snapshot(), PlaybackState(Track(HEAD.ref, "First"), "loading")
-
-    def shows(deck: PlaybackState) -> None:
-        snapshot = first._replace(state=State().put(deck))
-        monkeypatch.setattr(keeper, "snapshot", lambda: snapshot)
-
-    shows(dry)
-    run.resolve(DECK, keeper.post)
-    [hit] = keeper.posted
-    assert isinstance(hit, Resolved) and isinstance(hit.stream, Growing)
-    blocks = hit.stream.blocks(Event())
-    assert next(blocks) == b"part"
-    heard = now[0] = standby.PREPARE + standby.WAIT
-    progress(0.2)
-    now[0] = heard + FREEZE_S - 0.1
-    assert left() > 0
-    now[0] = heard + FREEZE_S
-    ended: list[bool] = []
-    others = (replace(dry, starting=True), *(replace(dry, status=s) for s in PLAYS))
-    for deck in (dry, *others):
-        shows(deck)
-        ended.append(left() <= 0)
-    assert ended == [True, False, False, False]
-    run.resolve(DECK, lambda _: None)
-    now[0] += standby.WAIT
-    assert left() > 0

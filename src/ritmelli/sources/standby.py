@@ -32,38 +32,34 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 class Life:
-    """A download goes on while a request waits for it, and while the deck reads its
-    file, until it is HUNG, or gave nothing for FREEZE_S and the deck is dry. To seek,
-    the deck closes the file: while the song is still on the deck, it has WAIT to open
-    the file again."""
+    """A download goes on until its first limit, and past it only while a request waits
+    for it or the deck reads its file. To seek, the deck closes the file: it has WAIT to
+    open it again. With no request waiting, the deck gives a silent download up after
+    HUNG, and after FREEZE_S when it is dry, also before the first limit."""
 
     def __init__(self, seconds: float) -> None:
-        self._read = self._piece = children.clock()
-        self.ends = [self._piece + seconds]
-        self._deck: tuple[Growing, Callable[[], None], Callable[[], bool]] | None = None
+        self._read = self.piece = children.clock()
+        self._limit = self.piece + seconds
+        self.waits: list[Resolve] = []
+        self._deck: tuple[Growing, Callable[[], bool | None]] | None = None
 
-    def grew(self) -> None:
-        self._piece = children.clock()
-
-    def play(
-        self, stream: Growing, wanted: Callable[[], None], dry: Callable[[], bool]
-    ) -> None:
+    def play(self, stream: Growing, wanted: Callable[[], bool | None]) -> None:
         self._read = children.clock()
-        self._deck = stream, wanted, dry
+        self._deck = stream, wanted
 
     def left(self) -> float:
-        now = children.clock()
-        ends = [*self.ends]
+        if self.waits:
+            return RECHECK
+        now, end = children.clock(), self._limit
         if self._deck is not None:
-            stream, wanted, dry = self._deck
-            hung = self._piece + (FREEZE_S if dry() else HUNG)
+            stream, wanted = self._deck
             if stream.has_reader:
                 self._read = now
-                ends.append(hung)
+                end = self.piece + HUNG
             with contextlib.suppress(children.NotRequested):
-                wanted()
-                ends.append(min(self._read + WAIT, hung))
-        return min(max(ends) - now, RECHECK)
+                silent = FREEZE_S if wanted() else HUNG
+                end = min(max(end, self._read + WAIT), self.piece + silent)
+        return min(end - now, RECHECK)
 
 
 @dataclass
@@ -126,7 +122,7 @@ def _download(target: str, timeout: float) -> Pending:
                 if stat.S_ISREG(info.st_mode) and info.st_size:
                     pending.ready.set_result(Growing(str(file)))
         if pending.ready.done() and (stream := pending.ready.result()) is not None:
-            pending.life.grew()
+            pending.life.piece = children.clock()
             stream.notify()
 
     def finish(answer: Mapping[str, Any] | children.SourceFailed) -> None:
@@ -212,7 +208,6 @@ def _start(
         return None, None
     pending.can_stream = False
     pending.deck_deadline = children.clock() + WAIT
-    pending.life.ends.append(pending.deck_deadline)
     try:
         return stream(), None
     except Exception as error:
@@ -237,26 +232,21 @@ def _wait(
     download: Pending,
     progressive: bool,
     timeout: float,
-    wanted: Callable[[], None],
+    wanted: Callable[[], object],
 ) -> None:
     deadline = download.deck_deadline or children.clock() + timeout
-    download.life.ends.append(deadline)
     left = deadline - children.clock()
     waiting: Future[Any] = download.ready if progressive else download.answer
-    try:
-        while not wait([waiting], timeout=min(left, RECHECK)).done:
-            wanted()
-            left = deadline - children.clock()
-            if left <= 0:
-                raise TimeoutError
+    while not wait([waiting], timeout=min(left, RECHECK)).done:
         wanted()
-    except Exception:
-        download.life.ends.remove(deadline)
-        raise
+        left = deadline - children.clock()
+        if left <= 0:
+            raise TimeoutError
+    wanted()
 
 
 def _watch(
-    target: str, pending: Pending, playing: Growing, wanted: Callable[[], None]
+    target: str, pending: Pending, playing: Growing, wanted: Callable[[], object]
 ) -> None:
     def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
         if playing.finished:
@@ -273,13 +263,13 @@ def _watch(
 def audio(
     effect: Resolve,
     target: str,
-    wanted: Callable[[], None],
+    wanted: Callable[[], bool | None],
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
-    dry: Callable[[], bool] = lambda: False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
+    waiting = contextlib.ExitStack()
     pending = None
     refused = None
     found = None
@@ -291,6 +281,8 @@ def audio(
         failed = effect.stream_error is not None
         if failed and download.served:
             return _retry_stream(target, download, stream)
+        download.life.waits.append(effect)
+        waiting.callback(download.life.waits.remove, effect)
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
@@ -301,7 +293,7 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            pending.life.play(growing, wanted, dry)
+            pending.life.play(growing, wanted)
             _watch(target, pending, growing, wanted)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
@@ -318,6 +310,8 @@ def audio(
             _release(kept, effect.ref, pending)
         _report(target, error)
         return _fallback(found, refused)
+    finally:
+        waiting.close()
     pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
