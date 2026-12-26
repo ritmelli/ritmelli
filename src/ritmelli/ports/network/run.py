@@ -1,5 +1,6 @@
 import ctypes
 import socket
+from collections import Counter
 from collections.abc import Iterator
 from ipaddress import IPv4Address, IPv4Interface, IPv4Network
 from typing import NamedTuple
@@ -22,13 +23,15 @@ class HomeAdapter(NamedTuple):
     """An address of a home network, and the adapter that has it. The first three fields
     tell a network from another that gives the same address. gateway is the one in
     the subnet of that address: ZeroTier says it is Ethernet, and its gateway is
-    25.255.255.254. hardware is False for what Windows does not say is a real card."""
+    25.255.255.254. hardware is False for what Windows does not say is a real card.
+    shared says that another adapter that is up, of any type, has the address too."""
 
     address: str
     adapter: int
     gateway: str | None
     hardware: bool
     metric: int
+    shared: bool
 
 
 class Address(ctypes.Structure):
@@ -115,6 +118,9 @@ def home_adapters() -> list[HomeAdapter]:
         table = ctypes.create_string_buffer(size.value)
     if error:
         return []
+    linked = _linked(Adapter, ctypes.addressof(table))
+    up = [each for each in linked if each.status == IF_OPER_STATUS_UP]
+    owners = Counter(_ip(one) for each in up for one in _linked(Unicast, each.unicast))
     return [
         HomeAdapter(
             str(address),
@@ -122,10 +128,10 @@ def home_adapters() -> list[HomeAdapter]:
             _gateway(adapter, unicast),
             hardware,
             adapter.ipv4_metric,
+            owners[address] > 1,
         )
-        for adapter in _linked(Adapter, ctypes.addressof(table))
+        for adapter in up
         if adapter.type in (IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211)
-        and adapter.status == IF_OPER_STATUS_UP
         for hardware in [_hardware(windows, adapter.luid)]
         for unicast in _linked(Unicast, adapter.unicast)
         if _home(address := _ip(unicast))

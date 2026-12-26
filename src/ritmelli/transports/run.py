@@ -8,7 +8,6 @@ import sys
 import threading
 import webbrowser
 from asyncio import sleep
-from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -273,9 +272,7 @@ def routed_address() -> str | None:
 def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
     """The ones that can have a site while the default route leaves by something else:
     a real card with a gateway, and an address that no other adapter has."""
-    had = Counter(each.address for each in adapters)
-    real = [each for each in adapters if each.hardware and each.gateway]
-    return [each for each in real if had[each.address] == 1]
+    return [e for e in adapters if e.hardware and e.gateway and not e.shared]
 
 
 def home_address(
@@ -316,8 +313,6 @@ async def at_home(running: Served, /) -> None:
             try:
                 adapters = home_adapters()
                 address = home_address(adapters, last)
-                here = (each for each in homes(adapters) if each.address == address)
-                last = next(here, last)
                 if home and (home.fell() or address != home.address):
                     await home.close()
                     running.hosts.discard(f"{home.address}:{running.port}")
@@ -335,6 +330,9 @@ async def at_home(running: Served, /) -> None:
                     else:
                         failed = False
                         running.hosts.add(f"{address}:{running.port}")
+                hosted = home and home.address
+                here = (each for each in homes(adapters) if each.address == hosted)
+                last = next(here, last)
             finally:
                 now = home and f"http://{home.address}:{running.port}{PAGE}"
                 if now != url:
