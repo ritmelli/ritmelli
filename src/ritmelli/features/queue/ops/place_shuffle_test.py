@@ -1,23 +1,24 @@
 from ritmelli.features.queue.ops.draw import draw
 from ritmelli.features.queue.ops.place import place
-from ritmelli.features.queue.ops.place_test import MOVED, NEW, Q1, Q2, S3, S4
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.ops.place_test import MOVED, MOVED_TOO, NEW, Q1, Q2, S3, S4
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import State
 
 LAST_OF_FOUR = 6
-Q20 = Entry("q20", "mock:twenty", "Twenty")
-S10 = Entry("q10", "mock:ten", "Ten", similar=True)
-MOVED_30 = Entry("q30", "mock:thirty", "Thirty", similar=True, pinned=True)
 
 
-def test_the_built_order_keeps_behind_a_moved_one_only_what_the_queue_does() -> None:
+def test_the_built_order_passes_a_moved_one_only_when_the_draw_can_pass_it() -> None:
     _, seed = draw(LAST_OF_FOUR, 4)
     for items, built, after in (
         ((S4, Q2, Q1, S3, MOVED), "q4 q1 q2 q5 q3", "q4 q1 q2 q9 q5 q3"),
         ((Q2, Q1, MOVED, S3), "q1 q2 q5 q3", "q1 q2 q5 q9 q3"),
         ((MOVED, Q2, Q1, S3), "q1 q2 q5 q3", "q1 q2 q5 q9 q3"),
         ((S3, S4, Q1), "q1 q3 q4", "q1 q9 q3 q4"),
-        ((Q1, Q20, MOVED_30, S3, S10), "q3 q10 q1 q20 q30", "q3 q10 q1 q20 q30 q9"),
+        (
+            (Q1, Q2, MOVED, S3, S4, MOVED_TOO),
+            "q3 q4 q1 q2 q5 q6",
+            "q3 q4 q1 q2 q5 q9 q6",
+        ),
         ((), "", "q9"),
     ):
         order, left = tuple(built.split()), tuple(after.split())

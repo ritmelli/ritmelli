@@ -10,7 +10,6 @@ next_qid = 5
 items = [
     {qid = "q1", ref = "mock:one", title = "One"},
     {qid = "q2", ref = "mock:two", title = "Two", similar = true},
-    {qid = "q3", ref = "mock:three", title = "Three", similar = true},
     {qid = "q4", ref = "mock:four", title = "Four", similar = true},
 ]
 
@@ -22,8 +21,8 @@ args = {on = true}
 [[step]]
 role = "pc"
 command = "move"
-args = {qid = "q1", to = 3}
-state = {"queue.items" = [{qid = "q2"}, {qid = "q3"}, {qid = "q4"}, {qid = "q1"}]}
+args = {qid = "q1", to = 2}
+state = {"queue.items" = [{qid = "q2"}, {qid = "q4"}, {qid = "q1"}]}
 
 [[step]]
 role = "remote"
@@ -34,7 +33,7 @@ args = {text = "four", mode = "queue"}
 role = "pc"
 command = "shuffle"
 args = {on = false}
-state = {"queue.items" = [{qid = "q1"}, {qid = "q4"}, {qid = "q2"}, {qid = "q3"}]}
+state = {"queue.items" = [{qid = "q1"}, {qid = "q4"}, {qid = "q2"}]}
 
 [[step]]
 role = "pc"
