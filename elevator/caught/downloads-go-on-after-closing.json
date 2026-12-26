@@ -10,5 +10,5 @@
     {"file": "src/ritmelli/sources/standby_failure_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "a5a98e2dba2b75b83a4fc75259e17869675aaf30c345e66b0621216257536543"
+  "fingerprint": "9f5fba35830e89cf94ee213e694d485c2ad184503c3586e80466fff0e7b94357"
 }
