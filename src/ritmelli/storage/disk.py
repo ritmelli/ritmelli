@@ -2,9 +2,10 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from ritmelli.kernel import Constant
@@ -15,7 +16,7 @@ TRIES = Constant(
     "tries",
     why="With STEP between two, the 1 s v0.7.0 gave another program to let go of a file.",
 )
-STEP = Constant(0.01, "s", why="Between two tries of a swap that Windows refuses.")
+STEP = Constant(0.01, "s", why="Between two tries of a file that Windows refuses.")
 
 
 @dataclass(frozen=True)
@@ -23,14 +24,29 @@ class Unreadable:
     reason: str
 
 
+def _patiently[T](act: Callable[[], T], /) -> T:
+    for _ in range(int(TRIES) - 1):
+        with suppress(PermissionError):
+            return act()
+        time.sleep(STEP)
+    return act()
+
+
 def read(path: Path, /) -> Json | Unreadable | None:
     try:
-        data: Json = json.loads(path.read_text(encoding="utf-8"))
+        return parsed(path.read_bytes())
     except FileNotFoundError:
         return None
-    except (OSError, ValueError) as error:
+    except OSError as error:
         return Unreadable(str(error))
-    return Unreadable("its JSON is null") if data is None else data
+
+
+def parsed(data: bytes, /) -> Json | Unreadable:
+    try:
+        found: Json = json.loads(data.decode().replace("\r\n", "\n"))
+    except ValueError as error:
+        return Unreadable(str(error))
+    return Unreadable("its JSON is null") if found is None else found
 
 
 def versioned(
@@ -51,6 +67,10 @@ def versioned(
     return data
 
 
+def read_bytes(path: Path, /) -> bytes:
+    return _patiently(path.read_bytes)
+
+
 def write(path: Path, data: Json, /) -> None:
     write_bytes(path, json.dumps(data, indent=1).encode())
 
@@ -65,12 +85,7 @@ def write_bytes(path: Path, data: bytes, /) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
-            with suppress(PermissionError):
-                os.replace(temporary, path)
-                return
-            time.sleep(STEP)
-        os.replace(temporary, path)
+        _patiently(partial(os.replace, temporary, path))
     except BaseException:
         Path(temporary).unlink()
         raise

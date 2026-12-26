@@ -217,6 +217,20 @@ def test_a_cut_old_shelf_gives_its_note_between_the_others_and_the_rest_opens(
     assert {p: p.is_file() and p.read_bytes() for p in tmp_path.rglob("*")} == before
 
 
+def test_a_cut_settings_file_and_a_cut_shelf_file_are_both_marked(
+    tmp_path: Path,
+) -> None:
+    library = tmp_path / "library"
+    library.mkdir()
+    for name in ("settings.json", "shelf.json"):
+        (library / name).write_bytes(b'{"version": 1')
+
+    state, _ = load(REGISTRY.slices, tmp_path)
+
+    marked = ("library/settings.json", "library/shelf.json")
+    assert state[LibraryState].unread == marked
+
+
 def test_the_keeper_starts_with_the_loaded_state_and_the_phone_sees_the_shelf(
     tmp_path: Path,
 ) -> None:

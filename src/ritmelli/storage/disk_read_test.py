@@ -28,7 +28,8 @@ def test_a_file_of_null_is_unreadable_and_not_missing(tmp_path: Path) -> None:
 
 
 def test_a_folder_in_place_of_the_file_is_unreadable(tmp_path: Path) -> None:
-    assert isinstance(disk.read(tmp_path), disk.Unreadable)
+    folder = disk.read(tmp_path)
+    assert isinstance(folder, disk.Unreadable) and folder.reason
 
 
 def test_a_file_as_v0_7_0_writes_it_reads_back(tmp_path: Path) -> None:

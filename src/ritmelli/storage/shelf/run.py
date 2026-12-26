@@ -139,7 +139,7 @@ def _audio(here: Path, name: str | None, /) -> Path | None:
 def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     here = folder / LIBRARY
     notes: list[str] = []
-    unread: list[str] = []
+    unread = [*state[LibraryState].unread]
     old, note = _old(here, notes, unread)
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)

@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/storage/settings/run.py"
+function = "_held"
+change = "{'version': _, 'values': dict(values), **unknown} -> {'values': dict(values), **unknown}"
+why = "disk.versioned lets in only version 1 today, and the save writes the version among the unknown keys over its own, which is also 1. The key stays out for the day VERSION goes up."

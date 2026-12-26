@@ -110,6 +110,10 @@ pt = "O arquivo {file} da pasta de dados do Ritmelli não abriu. Os discos que s
 en = "The file {file} in the Ritmelli data folder didn't open. The records only it holds are not on the shelf, and the shelf can't change while Ritmelli is open. Ritmelli keeps the file as it is."
 pt = "O arquivo {file} da pasta de dados do Ritmelli não abriu. Os discos que só ele guarda não estão na prateleira, e a prateleira não pode mudar enquanto o Ritmelli estiver aberto. O Ritmelli mantém o arquivo como está."
 
+["shelf.settings_unread"]
+en = "The file {file} in the Ritmelli data folder didn't open, so the choices it holds, such as the volume and the microphone, are not in use. What you choose from now on is saved, and Ritmelli first copies this file in the same folder, under a name that starts with settings.unopened."
+pt = "O arquivo {file} da pasta de dados do Ritmelli não abriu, e as escolhas que ele guarda, como o volume e o microfone, não estão em uso. O que você escolher a partir de agora é salvo, e antes disso o Ritmelli copia esse arquivo na mesma pasta, com um nome que começa com settings.unopened."
+
 ["shelf.retry"]
 en = "Try again"
 pt = "Tentar novamente"
