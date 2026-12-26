@@ -1,3 +1,4 @@
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part
 from ritmelli.machine.watch.parts_test import scripted
+from ritmelli.ports.window import run as window
 from ritmelli.reports.allowlist_test import SECRETS
 
 NIGHT = 8 * 3600.0
@@ -23,10 +25,12 @@ class Pc:
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
+        self.loop = Mock(is_closed=lambda: False)
 
     def told(self, *held: float, sound: str | None) -> list[tuple[str, Any]]:
-        """The code and the numbers of each line. `sound` is the script of the sound,
-        and None leaves the one of the app."""
+        """The code and the numbers of each line. `sound` is the script of the only part
+        there is, and None leaves the parts of the app, with a connection that never
+        answers."""
         now, left, ended = NIGHT, iter(held), threading.Event()
 
         class Paced(threading.Event):
@@ -43,12 +47,13 @@ class Pc:
         self.patch.setattr(start, "time", SimpleNamespace(monotonic=lambda: now))
         if sound is not None:
 
-            def only(began: float, /) -> list[Part]:
+            def only(_loop: object, began: float, /) -> list[Part]:
                 return [scripted(sound, began)]
 
             self.patch.setattr(start, "parts", only)
         self.recorded.clear()
-        stop = start.start()
+        self.loop.reset_mock()
+        stop = start.start(self.loop)
         assert ended.wait(1)
         stop()
         return [(each["code"], each["numbers"]) for each in self.recorded]
@@ -59,13 +64,32 @@ def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     return Pc(recorded, monkeypatch)
 
 
-def test_a_sound_that_gives_no_new_frame_is_told_once(pc: Pc) -> None:
-    frames = iter([0, 0, 0, 0, 0, 0, 1])
-    pc.patch.setattr(audio, "meter", lambda: meter(next(frames), 0.0))
-    assert pc.told(*[0.0] * 7, sound=None) == [
+def test_each_part_is_told_in_its_own_time_and_off_windows_there_is_no_window(
+    pc: Pc,
+) -> None:
+    def told_on(platform: str) -> list[tuple[str, Any]]:
+        meters = iter([None, *(meter(each, 0.0) for each in (0, 0, 0, 0, 0, 1, 2, 3))])
+        hung = iter([None, None, *[threading.get_ident()] * 6, None])
+        pc.patch.setattr(audio, "meter", lambda: next(meters))
+        pc.patch.setattr(window, "hung", lambda: next(hung))
+        pc.patch.setattr(sys, "platform", platform)
+        told = pc.told(*[0.0] * 9, sound=None)
+        pc.loop.call_soon_threadsafe.assert_called_once()
+        return told
+
+    anywhere = [
         ("stall.sound", {"seconds": 3.0}),
-        ("stall.sound", {"over": True, "lasted_seconds": 6.0}),
+        ("stall.connection", {"seconds": 5.0}),
+        ("stall.sound", {"over": True, "lasted_seconds": 5.0}),
     ]
+    assert told_on("linux") == anywhere
+    assert told_on("win32") == [
+        *anywhere,
+        ("stall.window", {"seconds": 5.0}),
+        ("stall.window", {"over": True, "lasted_seconds": 7.0}),
+    ]
+    stuck = pc.recorded[3]["threads"][0]
+    assert (stuck["stuck"], stuck["name"]) == (True, "MainThread")
 
 
 def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -> None:
@@ -105,7 +129,7 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     monkeypatch.setattr(start, "Event", Eager)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
-    stop = start.start()
+    stop = start.start(Mock())
     assert hung.wait(5)
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
     began = time.monotonic()

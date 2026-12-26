@@ -208,7 +208,7 @@ def served(port: int, /) -> Served:
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()
-    stop_stall_watch = stall_watch.start()
+    stop_stall_watch = stall_watch.start(loop)
     keeper.post(CoversDue())
     thread.start()
 

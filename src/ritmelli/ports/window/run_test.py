@@ -263,6 +263,7 @@ def lived(
     monkeypatch.setattr(webbrowser, "open", no_browser)
     monkeypatch.setattr(ctypes, "WinDLL", User32, raising=False)
     monkeypatch.setattr(run, "windows", [])
+    monkeypatch.setattr(run, "handle_threads", [])
     monkeypatch.setattr(run, "close_asked", threading.Event())
     monkeypatch.setattr(run, "take_off_title_bar", window.take_off_title_bar)
     run.show(URL, "Ritmelli", folder, lambda event: posting() or done.append(event))

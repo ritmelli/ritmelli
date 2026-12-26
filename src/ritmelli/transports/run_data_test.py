@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import shutil
@@ -177,9 +178,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
-    def watched() -> Callable[[], None]:
+    def watched(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
         happened.append("watch started")
-        return lambda: happened.append("watch stopped")
+        return lambda: happened.append(("watch stopped", loop.is_closed()))
 
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(run, "download_into", happened.append)
@@ -202,7 +203,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "watch started",
         CoversDue(),
         "keeper stopped",
-        "watch stopped",
+        ("watch stopped", True),
         "sound stopped",
         "closed",
     ]
