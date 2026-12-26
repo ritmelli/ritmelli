@@ -52,19 +52,16 @@ def test_a_deck_loading_a_video_that_still_downloads_waits_for_its_file_paused_o
 
 
 @pytest.mark.parametrize(
-    ("download", "deck"),
-    (
-        (replace(RUNNING, status="done"), LOADING),
-        (replace(RUNNING, id="youtube:ccccccccccc"), LOADING),
-    ),
+    "download",
+    (replace(RUNNING, status="done"), replace(RUNNING, id="youtube:ccccccccccc")),
 )
 def test_a_deck_with_no_download_of_its_video_running_says_why(
-    download: Download, deck: PlaybackState
+    download: Download,
 ) -> None:
     library = State().put(LibraryState(downloads=(download,)))
     why = {"title": "Two", "detail": "403"}
     error = Message("queue.play_failed", why, 'Couldn\'t play "Two" (403).')
-    assert deck_failed(library.put(deck), FORBIDDEN) == Outcome(
+    assert deck_failed(library.put(LOADING), FORBIDDEN) == Outcome(
         library.put(PlaybackState(error=error)),
         effects=STOPPED,
         events=MOVED,
