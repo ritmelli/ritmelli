@@ -5,6 +5,7 @@ the SYSTEM tasks, and each ritmelli.exe that runs, until the stop file is there.
 import ctypes
 import getpass
 import json
+import subprocess
 import sys
 import time
 from ctypes import wintypes
@@ -12,8 +13,8 @@ from pathlib import Path
 
 EXE = "ritmelli.exe"
 WM_GETTEXT, SNAP_PROCESS, UOI_NAME = 0xD, 2, 2
-user32 = ctypes.WinDLL("user32")
-kernel32 = ctypes.WinDLL("kernel32")
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 Each = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 Named = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.LPWSTR, wintypes.LPARAM)
 MAXIMUM_ALLOWED = 0x02000000
@@ -34,6 +35,7 @@ class Process(ctypes.Structure):
     ]
 
 
+user32.EnumWindows.argtypes = [Each, wintypes.LPARAM]
 user32.EnumWindowStationsW.argtypes = [Named, wintypes.LPARAM]
 user32.OpenWindowStationW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL, wintypes.DWORD]
 user32.OpenWindowStationW.restype = wintypes.HANDLE
@@ -42,6 +44,11 @@ user32.EnumDesktopsW.argtypes = [wintypes.HANDLE, Named, wintypes.LPARAM]
 user32.OpenDesktopW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 user32.OpenDesktopW.restype = wintypes.HANDLE
 user32.SetThreadDesktop.argtypes = [wintypes.HANDLE]
+user32.GetThreadDesktop.argtypes = [wintypes.DWORD]
+user32.GetThreadDesktop.restype = wintypes.HANDLE
+user32.EnumThreadWindows.argtypes = [wintypes.DWORD, Each, wintypes.LPARAM]
+kernel32.Thread32First.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+kernel32.Thread32Next.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 user32.EnumDesktopWindows.argtypes = [wintypes.HANDLE, Each, wintypes.LPARAM]
 user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.EnumChildWindows.argtypes = [wintypes.HWND, Each, wintypes.LPARAM]
@@ -59,6 +66,31 @@ kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Process)]
 kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(Process)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+class Thread(ctypes.Structure):
+    _fields_ = [
+        ("size", wintypes.DWORD),
+        ("usage", wintypes.DWORD),
+        ("tid", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+        ("base", wintypes.LONG),
+        ("delta", wintypes.LONG),
+        ("flags", wintypes.DWORD),
+    ]
+
+
+def threads(pids):
+    snapshot = kernel32.CreateToolhelp32Snapshot(4, 0)
+    each = Thread(size=ctypes.sizeof(Thread))
+    found = []
+    more = kernel32.Thread32First(snapshot, ctypes.byref(each))
+    while more:
+        if each.pid in pids:
+            found.append(each.tid)
+        more = kernel32.Thread32Next(snapshot, ctypes.byref(each))
+    kernel32.CloseHandle(snapshot)
+    return found
 
 
 def station():
@@ -112,7 +144,8 @@ def desktops():
             else:
                 refused.add(f"{name}\\{each}")
     user32.SetProcessWindowStation(mine[1])
-    return found
+    own = user32.GetThreadDesktop(kernel32.GetCurrentThreadId())
+    return [(f"{mine[0]}\\its own desktop", mine[1], own), *found]
 
 
 def shown(pids, places):
@@ -127,8 +160,44 @@ def shown(pids, places):
                 found.append((window, owner.value, place, handle, desktop))
             return True
 
-        user32.EnumDesktopWindows(desktop, Each(each), 0)
+        ctypes.set_last_error(0)
+        if not user32.EnumDesktopWindows(desktop, Each(each), 0):
+            errors[f"EnumDesktopWindows {place}"] = ctypes.get_last_error()
+        if desktop == places[0][2]:
+            ctypes.set_last_error(0)
+            if not user32.EnumWindows(Each(each), 0):
+                errors["EnumWindows"] = ctypes.get_last_error()
+            for tid in threads(pids):
+                user32.EnumThreadWindows(tid, Each(each), 0)
     return found
+
+
+def noted(pids, places, now, windows):
+    for window, pid, place, handle, desktop in shown(pids, places):
+        if window not in windows:
+            time.sleep(0.2)
+            user32.SetProcessWindowStation(handle)
+            user32.SetThreadDesktop(desktop)
+            windows[window] = {
+                "pid": pid,
+                "at": now,
+                "place": place,
+                "class": kind(window),
+                "visible": bool(user32.IsWindowVisible(window)),
+                "texts": texts(window),
+            }
+
+
+def sees_a_dialog_of_its_own(places):
+    line = "import ctypes; ctypes.windll.user32.MessageBoxW(0, 'the text', 'the title', 0)"
+    with subprocess.Popen([sys.executable, "-I", "-c", line]) as child:
+        found = {}
+        until = time.monotonic() + 15
+        while time.monotonic() < until and not [w for w in found.values() if w["class"] == "#32770"]:
+            noted({child.pid}, places, 0, found)
+            time.sleep(0.1)
+        child.kill()
+    return list(found.values())
 
 
 def kind(window):
@@ -156,34 +225,26 @@ def texts(window):
 
 folder = Path(sys.argv[1])
 began = time.monotonic()
-refused, total = set(), {}
+refused, total, errors = set(), {}, {}
 processes, windows, looks = {}, {}, 0
 places = desktops()
+tried = sees_a_dialog_of_its_own(places)
+total.clear()
 (folder / "ready").write_text(f"{getpass.getuser()} in {station()}", "utf-8")
 while not (folder / "stop").exists() and time.monotonic() - began < 300:
     now = round(time.monotonic() - began, 2)
     pids = running()
     for pid in pids:
         processes.setdefault(pid, [now, now])[1] = now
-    for window, pid, place, handle, desktop in shown(pids, places):
-        if window not in windows:
-            time.sleep(0.2)
-            user32.SetProcessWindowStation(handle)
-            user32.SetThreadDesktop(desktop)
-            windows[window] = {
-                "pid": pid,
-                "at": now,
-                "place": place,
-                "class": kind(window),
-                "visible": bool(user32.IsWindowVisible(window)),
-                "texts": texts(window),
-            }
+    noted(pids, places, now, windows)
     looks += 1
     time.sleep(0.02)
 seen = {
     "looks": looks,
     "places": [place for place, _, _ in places],
     "refused": sorted(refused),
+    "errors": errors,
+    "tried": tried,
     "others": {place: count // max(looks, 1) for place, count in total.items()},
     "processes": [
         {"pid": pid, "first": first, "last": last} for pid, (first, last) in processes.items()

@@ -80,6 +80,9 @@ function Test-Folder([bool]$Ends) {
   $seen = Stop-Watcher
   "the watcher looked $($seen.looks) times at $($seen.places -join ', '); it could not open: $($seen.refused -join ', ')"
   "  windows there, of every process, at each look: $($seen.others | ConvertTo-Json -Compress)"
+  "  errors: $($seen.errors | ConvertTo-Json -Compress)"
+  $tried = @($seen.tried | Where-Object { $_.class -eq '#32770' })
+  "  a dialog of its own, opened first to try the watcher: $(if ($tried) { "seen on $($tried[0].place), visible $($tried[0].visible), $($tried[0].texts -join ' / ')" } else { "NOT SEEN: $($seen.tried | ConvertTo-Json -Compress)" })"
   foreach ($p in $seen.processes) { "  ritmelli.exe pid $($p.pid), seen for $([math]::Round($p.last - $p.first, 2)) s" }
   $windows = @($seen.windows | Where-Object { $_ })
   "windows of ritmelli.exe, shown or hidden: $($windows.Count)"
