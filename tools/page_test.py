@@ -102,8 +102,10 @@ def test_the_page_is_the_one_of_the_commit_in_a_folder_like_one_made_by_hand(
         (root / "ui/src/main.js").unlink()
         planted(root, dict.fromkeys(CHANGED, "changed("))
         git(root, "add", "LICENSE", "src", "ui/index.html")
-        script = shutil.copy(Path(__file__).with_name("page.py"), root / "src")
-        argv = [sys.executable, script, f"../site/{root.name}", *OPTIONS]
+        for tool in ("check.py", "page.py"):
+            shutil.copy(Path(__file__).with_name(tool), root / "src")
+        script = [sys.executable, "-Werror", str(root / "src/page.py")]
+        argv = [*script, f"../site/{root.name}", *OPTIONS]
         subprocess.run(argv, cwd=root, check=True, timeout=10)
         assert held(f"site/{root.name}") == whole
     modes = {(path.is_file(), path.stat().st_mode) for path in Path("site").rglob("*")}
@@ -190,6 +192,4 @@ def test_it_says_in_one_line_what_it_cannot_use_or_read_and_writes_nothing(
     git(clone, "init", "-q")
     told.append(failed("new", *OPTIONS))
     needs = "no page written: it comes from the commit that this clone is on, and git"
-    assert told.pop(0) == f"{needs} is not on this PC"
-    assert [line.startswith(f"{needs} gives none: ") for line in told] == [True] * 3
-    assert "\n" not in "".join(told)
+    assert told == [f"{needs} is not on this PC", *[f"{needs} gives none"] * 3]

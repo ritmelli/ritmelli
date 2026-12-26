@@ -15,7 +15,6 @@ reach the app, so it ends in /."""
 import argparse
 import re
 import signal
-import subprocess
 import sys
 import tarfile
 from io import BytesIO
@@ -23,21 +22,20 @@ from pathlib import Path
 from shutil import rmtree
 from uuid import uuid4
 
-ROOT = Path(__file__).resolve().parents[1]
+from check import ran
+
+ROOT = Path(__file__).parents[1]
 ARCHIVE = "git --git-dir=.git -c core.attributesFile= archive HEAD LICENSE src ui"
-GIT_TIMEOUT = 60.0
 NO_PAGE = "no page written: it comes from the commit that this clone is on, and git"
 
 
 def committed() -> bytes:
-    git = ARCHIVE.split()
     try:
-        done = subprocess.run(git, cwd=ROOT, capture_output=True, timeout=GIT_TIMEOUT)
+        done = ran(ROOT, [*ARCHIVE.split()])
     except FileNotFoundError:
         sys.exit(f"{NO_PAGE} is not on this PC")
     if done.returncode:
-        said = " ".join(done.stderr.decode(errors="replace").split())
-        sys.exit(f"{NO_PAGE} gives none: {said}")
+        sys.exit(f"{NO_PAGE} gives none")
     return done.stdout
 
 
