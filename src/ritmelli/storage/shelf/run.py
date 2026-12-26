@@ -146,7 +146,8 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    saves, undeletable = Saves(here / NAME), shelf.blocked or note
+    _, kept = file.written(shelf, [*map(asdict, records)], files)
+    saves, undeletable = Saves(here / NAME, kept), shelf.blocked or note
     memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {})]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
@@ -178,7 +179,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     rows = [asdict(record) for record in effect.shelf]
     now.shelf, data = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
-    now.saves.write(data, emit)
+    now.saves.write(data, data, emit)
 
 
 @runs(FindAudio, rail="storage")

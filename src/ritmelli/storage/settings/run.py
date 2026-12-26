@@ -104,7 +104,9 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(Saves(path), fields, values, unknown, blocked)]
+    start = {name: getattr(state[kind], at) for name, (kind, at) in fields.items()}
+    saves = Saves(path, {**start, **values})
+    memory[:] = [Opened(saves, fields, values, unknown, blocked)]
     return state, tuple(notes)
 
 
@@ -127,4 +129,5 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    now.saves.write({"version": VERSION, "values": now.values, **now.unknown}, emit)
+    data: Json = {"version": VERSION, "values": now.values, **now.unknown}
+    now.saves.write(data, {**now.saves.kept, **now.values}, emit)

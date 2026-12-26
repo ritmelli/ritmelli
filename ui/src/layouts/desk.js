@@ -51,7 +51,8 @@ await new Promise((done) => {
  * and 24 px clear of the side panel. Else it moves left only as far as that clearance needs, never past the margin at
  * the left of the window, and is narrower only where the two margins leave less room. In the compact window it is the
  * width of the window less 24 px on each side. It measures as it opens, since the keys beside the pill can move it with
- * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert.
+ * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert, except
+ * the alert of changes not saved.
  * @param {HTMLElement} place
  * @param {HTMLElement} pill
  * @param {HTMLElement} panel

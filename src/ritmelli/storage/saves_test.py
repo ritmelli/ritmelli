@@ -1,7 +1,7 @@
 import random
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from contextlib import nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -22,29 +22,20 @@ from ritmelli.storage.start import load
 SHELF = "library/shelf.json"
 SETTINGS = "library/settings.json"
 SLICES = (LibraryState, MixState, DevicesState, TelemetryState)
-EMPTY = (
+ONE = Record("r1", "One", None, None, None, None, "2000")
+CHANGES = (
+    SaveShelf((ONE,)),
+    SaveShelf((replace(ONE, title="Renamed"),)),
     SaveShelf(()),
+    SaveSettings("mix.volume", 0.5),
     SaveSettings("mix.volume", 0.0),
-    SaveSettings("devices.chosen_headphones", ""),
     SaveSettings("mix.auto_level", False),
+    SaveSettings("mix.auto_level", True),
+    SaveSettings("devices.chosen_headphones", "usb"),
+    SaveSettings("devices.chosen_headphones", ""),
+    SaveSettings("telemetry.choice", "off"),
     SaveSettings("telemetry.choice", None),
 )
-
-
-def changes(
-    draw: random.Random,
-) -> Iterator[tuple[Sequence[str], SaveShelf | SaveSettings]]:
-    for step in range(80):
-        full = draw.sample((SHELF, SETTINGS), draw.randint(0, 2))
-        if draw.choice((SHELF, SETTINGS)) == SHELF:
-            record = Record("r1", f"T{step}", None, None, None, None, "2000")
-            yield full, SaveShelf((record,))
-        else:
-            yield full, SaveSettings("mix.volume", step / 100)
-    yield (), SaveShelf((Record("r1", "Last", None, None, None, None, "2000"),))
-    for each in EMPTY:
-        yield (SHELF, SETTINGS), each
-        yield (), each
 
 
 def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_change(
@@ -62,7 +53,10 @@ def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_chang
     monkeypatch.setattr(disk, "write_bytes", written)
     load(SLICES, tmp_path)
     state, asked, values = State(), dict[str, Json](), dict[str, Json]()
-    for full, change in changes(draw):
+    for step in range(200):
+        drawn = step >= len(CHANGES)
+        change = draw.choice(CHANGES) if drawn else CHANGES[step]
+        full = draw.sample((SHELF, SETTINGS), draw.randint(0, 2)) if drawn else ()
         before, turned = state, list[Event]()
         file = SHELF if isinstance(change, SaveShelf) else SETTINGS
         failure = pytest.raises(OSError, match="The write failed")
@@ -80,5 +74,34 @@ def test_each_failed_write_raises_and_a_file_is_told_once_while_it_lacks_a_chang
             state = save_turned(state, event).state
         behind = {each for each in asked if disk.read(tmp_path / each) != asked[each]}
         assert {*state[LibraryState].unsaved} == behind
-        assert (file in behind) == (file in full)
+        assert file in full or file not in behind
         assert len(turned) == (state != before)
+
+
+def test_a_change_put_back_on_a_full_disk_leaves_nothing_unsaved_but_another_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    load(SLICES, tmp_path)
+    save_shelf(SaveShelf((ONE,)), print)
+    values: Json = {"mix.volume": 0.5, "mix.gone": 1}
+    disk.write(tmp_path / SETTINGS, {"version": 1, "values": values})
+    load(SLICES, tmp_path)
+    monkeypatch.setattr(disk, "write_bytes", full)
+    turned: list[Event] = []
+    for name, value, count in (
+        ("mix.volume", 1.0, 1),
+        ("mix.auto_level", False, 1),
+        ("mix.volume", 0.5, 1),
+        ("mix.auto_level", True, 2),
+    ):
+        with pytest.raises(OSError, match="No space left"):
+            save_settings(SaveSettings(name, value), turned.append)
+        assert len(turned) == count
+    for shelf in (), (ONE,):
+        with pytest.raises(OSError, match="No space left"):
+            save_shelf(SaveShelf(shelf), turned.append)
+    told = ((file, unsaved) for file in (SETTINGS, SHELF) for unsaved in (True, False))
+    assert turned == [SaveTurned(file, unsaved) for file, unsaved in told]

@@ -144,7 +144,6 @@ forbidden_modules =
     ritmelli.storage.disk
     ritmelli.storage.loudness
     ritmelli.storage.phones
-    ritmelli.storage.saves
     ritmelli.storage.settings
     ritmelli.storage.shelf
     ritmelli.storage.start
