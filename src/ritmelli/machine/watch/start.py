@@ -1,6 +1,7 @@
 """The stall watch: a thread that asks each part of the app, each TURN_S, whether it
 goes on, and records one that does not. It only reads, and restarts nothing."""
 
+import asyncio
 import time
 from collections.abc import Callable, Sequence
 from threading import Event, Thread
@@ -28,13 +29,13 @@ class Watch:
                 part.see(now)
 
 
-def start() -> Callable[[], None]:
+def start(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
     """Gives what stops it. A turn that breaks leaves a fault, and the next one runs."""
     stopped = Event()
 
     def watch() -> None:
         now = time.monotonic()
-        watching = Watch(parts(now), now)
+        watching = Watch(parts(loop, now), now)
         while not stopped.wait(TURN_S):
             try:
                 watching.turn(time.monotonic())

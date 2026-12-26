@@ -3,7 +3,7 @@ import webbrowser
 from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, Lock, get_ident
 
 import webview
 
@@ -44,6 +44,7 @@ USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
 
 windows: list[webview.Window] = []
+handle_threads: list[tuple[int, int]] = []
 close_asked = Event()
 
 
@@ -261,7 +262,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
-    window.events.shown += lambda: windows.append(window)
+    _listed(window)
     window.events.maximized += tell
     window.events.restored += tell
     _remember(folder, window, place)
@@ -269,6 +270,30 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )
+
+
+def _listed(window: webview.Window, /) -> None:
+    """Lists the window once it shows, with its handle and its thread for hung(). Only
+    before_show runs on that thread."""
+
+    def before_show() -> None:
+        own = window.native.Handle.ToInt64(), get_ident()
+        window.events.shown += lambda: handle_threads.append(own)
+
+    window.events.before_show += before_show
+    window.events.shown += lambda: windows.append(window)
+    window.events.closed += handle_threads.clear
+
+
+def hung() -> int | None:
+    """The ident of the thread of a window that Windows says does not respond. Windows
+    answers for the window, so this never waits for it."""
+    stuck = (
+        thread
+        for handle, thread in handle_threads
+        if ctypes.windll.user32.IsHungAppWindow(ctypes.c_void_p(handle))
+    )
+    return next(stuck, None)
 
 
 def _remember(

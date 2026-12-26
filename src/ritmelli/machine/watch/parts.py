@@ -1,6 +1,10 @@
 """The parts of the app that must always go on, and how each shows that it did: the
-sound, by its frame. Asking one takes no lock of the sound and waits for nobody."""
+sound by its frame, the connection by an answer, the window by what Windows says of it.
+Asking one takes no lock of the sound and waits for nobody."""
 
+import asyncio
+import contextlib
+import sys
 import threading
 from collections.abc import Callable
 from typing import LiteralString
@@ -8,7 +12,8 @@ from typing import LiteralString
 from ritmelli import diagnostics
 from ritmelli.audio import run as audio
 from ritmelli.health.episode import QUIET_S
-from ritmelli.machine.watch.tuning import SOUND_S
+from ritmelli.machine.watch.tuning import CONNECTION_S, SOUND_S, WINDOW_S
+from ritmelli.ports.window import run as window
 
 SOUND_THREAD = "ritmelli-sound"
 
@@ -64,5 +69,39 @@ def sound() -> Ask:
     return ask
 
 
-def parts(now: float, /) -> list[Part]:
-    return [Part("stall.sound", SOUND_S, sound(), now)]
+def connection(loop: asyncio.AbstractEventLoop, /) -> Ask:
+    """The loop that answers each page. It is asked again only once it answered. A
+    closed one is an app that closes, and not a stall."""
+    thread: int | None = None
+    answered = True
+
+    def answer() -> None:
+        nonlocal thread, answered
+        thread, answered = threading.get_ident(), True
+
+    def ask() -> tuple[bool, int | None]:
+        nonlocal answered
+        if not (answered or loop.is_closed()):
+            return False, thread
+        answered = False
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(answer)
+        return True, thread
+
+    return ask
+
+
+def responds() -> tuple[bool, int | None]:
+    hung = window.hung()
+    return hung is None, hung
+
+
+def parts(loop: asyncio.AbstractEventLoop, now: float, /) -> list[Part]:
+    """Only Windows says that a window hangs, so off Windows the window is no part."""
+    asked = [
+        Part("stall.sound", SOUND_S, sound(), now),
+        Part("stall.connection", CONNECTION_S, connection(loop), now),
+    ]
+    if sys.platform == "win32":
+        asked.append(Part("stall.window", WINDOW_S, responds, now))
+    return asked
