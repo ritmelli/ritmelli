@@ -40,4 +40,5 @@ def similar_found(state: State, event: SimilarFound, /) -> Outcome[Result]:
         Outcome(looked.state) if again else ask_similar(looked.state)
     )
     effects = (*ordered.effects, *looked.effects, *asked.effects)
-    return replace(ordered, state=asked.state, effects=effects)
+    events = (*ordered.events, *looked.events)
+    return replace(ordered, state=asked.state, effects=effects, events=events)
