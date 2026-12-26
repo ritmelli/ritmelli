@@ -40,25 +40,34 @@ def test_a_moved_similar_entry_stays_put_unless_it_is_the_video_that_plays() -> 
 
 
 def test_a_moved_similar_entry_stops_naming_the_track_of_the_list_before() -> None:
-    kept = (PINNED, MINE, replace(PINNED, qid="q5"))
-    moved = tuple(replace(each, seed_title="Before") for each in kept)
-    queue = State().put(QueueState(items=moved))
-    dropped = drop_unpinned(queue, "youtube:aaaaaaaaaaa")
-    assert dropped[QueueState].items == kept
+    second = replace(PINNED, qid="q5")
+    named = [replace(each, seed_title="Before") for each in (PINNED, second)]
+    for queue, kept in (
+        ((named[0], MINE, named[1]), (PINNED, MINE, second)),
+        ((MINE, *named), (MINE, PINNED, second)),
+    ):
+        start = State().put(QueueState(items=queue))
+        dropped = drop_unpinned(start, "youtube:aaaaaaaaaaa")
+        assert dropped[QueueState].items == kept
 
 
-def test_a_moved_similar_entry_leaves_as_its_clip_or_its_album_track_plays() -> None:
-    clip, album, other, lyrics = (f"youtube:{each * 11}" for each in "cdef")
+def test_a_moved_similar_entry_leaves_as_a_video_of_the_same_album_track_plays() -> (
+    None
+):
+    clip, album, lyrics = (f"youtube:{each * 11}" for each in "cde")
+    other, near = "youtube:ccccccccccC", "youtube:ddddddddddD"
     track = AlbumTrack(album, "Four", None, None, None)
     rows = (
         VideoAlbumTrack("youtube:ggggggggggg", None),
         VideoAlbumTrack(clip, track),
-        VideoAlbumTrack(other, replace(track, ref="youtube:hhhhhhhhhhh")),
+        VideoAlbumTrack(other, replace(track, ref=near)),
         VideoAlbumTrack(lyrics, track),
     )
-    start = State().put(AutoplayState(looked_up=rows))
-    stays = replace(PINNED, qid="q5", ref=other)
-    for held, playing in ((album, clip), (clip, album), (album, lyrics)):
-        queue = QueueState(items=(replace(PINNED, ref=held), stays))
+    start = State().put(AutoplayState(on=False, looked_up=rows))
+    alone = replace(PINNED, qid="q6", ref="youtube:ggggggggggg")
+    stay = (replace(PINNED, qid="q5", ref=other), alone)
+    same = ((album, clip), (clip, album), (album, lyrics), (lyrics, album))
+    for held, playing in (*same, (clip, lyrics)):
+        queue = QueueState(items=(replace(PINNED, ref=held), *stay))
         dropped = drop_unpinned(start.put(queue), playing)
-        assert dropped[QueueState].items == (stays,)
+        assert dropped[QueueState].items == stay

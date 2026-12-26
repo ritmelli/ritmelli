@@ -3,9 +3,10 @@ items = [
     {qid = "q1", ref = "mock:one", title = "One", similar = true},
     {qid = "q2", ref = "mock:two", title = "Two"},
     {qid = "q3", ref = "mock:three", title = "Three", similar = true},
+    {qid = "q4", ref = "mock:four", title = "Four", similar = true, pinned = true},
 ]
 shuffle = true
-built_order = ["q3", "q2", "q1"]
+built_order = ["q3", "q2", "q4", "q1"]
 
 [[step]]
 role = "pc"
