@@ -1,6 +1,7 @@
 import asyncio
 import socket
 import threading
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from aiohttp import web
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.kernel import Emit, Event
 from ritmelli.machine import single_instance
+from ritmelli.ports.network.run import HomeAdapter
 from ritmelli.ports.window import run as window
 from ritmelli.sources import children
 from ritmelli.storage.legacy import folder
@@ -25,15 +27,17 @@ class Ended(BaseException):
 class Network:
     def __init__(
         self,
-        addresses: list[str | None],
+        addresses: Sequence[str | None],
         refused: set[int],
         falls: set[int],
         error: type[Exception] = OSError,
+        adapters: Sequence[list[HomeAdapter]] = (),
     ) -> None:
         self.addresses = addresses
         self.refused = refused
         self.falls = falls
         self.error = error
+        self.adapters = adapters
         self.round = 0
         self.allowed = set(LOCAL)
         self.done: list[str] = []
@@ -46,6 +50,9 @@ class Network:
             raise Ended
         self.round += 1
         return self.addresses[self.round - 1]
+
+    def home_adapters(self) -> list[HomeAdapter]:
+        return self.adapters[self.round - 1] if self.adapters else []
 
     async def site(
         self, _runner: web.AppRunner, address: str, port: int, /
@@ -65,7 +72,8 @@ class Network:
 
 
 def went(monkeypatch: pytest.MonkeyPatch, network: Network) -> Network:
-    monkeypatch.setattr(run, "home_address", network.address)
+    monkeypatch.setattr(run, "routed_address", network.address)
+    monkeypatch.setattr(run, "home_adapters", network.home_adapters)
     monkeypatch.setattr(run, "home_site", network.site)
     monkeypatch.setattr(run, "sleep", network.sleep)
     monkeypatch.setattr(socket, "gethostname", lambda: "RITMELLI-PC")
@@ -144,6 +152,7 @@ def test_the_home_address_is_the_one_of_the_default_route_but_loopback_or_link_l
             return given.pop(0), 50000
 
     monkeypatch.setattr(socket, "socket", Probe)
+    monkeypatch.setattr(run, "home_adapters", list)
     found = [run.home_address() for _ in range(4)]
     assert found == ["192.0.2.5", None, None, None]
     assert asked == [(socket.AF_INET, socket.SOCK_DGRAM), ("192.0.2.1", 9)] * 4

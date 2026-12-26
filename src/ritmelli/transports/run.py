@@ -10,6 +10,7 @@ import webbrowser
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
+from operator import attrgetter
 from pathlib import Path
 from typing import NamedTuple
 
@@ -44,6 +45,7 @@ from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.network.run import home_adapters
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -247,7 +249,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     return Served(given, hosts, runner, loop, close, keeper.post)
 
 
-def home_address() -> str | None:
+def routed_address() -> str | None:
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("192.0.2.1", 9))
@@ -255,6 +257,16 @@ def home_address() -> str | None:
     except OSError:
         return None
     return None if address.startswith(("127.", "169.254.")) else address
+
+
+def home_address() -> str | None:
+    """The address the default route leaves by, or while something else has that route,
+    such as a VPN, the one of the first adapter with a gateway of a home network."""
+    routed = routed_address()
+    homes = [each for each in home_adapters() if each.gateway]
+    if not homes or routed in [each.address for each in homes]:
+        return routed
+    return min(homes, key=attrgetter("metric")).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:

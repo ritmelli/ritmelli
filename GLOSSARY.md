@@ -5,6 +5,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - aba = compact tab (one of the three parts of the compact window: shelf, quick sounds, mix and voice)
 - abaixar = duck (lowering the music for a while; it comes back by itself, and a new duck replaces the one before)
 - achado = finding (a problem a review reproduced, kept as the GitHub issue `finding: <name>`)
+- adaptador de casa = home adapter (an Ethernet or Wi-Fi adapter that Windows says is up, with a private IPv4 address, the kind a home router gives)
 - agrupamento = grouping (what tells Sentry that two reports are the same problem, such as the type, the file and the function of an error, never its line)
 - aleatório = shuffle (the entries a person put in the queue, in an order drawn from its seed; the similar entries stay at the end)
 - alerta = alert (a capsule of floating glass under the search that says a state the person can act on, with its action; it stays until the state ends)
