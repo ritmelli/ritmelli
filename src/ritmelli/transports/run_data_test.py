@@ -11,9 +11,11 @@ from urllib.parse import urlsplit
 import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
-from ritmelli.features.library.state import CoversDue
+from ritmelli.audio.run import meter
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
+from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
@@ -177,11 +179,25 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
-    def watched() -> Callable[[], None]:
-        happened.append("watch started")
+    def stall_watched() -> Callable[[], None]:
+        happened.append("stall watch started")
+        return lambda: None
+
+    def watched(
+        snapshot: object, read: object, data_folder: Path, /
+    ) -> Callable[[], None]:
+        kept = getattr(snapshot, "__func__", None)
+        happened.append(("watch started", kept, read, data_folder))
         return lambda: happened.append("watch stopped")
 
+    def counted(shown: LibraryState, data_folder: Path, /) -> None:
+        happened.append(("shelf counted", shown, data_folder))
+
+    library = tmp_path / "Ritmelli" / "library"
+    library.mkdir(parents=True)
+    (library / "library.json").write_text("cut", "utf-8")
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(shelf_gone, "check", counted)
     monkeypatch.setattr(run, "download_into", happened.append)
     monkeypatch.setattr(children, "warm", happened.append)
     monkeypatch.setattr(children, "close", lambda: happened.append("closed"))
@@ -189,17 +205,20 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
-    monkeypatch.setattr(stall_watch, "start", watched)
+    monkeypatch.setattr(stall_watch, "start", stall_watched)
+    monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
-    library = tmp_path / "Ritmelli" / "library"
+    shown = LibraryState(unread=("library/library.json",))
     assert happened == [
+        ("shelf counted", shown, tmp_path / "Ritmelli"),
         library,
         "youtube",
         "sound started",
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
-        "watch started",
+        ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
+        "stall watch started",
         CoversDue(),
         "keeper stopped",
         "watch stopped",
@@ -216,4 +235,5 @@ def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    assert [each["where"] for each in told(tmp_path)[1:-1]] == ["aiohttp.server"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
+    assert faults == ["aiohttp.server"]

@@ -2,6 +2,7 @@
 number that is neither listed here nor declared by the app stays on the PC, and
 `left_out` counts it. A code takes the first row of NUMBERS it fits."""
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from fnmatch import fnmatchcase
@@ -14,12 +15,14 @@ from ritmelli.kernel import Command, Effect, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.contract import contract
+from ritmelli.machine.modules import public_name
+from ritmelli.reports.trace import OTHER
 
 type Raw = dict[str, Any]
 type Rules = Mapping[str, Callable[[Any], object]]
 type Run = dict[str, tuple[int, Raw]]
 
-KINDS = ("reason", "health", "stall", "child", "fault")
+KINDS = ("reason", "health", "stall", "child", "fault", "crash")
 PROCESSES = (
     "app source analysis voice_changer ffmpeg deno updater mic_setup mic_check screen"
     " page filter system"
@@ -30,17 +33,22 @@ PLACES = (
     " open_devices check_devices devices_at_start watch downbeat check round mic_setup"
     " mic_check window.started resolve channel search songs similar album_track download"
     " warm pc.error pc.rejection pc.load pc.ready phone.error phone.rejection phone.load"
-    " phone.ready public.error public.rejection public.load public.ready"
+    " phone.ready public.error public.rejection public.load public.ready health"
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
     " _check_apart _copy _decode _reserve _tell stall-watch"
 ).split()
+VERSION = re.compile(r"[0-9.]+")
+DEBUG_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
+MODULE: Rules = {"version": VERSION.fullmatch, "debug_id": DEBUG_ID.fullmatch}
 NUMBERS = {
     "fault": "errno winerror http exit verify_code",
     "child.ffmpeg": "exit seconds late http frames streaming frozen measures_loudness measures_duration draws_waveform",
     "child.page": "exit seconds late renderer gpu unresponsive",
     "child.*": "exit seconds late",
+    "crash.other": "exception",
+    "crash.*": "exception offset size",
     "stall.*": "seconds over lasted_seconds",
     "app.*": "lasted_seconds",
     "command.timed_out": "waited_seconds",
@@ -74,7 +82,8 @@ STEP_FIELDS = (
     " waveform.layout Resolve.similar LoadDeck.streaming LoadDeck.repeat"
 ).split()
 READ_ELSEWHERE = frozenset(
-    "kind at up opens more fault type causes frames threads numbers fields".split()
+    "kind at up opens more fault type causes frames threads numbers fields module"
+    " version debug_id".split()
 )
 MOST_STEPS = 30
 
@@ -155,6 +164,18 @@ def _numbers(code: str, given: Json, /) -> tuple[Raw, int]:
     return kept | seconds, left_out
 
 
+def _module(raw: Raw, /) -> tuple[Raw, int]:
+    """The module of a crash, in one field: a report has a version of its own. One that
+    is not public goes as `other` alone, since its version and its debug id tell what
+    program it is as well as its name does."""
+    given = {field: raw[field] for field in MODULE if field in raw}
+    name = public_name(raw["module"])
+    if name is None:
+        return {"name": OTHER}, len(given) + (raw["module"] != OTHER)
+    kept, left_out = _only(given, MODULE)
+    return {"name": name, **kept}, left_out
+
+
 def _step(raw: Raw, /) -> tuple[Raw, int]:
     step, left_out = _told(raw, _declared()[2])
     fields, unlisted = _only(raw.get("fields", {}), _fields_of(raw["name"]))
@@ -192,8 +213,13 @@ class Kept[F](NamedTuple):
             return Kept({}, len(raw))
         about = {**raw, **fault} if isinstance(fault, dict) else raw
         told, left_out = _told(about, _declared()[1])
-        child = f"child.{told.get('process')}"
-        code = child if kind == "child" else told.get("code", kind)
+        code = told.get("code", kind)
+        if kind == "child":
+            code = f"child.{told.get('process')}"
+        if kind == "crash":
+            told["module"], unnamed = _module(raw)
+            left_out += unnamed
+            code = f"crash.{told['module']['name']}"
         numbers, unlisted = _numbers(code, about.get("numbers", {}))
         return Kept({"kind": kind, **told, "numbers": numbers}, left_out + unlisted)
 
