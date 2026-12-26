@@ -1,8 +1,10 @@
+import io
 import sys
 import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 from unittest.mock import Mock
 
 import pytest
@@ -44,8 +46,8 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
         patch.setattr(start, "STOP_S", 9.0)
         patch.setattr(windows_log, "events", Mock(return_value=iter(())))
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
-        paced = {"wait": wait, "is_set": bool}
-        patch.setattr(start, "Event", type("Paced", (threading.Event,), paced))
+        patch.setattr(start, "Event", type("Paced", (threading.Event,), {"wait": wait}))
+        patch.setattr(start.Event, "is_set", bool)
         start.start(app / "data")()
     return waits
 
@@ -53,18 +55,6 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
 def reading() -> threading.Thread:
     [thread] = [each for each in threading.enumerate() if each.name == "aftermath"]
     return thread
-
-
-def closed(app: Path, begun: threading.Event) -> tuple[float, threading.Thread]:
-    """The app closes once begun. Gives the seconds it took, and the thread."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(start, "FIRST_S", 0.0)
-        stop = start.start(app)
-        thread = reading()
-        assert begun.wait(5)
-    asked = time.monotonic()
-    stop()
-    return time.monotonic() - asked, thread
 
 
 def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_reader(
@@ -82,12 +72,18 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     monkeypatch.setitem(readers.readers, "odd", odd)
     wrong = state(tmp_path, LookupError())
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
-    waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
-    assert (waits, turns) == ([20, 600, 600, 600, 600, 600], [None] * 5)
-    told = [(each["process"], each["where"]) for each in recorded]
-    first = {("app", f"aftermath.{name}") for name in ("broken", "odd", "updater")}
-    assert {*told[:3]} == first
-    assert told[3:] == [("updater", "round"), ("app", "aftermath.updater")]
+    torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
+    waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
+    assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
+    monkeypatch.delitem(readers.readers, "odd")
+    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
+    monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
+    assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
+    told = [(each["process"], each["where"], each["opens"]) for each in recorded]
+    broken, well = ("app", "aftermath.updater", True), ("updater", "round", True)
+    others = [("app", f"aftermath.{name}", True) for name in ("broken", "odd")]
+    assert {*told[:3]} == {broken, *others}
+    assert told[3:] == [well, broken, others[0], broken, well]
     assert "Secreto" not in str(recorded)
 
 
@@ -141,12 +137,11 @@ def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
     stop = start.start(Path())
-    thread = reading()
+    thread, asked = reading(), time.monotonic()
     stop()
-    assert not thread.is_alive()
+    assert (time.monotonic() - asked < 0.5, thread.is_alive()) == (True, False)
 
 
-@pytest.mark.timeout(10)
 def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -161,11 +156,16 @@ def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
     monkeypatch.setattr(start, "lines", noted)
     odd = dict[str, Reader](odd=lambda _, bookmark: ran.append(bookmark))
     monkeypatch.setattr(start, "readers", odd)
-    took, thread = closed(tmp_path, begun)
+    monkeypatch.setattr(start, "FIRST_S", 0.0)
+    stop = start.start(tmp_path)
+    thread = reading()
+    assert begun.wait(5)
+    asked = time.monotonic()
+    stop()
+    took = time.monotonic() - asked
     assert (took < 0.9, thread.is_alive(), ran, recorded) == (True, False, [], [])
 
 
-@pytest.mark.timeout(10)
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -179,7 +179,15 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
     each = dict[str, Reader](first=lambda _, _none: 1, hangs=hangs)
     each["late"] = lambda _, bookmark: after.append(bookmark)
     monkeypatch.setattr(start, "readers", each)
-    took, thread = closed(tmp_path, hung)
+    monkeypatch.setattr(start, "FIRST_S", 0.0)
+    stop = start.start(tmp_path)
+    thread = reading()
+    assert hung.wait(5)
+    with mock.patch.object(thread, "join", wraps=thread.join) as join:
+        asked = time.monotonic()
+        stop()
+        took = time.monotonic() - asked
+    join.assert_called_once_with(1)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()

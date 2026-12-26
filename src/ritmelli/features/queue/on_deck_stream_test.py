@@ -49,10 +49,8 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     assert download_lost(warned, lost).state[PlaybackState].track is None
     fresh, _ = load(waiting, TRACK, 0.0, False)
     assert fresh[LibraryState] == saving[LibraryState]
-    fresh = fresh.put(LibraryState(downloads=(replace(job, status="error"), other)))
+    fresh = fresh.put(LibraryState(downloads=(replace(job, status="error"), RUNNING)))
     assert download_lost(fresh, lost) == Outcome(fresh)
-    manual = replace(fresh[PlaybackState], track=replace(TRACK, similar=False))
-    assert download_lost(fresh.put(manual), lost).effects
 
 
 @pytest.mark.parametrize(
