@@ -9,7 +9,7 @@ import pytest
 
 from ritmelli.audio.device import Device
 from ritmelli.audio.sound import Sound
-from ritmelli.kernel import Event
+from ritmelli.kernel import Emit, Event
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
@@ -50,6 +50,7 @@ def started(
     outcomes: Iterable[Opened | Exception],
     targets: Iterable[int | Exception],
     mapping: Mapping | None = None,
+    post: Emit = lambda _event: None,
 ) -> Callable[[], None]:
     left = iter(outcomes)
 
@@ -66,7 +67,7 @@ def started(
     monkeypatch.setattr(start, "_sound", None)
     layout = request.config.rootpath / "filter/abi/ring.layout.json"
     setup = SoundSetup("in 1", "out 1", FFMPEG, layout, None, None, None)
-    stop = start.start(list[Event]().append, setup)
+    stop = start.start(post, setup)
     request.addfinalizer(stop)
     return stop
 

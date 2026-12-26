@@ -9,13 +9,14 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio import live_input
 from ritmelli.audio.device import Nothing
+from ritmelli.audio.effects import FilterReaderBack, FilterReaderLost
 from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.ring import Chain, Layout, Ring
 from ritmelli.audio.run import attach, on_event
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.tuning import MIC_MAX
-from ritmelli.kernel import Emit
+from ritmelli.kernel import Emit, Event
 from ritmelli.ports.analysis import run as analysis
 from ritmelli.ports.ffmpeg.run import FileLoudness, decoder, waveform_decoder
 from ritmelli.ports.ffmpeg.tuning import WAVE_RATE
@@ -134,8 +135,14 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
+
+    def tell(event: Event) -> None:
+        of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
+        if not of_a_reader or (_opened is not None and _last_target != 0):
+            post(event)
+
     loudness = FileLoudness(setup.ffmpeg)
-    attach(sound, post, loudness.measure)
+    attach(sound, tell, loudness.measure)
     sound.downbeat = open_downbeat(setup.downbeat)
     sound.start()
     analysis.use(setup.ffmpeg, setup.downbeat)
@@ -168,12 +175,12 @@ def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     nobody_reads = meter is None or not meter.readers
     _sound.use(Nothing(), 0 if nobody_reads else _last_target)
     old, _opened = _opened, None
-    if old is not None:
-        old.close()
-    import sounddevice as sd
-
-    rescan(sd)
     try:
+        if old is not None:
+            old.close()
+        import sounddevice as sd
+
+        rescan(sd)
         opened, target = _open(sd, mic, headphones)
     except Exception:
         _sound.use(Nothing(), _last_target)
