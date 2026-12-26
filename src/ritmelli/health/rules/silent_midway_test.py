@@ -37,7 +37,7 @@ def test_one_rule_alone_tells_a_deck_that_is_silent_for_a_minute(
     for silent in (STARVED, NEXT_LOADS):
         recorded.clear()
         seen = Watch(shipped())
-        for at in range(60):
+        for at in range(61):
             seen.see(heard(at, silent, 20.0))
         told.append([each["code"] for each in recorded])
     assert told == [["playback.silent_midway"], ["playback.stuck_loading"]]
