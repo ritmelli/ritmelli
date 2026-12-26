@@ -1,75 +1,68 @@
 import ctypes
 import sys
-import time
-from collections.abc import Callable, Iterator
-from ctypes import wintypes
-from threading import Event, Thread
-from unittest.mock import Mock, call
+from collections.abc import Iterator
+from ctypes.wintypes import DWORD, HWND, MSG, UINT, WPARAM
+from threading import Timer
+from unittest.mock import Mock
+from weakref import ref
 
 import pytest
 
 from ritmelli.machine import error_dialog
 
-TURNS = 50
-WAIT_MS = 100
-TIMER = 0x10
-TAKEN = 1
+BEATS = 20
+WM_TIMER = 0x113
 
 
 @pytest.fixture
-def ran() -> Iterator[Callable[[], bool]]:
-    """Whether another thread ran since the test asked for the first time. Python never
-    takes the interpreter lock from the thread of the test: only a turn gives it."""
+def other() -> Iterator[Timer]:
+    """A thread that ends after its cancel, once it gets a turn. Python never takes the
+    interpreter lock from the thread of the test: only a turn gives it."""
     before = sys.getswitchinterval()
     sys.setswitchinterval(60)
-    asked, done = Event(), Event()
-
-    def other() -> None:
-        asked.wait()
-        done.set()
-
-    def answer() -> bool:
-        asked.set()
-        return done.is_set()
-
-    thread = Thread(target=other, daemon=True)
+    thread = Timer(60, print)
     thread.start()
-    yield answer
-    asked.set()
+    yield thread
+    thread.cancel()
     sys.setswitchinterval(before)
     thread.join()
 
 
-def test_the_timer_of_the_dialog_lets_another_thread_run(
-    ran: Callable[[], bool], monkeypatch: pytest.MonkeyPatch
+def test_the_timer_gives_the_other_thread_turns_until_it_ends(
+    other: Timer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    dll, slept = Mock(), Mock(side_effect=time.sleep)
-    monkeypatch.setattr(time, "sleep", slept)
-    monkeypatch.setattr(ctypes, "WinDLL", dll, raising=False)
-    error_dialog.let_threads_run()
-    assert dll.call_args_list == [call("user32")]
-    [asked] = dll.return_value.SetTimer.call_args_list
-    *when, timer = asked.args
-    address = ctypes.cast(timer, ctypes.c_void_p).value
-    assert address
-    turn = ctypes.PYFUNCTYPE(None)(address)
-    assert (when, ran()) == ([None, 0, 50], False)
-    assert any(turn() or ran() for _ in range(TURNS))
-    assert slept.call_args == call(0.01)
+    dll = Mock()
+    monkeypatch.setattr(ctypes, "WinDLL", {"user32": dll}.get, raising=False)
+    error_dialog.let_threads_run(other)
+    asked, kept = dll.SetTimer.call_args.args[:2], ref(dll.SetTimer.call_args.args[3])
+    dll.reset_mock()
+    given = kept()
+    assert given and asked == (None, 0)
+    turn = ctypes.cast(given, ctypes.PYFUNCTYPE(None, HWND, UINT, WPARAM, DWORD))
+    beat = None, WM_TIMER, sys.maxsize, 0
+    assert not any(turn(*beat) or dll.KillTimer.called for _ in range(BEATS))
+    other.cancel()
+    assert any(turn(*beat) or not other.is_alive() for _ in range(BEATS))
+    [(window, timer)] = [call.args for call in dll.KillTimer.call_args_list]
+    assert (window, timer.value) == (None, sys.maxsize)
+    error_dialog.let_threads_run(other)
+    assert not dll.SetTimer.called
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the timers of Windows")
-def test_a_message_loop_with_the_interpreter_lock_held_lets_another_thread_run(
-    ran: Callable[[], bool],
+def test_a_message_loop_with_the_interpreter_lock_held_beats_until_the_thread_ends(
+    other: Timer,
 ) -> None:
-    user32, message = ctypes.PyDLL("user32"), wintypes.MSG()
+    user32, message = ctypes.PyDLL("user32"), ctypes.byref(MSG())
 
-    def turn() -> None:
-        user32.MsgWaitForMultipleObjects(0, None, False, WAIT_MS, TIMER)
-        if user32.PeekMessageW(ctypes.byref(message), None, 0, 0, TAKEN):
-            user32.DispatchMessageW(ctypes.byref(message))
+    def beat() -> bool:
+        ctypes.PyDLL("kernel32").Sleep(100)
+        if came := user32.PeekMessageW(message, None, WM_TIMER, WM_TIMER, True):
+            user32.DispatchMessageW(message)
+        return bool(came)
 
-    error_dialog.let_threads_run()
-    assert not ran()
-    assert any(turn() or ran() for _ in range(TURNS))
-    user32.KillTimer(None, message.wParam)
+    error_dialog.let_threads_run(other)
+    assert any(beat() for _ in range(BEATS)) and other.is_alive()
+    other.cancel()
+    assert any(beat() and not other.is_alive() for _ in range(BEATS))
+    assert not any(beat() for _ in range(5))

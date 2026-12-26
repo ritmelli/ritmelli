@@ -71,7 +71,7 @@ def test_a_slow_disk_keeps_the_lock_until_it_is_done_and_does_not_hold_the_error
     lock: Lock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     done, join = Event(), Thread.join
-    waits, turns = list[tuple[float | None, bool]](), list[bool]()
+    waits, given = list[tuple[float | None, Thread]](), list[tuple[Thread, Thread]]()
 
     class Slow(FileIO):
         @override
@@ -80,13 +80,13 @@ def test_a_slow_disk_keeps_the_lock_until_it_is_done_and_does_not_hold_the_error
             return super().write(line)
 
     def joined(thread: Thread, timeout: float | None = None) -> None:
-        waits.append((timeout, current_thread().daemon))
+        waits.append((timeout, current_thread()))
         if timeout is None:
             done.set()
         join(thread, timeout)
 
-    def let_threads_run() -> None:
-        turns.append(current_thread() is main_thread())
+    def let_threads_run(until: Thread, /) -> None:
+        given.append((current_thread(), until))
 
     monkeypatch.setattr(journal, "FileIO", Slow)
     monkeypatch.setattr(journal, "LAST_WORDS_S", 0)
@@ -94,6 +94,7 @@ def test_a_slow_disk_keeps_the_lock_until_it_is_done_and_does_not_hold_the_error
     monkeypatch.setattr(error_dialog, "let_threads_run", let_threads_run)
     with pytest.raises(AttributeError), recorded():
         raise AttributeError
-    assert (lock.free.wait(1), waits) == (True, [(0, False), (None, True)])
+    [(shows, last)] = given
+    assert (lock.free.wait(1), waits) == (True, [(0, shows), (None, last)])
     assert [each["kind"] for each in lock.kept] == ["start", "fault", "end"]
-    assert turns == [True]
+    assert (shows, last.daemon) == (main_thread(), True)

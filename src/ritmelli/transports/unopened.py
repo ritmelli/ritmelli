@@ -34,6 +34,7 @@ def recorded() -> Generator[None]:
                     with run_journal(folder.found(folder.base())) as writer:
                         raise
                 finally:
-                    Thread(target=_let_go, args=(held, writer), daemon=True).start()
-                    error_dialog.let_threads_run()
+                    last = Thread(target=_let_go, args=(held, writer), daemon=True)
+                    last.start()
+                    error_dialog.let_threads_run(last)
         raise
