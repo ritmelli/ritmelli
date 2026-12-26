@@ -48,6 +48,7 @@ next_qid = {type = "int", default = "0"}
 seed = {type = "int", default = "0"}
 retrying = {type = "str | None", default = "None"}
 retries = {type = "int", default = "0"}
+waiting = {type = "Waiting | None", default = "None"}
 
 [type.Entry]
 qid = {type = "str"}
@@ -65,3 +66,10 @@ pinned = {type = "bool", default = "False"}
 tempo = {type = "Tempo | None", default = "None"}
 video = {type = "str | None", default = "None"}
 seed_title = {type = "str | None", default = "None"}
+from_youtube = {type = "bool", default = "False"}
+
+[type.Waiting]
+track = {type = "Track"}
+seconds = {type = "float"}
+tries = {type = "int", default = "0"}
+entry = {type = "Entry | None", default = "None"}

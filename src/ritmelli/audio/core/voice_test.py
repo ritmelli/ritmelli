@@ -20,3 +20,10 @@ def test_the_line_between_samples_goes_on_from_one_piece_to_the_next() -> None:
 def test_more_voice_than_the_buffers_keeps_the_newest() -> None:
     views = (np.array([1, 2, 3], np.float32), np.array([4, 5, 6, 7, 8], np.float32))
     assert To48k(4)(views, 48000).tolist() == [4, 5, 6, 7]
+
+
+def test_a_piece_after_a_wrap_starts_from_the_last_sample_before_it() -> None:
+    to48k = To48k(400)
+    quiet = np.full(147, 0.25, np.float32)
+    to48k((quiet[:1], quiet[1:]), 44100)
+    assert to48k((np.full(147, 0.75, np.float32),), 44100)[0] == 0.25
