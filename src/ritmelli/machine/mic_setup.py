@@ -14,6 +14,7 @@ from ritmelli.machine import filter_dll, mic_check, mic_slots, protected_folder,
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import MIC_ACTIONS, MIC_MODE, MIC_TASK
 
+FOLDER = "microfone"
 RESULT = "result.json"
 
 
@@ -39,7 +40,7 @@ def devices_of(names: Sequence[str]) -> list[str]:
 
 
 def _folder() -> Path:
-    return Path(sys.executable).with_name("microfone")
+    return Path(sys.executable).with_name(FOLDER)
 
 
 def _put_on_all(
