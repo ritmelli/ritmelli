@@ -154,7 +154,7 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
     with pytest.raises(ValueError):
         readers["updater"](app, None)
     seen = hashlib.sha256(small).hexdigest()
-    told = {"seen": seen, "since": mock.ANY, "setups": []}
+    told: dict[str, object] = {"seen": seen, "since": mock.ANY, "setups": []}
     assert readers["updater"](app, None) == told
     assert steps == ["rb", (256 << 10) + 1, "rb", len(small), "decoded"]
     assert [each["fault"]["type"] for each in recorded[::2]] == ["LookupError"]

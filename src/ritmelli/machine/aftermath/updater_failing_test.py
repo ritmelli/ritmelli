@@ -89,7 +89,8 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     setup_failed = {**ready, "falhas": {"1.10.0": 1}}
     offered_again = [(day, setup_failed) for day in (4.2, 4.4, 4.6)]
     clock_set_back = [(5.0, WRONG), (6.0, ready), (9.0, WRONG), (2.0, WRONG)]
-    later = [(4.5, WRONG), (6.0, ready)]
+    went_in = {"estado": "instalando", "nova": MINE}
+    later = [(4.5, WRONG), (6.0, went_in)]
     later += [(day, WRONG) for day in (10.5, 11.5 - 1 / 86400, 11.5)]
     for day, state in [*failures, *offered_again, *clock_set_back, *later]:
         pc.round_ends(day, **state)

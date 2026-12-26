@@ -81,10 +81,10 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     since one went well, and the failed setups told of each version, as long as the task
     counts them. A round failed with an error, or when the task counts one more failed
     setup of a version ahead of this app, whatever it offers now. The time stays in a
-    round under way, which has no error, and in one that offers again a setup already
-    told. A PC with no network is no reason for a report. Windows refuses the swap of a
-    file open here, so it is measured and dated by what is read, and decoded once it
-    closes."""
+    round under way, which has no error and brings a version ahead of this app, and in
+    one that offers again a setup already told. A PC with no network is no reason for a
+    report. Windows refuses the swap of a file open here, so it is measured and dated by
+    what is read, and decoded once it closes."""
     try:
         with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
             now = int(os.fstat(file.fileno()).st_mtime)
@@ -105,7 +105,8 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     before = _told(kept)
     told = {v: min(n, before.get(v, 0)) for v, n in counts.items()}
     ahead = {v: n for v, n in counts.items() if v > mine}
-    under_way = not state.get("erro") and state.get("estado") in UNDER_WAY
+    ended = state.get("erro") or () < offered <= mine
+    under_way = not ended and state.get("estado") in UNDER_WAY
     broke = _broke(state, offered, mine)
     more = any(n > told[v] for v, n in ahead.items())
     tells = not under_way and (broke or more)
