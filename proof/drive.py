@@ -1,0 +1,454 @@
+"""Throwaway proof. Opens the app on a draft data folder, does to its window what Windows, a crash or a person does, and reads the journal it leaves."""
+
+import asyncio
+import contextlib
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.request
+from ctypes import wintypes
+from pathlib import Path
+
+SITE = "http://127.0.0.1:8799"
+WM_CLOSE, WM_QUERYENDSESSION, WM_ENDSESSION = 0x10, 0x11, 0x16
+WM_NCHITTEST, WM_SYSCOMMAND, SC_CLOSE = 0x84, 0x112, 0xF060
+LOGOFF = 0x80000000
+PORT = 9333
+NATIVE = (("gpu-process", "gpu", 1), ("renderer", "renderer", 0xC0000005))
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+user32.SendMessageTimeoutW.argtypes = [
+    wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t,
+    wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t),
+]  # fmt: skip
+user32.SendMessageTimeoutW.restype = ctypes.c_ssize_t
+user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+EACH = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+wrong: list[str] = []
+usual: set[str] = set()
+
+
+def say(*what: object) -> None:
+    print(time.strftime("%H:%M:%S", time.gmtime()), *what, flush=True)
+
+
+def check(what: str, ok: object) -> None:
+    print(f"  {'ok   ' if ok else 'WRONG'} {what}", flush=True)
+    if not ok:
+        wrong.append(what)
+
+
+def until(seconds: float, done):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if got := done():
+            return got
+        time.sleep(0.25)
+    return None
+
+
+def titled() -> list[tuple[int, int]]:
+    """The handle and the process of each visible window of the app."""
+    found = []
+
+    def one(hwnd, _):
+        text = ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(hwnd, text, 64)
+        if text.value == "Ritmelli" and user32.IsWindowVisible(hwnd):
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            found.append((hwnd, pid.value))
+        return True
+
+    user32.EnumWindows(EACH(one), 0)
+    return found
+
+
+def processes() -> dict[int, dict]:
+    asked = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress"
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", asked], capture_output=True, encoding="utf-8", errors="replace", check=True)
+    return {each["ProcessId"]: each for each in json.loads(out.stdout)}
+
+
+def under(all_: dict[int, dict], pid: int) -> list[dict]:
+    found, todo = [], [pid]
+    while todo:
+        now = todo.pop()
+        for each in all_.values():
+            if each["ParentProcessId"] == now and each["ProcessId"] != now:
+                found.append(each)
+                todo.append(each["ProcessId"])
+    return found
+
+
+def kind_of(process: dict) -> str:
+    line = process["CommandLine"] or ""
+    return line.partition("--type=")[2].split(" ")[0] if "--type=" in line else "browser"
+
+
+def post(name: str) -> int:
+    asked = urllib.request.Request(f"{SITE}/api/command/{name}", b"{}", {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(asked, timeout=5) as answer:
+            return answer.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except OSError:
+        return 0
+
+
+def answers() -> bool:
+    try:
+        with urllib.request.urlopen(f"{SITE}/api/contract", timeout=5) as answer:
+            return answer.status == 200
+    except OSError:
+        return False
+
+
+class App:
+    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None) -> None:
+        say(f"---- {name}")
+        self.draft = Path(tempfile.mkdtemp(prefix="draft-", dir=os.environ["RUNNER_TEMP"]))
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        for name_, folder in (("LOCALAPPDATA", "local"), ("XDG_CACHE_HOME", "cache")):
+            (self.draft / folder).mkdir()
+            env[name_] = str(self.draft / folder)
+        if tree:
+            env["PYTHONPATH"] = str(tree / "src")
+        env |= more or {}
+        if titled() or answers():
+            raise RuntimeError("an app is already open")
+        self.opened = subprocess.Popen(command, env=env, cwd=tree or Path(command[0]).parent, creationflags=subprocess.DETACHED_PROCESS)
+        found = until(90, titled)
+        if not found:
+            raise RuntimeError(f"no window in 90 s; exit {self.opened.poll()}\n{self.err()}")
+        [(self.hwnd, self.pid)] = found
+        all_ = processes()
+        if self.pid != self.opened.pid and self.pid not in {p["ProcessId"] for p in under(all_, self.opened.pid)}:
+            raise RuntimeError("the window is of another process")
+        if not until(60, lambda: post("focus_window") == 200):
+            raise RuntimeError("the app does not see its window")
+        say(f"open: pid {self.pid}, window {self.hwnd:#x}, answers {answers()}, run.err there: {self.logs('run.err').exists()}")
+
+    def logs(self, name: str) -> Path:
+        return self.draft / "local" / "Ritmelli" / "logs" / name
+
+    def err(self) -> str:
+        with contextlib.suppress(OSError):
+            return self.logs("run.err").read_text("utf-8", "replace")
+        return ""
+
+    def journal(self) -> list[dict]:
+        with contextlib.suppress(OSError):
+            return [json.loads(line) for line in self.logs("diagnostics.jsonl").read_text("utf-8").splitlines()]
+        return []
+
+    def show(self) -> list[dict]:
+        told = self.journal()
+        print(f"  diagnostics.jsonl, {len(told)} lines:")
+        for each in told:
+            if each.get("code") != "proof.burst":
+                print(f"    {json.dumps(each)[:900]}")
+        return told
+
+    def page(self) -> list[dict]:
+        """The processes of WebView2 of this app, once its page has a renderer."""
+
+        def there() -> list[dict]:
+            mine = [p for p in under(processes(), self.pid) if p["Name"].lower() == "msedgewebview2.exe"]
+            return mine if any(kind_of(p) == "renderer" for p in mine) else []
+
+        found = until(40, there) or []
+        time.sleep(4)
+        return there() if found else []
+
+    def send(self, message: int, wparam: int, lparam: int = 0) -> tuple[bool, int]:
+        answer = ctypes.c_size_t(0)
+        sent = user32.SendMessageTimeoutW(self.hwnd, message, wparam, lparam, 0, 30000, ctypes.byref(answer))
+        return bool(sent), answer.value
+
+    def shape(self) -> dict[str, int]:
+        """How far the page starts under the top of the window, and what Windows finds 12 px under that top."""
+        box, corner = wintypes.RECT(), wintypes.POINT(0, 0)
+        user32.GetWindowRect(self.hwnd, ctypes.byref(box))
+        user32.ClientToScreen(self.hwnd, ctypes.byref(corner))
+        x, y = box.left + 200, box.top + 18
+        _, hit = self.send(WM_NCHITTEST, 0, (y << 16) | (x & 0xFFFF))
+        return {"page_under_top": corner.y - box.top, "maximized": int(bool(user32.IsZoomed(self.hwnd))), "caption": user32.GetSystemMetrics(4), "hit": hit}
+
+    def gone(self, how: str) -> None:
+        began = time.monotonic()
+        try:
+            code = self.opened.wait(60)
+        except subprocess.TimeoutExpired:
+            self.opened.kill()
+            kill(self.pid, 1)
+            check(f"the app closes after {how}", False)
+            return
+        check(f"the app closes after {how}: exit {code}, {time.monotonic() - began:.1f} s later", code == 0)
+        until(20, lambda: not titled() and not answers())
+
+    def x(self) -> None:
+        """What the X of a window of Windows sends."""
+        user32.PostMessageW(self.hwnd, WM_SYSCOMMAND, SC_CLOSE, 0)
+        self.gone("SC_CLOSE")
+
+
+def kill(pid: int, code: int) -> bool:
+    handle = kernel32.OpenProcess(1, False, pid)
+    if not handle:
+        return False
+    done = kernel32.TerminateProcess(handle, code)
+    kernel32.CloseHandle(handle)
+    return bool(done)
+
+
+def faults_of(told: list[dict]) -> list[dict]:
+    """The faults, but for those of a place that also fails in the ordinary run of this machine."""
+    return [each for each in told if each["kind"] == "fault" and each["where"] not in usual]
+
+
+def children(told: list[dict]) -> list[dict]:
+    return [each for each in told if each["kind"] == "child" and each["process"] == "page"]
+
+
+def cause(told: list[dict]) -> str | None:
+    ends = [each for each in told if each["kind"] == "end"]
+    return ends[-1]["cause"] if ends else None
+
+
+def killed(name: str, command, tree, base: bool, kinds=(("renderer", "renderer", 1),)) -> None:
+    app = App(f"item 2, {name}: {', '.join(f'{k} ended with {c:#x}' for k, _, c in kinds)}", command, tree)
+    for kind, _, code in kinds:
+        there = app.page()
+        mine = [p for p in there if kind_of(p) == kind]
+        say("processes of the page:", [(p["ProcessId"], kind_of(p)) for p in there])
+        done = [kill(p["ProcessId"], code) for p in mine]
+        say(f"killed {len(done)} of type {kind}: {done}")
+        check(f"there was a {kind} to kill", done and all(done))
+        time.sleep(8)
+    check("the app stays open", app.opened.poll() is None and answers() and titled())
+    app.x()
+    told = app.show()
+    page = children(told)
+    if base:
+        check("no child line of page", not page)
+    else:
+        for _, field, code in kinds:
+            mine = [p for p in page if p["numbers"].get(field) == 1]
+            check(f"one child line of page with {field} 1, exit {code:#x} and opens {code >= 0xC0000000}", len(mine) == 1 and mine[0]["numbers"]["exit"] == code and mine[0]["opens"] is (code >= 0xC0000000))
+    check(f"the end line says {cause(told)}", cause(told) == "closed")
+
+
+def ended(name: str, command, tree, base: bool, lparam: int = 0) -> None:
+    app = App(f"item 3, {name}: WM_QUERYENDSESSION and WM_ENDSESSION with 1, lParam {lparam:#x}", command, tree)
+    app.page()
+    say("WM_QUERYENDSESSION:", app.send(WM_QUERYENDSESSION, 0, lparam))
+    say("WM_ENDSESSION with 1:", app.send(WM_ENDSESSION, 1, lparam))
+    app.gone("WM_ENDSESSION with 1")
+    told = app.show()
+    if base:
+        check(f"no line says session; the journal holds {cause(told)!r} in its place", not any("session" in json.dumps(each) for each in told))
+    else:
+        check(f"one end line, the last one, with the cause {cause(told)}", cause(told) == "session" and [each["kind"] for each in told].count("end") == 1 and told[-1]["kind"] == "end")
+
+
+def cancelled(name: str, command, tree) -> None:
+    app = App(f"item 4, {name}: WM_QUERYENDSESSION and WM_ENDSESSION with 0", command, tree)
+    app.page()
+    say("WM_QUERYENDSESSION:", app.send(WM_QUERYENDSESSION, 0))
+    say("WM_ENDSESSION with 0:", app.send(WM_ENDSESSION, 0))
+    time.sleep(10)
+    check("10 s later the app is open, answers and shows its window", app.opened.poll() is None and answers() and titled() == [(app.hwnd, app.pid)])
+    check("the journal has no end line", app.journal() and cause(app.show()) is None)
+    app.x()
+    say(f"then closed by the X: the end line says {cause(app.journal())}")
+
+
+async def clicked(selector: str) -> str:
+    """A click of the mouse in the middle of an element of the page, through the debugger of WebView2."""
+    import aiohttp
+
+    async with aiohttp.ClientSession() as session:
+        async with session.get(f"http://127.0.0.1:{PORT}/json") as answer:
+            pages = [each for each in await answer.json(content_type=None) if each["type"] == "page"]
+        async with session.ws_connect(pages[0]["webSocketDebuggerUrl"]) as socket:
+            count = 0
+
+            async def ask(method: str, **params):
+                nonlocal count
+                count += 1
+                await socket.send_json({"id": count, "method": method, "params": params})
+                while True:
+                    got = await socket.receive_json(timeout=10)
+                    if got.get("id") == count:
+                        return got
+
+            code = f"""(() => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null;
+              const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+              return {{ x, y, text: e.textContent.trim(), top: e.contains(document.elementFromPoint(x, y)) }}; }})()"""
+            at = (await ask("Runtime.evaluate", expression=code, returnByValue=True))["result"]["result"].get("value")
+            if not at or not at["top"]:
+                return f"not there: {at}"
+            for kind in ("mousePressed", "mouseReleased"):
+                with contextlib.suppress(Exception):
+                    await ask("Input.dispatchMouseEvent", type=kind, x=at["x"], y=at["y"], button="left", clickCount=1)
+            return f"clicked {at['text']!r} at {at['x']:.0f}, {at['y']:.0f}"
+
+
+def by_the_x(name: str, command, tree) -> None:
+    app = App(f"item 5, {name}: the X of Windows", command, tree)
+    app.page()
+    app.x()
+    told = app.show()
+    check(f"the end line says {cause(told)}, not session", cause(told) == "closed")
+    more = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT} --remote-allow-origins=*"}
+    app = App(f"item 5, {name}: the X that the page draws, and Shut down in its dialog", command, tree, more)
+    app.page()
+    say("dismiss_welcome:", post("dismiss_welcome"))
+    time.sleep(2)
+    first = asyncio.run(clicked("#window .close"))
+    say("the X:", first)
+    time.sleep(2)
+    second = asyncio.run(clicked("dialog[open] .yes"))
+    say("the dialog:", second)
+    check("both were clicked", first.startswith("clicked") and second.startswith("clicked"))
+    if not second.startswith("clicked"):
+        app.x()
+        return
+    app.gone("the X of the page")
+    told = app.show()
+    check(f"the end line says {cause(told)}, not session", cause(told) == "closed")
+
+
+def no_runtime(name: str, command, tree, base: bool, normal: dict[str, int]) -> None:
+    empty = tempfile.mkdtemp(prefix="empty-", dir=os.environ["RUNNER_TEMP"])
+    app = App(f"item 7, {name}: a WebView2 that does not start", command, tree, {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": empty})
+    time.sleep(8)
+    shape = app.shape()
+    say("the window:", shape, "and with a WebView2 that starts:", normal)
+    check("the window has its title bar, and the one of a WebView2 that starts has none", shape["page_under_top"] - normal["page_under_top"] >= shape["caption"] - 2 and shape["maximized"] == normal["maximized"])
+    app.x()
+    told = app.show()
+    faults = faults_of(told)
+    if base:
+        check("no fault", not faults)
+    else:
+        check(f"one fault, in window.started: {[(f['where'], f['fault']['type'], f['opens']) for f in faults]}", len(faults) == 1 and faults[0]["where"] == "window.started" and faults[0]["fault"]["type"] != "AttributeError")
+    print("  run.err, what pywebview wrote:")
+    for line in app.err().splitlines():
+        if "WebView2" in line or "Exception" in line:
+            print(f"    {line[:300]}")
+
+
+def normal_shape(name: str, command, tree) -> dict[str, int]:
+    app = App(f"{name}: the window of a WebView2 that starts", command, tree)
+    app.page()
+    shape = app.shape()
+    say("the window:", shape)
+    app.x()
+    told = app.show()
+    usual.update(each["where"] for each in told if each["kind"] == "fault")
+    say("places that fail in the ordinary run of this machine:", sorted(usual))
+    check("an ordinary run has no fault of the window and no child line of page", not any(each.startswith("window") for each in usual) and not children(told))
+    return shape
+
+
+PLANTED = "planted in started, with a private word"
+
+
+def planted(name: str, command, tree, guarded: bool) -> None:
+    app = App(f"item 6, {name}", command, tree)
+    time.sleep(8)
+    check("the app stays open", app.opened.poll() is None and answers())
+    app.x()
+    told = app.show()
+    faults = faults_of(told)
+    err = app.err()
+    print("  run.err:")
+    for line in err.splitlines():
+        print(f"    {line[:300]}")
+    if guarded:
+        last = [(f["where"], f["fault"]["type"], f["fault"]["frames"][-1]["file"], f["fault"]["frames"][-1]["function"]) for f in faults]
+        check(f"one fault, with the planted function last: {last}", last == [("window.started", "RuntimeError", "ports/window/run.py", "planted")])
+        check("nothing of it in run.err", PLANTED not in err and "RuntimeError" not in err and "planted" not in err)
+        check("its text is not in the journal", PLANTED not in json.dumps(told))
+    else:
+        check("no fault", not faults)
+        check("the text of the error in run.err", PLANTED in err)
+
+
+def timed(command, tree: Path, burst: int, times: int) -> None:
+    """From the return of diagnostics.ended to the end line: as the thread of the journal sees it, and as another process that reads the file does."""
+    took = []
+    for turn in range(times):
+        app = App(f"item 3, the time to the disk, {burst} records right before, close {turn + 1} of {times}", command, tree, {"PROOF_MARKS": "marks.json", "PROOF_BURST": str(burst)})
+        app.page()
+        file = app.logs("diagnostics.jsonl").open("rb", buffering=0)
+        file.seek(0, os.SEEK_END)
+        said = {}
+
+        def asks(app=app, said=said) -> None:
+            said["query"] = app.send(WM_QUERYENDSESSION, 0)
+            said["end"] = app.send(WM_ENDSESSION, 1)
+            said["answered"] = time.perf_counter()
+
+        thread = threading.Thread(target=asks)
+        thread.start()
+        read, seen, stop = b"", None, time.monotonic() + 40
+        while time.monotonic() < stop:
+            read += file.read()
+            if b'{"kind": "end"' in read and read.endswith(b"\n"):
+                seen = time.perf_counter()
+                break
+        thread.join()
+        file.close()
+        app.gone("WM_ENDSESSION with 1")
+        marks = json.loads((app.draft / "marks.json").read_text("utf-8"))
+        told = app.journal()
+        inside, outside = (1000 * (each - marks["returned"]) for each in (marks["written"], seen or float("inf")))
+        window = 1000 * (said["answered"] - marks["returned"])
+        took.append((inside, outside, window))
+        say(f"line written {inside:.2f} ms after the return, read by another process {outside:.2f} ms after it; the window answered WM_ENDSESSION {window:.2f} ms after it; {said['query']} {said['end']}")
+        bursts = sum(each.get("code") == "proof.burst" for each in told)
+        print(f"    {json.dumps(told[-1])}")
+        check(f"the last line is the end of the session, lost {told[-1].get('lost')}, after {bursts} records", cause(told) == "session" and told[-1]["lost"] == 0 and bursts == burst)
+        check("under 100 ms", max(inside, outside) < 100)
+    inside, outside, window = zip(*took, strict=True)
+    say(f"SUMMARY {burst} records before, {times} closes: written {min(inside):.2f} to {max(inside):.2f} ms after the return; read by another process {min(outside):.2f} to {max(outside):.2f} ms; the window answered {min(window):.2f} to {max(window):.2f} ms after the return")
+
+
+def run(item: str, what, *given, **named):
+    """One item that breaks does not stop the next ones."""
+    before = len(wrong)
+    made = None
+    try:
+        made = what(*given, **named)
+    except Exception:
+        traceback.print_exc()
+        sys.stderr.flush()
+        wrong.append(f"{item} broke")
+        for hwnd, pid in titled():
+            say(f"ending what this proof opened: {hwnd:#x} of {pid}")
+            kill(pid, 1)
+        until(20, lambda: not titled() and not answers())
+    say(f"RESULT {item}: {'PASS' if len(wrong) == before else 'FAIL'}")
+    return made
+
+
+def finish() -> None:
+    print("\n".join(["", "WRONG:", *wrong] if wrong else ["", "ALL OK"]), flush=True)
+    sys.exit(1 if wrong else 0)

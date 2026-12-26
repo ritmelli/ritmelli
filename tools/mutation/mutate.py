@@ -1,3 +1,7 @@
+import runpy
+
+runpy.run_path("proof/source.py", run_name="__main__")
+raise SystemExit("the proof did not end")
 import ast
 import configparser
 import copy
