@@ -36,6 +36,8 @@ class Link:
                 self._socket = await self._session.ws_connect(
                     self._url, heartbeat=HEARTBEAT_S, compress=15, max_msg_size=size
                 )
+            if self._ended:
+                raise ConnectionError
             async with asyncio.timeout(OPEN_S):
                 with suppress(OSError):
                     await self.say(hello)
@@ -50,8 +52,9 @@ class Link:
             raise
 
     async def say(self, message: Mapping[str, object] | str) -> None:
-        """Waits while the relay reads too slowly: a caller cancels it once the link is
-        over, and that ends the wait of all, which aiohttp keeps as one. A send that
+        """Waits while the relay reads too slowly. Once the link is over, a caller gives
+        it 0.1 s to fail, as asyncio logs a long one cancelled while it is packed, then
+        cancels it: that ends the wait of all, which aiohttp keeps as one. A send that
         fails loses what the loop did not read, so it has two turns to read it first."""
         text = message if isinstance(message, str) else json.dumps(message)
         socket = await asyncio.sleep(0, await asyncio.sleep(0, self._up()))
@@ -71,14 +74,15 @@ class Link:
 
     async def end(self, reason: str) -> None:
         """Closes too, and is the last to say a thing. If it is down, nobody hears."""
+        self._ended, text = True, json.dumps({"type": "end", "reason": reason})
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
-                socket, self._ended = self._up(), True
-                await socket.send_str(json.dumps({"type": "end", "reason": reason}))
+                await self._up().send_str(text)
         await self.close(1000)
 
     async def close(self, code: int) -> None:
-        """From any task: to who waits in `messages`, it is a drop."""
+        """From any task: to who waits in `open` or `messages`, it is a drop."""
+        self._ended = True
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
                 await self._up().close(code=code)
