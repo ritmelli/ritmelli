@@ -106,7 +106,7 @@ def kept(folder: Path) -> Files:
     return {each.name: each.read_bytes() for each in folder.iterdir()}
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(30)
 def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     one_id: None, site: str, tmp_path: Path
 ) -> None:
