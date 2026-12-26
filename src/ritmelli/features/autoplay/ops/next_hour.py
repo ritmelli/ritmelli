@@ -37,8 +37,8 @@ def places(state: State, /) -> dict[str, int]:
 
 
 def left_to_add(state: State, /) -> list[Entry]:
-    out = with_album_tracks(state, left_out(state))
-    held, free = held_songs(state), list[Entry]()
+    out, held, free = left_out(state), held_songs(state), list[Entry]()
+    out = with_album_tracks(state, out)
     for video, entry in _listed(state):
         keys = songs(entry)
         if not {video, entry.ref} & out and held.isdisjoint(keys):
