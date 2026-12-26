@@ -8,6 +8,7 @@ from unittest import mock
 
 import pytest
 
+from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child import (
     open_below_normal,
     open_child,
@@ -58,6 +59,7 @@ def test_spawn_opens_as_open_child_with_no_stderr(
 
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(subprocess, "Popen", Popen)
+    monkeypatch.setattr(process, "windows_job", mock.Mock(return_value=None))
     spawn([sys.executable])
     open_child([sys.executable], lambda _: None, lambda _: None, None)
     flags = [
@@ -66,6 +68,7 @@ def test_spawn_opens_as_open_child_with_no_stderr(
     ]
     assert flags == [OPENED[platform]] * 2
     assert opened[0]["stderr"] == subprocess.DEVNULL
+    assert [options["process_group"] for options in opened] == [None, 0]
 
 
 @on_windows
