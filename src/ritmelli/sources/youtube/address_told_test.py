@@ -70,10 +70,13 @@ def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(
 def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
+    before: list[tuple[str, bool, str]] = []
+
     def attested_meanwhile(options: dict[str, Any]) -> object:
         if "extractor_args" in options:
             return FORBIDDEN
         if attested.visitor() is not None:
+            before.extend(faults(recorded))
             return INFO
         plant("attested-1", attested.clock())
         return {"url": STREAM}
@@ -87,10 +90,8 @@ def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before
         ("youtube.stream_other", TRUSTED | failed),
         (GIVEN, USUAL | {"tries": 4, "fast_off": False}),
     ]
-    assert faults(recorded) == [
-        ("resolve", False, "RuntimeError"),
-        ("resolve", True, "KeyError"),
-    ]
+    told = [("resolve", False, "RuntimeError"), ("resolve", True, "KeyError")]
+    assert faults(recorded) == before == told
 
 
 def test_with_no_network_three_rounds_tell_their_count_and_no_fault_worth_a_report(
