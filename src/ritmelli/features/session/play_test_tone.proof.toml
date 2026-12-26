@@ -6,3 +6,15 @@ role = "remote"
 command = "play_test_tone"
 args = {}
 reply = {ok = false, status = 409, error = {key = "session.voice_muted"}}
+
+[[step]]
+role = "pc"
+command = "mute"
+args = {on = false}
+reply = {ok = true}
+
+[[step]]
+role = "remote"
+command = "play_test_tone"
+args = {}
+reply = {ok = true, data = {readers = 1}}
