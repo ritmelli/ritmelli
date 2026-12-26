@@ -45,6 +45,15 @@ export function videoOf(ref) {
 }
 
 /**
+ * The download of a video, by its id or by a pasted link: each has a download of its own.
+ * @param {State} state
+ * @param {string | undefined} video
+ */
+export function downloadOf(state, video) {
+  return state.library?.downloads.find((each) => each.id === `youtube:${video}`);
+}
+
+/**
  * The video of a track, also of a record of the shelf: for a shelf ref, the video of the download that brought it else
  * its youtube_id; for a YouTube ref with a resolved video, the one whose save state ranks higher (saved > downloading >
  * retry > save), breaking ties toward the resolved video.
@@ -82,7 +91,7 @@ function saveArgs(button) {
  * @returns {{look: keyof typeof ICONS, percent: number, kept: LibraryRecord | undefined}}
  */
 export function saveLook(state, video) {
-  const download = state.library?.downloads.find((each) => each.id === `youtube:${video}`);
+  const download = downloadOf(state, video);
   const kept = state.library?.shelf.find((record) => record.youtube_id === video || record.id === download?.record_id);
   const look = kept ? "saved" : download?.status === "running" ? "downloading" : download?.status === "error" ? "retry" : "save";
   return { look, percent: look === "downloading" ? Math.round((download?.progress ?? 0) * 100) : 0, kept };

@@ -5,6 +5,7 @@ import json
 import time
 from collections.abc import Iterator, Mapping
 
+INSTANCE = r"Local\Ritmelli-8799"
 ERROR_ALREADY_EXISTS = 183
 ASFW_ANY = -1
 WAIT = 4.0
