@@ -16,6 +16,7 @@ NAME = "settings.json"
 FILE = f"{LIBRARY}/{NAME}"
 BESIDE = "settings.unopened"
 VERSION = 1
+WAIT = int(disk.TRIES)
 LEFT_OUT = "It is left out of the state, and the file keeps it."
 
 type Fields = Mapping[str, tuple[type[Any], str]]
@@ -26,6 +27,8 @@ class Opened(NamedTuple):
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
+    unread: bool
+    tries: int
 
 
 memory: list[Opened] = []
@@ -74,29 +77,30 @@ def _held(
 
 
 def _keep_beside(path: Path, data: bytes, /) -> None:
-    for n in count(1):
-        beside = path.with_name(f"{BESIDE}-{n}.json")
-        if not beside.exists():
-            disk.write_bytes(beside, data)
-        if disk.read_bytes(beside) == data:
-            return
+    names = (path.with_name(f"{BESIDE}-{n}.json") for n in count(1))
+    mine = (each for each in names if not each.exists() or each.read_bytes() == data)
+    disk.write_bytes(next(mine), data)
 
 
 def _ready_to_write(now: Opened, /) -> Opened:
-    """The save writes over the file, so what only the file holds is kept first. The
-    settings of one that opens join those of the run: another program can have held it
-    as the app opened. One that does not open is copied beside, on disk before this
-    returns."""
+    """The save writes over the file, so one that does not open, or did not as the app
+    opened, is copied beside first, on disk before this returns. The settings of one
+    that opens join those of the run, which win. One refused for the whole wait is not
+    waited for again, so the saves do not hold the shelf and the closing."""
     try:
-        data = disk.read_bytes(now.path)
+        data = disk.read_bytes(now.path, now.tries)
     except FileNotFoundError:
         return now
-    match _held(disk.parsed(data)):
-        case disk.Unreadable():
-            _keep_beside(now.path, data)
-            return now
-        case values, unknown:
-            return now._replace(values={**values, **now.values}, unknown=unknown)
+    except PermissionError:
+        memory[0] = now._replace(tries=1)
+        raise
+    held = _held(disk.parsed(data))
+    if now.unread or isinstance(held, disk.Unreadable):
+        _keep_beside(now.path, data)
+    if isinstance(held, disk.Unreadable):
+        return now
+    values, unknown = held
+    return now._replace(values={**values, **now.values}, unknown=unknown)
 
 
 def opened(
@@ -124,16 +128,16 @@ def opened(
         )
         old_pedal = {}
     path = folder / LIBRARY / NAME
-    held = _held(disk.read(path))
+    held = _held(disk.read(path, WAIT))
     if isinstance(held, disk.Unreadable):
         notes.append(
-            f"{FILE} does not open ({held.reason}): none of its settings come in this"
-            f" run, and the first save keeps it beside, as {BESIDE}-<n>.json"
+            f"{FILE} does not open ({held.reason}):"
+            " none of its settings come in this run, and the first save copies it beside"
         )
         state = state.put(replace(state[LibraryState], unread=(FILE,)))
-        values, unknown = {}, {}
+        values, unknown, unread = {}, {}, True
     else:
-        values, unknown = held
+        values, unknown, unread = *held, False
     for name, value in {**old_pedal, **choices, **values}.items():
         if name not in fields:
             notes.append(f"setting {name}: no slice has this field. {LEFT_OUT}")
@@ -142,7 +146,7 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown)]
+    memory[:] = [Opened(path, fields, values, unknown, unread, WAIT)]
     return state, tuple(notes)
 
 
@@ -160,5 +164,5 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
         )
     _set(State(), now.fields, effect.name, effect.value)
     now.values[effect.name] = effect.value
-    now = memory[0] = _ready_to_write(now)
+    now = memory[0] = _ready_to_write(now)._replace(unread=False, tries=WAIT)
     disk.write(now.path, {"version": VERSION, "values": now.values, **now.unknown})

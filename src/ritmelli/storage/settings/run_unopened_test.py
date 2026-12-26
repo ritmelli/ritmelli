@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.mix.state import MixState
 from ritmelli.kernel import Event, State
@@ -12,7 +13,7 @@ from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.storage.settings import run
 
-SLICES = (AutoplayState, MixState)
+SLICES = (AutoplayState, DevicesState, MixState)
 MARKED = ("library/settings.json",)
 WHOLE = (
     b'{"version": 1, "values": {"mix.volume": 0.2, "autoplay.on": false}, "later": 7}'
@@ -32,10 +33,25 @@ def opened(folder: Path, /) -> tuple[tuple[str, ...], float, bool]:
     return state[LibraryState].unread, state[MixState].volume, state[AutoplayState].on
 
 
-def save(name: str, value: float | bool, /) -> None:
+def save(name: str, value: float | bool | str, /) -> None:
     events: list[Event] = []
     run.save_settings(SaveSettings(name, value), events.append)
     assert events == []
+
+
+def holding(monkeypatch: pytest.MonkeyPatch, /) -> tuple[list[Path], list[float]]:
+    """Each path in the first list refuses one read. The second has the waits."""
+    refused, waits, read = list[Path](), list[float](), Path.read_bytes
+
+    def held(path: Path) -> bytes:
+        if path in refused:
+            refused.remove(path)
+            raise PermissionError(13, "Permission denied")
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", held)
+    monkeypatch.setattr(disk.time, "sleep", waits.append)
+    return refused, waits
 
 
 def beside(path: Path, /) -> dict[str, bytes]:
@@ -79,20 +95,21 @@ def test_a_copy_that_fails_leaves_the_file_and_the_next_save_brings_both_choices
     assert opened(tmp_path) == ((), 0.3, False)
 
 
-def test_a_file_that_opens_again_by_the_first_save_keeps_its_settings_and_no_copy(
+def test_a_file_that_opens_again_by_the_first_save_joins_the_run_and_is_kept_beside(
     tmp_path: Path,
 ) -> None:
     path = planted(tmp_path, CUT)
     opened(tmp_path)
     path.write_bytes(WHOLE)
     save("mix.volume", 0.3)
+    save("mix.volume", 0.4)
 
-    assert beside(path) == {}
-    values = {"mix.volume": 0.3, "autoplay.on": False}
+    assert beside(path) == {"settings.unopened-1.json": WHOLE}
+    values = {"mix.volume": 0.4, "autoplay.on": False}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
-def test_no_order_of_damage_saves_failed_writes_and_restarts_loses_a_damaged_file(
+def test_no_order_of_damage_holds_saves_failed_writes_and_restarts_loses_a_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     draw = random.Random(1213)
@@ -104,29 +121,26 @@ def test_no_order_of_damage_saves_failed_writes_and_restarts_loses_a_damaged_fil
             raise OSError(28, "No space left on device")
         swap(source, target)
 
-    def synced(_: int) -> None: ...
-
+    refused, _ = holding(monkeypatch)
     monkeypatch.setattr(os, "replace", swapped)
-    monkeypatch.setattr(os, "fsync", synced)
+    monkeypatch.setattr(os, "fsync", int)
     for n in range(60):
-        folder = tmp_path / str(n)
-        path = planted(folder, WHOLE)
-        _, start, _ = opened(folder)
-        damages: set[bytes] = set()
-        saved: float | None = start
+        path = planted(tmp_path / str(n), WHOLE)
+        opened(tmp_path / str(n))
+        saved: float | None = 0.2
+        kept: set[bytes] = set()
         for _ in range(12):
-            match draw.choice(("damage", "save", "fail", "restart")):
+            match draw.choice(("damage", "restart", "save", "fail")):
                 case "damage":
-                    damaged = CUT[: draw.randint(0, 3)]
-                    damages = {*beside(path).values(), damaged}
-                    path.write_bytes(damaged)
-                    saved = None
-                    if draw.random() < 0.5:
-                        assert opened(folder)[0] == MARKED
+                    path.write_bytes(CUT[: draw.randint(0, 3)])
+                    kept, saved = {*beside(path).values(), path.read_bytes()}, None
                 case "restart":
-                    marked, volume, _ = opened(folder)
-                    assert marked == (MARKED if saved is None else ())
-                    assert volume == (MixState().volume if saved is None else saved)
+                    refused[:] = [path] * draw.choice((0, 100))
+                    unread = saved is None or bool(refused)
+                    marked, volume, _ = opened(tmp_path / str(n))
+                    assert marked == (MARKED if unread else ())
+                    assert volume == (MixState().volume if unread else saved)
+                    kept = {*beside(path).values(), *[path.read_bytes()] * unread}
                 case step:
                     chosen = draw.randint(0, 100) / 100
                     fails[:] = [True, False][: draw.randint(1, 2)] * (step == "fail")
@@ -136,5 +150,5 @@ def test_no_order_of_damage_saves_failed_writes_and_restarts_loses_a_damaged_fil
                     except OSError:
                         fails.clear()
             copies = [*beside(path).values()]
-            assert damages <= {path.read_bytes(), *copies}
+            assert kept <= {path.read_bytes(), *copies}
             assert len(copies) == len({*copies})

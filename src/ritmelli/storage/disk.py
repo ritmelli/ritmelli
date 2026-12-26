@@ -24,17 +24,17 @@ class Unreadable:
     reason: str
 
 
-def _patiently[T](act: Callable[[], T], /) -> T:
-    for _ in range(int(TRIES) - 1):
+def _patiently[T](act: Callable[[], T], tries: int, /) -> T:
+    for _ in range(tries - 1):
         with suppress(PermissionError):
             return act()
         time.sleep(STEP)
     return act()
 
 
-def read(path: Path, /) -> Json | Unreadable | None:
+def read(path: Path, /, tries: int = 1) -> Json | Unreadable | None:
     try:
-        return parsed(path.read_bytes())
+        return parsed(read_bytes(path, tries))
     except FileNotFoundError:
         return None
     except OSError as error:
@@ -67,8 +67,8 @@ def versioned(
     return data
 
 
-def read_bytes(path: Path, /) -> bytes:
-    return _patiently(path.read_bytes)
+def read_bytes(path: Path, tries: int, /) -> bytes:
+    return _patiently(path.read_bytes, tries)
 
 
 def write(path: Path, data: Json, /) -> None:
@@ -85,7 +85,7 @@ def write_bytes(path: Path, data: bytes, /) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        _patiently(partial(os.replace, temporary, path))
+        _patiently(partial(os.replace, temporary, path), int(TRIES))
     except BaseException:
         Path(temporary).unlink()
         raise

@@ -176,14 +176,12 @@ def test_a_settings_file_of_version_2_or_with_no_values_object_is_noted_and_kept
     _, [listed_note] = run.opened(tmp_path / "Ritmelli", SLICES, State())
 
     assert newer_note == (
-        "library/settings.json does not open (its version 2 is newer than 1): none of"
-        " its settings come in this run, and the first save keeps it beside, as"
-        " settings.unopened-<n>.json"
+        "library/settings.json does not open (its version 2 is newer than 1):"
+        " none of its settings come in this run, and the first save copies it beside"
     )
     assert state[MixState].volume == 0.7
     assert listed_note == (
-        "library/settings.json does not open (its values is not a dict): none of"
-        " its settings come in this run, and the first save keeps it beside, as"
-        " settings.unopened-<n>.json"
+        "library/settings.json does not open (its values is not a dict):"
+        " none of its settings come in this run, and the first save copies it beside"
     )
     assert (kept, beside, events, old.read_bytes()) == (newer, newer, [], before)

@@ -192,8 +192,8 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * for a screen reader, with Shut down beside it. The height of the top goes to --window-top on the root of the page,
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
- * The warning of a file of the shelf or of the settings that did not open sits first in the column. One thing lies
- * over the hero at a time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
+ * The warning of a data file that did not open sits first in the column. One thing lies over the hero at a
+ * time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden
  * and the whole text of the warning fits the room the hero
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
