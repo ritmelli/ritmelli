@@ -9,14 +9,11 @@ from ritmelli.kernel import Outcome, Result, State, on
 
 @on(DownloadLost)
 def download_lost(state: State, event: DownloadLost, /) -> Outcome[Result]:
+    downloads = state[LibraryState].downloads
+    waits = any(job.id == event.ref and job.play for job in downloads)
     match state[PlaybackState]:
-        case PlaybackState(track=Track(similar=True)) if any(
-            job.id == event.ref and not job.play
-            for job in state[LibraryState].downloads
-        ):
-            return Outcome(state)
-        case PlaybackState(track=Track(ref), starting=True, load_sent=False) if (
-            ref == event.ref
+        case PlaybackState(track=Track(ref), starting=True) if (
+            waits and ref == event.ref
         ):
             failed = stream_failed(errored(state, None), event.reason, None)
             stop = StopDeck(lane="deck.load")
