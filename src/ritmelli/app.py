@@ -164,6 +164,12 @@ def _voice_changer(args: Sequence[str]) -> int:
     return child.main(args)
 
 
+def _session(args: Sequence[str]) -> int:
+    from ritmelli.ports.session import child
+
+    return child.main(args)
+
+
 def _analyze(args: Sequence[str]) -> int:
     from ritmelli.ports.analysis import child
 
@@ -184,11 +190,12 @@ MODES: dict[str, Callable[[Sequence[str]], int]] = {
     "--run": _run,
     "--source": _source,
     "--voice-changer": _voice_changer,
+    "--session": _session,
     "--analyze": _analyze,
     UPDATE_MODE: update,
     MIC_MODE: _mic_setup,
 }
-CHILD_MODES = ("--source", "--voice-changer", "--analyze")
+CHILD_MODES = ("--source", "--voice-changer", "--session", "--analyze")
 UNATTENDED_MODES = {*CHILD_MODES, UPDATE_MODE, MIC_MODE}
 
 

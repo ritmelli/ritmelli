@@ -8,12 +8,14 @@
 # release folder that left the manifest, downloads that file alone and removes that folder.
 # With GitHub cut in hosts, a third over the file spoiled again exits with 1 and changes
 # neither ritmelli.exe nor a voice file. The uninstaller then takes it all out, and of the
-# lines the setups left in its log, each RunOnceId runs once.
+# lines the setups left in its log, each RunOnceId runs once. The session link goes too.
 # Last, it installs once more with no folder given, without the hook for a release: it must
 # go to the default. Then it checks the version that the installed ritmelli.exe --describe
 # writes against build-info.json, opens it with no argument on a draft data folder, waits
 # for 127.0.0.1:8799, checks caps as pc, voz.dll loaded in the process, and run.log/run.err
-# (without a graphics card, the voice changer pedal off), shuts it down through the API,
+# (without a graphics card, the voice changer pedal off). With the session server cut in
+# hosts, a click on a session link must show its offer in the open app, with no place and no
+# session to accept, and start no ritmelli.exe --session. Then it shuts the app down by the API,
 # and checks that it exited with 0, 127.0.0.1:8799 stopped answering, and no children remain.
 # Then it opens the app again on the same draft data folder, waits for its Ritmelli window,
 # checks that a second start with no argument exits with 0 and leaves the first listening,
@@ -76,6 +78,7 @@ function Wait-Deadline([int]$Seconds, [scriptblock]$Done) {
   }
 }
 
+$scheme = 'HKLM:\SOFTWARE\Classes\ritmelli'
 $before = Read-State $app
 if ($info.channel -eq 'test') {
   $log = Join-Path $logs 'no-hook.log'
@@ -132,6 +135,7 @@ try {
     link = (New-Object -ComObject WScript.Shell).CreateShortcut($Links[0]).TargetPath
     rule = @($firewall) -join '; '
     'values in HKLM\SOFTWARE\Ritmelli' = @((Get-Item -LiteralPath $RitmelliKey).GetValueNames()) -join ' '
+    'session link' = @('', 'URL Protocol' | ForEach-Object { (Get-Values $scheme)[$_] }) + (Get-Values "$scheme\DefaultIcon")[''] + (Get-Values "$scheme\shell\open\command")[''] -join '; '
     missing = @($there | Where-Object { -not (Test-Path -LiteralPath $_) }) -join ', '
     left = @($left | Where-Object { Test-Path -LiteralPath $_ }) -join ', '
   }
@@ -139,6 +143,7 @@ try {
     DisplayName = 'Ritmelli'; DisplayVersion = $info.version
     InstallLocation = "$app\"; UninstallString = "`"$app\unins000.exe`""
     exe = $info.version; link = "$app\ritmelli.exe"; rule = "Inbound Allow True Private, Public $app\ritmelli.exe"
+    'session link' = "String:URL:Ritmelli; String:; String:$app\ritmelli.exe,0; String:`"$app\ritmelli.exe`" --link `"%1`""
     'values in HKLM\SOFTWARE\Ritmelli' = ''; missing = ''; left = ''
   }
   foreach ($k in $want.Keys) {
@@ -179,7 +184,7 @@ try {
     $lines; throw 'the uninstaller did not run the five lines of v0.7.0 once each, in order'
   }
   $diff = @(Compare-State $before (Read-State $app) '') -notmatch '^hook'
-  if ($diff -or (Test-Path "$env:ProgramFiles\Ritmelli*")) { $diff; throw 'the uninstaller left the lines above, or a folder' }
+  if ($diff -or (Test-Path "$env:ProgramFiles\Ritmelli*", $scheme) -contains $true) { $diff; throw 'the uninstaller left the lines above, a folder or the session link' }
   "the uninstaller ran the five lines once each, skipped the $skipped of the first setup, and took it all out"
 
   if ($info.channel -eq 'production') {
@@ -296,6 +301,25 @@ try {
       throw "focus_window failed (curl $($r.Code), HTTP $($r.Out))"
     }
     if ($opened.HasExited) { throw "the installed app exited with $($opened.ExitCode) before shutdown" }
+
+    # the finally below puts hosts back
+    [IO.File]::AppendAllText($hostsFile, "`r`n127.0.0.1 session.ritmelli.com`r`n")
+    Clear-DnsClientCache
+    $invite = 'clean-machine-0123456789'
+    Start-Process "ritmelli://session/$invite"
+    $offer = Wait-Deadline 30 {
+      $state = Read-Events $pc -Seconds 2 | Where-Object Name -eq 'state' | Select-Object -Last 1
+      if ($state.Data.state.session.offer.error) { $state.Data.state.session.offer }
+    }
+    if ($offer.invite -ne $invite -or $offer.place -or $offer.error.key -ne 'session.invite_unreached') {
+      throw "a click on a session link, with its server cut, left the offer '$($offer | ConvertTo-Json -Compress)'"
+    }
+    $accepted = try { (Send-Command $pc 'accept_session' @{ invite = $invite; voice = $false } -Timeout 10).StatusCode }
+                catch { [int]$_.Exception.Response.StatusCode }
+    $sessions = @(Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'" | Where-Object CommandLine -like '* --session*')
+    if ($accepted -ne 409 -or $sessions) { throw "accept_session with no place answered $accepted, not 409, or left $($sessions.Count) ritmelli.exe --session" }
+    "a click on a session link, with its server cut, showed the offer with $($offer.error.key), accept_session answered $accepted, and no ritmelli.exe --session ran"
+
     $null = Send-Command $pc 'shutdown' -Timeout 10
     $note = if ($ready) { '' } else { ' (focus_window never saw a window in 60 s)' }
     Wait-Stopped 'shutdown' $note
@@ -338,6 +362,8 @@ try {
     }
     throw
   } finally {
+    [IO.File]::WriteAllBytes($hostsFile, $hostsBefore)
+    Clear-DnsClientCache
     if ($second -and -not $second.HasExited) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
     if ($opened -and -not $opened.HasExited) { Stop-Process -Id $opened.Id -Force -ErrorAction SilentlyContinue }
     if ($opened) {

@@ -20,7 +20,7 @@ from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
 from ritmelli.transports.events_test import EVENTS
 from ritmelli.transports.http_local import REMOTE
-from ritmelli.transports.run_sound_test import LAYOUT, saved
+from ritmelli.transports.run_sound_test import LAYOUT
 from ritmelli.transports.run_test import asked, heard, quiet
 from ritmelli.transports.run_test import first as first
 
@@ -66,7 +66,7 @@ def test_each_start_hands_the_session_port_the_relay_and_the_way_back_to_this_ap
         running = run.served(0)
         try:
             setup, ready = handed()
-            assert (role_of(setup), ready()) == ("remote", False)
+            assert (role_of(setup), ready()) == ("remote", True)
         finally:
             running.close()
         abi = str(LAYOUT.parent)
@@ -115,11 +115,10 @@ def test_the_exe_hands_the_version_its_recipe_wrote_and_the_ring_folder_it_carri
 @pytest.mark.timeout(20)
 @pytest.mark.parametrize("shut_down", [False, True])
 def test_the_close_ends_the_session_once_and_first_with_the_app_still_answering_it(
-    shut_down: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    shut_down: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     happened: list[object] = []
     quiet(monkeypatch, happened)
-    saved(tmp_path, {"session.ready": True})
     opened = Opened(monkeypatch)
     running = run.served(0)
     address = f"{run.HOST}:{running.port}"

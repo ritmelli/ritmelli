@@ -80,7 +80,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - fatia = slice
 - ficha = kind (a kind of change, in kinds.toml)
 - fileira dos botões = button row (the four round buttons at the bottom of the phone: Mute voice and the panes Effects, Queue and Shelf; they never move from one pane to another)
-- filho = child (the same exe in a process of its own, running the code of one source in `--source` or the voice changer in `--voice-changer`, so the app never imports it)
+- filho = child (the same exe in a process of its own, running the code of one source in `--source`, the voice changer in `--voice-changer` or a session in `--session`, so the app never imports it)
 - filho vivo = live child (a child that answers many requests with its libraries already loaded)
 - filtro = filter (the audio effect DLL, an APO, that the microphone passes through)
 - filtro de teste = test filter (the script of a proof that plays the filter on a test ring: it hands raw voice, reads the music and reads the voice track)
