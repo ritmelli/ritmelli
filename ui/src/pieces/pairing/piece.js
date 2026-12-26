@@ -2,6 +2,7 @@ import { said } from "../../texts.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
+import { when } from "../when.js";
 import { screen } from "./screen.js";
 import { say, written } from "./written.js";
 
@@ -122,12 +123,6 @@ function panel(root, { send, mirror, t }) {
 
   function showPairing() {
     return ask(send("show_pairing", { path: location.pathname }));
-  }
-
-  /** @param {string} iso */
-  function when(iso) {
-    const lang = document.documentElement.lang;
-    return new Date(iso).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
 
   /**
