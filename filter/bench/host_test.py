@@ -16,15 +16,17 @@ from filter_test import now as now
 from filter_test import opened as opened
 from filter_test import pytestmark as pytestmark
 from filter_test import text as text
+from numpy.testing import assert_allclose, assert_array_equal
 from numpy.typing import NDArray
 
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.ring import Layout, Ring, target_of
-from ritmelli.features.voice.ops.preset import HEADER, LEVELER, MAGIC, VERSION
+from ritmelli.features.voice.ops.preset import HEADER, LEVELER, MAGIC, STAGES, VERSION
 from ritmelli.machine.installed import FILTER_CLSID, HOST_CLSIDS
 
 HALF = np.float32(0.5)
 TENTH = np.float32(0.1)
+LATE = np.array(((STAGES["delay"][0], 3), (BLOCK / RATE, 0, 1)), "2u4,3f8").tobytes()
 
 
 def plays(
@@ -48,7 +50,7 @@ def plays(
         ring.voice_track_write(track)
     clock(NOW + late)
     heard, mark = bench.block(voice, silent)
-    np.testing.assert_array_equal(heard, wanted)
+    assert_array_equal(heard, wanted)
     assert mark == marked
 
 
@@ -56,8 +58,8 @@ def by_the_vendor(voice: NDArray[np.float32]) -> NDArray[np.float32]:
     return np.where(np.abs(voice) < 0.25, np.float32(0), voice)
 
 
-def halving(rate: int) -> bytes:
-    return HEADER.pack(MAGIC, VERSION, rate, 0.5, 0, 0, 0, 0, *LEVELER)
+def halving(rate: int, late: bytes = b"") -> bytes:
+    return HEADER.pack(MAGIC, VERSION, rate, 0.5, 0, bool(late), 0, 0, *LEVELER) + late
 
 
 def tone(rate: int, frames: int) -> NDArray[np.float32]:
@@ -91,16 +93,18 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[8], music[8], mute=True, music=music[8])
     dies = layout.constants["MICFX_APP_MS"]
     plays(ring, host, voice[9], quiet, late=dies - 1)
-    np.testing.assert_array_equal(np.hstack(ring.voice_fx()), halved[7:].ravel())
+    assert_array_equal(np.hstack(ring.voice_fx()), halved[7:].ravel())
     plays(ring, host, voice[8], left[8], late=dies)
     plays(ring, host, voice[5], quiet, silent=True)
     track, both = voice[0, :, 0], voice[0, :, :1] + music[0]
+    ring.preset(halving(RATE, LATE))
     plays(ring, host, voice[6], both, mute=False, music=music[0], track=track)
     host.unlock()
     places = layout.constants["MICFX_LEITORES"]
     opened(*[MICROPHONE] * places)
     host.lock()
     assert len(ring.readers()) == places
+    plays(ring, host, voice[9], quiet)
     plays(ring, host, voice[9], quiet, mute=True)
     plays(ring, host, voice[9], quiet, track=track)
 
@@ -129,8 +133,8 @@ def test_a_voice_only_filter_gives_the_app_the_raw_voice_and_leaves_the_rest_to_
     assert ring.preset_state() == (seq, 0)
     plays(ring, efx, voice[2], voice[2], mute=True)
     plays(ring, host, voice[2], quiet)
-    np.testing.assert_array_equal(np.hstack(ring.voice_fx()), left[1:3].ravel() * HALF)
-    np.testing.assert_array_equal(raw(ring), voice[[0, 6, 1, 7, 8, 2]].ravel())
+    assert_array_equal(np.hstack(ring.voice_fx()), left[1:3].ravel() * HALF)
+    assert_array_equal(raw(ring), voice[[0, 6, 1, 7, 8, 2]].ravel())
     assert len(ring.readers()) == 1
     ring.preset(b"")
     ring.heartbeat(False)
@@ -176,19 +180,22 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     ring, host = opened(MICROPHONE, host=True, channels=2)
     voice, music = noise(7, 3, BLOCK, 2) * HALF, noise(8, 2, BLOCK, 2) * TENTH
     left, quiet = by_the_vendor(voice), np.zeros_like(voice[0])
-    empty, seq = quiet[:0, 0], ring.preset(halving(RATE))
+    empty, seq = quiet[:0, 0], ring.preset(halving(RATE, LATE))
     for turn, elsewhere in enumerate((0, target_of(ANOTHER))):
         ring.target(target_of(MICROPHONE))
         assert ring.readers() == ()
         plays(ring, host, voice[turn], quiet, mute=True)
         ring.target(elsewhere)
         plays(ring, host, voice[turn], left[turn], music=music[turn], track=empty)
+    assert_array_equal(np.hstack(ring.voice_fx()), quiet.ravel())
     _, unaware = opened(None, host=True, rate=44100)
     ring.heartbeat(False)
     ring.voice_track_write(tone(RATE, 2 * BLOCK))
     ring.write(np.column_stack([tone(RATE, 2 * BLOCK)] * 2))
-    heard = np.array(unaware.block(voice[2, :441, 0])[0], np.float32)
-    np.testing.assert_allclose(heard[70:], 2 * tone(44100, 441)[70:], atol=1e-4)
+    heard = np.array(unaware.block(voice[2].ravel()[:441])[0], np.float32)
+    assert_allclose(heard[70:], 2 * tone(44100, 441)[70:], atol=1e-4)
     ring.target(target_of(MICROPHONE))
     plays(ring, host, voice[2], quiet, mute=True)
     assert ring.preset_state() == (seq, 3)
+    ring.target(0)
+    plays(ring, unaware, voice[0].ravel()[:441], left[0].ravel()[:441])
