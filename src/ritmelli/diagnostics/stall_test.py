@@ -41,7 +41,9 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
     recorded: Told,
 ) -> None:
     with waiting(1) as [stuck]:
-        diagnostics.stall("stall.sound", opens=True, thread=stuck, seconds=30.0)
+        diagnostics.stall(
+            "stall.devices", opens=True, thread=stuck, job="OpenDevices", seconds=30.0
+        )
         diagnostics.stall("stall.interpreter", opens=False, thread=None)
     [known, unknown] = [told.pop("threads") for told in recorded]
     for told in recorded:
@@ -53,10 +55,11 @@ def test_a_stall_has_the_last_lines_of_each_thread_and_marks_the_stuck_one(
             "process": "app",
             "code": code,
             "numbers": numbers,
+            **job,
         }
-        for opens, code, numbers in (
-            (True, "stall.sound", {"seconds": 30.0}),
-            (False, "stall.interpreter", {}),
+        for opens, code, numbers, job in (
+            (True, "stall.devices", {"seconds": 30.0}, {"job": "OpenDevices"}),
+            (False, "stall.interpreter", {}, {}),
         )
     ]
     file = {"file": "diagnostics/stall_test.py"}

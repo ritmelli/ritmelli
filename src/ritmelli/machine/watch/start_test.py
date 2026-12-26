@@ -8,6 +8,7 @@ import pytest
 
 from ritmelli.audio import run as audio
 from ritmelli.audio.mock import meter
+from ritmelli.diagnostics.box import Job, running
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part
@@ -19,7 +20,8 @@ NIGHT = 8 * 3600.0
 
 class Pc:
     """A PC on for a NIGHT when the watch starts. Its clock goes on by each wait of the
-    watch, and then by what holds the whole app in that turn."""
+    watch, and then by what holds the whole app in that turn. In the last wait the app
+    closes: it stops the watch once each job ended."""
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
@@ -27,17 +29,17 @@ class Pc:
     def told(self, *held: float, sound: str | None) -> list[tuple[str, Any]]:
         """The code and the numbers of each line. `sound` is the script of the sound,
         and None leaves the one of the app."""
-        now, left, ended = NIGHT, iter(held), threading.Event()
+        now, left, ended = NIGHT, [*held], threading.Event()
 
         class Paced(threading.Event):
             @override
             def wait(self, timeout: float | None = None) -> bool:
                 nonlocal now
-                if (seconds := next(left, None)) is None:
+                now += (timeout or 0.0) + left.pop(0)
+                if not left:
+                    running.clear()
                     ended.set()
-                    return True
-                now += (timeout or 0.0) + seconds
-                return False
+                return not left
 
         self.patch.setattr(start, "Event", Paced)
         self.patch.setattr(start, "time", SimpleNamespace(monotonic=lambda: now))
@@ -82,6 +84,16 @@ def test_a_stall_already_told_goes_on_without_the_turn_the_app_was_suspended(
     assert pc.told(0.0, 0.0, 0.0, 9.0, 0.0, sound="xxx") == [
         ("stall.sound", {"seconds": 3.0}),
         ("stall.sound", {"over": True, "lasted_seconds": 4.0}),
+    ]
+
+
+def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
+    pc: Pc,
+) -> None:
+    pc.patch.setitem(running, 0, Job(0, "box", "skip", 0))
+    assert pc.told(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6, sound="") == [
+        ("stall.box", {"seconds": 5.0}),
+        ("stall.box", {"over": True, "lasted_seconds": 6.0}),
     ]
 
 
