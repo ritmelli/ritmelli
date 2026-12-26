@@ -2,6 +2,7 @@ import sys
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, closing
+from typing import Any
 
 import numpy as np
 import pytest
@@ -48,7 +49,7 @@ def opened(layout: Layout, now: list[int]) -> Iterator[Open]:
     closes = ExitStack()
 
     def on_a_test_ring(
-        *microphones: str | None, **sound: int
+        *microphones: str | None, **sound: Any
     ) -> tuple[Ring, *tuple[Bench, ...]]:
         made = (closing(Bench(name, each, **sound)) for each in microphones)
         filters = [*map(closes.enter_context, made)]
