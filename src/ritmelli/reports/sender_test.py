@@ -143,10 +143,10 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def test_a_no_counts_from_the_next_report_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    gone: list[str] = []
-    envelope = Report.envelope
+    gone, asked, envelope = list[str](), list[str](), Report.envelope
 
     def may(report: Report) -> bool:
+        asked.append(report.id)
         run.sender.wake()
         if report.id == "b":
             gone.extend(["a", "b"])
@@ -160,7 +160,7 @@ def test_a_no_counts_from_the_next_report_on(
 
     monkeypatch.setattr(Report, "envelope", no_and_close)
     run = Run(monkeypatch, tmp_path, TAKEN, may=may)
-    run.on_post = partial(gone.append, "d")
+    run.on_post = lambda: gone.extend(["d", asked[-1]])
     run.put("a", "b", "c", "d", "e", "f")
     run.sender.start()
     assert (run.posted, names(Spool(tmp_path))) == ([(0, "c")], ["f"])
