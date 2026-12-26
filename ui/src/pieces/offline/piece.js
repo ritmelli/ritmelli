@@ -32,10 +32,12 @@ function keys(mirror) {
  * @param {Tools} tools
  */
 export function mount(root, { mirror, t }) {
-  root.innerHTML = `<dialog class="glass-floating compact scrolls" role="alertdialog" closedby="none" aria-labelledby="offline-title"
-    aria-describedby="offline-text"><h2 id="offline-title" tabindex="-1" autofocus></h2>
+  const scrolls = mirror.role === "pc" ? "scrolls" : "";
+  root.innerHTML = `<dialog class="glass-floating compact ${scrolls}" role="alertdialog" closedby="none"
+    aria-labelledby="offline-title" aria-describedby="offline-text"><h2 id="offline-title" tabindex="-1" autofocus></h2>
     <div class="scroll"><p id="offline-text"></p><p class="retrying"></p></div></dialog>`;
   const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
+  const box = /** @type {HTMLElement} */ (root.querySelector(".scroll"));
   const [title, text, retrying] = root.querySelectorAll("h2, p");
   retrying.textContent = t("offline.retrying");
   dialog.addEventListener("cancel", (event) => event.preventDefault());
@@ -44,6 +46,7 @@ export function mount(root, { mirror, t }) {
   }, true);
   holdBack(() => dialog.open);
   refract(dialog, "floating");
+  new ResizeObserver(() => box.toggleAttribute("data-overflows", box.scrollHeight > box.clientHeight)).observe(box);
 
   function draw() {
     const [heading, body] = keys(mirror);
