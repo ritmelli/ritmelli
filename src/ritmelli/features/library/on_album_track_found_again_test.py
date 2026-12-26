@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.library.on_album_track_found import album_track_found
 from ritmelli.features.library.on_album_track_found_test import (
+    ALBUM,
     ASKED,
     COVER,
     ONE,
@@ -20,7 +21,6 @@ SAVED = replace(TWO, title="Band - Two", source_title="Band - Two")
 MINE = replace(SAVED, title="Mine")
 FIRST = replace(ASKED, hit=replace(ASKED.hit, title=SAVED.title))
 AGAIN = replace(FIRST, lane="library.source_title")
-ALBUM = AlbumTrack("youtube:bbbbbbbbbbb", "Two", "Singer", COVER, 212.0)
 
 
 def _by(name: str) -> FindAlbumTrack:
