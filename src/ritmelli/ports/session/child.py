@@ -114,9 +114,9 @@ class Child:
         long snapshot is still packed after its cancel: a failure there is read here."""
         while not self._caps.empty():
             await self._link.say(self._caps.get_nowait())
-        sent = asyncio.ensure_future(self._link.say(snapshot))
-        sent.add_done_callback(lambda done: done.cancelled() or done.exception())
-        await asyncio.shield(sent)
+        sent = asyncio.gather(self._link.say(snapshot), return_exceptions=True)
+        if failed := (await asyncio.shield(sent))[0]:
+            raise failed
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         with suppress(OSError):
