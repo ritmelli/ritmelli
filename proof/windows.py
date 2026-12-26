@@ -9,6 +9,7 @@ import tempfile
 import time
 import winreg
 from pathlib import Path
+from threading import Event
 
 from ritmelli.diagnostics import calls
 from ritmelli.machine import mic_slots
@@ -47,9 +48,9 @@ def mics(slots: list[dict[str, object]]) -> list[str]:
 def reads(app: Path, what: str) -> str:
     told, took = [], []
     calls._put = told.append
-    for n in range(200):
+    for _ in range(200):
         began = time.perf_counter()
-        assert readers["filter_state"](Opening(app, n), None) is None
+        assert readers["filter_state"](Opening(app, Event()), None) is None
         took.append((time.perf_counter() - began) * 1000)
     assert len(told) == 200 and len({str(each["numbers"]) for each in told}) == 1
     assert (told[-1]["debug_id"], told[-1]["numbers"]["stamp"], told[-1]["numbers"]["size"]) == (DEBUG_ID, STAMP, SIZE)
