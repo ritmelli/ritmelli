@@ -10,6 +10,7 @@ from ritmelli.ports.session.states import STATES_PER_SECOND, States
 from ritmelli.transports.http_local import Encoded
 
 TICK = 1 / 1024
+APART = math.ceil(1 / STATES_PER_SECOND / TICK)
 EARLY = 16
 MOST_READS = 20
 
@@ -109,3 +110,31 @@ def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -
         (at, message(slider[rev], n)) for n, (at, rev) in enumerate(slid, 1)
     ]
     assert session.sleeps[0] == 1 / STATES_PER_SECOND - 16 * TICK
+
+
+def test_each_reply_waits_for_its_snapshot_also_after_the_link_breaks() -> None:
+    session = Session()
+    awaited = (*range(6, 24, 2), 505)
+
+    async def relinks() -> None:
+        states = session.states
+        states.heard(snapshot(5))
+        for rev in awaited:
+            states.replied(rev)
+        session.link_breaks = True
+        broken = asyncio.create_task(states.run())
+        await session.passes(APART)
+        session.link_breaks = False
+        states.again()
+        running = asyncio.create_task(states.run())
+        await session.passes(APART)
+        for rev in (*range(6, 24), 505):
+            states.heard(snapshot(rev))
+            await session.passes(APART)
+        running.cancel()
+        assert isinstance(broken.exception(), ConnectionError)
+
+    asyncio.run(relinks())
+    assert [text for _, text in session.sent] == [
+        message(snapshot(rev), n) for n, rev in enumerate((5, 5, *awaited), 1)
+    ]
