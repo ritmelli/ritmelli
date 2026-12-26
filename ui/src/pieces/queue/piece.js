@@ -157,9 +157,9 @@ function middle(each) {
  * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
- * chose says that a person chose them, with Clear. When Shuffle hides, Repeat moves into its place and takes no press
- * for MOVED_IN_MS, or the second tap of a double tap on Shuffle would turn it on. An iPhone counts each tap as a single
- * one, so the time tells them apart and not the click count.
+ * chose says that a person chose them, with Clear. When Shuffle hides in sight, with the queue open and the page in
+ * front, Repeat moves into its place and takes no press for MOVED_IN_MS, or the second tap of a double tap on Shuffle
+ * would turn it on. An iPhone counts each tap as a single one, so the time tells them apart and not the click count.
  * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
  * shows no press that the click then refuses.
  * However the box around the list scrolls, a dragged row stays under the pointer. Held past an edge of that box, it
@@ -225,7 +225,7 @@ export function mount(root, { send, mirror, t }) {
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     clear.hidden = !mirror.caps.includes("clear");
-    const shown = !shuffle.hidden;
+    const shown = !document.hidden && seen(shuffle);
     shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < (mirror.state.queue?.shuffle ? 1 : 2);
     if (shown && shuffle.hidden) shuffleHidAt = performance.now();
     drawShuffle();
@@ -236,12 +236,12 @@ export function mount(root, { send, mirror, t }) {
     const written = items.length ? counted(t, items.length, "queue.count_one", "queue.count_other") : "";
     if (count.textContent !== written) count.textContent = written;
     empty.hidden = items.length > 0 || mirror.rev < 0 || fresh;
-    const seen = JSON.stringify(items);
-    const built = seen !== last && !dragging;
+    const listed = JSON.stringify(items);
+    const built = listed !== last && !dragging;
     if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
     for (const { paint } of rows) paint(mirror);
     if (!built) return;
-    last = seen;
+    last = listed;
     const focused = document.activeElement;
     const held = focused && list.contains(focused) && focused.closest("li[data-qid]");
     const control = held ? `.${focused.classList[0]}:not([hidden])` : "";
