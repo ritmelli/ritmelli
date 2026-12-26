@@ -121,9 +121,9 @@
 [data-role="phone"] #queue header :is(.shuffle, .repeat) { position: relative; z-index: 1; }
 [data-role="phone"] #queue header :is(.shuffle, .repeat)::after { content: ""; position: absolute; inset: -7px -4px; }
 [data-role="phone"] #queue .autoplay { position: relative; gap: 9px; font-size: 13.5px; }
-[data-role="phone"] #queue .switch { position: static; display: grid; padding: 2px; }
+[data-role="phone"] #queue .switch { position: static; display: grid; padding: 0; }
 [data-role="phone"] #queue .switch::before { content: ""; position: absolute; inset: -13px 0 -10px; }
-[data-role="phone"] #queue .switch::after { position: static; }
+[data-role="phone"] #queue .switch::after { position: relative; }
 [data-role="phone"] #queue .section {
   height: 38px; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--text);
 }
