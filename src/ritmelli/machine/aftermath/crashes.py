@@ -62,10 +62,11 @@ def _crash(logged: Logged, app: Path, /) -> Crash | None:
 
 def _since_the_run_before() -> tuple[float, float]:
     """The first and the last time a crash since the start of that run can have. An old
-    one whose time is still to come is past the last. A start line that is damaged, or
-    past the last sign of life since the clock of the PC went back, leaves only the
-    crash that ended the run. Its other threads go on while Windows logs that crash, so
-    the last sign of life can come before it or after it."""
+    one whose time is still to come is past the last. With a start line that is damaged,
+    or past the last sign of life since the clock of the PC went back, the first is
+    PULSE_S before that sign, so the crash that ended the run is still in. The other
+    threads of the run go on while Windows logs that crash, so that sign can come before
+    it or after it."""
     if not (before := diagnostics.previous()):
         return math.inf, math.inf
     alive = before.last_alive

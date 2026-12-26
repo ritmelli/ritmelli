@@ -9,6 +9,7 @@ import pytest
 from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
+from ritmelli.diagnostics.journal import PULSE_S
 from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath import crashes
 from ritmelli.machine.aftermath.readers import Opening, readers
@@ -18,18 +19,19 @@ from ritmelli.machine.windows_log import Logged
 from ritmelli.reports.allowlist_test import SECRETS
 
 T = 1_798_000_000.0
+NOW = T + PULSE_S + 30
 BEGAN = datetime.fromtimestamp(T, UTC)
 DAY = 86_400.0
 
 
 class PC:
-    """Its clock, 90 s past T, its event log, the oldest event first, each with one more
-    text after the path than the one before, and what the reader told."""
+    """Its clock at NOW, its event log, the oldest event first, each with one more text
+    after the path than the one before, and what the reader told."""
 
     def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
         self.patch = patch
-        patch.setattr(crashes.time, "time", lambda: T + 90)
+        patch.setattr(crashes.time, "time", lambda: NOW)
         patch.setattr(crashes.windows_log, "events", self.events)
 
     def events(self, source: str, number: int, stopped: Event) -> Iterator[Logged]:
@@ -97,7 +99,7 @@ def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
         pc.ran_before(start, *last_alive)
         return [pid for _, pid, _ in pc.turn()]
 
-    for pid, at in enumerate((T - 61, T - 0.5, T, T + 90, T + 90.5)):
+    for pid, at in enumerate((T - PULSE_S - 1, T - 0.5, T, NOW, NOW + 0.5)):
         pc.crash(f"{pid}", at, "ritmelli.exe")
     assert pc.turn() == []
     start: Record = {"at": BEGAN.isoformat(), "pid": 0}
@@ -107,7 +109,7 @@ def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
         assert first_turn(damaged) == [1, 2, 3], damaged
     for last_alive in (T - DAY, T + DAY):
         pc.log.clear()
-        died = (last_alive - 1, last_alive + 1)
+        died = (last_alive - PULSE_S + 1, last_alive + PULSE_S - 1)
         for pid, at in enumerate((T - 2 * DAY, *died, T + 2 * DAY)):
             pc.crash(f"{pid}", at, "ritmelli.exe")
         assert first_turn(start, last_alive) == [1, 2], last_alive
