@@ -95,7 +95,7 @@ def test_a_welcome_is_read_and_the_rest_comes_as_it_is() -> None:
     said = [*known, GIVEN | {"type": "later", "reason": "later", "on": None}, *crooked]
     said += [each | {"later_field": "NaN Infinity"} for each in known]
     said += [dict(reversed(each.items())) for each in known]
-    types = "", "Welcome", "welcome ", "Mic", "mic ", "End", "end."
+    types = "", "Welcome", "welcome ", "Mic", "mic ", "End", "end.", " end"
     said += [WELCOME | {"type": each, "on": 1, "reason": 1} for each in types]
     assert [read(json.dumps(each)) for each in said] == said
     long = {"session": MIXED, "place": " S\u00e1bado " * 13, "resume": MIXED}
