@@ -17,7 +17,7 @@ from ritmelli.ports.sound_device.effects import (
 )
 from ritmelli.testing import run
 
-OPEN = State().put(DevicesState("Mic", "Phones", "Mic", "Phones"))
+OPEN = State().put(DevicesState("Mic", "Phones", "Mic", "Phones", list_read=True))
 LOST = Wait(10.0, lane="devices.reader")
 AGAIN = Wait(30.0, lane="devices.reader")
 ENDED = Waited(AGAIN, "2026-01-01T00:00:00+00:00")

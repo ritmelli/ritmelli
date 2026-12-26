@@ -1,7 +1,9 @@
 import { said } from "../../texts.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
+import { partOf } from "../part.js";
 import { refract } from "../refraction.js";
+import "../sheen.js";
 import { when } from "../when.js";
 import { screen } from "./screen.js";
 import { say, written } from "./written.js";
@@ -16,7 +18,7 @@ const QR_MIN_PX = 3;
 const QR_BORDER = 4;
 const BLOCK = 3;
 const COPIED_MS = 1400;
-const PANEL = `<button id="pairing-open" type="button">${icon("phone")}<span data-text="pairing.open"></span></button>
+const PANEL = `<button id="pairing-open" class="sheen" type="button">${icon("phone")}<span class="sr" data-text="pairing.open"></span></button>
 <dialog class="glass-floating scrolls" aria-labelledby="pairing-title"><form method="dialog">
 <div class="head"><h2 id="pairing-title" data-text="pairing.title"></h2><button class="close">${icon("x")}</button></div>
 <div class="scroll">
@@ -56,7 +58,8 @@ function drawn(rows) {
  * other as they swap, and to the close button when the pc leaves the home network and both hide. A pressed Disconnect
  * keeps the focus while it waits. As the list of phones is drawn again, the focus on a Disconnect stays on the row of
  * its phone, or moves to the row that took its place, or to the row above when it was the last one, or to the close
- * button when no phone is left.
+ * button when no phone is left. The name of its button is for a screen reader alone, so the mount checks that it is
+ * there: an empty one would show nothing wrong.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -177,6 +180,7 @@ function panel(root, { send, mirror, t }) {
   }
 
   const open = pick("#pairing-open");
+  partOf(open, ":scope > [data-text]");
   open.title = t("pairing.title");
   open.addEventListener("click", () => {
     say(message, "");
