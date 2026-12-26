@@ -165,6 +165,11 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   background: linear-gradient(175deg, rgb(255 255 255 / 9.5%), rgb(255 255 255 / 1.5%) 55%, rgb(255 255 255 / 5%));
 }
 
+/* A glass that takes the record dragged over it from the shelf: an outline, as the two-deck desk of v0.7.0 drew on its
+   deck, in the white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which
+   is taller than the dock and paints over it under the pointer. */
+[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
+
 /* Under reduced transparency or a contrast theme the glass turns opaque and keeps its edge, so only with neither does
    the glass leave its edge and its shadow to the layer. The glass isolates the layer, so it paints over what lies
    behind the glass. */
