@@ -31,7 +31,7 @@ export function mount(root, { send, mirror, t }) {
   const dialog = Object.assign(document.createElement("dialog"), {
     ariaLabel: t("welcome.title"),
     id: root.id,
-    className: "glass-floating",
+    className: "glass-floating scrolls",
   });
   const form = Object.assign(document.createElement("form"), { method: "dialog" });
   const lamp = Object.assign(document.createElement("span"), { className: "lamp" });
@@ -67,11 +67,11 @@ export function mount(root, { send, mirror, t }) {
     step("first", Object.assign(written("button", t("welcome.first.search")), { className: "glass-key", value: "search" })),
     step("phone", opens("welcome.phone.connect", "#pairing-open")),
   );
-  const roll = Object.assign(document.createElement("div"), { className: "roll" });
-  roll.append(written("p", t("welcome.intro")), steps);
+  const scroll = Object.assign(document.createElement("div"), { className: "scroll" });
+  scroll.append(written("p", t("welcome.intro")), steps);
   form.append(
     Object.assign(written("h2", t("welcome.title")), { tabIndex: -1, autofocus: true }),
-    roll,
+    scroll,
     Object.assign(written("button", t("welcome.start")), { className: "glass-key close" }),
   );
   dialog.append(form);
