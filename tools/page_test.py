@@ -28,19 +28,20 @@ TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
 STOPS = (OSError, ValueError, KeyboardInterrupt)
 THERE = ("full", "full/a", "empty", "empty/missing/..")
 NOWHERE = ("new/far/deep", "full/a/new")
+ODD = ("v1.2.3", "1.2.3/4", "1.2", "1.2.3.4", "1-2-3", "1.2.3-b")
 REFUSED = (
     *((f"{name!r} already exists", [name, *OPTIONS]) for name in THERE),
     *((f"{name!r} is in a folder that", [name, *OPTIONS]) for name in NOWHERE),
-    ("'v1.2.3'", ["new", "--version", "v1.2.3", "--link", "link/"]),
-    ("'1.2.3/4'", ["new", "--version", "1.2.3/4", "--link", "link/"]),
+    *((f"{odd!r} is not three", ["new", *OPTIONS, "--version", odd]) for odd in ODD),
     ("'link' does not end in /", ["new", "--version", "1.2.3", "--link", "link"]),
+    ("'a/link' does not end in /", ["new", *OPTIONS, "--link", "a/link"]),
     ("--version", ["new", "--link", "link/"]),
     ("--link", ["new", "--version", "1.2.3"]),
 )
 HOSTED = """\
 import os
 def files(contract, ui, version, link):
-    for name in (".git", "src", "ui"): os.rename(name, f"{name} no more")
+    for name in (".git", "src", "ui"): os.rename(f"../tree/{name}", f"../tree/{name} no more")
     held = [path for path in ui.parent.rglob("*") if path.is_file()]
     page = {path.relative_to(ui.parent).as_posix(): path.read_bytes() for path in held}
     return {"index.html": f"{contract} {version} {link}".encode(), **page}
@@ -115,9 +116,10 @@ def test_the_page_is_the_one_of_the_commit_whatever_happens_to_the_files_of_the_
     git(tree, "add", "LICENSE", "src", "ui/index.html")
     for tool in ("check.py", "page.py"):
         shutil.copy(Path(__file__).with_name(tool), tree / "src")
-    argv = [sys.executable, "-E", "-Werror", "src/page.py", "../Of a tree", *OTHERS]
-    subprocess.run(argv, cwd=tree, check=True, timeout=10)
+    argv = [sys.executable, "-EWerror", "../tree/src/page.py", "../Of a tree", *OTHERS]
+    subprocess.run(argv, cwd="empty", check=True, timeout=10)
     assert held(Path("Of a tree")) == of_the_commit
+    assert not [*tree.glob("src*/__pycache__")]
 
 
 def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_other(
