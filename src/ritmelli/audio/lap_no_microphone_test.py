@@ -48,7 +48,7 @@ def test_the_voice_of_a_filter_before_the_next_list_reaches_only_the_game() -> N
         ring.hz, ring.lost, ring.answer = 48000, True, (2, 1)
         bench = Bench(ring)
         bench.chains[b"app"] = Doubled()
-        bench.inbox.extend([MonitorVoice(on=True, level=0.8), Preset(1, b"fx", b"app")])
+        bench.inbox.append(Preset(1, b"fx", b"app"))
         bench.lap.port = (NoMicrophone(speakers) if alone else speakers, 7)
         ran(bench, range(5))
         ring.spoken = (np.full(480, 0.25, np.float32),)
