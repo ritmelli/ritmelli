@@ -159,14 +159,15 @@ jobs:
           foreach ($name in 'DllGetClassObject', 'DllCanUnloadNow', 'DllRegisterServer', 'DllUnregisterServer') {
             if (-not ($exports -match " $name$")) { throw "micfx.dll does not export $name" }
           }
-      - name: The ring layout under cl
+      - name: The two filter layouts under cl
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" >nul
           cl /nologo /std:c++17 /Fo%RUNNER_TEMP%\ /Fe%RUNNER_TEMP%\describe.exe filter\abi\describe.cpp || exit /b 1
-          %RUNNER_TEMP%\describe.exe %RUNNER_TEMP%\ring.layout.json || exit /b 1
-          git diff --no-index filter/abi/ring.layout.json %RUNNER_TEMP%\ring.layout.json
+          %RUNNER_TEMP%\describe.exe %RUNNER_TEMP%\ring.layout.json %RUNNER_TEMP%\raw_voice.layout.json || exit /b 1
+          git diff --no-index filter/abi/ring.layout.json %RUNNER_TEMP%\ring.layout.json || exit /b 1
+          git diff --no-index filter/abi/raw_voice.layout.json %RUNNER_TEMP%\raw_voice.layout.json
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         with:
