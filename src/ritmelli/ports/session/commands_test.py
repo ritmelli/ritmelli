@@ -1,6 +1,4 @@
 import asyncio
-import string
-from collections import Counter
 from typing import Any
 from unittest.mock import AsyncMock, Mock
 
@@ -15,10 +13,13 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session.commands import Commands
 
-ALLOWED = string.ascii_letters + string.digits + "_-"
-DONE: dict[str, Any] = {"ok": True, "rev": 0, "data": {}}
+ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+DONE: dict[str, Any] = {"ok": True, "rev": 0, "data": {}, "later": 1}
 FOLDER = "C:\\Users\\someone\\Music"
 FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
+TEXTS = ("", " três É ", "três É\n" * 144)
+VALUES: Any = (None, False, True, 0, 0.43, 9000, -2 / 3, *TEXTS, [{}, 1], {"a": []})
+EACH = dict(zip("abcdefghijkl", VALUES, strict=True))
 FOUND = {"outcome": "playing_now", "title": "Three", "position": None}
 
 
@@ -32,22 +33,23 @@ ASKED: Any = (
     ("skip", {}, error("kernel.effect_failed")),
     ("skip", {}, error("queue.play_failed", title=" Two É ")),
     ("skip", {}, error("queue.play_failed", title="")),
-    ("skip", {}, error("queue.audio_missing", title="Gone" * 30)),
+    ("skip", {}, error("queue.audio_missing", title="goNe\n" * 201)),
     ("skip", {}, error("queue.empty")),
     ("request", {}, error("kernel.bad_argument")),
     ("volume", {"level": 1 / 3}, {"data": {"level": 1 / 3}}),
     ("pause", {}, {"data": None}),
+    ("duck", {"db": 6.0, "ms": 2000}, {"data": {"duck": {"db": 6.0, "ms": 2000}}}),
+    ("volume", {}, error("volume.needs_level_or_step")),
 )
 
 
 @pytest.fixture
 def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """What the real app answers to a session for each of ASKED, an answer with empty
-    data and each failure to answer, next to the part of it that may go out."""
-    breaks = Mock(side_effect=OSError(FOLDER))
-    monkeypatch.setattr("ritmelli.sources.mock.Resolved", breaks)
+    """What the real app answers to a session for each of ASKED, one answer with empty
+    data, one with EACH and each failure to answer, next to the part that may go out."""
+    monkeypatch.setattr("ritmelli.sources.mock.Resolved", Mock(side_effect=FAILED[0]))
     refs = ("mock:one", "mock:refuse", "mock:refuse", "shelf:mock:missing")
-    titles = ("One", " Two É ", "", "Gone" * 30)
+    titles = ("One", " Two É ", "", "goNe\n" * 201)
     queue = QueueState(tuple(map(Entry, "abcd", refs, titles)))
     run = executors("mock", EFFECT_PACKAGES)
     keeper = started(request, Keeper(REGISTRY, run, State().put(queue)))
@@ -55,7 +57,8 @@ def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> li
     for name, args, part in ASKED:
         monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
         answers.append((sent(keeper, name, [(Role.REMOTE, "")])[0][1], part))
-    return [*answers, (DONE, {"data": {}}), *((each, AWAY) for each in FAILED)]
+    done = [(DONE | {"data": each}, {"data": each}) for each in ({}, EACH)]
+    return [*answers, *done, *((each, AWAY) for each in FAILED)]
 
 
 def reply(id_: str, rev: int, part: dict[str, Any]) -> dict[str, Any]:
@@ -75,7 +78,7 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
 ) -> None:
     assert str(heard).count("someone") == 5
     post, say = AsyncMock(side_effect=[answer for answer, _ in heard]), AsyncMock()
-    commands = [(f"a{n}", ("skip", "request")[n % 2]) for n in range(len(heard))]
+    commands = [(f"a{n}", ("request", "skip")[n % 2]) for n in range(len(heard))]
     asyncio.run(taken(post, say, *commands))
     assert [call.args[0] for call in say.call_args_list] == [
         reply(f"a{n}", 7 if part == AWAY else answer["rev"], part)
@@ -100,8 +103,8 @@ def test_4_requests_and_8_other_commands_run_at_once() -> None:
     post = Mock(side_effect=[asyncio.Event().wait() for _ in range(12)])
     commands = [(f"a{n}", "request" if n < 5 else "skip") for n in range(14)]
     asyncio.run(taken(post, AsyncMock(), *commands))
-    ran = Counter(call.args[0] for call in post.call_args_list)
-    assert ran == {"request": 4, "skip": 8}
+    ran = [call.args[0] for call in post.call_args_list]
+    assert ran == [*["request"] * 4, *["skip"] * 8]
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
@@ -109,5 +112,5 @@ def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     ran = [(f"ran{n}", "skip") for n in range(501)]
     refused = [(f"no{n}", "stop") for n in range(501)]
     again = [("ran1", "skip"), ("no1", "skip"), ("ran0", "skip"), ("no0", "skip")]
-    asyncio.run(taken(post, AsyncMock(), *ran, *refused, *again))
+    asyncio.run(taken(post, AsyncMock(), *ran, again[0], *refused, *again))
     assert [call.args[2] for call in post.call_args_list[501:]] == ["ran0", "no0"]
