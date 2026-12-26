@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/machine/watch/parts.py"
+function = "<module>"
+change = "from collections.abc import Callable -> pass"
+why = "Only the type checker reads it, in the alias Ask, and Python does not evaluate the value of a type statement at run time."
