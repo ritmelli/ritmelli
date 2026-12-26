@@ -16,6 +16,7 @@
 
 import { mirror } from "../../mirror.js";
 import { liveTransition } from "../deck/air.js";
+import { pictured } from "../pictured.js";
 import { luminance, sampled } from "./tone.js";
 
 /** @typedef {{element: HTMLElement, src: string | null}} Layer */
@@ -60,15 +61,17 @@ function schedule() {
 function toned(src) {
   const known = tones.get(src);
   if (known) return known;
+  const address = pictured(src);
   /** @type {Tone} */
-  const tone = { failed: false, luma: null };
+  const tone = { failed: address === null, luma: null };
   tones.set(src, tone);
+  if (address === null) return tone;
   const picture = new Image();
   picture.onerror = () => {
     tone.failed = true;
     schedule();
   };
-  picture.src = src;
+  picture.src = address;
   sampled(src).then((pixels) => {
     tone.luma = pixels === null ? null : luminance(pixels);
     schedule();
@@ -81,8 +84,11 @@ function toned(src) {
  * @param {string | null} src
  */
 function show(layer, src) {
-  if (layer.src !== src) layer.element.style.backgroundImage = src === null ? "" : `url(${JSON.stringify(src)})`;
-  layer.src = src;
+  if (layer.src !== src) {
+    const address = src === null ? null : pictured(src);
+    layer.element.style.backgroundImage = address === null ? "" : `url(${JSON.stringify(address)})`;
+    layer.src = src;
+  }
   const luma = src === null ? 0 : toned(src).luma;
   if (mirror.role === "phone") {
     const dark = (LIGHT_FROM - (luma ?? LIGHT_FROM)) / (LIGHT_FROM - DARK_UNTIL);

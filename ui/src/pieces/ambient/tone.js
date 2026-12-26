@@ -2,6 +2,8 @@
  * The tone of a cover: a sample of its pixels, how light they are, and the color that stands out on it.
  */
 
+import { pictured } from "../pictured.js";
+
 const SIDE = 16;
 const LUMA = [0.2126, 0.7152, 0.0722];
 /** A pixel whose channels differ by less than this, of 255, is near gray, black or white, and has no hue. */
@@ -17,7 +19,7 @@ const samples = new Map();
  * The pixels of a picture drawn at 16 x 16, as RGBA, read once an address, and again after it did not load. The picture
  * loads with CORS, so a canvas can read it: null when it does not load, which is also what a server that sends no CORS
  * header gives.
- * @param {string} src
+ * @param {string} src the address the track gives, before pictured
  */
 export function sampled(src) {
   const known = samples.get(src);
@@ -35,7 +37,7 @@ export function sampled(src) {
       samples.delete(src);
       done(null);
     };
-    picture.src = src;
+    picture.src = pictured(src) ?? "";
   });
   samples.set(src, sample);
   return sample;

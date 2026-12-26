@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "tools/page.py", "rule": "W505", "time": "2026-12-26T14:12:00+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/transports/hosted.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:36:45+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "b3498a6d9e37bf30115038aa8977c84c1da773ddc492b110725a68cd7a3a1b6a"
+}

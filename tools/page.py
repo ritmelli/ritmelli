@@ -10,9 +10,14 @@ Most of the page comes from ui/src, and part of its texts from src. Both must ha
 file that git tracks there and no other, but for the types of the contract, which the
 page leaves out, and the __pycache__ folders of src. The version is the one of the tag
 that this clone is on, which SOURCE.txt points to. The link is the address, from that of
-the page, under which the page will reach the app, so it ends in /."""
+the page, under which the page will reach the app, so it ends in /.
+
+With --pictures, the page loads its covers through the place that serves it. Each value
+is a pair FROM=TO, such as https://i.ytimg.com/=pictures/video/: the start of an address
+and what takes its place. A cover whose address starts with no FROM is a drawn one."""
 
 import argparse
+import re
 import sys
 from contextlib import suppress
 from pathlib import Path
@@ -30,6 +35,7 @@ from ritmelli.update.manifest import parse_version
 
 CONTRACT_TYPES = "ui/src/contract.d.ts"
 INDEX = "index.html"
+PAIR = re.compile(r"https://[^\s=]+/=\S*/")
 
 
 def folder(text: str) -> Path:
@@ -47,6 +53,12 @@ def version(text: str) -> str:
 def link(text: str) -> str:
     if not text.endswith("/"):
         raise argparse.ArgumentTypeError(f"{text!r} does not end in /")
+    return text
+
+
+def pair(text: str) -> str:
+    if not PAIR.fullmatch(text):
+        raise argparse.ArgumentTypeError(f"{text!r} is not https://FROM/=TO/")
     return text
 
 
@@ -96,12 +108,13 @@ def main(argv: list[str], /) -> None:
     parser.add_argument("folder", type=folder)
     parser.add_argument("--version", type=version, required=True)
     parser.add_argument("--link", type=link, required=True)
+    parser.add_argument("--pictures", type=pair, nargs="+")
     given = parser.parse_args(argv)
     ui = ui_folder()
     if lines := unlike_git(ui):
         sys.exit("\n".join(["no page written: what it found differs from git", *lines]))
     built = contract(discover(ritmelli.features))
-    write(given.folder, files(built, ui, given.version, given.link))
+    write(given.folder, files(built, ui, given.version, given.link, given.pictures))
 
 
 if __name__ == "__main__":

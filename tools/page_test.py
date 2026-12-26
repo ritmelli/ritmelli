@@ -28,6 +28,20 @@ REFUSED = (
     ("'link' does not end in /", ["new", "--version", "1.2.3", "--link", "link"]),
     ("--version", ["new", "--link", "link/"]),
     ("--link", ["new", "--version", "1.2.3"]),
+    ("--pictures", ["new", *OPTIONS, "--pictures"]),
+    *(
+        (f"{bad!r} is not https://FROM/=TO/", ["new", *OPTIONS, "--pictures", bad])
+        for bad in (
+            "http://i.ytimg.com/=pictures/",
+            "https://i.ytimg.com=pictures/",
+            "https://i.ytimg.com/=pictures",
+            "https://i.ytimg.com/=",
+            "https://i.ytimg.com/",
+            "https://i.ytimg .com/=pictures/",
+            "https://i.ytimg.com/=my\tpictures/",
+            "https://i.ytimg.com/a=b/=pictures/",
+        )
+    ),
 )
 
 
@@ -164,7 +178,19 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
         assert held(Path(out)) == whole(ui)
 
 
-def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use(
+@pytest.mark.timeout(10)
+def test_the_pairs_of_the_pictures_reach_the_page_in_the_order_given(ui: Path) -> None:
+    pairs = (
+        "https://i.ytimg.com/=pictures/video/",
+        "https://lh3.googleusercontent.com/=pictures/album/",
+        "https://a.example/b/=/c=d/",
+    )
+    page.main(["new", *OPTIONS, "--pictures", *pairs])
+    mark = '<meta name="ritmelli-pictures" content="{} {} {}">'.format(*pairs)
+    assert mark in Path("new/index.html").read_text("utf-8").splitlines()
+
+
+def test_it_refuses_a_folder_a_version_a_link_or_a_pair_that_it_cannot_use(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)

@@ -18,6 +18,7 @@ MARKED = """<head>
 </head>
 <script src="1.2.3/src/main.js"></script>
 """
+PICTURES = "https://a.example/=src/ https://b.example/c/=d&quot;=&amp;/"
 
 
 def planted(root: Path) -> Path:
@@ -49,6 +50,17 @@ def test_the_page_has_its_link_and_a_folder_of_its_version_with_the_sources_and_
         "LICENSE": b"the license\n",
         "SOURCE.txt": b"https://github.com/ritmelli/ritmelli/tree/v1.2.3\n",
     }
+
+
+def test_the_pairs_of_the_pictures_are_one_mark_after_the_link(tmp_path: Path) -> None:
+    ui = planted(tmp_path)
+    for pairs, content in (
+        (("https://a.example/=src/", 'https://b.example/c/=d"=&/'), PICTURES),
+        ((), ""),
+    ):
+        page = files({"messages": {}}, ui, "1.2.3", 'src/"&/', pairs)
+        mark = f'<meta name="ritmelli-pictures" content="{content}">\n<link'
+        assert page["index.html"].decode() == MARKED.replace("<link", mark)
 
 
 @pytest.mark.parametrize("lost", ["<head>", "src/"])
