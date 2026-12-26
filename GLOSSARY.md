@@ -103,7 +103,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - impedimento = pedal blocker (why the voice changer pedal is not offered: no graphics card, or a voice file missing or of another size)
 - janela compacta = compact window (the desk below 1000 px wide: one column with compact tabs)
 - leitor = reader (an instance of the filter that reads the ring)
-- leitor de rastro = aftermath reader (a function in a file of `machine/aftermath/` that tells the journal what one aftermath says, and gives a bookmark)
+- leitor de rastro = aftermath reader (a function in a file of `machine/aftermath/` that tells the journal what one aftermath says, and gives a bookmark, or none when each opening of the app tells it again)
 - lente = lens (the angle of a reviewer: faithful, smallest, works)
 - linha da próxima = next line (the line of the player under the previous, play and skip buttons: the next track, and when the transition comes or how far it crossed)
 - lista fechada = allowlist (the names of the fields, places, steps and numbers that a report, what may leave the PC about one error, can take from a journal record; the rest stays on the PC and is counted)
