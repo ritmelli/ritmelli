@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/ports/raw_mic/windows_mute.py"
+function = "WindowsMute.__init__"
+change = "0 -> 1"
+why = "The two counts start equal at any number, and shut only asks whether they differ."
