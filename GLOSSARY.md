@@ -219,6 +219,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - véu = veil (the dark layer behind an open dialog or the open search)
 - vidro = glass (a surface that blurs and saturates the page behind it, in one of the three tiers)
 - vigia = watch (the thread that looks at the app at a steady pace and runs the health rules; it changes nothing)
+- vigia das travas = stall watch (the thread that asks the sound again and again whether it goes on, and records one that does not)
 - vista = pane (what the middle of the phone shows, one at a time: the player, the effects, the queue, the shelf or the search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz crua = raw voice (the microphone before the music, the effect and the mute)
