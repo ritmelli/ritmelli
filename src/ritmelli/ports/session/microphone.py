@@ -88,7 +88,6 @@ class Microphone:
 
     def _said(self, block: RawBlock, clock: int) -> bytes:
         if not self._to24k.follows(block):
-            self._to24k = To24k()
             self._index = max(self._index, clock)
         message = b""
         for samples in self._to24k(block):

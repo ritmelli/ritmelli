@@ -21,6 +21,7 @@ from aiohttp import web
 from ritmelli.audio import run as audio
 from ritmelli.audio.messages import AudioCommand, Load
 from ritmelli.audio.run_test import Recorded
+from ritmelli.diagnostics.journal import FILE
 from ritmelli.kernel import Emit
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
@@ -170,6 +171,7 @@ def test_a_second_app_brings_the_first_forward_or_opens_its_page(
     monkeypatch.setattr(single_instance, "bring_forward", bring_forward)
     assert run.main([]) == 0
     assert first == ["http://127.0.0.1:0/t/ritmelli/"] * pages
+    assert list(folder.base().iterdir()) == []
 
 
 def test_a_shutdown_reply_is_written_whole_before_the_keeper_stops(
@@ -257,6 +259,7 @@ def test_with_no_console_the_output_and_the_errors_go_to_the_logs_of_the_data_fo
     assert undated(logs / "run.previous.log") == ran
     assert undated(logs / "run.previous.err") == failed
     assert sorted(path.name for path in logs.iterdir()) == [
+        FILE,
         "run.err",
         "run.log",
         "run.previous.err",
