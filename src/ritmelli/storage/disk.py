@@ -132,9 +132,9 @@ def rewrite[T](
     tries: float,
 ) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try reads path, has kept save what must not be lost, and swaps
-    only if a second read gives the same. A folder that takes no new file fails with no
-    wait."""
+    came with them. Each try reads path, has kept save what must not be lost, and swaps.
+    The last two come only right after a read that gives the same. A folder that takes
+    no new file fails with no wait."""
     temporaries: list[Path] = []
 
     @cache
@@ -143,12 +143,16 @@ def rewrite[T](
         temporaries.append(_temporary(path, data))
         return temporaries[-1], result
 
+    def unchanged(held: Held) -> None:
+        if contents(path) != held:
+            raise PermissionError(f"{path.name} changed as it was saved")
+
     def swap() -> T:
         held = contents(path)
         temporary, result = ready(held)
+        unchanged(held)
         kept(held)
-        if contents(path) != held:
-            raise PermissionError(f"{path.name} changed as it was saved")
+        unchanged(held)
         os.replace(temporary, path)
         return result
 

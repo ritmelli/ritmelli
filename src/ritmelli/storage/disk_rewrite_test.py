@@ -28,6 +28,7 @@ class Outside:
 
         patch.setattr(Path, "read_bytes", held)
         patch.setattr(os, "replace", self._swapped)
+        patch.setattr(os, "fsync", Mock())
         patch.setattr(disk.time, "sleep", self._slept)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
@@ -115,6 +116,21 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         disk.rewrite(path, chased, nothing, disk.TRIES)
     assert len(outside.waits) == 3 + WAITS
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+
+
+def test_a_file_held_only_while_the_new_one_is_written_is_kept_as_it_was_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "settings.json"
+    path.write_bytes(b"old")
+    outside, seen = Outside(path, monkeypatch), list[disk.Held]()
+
+    def made(held: disk.Held, /) -> tuple[bytes, disk.Held]:
+        outside.holds(held == b"old")
+        return after(held)
+
+    assert disk.rewrite(path, made, seen.append) == b"old"
+    assert (path.read_bytes(), seen) == (b"new after old", [b"old"])
 
 
 def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(

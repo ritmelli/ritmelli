@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from ritmelli.storage import disk
-from ritmelli.storage.disk_rewrite_test import REFUSED, Outside
+from ritmelli.storage.disk_rewrite_test import Outside
 from ritmelli.storage.settings.run_joined_test import CHOSEN, opened, save, whole
 
 FIRST = "settings.unopened-1.json"
@@ -32,49 +32,43 @@ def test_each_file_the_run_did_not_open_is_kept_byte_for_byte_and_every_choice_s
     assert beside(path) == dict(zip(names, strange, strict=False))
 
 
-def test_a_file_no_one_can_read_any_more_is_kept_and_saved_over_with_no_wait(
+def test_a_file_no_one_can_read_is_kept_once_and_saved_over_with_no_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
+    first = path.with_name(FIRST)
     path.write_bytes(b"cut")
-    outside = Outside(path, monkeypatch)
-    outside.reads = True
+    os.link(path, first)
+    outside = [Outside(each, monkeypatch) for each in (path, first)]
+    for each in outside:
+        each.reads = True
+    save("mix.volume", 0.3)
+    path.write_bytes(b"cut again")
     save("mix.volume", 0.4)
-    outside.reads = False
+    for each in outside:
+        each.reads = False
 
-    assert (outside.waits, beside(path)) == ([], {FIRST: b"cut"})
+    assert [each.waits for each in outside] == [[], []]
+    assert beside(path) == {FIRST: b"cut", "settings.unopened-2.json": b"cut again"}
     values = {**CHOSEN, "mix.volume": 0.4}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
-def test_a_failed_swap_still_owes_the_copy_and_one_that_is_there_already_serves(
+def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_serves(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
+    outside = Outside(path, monkeypatch)
+    outside.swaps = True
+    with pytest.raises(PermissionError):
+        save("mix.volume", 0.4)
+    outside.swaps = False
+    save("mix.volume", 0.5)
+    assert beside(path) == {}
+
     path.write_bytes(b"cut")
-    replace = os.replace
-
-    def refused(source: Path, target: Path) -> None:
-        if target != source:
-            raise OSError(28, "No space left on device")
-
-    with monkeypatch.context() as patched:
-        patched.setattr(os, "replace", refused)
-        with pytest.raises(OSError, match="No space left"):
-            save("mix.volume", 0.4)
-    assert (path.read_bytes(), beside(path)) == (b"cut", {FIRST: b"cut"})
-
-    def held(source: Path, target: Path) -> None:
-        if target.name == FIRST:
-            raise REFUSED
-        replace(source, target)
-
-    monkeypatch.setattr(os, "replace", held)
-    save("autoplay.on", False)
-    theirs = whole({"mix.volume": 0.9})
-    path.write_bytes(theirs)
-    save("devices.chosen_mic", "Desk mic")
-
-    assert beside(path) == {FIRST: b"cut", "settings.unopened-2.json": theirs}
-    values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", "autoplay.on": False}
-    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+    save("mix.volume", 0.6)
+    path.write_bytes(b"cut")
+    Outside(path.with_name(FIRST), monkeypatch).swaps = True
+    save("mix.volume", 0.7)
+    assert beside(path) == {FIRST: b"cut"}
