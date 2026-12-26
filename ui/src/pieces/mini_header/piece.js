@@ -93,4 +93,5 @@ export function mount(root, { send, mirror, t }) {
   new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
+  return { open };
 }
