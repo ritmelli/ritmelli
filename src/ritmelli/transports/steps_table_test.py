@@ -45,11 +45,12 @@ def filled(kind: Any, /) -> Iterator[Any]:
 
 
 def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
-    recorded: list[Any],
+    recorded: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def idle(*_given: object) -> None:
         pass
 
+    monkeypatch.setattr(steps, "QUIET", frozenset[str]())
     ran = set[str]()
     wrapped = boxed(REGISTRY)
     for name, kind in wrapped.commands.items():
@@ -72,12 +73,11 @@ def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
         del step["at"], step["up"], step["ms"]
     text = json.dumps(told)
     assert (SECRET in text, str(NUMBER) in text) == (False, False)
-    assert {step["name"] for step in told} | steps.QUIET == ran
+    assert {step["name"] for step in told} == ran
     held = {
         f"{step['name']}.{each}" for step in told for each in step.get("fields", ())
     }
-    left = [each for each in STEP_FIELDS if each not in held]
-    assert {each.partition(".")[0] for each in left} <= steps.QUIET
+    assert [each for each in STEP_FIELDS if each not in held] == []
 
 
 def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
