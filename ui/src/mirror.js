@@ -7,7 +7,7 @@ import { open } from "./transport.js";
  * mount(root, {send, mirror, t}), and its layout in ui/src/layouts/ calls it in its place. The ambient, behind every
  * layout, mounts itself when ui/src/main.js imports it, before the first state can come.
  * - mirror.role: "pc", "phone", "public" or "remote", from the caps event that opens each connection; null before the
- *   first.
+ *   first. A hosted page is "remote" from the start.
  * - mirror.caps: the commands this role may send. Show no control whose command is not in it, and read it in each draw,
  *   not in mount.
  * - mirror.state: the slices this role sees. A slice is missing before the first state and when this role sees no field
@@ -114,8 +114,9 @@ function tell() {
   runEach(listeners);
 }
 
+/** Starts the clock that ends with `online` false, unless it already started. */
 function count() {
-  if (!document.hidden) {
+  if (!document.hidden && !offlineTimer) {
     offlineTimer = setTimeout(() => {
       online = false;
       tell();
@@ -126,6 +127,7 @@ function count() {
 function reached() {
   tries = 0;
   clearTimeout(offlineTimer);
+  offlineTimer = 0;
   online = true;
   tell();
 }
@@ -184,13 +186,15 @@ function connect() {
   clearTimeout(retryTimer);
   closeTransport?.();
   closeTransport = open(page);
+  // A pass may get no answer, which is no drop yet: the clock of a hosted page starts with each connection.
+  if (tries || role === "remote") count();
 }
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
+  offlineTimer = 0;
   if (document.hidden || outage === "not_known") return;
   connect();
-  if (tries) count();
 });
 
 connect();

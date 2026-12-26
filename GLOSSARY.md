@@ -69,7 +69,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - envelope = envelope (the bytes that take one report to Sentry: three lines of JSON, built as it leaves and never kept)
 - episódio = episode (from when a health rule finds something wrong until that ends, such as the 58 s a track took to leave loading)
 - erro da página = page fault (an error that nothing caught on a page, as a record: its type, its stack frames in files of `ui/src` and its causes, never its message)
-- espelho = mirror (the copy of the state on the page, which only the connection to `/api/events` writes)
+- espelho = mirror (the copy of the state on the page, which only the open transport writes)
 - espera = wait (the effect of `ports/clock/` that comes back after some seconds to the feature that asked)
 - esticar = stretch (playing a track faster or slower and giving its pitch back)
 - etapa = stage (a stretch of the migration with its own plan)
