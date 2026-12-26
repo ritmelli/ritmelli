@@ -103,18 +103,28 @@ def has_filter(endpoint: str) -> bool:
         return False
 
 
+def _value(key: winreg.HKEYType, name: str) -> str | int | bytes | list[str] | None:
+    """None only when it is not there. It raises when Windows refuses to say."""
+    with contextlib.suppress(FileNotFoundError):
+        return winreg.QueryValueEx(key, name)[0]
+
+
 def _vendor(fx: winreg.HKEYType, single: str, listed: str) -> bool:
-    """A host is there in the place of the vendor MFX it runs, so it counts as one."""
-    clsids = {str(_get(fx, single, "")).upper(), *_upper(fx, listed)}
-    return not clsids <= {"", FILTER_CLSID}
+    """Only a text on the slot and a list of texts on the list are effects. A host is
+    there in the place of the vendor MFX it runs, so it counts as one."""
+    one, several = _value(fx, single), _value(fx, listed)
+    clsids = [one] if isinstance(one, str) else []
+    clsids += several if isinstance(several, list) else []
+    return any(clsid.upper() not in ("", FILTER_CLSID) for clsid in clsids)
 
 
 def vendor_effects(endpoint: str) -> tuple[bool, bool]:
-    """Whether the microphone has a vendor EFX, and whether it has a vendor MFX."""
+    """Whether the microphone has a vendor EFX, and whether it has a vendor MFX. It
+    raises when Windows refuses to say."""
     try:
         with _open(rf"{CAPTURE_KEY}\{endpoint}\FxProperties", winreg.KEY_READ) as fx:
             return _vendor(fx, EFX, EFX_LIST), _vendor(fx, MFX, MFX_LIST)
-    except OSError:
+    except FileNotFoundError:
         return False, False
 
 
@@ -204,17 +214,14 @@ def _unhosted(clsid: str) -> str | None:
         return _get(root, f"{HOSTED}{slot}", None)
 
 
-def _hosted(root: winreg.HKEYType) -> list[Any]:
-    """The vendor MFX that each host runs, or None for a free one."""
-    return [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
-
-
 def hosts_in_use() -> int:
+    """How many hosts run a vendor MFX. It raises when Windows refuses to say."""
     try:
         with _open(SAVED_KEY, winreg.KEY_READ) as root:
-            return len(HOST_CLSIDS) - _hosted(root).count(None)
-    except OSError:
+            hosted = [_value(root, f"{HOSTED}{n}") for n in range(len(HOST_CLSIDS))]
+    except FileNotFoundError:
         return 0
+    return len(HOST_CLSIDS) - hosted.count(None)
 
 
 def _host_slot(vendor: str) -> int | None:
@@ -222,7 +229,7 @@ def _host_slot(vendor: str) -> int | None:
     free one, with the APO registration of the vendor but its name. None when all are
     taken."""
     with _create(SAVED_KEY, winreg.KEY_ALL_ACCESS) as root:
-        hosted = _hosted(root)
+        hosted = [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
         upper = [str(h).upper() if h else h for h in hosted]
         if vendor.upper() in upper:
             slot = upper.index(vendor.upper())

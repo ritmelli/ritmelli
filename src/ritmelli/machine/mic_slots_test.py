@@ -59,7 +59,8 @@ def _nth[T](items: list[T], index: int) -> T:
 class Registry:
     """The part of winreg the slots use, in memory, with paths and names in any case.
     A path in locked cannot be created, as Windows refuses the FxProperties of some
-    microphones that left the PC."""
+    microphones that left the PC. One in refused, of a key or of a value, cannot be
+    read. The rights each key was opened with stay in opened."""
 
     HKEY_LOCAL_MACHINE = "HKLM"
     REG_SZ = SZ
@@ -72,9 +73,14 @@ class Registry:
     def __init__(self) -> None:
         self.keys: dict[str, dict[str, tuple[str, Data, int]]] = {}
         self.locked: set[str] = set()
+        self.refused: set[str] = set()
+        self.opened: set[tuple[int, ...]] = set()
 
-    def OpenKey(self, root: str, sub: str, *_: int) -> Key:
-        if (path := f"{root}\\{sub}".lower()) not in self.keys:
+    def OpenKey(self, root: str, sub: str, *access: int) -> Key:
+        self.opened.add(access)
+        if (path := f"{root}\\{sub}".lower()) in self.refused:
+            raise PermissionError(13, "Access is denied")
+        if path not in self.keys:
             raise FileNotFoundError(path)
         return Key(path)
 
@@ -88,6 +94,8 @@ class Registry:
         return Key(path)
 
     def QueryValueEx(self, key: str, name: str) -> tuple[Data, int]:
+        if f"{key}\\{name}".lower() in self.refused:
+            raise PermissionError(13, "Access is denied")
         if (value := self.keys[key].get(name.lower())) is None:
             raise FileNotFoundError(name)
         return (value[1][:] if isinstance(value[1], list) else value[1]), value[2]
@@ -136,7 +144,8 @@ class Registry:
         self.SetValueEx(props, NO_ENHANCEMENTS, 0, DWORD, off)
         key = self.CreateKeyEx("HKLM", base + r"\FxProperties")
         for name, data in fx.items():
-            self.SetValueEx(key, name, 0, MULTI if isinstance(data, list) else SZ, data)
+            kind = {str: SZ, int: DWORD, list: MULTI}[type(data)]
+            self.SetValueEx(key, name, 0, kind, data)
         return self.fx(endpoint)
 
     def laptop(self, mfx_modes: list[str], endpoint: str = EP) -> dict[str, Data]:

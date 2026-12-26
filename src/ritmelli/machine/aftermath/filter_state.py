@@ -3,7 +3,8 @@ The version of the app does not say which: a setup replaces the DLL only when it
 sources change. Of the microphones and their effects only counts are told, never a name
 or an id."""
 
-from functools import cache
+from contextlib import suppress
+from functools import lru_cache
 
 from ritmelli.diagnostics import calls
 from ritmelli.kernel.codec import Json
@@ -13,31 +14,33 @@ from ritmelli.machine.dll_identity import identity
 from ritmelli.machine.installed import FILTER_DLL
 
 
-@cache
-def _tell(opening: Opening, /) -> None:
-    """Runs once each time the app opens, or again after an error, which `cache` does
-    not keep. With no DLL there, or a damaged one, only the counts are told."""
-    dll = opening.app / FILTER_DLL
-    found = identity(dll) if dll.exists() else None
-    built = {"stamp": found.stamp, "size": found.size} if found else {}
-    active = [endpoint for endpoint, *_ in mic_slots.microphones(active_only=True)]
-    vendor = [mic_slots.vendor_effects(endpoint) for endpoint in active]
-    calls.reason(
-        "filter.installed",
-        found.debug_id if found else None,
-        **built,
-        microphones=len(active),
-        with_filter=sum(map(mic_slots.has_filter, active)),
-        with_vendor_efx=sum(efx for efx, _ in vendor),
-        with_vendor_mfx=sum(mfx for _, mfx in vendor),
-        hosts=mic_slots.hosts_in_use(),
-    )
+@lru_cache(maxsize=1)
+def _tell(_opening: Opening, debug_id: str | None, /, **numbers: int) -> None:
+    """The cache holds only what was told last, so an equal turn tells nothing, and
+    what comes back after a change is told again."""
+    calls.reason("filter.installed", debug_id, **numbers)
 
 
 @reads("filter_state")
 def filter_state(opening: Opening, _bookmark: Json, /) -> None:
-    """It keeps no bookmark: the numbers of a report are those of the run that is open,
-    so each run tells them, also when nothing changed. An app with no folder of the
-    filter next to it, such as one run from the source, tells nothing."""
-    if (opening.app / FILTER_DLL).parent.is_dir():
-        _tell(opening)
+    """It tells when the app opens, and at each turn that finds another DLL or count: a
+    turn can fall in the middle of a mic setup, and the next one puts it right. It keeps
+    no bookmark, since a report has the numbers of the run that is open. With no DLL, or
+    a damaged one, only the counts are told. A count is left out when Windows refuses
+    it, or when `has_filter` breaks on a list of another type. An app with no folder of
+    the filter next to it, such as one run from the source, tells nothing."""
+    dll = opening.app / FILTER_DLL
+    if not dll.parent.is_dir():
+        return
+    found = identity(dll) if dll.exists() else None
+    numbers = {"stamp": found.stamp, "size": found.size} if found else {}
+    active = [endpoint for endpoint, *_ in mic_slots.microphones(active_only=True)]
+    numbers["microphones"] = len(active)
+    with suppress(OSError, TypeError):
+        vendor = [mic_slots.vendor_effects(endpoint) for endpoint in active]
+        numbers["with_vendor_efx"] = sum(efx for efx, _ in vendor)
+        numbers["with_vendor_mfx"] = sum(mfx for _, mfx in vendor)
+        numbers["with_filter"] = sum(map(mic_slots.has_filter, active))
+    with suppress(OSError):
+        numbers["hosts"] = mic_slots.hosts_in_use()
+    _tell(opening, found.debug_id if found else None, **numbers)
