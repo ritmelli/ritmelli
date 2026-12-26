@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/machine/watch/start.py", "rule": "W505", "time": "2026-12-26T06:20:58+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "81269e4cd2d44e80013574c5d3e65a3f152f5636c7749ef68849bb512c50f2f7"
+  "fingerprint": "925e0005cdfd0f7d79833f62fc1e641e75ed2624c4c1cc7afbfa9d045acddecd"
 }

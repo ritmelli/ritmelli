@@ -20,8 +20,8 @@ NIGHT = 8 * 3600.0
 
 
 class Pc:
-    """A PC whose clock goes on by each wait of the watch, and then by what holds the
-    whole app in that turn."""
+    """A PC on for a NIGHT when the watch starts. Its clock goes on by each wait of the
+    watch, and then by what holds the whole app in that turn."""
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
@@ -30,7 +30,7 @@ class Pc:
         """The code and the numbers of each line. `sound` is the script of the only part
         there is, and None leaves the parts of the app, with a connection that never
         answers."""
-        now, left, ended = 0.0, iter(held), threading.Event()
+        now, left, ended = NIGHT, iter(held), threading.Event()
 
         class Paced(threading.Event):
             @override
@@ -45,7 +45,11 @@ class Pc:
         self.patch.setattr(start, "Event", Paced)
         self.patch.setattr(start, "time", SimpleNamespace(monotonic=lambda: now))
         if sound is not None:
-            self.patch.setattr(start, "parts", Mock(return_value=[scripted(sound)]))
+
+            def only(_loop: object, began: float, /) -> list[Part]:
+                return [scripted(sound, began)]
+
+            self.patch.setattr(start, "parts", only)
         self.recorded.clear()
         stop = start.start(Mock(is_closed=lambda: False))
         assert ended.wait(1)
