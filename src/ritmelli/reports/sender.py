@@ -125,9 +125,9 @@ class Sender:
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
-        """Each yes of this run draws another code, also one to a newer usage text with
-        no no before it: what happened while that text had no answer comes before the
-        code."""
+        """A yes of this run to the usage text the app shows draws another code, also
+        with no no before it: what happened while that text had no answer comes before
+        the code."""
         if choice.noes > self._settled.noes:
             self._take_back()
         due = self._installation.id is None or choice.made != self._settled.made

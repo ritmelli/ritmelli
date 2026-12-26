@@ -168,13 +168,18 @@ def chosen(
     """The app opens over what another run left. When said is one yes, it opens with a
     yes to an older text. Else it opens with off or with no answer, and the person says
     yes. Then three reports wait, and the person says the rest as the sender asks about
-    a report, posts one or sleeps. Gives the run and the codes from before that."""
-    unsaid, codes = list[TelemetryState](), set[str | None]()
+    a report, posts one, sleeps or draws a code, that of the first yes too. Gives the
+    run and the codes from before that."""
+    unsaid, codes, real = list[TelemetryState](), set[str | None](), disk.write
 
     def say(now: str) -> None:
         if now == when:
             run.choose(*unsaid)
             unsaid.clear()
+
+    def write(path: Path, data: Json) -> None:
+        real(path, data)
+        say("draws")
 
     def may(report: Report) -> bool:
         leaves = run.code.may_leave(report, run.choice, "3")
@@ -183,17 +188,19 @@ def chosen(
 
     def agree() -> None:
         assert Installation(folder).id is None
+        unsaid[:] = said
         run.choose(YES)
 
     def fill() -> None:
         codes.add(run.code.id)
-        unsaid.extend(said)
+        unsaid[:] = said
         run.put("a", installation=run.code.id)
         run.put("d", installation=run.code.id, by_person=True)
         run.put("c", installation=None, by_person=True)
         run.sender.wake()
 
     run = Run(patch, folder, OFFLINE, TAKEN, may=may)
+    patch.setattr(disk, "write", write)
     run.code.draw()
     codes.add(run.code.id)
     run.put("left", installation=run.code.id)
@@ -211,7 +218,7 @@ def chosen(
 def test_a_no_or_a_newer_yes_takes_back_what_carries_the_code_before_the_next_post(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    posted = {"asks": "cc", "posts": "ac", "sleeps": "ac"}
+    posted = {"draws": "cc", "asks": "cc", "posts": "ac", "sleeps": "ac"}
     cases = [*product(posted, ((NO,), (NO, YES)), (False, True))]
     cases += product(("asks",), ((YES,),), (False, True))
     for n, (when, said, refusing) in enumerate(cases):
