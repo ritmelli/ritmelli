@@ -18,7 +18,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.meters import Headroom, Laps, Levels, Meter
-from ritmelli.audio.core.mixer import Mixer, Out, Slots
+from ritmelli.audio.core.mixer import Loaded, Mixer, Out, Slots
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.device import Device
 from ritmelli.audio.dried import PLAYING, Dried, late_blocks
@@ -88,6 +88,13 @@ type Prepare = tuple[
 ]
 
 
+def _ready(into: Kept | None) -> dict[str, float]:
+    if into is not None and into.ended:
+        return {"ready_whole": True}
+    blocks = 0 if into is None else len(into.blocks)
+    return {"ready_whole": False, "ready_seconds": blocks * BLOCK / RATE}
+
+
 class Metered(Mixer):
     def __init__(
         self,
@@ -124,6 +131,9 @@ class Metered(Mixer):
     @property
     def auto_gain(self) -> bool:
         return self._auto_gain
+
+    def loaded(self, deck: int) -> Loaded | None:
+        return self._loaded[deck]
 
     def state(self) -> str:
         loaded = self._loaded[self.on_air]
@@ -432,21 +442,27 @@ class Sound:
 
     def _plan(self) -> None:
         for prepare, out, into in iter(self._begun, None):
+            on_air, ready = self._mixer.loaded(out), _ready(None)
             with self._planning:
                 while (both := self._both(out, into)) is None and self._wanted(prepare):
+                    ready = _ready(self._feeders[into].kept())
                     self._planning.wait(BLOCK / RATE)
             if both is None:
+                if self._running() and on_air is not None and on_air.over:
+                    diagnostics.reason("transition.next_not_ready", **ready)
                 self.halt(into)
                 continue
             began = time.perf_counter()
             try:
                 planned = self._planned(prepare, self._feeders[out], *both)
-            except Exception:
+            except Exception as error:
                 traceback.print_exc()
+                diagnostics.fault(error, "planner")
                 planned = replace(VOLUME, reason="failed")
             took = time.perf_counter() - began
             if self._preparing is prepare:
                 self._answered, self._next = prepare, into
+                self._tell(planned, *both)
                 prepare[2](planned)
             else:
                 self.halt(into)
@@ -454,8 +470,20 @@ class Sound:
                 try:
                     said = line(both[0], planned, took, self._mixer.seconds)
                     self._write_journal(self._journal, said)
-                except Exception:
+                except Exception as error:
                     traceback.print_exc()
+                    diagnostics.fault(error, "planner")
+
+    def _tell(self, planned: Planned | Plan, out: Kept, into: Kept) -> None:
+        match planned:
+            case Plan(reason=str() as why):
+                code = f"transition.{why}"
+            case Planned(plan=Plan(reason=str() as why)):
+                code = f"transition.no_beat_{why}"
+            case _:
+                return
+        near_end = self._left(out) < NEXT_SOON_S
+        diagnostics.reason(code, near_end=near_end, **_ready(into))
 
     def _begun(self) -> tuple[Prepare, int, int] | None:
         self._mixer.planning = False
@@ -489,9 +517,11 @@ class Sound:
             else None
         )
 
+    def _left(self, out: Kept) -> float:
+        return second(out, len(out.blocks)) - self._mixer.seconds
+
     def _enough(self, out: Kept, into: Kept) -> bool:
-        left = second(out, len(out.blocks)) - self._mixer.seconds
-        soon = left < NEXT_SOON_S and len(into.blocks) >= NEXT_MIN
+        soon = self._left(out) < NEXT_SOON_S and len(into.blocks) >= NEXT_MIN
         return into.ended or len(into.blocks) >= NEXT_AHEAD or soon
 
     def _planned(
@@ -531,6 +561,8 @@ class Sound:
                 case HandedOver(), StartTransition():
                     self._next = None
                 case SpliceDone() | TransitionLate(), StartTransition():
+                    if isinstance(event, TransitionLate):
+                        diagnostics.reason("transition.too_late")
                     self.halt(1 - self._mixer.on_air)
                     self._armed = None
                     self._planning.notify()
