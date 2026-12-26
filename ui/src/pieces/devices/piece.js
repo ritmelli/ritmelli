@@ -124,6 +124,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
+   * Fills a list and the line under it. In used, null is no device in use, and an empty text leaves the line out.
    * @param {HTMLSelectElement} select
    * @param {HTMLElement} line
    * @param {HTMLOptionElement[]} options
@@ -140,7 +141,8 @@ export function mount(root, { send, mirror, t }) {
       select.insertBefore(new Option(name, chosen), none);
     }
     select.value = chosen;
-    line.textContent = kept && used && !sameDevice(used, chosen) ? t("devices.line_used", { name: used }) : "";
+    const told = kept && used !== "" && (used === null || !sameDevice(used, chosen));
+    line.textContent = told ? t("devices.line_used", { name: used ?? t("devices.none") }) : "";
   }
 
   /** @param {boolean} on */
@@ -157,10 +159,10 @@ export function mount(root, { send, mirror, t }) {
       drawn = seen;
       const nothing = t("devices.none");
       const micGone = connected(now, now.inputs, now.chosen_mic) === false;
-      const micNow = connected(now, now.inputs, now.active_mic) ? now.active_mic : null;
+      const micNow = connected(now, now.inputs, now.active_mic) ? now.active_mic : "";
       const headphonesGone = connected(now, now.outputs, now.chosen_headphones) === false;
       const playing = connected(now, now.outputs, now.active_headphones);
-      const headphonesNow = playing ? now.active_headphones : playing === false ? nothing : null;
+      const headphonesNow = playing ? now.active_headphones : playing === false ? null : "";
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
