@@ -7,7 +7,7 @@ from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.diagnostics.trace import MOST_FRAMES
 from ritmelli.ports.process.child import Child
-from ritmelli.ports.process.child_exit_test import CRASHED, lived
+from ritmelli.ports.process.child_exit_test import CRASHED, SAYS, lived
 from ritmelli.ports.process.dump import Dump
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.reports.trace_test import frame
@@ -26,7 +26,8 @@ import subprocess, sys
 held = [sys.executable, "-c", "import sys; sys.stdin.read()"]
 subprocess.Popen(held, stdout=subprocess.DEVNULL)
 """
-SAYS_AND_EXITS = "import sys; sys.stderr.write(sys.argv[2]); sys.exit(int(sys.argv[3]))"
+SAYS_AND_EXITS = f"{SAYS}; sys.exit(int(sys.argv[3]))"
+SAYS_AND_HANGS = f"{SAYS}; sys.stdin.read()"
 CURRENT = "Current thread 0x00001a2b (most recent call first):"
 WAITS = [
     "Thread 0x00002f1c (most recent call first):",
@@ -107,15 +108,21 @@ def test_a_stderr_that_another_process_holds_delays_no_one_who_waits() -> None:
 def test_the_stack_counts_for_an_abort_and_never_for_a_child_that_exits_with_0(
     recorded: Told,
 ) -> None:
-    aborted = ["Fatal Python error: Aborted", "", CURRENT, call("app.py", "main", 9)]
-    said = "\n".join(aborted)
-    lived([SAYS_AND_EXITS, "--source", said, "0"], lambda _: None)
+    half = "half a line, then Fatal Python error: Aborted"
+    aborted = "\n".join([half, "", CURRENT, call("app.py", "main", 9)])
+    said = SimpleQueue[str]()
+
+    def expire(child: Child) -> None:
+        assert said.get(timeout=5) == half
+        child.kill("late")
+
+    lived([SAYS_AND_EXITS, "--source", aborted, "0"], lambda _: None)
     assert recorded == []
-    lived([SAYS_AND_EXITS, "--source", said, "3"], lambda _: None)
-    assert [(told["kind"], told["opens"]) for told in recorded] == [
-        ("child", False),
-        ("fault", True),
-    ]
+    lived([SAYS_AND_EXITS, "--source", aborted, "3"], lambda _: None)
+    lived([SAYS_AND_HANGS, "--analyze", aborted], expire, said=said.put)
+    told = [(each["kind"], each["opens"]) for each in recorded]
+    assert told == [("child", False), ("fault", True)] * 2
+    assert recorded[2]["numbers"]["late"] == 1
 
 
 def test_the_frames_are_of_the_thread_that_crashed_with_no_folder_of_the_pc() -> None:
