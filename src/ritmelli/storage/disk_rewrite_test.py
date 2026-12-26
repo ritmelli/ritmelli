@@ -74,6 +74,16 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     with pytest.raises(PermissionError, match="Permission denied"):
         disk.rewrite(path, after)
     assert (len(outside.waits), outside.now) == (WAITS + 100, 1.0)
+
+    def slow(_: int) -> None:
+        outside.now += 0.6
+        outside.holds(True)
+
+    outside.holds(False)
+    outside.now, outside.fsync.side_effect = 0.0, slow
+    outside.at[len(outside.waits) + 5] = lambda: outside.holds(False)
+    assert disk.rewrite(path, after) == b"new after none"
+    assert (path.read_bytes(), outside.now) == (b"new after new after none", 0.65)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 

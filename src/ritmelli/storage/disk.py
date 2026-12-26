@@ -107,11 +107,15 @@ def write_bytes(path: Path, data: bytes, /) -> None:
 
 def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try swaps only if a second read of path gives the same. When it
-    changed, the temporary file goes before a new one is written. No try starts past the
-    1 s of TRIES and STEP, and the time of the disk counts. A file that refuses both
-    reads and takes the swap is written over unread. A folder that takes no new file
-    fails with no wait."""
+    came with them. Each try swaps unless a second read of path gives something else:
+    then the temporary file goes before a new one is written. A file that refuses that
+    read and takes the swap is written over unread. No try starts past the 1 s of TRIES
+    and STEP, and the time of the disk counts. A folder that takes no new file fails
+    with no wait."""
+
+    def changed(now: Held) -> bool:
+        return now != held and not isinstance(now, Unreadable)
+
     end = time.monotonic() + TRIES * STEP
     held = contents(path)
     data, result = made(held)
@@ -119,7 +123,7 @@ def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
     try:
         while True:
             try:
-                if contents(path) != held:
+                if changed(contents(path)):
                     raise PermissionError(f"{path.name} changed as it was saved")
                 os.replace(temporary, path)
                 return result
@@ -127,7 +131,7 @@ def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
                 time.sleep(max(0.0, min(STEP, end - time.monotonic())))
                 if time.monotonic() >= end:
                     raise
-            if (now := contents(path)) != held:
+            if changed(now := contents(path)):
                 with suppress(OSError):
                     temporary.unlink()
                 held, (data, result) = now, made(now)
