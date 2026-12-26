@@ -7,7 +7,11 @@ import pytest
 
 from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.machine.aftermath import start
+from ritmelli.kernel.codec import Json
+from ritmelli.machine import aftermath
+from ritmelli.machine.aftermath import readers, start
+from ritmelli.machine.aftermath.readers import Opening, lines
+from ritmelli.storage import disk
 from ritmelli.update import client, run_state
 
 
@@ -35,8 +39,9 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(calls, "AGAIN_S", 0.0)
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
-        patch.setattr(start, "Event", type("Paced", (threading.Event,), {"wait": wait}))
-        start.start()()
+        paced = {"wait": wait, "is_set": bool}
+        patch.setattr(start, "Event", type("Paced", (threading.Event,), paced))
+        start.start(app)()
     return waits
 
 
@@ -45,46 +50,133 @@ def reading() -> threading.Thread:
     return thread
 
 
-def test_a_read_that_breaks_leaves_one_fault_until_one_goes_well(
-    tmp_path: Path, recorded: Told
+def closed(app: Path, begun: threading.Event) -> tuple[float, threading.Thread]:
+    """The app closes once begun. Gives the seconds it took, and the thread."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(start, "FIRST_S", 0.0)
+        stop = start.start(app)
+        thread = reading()
+        assert begun.wait(5)
+    asked = time.monotonic()
+    stop()
+    return time.monotonic() - asked, thread
+
+
+def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_reader(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    for name in ("broken", "broken_test", "broken_measure"):
+        (tmp_path / f"{name}.py").write_text("1 / 0", "utf-8")
+    monkeypatch.setattr(aftermath, "__path__", [*aftermath.__path__, str(tmp_path)])
+    turns = list[Json]()
+
+    def odd(_opening: Opening, bookmark: Json, /) -> Json:
+        turns.append(bookmark)
+        raise TypeError("Nome Secreto")
+
+    monkeypatch.setitem(readers.readers, "odd", odd)
     wrong = state(tmp_path, LookupError())
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
     waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
-    assert waits == [20, 600, 600, 600, 600, 600]
+    assert (waits, turns) == ([20, 600, 600, 600, 600, 600], [None] * 5)
     told = [(each["process"], each["where"]) for each in recorded]
-    broken = ("app", "aftermath.updater")
-    assert told == [broken, ("updater", "round"), broken]
+    first = {("app", f"aftermath.{name}") for name in ("broken", "odd", "updater")}
+    assert {*told[:3]} == first
+    assert told[3:] == [("updater", "round"), ("app", "aftermath.updater")]
+    assert "Secreto" not in str(recorded)
+
+
+def test_a_reader_goes_on_from_its_bookmark_when_the_disk_refuses_it_or_the_app_reopens(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The installed app carries no test, and no pytest.ini."""
+    monkeypatch.setattr(start, "PYTEST_INI", tmp_path / "pytest.ini")
+    monkeypatch.setattr(aftermath, "__path__", [])
+    given, write, written = list[tuple[Path, Json]](), disk.write_bytes, list[bytes]()
+
+    def refuses(path: Path, data: bytes, /) -> None:
+        if len(given) in (3, 4):
+            raise OSError
+        write(path, data)
+        written.append(data)
+
+    def odd(opening: Opening, bookmark: Json, /) -> Json:
+        given.append((opening.app, bookmark))
+        return min(len(given), 3)
+
+    monkeypatch.setattr(start, "readers", {"odd": odd})
+    monkeypatch.setattr(disk, "write_bytes", refuses)
+    opened(tmp_path, *[None] * 6)
+    assert written == [b'{"odd": %d}\n' % each for each in (1, 2, 3)]
+    opened(tmp_path, None)
+    assert given == [(tmp_path, each) for each in (None, 1, 2, 3, 3, 3, 3)]
+    assert [each["where"] for each in recorded] == ["aftermath.bookmarks"]
+
+
+def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_none(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file, given = tmp_path / "logs" / "aftermath.json", list[Json]()
+    monkeypatch.setattr(readers, "readers", {})
+
+    @readers.reads("odd")
+    def odd(_opening: Opening, bookmark: Json, /) -> Json:
+        given.append(bookmark)
+        return bookmark
+
+    monkeypatch.setattr(start, "readers", {"odd": odd})
+    file.mkdir(parents=True)
+    opened(tmp_path, None, None)
+    broken = [each["where"] for each in recorded]
+    assert (broken, given) == (["aftermath.bookmarks"], [])
+    file.rmdir()
+    damaged = [b'{"a": \xff}', b"5", b"[" * 20_000, b'{"odd": 7}', b'{"b": 8}', b'{"o']
+    file.write_bytes(b"\n".join(damaged))
+    opened(tmp_path, None)
+    assert (given, file.read_bytes()) == ([7], b'{"odd": 7}\n{"b": 8}\n')
 
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
-    stop = start.start()
+    stop = start.start(Path())
     thread = reading()
     stop()
     assert not thread.is_alive()
 
 
 @pytest.mark.timeout(10)
+def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
+    tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file, begun, ended = tmp_path / "x.log", threading.Event(), list[bool]()
+    file.write_bytes(b"\n" * 1_000_000)
+
+    def long(opening: Opening, _bookmark: Json, /) -> Json:
+        for _ in lines(file, opening.stopped):
+            begun.set()
+        ended.append(True)
+
+    monkeypatch.setattr(start, "readers", {"long": long})
+    took, thread = closed(tmp_path, begun)
+    assert (took < 0.9, thread.is_alive(), ended, recorded) == (True, False, [], [])
+
+
+@pytest.mark.timeout(10)
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    hung, freed = threading.Event(), threading.Event()
+    hung, freed, after = threading.Event(), threading.Event(), list[Json]()
 
-    def hangs(_folder: Path, /) -> dict[str, object]:
+    def hangs(_opening: Opening, _bookmark: Json, /) -> Json:
         hung.set()
         freed.wait(8)
-        return {}
+        return "read"
 
-    opened(tmp_path, b"{}")
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "ritmelli.exe"))
-    monkeypatch.setattr(run_state, "read", hangs)
-    monkeypatch.setattr(start, "FIRST_S", 0.0)
-    stop = start.start()
-    thread = reading()
-    assert hung.wait(5)
-    asked = time.monotonic()
-    stop()
-    took = time.monotonic() - asked
+    def late(_opening: Opening, bookmark: Json, /) -> Json:
+        after.append(bookmark)
+
+    monkeypatch.setattr(start, "readers", {"hangs": hangs, "late": late})
+    took, thread = closed(tmp_path, hung)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()
+    assert (after, (tmp_path / "logs").exists()) == ([], False)

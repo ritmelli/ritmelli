@@ -1,16 +1,27 @@
 """The thread that reads the aftermath: what a process with no journal of its own left
-behind."""
+behind. Each reader runs apart, so one that breaks keeps no other from its turn."""
 
+import configparser
+import contextlib
+import importlib
+import json
+import pkgutil
 import sys
 from collections.abc import Callable
+from fnmatch import fnmatchcase
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
-from ritmelli.machine.aftermath.updater import Updater
-from ritmelli.machine.installed import UPDATE_FOLDER
+from ritmelli.kernel.codec import Json
+from ritmelli.machine import aftermath
+from ritmelli.machine.aftermath.readers import Opening, Stopped, lines, readers
+from ritmelli.storage import disk
 
+FILE = "aftermath.json"
+PYTEST_INI = Path(__file__).parents[4] / "pytest.ini"
 FIRST_S = Constant(20.0, "s", why="Until then the sound that starts has the PC.")
 EVERY_S = Constant(600.0, "s", why="The app can stay open for days.")
 STOP_S = Constant(
@@ -18,27 +29,86 @@ STOP_S = Constant(
 )
 
 
-def _turns(stopped: Event, read: Callable[[], None], /) -> None:
-    """A read that breaks leaves one fault until one goes well again."""
-    wait, broken = FIRST_S, False
-    while not stopped.wait(wait):
+def _names() -> list[str]:
+    """The files of this folder but the tests. The installed app carries no test, and no
+    pytest.ini to name them."""
+    pytest_ini = configparser.ConfigParser()
+    pytest_ini.read(PYTEST_INI, encoding="utf-8")
+    tests = pytest_ini.get("pytest", "python_files", fallback="").split()
+    names = [each.name for each in pkgutil.iter_modules(aftermath.__path__)]
+    return [n for n in names if not any(fnmatchcase(f"{n}.py", t) for t in tests)]
+
+
+class Reading:
+    """The file keeps the bookmark of each reader in a line of JSON of its own, so a
+    line that a power cut damaged loses only that one. While the file cannot be read, no
+    reader runs: with no bookmark it would tell again what it told. What breaks leaves
+    one fault until it goes well again. A reader that ends once the app closes leaves no
+    bookmark: the journal can be closed too, and it is better told twice than lost."""
+
+    def __init__(self, file: Path, opening: Opening, /) -> None:
+        self._file, self._opening = file, opening
+        self._bookmarks = dict[str, Json]()
+        self._loaded = False
+        self._written: bytes | None = None
+        self._broken = set[str]()
+
+    def turn(self) -> None:
+        if not self._loaded:
+            self._apart("bookmarks", self._load)
+        for name in readers if self._loaded else ():
+            self._apart(name, partial(self._read, name))
+            if self._opening.stopped.is_set():
+                return
+            self._apart("bookmarks", self._save)
+
+    def _apart(self, name: str, act: Callable[[], object], /) -> None:
         try:
-            read()
+            act()
         except Exception as error:
-            if not broken:
-                diagnostics.fault(error, "aftermath.updater")
-            broken = True
+            if name not in self._broken:
+                diagnostics.fault(error, f"aftermath.{name}")
+            self._broken.add(name)
         else:
-            broken = False
-        wait = EVERY_S
+            self._broken.discard(name)
+
+    def _load(self) -> None:
+        for name in _names():
+            module = f"{aftermath.__name__}.{name}"
+            self._apart(name, partial(importlib.import_module, module))
+        with contextlib.suppress(FileNotFoundError):
+            for line in lines(self._file, self._opening.stopped):
+                with contextlib.suppress(ValueError, RecursionError):
+                    kept: Json = json.loads(line)
+                    self._bookmarks |= kept if isinstance(kept, dict) else {}
+        self._loaded = True
+
+    def _read(self, name: str, /) -> None:
+        self._bookmarks[name] = readers[name](self._opening, self._bookmarks.get(name))
+
+    def _save(self) -> None:
+        each = [json.dumps({name: kept}) for name, kept in self._bookmarks.items()]
+        told = "".join(f"{line}\n" for line in each).encode()
+        if told != self._written:
+            disk.write_bytes(self._file, told)
+            self._written = told
 
 
-def start() -> Callable[[], None]:
+def _turns(stopped: Event, turn: Callable[[], None], /) -> None:
+    wait = FIRST_S
+    with contextlib.suppress(Stopped):
+        while not stopped.wait(wait):
+            turn()
+            wait = EVERY_S
+
+
+def start(data_folder: Path, /) -> Callable[[], None]:
     """Gives what stops it."""
     stopped = Event()
-    updater = Updater(Path(sys.executable).with_name(UPDATE_FOLDER))
+    opening = Opening(Path(sys.executable).parent, stopped)
+    reading = Reading(data_folder / "logs" / FILE, opening)
     thread = Thread(
-        target=_turns, args=(stopped, updater.read), name="aftermath", daemon=True
+        target=_turns, args=(stopped, reading.turn), name="aftermath", daemon=True
     )
     thread.start()
 

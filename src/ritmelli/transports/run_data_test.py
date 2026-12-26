@@ -177,7 +177,8 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
-    def read() -> Callable[[], None]:
+    def read(data_folder: Path, /) -> Callable[[], None]:
+        assert data_folder == tmp_path / "Ritmelli"
         happened.append("aftermath started")
         return lambda: happened.append("aftermath stopped")
 

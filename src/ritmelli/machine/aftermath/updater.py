@@ -2,10 +2,14 @@
 its state keeps it as data until the next round. A setup that failed, or that changed
 after its check, leaves only a text there, and nothing here tells it."""
 
-from pathlib import Path
+import hashlib
+import json
 from typing import Any
 
 from ritmelli import diagnostics
+from ritmelli.kernel.codec import Json
+from ritmelli.machine.aftermath.readers import Opening, reads
+from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import run_state
 
 MOST_BYTES = 256 << 10
@@ -21,28 +25,24 @@ def _no_network(fault: Any, /) -> bool:
     return CERTIFICATE not in types and not types.isdisjoint(NO_NETWORK)
 
 
-class Updater:
-    """Tells the journal the exception that stopped a round, and an equal one only once
-    while the app is open. A PC with no network is no reason for a report."""
-
-    def __init__(self, folder: Path, /) -> None:
-        self._folder = folder
-        self._told: list[Any] = []
-
-    def read(self) -> None:
-        file = self._folder / run_state.NAME
-        if not file.exists():
-            return
-        state: dict[str, Any] = {}
-        if file.stat().st_size <= MOST_BYTES:
-            state = run_state.read(self._folder)
-        if not state:
-            raise ValueError
-        found = state.get("fault")
-        if found is None or found in self._told:
-            return
+@reads("updater")
+def updater(opening: Opening, bookmark: Json, /) -> Json:
+    """The bookmark is a digest of the whole state, which holds the time of its last
+    change: the same state tells nothing again, and an equal exception in a later round
+    does. A PC with no network is no reason for a report."""
+    file = opening.app / UPDATE_FOLDER / run_state.NAME
+    if not file.exists():
+        return bookmark
+    if file.stat().st_size > MOST_BYTES:
+        raise ValueError
+    told = file.read_bytes()
+    digest = hashlib.sha256(told).hexdigest()
+    if digest == bookmark:
+        return bookmark
+    found = json.loads(told).get("fault")
+    if found is not None:
         quiet = _no_network(found["fault"])
         fault = {**found, "opens": False} if quiet else found
         if not diagnostics.passed("updater", fault):
             raise ValueError
-        self._told.append(found)
+    return digest
