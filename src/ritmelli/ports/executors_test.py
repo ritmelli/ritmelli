@@ -5,6 +5,7 @@ from ritmelli.kernel.effect import executors
 from ritmelli.ports.analysis import effects as analysis
 from ritmelli.ports.clock import effects as clock
 from ritmelli.ports.http import effects as http
+from ritmelli.ports.invite import effects as invite
 from ritmelli.ports.reports import effects as reports
 from ritmelli.ports.secret import effects as secret
 from ritmelli.ports.session import effects as session
@@ -19,6 +20,7 @@ RAIL_OF = {
     clock.Wait: "general",
     http.Get: "general",
     http.Post: "general",
+    invite.FindInvite: "general",
     reports.FreezeReport: "general",
     reports.KeepReport: "general",
     reports.ReadReports: "general",
@@ -45,6 +47,9 @@ FEATURE_OF = {
     http.GetFailed: None,
     http.Posted: None,
     http.PostFailed: None,
+    invite.InviteFound: None,
+    invite.InviteRefused: None,
+    invite.InviteUnreached: None,
     reports.ReportFrozen: None,
     reports.ReportKept: None,
     reports.ReportRefused: None,

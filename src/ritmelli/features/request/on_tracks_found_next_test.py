@@ -91,8 +91,8 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     first = QueueState((replace(asked_for, pinned=True), Q1), next_qid=5)
     swapped, left = replace(first, items=(chosen, Q1)), replace(first, items=(Q1,))
     pinned = replace(asked_for, pinned=True)
-    near = QueueState((Q1, pinned, SIMILAR), next_qid=5)
-    kept = replace(near, items=(Q1, chosen, SIMILAR))
+    near = replace(second, items=(Q1, pinned, SIMILAR), built_order=("q3", "q1", "q2"))
+    kept = replace(near, items=(Q1, chosen, SIMILAR), seed=drawn.seed)
     late = replace(
         second, items=(SIMILAR, asked_for, Q1), built_order=("q1", "q2", "q3")
     )
@@ -101,7 +101,7 @@ def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() ->
     for queue, after, handed_over, changed, position in (
         (second, ahead, drawn, (NextChanged(),), 1),
         (first, swapped, left, (NextChanged(swapped=True),), 1),
-        (near, kept, replace(near, items=(Q1, SIMILAR)), (), 2),
+        (near, kept, replace(apart, items=(Q1, SIMILAR)), (), 2),
         (late, stayed, apart, (), 2),
     ):
         done = found(PLAYING.put(queue), (NEW,), "queue")
