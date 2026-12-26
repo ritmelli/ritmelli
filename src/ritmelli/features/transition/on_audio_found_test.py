@@ -23,6 +23,7 @@ def test_the_file_of_a_record_prepares_the_next_track_with_its_loudness() -> Non
 
 
 def test_the_answer_for_a_song_back_at_the_front_leaves_nothing_to_ask() -> None:
-    state = State().put(QUEUE).put(replace(FINDING, burst="changed"))
-    found = audio_found(state, FOUND).state
-    assert found[TransitionState] == replace(PLANNING, burst="asked")
+    for burst in ("changed", "asked"):
+        state = State().put(QUEUE).put(replace(FINDING, burst=burst))
+        found = audio_found(state, FOUND).state
+        assert found[TransitionState] == replace(PLANNING, burst="asked")

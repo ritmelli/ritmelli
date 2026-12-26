@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/features/transition/on_resolve_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "f4432e944b931ed6a7f9f2e00af0a81c66a0f2d584871d056683f7fa59633896"
+  "fingerprint": "e4b26e1c11442200f6bc0d26f4c3f54145cbd4fe0e36c854ef9a6ee226062993"
 }
