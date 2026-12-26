@@ -214,14 +214,6 @@ async def _stream(
             await response.write(_event("meter", encode(fresh)))
 
 
-def _end(newest: Newest, request: web.Request, /) -> None:
-    newest.end()
-    transport = request.transport
-    slow_phone = request[ROLE] is Role.PHONE and request.protocol.writing_paused
-    if slow_phone and transport is not None:
-        transport.abort()
-
-
 async def _ticks(newest: Newest, /) -> None:
     while True:
         await sleep(TICK)
@@ -263,7 +255,7 @@ def app(
     sampled: MeterOf | None = None,
     /,
 ) -> web.Application:
-    readers = weakref.WeakKeyDictionary[Newest, web.Request]()
+    readers: weakref.WeakSet[Newest] = weakref.WeakSet()
     encoded = Encoded()
     run = secrets.token_hex()
 
@@ -284,7 +276,7 @@ def app(
 
     async def events(request: web.Request) -> web.StreamResponse:
         role, newest = request[ROLE], Newest(asyncio.get_running_loop(), sampled)
-        readers[newest] = request
+        readers.add(newest)
         cancel = keeper.subscribe(newest.put)
         newest.put(keeper.snapshot())
         response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
@@ -307,8 +299,8 @@ def app(
         return response
 
     async def stopped(_: web.Application) -> None:
-        for each, request in readers.items():
-            _end(each, request)
+        for each in readers:
+            each.end()
 
     made = web.Application(
         middlewares=[_guard(keeper, role_of, hosts)],
