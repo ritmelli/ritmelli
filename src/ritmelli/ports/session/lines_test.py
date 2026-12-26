@@ -63,7 +63,7 @@ def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
     assert (*capsys.readouterr(), *caplog.messages) == ("", "")
 
 
-def test_each_reason_of_an_end_or_of_a_blocked_voice_comes_as_it_was_told() -> None:
+def test_each_reason_of_an_end_or_a_word_other_than_open_comes_as_it_was_told() -> None:
     session = OpenSession("friday-fedcba9876543210", voice=False)
     ends = [ChildLine.event_of(session, f"ended {reason}") for reason in REASONS]
     assert ends == [SessionEnded(of=session, reason=reason) for reason in REASONS]
