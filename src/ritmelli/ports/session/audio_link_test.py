@@ -162,7 +162,7 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
             return after, voice.steps
 
         async def hang_up(reader: StreamReader, writer: StreamWriter) -> None:
-            greeting.extend(await reader.read(65536))
+            greetings.append(await reader.read(65536))
             writer.close()
 
         relay.reads.set()
@@ -180,12 +180,12 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
         there = f"https://127.0.0.1:{other.sockets[0].getsockname()[1]}"
         async with other, Outbound(tls).opened() as session:
             assert await told(AudioLink(there, session)) == ("again", [])
-        assert b"the-given-tls" in greeting
+        assert [b"the-given-tls" in each for each in greetings] == [True]
         assert given == set(get_args(After))
         assert relay.resume not in "".join([caplog.text, *capfd.readouterr()])
 
     given: set[After] = set()
-    greeting = bytearray()
+    greetings: list[bytes] = []
     caplog.set_level("DEBUG")
     played(said, 5)
 
