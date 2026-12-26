@@ -8,7 +8,7 @@
 }
 #offer h2 { outline: none; }
 #offer p { margin-top: 12px; }
-#offer label { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin-top: 16px; font-size: 14px; }
+#offer label { display: grid; gap: 4px 10px; margin-top: 16px; font-size: 14px; }
 #offer small { grid-column: 2; font-size: 13px; color: var(--text-soft); }
 #offer .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
 #offer .yes:disabled { opacity: .5; }

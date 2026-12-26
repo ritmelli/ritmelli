@@ -33,12 +33,16 @@ let watched = 0;
 let openings = 0;
 /**
  * The last press: its place and time, the openings and the count of open dialogs it found, and whether it was stray:
- * the second one of a double click, over what a dialog showed. A pointerdown brings no count of clicks, so the place and
- * the time tell that one.
+ * the second one of a double click, over what a dialog showed, or one that follows a stray press as fast and as near. A
+ * pointerdown brings no count of clicks, so the place and the time tell both.
  */
 let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
-/** Whether a dialog opened or closed between the last press and the one before it. */
+/**
+ * Whether a dialog opened or closed between the last press and the one before it, or that one was stray and the last
+ * one follows it as fast and as near: each later click of a fast run is dropped too.
+ */
 let changed = false;
+let touchTimer = 0;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
@@ -97,8 +101,8 @@ function typed(target) {
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
  * double click acts on nothing when a dialog opened or closed since the first one, since it lands on what that one
- * showed. Neither does its press, which moves a slider and seeks on the waveform. The close event comes a frame late,
- * or only once the page is seen again: by then the dialog can be open again.
+ * showed. Neither does its press, by mouse or by finger, which moves a slider and seeks on the waveform. The close
+ * event comes a frame late, or only once the page is seen again: by then the dialog can be open again.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -194,13 +198,28 @@ document.addEventListener("keydown", (event) => {
   step.close();
 }, true);
 
+/** @param {TouchEvent} event */
+function cancelStray(event) {
+  if (last.stray) event.preventDefault();
+}
+
+/**
+ * A finger moves a slider by its touch events, so the touchstart of its stray press is cancelled too. That takes a
+ * listener that was there before the finger landed, and each scroll waits for the page while it is there: a finger that
+ * presses over a dialog, or whose press is stray, brings it for the next press, and it leaves after DOUBLE_MS.
+ */
 document.addEventListener("pointerdown", (event) => {
   const { clientX: x, clientY: y, timeStamp: at } = event;
-  const dialogs = `${openings} ${document.querySelectorAll(MODAL).length}`;
+  const open = document.querySelectorAll(MODAL).length;
+  const dialogs = `${openings} ${open}`;
   const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= DOUBLE_PX;
   changed = dialogs !== last.dialogs || (second && last.stray);
   last = { x, y, at, dialogs, stray: second && changed };
   if (last.stray) event.stopImmediatePropagation();
+  if (event.pointerType !== "touch" || !(open || last.stray)) return;
+  document.addEventListener("touchstart", cancelStray, { capture: true, passive: false });
+  clearTimeout(touchTimer);
+  touchTimer = setTimeout(() => document.removeEventListener("touchstart", cancelStray, true), DOUBLE_MS);
 }, true);
 
 for (const type of /** @type {const} */ (["mousedown", "click"])) {

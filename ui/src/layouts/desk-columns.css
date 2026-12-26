@@ -83,7 +83,7 @@
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
 #notice[popover] { top: auto; overflow: visible; }
-:root:has(#offer dialog:modal) #notice { top: 12px; bottom: auto; }
+:root:has(#offer dialog:modal) #notice { top: 12px; }
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype. */
