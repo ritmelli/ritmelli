@@ -1,7 +1,8 @@
 /* The devices as the approved prototype of the glass desk draws them: a button of a headset with a status dot, and a
    dialog of floating glass. Its head and its status line stay in view, and its sections scroll in a box of their own
-   between them on a screen too short for them: the dialog itself never scrolls (pieces/glass.css). The status line
-   scrolls past its limit, so a long answer leaves room for the sections in a small window that is zoomed. */
+   between them on a screen too short for them: the dialog itself never scrolls (pieces/glass.css). That box gives its
+   room first, down to the height of one list. Past that, in a small window that is zoomed, the status line gives its
+   own and scrolls. */
 #devices > .open {
   display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 15px;
   border: 0; border-radius: 999px; background: none; color: rgb(246 249 255 / 94%); transition: background 160ms ease;
@@ -26,7 +27,10 @@
   box-shadow: inset 0 1px rgb(255 255 255 / 7%); color: rgb(245 248 255 / 92%);
 }
 #devices .close svg { width: 17px; height: 17px; stroke-width: 2; }
-#devices .roll { overflow-y: auto; margin-inline: -6px; padding-inline: 6px; scroll-padding-block: 6px; }
+#devices .roll {
+  flex-shrink: 99999; min-height: 40px; overflow-y: auto; margin-inline: -6px; padding-inline: 6px;
+  scroll-padding-block: 6px;
+}
 #devices section { display: grid; padding-bottom: 16px; }
 #devices :is(section > label, .toggle > span) { font-size: 15px; font-weight: 500; }
 #devices section > label { margin-bottom: 7px; }
@@ -64,7 +68,7 @@
   padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 14%); font-size: 13px; line-height: 1.4;
   color: rgb(241 245 255 / 80%); text-wrap: balance;
 }
-#devices .said { flex: none; max-height: 40dvh; overflow-y: auto; margin-top: 10px; font-size: 13px; }
+#devices .said { overflow-y: auto; margin-top: 10px; font-size: 13px; }
 #devices .said:empty { display: none; }
 #devices .refused { color: var(--ruby); }
 @media (prefers-reduced-motion: reduce) { #devices .level > span { transition: none; } }
