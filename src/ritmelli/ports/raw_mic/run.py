@@ -113,7 +113,7 @@ def made_by_windows(handle: int) -> bool:
     asked = ctypes.c_void_p(handle), OWNER_SECURITY_INFORMATION, held, len(held)
     ctypes.WinDLL("advapi32").GetKernelObjectSecurity(*asked, ctypes.byref(needed))
     [owner] = struct.unpack_from("<I", held, 4)
-    return held.raw[owner:].startswith((SYSTEM, LOCAL_SERVICE))
+    return held.raw[owner : needed.value].startswith((SYSTEM, LOCAL_SERVICE))
 
 
 def trusted(name: str, size: int) -> Mapped | None:
