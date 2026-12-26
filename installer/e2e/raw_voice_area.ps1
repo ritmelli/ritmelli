@@ -5,11 +5,11 @@
 # was. As administrator, in the 64-bit PowerShell of the person who is logged on, with Ritmelli closed, its filter on
 # every microphone and the room quiet. The PC needs uv: Python of this checkout holds the microphone.
 #   raw_voice_area.ps1 -Tested <setup> -Published <published setup of the installed version>
-# The sound of the PC stops for some seconds when the filter DLL changes, on the way there and on the way back.
-# The note is on the disk before the first change, and while it is there a run only puts the PC back, with or without
-# arguments. The exit code is 0 when all passed, 1 when something failed and the PC is as it was, and 2 when it is not:
-# the note stays, and each run tries again. When the same "back: FAIL" lines come back, something else may have changed
-# what they name: look at it, and delete the folder RawVoiceArea of Program Files by hand.
+# The sound stops for some seconds when the filter DLL changes, there and back. The note is on the disk before the first
+# change, and while it is there a run only puts the PC back, with or without arguments. The exit code is 0 when all
+# passed, 1 when something failed and the PC is as it was, and 2 when it is not: the note stays, and each run tries
+# again. After a Ctrl+C it can be 0 and says nothing: read the last lines. When the same "back: FAIL" lines come back,
+# something else may have changed what they name: look, and delete RawVoiceArea of Program Files by hand.
 # It prints counts and levels, never the name or the id of a device, and no sample of the microphone leaves the memory.
 # A setup that fails, or a run that dies during one, leaves the log of the setup in %TEMP%: that log names devices.
 #Requires -RunAsAdministrator
@@ -77,12 +77,10 @@ function Use-Map($Layout, $Struct, [string]$Access, [scriptblock]$Do) {
   } finally { $map.Dispose() }
 }
 
-# The blocks ever written, the owner of the memory, and the newest blocks. One that the filter may have written over
-# during the copy is left out, as raw_voice.h asks. Nothing when the area is not there, or has no magic yet: the filter
-# writes it last.
+# It leaves out the blocks that the filter may have written over during the copy, as raw_voice.h asks. It gives nothing
+# when the area is not there, or has no magic yet: the filter writes it last.
 function Read-Area {
-  Use-Map $Area $Area.RawVoiceArea 'Read' {
-    param($view, $map)
+  Use-Map $Area $Area.RawVoiceArea 'Read' { param($view, $map)
     $all, $one, $most = $Area.RawVoiceArea, $Area.RawVoiceBlock, $Area.constants.RAW_VOICE_BLOCKS
     $magic, $version = $view.ReadUInt32((Get-Offset $all 'magic')), $view.ReadUInt32((Get-Offset $all 'version'))
     if (-not $magic) { return }
@@ -103,8 +101,7 @@ function Read-Area {
 
 # What the app writes as it closes. An app that died, or this script, may have left another value.
 function Clear-Ring {
-  $read = Use-Map $Ring $Ring.MicFxAnel 'ReadWrite' {
-    param($view)
+  $read = Use-Map $Ring $Ring.MicFxAnel 'ReadWrite' { param($view)
     $places = 'pista_reservado', 'alvo' | ForEach-Object { Get-Offset $Ring.MicFxAnel $_ }
     foreach ($at in $places) { $view.Write($at, [uint32]0) }
     Start-Sleep -Milliseconds 200
@@ -128,14 +125,14 @@ function Invoke-Setup([string]$File, [string]$Name) {
   if ($checked) { [int]$checked.Matches[0].Groups[1].Value } else { 0 }
 }
 
-# The devices that give no sound now. _mudos is older: a device stays in it after its cable was pulled.
+# The devices that give no sound now, or do not open. _mudos is older: a device stays in it after its cable was pulled.
 function Get-SilentDevices {
   $child = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = "$App\ritmelli.exe"; Arguments = '--microfone confere'; UseShellExecute = $false; RedirectStandardOutput = $true })
   $said = $child.StandardOutput.ReadToEndAsync()
   if (-not ($said.Wait(60000) -and $child.WaitForExit(10000))) { $child.Kill(); throw 'the check of the devices by ritmelli.exe did not end in a minute: a driver may hold it' }
   $check = $said.Result | ConvertFrom-Json
   if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
-  $check.silent
+  @($check.silent) + @($check.failed)
 }
 
 function Get-Sha([string[]]$Lines) {
@@ -203,9 +200,15 @@ function Restore-Pc {
     'the filter DLL' = {
       $dll = "$App\microfone\micfx.dll"
       if ((Get-FileHash -LiteralPath $dll -ErrorAction SilentlyContinue).Hash -eq $note['dll']) { return }
-      Stop-Service audiosrv -Force
-      try { Copy-Item -LiteralPath "$Proof\micfx.dll" $dll -Force } finally { Start-Service audiosrv }
+      Stop-Service audiosrv -Force -NoWait
+      if (-not (Wait-Until 60 { (Get-Service audiosrv).Status -eq 'Stopped' })) { throw 'the audio service did not stop in 60 s: a driver may hold it' }
+      Copy-Item -LiteralPath "$Proof\micfx.dll" $dll -Force
       foreach ($n in '_sources', '_dll_sha256') { Set-ItemProperty -LiteralPath $TreeKey -Name $n -Value ($note["tree|$n"] -replace $Kind) }
+    }
+    # However that ended, or when a run died in it. Start-Service has no limit, and fails while the service still stops.
+    'the audio' = {
+      $runs = Wait-Until 60 { $audio = Get-Service audiosrv; if ($audio.Status -eq 'Stopped') { $audio.Start() }; $audio.Status -eq 'Running' }
+      if (-not $runs) { throw 'the audio service did not start in 60 s: restart the PC' }
     }
     'the hook' = {
       $was = $note['hook|Manifesto']
@@ -216,7 +219,7 @@ function Restore-Pc {
     'the comparison' = {
       Compare-State $note (Get-Kept (Read-State $App)) ($Noted + $Hashed.Keys)
       $new = @(Select-NewSilent (Get-SilentDevices))
-      if ($new) { "$($new.Count) devices went silent: pull the cable of each and plug it back in" }
+      if ($new) { "$($new.Count) devices went silent or no longer open: close the program that may hold each, or pull its cable and plug it back in" }
     }
   }
   foreach ($name in $steps.Keys) { try { & $steps[$name] } catch { "${name}: $_" } }
@@ -241,13 +244,15 @@ try {
   if (-not ($before['dll'] -and $before['tree|_sources'] -and $before['tree|_dll_sha256'])) { throw 'the installed version has no filter DLL, or no saved digest of it' }
   if (Test-Path -LiteralPath $Proof) { Remove-Item -LiteralPath $Proof -Recurse -Force }
   $null = New-Item -ItemType Directory $Proof
-  # By this name Get-Busy knows a setup.
-  Copy-Item -LiteralPath $Published "$Proof\Ritmelli-$($before['exe'])-setup.exe"
+  # By this name Get-Busy knows a setup. With the mark of a download, Windows could ask before the way back opens it.
+  Copy-Item -LiteralPath $Published "$Proof\Ritmelli-$($before['exe'])-setup.exe" -PassThru | Unblock-File
   Copy-Item -LiteralPath "$App\microfone\micfx.dll" "$Proof\micfx.dll"
   $note = Get-Kept $before
   $note['silent'] = @(Get-SilentDevices | ForEach-Object { Get-Sha $_ }) -join ' '
   if ((Get-Busy $App) -or (Get-Listeners)) { throw 'Ritmelli or its update started while this read the PC, or 8799 was taken: close it, or wait for it' }
   Save-Map $note 'note.partial'
+  $file = [IO.File]::Open("$Proof\note.partial", 'Open')
+  try { $file.Flush($true) } finally { $file.Dispose() }
   Move-Item -LiteralPath "$Proof\note.partial" "$Proof\note.json"
   "note: $($before['exe']), the filter DLL $($before['dll']), _sources $($before['tree|_sources']), the hook $(if ($before['hook']) { 'there' } else { 'absent' })"
 
@@ -255,14 +260,10 @@ try {
   $last = (Get-WinEvent -LogName Application -MaxEvents 1).RecordId
   if (-not $before['hook']) { $null = New-Item -Path $HookKey }
   $null = New-ItemProperty -LiteralPath $HookKey -Name Manifesto -Value $NoManifest -PropertyType String -Force
-  $watch = Start-Job {
-    while ($true) {
-      if ((Get-Service audiosrv).Status -ne 'Running') {
-        (Measure-Command { while ((Get-Service audiosrv).Status -ne 'Running') { Start-Sleep -Milliseconds 50 } }).TotalSeconds
-      }
-      Start-Sleep -Milliseconds 50
-    }
-  }
+  $watch = Start-Job { while ($true) {
+    if ((Get-Service audiosrv).Status -ne 'Running') { (Measure-Command { while ((Get-Service audiosrv).Status -ne 'Running') { Start-Sleep -Milliseconds 50 } }).TotalSeconds }
+    Start-Sleep -Milliseconds 50
+  } }
   $checked = Invoke-Setup $Tested 'tested'
   Start-Sleep 1
   $stopped = [math]::Round([double](Receive-Job $watch | Measure-Object -Sum).Sum, 1)
@@ -312,21 +313,18 @@ try {
     $null = Send-Command $Pc 'play_test_tone'
     $sent++
     Start-Sleep 2
-    $tone = Read-Level
-    if ($tone -ge $quiet + 10) { $heard += $tone }
+    if (($tone = Read-Level) -ge $quiet + 10) { $heard += $tone }
   }
   if ($heard.Count -lt 0.9 * $sent) { throw "$($heard.Count) of $sent tones reached the microphone 10 dB over the second before, and 9 of 10 must" }
   $levels = $heard | Measure-Object -Minimum -Maximum
   "4: PASS: in 60 min, $($heard.Count) of $sent tones reached the microphone, from $($levels.Minimum) to $($levels.Maximum) dBFS"
 
   $at = '5'
-  $idle = (Read-Area).Written
-  if ($idle -ne 0) { throw "with the app open and no session, the filter wrote '$idle' blocks, not 0" }
+  if (($idle = (Read-Area).Written) -ne 0) { throw "with the app open and no session, the filter wrote '$idle' blocks, not 0" }
   Close-App
   [uint32]$permission = Get-Random -Minimum 1 -Maximum ([int]::MaxValue)
   try {
-    Use-Map $Ring $Ring.MicFxAnel 'ReadWrite' {
-      param($view)
+    Use-Map $Ring $Ring.MicFxAnel 'ReadWrite' { param($view)
       $beat, $goal, $allowed = 'batida_app', 'alvo', 'pista_reservado' | ForEach-Object { Get-Offset $Ring.MicFxAnel $_ }
       $clock = [Diagnostics.Stopwatch]::StartNew()
       while ($clock.Elapsed.TotalSeconds -lt 10) {
@@ -340,8 +338,7 @@ try {
   $got = Read-Area
   if (-not $got) { throw 'the area is gone: the filter let it go, or no program holds the microphone any more' }
   Start-Sleep 1
-  $later = (Read-Area).Written
-  if ($later -ne $got.Written) { throw "the blocks written went from '$($got.Written)' to '$later' in the second after the permission went" }
+  if (($later = (Read-Area).Written) -ne $got.Written) { throw "the blocks written went from '$($got.Written)' to '$later' in the second after the permission went" }
   $wrong = @($got.Blocks | Where-Object { $_.permission -ne $permission -or $_.microphone -ne $target })
   if (-not $got.Blocks -or $wrong) { throw "of the last $($got.Blocks.Count) blocks, $($wrong.Count) have another permission or microphone" }
   $seconds = [math]::Round($got.Written * $got.Blocks[0].frames / $got.Blocks[0].rate, 1)
@@ -364,7 +361,7 @@ try {
 
   $at = '2'
   # The last record from before the setup comes too: without it the log was cleared, and says nothing.
-  $events = @(Get-WinEvent -LogName Application -FilterXPath "*[System[EventRecordID >= $last]]")
+  $events = @(Get-WinEvent -LogName Application -FilterXPath "*[System[EventRecordID >= $last]]" -ErrorAction SilentlyContinue)
   if ($events.RecordId -notcontains $last) { throw 'the event log lost its records from before the setup' }
   $errors = @($events | Where-Object { $_.Level -in 1, 2 -and $_.RecordId -ne $last -and $_.ToXml() -match 'audiodg\.exe' })
   if ($errors) { throw "$($errors.Count) errors of audiodg.exe in the event log" }
@@ -373,26 +370,29 @@ try {
   $failed = "${at}: $_"
   "${at}: FAIL: $_ (line $($_.InvocationInfo.ScriptLineNumber))"
 } finally {
-  if ($watch) { Remove-Job $watch -Force }
+  # From here on a pressed Ctrl+C is a key like another. It would end the way back halfway, and leave the lock taken.
+  try { [Console]::TreatControlCAsInput = $true } catch { $null = 'no console to press it in' }
+  try { if ($watch) { Remove-Job $watch -Force } } catch { $null = 'it ends with this process' }
   if (Test-Path -LiteralPath "$Proof\note.json") {
     try {
       $note = Read-Map 'note.json'
-      $App = Get-App $note
+      if (-not ($App = Get-App $note)) { throw 'it does not say where the app is' }
+      Write-Host "putting $($note['exe']) back, which takes some minutes: do not close this window"
       $bad = @(Restore-Pc)
-    } catch { $bad = @("the note: $_") }
+    } catch { $bad = @("the note: it is empty, cut short or cannot be read, so nothing was changed: $_") }
     # After a Ctrl+C a line for the pipeline would end this block, so from here on each goes to the console.
     if (-not $bad) { Write-Host "back: $($note['exe']), the filter DLL $($note['dll']), _sources $($note['tree|_sources']) and the hook are as in the note" }
   }
   # The data folder of the app first: while something holds a file of it, the note stays.
   foreach ($folder in "$Proof\draft", $Proof) {
-    if (-not $bad -and -not (Wait-Until 30 { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $folder) })) {
-      $bad = @("$folder is still there")
-    }
+    $gone = $bad -or (Wait-Until 30 { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $folder) })
+    if (-not $gone) { $bad = @("$folder is still there") }
   }
   foreach ($b in $bad) { Write-Host "back: FAIL: $b" }
   if ($bad) { Write-Host "raw_voice_area: the PC is not as it was: run this again. When it says the same, look at what those lines name, and delete $Proof by hand" }
   $lock.Dispose()
+  try { [Console]::TreatControlCAsInput = $false } catch { $null = 'no console' }
+  if ($bad) { exit 2 }
 }
-if ($bad) { exit 2 }
 if ($failed) { "raw_voice_area: FAIL at $failed"; exit 1 }
 'raw_voice_area: PASS, points 1 to 7'
