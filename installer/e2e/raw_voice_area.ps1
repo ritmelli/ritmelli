@@ -127,7 +127,12 @@ function Invoke-Setup([string]$File, [string]$Name) {
   if ($checked) { [int]$checked.Matches[0].Groups[1].Value } else { 0 }
 }
 
-function Get-SilentDevices { if (Test-Path -LiteralPath $TreeKey) { @((Get-Item -LiteralPath $TreeKey).GetValue('_mudos')) -ne $null } }
+# The devices that give no sound now. _mudos is older: a device stays in it after its cable was pulled.
+function Get-SilentDevices {
+  $check = & "$App\ritmelli.exe" --microfone confere | Out-String | ConvertFrom-Json
+  if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
+  $check.silent
+}
 
 function Get-Sha([string[]]$Lines) {
   [Array]::Sort($Lines, [StringComparer]::Ordinal)
@@ -208,9 +213,7 @@ function Restore-Pc {
     }
     'the comparison' = {
       Compare-State $note (Get-Kept (Read-State $App)) ($Noted + $Hashed.Keys)
-      $check = & "$App\ritmelli.exe" --microfone confere | Out-String | ConvertFrom-Json
-      if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
-      $new = @(Select-NewSilent $check.silent)
+      $new = @(Select-NewSilent (Get-SilentDevices))
       if ($new) { "$($new.Count) devices went silent: pull the cable of each and plug it back in" }
     }
   }
@@ -287,7 +290,7 @@ try {
   "1: PASS: the filter DLL is $dll, the one of the setup, and $($loaded.Count) audiodg.exe loaded it"
 
   $at = '3'
-  $new = @(Select-NewSilent (Get-SilentDevices))
+  $new = @(Select-NewSilent ((Get-Item -LiteralPath $TreeKey).GetValue('_mudos')))
   if (-not $checked -or $new) { throw "the setup checked $checked devices, with $($new.Count) new silent ones" }
   "3: PASS: the setup checked $checked devices, with no new silent one"
 
@@ -331,6 +334,7 @@ try {
     }
   } finally { Clear-Ring }
   $got = Read-Area
+  if (-not $got) { throw 'the area is gone: the filter let it go, or no program holds the microphone any more' }
   Start-Sleep 1
   $later = (Read-Area).Written
   if ($later -ne $got.Written) { throw "the blocks written went from '$($got.Written)' to '$later' in the second after the permission went" }
@@ -374,8 +378,11 @@ try {
     # After a Ctrl+C a line for the pipeline would end this block, so from here on each goes to the console.
     if (-not $bad) { Write-Host "back: $($note['exe']), the filter DLL $($note['dll']), _sources $($note['tree|_sources']) and the hook are as in the note" }
   }
-  if (-not $bad -and -not (Wait-Until 30 { Remove-Item -LiteralPath $Proof -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $Proof) })) {
-    $bad = @("$Proof is still there")
+  # The data folder of the app first: while something holds a file of it, the note stays.
+  foreach ($folder in "$Proof\draft", $Proof) {
+    if (-not $bad -and -not (Wait-Until 30 { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $folder) })) {
+      $bad = @("$folder is still there")
+    }
   }
   foreach ($b in $bad) { Write-Host "back: FAIL: $b" }
   if ($bad) { Write-Host "raw_voice_area: the PC is not as it was: run this again. When it says the same, look at what those lines name, and delete $Proof by hand" }
