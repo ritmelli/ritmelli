@@ -120,6 +120,7 @@ jobs:
           fi
           [ "$run" = true ] || echo "No Windows path changed: the steps of this job are skipped."
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          git diff --quiet HEAD^1 HEAD -- filter/apo/ || echo "compare=true" >> "$GITHUB_OUTPUT"
       - name: The seven sources are those of v0.7.0
         if: steps.paths.outputs.run == 'true'
         run: |
@@ -178,3 +179,9 @@ jobs:
           filter\bench\build.ps1
           uv run --locked pytest filter/bench | Tee-Object -Variable lines
           if ($lines[-1] -notmatch '^=+ \d+ passed in ') { throw 'not every scenario of the filter bench ran and passed' }
+      - name: A change in filter/apo/ gives the same sound and the same ring as the commit before it
+        if: ${{ !cancelled() && steps.paths.outputs.compare == 'true' }}
+        run: |
+          git worktree add --detach $env:RUNNER_TEMP\before HEAD^1
+          filter\bench\build.ps1 -Apo $env:RUNNER_TEMP\before\filter\apo
+          uv run --locked python -u filter/bench/compare.py $env:RUNNER_TEMP\before\filter\bench\out\bench.dll filter/bench/out/bench.dll
