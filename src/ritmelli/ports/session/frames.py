@@ -1,4 +1,7 @@
-"""The raw voice as the server of a session reads it: at 24 kHz, in whole frames."""
+"""The raw voice as the server of a session reads it: at 24 kHz, in frames that have a
+tag, a size and a body."""
+
+import struct
 
 import numpy as np
 from numpy.typing import NDArray
@@ -54,3 +57,18 @@ class To24k:
         self._left = sound[2 * frames * FRAME :]
         whole = np.rint(voice[: frames * FRAME] * 32768)
         return np.clip(whole, -32768, 32767).astype(np.int16).reshape(frames, FRAME)
+
+
+def framed(tag: bytes, body: bytes) -> bytes:
+    return struct.pack("<4sI", tag, len(body)) + body
+
+
+PART = framed(b"PART", struct.pack("<H", 0))
+
+
+def pcm_frame(index: int, samples: NDArray[np.int16]) -> bytes:
+    return framed(b"PCM ", struct.pack("<Hq", 0, index) + samples.tobytes())
+
+
+def time_frame(index: int) -> bytes:
+    return framed(b"TIME", struct.pack("<q", index))

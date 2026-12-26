@@ -4,7 +4,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ritmelli.audio.raw_voice.gate import RawBlock
-from ritmelli.ports.session.frames import To24k
+from ritmelli.ports.session.frames import PART, To24k, pcm_frame, time_frame
+from ritmelli.ports.session.relay_test import SHARED
 
 
 def tone(hz: float, rate: int) -> NDArray[np.float32]:
@@ -29,6 +30,18 @@ def loudness(hz: float) -> float:
     """In dB. The first frame has the start of the tone, which is a click."""
     heard = turned(tone(hz, 48000), 48000, 480)[480:]
     return 10 * float(np.log10(np.mean(np.square(heard, dtype=np.float64)) + 1e-9))
+
+
+def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
+    shared = {
+        each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
+        for each in SHARED["audio_from_pc"]
+    }
+    assert shared == {
+        "10 ms of sound at 0": pcm_frame(0, np.zeros(240, np.int16)),
+        "the clock at 240": time_frame(240),
+        "a new generation: drop what is not text yet": PART,
+    }
 
 
 def test_a_tone_keeps_its_pitch_and_its_length_from_any_microphone() -> None:
