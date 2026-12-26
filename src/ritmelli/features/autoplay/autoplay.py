@@ -1,9 +1,9 @@
 """Autoplay: while it is on, up to 5 similar tracks sit at the end of the queue. When a
 YouTube video a person chose goes on the deck from the queue, a play or a request, they
 leave, unless it is the video that left the deck last, and the list empties until the
-radio of that video, a record of the shelf by its video, answers. One a person moved
-stays where it was put, named only as similar, unless it is that same video, or the
-lookups so far give both the same album track. Previous keeps them all.
+radio of that video, a record of the shelf by its video, answers. Previous keeps them.
+One a person moved stays where it was put, named only as similar, unless it is that same
+video, or the lookups so far give both the same album track.
 The room fills from the list while it has a track left to add: none a person took out,
 none that played, none on the deck or in the queue, and no video an album track replaced
 in this session. With none left, the radio of the last similar track that started
