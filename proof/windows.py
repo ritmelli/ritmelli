@@ -1,5 +1,5 @@
-"""Item 8 of the card, on a Windows runner as administrator: the whole update between two test builds of the head. After
-it, and with no part in its result, the same openings of the app with a test build of the base."""
+"""Beside the card, on a Windows runner as administrator: the openings of item 8 with a test build of the base, which
+has none of the changes of the pull request. Item 8 itself ran on the commit before this one."""
 
 import ctypes
 import os
@@ -103,14 +103,16 @@ def owner_as_in_powershell() -> None:
 said(f"== {sys.platform}, {os.environ.get('ImageOS')} {os.environ.get('ImageVersion')}, Python {sys.version.split()[0]}")
 proved_tree()
 inno()
-freeze(HEAD, ("h1", "0.900.1"), ("h2", "0.900.2"))
 owner_as_in_powershell()
-code = run(*SHELL, "proof/update.ps1", "-From", WORK / "builds", "-Work", WORK / "round")
-said(f"update.ps1 exited with {code}")
-try:
-    must("git", "fetch", "-q", "--depth=1", "origin", BASE)
-    freeze(BASE, ("b1", "0.900.3"))
-    said(f"base.ps1 exited with {run(*SHELL, 'proof/base.ps1', '-Build', WORK / 'builds' / 'build-0.900.3', '-Base', BASE)}")
-except SystemExit as refused:
-    said(f"the base was not compared: {refused}")
+must("git", "fetch", "-q", "--depth=1", "origin", BASE)
+for name in ("b1", "b2", "b3"):
+    try:
+        freeze(BASE, (name, "0.900.3"))
+        break
+    except SystemExit as refused:
+        said(f"{name}: {refused}")
+else:
+    sys.exit("the base was not built in three tries")
+code = run(*SHELL, "proof/base.ps1", "-Build", WORK / "builds" / "build-0.900.3", "-Base", BASE)
+said(f"base.ps1 exited with {code}")
 sys.exit(code)
