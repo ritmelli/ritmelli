@@ -270,8 +270,9 @@ def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
 def home_address(
     adapters: Sequence[HomeAdapter], last: HomeAdapter | None, /
 ) -> str | None:
-    """The address the default route leaves by. When that is a VPN, the home network of
-    last, the one before the VPN, or else the one of the lowest metric."""
+    """The address the default route leaves by. When adapters has it on no real card and
+    on none with a gateway, as with a VPN or a public address, the one of homes that had
+    the site last, or else the one of the lowest metric, if there is any."""
     routed = routed_address()
     by_route = [each for each in adapters if each.address == routed]
     found = homes(adapters)
