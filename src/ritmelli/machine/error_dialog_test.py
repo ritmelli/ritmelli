@@ -53,10 +53,11 @@ def test_the_timer_gives_the_other_thread_turns_until_it_ends(
 def test_a_message_loop_with_the_interpreter_lock_held_beats_until_the_thread_ends(
     other: Timer,
 ) -> None:
-    user32, message = ctypes.PyDLL("user32"), ctypes.byref(MSG())
+    user32, kernel32 = ctypes.PyDLL("user32"), ctypes.PyDLL("kernel32")
+    message = ctypes.byref(MSG())
 
     def beat() -> bool:
-        ctypes.PyDLL("kernel32").Sleep(100)
+        kernel32.Sleep(100)
         if came := user32.PeekMessageW(message, None, WM_TIMER, WM_TIMER, True):
             user32.DispatchMessageW(message)
         return bool(came)
