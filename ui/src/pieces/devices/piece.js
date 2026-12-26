@@ -160,8 +160,8 @@ export function mount(root, { send, mirror, t }) {
       const micGone = connected(now, now.inputs, now.chosen_mic) === false;
       const micNow = connected(now, now.inputs, now.active_mic) ? now.active_mic : "";
       const headphonesGone = connected(now, now.outputs, now.chosen_headphones) === false;
-      const playing = connected(now, now.outputs, now.active_headphones);
-      const headphonesNow = playing ? now.active_headphones : playing === false ? null : "";
+      const usedConnected = connected(now, now.outputs, now.active_headphones);
+      const headphonesNow = usedConnected ? now.active_headphones : usedConnected === false ? null : "";
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
