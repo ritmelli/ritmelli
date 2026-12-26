@@ -86,7 +86,7 @@ def test_a_slow_disk_keeps_the_lock_until_it_is_done_and_does_not_hold_the_error
         join(thread, timeout)
 
     def let_threads_run(until: Thread, /) -> None:
-        given.append((current_thread(), until))
+        given.extend([(current_thread(), until)] if until.ident else [])
 
     monkeypatch.setattr(journal, "FileIO", Slow)
     monkeypatch.setattr(journal, "LAST_WORDS_S", 0)
