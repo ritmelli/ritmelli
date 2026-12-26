@@ -20,4 +20,5 @@ def filled[T: (Entry, Track)](track: T, found: Resolved | AudioFound, /) -> T:
         duration=track.duration or found.duration,
         thumb=track.thumb or found.thumb,
         video=given or track.video,
+        from_youtube=track.from_youtube or track.ref == f"youtube:{found.id}",
     )

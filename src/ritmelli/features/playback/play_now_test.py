@@ -47,7 +47,9 @@ def test_another_plays_its_stream_and_downloads_unless_the_shelf_did_not_open() 
     assert run(START, given) == Outcome(
         START, events=(DeckAsked(two, 0.0, False), DownloadAsked(TWO, "Two"))
     )
-    pasted = Track(TWO, SHARED, thumb=THUMB, tempo=MEASURED, video="bbbbbbbbbbb")
+    pasted = Track(
+        TWO, SHARED, None, None, THUMB, MEASURED, "bbbbbbbbbbb", from_youtube=True
+    )
     played = (DeckAsked(pasted, 0.0, False), DownloadAsked(TWO, SHARED))
     assert run(START, PlayNow(url=SHARED)) == Outcome(START, events=played)
     link, http = f"youtube:{LINK}", "http://example.com/three"

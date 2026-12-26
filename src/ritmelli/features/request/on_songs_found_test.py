@@ -1,7 +1,7 @@
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.state import DeckAsked
 from ritmelli.features.request.on_songs_found import songs_found
 from ritmelli.features.request.on_tracks_found import Requested
+from ritmelli.features.request.on_tracks_found_test import plays
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import FindSongs, Hit, SearchTracks, SongsFound
 
@@ -15,13 +15,6 @@ def sung(start: State, hits: tuple[Hit, ...], tag: str) -> Outcome[Requested]:
     return songs_found(start, SongsFound(FindSongs("wave", 3, tag=tag), hits))
 
 
-def plays(start: State, hit: Hit) -> Outcome[Requested]:
-    video = hit.ref.removeprefix("youtube:")
-    track = Track(hit.ref, hit.title, hit.duration, hit.channel, hit.thumb, video=video)
-    played = Requested("playing_now", hit.title, None)
-    return Outcome(start, events=(DeckAsked(track, 0.0, False),), result=played)
-
-
 def test_no_song_found_searches_videos_with_the_same_text_count_and_tag() -> None:
     none = SongsFound(FindSongs("wave", 8, tag="queue another"), ())
     searched = SearchTracks("wave", 8, 0, tag="queue another")
@@ -29,7 +22,7 @@ def test_no_song_found_searches_videos_with_the_same_text_count_and_tag() -> Non
 
 
 def test_another_and_exact_title_choose_among_the_songs_found() -> None:
-    assert sung(PLAYING, (ON_DECK, LIVE, SONG), "now another") == plays(PLAYING, SONG)
+    assert sung(PLAYING, (ON_DECK, LIVE, SONG), "now another") == plays(SONG, PLAYING)
     none = Outcome(PLAYING, result=Requested("no_other_found", None, None))
     assert sung(PLAYING, (ON_DECK, LIVE), "queue another") == none
-    assert sung(State(), (LIVE, SONG), "now exact") == plays(State(), SONG)
+    assert sung(State(), (LIVE, SONG), "now exact") == plays(SONG)

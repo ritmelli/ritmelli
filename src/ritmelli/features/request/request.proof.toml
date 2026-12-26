@@ -10,7 +10,7 @@ role = "remote"
 command = "request"
 args = {text = "one"}
 reply = {ok = true, data = {outcome = "playing_now", title = "One"}}
-state = {"playback.status" = "playing", "playback.track" = {ref = "mock:one", title = "One"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "mock:one", title = "One", from_youtube = false}}
 
 [[step]]
 role = "remote"

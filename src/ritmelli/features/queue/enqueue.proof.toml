@@ -4,7 +4,7 @@ track = {ref = "mock:zero", title = "Zero"}
 
 [seed.library]
 shelf = [
-    {id = "r1", title = "Shelf One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00"},
+    {id = "r1", title = "Shelf One", duration = 180.0, youtube_id = "dQw4w9WgXcQ", thumb = "mock:cover", channel = "Channel", added = "2026-01-01T00:00:00+00:00", from_youtube = true},
 ]
 
 [seed.queue]
@@ -19,7 +19,7 @@ role = "pc"
 command = "enqueue"
 args = {id = "r1", next = true}
 reply = {ok = true, data = {qid = "q3", position = 1, playing = false}}
-state = {"queue.items" = [{qid = "q3", ref = "shelf:r1", title = "Shelf One", duration = 180.0}, {qid = "q1"}, {qid = "q2"}]}
+state = {"queue.items" = [{qid = "q3", ref = "shelf:r1", title = "Shelf One", duration = 180.0, video = "dQw4w9WgXcQ", from_youtube = true}, {qid = "q1"}, {qid = "q2"}]}
 
 [[step]]
 role = "phone"
@@ -40,4 +40,4 @@ role = "pc"
 command = "enqueue"
 args = {youtube_id = "abcdefghijk", title = "X"}
 reply = {ok = true, data = {qid = "q6", position = 5, playing = false}}
-state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk"}, {qid = "q2"}], "library.downloads" = [{id = "youtube:abcdefghijk", label = "X", play = false}]}
+state = {"queue.items" = [{qid = "q3"}, {qid = "q1"}, {qid = "q4"}, {qid = "q5"}, {qid = "q6", ref = "youtube:abcdefghijk", thumb = "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg", job = "youtube:abcdefghijk", from_youtube = false}, {qid = "q2"}], "library.downloads" = [{id = "youtube:abcdefghijk", label = "X", play = false}]}

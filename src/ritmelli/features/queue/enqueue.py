@@ -15,8 +15,11 @@ from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.state import TempoAsked
 from ritmelli.features.library.ops.read_only import read_only
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record
+from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.advance import advance
+from ritmelli.features.queue.ops.entry_of import entry_of
+from ritmelli.features.queue.ops.from_youtube import pasted_from_youtube
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
@@ -36,16 +39,13 @@ class Queued(Result):
     playing: bool
 
 
-def _entry_of(record: Record, /) -> Entry:
-    return Entry(
-        "",
-        f"shelf:{record.id}",
-        record.title,
-        record.duration,
-        record.channel,
-        record.thumb,
+def _entry_of(state: State, record: Record, /) -> Entry:
+    entry = entry_of(record_track(state, record))
+    return replace(
+        entry,
         album_title=record.album_title,
         album_artist=record.album_artist,
+        video=entry.video if record.from_youtube else None,
     )
 
 
@@ -69,8 +69,8 @@ class Enqueue(Command):
         found = self._entry(state)
         if isinstance(found, Rejected):
             return Outcome(state, rejected=found)
-        before, tempo = state, tempo_of(state, found.ref)
-        state, entry = numbered(state, replace(found, tempo=tempo))
+        before = state
+        state, entry = numbered(state, found)
         state, at = place(state, entry, self.next)
         asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()
         idle = state[PlaybackState].status in ("idle", "ended")
@@ -88,7 +88,9 @@ class Enqueue(Command):
     def _entry(self, state: State, /) -> Entry | Rejected:
         if self.id is not None:
             shelf = [each for each in state[LibraryState].shelf if each.id == self.id]
-            return _entry_of(shelf[0]) if shelf else Rejected("queue.not_on_shelf")
+            if not shelf:
+                return Rejected("queue.not_on_shelf")
+            return _entry_of(state, shelf[0])
         target = self.youtube_id or self.url
         if target is None:
             return Rejected("queue.nothing_to_queue")
@@ -102,12 +104,20 @@ class Enqueue(Command):
         video = video_id(target)
         record = shelved(state, video) if video else None
         if record:
-            return _entry_of(record)
+            return _entry_of(state, record)
         if not (video or target.startswith(("http://", "https://"))):
             return Rejected("queue.bad_video")
         ref = f"youtube:{video or target}"
         title = self.title or target
         job = None if read_only(state) else ref
         return Entry(
-            "", ref, title, self.duration, self.channel, self.thumb or thumb(video), job
+            "",
+            ref,
+            title,
+            self.duration,
+            self.channel,
+            self.thumb or thumb(video),
+            job,
+            tempo=tempo_of(state, ref),
+            from_youtube=pasted_from_youtube(target),
         )

@@ -41,3 +41,17 @@ def test_a_ref_that_names_no_video_takes_the_youtube_video_of_its_stream() -> No
     assert filled(live, found).video == "abcdefghijk"
     assert filled(other, replace(found, id="1234567890")).video == SOUNDCLOUD
     assert filled(queued, found).video is None
+
+
+def test_a_bare_id_is_sure_once_the_answer_to_it_has_the_same_id() -> None:
+    bare, link = Track("youtube:abcdefghijk", "Two"), Track(f"youtube:{LIVE}", LIVE)
+    answers = (
+        (bare, "abcdefghijk", True),
+        (bare, "zyxwvutsrqp", False),
+        (link, "abcdefghijk", False),
+        (replace(bare, from_youtube=True), None, True),
+    )
+    assert [
+        filled(track, Resolved(Resolve(track.ref), "e.com/1", video)).from_youtube
+        for track, video, _ in answers
+    ] == [told for *_, told in answers]

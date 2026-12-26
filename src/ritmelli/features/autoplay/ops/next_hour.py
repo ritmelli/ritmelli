@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import NEXT_HOUR
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
 
@@ -25,6 +26,7 @@ def _listed(state: State, /) -> list[tuple[str, Entry]]:
             kind=each.kind,
             tempo=tempo_of(state, hit.ref),
             seed_title=autoplay.seed_title,
+            from_youtube=from_youtube(hit.ref),
         )
         listed.append((hit.ref, swapped(state, entry, known.get(hit.ref))))
     return listed
