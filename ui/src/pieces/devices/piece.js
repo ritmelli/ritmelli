@@ -2,6 +2,7 @@ import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { connected, sameDevice } from "../connected.js";
 import { icon } from "../icons.js";
+import { micReach } from "../mic.js";
 import { openModal } from "../overlay.js";
 import { partOf } from "../part.js";
 import { refract } from "../refraction.js";
@@ -14,6 +15,7 @@ import { switchButton } from "../switch.js";
 const DEFAULT = "default";
 const CABLE = /cable/i;
 const FLOOR_DB = -50;
+const LINES = { off: "devices.line_used", warn: "devices.line_not_ready", ok: "devices.line_ready" };
 const NO_DEVICES = {
   chosen_mic: DEFAULT,
   chosen_headphones: DEFAULT,
@@ -110,13 +112,9 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function heard() {
-    const now = mirror.state.devices ?? NO_DEVICES;
-    const micOpen = connected(now, now.inputs, now.active_mic) !== false;
-    const readers = mirror.meter?.readers;
-    const reach = readers ? "devices.line_ready" : "devices.line_not_ready";
-    const text = !micOpen ? t("devices.line_used", { name: t("devices.none") }) : readers === undefined ? "" : t(reach);
+    const music = micReach(mirror);
+    const text = music && t(LINES[music], { name: t("devices.none") });
     if (micState.textContent !== text) micState.textContent = text;
-    const music = !micOpen ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
     micDot.dataset.state = music;
     openDot.dataset.state = mirror.state.voice?.muted ? "off" : music || "ok";
     if (dialog.open && !document.hidden) level.style.transform = `scaleX(${share(mirror.meter?.mic ?? 0)})`;

@@ -52,7 +52,8 @@ class Meeting(threading.Condition):
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         super().__init__()
         self.drop: Callable[[], None] | None = None
-        self.steps, self.dropped, met = list[str](), list[str](), self
+        self.steps, self.dropped = list[str](), list[tuple[str, str]]()
+        met = self
 
         class Holding:
             def __init__(self) -> None:
@@ -65,13 +66,16 @@ class Meeting(threading.Condition):
 
             def __exit__(self, *_: object) -> None:
                 self.lock.release()
+                name = threading.current_thread().name
+                if name == "ritmelli-planner" and "blocked" in met.steps:
+                    assert met.until("dropped")
 
         class Raced(Claims):
             @override
             def drop(self, stream: str) -> None:
                 name = threading.current_thread().name
-                if name == "dropper":
-                    met.dropped.append(stream)
+                if name in ("ritmelli-planner", "dropper"):
+                    met.dropped.append((name, stream))
                 if name == "ritmelli-planner" and stream == "b.webm":
                     met.meet()
                 super().drop(stream)
@@ -216,7 +220,7 @@ def test_a_drop_as_the_planner_takes_the_next_deck_lets_go_of_c_and_not_of_b_aga
         met.drop = sound.drop
         sound.prepare(next_track(3, "c.webm"), (None, None), told)
         assert met.until("dropped")
-    assert met.dropped == ["c.webm"]
+    assert met.dropped == [("ritmelli-planner", "b.webm"), ("dropper", "c.webm")]
 
 
 def test_a_record_read_whole_on_the_next_deck_starts_whole_on_the_deck_on_air(
