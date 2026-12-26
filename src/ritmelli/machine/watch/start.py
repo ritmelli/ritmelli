@@ -2,15 +2,23 @@
 goes on, and records one that does not. It only reads, and restarts nothing."""
 
 import time
+from collections import defaultdict
 from collections.abc import Callable, Sequence
+from functools import partial
 from operator import sub
 from threading import Event, Thread
-from typing import NamedTuple
+from typing import LiteralString, NamedTuple
 
 from ritmelli import diagnostics
-from ritmelli.health.episode import QUIET_S
 from ritmelli.machine.watch.parts import Part, parts
-from ritmelli.machine.watch.tuning import LAST_TURN_S, LONG_TURN_S, TURN_S, WORKED
+from ritmelli.machine.watch.tuning import (
+    LAST_TURN_S,
+    LONG_TURN_S,
+    QUIET_S,
+    TORN_S,
+    TURN_S,
+    WORKED,
+)
 from ritmelli.ports.realtime.run import awake
 
 NAME = "stall-watch"
@@ -25,11 +33,18 @@ class Clocks(NamedTuple):
     worked: float
 
 
-def clocks() -> Clocks:
+def _read() -> Clocks:
     """In Windows, awake() frees Python, and a thread that waits can hold it before the
     call comes back. Read last, the three are from before that."""
-    worked, real = time.process_time(), time.monotonic()
+    real, worked = time.monotonic(), time.process_time()
     return Clocks(awake(), real, worked)
+
+
+def clocks() -> Clocks:
+    """What holds the app between two of the clocks counts in one and not in the other.
+    So a read held for TORN_S or more is thrown away for a second one, the last."""
+    now = _read()
+    return _read() if time.monotonic() - now.real >= TORN_S else now
 
 
 class StallWatch:
@@ -38,39 +53,39 @@ class StallWatch:
     only for more than LONG_TURN_S. Or the app worked, so a call in C held the
     interpreter: the lines of the threads show it, unless its thread already went on. Or
     the app did not work: Windows suspended it, or such a call only waited. Each is told
-    once in QUIET_S, but always when it lasts as long as that. The last turn comes as
-    the app closes, when a part may stop on purpose, so it tells only that a stall
-    already told is over."""
+    once in QUIET_S awake, from when its line is out, but always when it lasts as long
+    as that. The last turn comes as the app closes, when a part may stop on purpose, so
+    it tells only that a stall already told is over."""
 
     def __init__(self, watched: Sequence[Part], now: Clocks, /) -> None:
         self._parts, self._before = watched, now
-        self._quiet_until = dict[str, float]()
+        self._quiet_until = defaultdict[str, float](float)
 
     def turn(self, now: Clocks, /, *, last: bool) -> None:
         before, self._before = self._before, now
         turn, real, worked = map(sub, now, before)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
         if held and worked >= turn * WORKED:
-            if self._due("stall.interpreter"):
-                diagnostics.stall(
-                    "stall.interpreter", opens=True, thread=None, seconds=turn
-                )
-        elif held and self._due("app.suspended"):
-            diagnostics.reason("app.suspended", lasted_seconds=turn)
-        if asleep > LONG_TURN_S and not last and self._due("app.slept"):
-            diagnostics.reason("app.slept", lasted_seconds=asleep)
+            stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
+            self._tell(stall, "stall.interpreter", turn)
+        elif held:
+            suspended = partial(diagnostics.reason, lasted_seconds=turn)
+            self._tell(suspended, "app.suspended", turn)
+        if asleep > LONG_TURN_S and not last:
+            slept = partial(diagnostics.reason, lasted_seconds=asleep)
+            self._tell(slept, "app.slept", asleep)
         for part in self._parts:
-            if real >= LONG_TURN_S:
+            if max(turn, real) >= LONG_TURN_S:
                 part.skip(now.awake, turn)
             if part.told or not last:
                 part.see(now.awake)
 
-    def _due(self, code: str, /) -> bool:
-        now = self._before.real
-        due = now >= self._quiet_until.get(code, now)
-        if due:
-            self._quiet_until[code] = now + QUIET_S
-        return due
+    def _tell(
+        self, tell: Callable[[LiteralString], None], code: LiteralString, lasted: float
+    ) -> None:
+        if lasted >= QUIET_S or self._before.awake >= self._quiet_until[code]:
+            tell(code)
+            self._quiet_until[code] = awake() + QUIET_S
 
 
 def start() -> Callable[[], None]:
