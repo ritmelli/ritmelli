@@ -34,7 +34,9 @@ function check(event) {
     event.stopImmediatePropagation();
     if (pointer) event.target?.dispatchEvent(new PointerEvent("pointercancel", pointer));
   } else if (event.type === "touchstart") removeEventListener("touchstart", check, true);
-  else if (event.type === "click") {
+  // A press on a row that is drawn again before the release gives no click, and the next one there still has count 2.
+  else if (event.type === "mousedown") before = null;
+  else {
     before = { path: pressed, x, y, time: event.timeStamp, touch: pointer?.pointerType === "touch" };
     // Only after a tap that closed something: until a touchstart that can be stopped is over, no scroll starts.
     if (before.touch) setTimeout(() => gone() && addEventListener("touchstart", check, { capture: true, passive: false }));
