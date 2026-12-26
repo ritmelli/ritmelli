@@ -19,7 +19,7 @@ CUTOFF = Constant(
 TAPS = Constant(
     61,
     "samples at 48 kHz",
-    why="With 41, a sound at 12 kHz is only 29 dB lower, and with these, 57 dB. They"
+    why="With 41, a sound at 12 kHz is only 29 dB lower, and with these, 58 dB. They"
     " delay the voice by less than a millisecond.",
 )
 
