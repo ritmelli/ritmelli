@@ -21,7 +21,8 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     match event.of.lane:
         case "devices.choose" | "devices.choose_mic" | "devices.choose_headphones":
             refused = Rejected("devices.not_opened", detail=event.reason)
-            return Outcome(closed.state, effects=(wanted(state),), rejected=refused)
+            back = () if devices.choosing else (wanted(state),)
+            return Outcome(closed.state, effects=back, rejected=refused)
         case _ if devices.list_reopens >= LIST_TRIES:
             return Outcome(errored(closed.state, said))
         case _:

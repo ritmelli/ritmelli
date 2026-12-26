@@ -1,11 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
-from ritmelli.features.devices.ops.wanted import (
-    DEFAULT,
-    is_one_of,
-    wanted_after_choice,
-)
+from ritmelli.features.devices.ops.wanted import DEFAULT, is_one_of, wanted_after_choice
 from ritmelli.features.devices.ops.warned import warned
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on

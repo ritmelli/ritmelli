@@ -41,8 +41,8 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -
 
 
 def test_a_mic_setup_that_ended_waits_for_a_choice_then_opens_the_devices() -> None:
-    listed = replace(CHOSEN[DevicesState], active_mic="Mic", list_read=True)
-    choosing = replace(listed, choosing="devices.choose_headphones")
+    listed = DevicesState(USB, "Phones", "Mic", inputs=(USB,), outputs=("Phones",))
+    choosing = replace(listed, choosing="devices.choose_mic", list_read=True)
     checked = replace(choosing, mic_setup_for=(USB,), silent_checked=True)
     later = Wait(WATCH_S, lane="devices.mic_setup")
     turn = Waited(later, "2026-01-01T00:00:00+00:00")
@@ -50,6 +50,6 @@ def test_a_mic_setup_that_ended_waits_for_a_choice_then_opens_the_devices() -> N
     ended = mic_setup_ended(State().put(choosing), done)
     assert ended == Outcome(State().put(checked), effects=(later, every))
     assert waited(ended.state, turn) == Outcome(ended.state, effects=(later,))
-    choice = OpenDevices(USB, "Buds", lane=choosing.choosing)
-    opened = devices_opened(ended.state, DevicesOpened(choice, USB, "Buds"))
-    assert waited(opened.state, turn).effects == (OpenDevices(USB, "Buds"),)
+    choice = OpenDevices("usb", "Phones", lane=choosing.choosing)
+    opened = devices_opened(ended.state, DevicesOpened(choice, USB, "Phones"))
+    assert waited(opened.state, turn).effects == (OpenDevices(USB, "Phones"),)
