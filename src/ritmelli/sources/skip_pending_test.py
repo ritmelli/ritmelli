@@ -84,7 +84,7 @@ def test_a_chosen_track_keeps_playing_from_one_download(
         def waited(futures: list[Future[Any]], timeout: float) -> Any:
             polls.append(timeout)
             if len(polls) % 2:
-                now[0] += 14.9
+                now[0] += standby.BACKUP_WAIT - 0.1
                 return wait(futures[:0], timeout=0)
             [call] = calls
             (Path(call[1]["folder"]) / "abcdefghijk.webm").write_bytes(b"audio")

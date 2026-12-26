@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/sources/skip_race_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T02:56:31+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T03:09:26+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "dc2cf1f438310f21004d0fe2b0e382a419849a2ac1434f8f01781c2df3cd32f9"
+  "fingerprint": "d4db66d40304e9d772df1e199547109a6439515ba01a926f13c53bc6e57dd72c"
 }

@@ -10,7 +10,7 @@ from ritmelli.health.rules.stuck_loading import stuck_loading
 from ritmelli.kernel import State
 from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources.run import RESOLVE_TIMEOUT
-from ritmelli.sources.standby import WAIT
+from ritmelli.sources.standby import BACKUP_WAIT
 
 TRACK = Track("youtube:dQw4w9WgXcQ", "Nome Secreto", 158.0, "fulano", similar=True)
 OTHER = replace(TRACK, ref="youtube:aaaaaaaaaaa")
@@ -35,25 +35,25 @@ def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
     recorded: Told,
 ) -> None:
     stuck = loading(TRACK, sent=True)
-    watch((0.0, stuck), (54.0, stuck))
+    watch((0.0, stuck), (59.0, stuck))
     for status in ("paused", "ended"):
         left = State().put(PlaybackState(track=TRACK, status=status))
-        watch((0.0, left), (55.0, left))
+        watch((0.0, left), (60.0, left))
     assert recorded == []
     playing = State().put(PlaybackState(track=TRACK, status="playing"))
-    watch((0.0, stuck), (55.0, stuck), (57.0, stuck), (58.0, playing))
+    watch((0.0, stuck), (60.0, stuck), (62.0, stuck), (63.0, playing))
     track = {"shelf": False, "youtube": True, "recommended": True}
     waits = {"sent_to_sound": True, "saving": False, "saved": 0.0}
     code = "playback.stuck_loading"
     assert [(each["code"], each["numbers"]) for each in recorded] == [
         (code, {"over": False, **track, **waits}),
-        (code, {"over": True, "lasted_seconds": 58.0}),
+        (code, {"over": True, "lasted_seconds": 63.0}),
     ]
 
 
 def test_a_slow_load_that_still_plays_is_not_stuck(recorded: Told) -> None:
     ahead = address = RESOLVE_TIMEOUT
-    slow = ahead + address + FREEZE_S + WAIT + FREEZE_S
+    slow = ahead + address + FREEZE_S + BACKUP_WAIT + FREEZE_S
     watch((0.0, loading(TRACK)), (slow, loading(TRACK)))
     assert recorded == []
 
@@ -62,11 +62,11 @@ def test_another_track_and_a_save_that_moves_start_the_wait_over(
     recorded: Told,
 ) -> None:
     other = loading(OTHER)
-    watch((0.0, loading(TRACK)), (30.0, other), (84.0, other))
+    watch((0.0, loading(TRACK)), (30.0, other), (89.0, other))
     moved = loading(TRACK, replace(SAVE, progress=0.4567))
-    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (84.0, moved))
+    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (89.0, moved))
     assert recorded == []
-    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (85.0, moved))
+    watch((0.0, loading(TRACK, SAVE)), (30.0, moved), (90.0, moved))
     [told] = recorded
     assert (told["numbers"]["saving"], told["numbers"]["saved"]) == (True, 0.46)
 

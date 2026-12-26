@@ -5,10 +5,10 @@ from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.kernel import Constant
 
 STUCK_LOADING_S = Constant(
-    55.0,
+    60.0,
     "s",
     why="A slow load that still plays ends before this: another address ahead of it,"
-    " its own, the first read, the file prepared ahead and the first read of that.",
+    " its own, the first read, the temporary download and the first read of that.",
 )
 
 
