@@ -388,7 +388,6 @@ uv run python tools/finding.py record --name commented-out-code --kind leftover 
 ```
 
 ```text
-would ensure labels finding, promote, rule-missed
 would create issue finding: commented-out-code
 ```
 
