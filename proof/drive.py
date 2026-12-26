@@ -119,7 +119,7 @@ def answers() -> bool:
 
 
 class App:
-    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None) -> None:
+    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None, at_once: bool = False) -> None:
         say(f"---- {name}")
         self.draft = Path(tempfile.mkdtemp(prefix="draft-", dir=os.environ["RUNNER_TEMP"]))
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
@@ -135,10 +135,14 @@ class App:
         if titled() or answers():
             raise RuntimeError("an app is already open")
         self.opened = subprocess.Popen(command, env=env, cwd=tree or Path(command[0]).parent, creationflags=subprocess.DETACHED_PROCESS)
-        found = until(90, titled)
+        stop = time.monotonic() + 90
+        while not (found := titled()) and time.monotonic() < stop:
+            time.sleep(0.005 if at_once else 0.25)
         if not found:
             raise RuntimeError(f"no window in 90 s; exit {self.opened.poll()}\n{self.err()}")
         [(self.hwnd, self.pid)] = found
+        if at_once:
+            return
         all_ = processes()
         if self.pid != self.opened.pid and self.pid not in {p["ProcessId"] for p in under(all_, self.opened.pid)}:
             raise RuntimeError("the window is of another process")
@@ -281,8 +285,8 @@ def cancelled(name: str, command, tree) -> None:
     say(f"then closed by the X: the end line says {cause(app.journal())}")
 
 
-async def clicked(selector: str) -> str:
-    """A click of the mouse in the middle of an element of the page, through the debugger of WebView2."""
+async def clicked(selector: str, escapes: int = 0) -> str:
+    """A click of the mouse in the middle of an element of the page, through the debugger of WebView2. First, Escape closes what the first start asks, a dialog at a time."""
     import aiohttp
 
     async with aiohttp.ClientSession() as session:
@@ -300,6 +304,12 @@ async def clicked(selector: str) -> str:
                     if got.get("id") == count:
                         return got
 
+            for _ in range(escapes):
+                asks = "(document.querySelector('dialog[open]') ?? {}).id ?? null"
+                say("the dialog on the page:", (await ask("Runtime.evaluate", expression=asks, returnByValue=True))["result"]["result"].get("value"))
+                for kind in ("keyDown", "keyUp"):
+                    await ask("Input.dispatchKeyEvent", type=kind, key="Escape", code="Escape", windowsVirtualKeyCode=27)
+                await asyncio.sleep(1.5)
             code = f"""(() => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null;
               const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
               return {{ x, y, text: e.textContent.trim(), top: e.contains(document.elementFromPoint(x, y)) }}; }})()"""
@@ -315,9 +325,7 @@ async def clicked(selector: str) -> str:
 def by_the_x_of_the_page(name: str, command, tree) -> None:
     app = App(f"item 5, {name}: the X that the page draws, and Shut down in its dialog", command, tree)
     app.page()
-    say("dismiss_welcome:", post("dismiss_welcome"))
-    time.sleep(2)
-    first = asyncio.run(clicked("#window .close"))
+    first = asyncio.run(clicked("#window .close", escapes=3))
     say("the X:", first)
     time.sleep(2)
     second = asyncio.run(clicked("dialog[open] .yes"))
@@ -336,7 +344,9 @@ def no_runtime(name: str, command, tree, base: bool, normal: dict[str, int], lat
     empty = tempfile.mkdtemp(prefix="empty-", dir=os.environ["RUNNER_TEMP"])
     how = "whose data folder cannot be made" if late else "with no runtime in WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
     app = App(f"item 7, {name}: a WebView2 {how}", command, tree, {} if late else {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": empty}, taken="janela" if late else None)
-    time.sleep(8)
+    heard = until(80, lambda: "initialization failed" in app.err())
+    say("pywebview heard the failure:", heard)
+    time.sleep(3)
     shape = app.shape()
     say("the window:", shape, "and with a WebView2 that starts:", normal)
     check("the window has its title bar, and the one of a WebView2 that starts has none", shape["page_under_top"] - normal["page_under_top"] >= shape["caption"] - 2 and shape["maximized"] == normal["maximized"])
@@ -364,6 +374,16 @@ def normal_shape(name: str, command, tree) -> dict[str, int]:
     say("places that fail in the ordinary run of this machine:", sorted(usual))
     check("an ordinary run has no fault of the window and no child line of page", not any(each.startswith("window") for each in usual) and not children(told))
     return shape
+
+
+def closed_while_it_starts(name: str, command, tree) -> None:
+    """Closed as soon as the window shows, before the page can start."""
+    app = App(f"{name}: closed while WebView2 starts", command, tree, at_once=True)
+    app.x()
+    told = app.show()
+    say("faults of the window:", [(f["where"], f["fault"]["type"], f["opens"]) for f in faults_of(told)])
+    for line in app.err().splitlines():
+        print(f"    {line[:300]}")
 
 
 PLANTED = "planted in started, with a private word"

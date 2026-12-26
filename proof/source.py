@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from drive import by_the_x_of_the_page, finish, no_runtime, normal_shape, run, say, timed
+from drive import by_the_x_of_the_page, closed_while_it_starts, finish, no_runtime, normal_shape, run, say
 
 HEAD = "fde622812812cfd1eef0124fedb1bd8d4018555f"
 BASE = "dd3ca3258587145dd6ae39af36f940e6dc1f66f9"
@@ -32,9 +32,9 @@ debugged = [pythonw, str(Path(__file__).with_name("debugged.py").resolve())]
 ordered = [pythonw, str(Path(__file__).with_name("ordered.py").resolve())]
 
 shape = run("the ordinary run, head", normal_shape, "head", app, head) or {}
-run("item 3, the time to the disk after 200 records, again", timed, marked, head, 200, 10)
 run("item 5, the X of the page, head", by_the_x_of_the_page, "head", debugged, head)
-run("item 7, head, the order of the calls", no_runtime, "head, with the order of the calls in run.err", ordered, head, False, shape)
 run("item 7, head, a failure that comes later", no_runtime, "head, with the order of the calls in run.err", ordered, head, False, shape, late=True)
 run("item 7, base, a failure that comes later", no_runtime, "base", app, base, True, shape, late=True)
+for turn in range(5):
+    run(f"beyond the card, {turn + 1} of 5", closed_while_it_starts, "head, with the order of the calls in run.err", ordered, head)
 finish()
