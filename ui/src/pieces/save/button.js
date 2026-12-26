@@ -14,9 +14,9 @@
  * the sheet of the button showing the one of the look.
  */
 
-import { notice, noticeDone } from "../../notice.js";
+import { notice, noticeDone, told } from "../../notice.js";
 
-/** @import { LibraryRecord, State } from "../../contract.js" */
+/** @import { Commands, LibraryRecord, State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const SAVE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
@@ -34,6 +34,12 @@ const LOOK_RANK = { save: 0, retry: 1, downloading: 2, saved: 3 };
 const offShelf = new Set();
 /** @type {Map<string, string>} */
 const onDeck = new Map();
+/**
+ * The removed records that Undo brings back, by the video of the click, each until it is on the shelf again or its
+ * download brought another record. rev is the revision of the delete: a mirror behind it still shows the removed record.
+ * @type {Map<string, {kept: LibraryRecord, rev: number, send: Tools["send"], mirror: Tools["mirror"]}>}
+ */
+const undone = new Map();
 
 document.head.append(
   Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("button.css", import.meta.url).href }),
@@ -122,14 +128,40 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
+ * Gives each record that Undo brought back what the person had given it, in one edit, once. It sends nothing unless
+ * that is surely the removed record as its download brought it: the same id, and still the title of the download. A
+ * value goes only where the record has none, and the title only when the screen showed it, not the album title.
+ */
+function giveBack() {
+  for (const [video, { kept, rev, send, mirror }] of undone) {
+    const { shelf = [], downloads = [] } = mirror.state.library ?? {};
+    const download = downloads.find((each) => each.id === `youtube:${video}`);
+    const back = shelf.find((each) => each.id === kept.id);
+    const other = download?.record_id && download.record_id !== kept.id;
+    if (mirror.rev < rev || !(back || other)) continue;
+    undone.delete(video);
+    if (!back || download?.label !== back.title) continue;
+    /** @type {Commands["edit"]["args"]} */
+    const args = { id: back.id };
+    const named = !kept.album_title || kept.album_title === kept.title;
+    if (named && kept.title !== back.title) args.title = kept.title;
+    if (kept.quick && !back.quick) args.quick = true;
+    if (kept.icon && !back.icon) args.icon = kept.icon;
+    if (kept.short_title && !back.short_title) args.short_title = kept.short_title;
+    if (Object.keys(args).length > 1) told(send("edit", args));
+  }
+}
+
+/**
  * @param {HTMLButtonElement} button
  * @param {Tools} tools
  */
 export function pressSave(button, { send, mirror, t }) {
   const args = saveArgs(button);
+  const { video = "" } = button.dataset;
   const keep = () =>
     send("save", args).then((reply) => (reply.ok ? noticeDone(t("save.started")) : notice(reply.error)));
-  const { look, kept } = saveLook(mirror.state, button.dataset.video);
+  const { look, kept } = saveLook(mirror.state, video);
   if (look === "downloading") {
     noticeDone(t("save.already_downloading"));
     return;
@@ -139,8 +171,18 @@ export function pressSave(button, { send, mirror, t }) {
     return;
   }
   send("delete", { id: kept.id }).then((reply) => {
-    if (!reply.ok) notice(reply.error);
-    else noticeDone(t("save.removed"), { label: t("save.undo"), run: keep });
+    if (!reply.ok) {
+      notice(reply.error);
+      return;
+    }
+    const undo = () => {
+      undone.set(video, { kept, rev: reply.rev, send, mirror });
+      mirror.subscribe(giveBack);
+      giveBack();
+      keep();
+    };
+    undone.delete(video);
+    noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
   });
 }
 

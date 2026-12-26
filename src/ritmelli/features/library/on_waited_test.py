@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from ritmelli.features.library.on_waited import waited
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
@@ -84,10 +84,18 @@ def test_a_paused_deck_or_another_record_counts_nothing(
 
 
 def test_the_covers_wait_asks_the_album_track_of_the_first_record_due() -> None:
-    start = State().put(LibraryState(shelf=(*NOT_DUE, DUE)))
+    renamed = LibraryState(shelf=(*NOT_DUE, replace(DUE, title="My five")))
+    three = Download("youtube:c", "download", "Three", "done", 1, None, "r3", False, 0)
+    five = replace(three, id="youtube:eeeeeeeeeee", label="Five", record_id="r5")
+    start = State().put(replace(renamed, downloads=(three, five)))
     hit = Hit("youtube:eeeeeeeeeee", "Five", 190.0, "Band", THUMB)
     assert waited(start, _ended(COVERS)) == Outcome(
         start, effects=(FindAlbumTrack(hit, None, tag="cover"),)
+    )
+    opened_again = State().put(renamed)
+    by_name = replace(hit, title="My five")
+    assert waited(opened_again, _ended(COVERS)) == Outcome(
+        opened_again, effects=(FindAlbumTrack(by_name, None, tag="cover"),)
     )
 
 

@@ -63,10 +63,11 @@ def _look_again(state: State, record: str, /) -> Outcome[Result]:
 
 
 def _next_cover(state: State, /) -> Outcome[Result]:
+    library = state[LibraryState]
     record = next(
         (
             each
-            for each in state[LibraryState].shelf
+            for each in library.shelf
             if not each.cover_looked_up and each.duration and each.youtube_id
         ),
         None,
@@ -74,5 +75,7 @@ def _next_cover(state: State, /) -> Outcome[Result]:
     if record is None:
         return Outcome(state, effects=(Wait(COVER_STEP, lane="library.covers"),))
     ref = f"youtube:{record.youtube_id}"
-    hit = Hit(ref, record.title, record.duration, record.channel, record.thumb)
+    labels = (each.label for each in library.downloads if each.record_id == record.id)
+    title = next(labels, record.title)
+    hit = Hit(ref, title, record.duration, record.channel, record.thumb)
     return Outcome(state, effects=(FindAlbumTrack(hit, None, tag="cover"),))
