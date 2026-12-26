@@ -150,6 +150,8 @@ def test_one_part_out_of_its_shape_refuses_the_whole_record(recorded: Told) -> N
             left = {n: each for n, each in given.items() if n != name}
             assert not diagnostics.passed("screen", left), name
     assert not diagnostics.passed("screen", {**STALL, "code": "tok_segredo"})
+    named: Json = [{"name": "fulano.silva", "frames": []}]
+    assert not diagnostics.passed("screen", {**STALL, "threads": named})
     assert not diagnostics.passed("screen", {**STALL, "numbers": {"dQw4w9WgXcQ": 1}})
     assert recorded == []
 
