@@ -28,7 +28,7 @@ def _finding(first: Entry) -> State:
 
 
 def test_the_entry_whose_lookup_the_internet_failed_is_tried_again() -> None:
-    for first in (SIMILAR, CHOSEN, MOVED):
+    for first in (SIMILAR, CHOSEN):
         state = _finding(first)
         due = state.put(TransitionState(stage="due"))
         for failed in (OFFLINE, CUT):

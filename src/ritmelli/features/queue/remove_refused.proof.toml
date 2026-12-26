@@ -1,7 +1,3 @@
-[seed.playback]
-track = {ref = "mock:one", title = "One", duration = 200.0}
-status = "playing"
-
 [seed.queue]
 items = [
     {qid = "q1", ref = "mock:two", title = "Two"},
@@ -10,7 +6,8 @@ items = [
 ]
 
 [seed.transition]
-stage = "due"
+stage = "finding"
+qid = "q1"
 
 [[step]]
 role = "remote"
