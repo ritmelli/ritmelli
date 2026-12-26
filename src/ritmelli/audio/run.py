@@ -345,7 +345,7 @@ def _on_top(attached: Attached, event: AudioEvent) -> None:
             if event.ended:
                 attached.post(QuickSoundEnded(asked))
         case ToneTaken():
-            attached.post(ToneSent(attached.tones.pop(event.token), attached.readers))
+            attached.post(ToneSent(attached.tones.pop(event.token), event.readers))
         case _:
             pass
 

@@ -340,7 +340,8 @@ class SendTestTone(Effect):
 
 @dataclass(frozen=True)
 class ToneSent(Event):
-    """`readers` counts the filters that read the ring when the beep in `of` began."""
+    """`readers` counts the filters that read the ring when the sound took the request
+    in `of`. The event comes even when a mute got there first, and no beep plays."""
 
     of: SendTestTone
     readers: int

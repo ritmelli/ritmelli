@@ -243,6 +243,7 @@ class Tone(AudioCommand):
 @dataclass(frozen=True)
 class ToneTaken(AudioEvent):
     token: int
+    readers: int
 
 
 @dataclass(frozen=True)
