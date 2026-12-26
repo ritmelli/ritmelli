@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/on_album_track_found_again_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T22:03:32+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "f4a5271a2ed2ea9220a4dd6bd7e994bdbaa3a92ef7a0fbb062d83082a4e36b5d"
+}

@@ -1,0 +1,35 @@
+[seed.session]
+ready = true
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "../../v1/link?x=1#0123456789"}
+reply = {ok = false, status = 409, error = {key = "session.bad_invite"}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "expired-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "expired-0123456789abcdef", error = {key = "session.invite_refused"}}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "offline-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "offline-0123456789abcdef", error = {key = "session.invite_unreached"}}}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", place = "Saturday crew / General", by = "Ana"}}
+
+[[step]]
+role = "remote"
+command = "offer_session"
+args = {invite = "monday-0123456789abcdef"}
+reply = {ok = false, status = 403}
