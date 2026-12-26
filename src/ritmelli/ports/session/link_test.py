@@ -2,10 +2,10 @@ import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import suppress
 from functools import partial
 from operator import methodcaller
 from socket import SHUT_RDWR
+from typing import Any
 
 import pytest
 from aiohttp import ClientHandlerType, ClientRequest, ClientResponse, ClientSession, web
@@ -37,15 +37,12 @@ def untold(capfd: Printed, caplog: Logged, recorded: object) -> Iterator[None]:
 
 
 class Scripted(RawTestServer):
-    """Says each text, waits the seconds or acts on the wire, after the hello unless the
-    first is an act. A status but 101 is all it says."""
+    """Says, waits or acts, after the hello unless the first acts. Or gives a status."""
 
     def __init__(self, *frames: Frame, status: int = 101, packs: bool = True) -> None:
         super().__init__(self.served)
-        self.frames, self.status, self.packs = frames, status, packs
-        self.late = 0.0
-        self.wires: list[asyncio.Transport] = []
-        self.codes: list[int | None] = []
+        self.frames, self.late, self.status, self.packs = frames, 0.0, status, packs
+        self.wires, self.codes = list[asyncio.Transport](), list[int | None]()
 
     async def served(self, request: web.BaseRequest) -> web.StreamResponse:
         await asyncio.sleep(self.late)
@@ -83,11 +80,8 @@ def use(relay: RawTestServer | Relay, used: Callable[[New], Awaitable[None]]) ->
     asyncio.run(served())
 
 
-def told(
-    *frames: Frame, status: int = 101, packs: bool = True, last: bytes = b""
-) -> list[object]:
-    """What the link reads, how it ends, and the code the relay sees. After a last the
-    relay is gone, and the PC reads only once it could not say a thing."""
+def told(*frames: Frame, last: bytes = b"", **how: Any) -> list[object]:
+    """What the link reads, how it ends, the code of the close. A last cuts the link."""
     heard: list[object] = []
 
     def leave(wire: asyncio.Transport) -> None:
@@ -95,22 +89,24 @@ def told(
         wire.get_extra_info("socket").shutdown(SHUT_RDWR)
 
     async def used(new: New) -> None:
+        one = new("1.2.0")
         try:
-            heard.append(await (one := new("1.2.0")).open(invite="A", resume=None))
+            heard.append(await one.open(invite="A", resume=None))
             if last:
                 asyncio.get_running_loop().call_soon(leave, relay.wires[0])
-            with suppress(OSError):
-                while last:
-                    await asyncio.gather(one.say(LATER), one.say(LATER))
+                with pytest.raises(OSError):
+                    while True:
+                        await asyncio.gather(one.say(LATER), one.say(LATER))
             heard.extend([each async for each in one.messages()])
-            await one.close(1000)
             heard.append("end")
         except Refused as over:
             heard.append(f"{over.reason}{over.__cause__ or over.__context__ or ''}")
         except OSError:
             heard.append("drop")
+        if heard[1:]:
+            await one.close(1000)
 
-    use(relay := Scripted(*frames or [leave], status=status, packs=packs), used)
+    use(relay := Scripted(*frames or [leave], **how), used)
     return heard + relay.codes
 
 
@@ -123,8 +119,7 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
     async def used(new: New) -> None:
         for hello, end in (invited, stopped), (again, left), (later, left), *mixed:
             relay.live = {[*hello.items()][-1]: ""}
-            one = new(hello["app"])
-            invite = hello.get("invite", invited["invite"])
+            one, invite = new(hello["app"]), hello.get("invite", invited["invite"])
             await one.open(invite=invite, resume=hello.get("resume"))
             socket = relay.open[-1][0]
             for each in (*said, *map(json.dumps, said), whole):
@@ -143,9 +138,7 @@ def test_what_the_pc_says_reaches_the_relay_as_the_file_has_it() -> None:
 
 
 def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> None:
-    at = 0.0
-    pause = methodcaller("pause_reading")
-    flood = "x" * 2**24
+    at, pause, flood = 0.0, methodcaller("pause_reading"), "x" * 2**24
 
     async def after(due: float, waits: Awaitable[object], drops: bool = True) -> None:
         nonlocal at
@@ -183,6 +176,7 @@ def test_each_wait_for_a_silent_relay_ends(monkeypatch: pytest.MonkeyPatch) -> N
         assert isinstance(late.exception(), OSError)
         slow = await opened(0.0, WELCOME, pause, 0.75, methodcaller("resume_reading"))
         await after(0.75, slow.end("idle"), drops=False)
+        await after(link.OPEN_S + 0.25, opened(0.0, near, "{", 0.75), drops=False)
         for wire in relay.wires:
             wire.abort()
 
@@ -198,23 +192,35 @@ def test_a_link_closes_from_outside_and_when_it_is_cancelled() -> None:
             assert isinstance(opened, OSError) and ended is None
 
     async def used(new: New) -> None:
-        one, two = new("1.2.0"), new("1.2.0")
-        opens = asyncio.ensure_future(one.open(invite="A", resume=None))
+        opens = asyncio.ensure_future(new("1.2.0").open(invite="A", resume=None))
         while not relay.wires:
             await asyncio.sleep(0)
         opens.cancel()
-        while not relay.codes:
-            await asyncio.sleep(0)
+        await asyncio.wait({opens})
         relay.frames = (WELCOME,)
-        await two.open(invite="A", resume=None)
-        both = anext(two.messages()), two.close(4400), new("1.2.0").say(LATER)
+        await (one := new("1.2.0")).open(invite="A", resume=None)
+        both = anext(one.messages()), one.close(4400), new("1.2.0").say(LATER)
         read, _, said = await asyncio.gather(*both, return_exceptions=True)
         assert isinstance(read, OSError) and isinstance(said, OSError)
-        await two.end("host_left")
+        await one.end("host_left")
         with pytest.raises(OSError):
-            await two.say(LATER)
+            await one.say(LATER)
 
     use(asked := Relay(), stopped)
     assert asked.messages == []
     use(relay := Scripted(), used)
     assert relay.codes == [1000, 4400]
+
+
+def test_a_refusal_comes_before_a_say_that_fails_and_gives_its_code() -> None:
+    async def used(new: New) -> None:
+        await (one := new("1.2.0")).open(invite="A", resume=None)
+        reads = asyncio.ensure_future(anext(one.messages()))
+        with pytest.raises(OSError):
+            while True:
+                await one.say(LATER)
+        assert isinstance(reads.exception(), Refused)
+        await one.end("host_ended")
+
+    use(relay := Scripted(WELCOME, "{", 0.2), used)
+    assert relay.codes == [4400]
