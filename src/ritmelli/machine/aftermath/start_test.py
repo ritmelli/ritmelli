@@ -54,9 +54,9 @@ def test_a_read_that_breaks_leaves_one_fault_until_one_goes_well(
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
     waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
     assert waits == [20, 600, 600, 600, 600, 600]
-    told = [(each["process"], each["where"]) for each in recorded]
-    broken = ("app", "aftermath.updater")
-    assert told == [broken, ("updater", "round"), broken]
+    told = [(each["process"], each["where"], each["opens"]) for each in recorded]
+    broken = ("app", "aftermath.updater", True)
+    assert told == [broken, ("updater", "round", True), broken]
 
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
@@ -88,7 +88,7 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
         asked = time.monotonic()
         stop()
         took = time.monotonic() - asked
-    join.assert_called_once_with(1)
+    join.assert_called_once_with(start.STOP_S)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()

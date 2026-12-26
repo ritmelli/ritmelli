@@ -17,7 +17,7 @@ from ritmelli.update.client_test import Served, publish, run
 
 def caused(*types: str) -> bytes:
     """The state after a round that failed with the first type, caused by the others.
-    Only the download raises an OSError with no type of its own."""
+    A plain OSError here is always the one that the download raises."""
     first, *causes = [{"type": each, "frames": list[object]()} for each in types]
     fault: dict[str, object] = {**first, "causes": causes, "numbers": {}}
     where = "download" if "OSError" in types else "check"
@@ -44,7 +44,7 @@ def left(folder: Path, reached: int, *refused: OSError) -> bytes:
 def test_each_error_of_the_update_task_is_told_once_each_time_the_app_opens(
     tmp_path: Path, recorded: Told
 ) -> None:
-    text = " ".join(SECRETS)
+    text = " ".join([*SECRETS, "Áudio"])
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
     offline = caused("URLError", "gaierror")
@@ -69,6 +69,7 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
         ("URLError", "SSLCertVerificationError"),
         ("OSError", "URLError", "SSLCertVerificationError"),
         ("OSError", "HTTPError"),
+        ("OSError", "IncompleteRead"),
         ("OSError",),
         ("PermissionError", "OSError", "URLError"),
     ]
