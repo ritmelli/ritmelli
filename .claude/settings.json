@@ -63,7 +63,7 @@
       "Bash(gh repo edit:*)",
       "Bash(gh repo delete:*)",
       "Bash(gh release:*)",
-      "Bash(gh workflow run:*)"
+      "Bash(gh workflow run *publish=true*)"
     ]
   }
 }
