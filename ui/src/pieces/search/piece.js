@@ -32,7 +32,8 @@ const PAGE = 20;
 const LAST = 200;
 const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
-const LINK = /(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/;
+const LINK =
+  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
@@ -55,6 +56,9 @@ const SHELF_HITS = 5;
 
 /** @param {string} text */
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** @param {string} text */
+const unpunctuated = (text) => text.replace(/[^\p{L}\p{N}\s]/gu, "");
 
 /** @param {number} seconds */
 function clock(seconds) {
@@ -304,39 +308,58 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
-   * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
-   * group over the line of the YouTube search and its rows, so they keep their place as that line comes and goes; on
-   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field.
+   * The records of the shelf the text finds: first those with the whole text in their title, channel, album title or
+   * album artist, then those with each of its words, punctuation aside, in any of the four. Each shows by its song and
+   * its artist, as the shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the
+   * phone all of them, in a group over the line of the YouTube search and its rows, so they keep their place as that
+   * line comes and goes; on the Shelf its title tells how many. Tells whether they changed; a focus on a row that
+   * leaves goes to the field. The ⋯ of an open menu goes to the new row of its record with its focus, as the shelf
+   * writes in it whether the menu is open, and Esc closes the menu from it.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
-    const named = (/** @type {string | null} */ name) => Boolean(name && folded(name).includes(asked));
-    const records = (mirror.state.library?.shelf ?? [])
-      .filter((each) => asked && [each.title, each.channel, each.album_title, each.album_artist].some(named))
-      .slice(0, lit ? SHELF_HITS : undefined);
+    const words = unpunctuated(asked).match(/\S+/g) ?? [];
+    const whole = [];
+    const apart = [];
+    for (const each of (asked && mirror.state.library?.shelf) || []) {
+      const names = folded([each.title, each.channel, each.album_title, each.album_artist].join("\n"));
+      if (names.includes(asked)) whole.push(each);
+      else if (words.length) {
+        const bare = unpunctuated(names);
+        if (words.every((word) => bare.includes(word))) apart.push(each);
+      }
+    }
+    const records = [...whole, ...apart].slice(0, lit ? SHELF_HITS : undefined);
     const shown = JSON.stringify(records.map((each) => [each.id, each.title, each.channel, each.album_title,
       each.album_artist, each.thumb, each.duration, lit ? null : each.tempo]));
     if (shown === shelfDrawn) return false;
     shelfDrawn = shown;
     const held = shelfList.contains(document.activeElement);
+    const opener = /** @type {HTMLElement | null} */ (shelfList.querySelector('.options[aria-expanded="true"]'));
     shelf.hidden = !records.length;
     count.textContent = ` · ${records.length}`;
     shelfList.replaceChildren(...records.map((each) => {
       const { song, artist } = splitTitle(each, t("shelf.untitled"));
       const { id, title, duration, thumb } = each;
-      return row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title, each);
+      const li = row({ ref: `shelf:${id}`, title: song, duration, channel: artist || null, thumb }, null, title, each);
+      if (opener?.dataset.id === id) {
+        opener.setAttribute("aria-label", t("search.options", { title }));
+        li.querySelector(".options")?.replaceWith(opener);
+      }
+      return li;
     }));
-    if (held) input.focus();
+    if (held && opener?.isConnected) opener.focus({ preventScroll: true });
+    else if (held) input.focus();
     return true;
   }
 
   function mark() {
     const deck = mirror.state.playback;
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
-      paintSave(save, mirror.state, t, looks);
       const { video = "", title = "" } = save.dataset;
       const { look, percent } = saveLook(mirror.state, video);
+      const named = lit && look === "save" ? () => t("search.result.download_label", { title }) : t;
+      paintSave(save, mirror.state, named, looks);
       /** @type {HTMLElement} */ (save.querySelector(".percent")).textContent = `${percent}%`;
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
@@ -354,15 +377,17 @@ export function mount(root, { send, mirror, t }) {
     if (lit) markQueued();
   }
 
-  /** On the desk, + Queue of a row reads Queued while the queue holds its video or its record. */
+  /** On the desk, + Queue of a row reads Queued, in its name too, while the queue holds its video or its record. */
   function markQueued() {
     const items = mirror.state.queue?.items ?? [];
     for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
-      const { ref = "" } = queue.dataset;
+      const { ref = "", title = "" } = queue.dataset;
       const video = videoOn(mirror.state, ref);
       const same = (/** @type {(typeof items)[number]} */ each) =>
         each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
-      queue.toggleAttribute("data-queued", items.some(same));
+      const queued = items.some(same);
+      queue.toggleAttribute("data-queued", queued);
+      queue.setAttribute("aria-label", t(queued ? "search.result.queued_label" : "search.result.queue", { title }));
     }
   }
 
@@ -395,9 +420,11 @@ export function mount(root, { send, mirror, t }) {
     const about = link ? { url: link } : { youtube_id: video, title, channel, thumb, duration };
     const queue = made("button", "queue");
     if (lit) queue.append(made("span", "add", t("search.result.add")), made("span", "queued", t("search.result.queued")));
-    else queue.innerHTML = QUEUE;
-    queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
-    queue.dataset.ref = ref;
+    else {
+      queue.innerHTML = QUEUE;
+      queue.setAttribute("aria-label", t("search.result.queue", { title: name }));
+    }
+    Object.assign(queue.dataset, { ref, title: name });
     if (id) line.setAttribute("aria-label", t("search.result.play", { title: name }));
     line.addEventListener("click", () => {
       (id ? send("play", { id }) : send("play_now", about)).then(told);
@@ -436,6 +463,8 @@ export function mount(root, { send, mirror, t }) {
     const options = made("button", "options");
     options.innerHTML = icon("more");
     options.setAttribute("aria-label", t("search.options", { title: name }));
+    options.setAttribute("aria-expanded", "false");
+    options.dataset.id = record.id;
     options.addEventListener("click", (event) => askRecordMenu(event, options, record.id));
     const tick = made("span", "tick");
     tick.innerHTML = icon("check");
@@ -445,6 +474,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   const short = lit ? COMPACT : NARROW;
+  /** Writes the prompt of the pane, the width and YouTube down in the field, and names the field with the same text. */
   const showPrompt = () => {
     const key = youtubeDown
       ? "search.youtube_down.prompt"
@@ -455,21 +485,20 @@ export function mount(root, { send, mirror, t }) {
           : short.matches
             ? "search.prompt_short"
             : "search.prompt";
-    input.placeholder = t(key);
+    const words = t(key);
+    input.placeholder = words;
+    input.setAttribute("aria-label", words);
   };
 
   /**
-   * While YouTube is down, names the search of the shelf in the field and in its name for screen readers, and in the
-   * wide text of the pill of the desk, which the compact window hides; the pill hides Ctrl+K and shows Offline at its
-   * end.
+   * While YouTube is down, names the search of the shelf in the field, and in the wide text of the pill of the desk,
+   * which the compact window hides; the pill hides Ctrl+K and shows Offline at its end.
    */
   function showDown() {
     youtubeDown = down();
-    const words = t(youtubeDown ? "search.youtube_down.prompt" : "search.prompt");
     badge.hidden = !youtubeDown;
     kbd.hidden = youtubeDown;
-    wide.textContent = words;
-    input.setAttribute("aria-label", words);
+    wide.textContent = t(youtubeDown ? "search.youtube_down.prompt" : "search.prompt");
     showPrompt();
   }
 
