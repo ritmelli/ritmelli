@@ -1,6 +1,6 @@
 from typing import get_args
 
-from ritmelli.audio.effects import DuckMusic
+from ritmelli.audio.effects import DuckMusic, ShareRawVoice
 from ritmelli.features.mix.state import Duck, MixState
 from ritmelli.features.session.on_session_ended import session_ended
 from ritmelli.features.session.on_session_linked import session_linked
@@ -21,7 +21,7 @@ ON = SessionState(offer=NEXT, current=Current("Here", "on", voice=True))
 LOST = SessionState(offer=NEXT, current=Current("Here", "lost", voice=True))
 DUCKED = State().put(MixState(volume=0.25, ducked=Duck(9.0, 10000)))
 LOUD = State().put(MixState(volume=0.25))
-UP = (DuckMusic(0.0, 0),)
+UP = DuckMusic(0.0, 0), ShareRawVoice(False)
 SAID: dict[EndReason, str | None] = {
     "host_ended": None,
     "off": "session.ended.failed",
@@ -29,9 +29,19 @@ SAID: dict[EndReason, str | None] = {
 }
 
 
-def test_a_lost_session_that_links_is_on_again() -> None:
+def test_a_lost_session_that_links_is_on_again_with_the_voice_it_had() -> None:
     linked = session_linked(DUCKED.put(LOST), SessionLinked(OPEN))
-    assert linked == Outcome(DUCKED.put(ON))
+    assert linked == Outcome(DUCKED.put(ON), effects=(ShareRawVoice(True),))
+
+
+def test_a_session_links_with_the_microphone_off_when_that_is_the_choice() -> None:
+    joining, on = Current("Here", "connecting", False), Current("Here", "on", False)
+    linked = session_linked(
+        LOUD.put(SessionState(current=joining)), SessionLinked(OPEN)
+    )
+    assert linked == Outcome(
+        LOUD.put(SessionState(current=on)), effects=(ShareRawVoice(False),)
+    )
 
 
 def test_a_session_that_drops_stays_as_lost_with_the_music_back_up() -> None:

@@ -33,7 +33,7 @@ def answered(now: Any) -> object:
 
 
 @pytest.mark.usefixtures("first", "local_relay")
-def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice(
+def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_its_voice(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     lines = SimpleQueue[str]()
@@ -64,7 +64,7 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
     argv = [each.args[0] for each in open_child.call_args_list]
     assert argv == [app_argv("--session")]
     opened = given["invite"], given["voice"], given["port"]
-    assert opened == (INVITE, False, running.port)
+    assert opened == (INVITE, True, running.port)
     invites = [json.loads(body)["invite"] for _path, _type, body in Relay.asked]
     assert invites == [USED, INVITE, INVITE]
 
@@ -75,7 +75,7 @@ def test_nothing_the_settings_file_holds_of_a_session_comes_in(
 ) -> None:
     values: dict[str, object] = {
         "mix.volume": 0.25,
-        "session.voice_ready": True,
+        "session.voice_ready": False,
         "session.offer": {"invite": INVITE, "place": "Here", "by": "Ana"},
         "session.current": {"place": "There", "status": "on", "voice": True},
         "session.ended": {"key": "session.not_on", "params": {}, "text": "Over."},
@@ -88,5 +88,5 @@ def test_nothing_the_settings_file_holds_of_a_session_comes_in(
     finally:
         running.close()
     empty = {"offer": None, "current": None, "ended": None}
-    assert now["state"]["session"] == {"ready": True, "voice_ready": False, **empty}
+    assert now["state"]["session"] == {"ready": True, "voice_ready": True, **empty}
     assert (now["state"]["mix"]["volume"], capsys.readouterr().err) == (0.25, "")

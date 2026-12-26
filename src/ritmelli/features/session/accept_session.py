@@ -3,6 +3,7 @@ screen has no offer, or one of another invite or with no place yet."""
 
 from dataclasses import dataclass, replace
 
+from ritmelli.audio.effects import ShareRawVoice
 from ritmelli.features.session.ops.unducked import unducked
 from ritmelli.features.session.state import Current, Offer, SessionState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -31,6 +32,7 @@ class AcceptSession(Command):
         current = Current(place, "connecting", voice)
         joined = state.put(replace(asking, offer=None, current=current, ended=None))
         link = OpenSession(self.invite, voice, lane="session.link")
+        effects = ShareRawVoice(False), link
         if asking.current is None:
-            return Outcome(joined, effects=(link,))
-        return unducked(joined, link)
+            return Outcome(joined, effects=effects)
+        return unducked(joined, *effects)

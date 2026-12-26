@@ -14,10 +14,11 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
 
 /**
  * The alert of a session: its place, whether it is on and End, on the desk and on the phone. While it is on, it says
- * how the voice gets there, since with no microphone sent the voice still goes in the call, with the music; the phone
- * says only that, in a shorter text. For a role that may send session_voice, a key sends the microphone without the
- * music where this version can, and the key that stops it shows as long as it goes. A session that ended by itself
- * leaves the reason, for the roles that see it, until the person closes it or the state drops it.
+ * how the voice gets there, since with no microphone sent the voice still goes in the call, with the music, or what
+ * stops the microphone the person chose to send; the phone says only that, the first in a shorter text. For a role that
+ * may send session_voice, a key sends the microphone without the music where this version can, and the key that stops
+ * it shows as long as it goes. A session that ended by itself leaves the reason, for the roles that see it, until the
+ * person closes it or the state drops it.
  *
  * A click of a mouse, a pen or a finger counts only when its press began on the same key: the alert can come, change or
  * leave between the two, and the click of a finger lands on what is under it by then. One that does not count gives the
@@ -57,11 +58,16 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /** @param {SessionCurrent} current */
+  function voiceLine({ voice, voice_blocked: blocked }) {
+    if (mirror.state.voice?.muted) return t("session.muted");
+    if (!voice) return t(phone ? "session.call_voice_short" : "session.call_voice");
+    return blocked ? said(blocked) : t("session.voice");
+  }
+
+  /** @param {SessionCurrent} current */
   function stateLine(current) {
     if (current.status !== "on") return t(`session.${current.status}`);
-    const call = phone ? "session.call_voice_short" : "session.call_voice";
-    const voice = t(mirror.state.voice?.muted ? "session.muted" : current.voice ? "session.voice" : call);
-    return phone ? voice : `${t("session.music")} ${voice}`;
+    return phone ? voiceLine(current) : `${t("session.music")} ${voiceLine(current)}`;
   }
 
   function draw() {

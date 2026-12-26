@@ -85,3 +85,19 @@ pt = "Nenhuma sessão está ligada."
 ["session.no_voice"]
 en = "On this computer, the microphone does not go to a session without the music yet."
 pt = "Neste computador, o microfone ainda não vai para uma sessão sem a música."
+
+["session.voice_blocked.no_filter"]
+en = "Ritmelli's filter is not working on this microphone, so your voice goes only through the call. See Audio devices on the computer."
+pt = "O filtro do Ritmelli não está funcionando neste microfone, e a sua voz chega só pela chamada. Veja Dispositivos de áudio no computador."
+
+["session.voice_blocked.unknown_mic"]
+en = "Ritmelli cannot use this microphone in the session. Your voice does not go; use the buttons."
+pt = "O Ritmelli não pode usar este microfone na sessão. A sua voz não vai; use os botões."
+
+["session.voice_blocked.windows_mute"]
+en = "Your microphone is muted in Windows. Unmute it there for the session to hear you."
+pt = "O seu microfone está mudo no Windows. Desative o mudo lá para a sessão ouvir você."
+
+["session.voice_blocked.call_mute"]
+en = "The session hears your microphone only while you are in the call with your microphone and sound on there."
+pt = "A sessão só ouve o seu microfone com você na chamada, e com o microfone e o som ligados lá."
