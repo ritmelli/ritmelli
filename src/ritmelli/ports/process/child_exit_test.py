@@ -62,6 +62,9 @@ def test_a_child_that_crashes_is_told_with_its_code_and_nothing_it_was_given(
     }
     codes = (-1, 0, 70, 71, 0xBFFFFFFF, 0xC0000000)
     assert [*filter(broke, codes)] == [-1, 70, 0xC0000000]
+    lived([EXITS, "--session"], lambda child: child.send("3"))
+    lived([EXITS, "--session"], lambda child: child.kill("late"))
+    assert [told["process"] for told in recorded[1:]] == ["session"] * 2
 
 
 @pytest.mark.timeout(10)
