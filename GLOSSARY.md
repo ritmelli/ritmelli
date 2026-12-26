@@ -167,6 +167,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
 - refração = refraction (the filter that blurs the page behind a glass and bends it along its bezel; only Chromium draws it, and elsewhere the glass is a plain blur)
+- registro de fora = outside record (a journal record that another process made, such as a child, the update task or the page; it enters with only the fields the app knows, and one of them out of its shape refuses it whole)
 - registro do diário = journal record (what the app tells about one thing that happened in it, as data: its kind, such as a fault or a step, a place or a code, and numbers)
 - registro M1 = M1 log (one line per dry-out, with its lap, state and level)
 - regra de saúde = health rule (a rule that tells something wrong that raised no error, such as a track that never leaves loading)
@@ -196,6 +197,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - token do remoto = remote token (the secret the app writes to `remote-token` in the data folder each time it starts)
 - tom da voz = voice pitch (the pitch at which a voice sounds right, `tom_hz` in the `voz.json` of its release)
 - tom de quem fala = speaker pitch (the 20th percentile of the pitched frames of the pitch measure)
+- trabalho em curso = job (one apply, reaction or effect that runs now)
 - travessia = crossing (a PC going from v0.7.0 to the new line, and from each version to the next)
 - triagem = triage (the owner's call on a PR past 400 lines, or on where a promoted finding goes: a lint rule, `no-lint` and a line in REVIEW.md, or archived)
 - trilho = rail

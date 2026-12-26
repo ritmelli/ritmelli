@@ -14,6 +14,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.deck import Deck
 from ritmelli.audio.core.mixer import Decoded
 from ritmelli.audio.growing import Growing, streaming
@@ -79,6 +80,10 @@ class Claims:
         return gone
 
 
+class NoAudio(EOFError):
+    expected = True
+
+
 class Swappable:
     def __init__(self, decoder: Decoder) -> None:
         self._decoder = decoder
@@ -104,7 +109,7 @@ class Swappable:
         try:
             read = decoder.read(skip + int(SWAP_WINDOW))
             if read is None:
-                raise EOFError("the new stream gave no audio from there")
+                raise NoAudio("the new stream gave no audio from there")
             start = skip - min(skip, int(SWAP_WINDOW))
             found = sliding_window_view(read[start:], len(tail), axis=0)
             at = start + len(tail) + np.flatnonzero((found == tail.T).all(axis=(1, 2)))
@@ -364,6 +369,7 @@ class Feeder:
         try:
             decoder = Swappable(self._open(feed.stream, feed.seconds))
         except Exception as error:
+            self._failed(feed, error, "feeder.open")
             self._publish(reading, 0, str(error))
             return None
         self._decoder = decoder
@@ -404,6 +410,7 @@ class Feeder:
                 if len(new):
                     reading.measuring.hear(new)
         except Exception as error:
+            self._failed(feed, error, "feeder.read")
             reason = str(error)
             whole = False
             if isinstance(reading.feed.stream, Growing):
@@ -432,6 +439,7 @@ class Feeder:
                 reading.feed = feed.saved(swap[0])
                 reading.measuring.on = False
             except Exception as error:
+                diagnostics.fault(error, "feeder.swap")
                 print(f"the deck keeps its stream: {error}", file=sys.stderr)
         return decoder.read(BLOCK)
 
@@ -509,6 +517,10 @@ class Feeder:
         else:
             self._deck.fail(feed.generation, reason)
 
+    def _failed(self, feed: Feed, error: Exception, where: str) -> None:
+        if self._wants(feed):
+            diagnostics.fault(error, where)
+
     def _wants(self, feed: Feed) -> bool:
         wanted = self._wanted
         return self._running() and wanted is not None and wanted[0] == feed.generation
@@ -568,7 +580,7 @@ class QuickSoundBank:
         frames = int(seconds * RATE)
         blocks = [np.zeros((0, CHANNELS), np.float32)]
         got = 0
-        with contextlib.suppress(Exception):
+        try:
             decoder = self._open(stream, 0.0)
             try:
                 while (
@@ -580,7 +592,12 @@ class QuickSoundBank:
                     got += len(block)
             finally:
                 decoder.close()
+        except Exception as error:
+            diagnostics.fault(error, "feeder.quick_sound")
         audio = np.concatenate(blocks)
-        if got and self.slots.get(slot) is decoded:
-            self.cache(stream, seconds, audio)
+        if self.slots.get(slot) is decoded:
+            if got:
+                self.cache(stream, seconds, audio)
+            else:
+                diagnostics.reason("quick_sound.silent")
         decoded.audio = audio
