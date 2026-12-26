@@ -1,11 +1,9 @@
 """The page link of --mock: what a hosted page and the app say to each other, through
 link/. Every port answers it, and a pass from one port opens a socket on any of them.
-
 POST link/pass gives {"pass": "mock-1"}, then mock-2 and so on. Each opens one socket.
 GET link/live is a WebSocket with one JSON object in each message. The page says
 {"type": "hello", "protocol": 1, "pass": "mock-1"} first, and then hears, in this order:
-- {"type": "caps", "role": "remote", "commands": []}, once. commands is empty because
-  this link takes no command.
+- {"type": "caps", "role": "remote", "commands": []}, once: it takes no command.
 - {"type": "status", "is": "on"}, once.
 - {"type": "state", "rev": 3, "state": {...}, "age": null}, and one more at each change
   of the app, also when nothing the page sees changed. age is always null.

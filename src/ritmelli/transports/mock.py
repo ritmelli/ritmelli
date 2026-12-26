@@ -125,6 +125,8 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     await asyncio.to_thread(sys.stdin.read)
     for runner in runners:
         await runner.cleanup()
+    last_change_told = keeper.submit("", {}, Role.PC, "")
+    await asyncio.wrap_future(last_change_told)
 
 
 def main(args: Sequence[str]) -> int:
