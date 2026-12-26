@@ -171,7 +171,7 @@ def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
     ui: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def rename_after_another_run(old: Path, new: Path) -> None:
-        assert old.parents[1] == new.parent == Path.cwd()
+        assert old.match(f"{Path.cwd()}/ritmelli-page-*/page")
         monkeypatch.setattr(os, "rename", os.replace)
         page.main([new.name, *OPTIONS])
         if new.name == "stopped":
