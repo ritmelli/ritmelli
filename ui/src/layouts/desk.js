@@ -45,10 +45,10 @@ await new Promise((done) => {
 /**
  * Locks the open search to its pill in the top: it opens at the top of the pill, with its field in the place and the
  * size of the pill. It is 600 px wide and centered on the pill where that keeps it 24 px from the left of the window
- * and 24 px clear of the side panel. Else it starts at the left of the pill, at most 600 px wide, and ends no nearer
- * than 24 px to the panel. In the compact window it is the width of the window less 24 px on each side. It measures as
- * it opens, since the keys beside the pill can move it with no change of size, and again as the top or the pill
- * resize. While it is open, the rest of the desk is inert.
+ * and 24 px clear of the side panel. Else it moves left only as far as that clearance needs, never past the margin at
+ * the left of the window, and is narrower only where the two margins leave less room. In the compact window it is the
+ * width of the window less 24 px on each side. It measures as it opens, since the keys beside the pill can move it with
+ * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert.
  * @param {HTMLElement} place
  * @param {HTMLElement} panel
  * @param {HTMLElement[]} under
@@ -59,8 +59,7 @@ function lockSearch(place, panel, under) {
     const { left, top, width } = pill.getBoundingClientRect();
     const room = panel.getBoundingClientRect().left - SEARCH_MARGIN;
     const centered = left + width / 2 - SEARCH_WIDEST / 2;
-    const fits = centered >= SEARCH_MARGIN && centered + SEARCH_WIDEST <= room;
-    const from = COMPACT.matches ? SEARCH_MARGIN : fits ? centered : left;
+    const from = Math.max(SEARCH_MARGIN, Math.min(centered, room - SEARCH_WIDEST));
     const wide = COMPACT.matches ? innerWidth - 2 * SEARCH_MARGIN : Math.min(SEARCH_WIDEST, room - from);
     const sizes = { top, left: from, width: wide, "field-inset": left - from, "field-width": width };
     for (const [name, size] of Object.entries(sizes)) place.style.setProperty(`--search-${name}`, `${size}px`);

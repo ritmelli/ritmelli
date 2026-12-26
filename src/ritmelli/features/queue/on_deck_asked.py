@@ -8,11 +8,14 @@ from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Result, State, on
 
 
 @on(DeckAsked)
 def deck_asked(state: State, event: DeckAsked, /) -> Outcome[Result]:
+    if state[WindowState].closing:
+        return Outcome(state)
     leaving, asked = state[PlaybackState].track, event.track.ref
     downloads = state[LibraryState].downloads
     fetched = {f"shelf:{each.record_id}": each.id for each in downloads}

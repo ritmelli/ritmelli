@@ -62,7 +62,7 @@ def test_a_full_spool_lets_its_oldest_automatic_go_and_never_one_of_a_person(
     mixed = [report(each, by_person=each in asked) for each in IDS]
     waiting = seeded(tmp_path / "mixed" / "waiting", mixed[:22])
     spool = Spool(tmp_path / "mixed")
-    assert [spool.put(each) for each in mixed[22:]] == [True] * 3
+    assert names(spool) == [*asked, *IDS[5:22]] and all(map(spool.put, mixed[22:]))
     assert names(spool) == [*asked, *IDS[8:]]
     assert max(path.stat().st_mtime for path in waiting.iterdir()) < START + 22
     of_a_person = [report(each, by_person=True) for each in IDS]
