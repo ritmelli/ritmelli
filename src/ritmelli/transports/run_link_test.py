@@ -1,5 +1,6 @@
 import logging
 import select
+from collections.abc import Iterator
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from typing import Any
@@ -44,15 +45,23 @@ def test_a_link_the_open_app_takes_brings_its_window_and_a_refused_one_does_noth
     assert first == [OFFERED, *raised]
 
 
+@pytest.fixture
+def clicked() -> Iterator[list[HTTPConnection]]:
+    connections: list[HTTPConnection] = []
+    yield connections
+    for connection in connections:
+        connection.close()
+
+
 @pytest.mark.parametrize(("claimed", "asked"), [("ours", []), (None, [OFFERED])])
 def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
     claimed: str | None,
     asked: list[object],
     first: list[object],
+    clicked: list[HTTPConnection],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     submit, open_port = Keeper.submit, web.TCPSite.start
-    clicked: list[HTTPConnection] = []
 
     def claim(_name: str, /) -> str | None:
         return claimed
@@ -74,8 +83,8 @@ def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
         clicked[0].request("POST", "/api/command/offer_session", '{"invite": "later"}')
 
     def show(*_: object) -> None:
-        clicked[0].getresponse()
-        first.append("window")
+        with clicked[0].getresponse():
+            first.append("window")
 
     monkeypatch.setattr(single_instance, "claim", claim)
     monkeypatch.setattr(single_instance, "offer", closed)

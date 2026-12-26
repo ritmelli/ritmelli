@@ -42,6 +42,7 @@ def _sent(
 ) -> Iterator[int | None]:
     """The status of the answer to each send of the command, or None for a send with no
     answer. It goes out again every STEP, for `wait` seconds in all."""
+    path, body = f"/api/command/{command}", json.dumps(args)
     end = time.monotonic() + wait
     while left := max(end - time.monotonic(), 0):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=left)
@@ -50,7 +51,7 @@ def _sent(
             contextlib.suppress(OSError, http.client.HTTPException),
             contextlib.closing(connection),
         ):
-            connection.request("POST", f"/api/command/{command}", json.dumps(args))
+            connection.request("POST", path, body)
             status = connection.getresponse().status
         yield status
         time.sleep(min(STEP, max(end - time.monotonic(), 0)))
@@ -72,4 +73,4 @@ def offer(port: int, invite: str, lock: str, /) -> bool | None:
             return status == 200
         if claim(lock) is not None:
             return None
-    return True
+    return True if claim(lock) is None else None

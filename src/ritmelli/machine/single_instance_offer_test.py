@@ -23,25 +23,25 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 @pytest.mark.parametrize(
-    ("answers", "closes_after", "asked", "taken"),
+    ("answers", "closes_at", "asked", "taken"),
     [
         ([GARBAGE, GARBAGE, 409, 200], NEVER, 3, False),
         ([200, 409], NEVER, 1, True),
         ([GARBAGE] * 50, NEVER, 40, True),
-        ([GARBAGE] * 50, 3, 3, None),
+        ([GARBAGE] * 50, 1.0, 3, None),
+        ([GARBAGE] * 50, 19.75, 40, None),
     ],
 )
 def test_a_link_is_offered_until_the_app_answers_or_closes_and_only_an_answer_refuses_it(
     answers: list[int],
-    closes_after: int,
+    closes_at: float,
     asked: int,
     taken: bool | None,
     clock: list[float],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def claim(name: str, /) -> str | None:
-        closed = len(Opening.asked) == closes_after
-        return name if closed and name == NAME else None
+        return name if clock[-1] >= closes_at and name == NAME else None
 
     monkeypatch.setattr(single_instance, "claim", claim)
     Opening.answers[:] = answers
