@@ -11,20 +11,16 @@ from ritmelli.audio import run
 from ritmelli.audio.effects import MuteVoice
 from ritmelli.audio.messages import BLOCK
 from ritmelli.kernel import Event
-from ritmelli.ports.sound_device import headphones, start, wasapi
+from ritmelli.ports.sound_device import headphones, start, wasapi, watch
 from ritmelli.ports.sound_device.reopen_test import BOTH
 from ritmelli.ports.sound_device.start import SoundSetup
-from ritmelli.ports.sound_device.start_test import (
-    FFMPEG,
-    Mapping,
-    Pc,
-    until,
-    voiced,
-)
+from ritmelli.ports.sound_device.start_test import FFMPEG, Mapping, Pc, until, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
 from ritmelli.ports.sound_device.wasapi_test import Sd, Stream, no_com
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
+
+WINDOWS_CLOCK_STEP_S = 0.016
 
 
 def published(mapping: Mapping) -> tuple[int, int]:
@@ -51,10 +47,8 @@ def pc(monkeypatch: pytest.MonkeyPatch, layout: Path) -> tuple[Mapping, Sd, Pc]:
 def started(
     layout: Path, request: pytest.FixtureRequest, fakes: Pc
 ) -> tuple[Any, list[Event]]:
-    setup, posted = (
-        SoundSetup("default", "default", FFMPEG, layout, None, None, None),
-        list[Event](),
-    )
+    posted = list[Event]()
+    setup = SoundSetup("default", "default", FFMPEG, layout, None, None, None)
     request.addfinalizer(start.start(posted.append, setup))
     return fakes.watch.call_args.args[2], posted
 
@@ -68,6 +62,7 @@ def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_th
 ) -> None:
     (mapping, sd, fakes), during = pc, list[tuple[int, int]]()
     output, now, again = sd.OutputStream, mock.Mock(), headphones.HEADPHONES_AGAIN_S
+    third_look = 3 * watch.WATCH_S - WINDOWS_CLOCK_STEP_S
 
     def opens(**settings: Any) -> Stream:
         if len(sd.streams) > 1:
@@ -81,7 +76,7 @@ def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_th
     monkeypatch.setattr(headphones, "monotonic", now)
     sd.streams[1].settings["finished_callback"]()
     said, sd.refused, seen = posted.copy(), 2, list[tuple[int, int]]()
-    for now.return_value in (0, again - 1, again, 2 * again, 9 * again):
+    for now.return_value in (0, again - 1, again, again + third_look, 9 * again):
         look(BOTH)
         seen.append((len(during), len(sd.streams)))
     muted = (123, 1)
