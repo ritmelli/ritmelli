@@ -1,6 +1,6 @@
 """Play a record of the shelf, on the deck or on top of the music. The track that leaves
-the deck goes to the history. A record the shelf lacks is refused. As
-`server.py:2159-2166` of `v0.7.0`."""
+the deck goes to the history. A record the shelf lacks is refused. Once the app is
+closing, nothing plays. As `server.py:2159-2166` of `v0.7.0`."""
 
 from dataclasses import dataclass
 from math import inf

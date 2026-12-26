@@ -36,8 +36,8 @@ const MARKUP = `
 <label class="toggle auto-level"><span aria-hidden="true" data-text="devices.auto_level"></span><small id="devices-auto-level"></small></label>
 <label class="toggle usage"><span aria-hidden="true" data-text="devices.usage"></span><small id="devices-usage" data-text="devices.usage_text"></small></label>
 <p class="tips" data-text="devices.same_mic"></p>
-<p class="said" role="status"></p>
-</div></form></dialog>`;
+</div>
+<p class="said" role="status"></p></form></dialog>`;
 
 /** @param {string} name */
 function real(name) {
@@ -142,10 +142,10 @@ export function mount(root, { send, mirror, t }) {
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
-      choices(mic, [ownMic, ...inputs.map((name) => new Option(name))], now.chosen_mic, now.active_mic);
+      choices(mic, [ownMic, ...inputs.map((name) => new Option(name, name))], now.chosen_mic, now.active_mic);
       const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
       const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
-      const outputs = now.outputs.filter(real).map((name) => new Option(name));
+      const outputs = now.outputs.filter(real).map((name) => new Option(name, name));
       const none = new Option(t("devices.no_headphones"), "");
       choices(headphones, [ownOut, ...outputs, none], now.chosen_headphones, now.active_headphones);
     }
