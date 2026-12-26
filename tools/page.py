@@ -26,7 +26,8 @@ def folder(text: str) -> Path:
 
 
 def version(text: str) -> str:
-    return ".".join(map(str, parse_version(text)))
+    parse_version(text)
+    return text
 
 
 def link(text: str) -> str:

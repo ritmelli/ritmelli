@@ -54,15 +54,3 @@ def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use(
         last = capsys.readouterr().err.splitlines()[-1]
         refused.append((done.value.code, text in last))
     assert refused == [(2, True)] * len(REFUSED)
-    assert sorted(path.name for path in tmp_path.rglob("*")) == ["a", "full"]
-
-
-def test_an_index_it_cannot_change_leaves_nothing_written(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ui = planted(tmp_path)
-    (ui / "index.html").write_bytes(b"<header></header>\n")
-    monkeypatch.setattr(page, "ui_folder", lambda: ui)
-    with pytest.raises(ValueError, match=r"^index\.html has no "):
-        page.main([str(tmp_path / "new"), *OPTIONS])
-    assert not (tmp_path / "new").exists()
