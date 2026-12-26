@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "filter/bench/filter_test.py", "rule": "reportArgumentType", "time": "2026-12-26T14:28:22+00:00", "tool": "pyright"},
-    {"file": "filter/bench/filter_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:33:17+00:00", "tool": "ruff format"}
+    {"file": "filter/bench/filter_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:33:17+00:00", "tool": "ruff format"},
+    {"file": "filter/bench/voice_area_test.py", "rule": "F402", "time": "2026-12-26T18:28:41+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "2248149e69a85ac9e6276500661802c2e5c2e152e383b56dbbb8a8c809e34ca1"
+  "fingerprint": "2d2a210a8db0fea7ec00bea10630ea4c2c764b37fd42043ab7f71d06e734a33e"
 }
