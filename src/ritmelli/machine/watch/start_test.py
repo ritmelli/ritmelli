@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, override
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -82,6 +82,7 @@ def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
 def test_a_sound_that_gives_no_new_frame_is_told_once(pc: Pc) -> None:
     frames = [None, *(meter(each, 0.0) for each in (0, 0, 0, 0, 0, 0, 1))]
     assert pc.told(*[0.0] * 7, sound=frames) == [STALL, over(6.0)]
+    assert "stuck" not in str(pc.recorded)
 
 
 def test_only_a_frame_newer_than_the_one_the_wait_began_with_is_a_sound_that_goes_on(
@@ -146,21 +147,23 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
         hung.set()
         return freed.wait(5), None
 
-    monkeypatch.setattr(start, "Event", Eager)
+    stopping = Mock(wraps=Eager(), join=Mock())
+    monkeypatch.setattr(start, "Event", lambda: stopping)
     only = Mock(return_value=[Part("stall.sound", 3.0, ask, 0.0)])
     monkeypatch.setattr(start, "parts", only)
     stop = start.start()
     assert hung.wait(5)
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
-    join = Mock(side_effect=thread.join)
-    monkeypatch.setattr(thread, "join", join)
+    stopping.join.side_effect = thread.join
+    monkeypatch.setattr(thread, "join", stopping.join)
     began = time.monotonic()
     stop()
     took = time.monotonic() - began
-    join.assert_called_once_with(1.0)
+    assert stopping.mock_calls[-2:] == [call.set(), call.join(1.0)]
     freed.set()
     thread.join(5)
     assert (0.9 < took < 2, thread.daemon, thread.is_alive()) == (True, True, False)
     [fault] = recorded
+    assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")
     assert not [each for each in SECRETS if each in str(recorded)]

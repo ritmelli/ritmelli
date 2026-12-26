@@ -12,7 +12,7 @@ from ritmelli.machine.watch.tuning import LAST_TURN_S, LONG_TURN_S, TURN_S
 NAME = "stall-watch"
 
 
-class Watch:
+class StallWatch:
     """A turn of LONG_TURN_S or more held the watch too, as when the PC slept or Windows
     suspended the app. It says nothing of a part, so the wait of each starts over. The
     last turn comes as the app closes, when a part may stop on purpose, so it tells only
@@ -36,7 +36,7 @@ def start() -> Callable[[], None]:
 
     def watch() -> None:
         now = time.monotonic()
-        watching, last = Watch(parts(now), now), False
+        watching, last = StallWatch(parts(now), now), False
         while not last:
             last = stopped.wait(TURN_S)
             try:
