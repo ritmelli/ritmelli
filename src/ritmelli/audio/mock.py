@@ -4,6 +4,7 @@ from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
+    AwaitWaveform,
     DeckEnded,
     DeckFailed,
     DeckHandedOver,
@@ -41,6 +42,7 @@ from ritmelli.audio.effects import (
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
+    ToneSent,
     TransitionEnded,
     TransitionFailed,
     TransitionPlanned,
@@ -141,7 +143,12 @@ def send_voice_preset(effect: SendVoicePreset, emit: Emit, /) -> None:
     emit(VoicePresetTaken(effect, 0, "none"))
 
 
-@runs(DrawWaveform, rail="general")
+@runs(AwaitWaveform, rail="sound")
+def await_waveform(_effect: AwaitWaveform, _emit: Emit, /) -> None:
+    pass
+
+
+@runs(DrawWaveform, rail="sound")
 def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
     if effect.stream.endswith(":broken"):
         emit(WaveformFailed(effect, "mock stream broken"))
@@ -167,8 +174,8 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 
 @runs(SendTestTone, rail="sound")
-def send_test_tone(effect: SendTestTone, _emit: Emit, /) -> None:
-    sent.append(effect)
+def send_test_tone(effect: SendTestTone, emit: Emit, /) -> None:
+    emit(ToneSent(effect, 1))
 
 
 @runs(SetMonitor, rail="sound")

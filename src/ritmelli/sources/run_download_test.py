@@ -2,9 +2,9 @@ import queue
 import re
 import sys
 import threading
-import time
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -71,11 +71,12 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
     sent = {"op": "download", "target": "abcdefghijk", "folder": str(tmp_path)}
     assert (name, request, timeout) == ("planted", sent, None)
     progress(0.5)
-    before = time.strftime("%Y-%m-%dT%H:%M:%S")
+    before = f"{datetime.now(UTC).astimezone():%Y-%m-%dT%H:%M:%S}"
     done({"file": "abcdefghijk.webm", "hit": SENT})
     added = vars(events[-1])["added"]
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", added)
-    assert before <= added <= time.strftime("%Y-%m-%dT%H:%M:%S")
+    after = f"{datetime.now(UTC).astimezone():%Y-%m-%dT%H:%M:%S}"
+    assert before <= added <= after
     assert events == [
         DownloadProgressed("j1", 0.5),
         Downloaded(effect, "abcdefghijk.webm", HIT, added),
