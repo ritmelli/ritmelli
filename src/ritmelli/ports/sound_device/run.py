@@ -18,9 +18,12 @@ from ritmelli.ports.sound_device.effects import (
     OpenDevices,
     RunMicSetup,
 )
-from ritmelli.ports.sound_device.start import reopen, report_filter, started
-
-_one_task_run = threading.Lock()
+from ritmelli.ports.sound_device.start import (
+    one_mic_setup,
+    reopen,
+    report_filter,
+    started,
+)
 
 
 @runs(OpenDevices, rail="devices")
@@ -40,7 +43,7 @@ def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
 @runs(RunMicSetup, rail="devices")
 def run_mic_setup(effect: RunMicSetup, emit: Emit, /) -> None:
     def setup() -> None:
-        with _one_task_run:
+        with one_mic_setup:
             error = run_to_end(MIC_TASK)
         if error is not None:
             print(f"mic setup: {error!a}")
