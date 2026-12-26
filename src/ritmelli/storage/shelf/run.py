@@ -210,7 +210,7 @@ def delete_waiting() -> tuple[str, ...]:
     """Deletes each file a delete left waiting. It runs while the app holds none, as it
     opens and as it closes once the sound stopped, and tries each thing once."""
     now = _opened()
-    if now.undeletable or (now.saved is now.shelf and not now.shelf.waiting):
+    if now.undeletable:
         return ()
     held: list[Waiting] = []
     notes: list[str] = []
