@@ -27,8 +27,9 @@ powershell -ExecutionPolicy Bypass -File filter/bench/build.ps1
 ```
 
 After a change in `filter/apo/`, run both again; after one in `filter/bench/`, only the second. `0.900.0` can be any
-version `X.Y.Z`, and the builds need Visual Studio 2022 or its Build Tools, with C++ and ATL, and the Windows SDK that
-the first lines of `filter/apo/compila.bat` name. Outside Windows, these tests are skipped and nothing has to be built.
+version `X.Y.Z`, and the builds need Visual Studio 2022 or newer, or its Build Tools, with C++ and ATL, and the Windows
+SDK that the first lines of `filter/apo/compila.bat` name. Outside Windows, these tests are skipped and nothing has to
+be built.
 
 Before each push, run the Check in one command, from the root of the clone:
 
