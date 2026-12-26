@@ -4,6 +4,7 @@ from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Message, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
@@ -19,6 +20,9 @@ def test_load_cuts_the_start_keeps_repeat_clears_error_and_gain_and_resolves() -
         one, "loading", repeat=True, anchor=cut, starting=True
     )
     assert effect == Resolve("mock:one", lane="deck.load")
+    waiting = State().put(before).put(QueueState(stopped_empty=True))
+    loaded = load(waiting, one, 500.0, True)
+    assert loaded == (state.put(QueueState()), effect)
 
 
 def test_a_recommendation_prepares_audio_before_loading() -> None:
