@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import DropTransition
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_deck_changed_test import ARMED, PLAN
@@ -33,3 +34,17 @@ def test_an_armed_entry_asked_for_stays_when_dropped_and_leaves_on_air() -> None
     assert handed[QueueState].items == (THREE,)
     video = TWO.ref.removeprefix("youtube:")
     assert handed[PlaybackState].track == Track(TWO.ref, "Two", video=video)
+
+
+def test_a_clip_on_air_stays_a_clip_when_its_album_track_took_its_entry() -> None:
+    clip = Record("Clip0000001", "Clip", 275.0, "Clip0000001", None, None, "2026-01-01")
+    entry = replace(TWO, ref="shelf:Clip0000001", title="Clip", duration=275.0)
+    album = replace(TWO, ref="youtube:album000001", title="Album", duration=238.0)
+    saved = PLAYING.put(LibraryState(shelf=(clip,)))
+    playing = Track(entry.ref, "Clip", 275.0, video="Clip0000001", similar=True)
+    for queued in (entry, album):
+        queue = QueueState(items=(replace(queued, similar=True), THREE))
+        armed = replace(ARMED, armed=Armed(replace(entry, similar=True), PLAN))
+        handed = deck_handed_over(saved.put(queue).put(armed), HANDED).state
+        assert handed[PlaybackState].track == playing
+        assert handed[QueueState].items == (THREE,)

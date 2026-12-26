@@ -1,8 +1,10 @@
 from dataclasses import replace
 
+from ritmelli.features.autoplay.ops.known_songs import known_songs
 from ritmelli.features.autoplay.ops.unmeasured import hour_ahead
 from ritmelli.features.autoplay.state import AlbumTracksAsked, AutoplayState
 from ritmelli.features.autoplay.tuning import ALBUM_LOOKUPS_AT_ONCE
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Result, State
 from ritmelli.sources.effects import FindAlbumTrack, Similar
@@ -11,8 +13,9 @@ from ritmelli.sources.effects import FindAlbumTrack, Similar
 def wanted_lookups(state: State, /) -> set[str]:
     if not state[AutoplayState].on:
         return set()
-    queued = {each.ref for each in state[QueueState].items if each.similar}
-    return queued | {each.ref for each in hour_ahead(state)}
+    items = state[QueueState].items
+    queued = {video_of(state, each.ref) for each in items if each.similar}
+    return (queued | {each.ref for each in hour_ahead(state)}) - known_songs(state)
 
 
 def next_album_lookups(state: State, /) -> Outcome[Result]:
@@ -22,7 +25,7 @@ def next_album_lookups(state: State, /) -> Outcome[Result]:
     need = wanted_lookups(state) - done - {e.hit.ref for e in autoplay.failed_lookups}
     by_ref: dict[str, Similar] = {}
     for each in autoplay.found:
-        if each.kind != "song" and each.hit.ref in need:
+        if each.hit.ref in need:
             by_ref.setdefault(each.hit.ref, each)
     if not (hits := [*by_ref.values()][:room]):
         return Outcome(state)
