@@ -483,13 +483,15 @@ export function mount(root, tools, summary) {
     [running, looping] = [go, repeat];
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
-    const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
+    const next = mirror.state.queue?.items[0]?.ref ?? "";
+    // A jump drops the plan until it is made again. A record of the shelf, drawn whole from its file, stays kept.
+    const queued = coming || (next.startsWith("shelf:") && waveOf(next)) ? next : "";
     const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
     // Widening the desk can bring the last beats back into view after the old stream has closed.
     const earlier = mixes.map((mix) => mix.out.ref).filter(isKept);
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "", ...earlier);
+    else ask(tools, queued, gone ?? "", ...earlier);
     wake();
   }
 
