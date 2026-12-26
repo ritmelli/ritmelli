@@ -94,7 +94,8 @@ def test_two_effects_stuck_on_one_rail_are_each_told_with_its_own_thread_marked(
 def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its thread takes another job of the same name, and after that one it waits."""
+    """Its thread takes another job of the same name, and after that one it waits. The
+    third job there does not end, and is told."""
     entered, left = SimpleQueue[None](), SimpleQueue[None]()
     threads = threading.enumerate
 
@@ -107,6 +108,7 @@ def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
         run(Ask("first"), print)
         run(Ask("second"), print)
         held()
+        run(Ask("third"), print)
 
     def taken() -> list[threading.Thread]:
         left.put(None)
@@ -120,6 +122,12 @@ def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
     watched = jobs.Jobs()
     for now in (0.0, 30.0, 31.0, 61.0, 62.0):
         look(watched, now)
+    assert recorded == []
+    monkeypatch.setattr(threading, "enumerate", threads)
+    taken()
+    look(watched, 63.0)
+    look(watched, 93.5)
     left.put(None)
     thread.join(1)
-    assert (recorded, thread.is_alive()) == ([], False)
+    [told] = recorded
+    assert (told["numbers"], thread.is_alive()) == ({"seconds": 30.5}, False)

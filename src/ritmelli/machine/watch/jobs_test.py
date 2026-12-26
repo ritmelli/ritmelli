@@ -30,7 +30,7 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
     """What the watch tells of a rail, with a turn at each second and one just before
     the next. In its first turn nothing runs. Each thread runs its effects in a row,
     each by its name and for so many seconds. As the watch meets one, a thread it does
-    not know yet takes a job too."""
+    not know yet takes a job too. An effect with no name is a wait of its thread."""
     running = dict[int, box.Job]()
 
     class Met(jobs.JobThread):
@@ -54,9 +54,8 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
         for second in range(max(map(len, lived.values())) + 2):
             for now in (float(second), second + 0.99):
                 running.clear()
-                running.update(
-                    {n: made[second] for n, made in lived.items() if made[second:]}
-                )
+                current = [made[second] for made in lived.values() if made[second:]]
+                running.update({each.thread: each for each in current if each.name})
                 watched.turn(now, last=False)
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
 
@@ -94,6 +93,7 @@ def test_jobs_in_a_row_do_not_add_up_and_the_longest_wait_for_a_track_is_no_stal
         ("stall.devices", None, over(31)),
     ]
     assert told("devices", [("OpenDevices", 31), ("OpenDevices", 31)]) == first
+    assert told("devices", [("OpenDevices", 31), ("", 2), ("OpenDevices", 31)]) == first
     assert told("devices", [("OpenDevices", 31), ("OpenDevices", 70)]) == [
         *first,
         ("stall.devices", "OpenDevices", {"seconds": 60}),
@@ -121,3 +121,4 @@ def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_aslee
     stall = ("stall.box", {"seconds": 5.0})
     assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [stall, ("stall.box", over(6))]
     assert held(*[0.0] * 6, closed=NIGHT) == [stall, ("stall.box", over(5))]
+    assert held(NIGHT, *[0.0] * 6) == [stall, ("stall.box", over(6))]
