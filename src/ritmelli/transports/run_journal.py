@@ -4,6 +4,7 @@ be read is its first fault."""
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Thread
 
 from ritmelli import diagnostics
 from ritmelli.diagnostics.journal import journal
@@ -20,9 +21,9 @@ def _built() -> tuple[dict[str, str], Exception | None]:
 
 
 @contextmanager
-def run_journal(data_folder: Path, /) -> Generator[None]:
+def run_journal(data_folder: Path, /) -> Generator[Thread]:
     built, unread = _built()
-    with journal(data_folder / "logs", built):
+    with journal(data_folder / "logs", built) as writer:
         if unread:
             diagnostics.fault(unread, "build")
-        yield
+        yield writer

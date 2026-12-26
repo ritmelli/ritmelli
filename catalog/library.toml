@@ -37,6 +37,7 @@ analyzed = {type = "tuple[str, ...]", default = "()"}
 analyzing = {type = "str | None", default = "None"}
 loudness = {type = "tuple[VideoLoudness, ...]", default = "()"}
 youtube_down = {type = "bool", default = "False", shown = ["phone"]}
+channels_asked = {type = "tuple[str, ...]", default = "()"}
 
 [type.Download]
 id = {type = "str"}
@@ -70,6 +71,7 @@ tempo = {type = "Tempo | None", default = "None"}
 short_title = {type = "str | None", default = "None"}
 played_at = {type = "str | None", default = "None"}
 icon = {type = "str | None", default = "None"}
+from_youtube = {type = "bool", default = "False"}
 
 [type.Tempo]
 start = {type = "float | None"}

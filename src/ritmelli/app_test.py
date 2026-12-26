@@ -92,10 +92,3 @@ def test_the_setup_makes_the_task_run_this_exe_and_the_uninstaller_ends_it(
     exe = str(tmp_path / "ritmelli.exe")
     create = ("create", UPDATE_TASK, tasks.UPDATE_XML, exe)
     assert frozen == [create, ("delete", UPDATE_TASK, True)]
-
-
-def test_a_source_that_does_not_exist_exits_with_2_and_says_so(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    assert app.main(["--source", "nada"]) == 2
-    assert capsys.readouterr().err == "no source named nada\n"

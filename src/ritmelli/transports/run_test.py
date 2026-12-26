@@ -13,6 +13,7 @@ from pathlib import Path
 from queue import SimpleQueue
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock, call
 from urllib.parse import urlsplit
 
 import pytest
@@ -158,11 +159,15 @@ def test_every_package_runs_for_real() -> None:
 
 
 @pytest.mark.parametrize(("forward", "pages"), [(False, 1), (True, 0)])
-def test_a_second_app_brings_the_first_forward_or_opens_its_page(
-    forward: bool, pages: int, first: list[object], monkeypatch: pytest.MonkeyPatch
+def test_a_second_app_brings_the_first_forward_opens_its_page_or_takes_its_place(
+    forward: bool,
+    pages: int,
+    tmp_path: Path,
+    first: list[object],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def claim(_name: str, /) -> None:
-        pass
+    claim = Mock(return_value=None)
+    opens = ("/t/ritmelli/", "Ritmelli", tmp_path / "Ritmelli")
 
     def bring_forward(_port: int, /) -> bool:
         return forward
@@ -172,6 +177,10 @@ def test_a_second_app_brings_the_first_forward_or_opens_its_page(
     assert run.main([]) == 0
     assert first == ["http://127.0.0.1:0/t/ritmelli/"] * pages
     assert list(folder.base().iterdir()) == []
+    claim.side_effect = [None, "ours"]
+    assert run.main([]) == 0
+    assert first[pages:] == [opens] * pages
+    assert claim.call_args_list == [call(run.INSTANCE)] * (2 + 2 * pages)
 
 
 def test_a_shutdown_reply_is_written_whole_before_the_keeper_stops(
