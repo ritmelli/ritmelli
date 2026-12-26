@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.devices.ops.default_mic import first_physical
 from ritmelli.features.devices.ops.headphones_unopened import headphones_unopened
+from ritmelli.features.devices.ops.reader_turns import reader_turns
 from ritmelli.features.devices.ops.unopened import unopened
 from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.state import DevicesState
@@ -14,7 +15,8 @@ from ritmelli.ports.sound_device.effects import DevicesFailed
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     devices, asked = state[DevicesState], event.of
     if asked.lane != "devices.reader_reopen":
-        devices = replace(devices, reader_lost=False, reader_reopens=0)
+        turns = reader_turns(state)
+        devices = replace(devices, reader_lost=False, reader_reopens=turns)
     if asked.lane == devices.choosing:
         devices = replace(devices, choosing=None)
     closed = unopened(state.put(devices))
@@ -26,9 +28,7 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
             refused = Rejected("devices.not_opened", detail=event.reason)
             return Outcome(closed.state, effects=(wanted(state),), rejected=refused)
         case _ if mic_can_open and default_refused:
-            said = message(__name__, "devices.unopened_headphones", detail=event.reason)
-            alone = replace(asked, headphones=None)
-            return Outcome(errored(closed.state, said), effects=(alone,))
+            return Outcome(closed.state, effects=(replace(asked, headphones=None),))
         case _:
             said = message(__name__, "devices.unopened", detail=event.reason)
             again = () if asked.lane == "devices.reader_reopen" else closed.effects

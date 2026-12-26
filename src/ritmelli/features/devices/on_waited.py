@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.headphones_unopened import headphones_unopened
+from ritmelli.features.devices.ops.reader_turns import reader_turns
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import READER_AGAIN_S, READER_REOPENS
@@ -22,7 +23,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
 
 def _lost_reader_waited(state: State, /) -> Outcome[Result]:
     devices = state[DevicesState]
-    count_stands = devices.reader_lost
+    count_stands = devices.reader_lost or reader_turns(state) > 0
     if not count_stands:
         return Outcome(state)
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)

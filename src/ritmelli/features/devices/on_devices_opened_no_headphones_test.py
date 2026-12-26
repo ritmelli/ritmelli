@@ -9,6 +9,7 @@ from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.on_waited_test import ENDED
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import State
 from ritmelli.ports.sound_device.effects import (
     DeviceListChanged,
@@ -35,6 +36,7 @@ def test_a_default_output_the_open_did_not_find_is_tried_again_up_to_the_limit()
         assert isinstance(opened, OpenDevices)
         without = devices_opened(after.state, DevicesOpened(opened, "Mic", None))
         waits.append(without.effects)
+        assert "devices.missing" in str(without.state[PlaybackState].error)
         after = waited(without.state, ENDED)
         opens.append(after.effects)
     assert opens[:tries] == [asked, *[retried] * (tries - 1)]
@@ -45,7 +47,7 @@ def test_headphones_that_open_on_a_new_try_end_the_tries() -> None:
     tried = replace(EMPTY, **asdict(HEADSET))
     asked = OpenDevices("default", "default", lane="devices.retry")
     opened = devices_opened(State().put(tried), DevicesOpened(asked, "Mic", "Phones"))
-    assert opened.effects == ()
+    assert (opened.effects, opened.state[PlaybackState].error) == ((), None)
 
 
 @pytest.mark.parametrize(
@@ -58,12 +60,19 @@ def test_an_open_with_no_headphones_to_find_is_not_tried_again(
     devices = replace(EMPTY, chosen_headphones=headphones, **asdict(listed))
     asked = OpenDevices("default", headphones or None)
     opened = devices_opened(State().put(devices), DevicesOpened(asked, "Mic", None))
-    assert opened.effects == ()
+    assert (opened.effects, opened.state[PlaybackState].error) == ((), None)
 
 
 def test_a_choice_of_the_default_that_opens_no_headphones_is_tried_again() -> None:
-    devices = replace(EMPTY, chosen_headphones="", **asdict(HEADSET))
-    chose = ChooseDevices(headphones="default").apply(State().put(devices))
-    assert isinstance(chose.reply_on, OpenDevices)
-    opened = devices_opened(chose.state, DevicesOpened(chose.reply_on, "Mic", None))
-    assert opened.effects[-1] == ENDED.of
+    choice = ChooseDevices(headphones="default")
+    before_a_list = choice.apply(State().put(DevicesState("Mic", "")))
+    asked = before_a_list.reply_on
+    assert isinstance(asked, OpenDevices)
+    listed = device_list_changed(before_a_list.state, HEADSET)
+    without = devices_opened(listed.state, DevicesOpened(asked, "Mic", None))
+    assert without.effects[2:] == (OpenDevices("Mic", "default"),)
+    none = replace(without.state[DevicesState], chosen_headphones="")
+    chose = choice.apply(State().put(none))
+    assert chose.reply_on == asked
+    without = devices_opened(chose.state, DevicesOpened(asked, "Mic", None))
+    assert without.effects[2:] == (ENDED.of,)

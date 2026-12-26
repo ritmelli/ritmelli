@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/devices/ops/headphones_unopened_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:43:42+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/features/devices/on_device_list_changed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:44:51+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ec2fa504b7fdb3901ad68c85524b620b0d9c14a6e1c108c9d4dae2ad54cee557"
+  "fingerprint": "c606ca9192c1811492f195270053e82e78c92b221658d6ac549e5c78bf101a8b"
 }

@@ -3,6 +3,7 @@ from dataclasses import asdict, replace
 import pytest
 
 from ritmelli.features.devices.on_devices_failed import devices_failed
+from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_devices_opened_no_headphones_test import (
     EMPTY,
     HEADSET,
@@ -12,7 +13,11 @@ from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import LIST_TRIES
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, State
-from ritmelli.ports.sound_device.effects import DevicesFailed, OpenDevices
+from ritmelli.ports.sound_device.effects import (
+    DevicesFailed,
+    DevicesOpened,
+    OpenDevices,
+)
 
 TRY = OpenDevices("default", "default", lane="devices.retry")
 READER = replace(TRY, lane="devices.reader_reopen")
@@ -20,8 +25,8 @@ NONE_OPEN = replace(EMPTY, **asdict(HEADSET))
 MIC_ALONE = replace(NONE_OPEN, active_mic="Mic")
 SAID = Message(
     "devices.unopened_headphones",
-    {"detail": "busy"},
-    "Couldn't open the headphones (busy), so the music doesn't play in them. Make sure they're connected and that no recording or audio editing program has taken exclusive control of them.",
+    {},
+    "Couldn't open the headphones, so the music doesn't play in them. Make sure they're connected and that no recording or audio editing program has taken exclusive control of them.",
 )
 
 
@@ -36,11 +41,14 @@ def test_default_headphones_that_refuse_to_open_say_so_and_the_microphone_opens_
     asked: OpenDevices, before: DevicesState
 ) -> None:
     closed = replace(before, active_mic=None, active_headphones=None)
+    alone = replace(asked, headphones=None)
     refused = devices_failed(State().put(before), DevicesFailed(asked, "busy"))
-    assert refused == Outcome(
-        State().put(closed).put(PlaybackState(error=SAID)),
-        effects=(replace(asked, headphones=None),),
-    )
+    assert refused == Outcome(State().put(closed), effects=(alone,))
+    opened = devices_opened(refused.state, DevicesOpened(alone, "Mic", None))
+    assert opened.state[PlaybackState].error == SAID
+    mic_held = devices_failed(refused.state, DevicesFailed(alone, "busy"))
+    error = mic_held.state[PlaybackState].error
+    assert error is not None and error.key == "devices.unopened"
 
 
 def test_a_refused_choice_opens_the_devices_from_before_or_the_microphone_alone() -> (
