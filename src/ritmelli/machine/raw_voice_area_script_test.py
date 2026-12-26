@@ -6,6 +6,7 @@ prints a line for each thing it saw, and every line goes to the log of the job."
 import contextlib
 import difflib
 import hashlib
+import json
 import os
 import secrets
 import subprocess
@@ -21,10 +22,17 @@ pytestmark = pytest.mark.skipif(
     reason="a runner of GitHub Actions with Windows",
 )
 
-ID = f"RitmelliTest{secrets.token_hex(4)}"
+
+def new_id() -> str:
+    return f"RitmelliTest{secrets.token_hex(4)}"
+
+
+ID = new_id()
+IDS = [ID]
 ROOT = Path(__file__).parents[3]
 SCRIPT = ROOT / "installer" / "e2e" / "raw_voice_area.ps1"
 PIECES = Path(__file__).with_suffix(".ps1")
+WINDOW = Path(__file__).with_name("raw_voice_area_window.py")
 SHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 REFUSED = "raw_voice_area: FAIL at note: "
 NO_SETUPS = REFUSED + "give two setups: -Tested <setup> -Published"
@@ -150,7 +158,9 @@ def stop(child: subprocess.Popen[bytes]) -> None:
     subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], check=False)
 
 
-def start(argv: list[str], log: Path, **more: str) -> subprocess.Popen[bytes]:
+def start(
+    argv: list[str], log: Path, flags: int = 0, **more: str
+) -> subprocess.Popen[bytes]:
     env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     env.pop("VIRTUAL_ENV", None)
     with log.open("wb") as out:
@@ -160,6 +170,7 @@ def start(argv: list[str], log: Path, **more: str) -> subprocess.Popen[bytes]:
             stdout=out,
             stderr=subprocess.STDOUT,
             env=env | more,
+            creationflags=flags,
         )
 
 
@@ -175,8 +186,8 @@ def finish(
     return code, said + (f"\nFAIL it still ran after {seconds} s" if code == -1 else "")
 
 
-def pieces(part: str, work: Path) -> list[str]:
-    named = ["-Part", part, "-Script", str(SCRIPT), "-Work", str(work), "-Id", ID]
+def pieces(part: str, work: Path, name: str = ID) -> list[str]:
+    named = ["-Part", part, "-Script", str(SCRIPT), "-Work", str(work), "-Id", name]
     return [
         SHELL,
         "-NoProfile",
@@ -236,9 +247,11 @@ def clean_runner(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     if found:
         pytest.fail(f"this runner already has {', '.join(found)}: nothing ran")
     yield
-    code, said = run("clean", tmp_path_factory.mktemp("clean"), 30)
-    print(said)
-    assert not failures(code, said)
+    folder = tmp_path_factory.mktemp("clean")
+    logs = {name: folder / f"{name}.txt" for name in IDS}
+    cleaners = {name: start(pieces("clean", folder, name), logs[name]) for name in IDS}
+    left = [failures(*finish(cleaners[name], logs[name], 60)) for name in IDS]
+    assert not any(left), left
 
 
 @pytest.mark.timeout(60)
@@ -318,11 +331,12 @@ def test_a_run_is_refused_while_another_holds_the_lock(
     assert refused and held and not diff and again
 
 
-@pytest.mark.timeout(260)
+@pytest.mark.timeout(390)
 def test_the_functions_alone(tmp_path: Path, say: Say) -> None:
     say("=== 4. the functions alone")
     bad: list[str] = []
-    for part, seconds in (("maps", 90), ("hashes", 20), ("note", 75), ("uv", 60)):
+    parts = (("maps", 90), ("hashes", 20), ("note", 120), ("uv", 60), ("mark", 90))
+    for part, seconds in parts:
         work = tmp_path / part
         work.mkdir()
         code, said = run(part, work, seconds)
@@ -391,9 +405,11 @@ exit 1
 """
 
 
-def pressed(work: Path, argv: list[str], **more: str) -> tuple[str, str]:
+def pressed(
+    work: Path, argv: list[str], at: str = "holding", **more: str
+) -> tuple[str, str]:
     log = work / "press.txt"
-    press = [sys.executable, "-I", "-c", PRESS, str(work / "holding"), *argv]
+    press = [sys.executable, "-I", "-c", PRESS, str(work / at), *argv]
     _, said = finish(start(press, log, **more), log, 110)
     code = said.partition("with the code ")[2].partition("\n")[0].strip()
     return code, said
@@ -413,6 +429,7 @@ def test_a_ctrl_c_still_runs_the_finally_to_its_end(tmp_path: Path, say: Say) ->
     always = (
         "the loop runs",
         "the child after the Ctrl+C: -",
+        "putting 1.1.3 back, which takes some minutes: do not close this window",
         "ring: the permission and the target read 0 and 0",
     )
     ends = {
@@ -452,5 +469,193 @@ def test_a_ctrl_c_still_runs_the_finally_to_its_end(tmp_path: Path, say: Say) ->
     ran = not lacks(said, "the finally of a plain file ran")
     say(
         f"SEEN a plain file whose last line is exit 1: finally: {ran}, exit code: {code}"
+    )
+    assert not bad
+
+
+BEFORE = [("holding", 1)]
+INSIDE = [("in-the-setup", 1), ("in-the-dll", 3), ("app/asked.txt", 1)]
+WAY_BACK = (
+    "putting 1.1.3 back, which takes some minutes: do not close this window",
+    "the stub of the setup starts",
+    "the stub of the setup ended, and its child exited with 0",
+    "the stub of the DLL ended",
+    "the stub of the audio ended",
+    "ring: gone",
+)
+BACK = ("back: 1.1.3, the filter DLL ", "the hook are as in the note")
+NOT_BACK = (
+    "back: FAIL: tree|_sources: [String:digest-old] -> [String:other]",
+    "raw_voice_area: the PC is not as it was: run this again",
+)
+GO = """function prompt { 'READY' + '> ' }
+function go([string]$Part) { & '%s' -Part $Part -Script '%s' -Work '%s' -Id '%s'; 'CO' + 'DE ' + $LASTEXITCODE }"""
+
+
+def presses(work: Path, places: list[tuple[str, int]]) -> list[list[object]]:
+    steps: list[list[object]] = []
+    for marker, times in places:
+        steps += [["file", str(work / marker), 90], ["sleep", 0.7], ["press", times]]
+    return steps
+
+
+class Case:
+    """A run of the way back in a folder and with names of its own."""
+
+    def __init__(self, folder: Path, name: str, case: str) -> None:
+        self.name, self.case, self.id = name, case, new_id()
+        IDS.append(self.id)
+        self.work = folder / self.id
+        self.work.mkdir()
+        self.log = self.work / "said.txt"
+        self.back = "not back" not in case
+        self.child: subprocess.Popen[bytes] | None = None
+
+    def run(self, argv: list[str], flags: int = 0) -> None:
+        self.child = start(argv, self.log, flags, RITMELLI_TEST_CASE=self.case)
+
+    def window(self, argv: list[str], steps: list[list[object]]) -> None:
+        plan = self.work / "plan.json"
+        plan.write_text(json.dumps({"argv": argv, "steps": steps}), "utf-8")
+        self.run([sys.executable, "-I", str(WINDOW), str(plan)])
+
+    def said(self, seconds: float) -> tuple[int, str]:
+        assert self.child is not None
+        return finish(self.child, self.log, seconds)
+
+    def left(self) -> str:
+        """What it leaves: the note only when the PC is not back, and never the lock."""
+        note = (self.work / "proof" / "note.json").exists()
+        lock_there = (self.work / "proof.lock").exists()
+        wrong = note == self.back or lock_there
+        return f"note {note}, lock {lock_there}" + (": FAILED" if wrong else "")
+
+
+def ended_with(said: str) -> str:
+    return said.partition("WINDOW the exit code: ")[2].partition("\n")[0].strip()
+
+
+@pytest.mark.timeout(420)
+def test_a_ctrl_c_in_the_way_back_is_a_key_like_another(
+    tmp_path: Path, say: Say
+) -> None:
+    say("=== 7. Ctrl+C in the way back, as a key in a console of its own")
+    bad: list[str] = []
+    codes: dict[str, str] = {}
+    table = (
+        ("before the way back, the PC back", "loop", BEFORE, None),
+        ("before the way back, the PC not back", "loop not back", BEFORE, None),
+        ("inside the way back, the PC back", "throw", INSIDE, "1"),
+        ("inside the way back, the PC not back", "throw not back", INSIDE, "2"),
+        ("before and inside, the PC back", "loop", BEFORE + INSIDE, None),
+        ("before and inside, the PC not back", "loop not back", BEFORE + INSIDE, None),
+    )
+    cases = [Case(tmp_path, name, case) for name, case, _, _ in table]
+    for one, (_, _, places, _) in zip(cases, table, strict=True):
+        steps = [*presses(one.work, places), ["end", 90]]
+        one.window(pieces("way-back", one.work, one.id), steps)
+    for one, (_, _, _, wanted) in zip(cases, table, strict=True):
+        _, said = one.said(200)
+        end = BACK if one.back else NOT_BACK
+        failed = () if one.case.startswith("loop") else ("area: FAIL: the area is not",)
+        missing = lacks(said, *WAY_BACK, *end, *failed)
+        codes[one.name] = code = ended_with(said)
+        left = one.left()
+        ok = not missing and "FAILED" not in said + left
+        ok = ok and (wanted is None or code == wanted)
+        say(f"--- a Ctrl+C {one.name}\n{said}")
+        say(
+            f"{'PASS' if ok else 'FAIL'} a Ctrl+C {one.name}: missing: {missing}, left: {left}, exit code {code}"
+        )
+        bad += [] if ok else [one.name]
+    say(
+        "SEEN the exit codes of -File after a Ctrl+C "
+        + "; ".join(f"{name}: {code}" for name, code in codes.items())
+    )
+    assert not bad
+
+
+def typed(one: Case) -> list[str]:
+    go = GO % (PIECES, SCRIPT, one.work, one.id)
+    window = [SHELL, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass"]
+    return [*window, "-NoExit", "-Command", go]
+
+
+AGAIN: list[list[object]] = [["sleep", 2], ["type", "go second-run"]]
+OUT: list[list[object]] = [["sleep", 1], ["type", "exit"], ["end", 20]]
+WAIT = "Start-Sleep 25; 'slept' + ' on'"
+
+
+@pytest.mark.timeout(420)
+def test_a_window_is_used_again_after_a_ctrl_c_in_the_way_back(
+    tmp_path: Path, say: Say
+) -> None:
+    say("=== 8. The same window again, and without the line that makes a Ctrl+C a key")
+    window = Case(tmp_path, "a window that is used again", "throw")
+    cut = Case(tmp_path, "the same without the line of the key", "throw no key")
+    begin: list[list[object]] = [["text", "READY>", 60], ["type", "go way-back"]]
+    first: list[list[object]] = [*presses(window.work, INSIDE), ["text", "CODE ", 90]]
+    second: list[list[object]] = [*AGAIN, ["text", "CODE ", 60], ["sleep", 2]]
+    third: list[list[object]] = [["type", WAIT], ["sleep", 3], ["press", 1]]
+    third += [["text", "READY>", 10]]
+    window.window(typed(window), [*begin, *first, *second, *third, *OUT])
+    first = [*presses(cut.work, INSIDE[:1]), ["text", "READY>", 60]]
+    cut.window(typed(cut), [*begin, *first, *AGAIN, ["text", "READY>", 90], *OUT])
+
+    _, said = window.said(240)
+    one, _, rest = said.partition("WINDOW typed: go second-run")
+    two, _, three = rest.partition(f"WINDOW typed: {WAIT}")
+    missing = lacks(one, *WAY_BACK, *BACK, "raw_voice_area: FAIL at area", "CODE 1")
+    missing += lacks(two, NO_SETUPS, "CODE 1")
+    refused = not lacks(two, "being used by another process")
+    ends = bool(three) and bool(lacks(three, "slept on"))
+    left = window.left()
+    good = not missing and not refused and ends and "FAILED" not in said + left
+    say(
+        f"--- {window.name}\n{said}\n{'PASS' if good else 'FAIL'} {window.name}: missing: {missing}, left: {left}, the second run was refused by the lock: {refused}, a Ctrl+C ends a command of the window again: {ends}"
+    )
+
+    _, said = cut.said(240)
+    one, _, two = said.partition("WINDOW typed: go second-run")
+    began = not lacks(one, "the stub of the setup starts") and "FAILED" not in said
+    was_cut = bool(lacks(one, "the stub of the DLL ended")) and bool(lacks(one, *BACK))
+    refused = not lacks(two, "being used by another process")
+    say(
+        f"--- {cut.name}\n{said}\n{'PASS' if began and was_cut else 'FAIL'} {cut.name}, so the test sees a way back that is cut: {was_cut}; the next run in that window was refused by the lock: {refused}"
+    )
+    assert good and began and was_cut
+
+
+@pytest.mark.timeout(420)
+def test_the_way_back_with_no_console_and_after_a_signal(
+    tmp_path: Path, say: Say
+) -> None:
+    say("=== 9. No console, the input redirected, and a signal of another program")
+    bad: list[str] = []
+    detached = Case(tmp_path, "no console", "throw")
+    redirected = Case(tmp_path, "the input redirected", "throw")
+    signal = Case(tmp_path, "a signal of another program", "throw")
+    detached_process = 0x00000008
+    detached.run(pieces("way-back", detached.work, detached.id), detached_process)
+    redirected.run(pieces("way-back", redirected.work, redirected.id))
+    press = [sys.executable, "-I", "-c", PRESS, str(signal.work / "in-the-setup")]
+    signal.run([*press, *pieces("way-back", signal.work, signal.id)])
+    for one in (detached, redirected):
+        code, said = one.said(120)
+        flat = "".join(said.split())
+        wants = (*WAY_BACK, *BACK, "raw_voice_area: FAIL at area")
+        missing = [want for want in wants if want.replace(" ", "") not in flat]
+        left = one.left()
+        ok = code == 1 and not missing and "FAILED" not in left
+        say(
+            f"--- {one.name}\n{said}\n{'PASS' if ok else 'FAIL'} {one.name}: exit code {code}, missing: {missing}, left: {left}"
+        )
+        bad += [] if ok else [one.name]
+    _, said = signal.said(120)
+    code = said.partition("with the code ")[2].partition("\n")[0].strip()
+    whole = not lacks(said, *WAY_BACK, *BACK)
+    note = (signal.work / "proof" / "note.json").exists()
+    say(
+        f"--- {signal.name}\n{said}\nSEEN {signal.name}, by GenerateConsoleCtrlEvent and not by a key, in the way back: it went on to its end: {whole}, the note is there: {note}, exit code {code}"
     )
     assert not bad

@@ -59,6 +59,7 @@ if ($Part -eq 'clean') {
   if (Test-Path -LiteralPath $Served) { $null = New-Item -Force "$Served\stop"; Start-Sleep 2 }
   Unregister-ScheduledTask -TaskName $Id -Confirm:$false -ErrorAction SilentlyContinue
   if ([Diagnostics.EventLog]::SourceExists($Id)) { [Diagnostics.EventLog]::DeleteEventSource($Id) }
+  if ([Diagnostics.EventLog]::Exists("${Id}Log")) { [Diagnostics.EventLog]::Delete("${Id}Log") }
   Remove-Item -LiteralPath $TestKey, $Served -Recurse -Force -ErrorAction SilentlyContinue
   $left = @($TestKey, $Served, "$env:ProgramFiles\RawVoiceArea", "$env:ProgramFiles\RawVoiceArea.lock" | Where-Object { Test-Path -LiteralPath $_ })
   $left += @(Get-ScheduledTask -TaskName $Id -ErrorAction SilentlyContinue)
@@ -98,6 +99,45 @@ function Get-Taken([string]$From, [string]$To) {
 }
 function Take([string]$From, [string]$To = $From) { [scriptblock]::Create((Get-Taken $From $To)) }
 
+# The way back with the loop and the steps of the script, but for the three that act on the PC: a stub that takes some seconds
+# is in the place of each. The child of the first shares the console. Each says when it runs, by a file, and when it ended.
+function Get-KeyMode { try { "a Ctrl+C is a key here: $([Console]::TreatControlCAsInput)" } catch { "no console to ask: $_" } }
+$Stubs = @{
+  'the setup' = {
+    Write-Host "the stub of the setup starts; $(Get-KeyMode)"
+    $null = New-Item "$Work\in-the-setup"
+    $p = Start-Process -FilePath "$env:SystemRoot\System32\PING.EXE" -ArgumentList '-n', '5', '127.0.0.1' -NoNewWindow -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(600000)) { throw 'its child still runs' }
+    Write-Host "the stub of the setup ended, and its child exited with $($p.ExitCode)"
+    if ($p.ExitCode) { throw "its child exited with $($p.ExitCode)" }
+  }
+  'the filter DLL' = { $null = New-Item "$Work\in-the-dll"; Start-Sleep 4; Write-Host 'the stub of the DLL ended' }
+  'the audio' = { Write-Host "the stub of the audio ended; $(Get-KeyMode)" }
+}
+function Get-WayBack {
+  $text, $found = $restore.Extent.Text, 0
+  $pairs = @($restore.Find({ $args[0] -is [Management.Automation.Language.HashtableAst] }, $true).KeyValuePairs)
+  [array]::Reverse($pairs)
+  foreach ($pair in $pairs) {
+    if (-not $Stubs.ContainsKey($pair.Item1.Value)) { continue }
+    $from, $length = ($pair.Item2.Extent.StartOffset - $restore.Extent.StartOffset), ($pair.Item2.Extent.EndOffset - $pair.Item2.Extent.StartOffset)
+    $text = $text.Remove($from, $length).Insert($from, "`$Stubs['$($pair.Item1.Value)']")
+    $found++
+  }
+  if ($found -ne $Stubs.Count -or $text -match 'Stop-Service|\.Start\(\)|Invoke-Setup') { throw 'the way back of the test still has a step that acts on the PC' }
+  $text
+}
+# The script from the catch of its try to its end. The case 'no key' takes out the line that makes a Ctrl+C a key.
+function Get-Tail {
+  $text = $source.Substring($try.CatchClauses[0].Extent.StartOffset)
+  if ($env:RITMELLI_TEST_CASE -notlike '*no key*') { return $text }
+  $line = 'try { [Console]::TreatControlCAsInput = $true } catch { $null = ''no console to press it in'' }'
+  if (($text.Length - $text.Replace($line, '').Length) -ne $line.Length) { throw 'the line that makes a Ctrl+C a key is not there once' }
+  $text.Replace($line, '')
+}
+$firstValues = "$(@($top | Where-Object { "$_" -like '$failed, $bad*' })[0])"
+
 function New-Map([string]$Name, [long]$Size, [string]$Sddl) {
   $rights = New-Object IO.MemoryMappedFiles.MemoryMappedFileSecurity
   $rights.SetSecurityDescriptorSddlForm($Sddl)
@@ -127,6 +167,7 @@ static class Answers {
     string here = AppDomain.CurrentDomain.BaseDirectory, said = File.ReadAllText(here + "answer.txt");
     File.WriteAllText(here + "asked.txt", string.Join(" ", args));
     if (said == "hang") Thread.Sleep(Timeout.Infinite);
+    if (said.StartsWith("slow")) { Thread.Sleep(4000); said = said.Substring(4); }
     Console.Out.Write(said);
   }
 }
@@ -284,7 +325,12 @@ switch ($Part) {
     # What a runner has, so that the task, the rule and the shortcut of a state are not empty
     $Tasks, $Rule = '\Microsoft\Windows\Defrag\ScheduledDefrag', 'File and Printer Sharing (Echo Request - ICMPv4-In)'
     $Tested = $Published = "$App\ritmelli.exe"
-    . Check 'the note, by the statements of the script' { . (Take '$version = Get-Version' '"note: ') }
+    . Check 'the note, by the statements of the script' {
+      if ((Get-Taken '$version = Get-Version' '"note: ') -notmatch '\.Flush\(\$true\)[\s\S]*Move-Item') { throw 'they send nothing to the disk before the note takes its name' }
+      . (Take '$version = Get-Version' '"note: ')
+      if (Test-Path -LiteralPath "$Proof\note.partial") { throw 'note.partial is left' }
+      'sent to the disk, and then renamed'
+    }
     . Check 'what the note keeps' {
       $kinds = $before.Keys | ForEach-Object { $_.Split('|')[0] } | Group-Object | ForEach-Object { "$($_.Name) x$($_.Count)" }
       $raw = [IO.File]::ReadAllText("$Proof\note.json")
@@ -306,7 +352,8 @@ switch ($Part) {
       @('one byte of a microphone', { Set-ItemProperty -LiteralPath $fx -Name bytes -Value ([byte[]](1, 2, 254)) }, 'the microphones: ', { Set-ItemProperty -LiteralPath $fx -Name bytes -Value ([byte[]](1, 2, 255)) }),
       @('a voice file', { [IO.File]::WriteAllText($voice, 'moved') }, 'the voice files: ', { [IO.File]::WriteAllText($voice, 'a voice') }),
       @('a file of the data folder', { [IO.File]::WriteAllText($song, 'moved') }, 'the data folder: ', { [IO.File]::WriteAllText($song, 'a song') }),
-      @('a device that went silent', { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE", "\u00c1udio"], "failed": []}' }, '1 devices went silent', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' })
+      @('a device that went silent', { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE", "\u00c1udio"], "failed": []}' }, '1 devices went silent', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' }),
+      @('a device that no longer opens', { Set-Answer '{"checked": ["a"], "silent": [], "failed": ["OLD ONE", "\u00c1udio"]}' }, '1 devices went silent or no longer open: ', { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}' })
     )
     foreach ($c in $changes) {
       . Check "the comparison after a change of $($c[0])" {
@@ -318,6 +365,63 @@ switch ($Part) {
     }
     . Check 'the comparison with all of them back' { $found = @(. $Steps['the comparison']); if ($found) { throw ($found -join '; ') }; 'nothing differs' }
     . Check 'the new silent devices of point 3, on the value of the registry' { . (Take '$new = @(Select-NewSilent'); Want 'the count' $new.Count 1; '_mudos has two, and the one that the note lacks is new' }
+    # Every value under the key of the test, and every file of the app and of the folder of the note
+    $see = {
+      $s = [ordered]@{}
+      foreach ($k in @(Get-Item -LiteralPath $TestKey) + @(Get-ChildItem -LiteralPath $TestKey -Recurse)) { $s["$($k.Name)|"] = 'a key'; Add-Values $s "$($k.Name)|" $k.PSPath }
+      Add-Hashes $s 'app|' $App
+      Add-Hashes $s 'note|' $Proof
+      ($s.Keys | ForEach-Object { "$_=$($s[$_])" }) -join "`n"
+    }
+    . (Take 'if (-not $before[''hook''])' '$null = New-ItemProperty -LiteralPath $HookKey')
+    $whole = [IO.File]::ReadAllText("$Proof\note.json")
+    foreach ($bad0 in @('an empty note', ''), @('a note of 4096 zeros', "$([char]0)" * 4096), @('half a note', $whole.Substring(0, [int]($whole.Length / 2))), @('a note of {}', '{}')) {
+      . Check "the way back on $($bad0[0])" {
+        [IO.File]::WriteAllText("$Proof\note.json", $bad0[1])
+        $was = & $see
+        $told = (& $PSCommandPath -Part 'way-back-alone' -Script $Script -Work $Work -Id $Id 6>&1 | Out-String -Width 999) -replace '\s+', ' '
+        Want 'the exit code' $LASTEXITCODE 2
+        $line = [regex]::Match($told, 'back: FAIL: (the note: it is empty, cut short or cannot be read, so nothing was changed: .*?) raw_voice_area: the PC is not as it was')
+        if (-not $line.Success) { throw "it said: $told" }
+        Want 'the key of the test, the app and the folder of the note' (& $see) $was
+        if ((Test-Path -LiteralPath "$Work\in-the-setup") -or (Test-Path -LiteralPath "$Proof.lock")) { throw 'a step ran, or the lock is left' }
+        "exit 2, no step ran, and the $(@($was -split "`n").Count) values and files are the same, the hook of the run among them; it said '$($line.Groups[1].Value)'"
+      }
+    }
+    . Check 'Stop-Service of this PowerShell' {
+      $has = (Get-Command Stop-Service -CommandType Cmdlet).Parameters
+      if (-not $has.ContainsKey('NoWait')) { throw 'it has no -NoWait' }
+      "it has -NoWait, a $($has['NoWait'].ParameterType.Name), and no real service was stopped"
+    }
+    # A service of the test, which is no service: the two steps ask it, with 3 s in the place of 60
+    $dll = "$App\microfone\micfx.dll"
+    function Stop-Service { $script:asked = "$args" }
+    function Get-Service { [pscustomobject]@{ Status = $(if ($script:states.Count -gt 1) { $script:states.Dequeue() } else { $script:states.Peek() }) } | Add-Member -PassThru ScriptMethod Start { $script:starts++; $script:states.Clear(); $script:states.Enqueue('Running') } }
+    function Set-States([string[]]$States) { $script:states = New-Object Collections.Queue; $States | ForEach-Object { $script:states.Enqueue($_) }; $script:asked, $script:starts = $null, 0 }
+    function Get-Short([string]$Name) { [scriptblock]::Create("$($Steps[$Name])".Replace('Wait-Until 60', 'Wait-Until 3')) }
+    foreach ($case in 'that stops', 'that never stops') {
+      . Check "the step 'the filter DLL' on a service of the test $case" {
+        [IO.File]::AppendAllText($dll, 'of another setup')
+        $other = (Get-FileHash -LiteralPath $dll).Hash
+        foreach ($n in '_sources', '_dll_sha256') { Set-ItemProperty -LiteralPath $TreeKey -Name $n -Value 'of another setup' }
+        Set-States $(if ($case -eq 'that stops') { 'StopPending', 'Stopped' } else { 'StopPending' })
+        $said = try { . (Get-Short 'the filter DLL'); 'no error' } catch { "$_" }
+        Want 'what Stop-Service was asked' $asked 'audiosrv -Force -NoWait'
+        $now = "$((Get-FileHash -LiteralPath $dll).Hash) $((Get-Values $TreeKey)['_sources']) $((Get-Values $TreeKey)['_dll_sha256'])"
+        if ($case -eq 'that stops') { Want 'the DLL and its digests' $now "$($note['dll']) $($note['tree|_sources']) $($note['tree|_dll_sha256'])" }
+        else { Want 'the DLL and its digests' $now "$other String:of another setup String:of another setup" }
+        "asked with '$asked'; $said"
+      }
+    }
+    foreach ($case in @('Running', 0), @('Stopped', 1), @('StopPending Stopped', 1), @('StopPending', 0)) {
+      . Check "the step 'the audio' on a service of the test that is $($case[0])" {
+        Set-States $case[0].Split(' ')
+        $said = try { . (Get-Short 'the audio'); 'no error' } catch { "$_" }
+        Want 'the starts' $starts $case[1]
+        Want 'an error' ($said -ne 'no error') ($case[0] -eq 'StopPending')
+        "started $starts times; $said"
+      }
+    }
   }
   'uv' {
     . Check 'the count of the microphones, by the statements of the script' { . (Take '$bare = uv run' 'if ($bare -ne 0)'); "Python read the text of the child and printed '$bare'" }
@@ -341,8 +445,29 @@ switch ($Part) {
     . Check 'point 2 when the last record is gone' {
       $last += 1000000
       $e = Get-Refusal { . (Take '$events = @(Get-WinEvent' '"2: PASS') }
-      $quiet = (Get-Taken '$events = @(Get-WinEvent' '"2: PASS').Replace('$last]]")', '$last]]" -ErrorAction SilentlyContinue)')
-      "an error: '$e'; with -ErrorAction SilentlyContinue on that read: '$(Get-Refusal { . ([scriptblock]::Create($quiet)) })'"
+      Want 'the error' $e 'the event log lost its records from before the setup'
+      "an error, by the text of the script: '$e'"
+    }
+    . Check 'point 2 on a log of the test that is cleared' {
+      $log, $lost = "${Id}Log", 'the event log lost its records from before the setup'
+      New-EventLog -LogName $log -Source "${Id}Source"
+      $write = { param($text) Write-EventLog -LogName $log -Source "${Id}Source" -EventId 1 -EntryType Information -Message $text; Start-Sleep 1 }
+      1..3 | ForEach-Object { & $write "before the setup $_" }
+      $ask = foreach ($pair in @('$last = (Get-WinEvent', '$last = (Get-WinEvent'), @('$events = @(Get-WinEvent', '"2: PASS')) {
+        $text = Get-Taken $pair[0] $pair[1]
+        if (-not $text.Contains('-LogName Application')) { throw 'the script reads another log' }
+        [scriptblock]::Create($text.Replace('-LogName Application', "-LogName $log"))
+      }
+      . $ask[0]
+      & $write 'after the setup'
+      $whole = . $ask[1]
+      Clear-EventLog -LogName $log
+      $empty = Get-Refusal { . $ask[1] }
+      Want 'the error on the empty log' $empty $lost
+      & $write 'after it was cleared'
+      $newer = Get-Refusal { . $ask[1] }
+      Want 'the error on the log with a newer record' $newer $lost
+      "before: '$whole'; cleared, and empty: '$empty'; with a newer record, of the id $((Get-WinEvent -LogName $log -MaxEvents 1).RecordId) after $last`: '$newer'"
     }
     . Check 'the watch of the audio service, as it is in the script' {
       . (Take '$watch = Start-Job')
@@ -369,6 +494,7 @@ switch ($Part) {
       Want 'what it was asked' ([IO.File]::ReadAllText("$App\asked.txt")) '--microfone confere'
       'two names, the one with an accent whole, asked with --microfone confere'
     }
+    . Check 'Get-SilentDevices with a device that did not open' { Set-Answer '{"checked": ["a"], "silent": ["OLD ONE"], "failed": ["IN USE"]}'; Want 'the names' "$(Get-SilentDevices)" 'OLD ONE IN USE'; 'the silent one and the one that did not open' }
     . Check 'Get-SilentDevices on an answer with no silent device' { Set-Answer '{"checked": ["a"], "silent": [], "failed": []}'; Want 'the count' @(Get-SilentDevices).Count 0; 'nothing came' }
     . Check 'Get-SilentDevices on an empty answer' { Set-Answer ''; "an error: '$(Get-Refusal { Get-SilentDevices })'" }
     . Check 'Get-SilentDevices on an answer that checked nothing' { Set-Answer '{"checked": [], "silent": [], "failed": []}'; "an error: '$(Get-Refusal { Get-SilentDevices })'" }
@@ -459,6 +585,98 @@ switch ($Part) {
       Want 'the hook' (Get-Values $HookKey)['Manifesto'] 'ExpandString:https://%HOST%/manifest.json'
       if (Get-Process -Id (Get-Content -LiteralPath $env:RITMELLI_TEST_MIC) -ErrorAction SilentlyContinue) { throw 'the child still runs' }
       'the folder, the lock and the child are gone, and the hook is as in the note'
+    }
+  }
+  'way-back' {
+    New-Pc
+    $Tested = $Published = "$App\ritmelli.exe"
+    . (Take '$version = Get-Version' '"note: ')
+    . (Take 'if (-not $before[''hook''])' '$null = New-ItemProperty -LiteralPath $HookKey')
+    if ($env:RITMELLI_TEST_CASE -like '*not back*') { Set-ItemProperty -LiteralPath $TreeKey -Name _sources -Value 'other' }
+    Remove-Item -LiteralPath "$App\asked.txt"
+    Set-Answer 'slow{"checked": ["a"], "silent": ["OLD ONE"], "failed": []}'
+    . ([scriptblock]::Create((Get-WayBack)))
+    . ([scriptblock]::Create("$lockLine"))
+    . ([scriptblock]::Create($firstValues))
+    $Middle = {
+      $at = 'area'
+      if ($env:RITMELLI_TEST_CASE -notlike 'loop*') { throw 'the area is not there' }
+      $null = New-Item "$Work\holding"
+      while ($true) { Start-Sleep 1 }
+    }
+    . ([scriptblock]::Create("try { . `$Middle } $(Get-Tail)"))
+  }
+  # The next run of a person, with no argument: the lock, and the first two statements of the try of the script
+  'second-run' {
+    $Tested = $Published = $null
+    $first = Get-Taken 'if (Test-Path -LiteralPath "$Proof\note.json")' 'if (-not $Tested -or'
+    . ([scriptblock]::Create((Get-WayBack)))
+    . ([scriptblock]::Create("$lockLine"))
+    . ([scriptblock]::Create($firstValues))
+    . ([scriptblock]::Create("try { $first } $(Get-Tail)"))
+  }
+  'way-back-alone' {
+    . ([scriptblock]::Create((Get-WayBack)))
+    . ([scriptblock]::Create("$lockLine"))
+    . ([scriptblock]::Create($firstValues))
+    . ([scriptblock]::Create("try { throw 'a test' } $(Get-Tail)"))
+  }
+  'mark' {
+    New-App
+    $before, $Published = @{ exe = '1.1.3' }, "$Work\marked.exe"
+    Copy-Item -LiteralPath "$App\ritmelli.exe" $Published
+    Copy-Item -LiteralPath "$App\ritmelli.exe" "$Work\unmarked.exe"
+    Set-Content -LiteralPath $Published -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
+    $null = New-Item -ItemType Directory $Proof
+    $mark = { param($file) $m = "$(Get-Content -LiteralPath $file -Stream Zone.Identifier -ErrorAction SilentlyContinue)"; if ($m) { $m } else { 'none' } }
+    . Check 'the copy of a file with the mark of a download, by the line of the script' {
+      Copy-Item -LiteralPath $Published "$Work\plain.exe"
+      . (Take 'Copy-Item -LiteralPath $Published')
+      $copy = "$Proof\Ritmelli-1.1.3-setup.exe"
+      Want 'the mark of the copy' (& $mark $copy) 'none'
+      Want 'the streams of the copy' ((Get-Item -LiteralPath $copy -Stream *).Stream -join ' ') ':$DATA'
+      Want 'the bytes of the copy' (Get-FileHash -LiteralPath $copy).Hash (Get-FileHash -LiteralPath $Published).Hash
+      Want 'the mark of the file that was given' (& $mark $Published) '[ZoneTransfer] ZoneId=3'
+      "it has no mark and the same bytes; the file that was given keeps its '$(& $mark $Published)', and a copy with no Unblock-File has: '$(& $mark "$Work\plain.exe")'"
+    }
+    Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Screen {
+  delegate bool Each(IntPtr window, IntPtr more);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int size);
+  public static string[] Windows() {
+    var all = new List<string>();
+    EnumWindows(delegate(IntPtr w, IntPtr more) {
+      int process; var title = new StringBuilder(300); var kind = new StringBuilder(300);
+      GetWindowThreadProcessId(w, out process); GetWindowText(w, title, 300); GetClassName(w, kind, 300);
+      if (IsWindowVisible(w)) all.Add(w + "|" + process + "|" + kind + "|" + title);
+      return true;
+    }, IntPtr.Zero);
+    return all.ToArray();
+  }
+}
+'@
+    $value = { param($key, $name) $v = (Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue).$name; if ($null -eq $v) { 'absent' } else { "$v" } }
+    $windows, $policies = 'SOFTWARE\Microsoft\Windows\CurrentVersion', 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies'
+    "SEEN what decides a prompt here: elevated $(([Security.Principal.WindowsPrincipal]$me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)), EnableLUA $(& $value "HKLM:\$policies\System" 'EnableLUA'), " +
+      "SmartScreenEnabled $(& $value "HKLM:\$windows\Explorer" 'SmartScreenEnabled'), EnableSmartScreen $(& $value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen'), " +
+      "1806 of the zone 3 $(& $value "HKCU:\$windows\Internet Settings\Zones\3" '1806') and $(& $value "HKLM:\$windows\Internet Settings\Zones\3" '1806'), " +
+      "LowRiskFileTypes $(& $value "HKCU:\$policies\Associations" 'LowRiskFileTypes') and $(& $value "HKLM:\$policies\Associations" 'LowRiskFileTypes'), SEE_MASK_NOZONECHECKS '$env:SEE_MASK_NOZONECHECKS'"
+    [IO.File]::WriteAllText("$Work\answer.txt", 'the small program of the test ran')
+    foreach ($name in 'unmarked', 'marked') {
+      Remove-Item -LiteralPath "$Work\asked.txt" -ErrorAction SilentlyContinue
+      $there, $clock1 = [Screen]::Windows(), [Diagnostics.Stopwatch]::StartNew()
+      $caller = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = "$PSHOME\powershell.exe"; UseShellExecute = $false
+        Arguments = "-NoProfile -Command `"`$p = Start-Process -FilePath '$Work\$name.exe' -ArgumentList 'started' -PassThru`"" })
+      while (-not (Test-Path -LiteralPath "$Work\asked.txt") -and $clock1.Elapsed.TotalSeconds -lt 20) { Start-Sleep -Milliseconds 100 }
+      $ran, $took = (Test-Path -LiteralPath "$Work\asked.txt"), [math]::Round($clock1.Elapsed.TotalSeconds, 1)
+      $asks = @([Screen]::Windows() | Where-Object { $_ -notin $there } | ForEach-Object { $w, $id0, $rest = $_.Split('|', 3); "$((Get-Process -Id $id0 -ErrorAction SilentlyContinue).Name) $rest" })
+      "SEEN Start-Process on the $name file ($(& $mark "$Work\$name.exe")): $(if ($ran) { "it started in $took s, with no prompt" } else { "it did not start in $took s" }); its caller still waits: $(-not $caller.HasExited); new windows: $(if ($asks) { $asks -join '; ' } else { 'none' })"
+      if (-not $caller.WaitForExit(2000)) { $caller.Kill() }
     }
   }
   default { throw "no part $Part" }
