@@ -112,14 +112,18 @@
    removes, as :active comes on a touch anywhere on the key; Play and Save keep the press of the desk. The empty
    queue says so in the middle of the room under the name. On a phone too narrow for Up next, Shuffle, Repeat and
    Autoplay on one line, Autoplay goes under them. An empty layer around each of the three controls, for the finger,
-   takes a touch as tall as the keys of a row, and that of Autoplay stays under Shuffle and Repeat. */
+   takes a touch as tall as the keys of a row, and that of Autoplay stays under Shuffle and Repeat. It belongs to the
+   switch and covers the word too: Chrome gives a touch on a layer of the label to a button near it. So the switch has
+   no position of its own, and its pin lies in the flow, in the same place. */
 [data-role="phone"] #queue { display: flex; flex-direction: column; gap: 10px; line-height: normal; }
 [data-role="phone"] #queue header { flex-wrap: wrap; padding: 0; }
 [data-role="phone"] #queue h2 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: normal; }
 [data-role="phone"] #queue header :is(.shuffle, .repeat) { position: relative; z-index: 1; }
 [data-role="phone"] #queue header :is(.shuffle, .repeat)::after { content: ""; position: absolute; inset: -7px -4px; }
 [data-role="phone"] #queue .autoplay { position: relative; gap: 9px; font-size: 13.5px; }
-[data-role="phone"] #queue header .autoplay::after { content: ""; position: absolute; inset: -13px 0 -10px; }
+[data-role="phone"] #queue .switch { position: static; display: grid; padding: 2px; }
+[data-role="phone"] #queue .switch::before { content: ""; position: absolute; inset: -13px 0 -10px; }
+[data-role="phone"] #queue .switch::after { position: static; }
 [data-role="phone"] #queue .section {
   height: 38px; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--text);
 }
