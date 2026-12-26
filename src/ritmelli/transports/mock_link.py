@@ -215,16 +215,15 @@ class PageLink:
 
     async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
         due = self._loop.time() + BEAT
-        text = await outbox.get()
         with suppress(ConnectionError):
-            while text:
-                await socket.send_str(text)
+            while True:
                 try:
                     async with asyncio.timeout_at(due):
                         text = await outbox.get()
                 except TimeoutError:
                     due += BEAT
                     text = encode({"type": "beat"})
+                await socket.send_str(text)
         del self._senders[outbox]
 
     def _ask(
