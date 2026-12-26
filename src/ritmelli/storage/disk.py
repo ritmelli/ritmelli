@@ -135,6 +135,7 @@ def rewrite[T](
     The last two come only right after a read that gives the same. A folder that takes
     no new file fails with no wait."""
     temporaries: list[Path] = []
+    changed = f"{path.name} changed as it was saved"
 
     @cache
     def ready(held: Held) -> tuple[Path, T]:
@@ -144,13 +145,16 @@ def rewrite[T](
 
     def unchanged(held: Held) -> None:
         if contents(path) != held:
-            raise PermissionError(f"{path.name} changed as it was saved")
+            raise PermissionError(changed)
 
     def swap() -> T:
         held = contents(path)
         temporary, result = ready(held)
         unchanged(held)
-        kept(held)
+        try:
+            kept(held)
+        except FileNotFoundError as gone:
+            raise PermissionError(changed) from gone
         unchanged(held)
         os.replace(temporary, path)
         return result

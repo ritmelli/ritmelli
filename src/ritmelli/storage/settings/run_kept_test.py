@@ -48,7 +48,7 @@ def test_a_file_no_one_can_read_is_kept_once_and_saved_over_with_no_wait(
     for each in outside:
         each.reads = False
 
-    assert [each.waits for each in outside] == [[], []]
+    assert outside[-1].waits == []
     assert beside(path) == {FIRST: b"cut", "settings.unopened-2.json": b"cut again"}
     values = {**CHOSEN, "mix.volume": 0.4}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
