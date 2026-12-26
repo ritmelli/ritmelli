@@ -62,3 +62,10 @@ def test_a_ring_opens_on_its_map_and_one_of_another_version_lets_the_map_go(
     ring.heartbeat(True)
     assert int(written.record["batida_app"][0]) == 1000
     assert opens.call_args_list == [mock.call(layout.map, layout.size)] * 3
+    ticks, opens.side_effect = [1010], [mapped]
+    monkeypatch.setattr(filter_ring, "tick_ms", lambda: ticks[0])
+    reopened = filter_ring.opened_ring(layout)
+    assert reopened is not None
+    ticks[0] = 1520
+    reopened[0].heartbeat(True)
+    assert int(written.record["batida_app"][0]) == 1520
