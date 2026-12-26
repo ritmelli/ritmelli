@@ -21,6 +21,7 @@ STOP_TIMEOUT = 2.0
 SETTLE = 2.0
 SCRIPTS = "src/ritmelli/features"
 OPENED = ("pc", "phone", "remote")
+STEP_ROLES = (*OPENED, "public")
 STEP_KEYS = {"role", "command", "args", "reply", "state"}
 AT_ONCE = 8
 STDERR = 2
@@ -177,6 +178,10 @@ def _every_command(app: list[str]) -> list[str]:
 
 def _step(ports: dict[str, str], step: dict[str, Any]) -> list[str]:
     wrong = [f"{key} is not a key of a step" for key in sorted(step.keys() - STEP_KEYS)]
+    if "role" in step and step["role"] not in STEP_ROLES:
+        if "command" in step:
+            raise KeyError(step["role"])
+        return [*wrong, f"{step['role']!r} is not a role of a step"]
     if "command" in step or "reply" in step:
         status, said = _sent(ports, step["role"], step["command"], step["args"])
         got = {**said, "status": status}

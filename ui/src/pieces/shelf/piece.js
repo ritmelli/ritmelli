@@ -2,32 +2,32 @@ import { notice, noticeDone } from "../../notice.js";
 import { said } from "../../texts.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
+import { HAS_MENU } from "./menu.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { IconName } from "../icons.js" */
 
 const RESUME_PAST_SECONDS = 5;
-const HOP_PX = 6;
-const HOP_MS = 300;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+/** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
 /** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
@@ -71,7 +71,7 @@ function made(tag, name, text = "") {
 
 /**
  * @param {string} name
- * @param {string} drawing
+ * @param {IconName} drawing
  * @param {string} [text]
  */
 function item(name, drawing, text = "") {
@@ -86,7 +86,7 @@ export function mount(root, { send, mirror, t }) {
   let order = ORDERS[0];
   const choices = SOUND_ICONS.map((name) => {
     const named = t(`shelf.icon_${name || "default"}`);
-    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
+    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${iconOf(name)}</label>`;
   });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
@@ -95,7 +95,7 @@ export function mount(root, { send, mirror, t }) {
 <ul class="records"></ul>
 <div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
 <h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
-<div class="menu glass-floating" popover><div class="heading"></div><hr>${item("resume", "play")}
+<div class="menu glass-floating" ${HAS_MENU ? "popover" : "hidden"}><div class="heading"></div><hr>${item("resume", "play")}
 ${item("now", "play", t("shelf.play_now"))}${item("next", "plus", t("shelf.play_next"))}
 ${item("enqueue", "queue", t("shelf.add_to_queue"))}<hr>${item("quick-sounds", "bolt")}${item("rename", "edit", t("shelf.rename"))}
 ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "trash", t("shelf.delete"))}</div>
@@ -105,7 +105,7 @@ ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "tra
 ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("shelf.cancel")}</button> <button class="glass-key" value="save">${t("shelf.save_name")}</button></p>
 </form></dialog>
 <dialog class="glass-floating compact" aria-labelledby="shelf-delete-title"><form method="dialog"><h2 id="shelf-delete-title"></h2><p>${t("shelf.delete_text")}</p>
-<p><button class="glass-key">${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
+<p><button class="glass-key" autofocus>${t("shelf.cancel")}</button> <button class="glass-key delete" value="delete">${t("shelf.delete")}</button></p>
 </form></dialog>`;
   /** @param {string} name */
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
@@ -214,6 +214,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       };
       renaming.returnValue = "";
       openModal(renaming, more);
+      // The browser keeps where a form was scrolled when its dialog closes.
+      renaming.querySelector("form")?.scrollTo(0, 0);
       field.select();
     };
     toDelete.onclick = () => {
@@ -233,15 +235,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const play = made("button", "play");
     play.setAttribute("aria-label", t("shelf.play_from_start", { title: each.title }));
     play.title = each.title;
-    play.addEventListener("click", () => {
-      ask("play", { id: each.id });
-      if (twoDeck.matches && root.closest(".desk") && !reducedMotion.matches) {
-        li.animate(
-          [{ transform: "translateY(0)" }, { transform: `translateY(-${HOP_PX}px)`, offset: 0.35 }, { transform: "translateY(0)" }],
-          { duration: HOP_MS, easing: "ease-out" },
-        );
-      }
-    });
+    play.addEventListener("click", () => ask("play", { id: each.id }));
     const dot = made("span", "dot");
     dot.innerHTML = icon("play");
     play.append(shelfCover(each), dot);
@@ -249,6 +243,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const { song, artist } = splitTitle(each, t("shelf.untitled"));
     tag.append(made("span", "title", song), made("span", "artist", artist));
     play.append(tag);
+    li.append(play);
+    if (!HAS_MENU) return li;
     const more = made("button", "more");
     more.innerHTML = icon("more");
     more.setAttribute("aria-label", t("shelf.more", { title: each.title }));
@@ -258,7 +254,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       event.preventDefault();
       showMenu(each.id);
     });
-    li.append(play, more);
+    li.append(more);
     return li;
   }
 
@@ -352,8 +348,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     if (shown !== drawn) {
       drawn = shown;
       labelsDrawn = labels;
-      const inMenu = menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
-      if (!inMenu) menu.hidePopover();
+      const inMenu = HAS_MENU && menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
+      if (!inMenu) menu.hidePopover?.();
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
@@ -426,7 +422,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
       return;
     }
-    if (orders.checkVisibility()) {
+    if (seen(orders)) {
       orders.removeAttribute("data-held");
       return;
     }
@@ -438,7 +434,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     });
   });
   menu.addEventListener("click", () => menu.hidePopover());
-  addEventListener("resize", () => menu.hidePopover());
+  addEventListener("resize", () => menu.hidePopover?.());
   menu.addEventListener("toggle", () => {
     if (!opener) return;
     const open = menu.matches(":popover-open");

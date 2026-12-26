@@ -4,9 +4,11 @@ https:// address of YouTube and holds an id LINK finds skips the songs: its hit 
 video of that id.
 A hit the deck plays, loads or holds paused stays there, and goes on when paused.
 Otherwise a paused deck makes the mode now. A hit in the queue is never added twice:
-now plays that entry, queue answers with its place. A new hit over a day is refused;
-any other plays now when the deck is idle or ended. Once the app is closing, nothing
-plays. The reply says what happened, with the title and the place."""
+now plays that entry, queue answers with its place. For queue, a video only a similar
+entry holds counts as a new hit, which replaces that entry and, in the queue, keeps its
+qid. A new hit over a day is refused; any other plays now when the deck is idle or
+ended. Once the app is closing, nothing plays. The reply says what happened, with the
+title and the place."""
 
 import re
 from dataclasses import dataclass

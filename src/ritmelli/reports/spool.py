@@ -23,10 +23,18 @@ def fitted(report: dict[str, Json], /) -> bytes | None:
     return data if len(data) <= MOST_BYTES else None
 
 
-def json_files(folder: Path, /) -> list[Path]:
+def files_in(folder: Path, /) -> list[Path]:
     with suppress(FileNotFoundError):
-        return [path for path in folder.iterdir() if path.suffix == ".json"]
+        return [*folder.iterdir()]
     return []
+
+
+def unlinked(path: Path, /) -> bool:
+    try:
+        path.unlink()
+    except OSError:
+        return False
+    return True
 
 
 def oldest_first(files: list[Path], /) -> list[tuple[float, Path]]:
@@ -60,9 +68,10 @@ class Spool:
         path = self._waiting / f"{report['id']}.json"
         with self._lock:
             try:
-                timed = oldest_first(json_files(self._waiting))
-                over, leaving = self._past_the_most(self._read(timed), 1)
-                if len(leaving) < over:
+                kept = self._kept()
+                files = files_in(self._waiting)
+                timed = oldest_first(files)
+                if not self._makes_room(kept, len(files) + 1 - int(MOST_WAITING)):
                     return False
                 disk.write_bytes(path, data)
             except OSError:
@@ -71,8 +80,6 @@ class Spool:
             now = max([time.time(), *after])
             with suppress(OSError):
                 os.utime(path, (now, now))
-            for name in leaving:
-                self._leave(name)
             return True
 
     def waiting(self) -> list[dict[str, Json]]:
@@ -85,7 +92,7 @@ class Spool:
         with self._lock:
             with suppress(OSError):
                 self._sent.mkdir(exist_ok=True)
-                copies = in_the_order_they_left(json_files(self._sent))
+                copies = in_the_order_they_left(files_in(self._sent))
                 number = copies[-1][0] + 1 if copies else 1
                 copy = self._sent / f"{number}-{name}.json"
                 try:
@@ -97,8 +104,7 @@ class Spool:
                 same = [old for _, each, old in copies if each == name]
                 others = [old for _, each, old in copies if each != name]
                 for old in [*same, *others[: 1 - int(MOST_SENT)]]:
-                    with suppress(OSError):
-                        old.unlink()
+                    unlinked(old)
             self._leave(name)
 
     def drop(self, name: str, /) -> None:
@@ -112,43 +118,32 @@ class Spool:
                     self._leave(name)
 
     def _kept(self) -> dict[str, dict[str, Json]]:
-        read = self._read(oldest_first(json_files(self._waiting)))
-        for name in self._past_the_most(read, 0)[1]:
-            self._leave(name)
-        return {name: each for name, each in read.items() if name not in self._left}
-
-    def _read(self, timed: list[tuple[float, Path]], /) -> dict[str, dict[str, Json]]:
-        read: dict[str, dict[str, Json]] = {}
-        for _, path in timed:
+        files = files_in(self._waiting)
+        for path in files:
+            if path.suffix == ".tmp" or path.stem in self._left:
+                unlinked(path)
+        kept: dict[str, dict[str, Json]] = {}
+        reports = [path for path in files if path.suffix == ".json"]
+        for _, path in oldest_first(reports):
             report: Json = None
             with suppress(OSError):
                 with suppress(ValueError):
                     report = json.loads(path.read_bytes())
                 if not isinstance(report, dict) or report.get("id") != path.stem:
-                    report = {}
-                    self._left.add(path.stem)
-                read[path.stem] = report
-                if path.stem in self._left:
                     self._leave(path.stem)
-        return read
+                elif path.stem not in self._left:
+                    kept[path.stem] = report
+        return kept
 
-    def _past_the_most(
-        self, read: dict[str, dict[str, Json]], new: int, /
-    ) -> tuple[int, list[str]]:
-        there = {path.stem for path in json_files(self._waiting)}
-        copied: set[str] = set()
-        with suppress(OSError):
-            copies = in_the_order_they_left(json_files(self._sent))
-            copied = {name for _, name, _ in copies}
-        already_left = self._left | copied
-        automatic = {name for name in read if not read[name].get("by_person")}
-        allowed = there & (copied | automatic)
-        may_go = [name for name in read if name in allowed]
-        may_go.sort(key=lambda name: name not in already_left)
-        over = max(0, len(there) + new - int(MOST_WAITING))
-        return over, may_go[:over]
+    def _makes_room(self, kept: dict[str, dict[str, Json]], over: int, /) -> bool:
+        automatic = [name for name in kept if not kept[name].get("by_person")]
+        if len(automatic) < over:
+            return False
+        for name in automatic:
+            if over > 0 and unlinked(self._waiting / f"{name}.json"):
+                over -= 1
+        return over <= 0
 
     def _leave(self, name: str, /) -> None:
         self._left.add(name)
-        with suppress(OSError):
-            (self._waiting / f"{name}.json").unlink()
+        unlinked(self._waiting / f"{name}.json")
