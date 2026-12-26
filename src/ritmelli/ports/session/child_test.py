@@ -16,8 +16,9 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import Count, started
 from ritmelli.kernel.remote_test import Bump
-from ritmelli.ports.session import local_app
+from ritmelli.ports.session import local_app, pace, relink
 from ritmelli.ports.session.child import Asked, Child
+from ritmelli.ports.session.cut import QUEUE_ITEMS
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.outbound import Outbound
 from ritmelli.ports.session.relay_test import (
@@ -26,9 +27,11 @@ from ritmelli.ports.session.relay_test import (
     FROM_SERVER,
     HELLO,
     LATER,
+    LIMITS,
     Relay,
 )
 from ritmelli.ports.session.relink_test import Time
+from ritmelli.ports.session.states import STATES_PER_SECOND
 from ritmelli.transports.http_local import RoleOf
 from ritmelli.transports.http_local_test import Client, Planted, served
 
@@ -80,12 +83,13 @@ def between(
     said: Callable[[Bench], Awaitable[None]],
     given: Planted | None = None,
     role_of: RoleOf = by_token,
+    made: Callable[[], Relay] = Relay,
 ) -> None:
     """Fails also when an error of the child reached nobody, or was worth a report."""
     logged, told = map(request.getfixturevalue, ("caplog", "recorded"))
 
     async def talk(client: Client) -> None:
-        async with (relay := Relay()):
+        async with (relay := made()):
             bench = Bench(asked_of(client, relay), relay)
             try:
                 await said(bench)
@@ -157,3 +161,21 @@ def test_an_app_that_is_back_gives_its_caps_and_its_cut_snapshot_on_the_same_lin
 
     monkeypatch.setattr(local_app, "sleep", Time().sleep)
     between(request, said, given, role_of)
+
+
+def test_the_numbers_of_the_child_are_those_both_sides_share() -> None:
+    waits = relink.Waits(Time().clock)
+    ours = {
+        "resume_within_s": relink.LOST_S,
+        "retry_waits_s": [waits.after_drop() for _ in LIMITS["retry_waits_s"]],
+        "retry_reset_s": relink.STEADY_S,
+        "queue_items": QUEUE_ITEMS,
+        "states_per_second": STATES_PER_SECOND,
+        "commands_per_second": pace.COMMANDS_PER_SECOND,
+        "command_burst": pace.COMMAND_BURST,
+        "requests_per_minute": pace.REQUESTS_PER_MINUTE,
+        "request_burst": pace.REQUEST_BURST,
+        "song_changes_per_minute": pace.SONG_CHANGES_PER_MINUTE,
+        "song_change_burst": pace.SONG_CHANGE_BURST,
+    }
+    assert ours == {name: LIMITS[name] for name in ours}

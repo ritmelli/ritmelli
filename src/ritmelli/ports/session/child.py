@@ -1,5 +1,5 @@
 """One session: it follows the app on this PC as the `remote` role, and only then links
-to the relay."""
+to the relay, again after each drop."""
 
 import asyncio
 import json
@@ -8,6 +8,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
 from functools import partial
 from typing import Any, NamedTuple
+from weakref import WeakSet
 
 from aiohttp import ClientSession, WSCloseCode
 
@@ -43,19 +44,20 @@ async def first[T](*works: Coroutine[Any, Any, T]) -> T:
 
 
 class Child:
-    """What outlives a dropped link: the commands with their replies, and the snapshots
-    of the app."""
+    """What outlives a dropped link: the secret that opens the next one, the commands
+    with their replies, and the snapshots of the app."""
 
     def __init__(
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
         self._made = partial(Link, asked.relay, asked.app, out)
         self._link = self._made()
-        self._invite = asked.invite
+        self._secret = {"invite": asked.invite, "resume": None}
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
         rev, allows = self._states.rev, Pace(clock.now).allows
         self._commands = Commands(self._app.post, self._reply, rev, allows)
+        self._replying = WeakSet[asyncio.Task[Any] | None]()
         self._relink = Relink(self._once, say, clock)
         self._caps: dict[str, Any] = {"type": "caps"}
         self._new_caps = asyncio.Event()
@@ -90,8 +92,9 @@ class Child:
     async def _once(self, up: Callable[[], None]) -> str | None:
         link, code = self._made(), int(WSCloseCode.OK)
         try:
-            await link.open(invite=self._invite, resume=None)
+            welcome = await link.open(**self._secret)
             self._link = link
+            self._secret = {"invite": None, "resume": welcome.resume}
             await self._offer()
             self._states.again()
             up()
@@ -103,6 +106,8 @@ class Child:
         except OSError:
             ended = None
         finally:
+            for task in filter(None, self._replying):
+                task.cancel()
             await link.close(code)
         return ended
 
@@ -136,6 +141,9 @@ class Child:
         await self._link.say(snapshot)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
+        """One that its link does not take is lost, and the wait for it ends with that
+        link: on the next one the relay asks again."""
+        self._replying.add(asyncio.current_task())
         with suppress(OSError):
             await self._link.say(reply)
             self._states.replied(reply["rev"])
