@@ -1,7 +1,7 @@
 /**
  * The deck on air: the second it is at, a time as a clock, the time to the next transition, the tempo of a beat
  * transition and its pace as text, the tempo it plays at, the plan of a transition read at a second of the track on
- * air, how far the tracks crossed, and the track that went out.
+ * air, how far the tracks crossed, the track that went out, and the status of the deck.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -26,6 +26,17 @@ export const AFTER_S = 10;
 /** @param {Tools["mirror"]} mirror */
 export function nextOnAir(mirror) {
   return (mirror.meter?.aired ?? 0) > (mirror.state.playback?.anchor?.frame ?? 0);
+}
+
+/**
+ * The status of the deck, but playing while a slow stream leaves it with no sound, which the state gives as loading:
+ * the track still plays, and goes on by itself. A track on its way is told apart by its anchor, at frame 0 until it
+ * starts.
+ * @param {Tools["mirror"]} mirror
+ */
+export function deckStatus(mirror) {
+  const { status, anchor } = mirror.state.playback ?? {};
+  return status === "loading" && anchor?.frame ? "playing" : status;
 }
 
 /**
@@ -282,8 +293,8 @@ export function liveTransition(mirror, handover) {
   remember();
   return (tail = AFTER_S) => {
     const { playback, transition } = mirror.state;
-    const track = playback?.track;
-    if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
+    const track = playback?.track, status = deckStatus(mirror);
+    if (!track || playback.starting || (status !== "playing" && status !== "paused")) return null;
     const { done, stage } = transition ?? {};
     const preview = comingIn(mirror);
     if (preview) {
