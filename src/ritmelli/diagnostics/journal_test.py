@@ -52,7 +52,7 @@ def test_each_run_says_which_build_it_is_and_how_the_one_before_it_ended(
     ]
 
 
-def test_a_stuck_disk_holds_the_close_a_while_and_a_full_queue_ends_with_no_pause(
+def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_the_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     inside, leave = threading.Event(), threading.Event()
@@ -71,8 +71,6 @@ def test_a_stuck_disk_holds_the_close_a_while_and_a_full_queue_ends_with_no_paus
     monkeypatch.setattr(threading.Thread, "join", joined)
     made = journal.Journal(tmp_path, {})
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
-    for _ in range(2 * journal.SLICE + 1):
-        made.put({})
     made.put(stuck)
     inside.wait()
     for _ in range(journal.MOST_WAITING + 2):
@@ -80,11 +78,9 @@ def test_a_stuck_disk_holds_the_close_a_while_and_a_full_queue_ends_with_no_paus
     made.end("closed")
     leave.set()
     join(writer)
-    assert writer.daemon
-    assert (waited, slept) == ([journal.LAST_WORDS_S], [journal.PAUSE_S] * 3)
+    assert (writer.daemon, waited, slept) == (True, [1.0], [0.002] * 251)
     [_, *told, end] = lines(tmp_path / journal.FILE)
-    assert len(told) == 2 * journal.SLICE + 2 + journal.MOST_WAITING
-    assert (end["cause"], end["lost"]) == ("closed", 2)
+    assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 2)
 
 
 def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
