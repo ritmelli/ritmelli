@@ -13,6 +13,8 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.diagnostics.uncaught_test import outside_pytest
 from ritmelli.features.mix.state import MixState
 from ritmelli.health import rule, rules, watch
+from ritmelli.health.ends import DeckEnd
+from ritmelli.health.ends_test import ended, left
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, Rule, Wrong
 from ritmelli.kernel import State
@@ -60,11 +62,15 @@ def test_it_looks_at_a_steady_pace_when_there_is_a_meter_and_the_first_look_has_
     monkeypatch.setattr(watch, "time", clock)
     states = [State().put(MixState(volume=each)) for each in (0.1, 0.2, 0.3)]
     shown = iter([Snapshot(7, each) for each in states])
+    left()
+    ends = [DeckEnd(states[2], 20.0), DeckEnd(states[0], 30.0)]
+    for end in ends:
+        ended(*end)
     watch.start(shown.__next__, iter(heard).__next__, FOLDER)()
     [(first, itself), (second, before), (_, last)] = pairs
     assert (first is itself, first is before, second is last) == (True, True, True)
-    assert first == (1.0, states[0], heard[1], FOLDER)
-    assert second == (2.0, states[1], heard[3], FOLDER)
+    assert first == (1.0, states[0], heard[1], FOLDER, ends[0])
+    assert second == (2.0, states[1], heard[3], FOLDER, ends[1])
     assert waits == [watch.LOOK_S] * len(heard)
 
 

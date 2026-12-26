@@ -55,10 +55,9 @@ class Used:
             self.save(waiting=(name,) * in_use)
             run.delete_audio(DeleteAudio(name, in_use), events.append)
         elif action == "put back" and name in self.deleted and not on_shelf:
-            if not path.exists() and run.memory[0].saved == run.memory[0].shelf:
-                self.kept[name] = self.deleted[name]
-                path.write_bytes(self.kept[name])
-                os.utime(path, ns=(0, self.times[name]))
+            self.kept[name] = self.deleted[name]
+            path.write_bytes(self.kept[name])
+            os.utime(path, ns=(0, self.times[name]))
         elif action == "play" and self.playing != name:
             released = AudioReleased(str(self.here / f"{self.playing}.webm"))
             self.playing = name if on_shelf else None

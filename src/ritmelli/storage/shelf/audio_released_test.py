@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import pytest
@@ -15,7 +14,6 @@ from ritmelli.storage.effects import (
     SaveShelf,
 )
 from ritmelli.storage.shelf import run
-from ritmelli.storage.shelf.waiting_test import hold
 
 NEW = Record("fixture0001", "New", None, None, None, None, "2000")
 BARE = AudioFile("fixture0001", "fixture0001.webm")
@@ -57,29 +55,6 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
     run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     run.save_shelf(SaveShelf((NEW,)), events.append)
     run.audio_released(AudioReleased(str(audio)), events.append)
-
-    assert audio.read_text("utf-8") == "fixture0001.webm"
-
-
-def test_a_record_back_on_a_shelf_that_was_not_saved_keeps_its_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    audio = tmp_path / "library" / "fixture0001.webm"
-    events: list[Event] = []
-    run.opened(tmp_path, State())
-    for _ in range(2):
-        run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
-        audio.write_text("fixture0001.webm")
-        os.utime(audio, (1, 1))
-        run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
-        audio.unlink()
-    audio.write_text("fixture0001.webm")
-    os.utime(audio, (1, 1))
-    hold(monkeypatch, "shelf.json")
-    with pytest.raises(PermissionError):
-        run.save_shelf(SaveShelf((NEW,)), events.append)
-    hold(monkeypatch)
-    run.opened(tmp_path, State())
 
     assert audio.read_text("utf-8") == "fixture0001.webm"
 

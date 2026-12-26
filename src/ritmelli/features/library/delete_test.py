@@ -54,12 +54,10 @@ def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> 
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )
+    saved = SaveShelf((ONE, THREE), waiting=("r2",))
     assert run(START, Delete("r2")) == Outcome(
         START.put(LibraryState(shelf=(ONE, THREE))),
-        effects=(
-            SaveShelf((ONE, THREE), waiting=("r2",)),
-            DeleteAudio("r2", in_use=True),
-        ),
+        effects=(saved, DeleteAudio("r2", in_use=True)),
         events=(TempoAsked(),),
     )
     assert run(START, Delete("r3")) == Outcome(

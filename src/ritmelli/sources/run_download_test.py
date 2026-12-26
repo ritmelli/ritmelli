@@ -1,3 +1,4 @@
+import os
 import queue
 import re
 import sys
@@ -62,11 +63,15 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     onced = plant_once(monkeypatch)
+    deleted, other = tmp_path / "abcdefghijk.webm", tmp_path / "other.webm"
+    for path in (deleted, other):
+        path.touch()
+        os.utime(path, (1, 1))
     run.download_into(tmp_path)
     effect = DownloadAudio("j1", "planted:abcdefghijk")
     events: list[Event] = []
     run.download_audio(effect, events.append)
-    assert events == []
+    assert (events, other.stat().st_mtime, deleted.stat().st_mtime > 1) == ([], 1, True)
     [(name, request, timeout, progress, done)] = onced
     sent = {"op": "download", "target": "abcdefghijk", "folder": str(tmp_path)}
     assert (name, request, timeout) == ("planted", sent, None)
@@ -81,6 +86,8 @@ def test_a_download_sends_progress_then_its_file_and_when_it_came(
         DownloadProgressed("j1", 0.5),
         Downloaded(effect, "abcdefghijk.webm", HIT, added),
     ]
+    run.download_audio(DownloadAudio("j2", "planted:https://e.com/a"), events.append)
+    assert other.stat().st_mtime > 1
 
 
 def test_a_download_with_no_folder_fails_without_a_child(
@@ -98,7 +105,7 @@ def test_a_download_whose_child_cannot_start_fails_with_its_reason(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     plant_child_that_cannot_start(monkeypatch)
-    monkeypatch.setattr(run, "downloads", tmp_path)
+    monkeypatch.setattr(run, "downloads", tmp_path / "library")
     effect = DownloadAudio("j1", "planted:abcdefghijk")
     events: list[Event] = []
     run.download_audio(effect, events.append)
