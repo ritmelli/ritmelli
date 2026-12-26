@@ -26,21 +26,26 @@ function apart(name) {
  * then. So does its mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the
  * focus. A press on the dialog does nothing under it once it is gone. The click of the keyboard has no press, and
  * always counts. A screen reader presses as a mouse does, on the part it clicks. The focus starts on the title, since
- * the window can come forward while the person types. It goes back there when another link takes the dialog, with the
+ * the window can come forward while the person types. It goes back there when another lookup takes the dialog, with the
  * text at its top, and when a press does not count: the browser takes it to Join on the press, where a Space would then
  * join. On Join, Not now and the box only the main button counts, since the press of any other one takes the focus too
  * and brings no click. Off them the middle one scrolls the text. No press drags the text that is selected, since the
  * browser sends no click after a drag. The microphone is offered only where it can go without the music, and comes
- * unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * unmarked for each lookup. Its box is outside the form, where Enter would answer with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
  *
- * `ask` is the last invite the dialog showed, a new object for each one and each time a refusal opens the dialog again,
- * so a press from before that is old. Its `until` is the revision of the state from which that invite asks again: -1
- * until the app replies to the answer, and then the one of the reply, since a state from before it still holds the
- * offer. The browser sends the close event of a dialog a frame later, or only once the page is seen again: by then
- * another offer can have opened the dialog.
+ * `ask` is the last lookup the dialog showed, a new object for each one and each time a refusal opens the dialog again,
+ * so a press from before that is old. The same invite with no error, after it `failed`, is another lookup: the person
+ * opened the link again. `until` is the revision of the state from which that invite asks again: -1 until the app
+ * replies to the answer, and then the one of the reply, since a state from before it still holds the offer. The browser
+ * sends the close event of a dialog a frame later, or only once the page is seen again: by then another offer can have
+ * opened the dialog.
+ *
+ * `stale` is the state the page had as the app went out of reach. The page hears that the app is back before the next
+ * state comes, and the offer can be gone in that one, so nothing is drawn from the stale one. An answer that fails
+ * meanwhile opens nothing over the card of the app out of reach: if the next state still holds the offer, it asks anew.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -59,7 +64,8 @@ export function mount(root, { send, mirror, t }) {
   voiceText.textContent = t("offer.voice_text");
   yes.textContent = t("offer.join");
   refract(dialog, "floating");
-  let ask = { invite: "", until: -1 };
+  let ask = { invite: "", until: -1, failed: false };
+  let stale = /** @type {Tools["mirror"]["state"] | null} */ (null);
   let press = { part: /** @type {Element | null} */ (null), ask };
 
   /**
@@ -78,19 +84,22 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
+    if (!mirror.online) stale = mirror.state;
+    if (mirror.state === stale) return;
     const { offer, current, voice_ready: voiceReady } = mirror.state.session ?? {};
     if (!offer) {
-      ask = { invite: "", until: -1 };
+      ask = { invite: "", until: -1, failed: false };
       dialog.close();
       return;
     }
     const { invite, by, place, error } = offer;
     const same = invite === ask.invite;
+    const failed = Boolean(error);
     if (same && mirror.rev < ask.until) return;
     const asked = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
     title.textContent = error ? t("offer.failed") : asked;
     what.textContent = error ? said(error) : t("offer.what");
-    leaves.hidden = !current || Boolean(error);
+    leaves.hidden = !current || failed;
     leaves.textContent = t("offer.leaves", { place: apart(current?.place ?? "") });
     const held = document.activeElement;
     if (error && (held === voice || held === yes)) title.focus();
@@ -98,8 +107,11 @@ export function mount(root, { send, mirror, t }) {
     label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
-    if (same && ask.until < 0) return;
-    ask = { invite, until: -1 };
+    if (same && ask.until < 0 && (failed || !ask.failed)) {
+      ask.failed = failed;
+      return;
+    }
+    ask = { invite, until: -1, failed };
     voice.checked = false;
     if (dialog.open) {
       title.focus();
@@ -121,7 +133,8 @@ export function mount(root, { send, mirror, t }) {
     if (!reply.ok) notice(reply.error);
     if (!reply.ok && ask === mine) {
       ask = { ...mine };
-      open();
+      if (mirror.state === stale) ask.invite = "";
+      else open();
     }
     draw();
   });
