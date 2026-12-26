@@ -181,5 +181,6 @@ def test_both_shapes_give_the_same_suggestions_past_what_is_unknown() -> None:
     assert [shape.suggestions("paper") for shape in shapes] == [expected, expected]
     assert shapes[0].asked == [("music/get_search_suggestions", {"input": "paper"})]
     assert Suggesting({"trackingParams": "abc"}).suggestions("paper") == ([], [])
+    listed_unknown = {"sectionListRenderer": {"contents": [unknown]}}
     with pytest.raises(KeyError, match="no known section: itemSectionRenderer"):
-        Suggesting({"contents": [unknown]}).suggestions("paper")
+        Suggesting({"contents": [listed_unknown]}).suggestions("paper")
