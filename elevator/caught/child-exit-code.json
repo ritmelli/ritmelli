@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/ports/process/child_exit_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T01:56:41+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/process/child_exit_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T01:56:41+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "a59d485bf5f0eab25b50429c60a76dd73c2e36276f1ea94b0f0de9080094304b"
+  "fingerprint": "5e0ba00df97756c4f512dde545107a6081fbb3d3f0d072b38ad876058a666036"
 }

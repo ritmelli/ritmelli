@@ -69,8 +69,7 @@ class Child:
             self._input.close()
 
     def kill(self, cause: Cause = "app") -> None:
-        """The first cause stays. A child that ended by itself still takes one until
-        its exit code is known, so only a cause read before its output ends counts."""
+        """The first cause stays."""
         if self._process.poll() is None:
             self.cause = self.cause or cause
             terminate(self.pid)

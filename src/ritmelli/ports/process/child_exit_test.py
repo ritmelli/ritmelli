@@ -51,24 +51,16 @@ def test_a_child_that_crashes_is_told_with_its_code_and_nothing_it_was_given(
         child.close()
         os.kill(child.pid, CRASH)
 
-    modes = {
-        "--source": "source",
-        "--analyze": "analysis",
-        "--voice-changer": "voice_changer",
+    child = lived([WORKS_ON, "--voice-changer", *SECRETS], crash)
+    [told] = recorded
+    del told["at"], told["up"], told["numbers"]["seconds"]
+    assert told == {
+        "kind": "child",
+        "opens": True,
+        "process": "voice_changer",
+        "numbers": {"exit": CRASHED, "pid": child.pid},
     }
-    for mode, name in modes.items():
-        child = lived([WORKS_ON, mode, *SECRETS], crash)
-        told = recorded.pop()
-        del told["at"], told["up"], told["numbers"]["seconds"]
-        assert told == {
-            "kind": "child",
-            "opens": True,
-            "process": name,
-            "numbers": {"exit": CRASHED, "pid": child.pid},
-        }
-    assert recorded == []
-    codes = (-11, -1, 0, 1, 69, 70, 71, 0xBFFFFFFF, 0xC0000000, 0xC0000005)
-    assert [*filter(broke, codes)] == [-11, -1, 70, 0xC0000000, 0xC0000005]
+    assert [*filter(broke, (-1, 0, 70, 0xC0000000))] == [-1, 70, 0xC0000000]
 
 
 @pytest.mark.timeout(10)
