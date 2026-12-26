@@ -47,6 +47,14 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
     told = run.MicMute().of(target_of(FIRST))
     assert told is not None
     assert (told(), told()) == (True, False)
+    mic.meanwhile = [True, False]
+    late = run.MicMute().of(target_of(FIRST))
+    assert late is not None
+    answers = list[bool | None]()
+    for fails, on in [("GetMute", False), ("", False), ("", True), ("GetMute", True)]:
+        mic.failing, mic.muted = fails, on
+        answers.append(late())
+    assert answers == [None, True, True, None]
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: Pc) -> None:
@@ -93,11 +101,12 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     assert [read() for read in old if read] == [None, None, None, None, True]
     del old[-1]
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
-    cycle: list[Any] = [run.MicMute().of(target_of(SECOND))]
-    cycle.append(cycle)
-    del cycle
-    gc.collect()
-    assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
+    for collect in (gc.collect, partial(in_a_thread, gc.collect)):
+        cycle: list[Any] = [run.MicMute().of(target_of(SECOND))]
+        cycle.append(cycle)
+        del cycle
+        collect()
+        assert (second.called[-1], pc.alive()) == (UNREGISTER, 0), collect
 
 
 @pytest.mark.parametrize("fails", [False, True])
