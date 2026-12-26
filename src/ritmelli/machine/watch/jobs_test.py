@@ -8,8 +8,8 @@ from ritmelli.diagnostics import box
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.effect import RAILS
 from ritmelli.machine.watch import jobs
-from ritmelli.machine.watch.start import StallWatch
-from ritmelli.machine.watch.start_test import NIGHT, Pc
+from ritmelli.machine.watch.start import Clocks, StallWatch
+from ritmelli.machine.watch.start_test import NIGHT, SLEPT, Pc
 from ritmelli.sources.run import RESOLVE_TIMEOUT
 from ritmelli.sources.standby import PREPARE
 
@@ -49,14 +49,14 @@ def told(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Tell:
             for name, seconds in effects:
                 lived[thread] += [box.Job(next(numbers), rail, name, thread)] * seconds
         recorded.clear()
-        watched = StallWatch([], -2.0)
-        watched.turn(-1.0, last=False)
+        watched = StallWatch([], Clocks(-2.0, -2.0, 0.0))
+        watched.turn(Clocks(-1.0, -1.0, 0.0), last=False)
         for second in range(max(map(len, lived.values())) + 2):
             for now in (float(second), second + 0.99):
                 running.clear()
                 current = [made[second] for made in lived.values() if made[second:]]
                 running.update({each.thread: each for each in current if each.name})
-                watched.turn(now, last=False)
+                watched.turn(Clocks(now, now, 0.0), last=False)
         return [(each["code"], each.get("job"), each["numbers"]) for each in recorded]
 
     return tell
@@ -116,11 +116,14 @@ def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
 def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def held(*turns: float, closed: float = 0.0) -> list[tuple[str, Any]]:
+    def held(
+        *turns: Clocks | float, closed: Clocks | float = 0.0
+    ) -> list[tuple[str, Any]]:
         monkeypatch.setitem(box.running, 0, box.Job(0, "box", "skip", 0))
-        return Pc(recorded, monkeypatch).told(*turns, sound="", closed=closed)
+        return Pc(recorded, monkeypatch, 0).told(*turns, closed=closed)
 
     stall = ("stall.box", {"seconds": 5.0})
-    assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [stall, ("stall.box", over(6))]
+    ended = ("stall.box", over(6))
+    assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]
     assert held(*[0.0] * 6, closed=NIGHT) == [stall, ("stall.box", over(5))]
-    assert held(NIGHT, *[0.0] * 6) == [stall, ("stall.box", over(6))]
+    assert held(NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]

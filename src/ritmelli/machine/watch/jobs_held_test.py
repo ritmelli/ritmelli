@@ -49,7 +49,7 @@ def test_an_effect_that_holds_a_thread_of_the_app_is_told_with_the_line_it_stand
     assert reply.result(1)
     keeper.stop()
     look(watched, due + 1.0)
-    [stall, _] = recorded
+    [stall, _] = [each for each in recorded if not callable(each)]
     assert (stall["code"], stall["job"]) == (code, "Ask")
     stuck = stall["threads"][0]
     assert stuck["stuck"]
@@ -74,8 +74,8 @@ def test_two_effects_stuck_on_one_rail_are_each_told_with_its_own_thread_marked(
     runs = zip(kinds, (resolves, searches), strict=True)
     railed = box.railed({kind: Executor(kind, "sources", run) for kind, run in runs})
     threads = [
-        threading.Thread(target=each.run, args=(None, None), daemon=True)
-        for each in railed.values()
+        threading.Thread(target=each.run, args=(kind(), None), daemon=True)
+        for kind, each in railed.items()
     ]
     for each in threads:
         each.start()
@@ -87,7 +87,7 @@ def test_two_effects_stuck_on_one_rail_are_each_told_with_its_own_thread_marked(
     for each in threads:
         each.join()
     ours = {"resolves", "searches"}
-    stands = {each["job"]: stuck_in(each) & ours for each in recorded}
+    stands = {e["job"]: stuck_in(e) & ours for e in recorded if not callable(e)}
     assert stands == {"Resolve": {"resolves"}, "Search": {"searches"}}
 
 
@@ -122,12 +122,12 @@ def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
     watched = jobs.Jobs()
     for now in (0.0, 30.0, 31.0, 61.0, 62.0):
         look(watched, now)
-    assert recorded == []
+    assert all(map(callable, recorded))
     monkeypatch.setattr(threading, "enumerate", threads)
     taken()
     look(watched, 63.0)
     look(watched, 93.5)
     left.put(None)
     thread.join(1)
-    [told] = recorded
+    [told] = [each for each in recorded if not callable(each)]
     assert (told["numbers"], thread.is_alive()) == ({"seconds": 30.5}, False)
