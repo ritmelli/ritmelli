@@ -34,6 +34,12 @@ def test_a_stall_is_told_when_it_is_due_and_when_it_is_over(recorded: Told) -> N
     assert said == [("stall", "stall.sound", True), ("health", "stall.sound", False)]
     numbers = [each["numbers"] for each in recorded]
     assert numbers == [{"seconds": 3.0}, {"over": True, "lasted_seconds": 8.0}]
+    for third_look, seconds in ((256.001, 3.0), (256.0006, 3.0), (256.0, 3.999)):
+        recorded.clear()
+        part = scripted("xxxx", 253.001)
+        for now in (254.001, 255.001, third_look, third_look + 1.0):
+            part.see(now)
+        assert [each["numbers"] for each in recorded] == [{"seconds": seconds}]
 
 
 def test_a_part_that_comes_and_goes_for_5_min_leaves_two_lines_a_minute_at_most(

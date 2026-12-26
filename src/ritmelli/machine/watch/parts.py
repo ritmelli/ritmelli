@@ -35,7 +35,7 @@ class Part:
 
     def see(self, now: float, /) -> None:
         went_on, thread = self._ask()
-        lasted = now - self._went_on
+        lasted = round(now - self._went_on, 3)
         if went_on:
             self._went_on = now
             if self.told:
