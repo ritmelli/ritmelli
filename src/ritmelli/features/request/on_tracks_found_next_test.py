@@ -14,6 +14,7 @@ from ritmelli.features.request.on_tracks_found_test import (
     NEW,
     NEW_TRACK,
     ONE,
+    Q1,
     R1,
     ZERO,
     asked,
@@ -78,3 +79,25 @@ def test_a_pasted_live_link_in_the_queue_is_the_video_its_stream_gave() -> None:
     assert found(start, (STREAMED,), "queue") == Outcome(start, result=already)
     other = found(start, (STREAMED, NEW), "now another")
     assert other == asked(start, NEW_TRACK, "New")
+
+
+def test_a_similar_entry_asked_for_is_queued_as_a_new_hit_once_or_plays_now() -> None:
+    similar = Entry("q2", "mock:two", "Two", similar=True)
+    asked_for = Entry("q3", NEW.ref, "New", similar=True, seed_title="Zero")
+    entry = Entry(
+        "q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video
+    )
+    second = QueueState((similar, asked_for), next_qid=5)
+    first = QueueState((replace(asked_for, pinned=True), Q1), next_qid=5)
+    playing = State().put(PlaybackState(ZERO, "playing"))
+    for queue, items in ((second, (entry, similar)), (first, (entry, Q1))):
+        assert found(playing.put(queue), (NEW,), "queue") == Outcome(
+            playing.put(QueueState(items, next_qid=6)),
+            events=(NextChanged(), TempoAsked()),
+            result=Requested("queued", "New", 1),
+        )
+    left = State().put(replace(second, items=(similar,)))
+    assert found(State().put(second), (NEW,), "queue") == asked(left, NEW_TRACK, "New")
+    twice = playing.put(replace(first, items=(*first.items, replace(entry, qid="q4"))))
+    already = Requested("already_queued", "New", 3)
+    assert found(twice, (NEW,), "queue") == Outcome(twice, result=already)

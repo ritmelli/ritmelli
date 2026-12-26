@@ -94,14 +94,19 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
     return Outcome(state, events=(asked,), result=said)
 
 
-def _added(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
+def _without(state: State, qid: str, /) -> State:
+    taken = take(state, qid)
+    return taken[0] if taken else state
+
+
+def _added(state: State, track: Track, now: bool, old: str, /) -> Outcome[Requested]:
     if too_long(track.duration):
         return Outcome(state, rejected=Rejected("request.too_long"))
     if now or state[PlaybackState].status in ("idle", "ended"):
-        return _asked(state, track, track.title)
+        return _asked(_without(state, old), track, track.title)
     counted, entry = numbered(state, entry_of(track))
     placed, at = place(counted, entry, False)
-    ordered = order_by_tempo(placed)
+    ordered = order_by_tempo(_without(placed, old))
     said = Requested("queued", track.title, at + 1)
     events = (*next_changed(state, ordered.state), TempoAsked())
     events = (*events, *ask_album_tracks(ordered))
@@ -112,13 +117,15 @@ def _queued(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
     items, video = state[QueueState].items, video_of(state, track.ref)
     held = [video_of(state, each.ref, each.video) for each in items]
     same = [at for at, each in enumerate(held) if each == video]
-    if not same:
-        return _added(state, track, now)
-    taken = take(state, items[same[0]].qid) if now else None
-    if taken is None:
-        said = Requested("already_queued", track.title, same[0] + 1)
+    first = items[same[0]].qid if same else ""
+    taken = take(state, first) if now else None
+    if taken is not None:
+        return _asked(*taken, track.title)
+    chosen = [at for at in same if not items[at].similar]
+    if chosen:
+        said = Requested("already_queued", track.title, chosen[0] + 1)
         return Outcome(state, result=said)
-    return _asked(*taken, track.title)
+    return _added(state, track, now, first)
 
 
 def answered(state: State, event: TracksFound | SongsFound, /) -> Outcome[Requested]:

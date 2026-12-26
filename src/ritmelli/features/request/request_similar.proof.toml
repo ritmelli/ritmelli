@@ -1,0 +1,31 @@
+[seed.playback]
+status = "playing"
+track = {ref = "mock:one", title = "One"}
+
+[seed.queue]
+next_qid = 3
+items = [
+    {qid = "q1", ref = "mock:two", title = "Two", similar = true, seed_title = "One"},
+    {qid = "q2", ref = "mock:three", title = "Three", similar = true, seed_title = "One"},
+]
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "three", mode = "queue"}
+reply = {ok = true, data = {outcome = "queued", title = "Three", position = 1}}
+state = {"queue.items" = [{ref = "mock:three", similar = false}, {qid = "q1", ref = "mock:two", similar = true}]}
+
+[[step]]
+role = "pc"
+command = "stop"
+args = {}
+reply = {ok = true}
+state = {"playback.status" = "idle"}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "two", mode = "queue"}
+reply = {ok = true, data = {outcome = "playing_now", title = "Two"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "mock:two", similar = false}, "queue.items" = [{ref = "mock:three", similar = false}]}
