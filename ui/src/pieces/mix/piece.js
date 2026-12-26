@@ -119,7 +119,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {"volume" | "monitor_volume" | "mic_volume"} command
    * @param {boolean} cubed
    * @param {() => number} read
-   * @param {(gain: number, replied?: (reply: Reply) => void) => void} moved
+   * @param {(gain: number, going?: () => void, replied?: (reply: Reply) => void) => void} moved
    */
   function fader(command, cubed, read, moved) {
     const row = /** @type {HTMLElement} */ (root.querySelector(`.${command.replace("_", "-")}`));
@@ -147,7 +147,7 @@ export function mount(root, { send, mirror, t }) {
     const stay = ({ level, at, known }) => {
       const mine = { level, at, known, rev: Infinity };
       edit = mine;
-      moved(level, (reply) => {
+      moved(level, () => known.push(level), (reply) => {
         mine.rev = reply.ok ? reply.rev : -1;
         draw();
       });
@@ -180,7 +180,7 @@ export function mount(root, { send, mirror, t }) {
       paint(gain);
       if (alone()) {
         kept = null;
-        const seen = mirror.rev < 0 ? [gain] : [read(), gain];
+        const seen = mirror.rev < 0 ? [] : [read()];
         stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])] });
         return;
       }
@@ -215,8 +215,11 @@ export function mount(root, { send, mirror, t }) {
     for (const each of faders) each();
   }
 
-  fader("volume", true, () => now().mix.volume, (level, replied) => {
-    soon("volume", () => send("volume", { level }), replied);
+  fader("volume", true, () => now().mix.volume, (level, going, replied) => {
+    soon("volume", () => {
+      going?.();
+      return send("volume", { level });
+    }, replied);
   });
   fader(
     "monitor_volume",
