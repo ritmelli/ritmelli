@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from ritmelli.sources.youtube import address, attested, client
-from ritmelli.sources.youtube.address_moment_test import PLAYLIST, requested
+from ritmelli.sources.youtube.address_moment_test import IDS, PLAYLIST, requested
 from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
@@ -133,7 +133,7 @@ def test_the_download_of_a_playlist_leaves_the_file_of_its_first_video_only(
 
     plant_youtube_dl(monkeypatch, {PLAYLIST: downloads})
     assert download(PLAYLIST, tmp_path, lambda _: None) == {
-        "file": "abcdefghijk.webm",
-        "hit": client.hit("abcdefghijk", "Paper Moons", 186.0, "Lumen Vale"),
+        "file": f"{IDS[0]}.webm",
+        "hit": client.hit(IDS[0], "Paper Moons", 186.0, "Lumen Vale"),
     }
-    assert [left.name for left in tmp_path.iterdir()] == ["abcdefghijk.webm"]
+    assert [left.name for left in tmp_path.iterdir()] == [f"{IDS[0]}.webm"]

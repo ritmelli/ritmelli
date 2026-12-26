@@ -13,8 +13,8 @@ from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
 
 PLAYLIST = "https://www.youtube.com/playlist?list=PLabcdefghijk"
-IDS = ("abcdefghijk", "bcdefghijkl", "cdefghijklm")
-VIDEOS = [SONG | {"id": each, "url": f"https://media.example/{each}"} for each in IDS]
+IDS = (VIDEO, "bcdefghijkl", "cdefghijklm")
+VIDEOS = [SONG | {"id": each, "url": STREAM.replace(VIDEO, each)} for each in IDS]
 
 
 def requested(options: dict[str, Any]) -> list[dict[str, Any]]:
