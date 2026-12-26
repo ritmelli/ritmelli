@@ -5,9 +5,12 @@ import { browserKeeps, pageKeyActs } from "../overlay.js";
 
 /**
  * The keys of the track on the deck, on the whole page, for the piece that shows that track: Space plays or pauses it
- * through `toggle`, and Esc stops it, each when `pageKeyActs` lets a key of the page act. Space keeps the page from
- * scrolling, also held or while the search is open, but not with a Ctrl, Alt or Windows key held, nor while
- * `browserKeeps` leaves it to the browser.
+ * through `toggle`, and Esc stops it, each when `pageKeyActs` lets a key of the page act. Esc also stops a deck left
+ * empty by a stream that failed (`queue.play_failed`), since autoplay can be waiting to try the next track, and leaves
+ * any other error on the screen. Space keeps the page from scrolling, also held or while the search is open, but not
+ * with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role that may not
+ * send toggle neither key acts, so a Space meant for something else never pauses the music of everyone. The page still
+ * keeps that Space, so it does not press the button that has the focus either.
  * @param {Tools} tools
  * @param {() => void} toggle
  */
@@ -16,9 +19,10 @@ export function pageKeys({ send, mirror }, toggle) {
     const space = event.code === "Space";
     const held = event.ctrlKey || event.metaKey || event.altKey;
     if (space && !held && !browserKeeps(event.target)) event.preventDefault();
-    if (!pageKeyActs(event)) return;
+    if (!mirror.caps.includes("toggle") || !pageKeyActs(event)) return;
+    const deck = mirror.state.playback;
     if (space) toggle();
-    else if (event.key === "Escape" && mirror.state.playback?.track) {
+    else if (event.key === "Escape" && (deck?.track || deck?.error?.key === "queue.play_failed")) {
       event.preventDefault();
       send("stop", {}).then((reply) => {
         if (!reply.ok) notice(reply.error);

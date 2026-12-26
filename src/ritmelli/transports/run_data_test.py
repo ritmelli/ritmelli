@@ -2,7 +2,7 @@ import json
 import logging
 import shutil
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from pathlib import Path
@@ -11,10 +11,11 @@ from urllib.parse import urlsplit
 import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
-from ritmelli.diagnostics.calls import Record
-from ritmelli.features.library.state import CoversDue
+from ritmelli.audio.run import meter
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
+from ritmelli.health import shelf_gone, watch
 from ritmelli.kernel import Effect, Emit, Event, Role
 from ritmelli.kernel.codec import Json
 from ritmelli.kernel.effect import Executor, executors
@@ -28,6 +29,7 @@ from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import asked, cold, heard, quiet
 from ritmelli.transports.run_test import first as first
 
@@ -176,7 +178,21 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def watched(
+        snapshot: object, read: object, data_folder: Path, /
+    ) -> Callable[[], None]:
+        kept = getattr(snapshot, "__func__", None)
+        happened.append(("watch started", kept, read, data_folder))
+        return lambda: happened.append("watch stopped")
+
+    def counted(shown: LibraryState, data_folder: Path, /) -> None:
+        happened.append(("shelf counted", shown, data_folder))
+
+    library = tmp_path / "Ritmelli" / "library"
+    library.mkdir(parents=True)
+    (library / "library.json").write_text("cut", "utf-8")
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(shelf_gone, "check", counted)
     monkeypatch.setattr(run, "download_into", happened.append)
     monkeypatch.setattr(children, "warm", happened.append)
     monkeypatch.setattr(children, "close", lambda: happened.append("closed"))
@@ -184,28 +200,33 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
-    library = tmp_path / "Ritmelli" / "library"
+    shown = LibraryState(unread=("library/library.json",))
     assert happened == [
+        ("shelf counted", shown, tmp_path / "Ritmelli"),
         library,
         "youtube",
         "sound started",
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
+        ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
         "keeper stopped",
+        "watch stopped",
         "sound stopped",
         "closed",
     ]
 
 
 def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
-    first: list[object], recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+    first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def show(*_: object) -> None:
         logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    assert [told["where"] for told in recorded] == ["aiohttp.server"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
+    assert faults == ["aiohttp.server"]

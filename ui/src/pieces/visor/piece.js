@@ -1,9 +1,9 @@
 import { notice } from "../../notice.js";
-import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, deckStatus, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
-import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
+import { STEP_S, ask, hush, isKept, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -471,7 +471,7 @@ export function mount(root, tools, summary) {
   function sync() {
     const deck = mirror.state.playback;
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
-    const go = deck?.status === "playing" && !deck.starting;
+    const go = deckStatus(mirror) === "playing" && !deck?.starting;
     const repeat = Boolean(deck?.repeat);
     if (anchored !== mark) {
       clearDrag();
@@ -483,13 +483,15 @@ export function mount(root, tools, summary) {
     [running, looping] = [go, repeat];
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
-    const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
+    const next = mirror.state.queue?.items[0]?.ref ?? "";
+    // A jump drops the plan until it is made again. A record of the shelf, drawn whole from its file, stays kept.
+    const queued = coming || (next.startsWith("shelf:") && isKept(next)) ? next : "";
     const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
     // Widening the desk can bring the last beats back into view after the old stream has closed.
-    const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
+    const earlier = mixes.map((mix) => mix.out.ref).filter(isKept);
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "", ...earlier);
+    else ask(tools, queued, gone ?? "", ...earlier);
     wake();
   }
 

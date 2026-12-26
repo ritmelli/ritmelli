@@ -39,8 +39,8 @@ ANCHORED = {
 }
 
 
-def mirror_events() -> set[str]:
-    source = (ui_folder() / "src" / "mirror.js").read_text("utf-8")
+def page_events() -> set[str]:
+    source = (ui_folder() / "src" / "transports" / "local.js").read_text("utf-8")
     return set(LISTENER.findall(source)) - BROWSER_EVENTS
 
 
@@ -92,7 +92,7 @@ def test_the_alien_stays_and_the_pedal_comes_last_only_when_the_seed_brings_one(
     ) == (count, True, after, delay)
 
 
-def test_the_mock_stream_sends_every_event_the_mirror_listens_for(
+def test_the_mock_stream_sends_every_event_the_page_listens_for(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seed = tmp_path / "seed.json"
@@ -124,7 +124,7 @@ def test_the_mock_stream_sends_every_event_the_mirror_listens_for(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(pipe, "utf-8"))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main(["--seed", str(seed)]) == 0
-    assert seen.keys() == mirror_events()
+    assert seen.keys() == page_events()
     assert seen["meter"] == {
         "frame": 480,
         "seconds": 12.5,
