@@ -23,6 +23,8 @@ const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
+/** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
@@ -464,7 +466,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     more.popoverTargetElement = menu;
     toResume.hidden = current.last_position <= RESUME_PAST_SECONDS;
     toQuick.hidden = short(current);
-    toYoutube.hidden = !current.youtube_id;
+    toYoutube.hidden = !VIDEO_ID.test(current.youtube_id ?? "");
     opened(current, more);
     more.focus({ preventScroll: true });
     openMenu(menu, more, point);

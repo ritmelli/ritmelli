@@ -3,7 +3,7 @@ src/ritmelli/ports/
 src/ritmelli/update/
 src/ritmelli/sources/
 src/ritmelli/app.py
-src/ritmelli/app_test.py
+src/ritmelli/app*_test.py
 installer/
 filter/
 pyproject.toml
