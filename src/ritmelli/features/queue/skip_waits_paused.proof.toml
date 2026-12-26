@@ -1,0 +1,21 @@
+[seed.queue]
+stopped_empty = true
+history = [{ref = "youtube:dQw4w9WgXcQ", title = "Mine", duration = 180.0}]
+
+[seed.autoplay]
+found_of = "youtube:dQw4w9WgXcQ"
+seed_title = "Mine"
+
+[[step]]
+role = "remote"
+command = "pause"
+args = {}
+reply = {ok = true}
+state = {"playback.status" = "idle", "queue.stopped_empty" = false}
+
+[[step]]
+role = "pc"
+command = "autoplay"
+args = {on = true}
+reply = {ok = true}
+state = {"playback.status" = "idle", "queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five"}]}

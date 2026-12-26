@@ -61,9 +61,10 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     new, blocked = read_new(
         here / NAME, VERSION, AutoplayState, "looked_up", "album tracks", notes
     )
-    found = {each.ref: each for each in (*old, *new.looked_up)}
+    named = {each.ref for each in new.looked_up}
+    found = (*(each for each in old if each.ref not in named), *new.looked_up)
     memory[NAME] = (here / NAME, blocked)
-    autoplay = replace(state[AutoplayState], looked_up=tuple(found.values()))
+    autoplay = replace(state[AutoplayState], looked_up=found)
     return state.put(autoplay), tuple(notes)
 
 
