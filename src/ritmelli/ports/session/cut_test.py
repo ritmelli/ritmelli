@@ -74,11 +74,11 @@ def all_huge[Song: (Track, Entry)](song: Song) -> Song:
     return replace(song, **dict.fromkeys(text_fields(song), HUGE))
 
 
-def each_huge[Song: (Track, Entry)](song: Song) -> dict[str, Song]:
+def each_huge[Song: (Track, Entry)](song: Song, text: str = HUGE) -> dict[str, Song]:
     """A song per text: only that one is huge, and what is no text has a value."""
     names = text_fields(song)
     others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.name not in names}
-    return {name: replace(song, **others, **{name: HUGE}) for name in names}
+    return {name: replace(song, **others, **{name: text}) for name in names}
 
 
 def cut[Song: (Track, Entry)](song: Song, letters: int) -> Song:
@@ -115,6 +115,9 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
     huge = Track("mock:now", HUGE)
     spaced = Entry("q1", "mock:1", " Next ", 128.25, channel=HUGE)
     digits = Entry("q2", "mock:1", "\u0661" * 1001)
+    latin = replace(NOW, title="x" * 1001)
+    many = [*SHORT[:89], *each_huge(SHORT[0], latin.title).values()] * 10
+    growing = queued(LETTER * (1000 + 2**n) for n in range(19))
     snapshots: dict[str, Songs] = {
         "the title of the track, with no entry": (huge, []),
         "the title of the track, with 100 entries": (huge, SHORT[:100]),
@@ -126,6 +129,8 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
             queued(["Next", LONG, "Last"]),
         ),
         "two entries of one ref": (NOW, [spaced, digits]),
+        "1,000 entries, many alike": (latin, [*many[2:], spaced, digits]),
+        "titles from 1,001 to 263,144 letters": (NOW, growing),
     }
     for name, track in each_huge(NOW).items():
         snapshots[f"only the {name} of the track"] = track, []
