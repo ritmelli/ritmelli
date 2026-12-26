@@ -14,19 +14,19 @@ def caused(*types: str) -> bytes:
     return json.dumps({"estado": "parado", "erro": "x", "fault": told}).encode()
 
 
-def test_each_error_of_the_update_task_is_told_once_each_time_the_app_opens(
+def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     tmp_path: Path, recorded: Told
 ) -> None:
     text = " ".join(SECRETS)
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
-    second, well = caused("KeyError"), b'{"estado": "pronta"}'
-    opened(tmp_path, None, first, first, second, well, first, second)
+    later = first.replace(json.loads(first)["quando"].encode(), b"later")
+    well = b'{"estado": "pronta"}'
+    opened(tmp_path, well, first, None, first, later)
+    opened(tmp_path, later)
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
-    assert told == [("updater", "round", True), ("updater", "check", True)]
-    opened(tmp_path, second)
-    types = [each["fault"]["type"] for each in recorded]
-    assert types == ["LookupError", "KeyError", "KeyError"]
-    assert not [secret for secret in SECRETS if secret in str(recorded)]
+    assert told == [("updater", "round", True)] * 2
+    kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
+    assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
 
 
 def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
@@ -51,6 +51,7 @@ def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it
         opened(tmp_path, damaged)
     opened(tmp_path, full)
     told = [(each["where"], each["fault"]["type"]) for each in recorded]
-    unread = [("aftermath.updater", "ValueError")] * 3
+    errors = ("JSONDecodeError", "ValueError", "ValueError")
+    unread = [("aftermath.updater", each) for each in errors]
     assert told == [*unread, ("check", "LookupError")]
     assert "Secreto" not in str(recorded)

@@ -206,7 +206,7 @@ def served(port: int, /) -> Served:
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()
-    stop_aftermath = aftermath.start()
+    stop_aftermath = aftermath.start(data_folder)
     keeper.post(CoversDue())
     thread.start()
 
