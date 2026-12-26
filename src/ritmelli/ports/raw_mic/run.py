@@ -1,18 +1,101 @@
 import math
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Event, Lock, Thread
 from time import perf_counter
-from typing import Self
+from typing import NamedTuple, Self
 
 from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, Look, RawBlock
-from ritmelli.audio.ring import Layout
-from ritmelli.ports.raw_mic.tuning import MUTE_POLL_S, RAW_KEEP_S, RAW_LOOK_S, RAW_TRY_S
+from ritmelli.audio.ring import Layout, RawLook
+from ritmelli.ports.raw_mic.tuning import (
+    AREA_WAIT_S,
+    MUTE_POLL_S,
+    RAW_KEEP_S,
+    RAW_LOOK_S,
+    RAW_TRY_S,
+)
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.realtime.run import sound_thread
 from ritmelli.ports.shared_memory.filter_ring import OpenedRing, opened_ring
+
+FROM_AREA = -1
+
+
+class OpenedArea(NamedTuple):
+    look: Callable[[], RawLook]
+    stopped_ms: int
+    close: Callable[[], None]
+
+
+@dataclass
+class Trial:
+    area: OpenedArea
+    until: float
+    serves: bool = False
+
+
+class AreaOrRing:
+    """The raw voice from the area while it serves, and from the ring otherwise.
+
+    The filter writes to the area only under a permission, so each new one tries it, and
+    only a block within AREA_WAIT_S shows that it serves. When no new one comes for
+    `stopped_ms`, or when the area raises, the ring stays until the next permission.
+    FROM_AREA, no owner the ring can have, makes the gate start over at each change.
+    """
+
+    def __init__(
+        self,
+        ring: Callable[[], RawLook],
+        close_ring: Callable[[], None],
+        open_area: Callable[[], OpenedArea | None],
+        now: Callable[[], float],
+    ) -> None:
+        self._ring, self._close_ring = ring, close_ring
+        self._open_area, self._now = open_area, now
+        self._area: OpenedArea | None = None
+        self._trial: Trial | None = None
+        self._permission = 0
+
+    def raw_voice(self) -> RawLook:
+        """Looks at the ring each time, so it has no old sound to give when it is the
+        source again."""
+        look = self._ring()
+        try:
+            seen = self._from_area(look.permission)
+        except Exception as error:
+            self._trial = seen = None
+            diagnostics.fault(error, "look")
+        return look if seen is None else seen
+
+    def close(self) -> None:
+        area, self._area, self._trial = self._area, None, None
+        if area is not None:
+            area.close()
+        self._close_ring()
+
+    def _from_area(self, permission: int) -> RawLook | None:
+        if permission != self._permission:
+            self._permission = permission
+            self._area = area = self._area or self._open_area()
+            self._trial = Trial(area, self._now() + AREA_WAIT_S) if area else None
+        trial = self._trial
+        if trial is None:
+            return None
+        seen = trial.area.look()
+        if len(seen.pcm):
+            trial.serves = True
+        if trial.serves:
+            over = seen.voice_ms > trial.area.stopped_ms
+        else:
+            over = seen.whole and self._now() > trial.until
+        if over:
+            self._trial = None
+        if over or not trial.serves:
+            return None
+        return seen._replace(source=(FROM_AREA, *seen.source))
 
 
 class RawMic:

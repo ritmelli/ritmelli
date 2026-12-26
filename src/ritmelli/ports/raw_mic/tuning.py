@@ -9,3 +9,8 @@ MUTE_POLL_S = Constant(
 RAW_LOOK_S = Constant(0.01, "s", why="The filter writes one block this often.")
 RAW_TRY_S = Constant(0.25, "s", why="No ring until a program uses the microphone.")
 RAW_KEEP_S = Constant(1.0, "s", why="Who takes the voice this late has stalled.")
+AREA_WAIT_S = Constant(
+    0.1,
+    "s",
+    why="After a mute, only a new block shows that the area is alive, and the microphones seen give one each 10 to 80 ms. The wait ends inside the discard of the gate, so the change to the area cuts no voice that the ring already gives.",
+)
