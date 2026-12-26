@@ -46,7 +46,8 @@ def sent(keeper: Keeper, name: str, asked: list[tuple[Role, str]], /) -> list[Sa
                 said.append((response.status, await response.json()))
         return said
 
-    return served((keeper, {}), lambda each: Role(each.headers[ROLE]), talk)
+    given = keeper, {"commands": REGISTRY.commands}
+    return served(given, lambda each: Role(each.headers[ROLE]), talk)
 
 
 def verdict(status: int, said: dict[str, Any], /) -> str:

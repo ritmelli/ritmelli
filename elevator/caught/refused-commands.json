@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/refused_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T11:25:53+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/refused_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T11:25:53+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/refused_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-26T11:25:53+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "1cd7802403c7c9f88eba21e06f676e3fcdff7c4ca92c7f1585223cc537ee06dd"
+}
