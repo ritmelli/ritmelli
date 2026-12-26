@@ -114,8 +114,8 @@ def sound_setup(devices: DevicesState, data_folder: Path, /) -> SoundSetup:
 
 
 def session_setup(port: int, token: str, layout: Path, /) -> session.Setup:
-    built = build()
-    version = "source" if built is None else built.version
+    built, _ = _built()
+    version = built.get("version", "source")
     return session.Setup(RELAY, version, port, token, str(layout.parent))
 
 
