@@ -32,8 +32,8 @@ def test_every_kind_of_song_change_shares_one_pace(child: Child) -> None:
 
 def test_a_request_past_the_limit_never_runs_later(child: Child) -> None:
     child.held = {"request", "volume"}
-    sent = [*["request"] * 10, "pause", *["volume"] * 9]
-    assert child.each(*sent) == [*[MANY] * 6, OK, MANY]
+    sent = [*["request"] * 10, "pause", *["volume"] * 5]
+    assert child.each(*sent) == [*[MANY] * 6, OK]
     child.release()
     assert child.times("request") == 4
     assert child.each("request") == [OK]

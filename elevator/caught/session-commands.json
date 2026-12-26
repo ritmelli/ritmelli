@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/commands_test.py", "rule": "reportAttributeAccessIssue", "time": "2026-12-26T02:45:43+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "ca900a1f3220cc28b9855a06b017cbd1a2c9c41033dd7d53f2f0b7084189e8cf"
+  "fingerprint": "f1465bf7ed7b244cb1faf277c6c988d323fee709a9d2becb00a925fde6e1104c"
 }
