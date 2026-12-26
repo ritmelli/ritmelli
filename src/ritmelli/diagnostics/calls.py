@@ -1,4 +1,4 @@
-"""What the app tells about itself when something goes wrong. A call never raises: it
+"""What the app tells about itself, mostly what went wrong. A call never raises: it
 hands a record to the destination the process chose, and with none it tells nothing. No
 call here takes a text from outside but a debug id, whose form it checks: a code and a
 `where` are names of the source, and the rest are numbers. `opens` says whether the

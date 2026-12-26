@@ -120,7 +120,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - modo real = run mode (the --run: the app as it opens on the PC of a person, on port 8799 and the home network, with its window)
 - montagem de teste = test build (a setup built from main for the crossing, never published)
 - montagem do som = sound start (the function outside audio/ that joins the Windows parts to the sound and starts it)
-- motivo = reason (why the app did less than it could: a code written in the source, such as `transition.short_start`, with numbers; alone it is never worth a report)
+- motivo = reason (why the app did less than it could, or what it found on the PC, such as the filter that is installed: a code written in the source, such as `transition.short_start`, with numbers and, for a DLL, its debug id; alone it is never worth a report)
 - motor das vozes = voice engine (the release of ritmelli-voices with the models every voice uses; each voice has a release of its own)
 - no ar = on air (the deck the music plays from now)
 - nome curto = short title (the name the pill of a quick sound shows on the phone, such as Horn for General Lee Horn; with none, the pill shows the title)

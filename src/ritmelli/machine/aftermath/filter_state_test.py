@@ -25,9 +25,9 @@ OTHER: dict[str, Data] = {MFX_LIST: [OTHER_MFX], MFX_MODES: MODES}
 VENDOR_EFX: dict[str, Data] = {EFX: LAPTOP_EFX}
 SECRET = "Microfone Secreto (USB)"
 COUNTS = {
-    "microphones": 5,
-    "with_filter": 4,
-    "with_vendor_efx": 1,
+    "microphones": 6,
+    "with_filter": 5,
+    "with_vendor_efx": 4,
     "with_vendor_mfx": 3,
     "hosts": 2,
 }
@@ -40,12 +40,20 @@ def opening(app: Path) -> Reading:
 
 @pytest.fixture
 def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The folder of the filter on a PC with five microphones, all but the first with
+    """The folder of the filter on a PC with six microphones, all but the first with
     the filter on, and one more that is disabled."""
     reg = Registry()
     monkeypatch.setattr(mic_slots, "winreg", reg, raising=False)
     both = VENDOR_EFX | ECHO
-    slots: list[dict[str, Data]] = [{}, {}, ECHO, ECHO, both, VENDOR_EFX | OTHER]
+    slots: list[dict[str, Data]] = [
+        VENDOR_EFX,
+        {},
+        VENDOR_EFX,
+        ECHO,
+        both,
+        both,
+        VENDOR_EFX | OTHER,
+    ]
     names = [f"{SECRET} {number}" for number in range(len(slots))]
     for name, each in zip(names, slots, strict=True):
         reg.mic(each, name)

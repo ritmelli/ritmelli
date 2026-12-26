@@ -13,7 +13,6 @@ from ritmelli.machine.mic_slots_test import (
     ECHO_MFX,
     LAPTOP_EFX,
     MODES,
-    OTHER_MFX,
     Data,
     Registry,
 )
@@ -28,7 +27,7 @@ def test_a_vendor_effect_counts_on_the_single_slot_on_the_list_and_inside_a_host
         {EFX: FILTER_CLSID.lower()},
         {EFX: LAPTOP_EFX},
         {MFX: ECHO_MFX, MFX_MODES: MODES},
-        {EFX_LIST: [LAPTOP_EFX], MFX_LIST: [OTHER_MFX], MFX_MODES: MODES},
+        {EFX_LIST: [LAPTOP_EFX], MFX_LIST: [ECHO_MFX], MFX_MODES: MODES},
     ]
     names = [str(number) for number in range(len(slots))]
     for name, each in zip(names, slots, strict=True):
@@ -39,5 +38,5 @@ def test_a_vendor_effect_counts_on_the_single_slot_on_the_list_and_inside_a_host
     for name in names:
         mic_slots.put_on(name)
     assert [mic_slots.vendor_effects(name) for name in names] == vendor
-    assert mic_slots.hosts_in_use() == 2
+    assert mic_slots.hosts_in_use() == 1
     assert mic_slots.vendor_effects("no such microphone") == (False, False)
