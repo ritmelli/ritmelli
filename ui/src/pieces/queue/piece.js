@@ -139,7 +139,8 @@ export function playsRow(target) {
  * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
- * chose says that a person chose them, with Clear.
+ * chose says that a person chose them, with Clear. When a press of Shuffle hides it, Repeat takes its place, so the
+ * second click of a double click there presses nothing.
  * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
  * shows no press that the click then refuses.
  * @param {HTMLElement} root
@@ -318,6 +319,11 @@ export function mount(root, { send, mirror, t }) {
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
   });
+  let onShuffle = false;
+  root.addEventListener("click", (event) => {
+    if (event.detail < 2) onShuffle = shuffle.contains(/** @type {Node} */ (event.target));
+    else if (onShuffle && shuffle.hidden) event.stopPropagation();
+  }, true);
   const drawShuffle = turnKey(shuffle, "shuffle", { send, mirror }, told);
   const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
   search.addEventListener("click", () => document.dispatchEvent(new Event("ritmelli:open-search")));
