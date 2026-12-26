@@ -45,7 +45,7 @@ def _folder() -> Path:
 
 
 def _put_on_all(refused: list[OSError]) -> mic_check.Report | None:
-    """The error of each microphone the filter did not go on goes in refused, which the
+    """The error of each microphone that refuses the filter goes in refused, which the
     caller still has when the audio service does not come back and this raises."""
     dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
     replaced = filter_dll.place(str(dll), str(_folder()))

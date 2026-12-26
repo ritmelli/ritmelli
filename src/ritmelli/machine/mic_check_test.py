@@ -109,6 +109,8 @@ def test_the_silent_device_goes_in_the_registry(
     assert reg.values(SAVED_KEY) == {SILENT: [UMC_IN, UMC_OUT]}
     mic = [bytes(stream.data) for stream in sd.opened if stream.name == MIC]
     assert mic == [b"\x7f" * 8, bytes(8)]
+    plug((MIC, 2, 2, "gives"))
+    assert mic_check.after_restart().silent == []
 
 
 def test_a_silent_device_gets_a_second_chance_with_twice_the_time(
