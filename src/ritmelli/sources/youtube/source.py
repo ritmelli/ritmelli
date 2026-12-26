@@ -1,5 +1,6 @@
 import contextlib
 import importlib
+import os
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -88,6 +89,11 @@ ANSWERS: dict[str, Answer] = {
     "download": _download,
     "warm": _warm,
 }
+
+if os.environ.get("PROOF_SOURCE"):
+    from ritmelli.sources.youtube import sleeper
+
+    ANSWERS = sleeper.ANSWERS
 
 
 def said(error: Exception) -> tuple[str, bool]:

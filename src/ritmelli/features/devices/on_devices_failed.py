@@ -1,3 +1,5 @@
+import os
+import time
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.unopened import unopened
@@ -8,9 +10,14 @@ from ritmelli.features.playback.ops.errored import errored
 from ritmelli.kernel import Outcome, Rejected, Result, State, message, on
 from ritmelli.ports.sound_device.effects import DevicesFailed
 
+PLANT = os.environ.get("PROOF_REACTION", "").split()
+
 
 @on(DevicesFailed)
 def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
+    if PLANT and event.of.lane == "devices.choose_mic":
+        PLANT.clear()
+        time.sleep(10)
     said = message(__name__, "devices.unopened", detail=event.reason)
     if event.of.lane == "devices.reader_reopen":
         return Outcome(errored(unopened(state).state, said))

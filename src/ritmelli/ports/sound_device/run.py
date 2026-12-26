@@ -1,5 +1,7 @@
 import json
+import os
 import threading
+import time
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Emit, runs
@@ -21,10 +23,14 @@ from ritmelli.ports.sound_device.effects import (
 from ritmelli.ports.sound_device.start import reopen, report_filter, started
 
 _one_task_run = threading.Lock()
+PLANT = os.environ.get("PROOF_OPEN", "").split()
 
 
 @runs(OpenDevices, rail="devices")
 def open_devices(effect: OpenDevices, emit: Emit, /) -> None:
+    if PLANT and effect.lane == "devices.choose_mic":
+        PLANT.clear()
+        time.sleep(40)
     if not started():
         raise RuntimeError("the sound is not started")
     try:
