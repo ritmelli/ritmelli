@@ -92,7 +92,7 @@ def test_the_answer_of_its_id_comes_and_two_timeouts_in_a_row_end_the_child(
     with pytest.raises(SourceFailed):
         children.ask("fake", LATE, 0.1)
     assert first.wait(1.0) is not None
-    assert place == {}
+    assert (first.cause, place) == ("late", {})
 
 
 @pytest.mark.timeout(5)
