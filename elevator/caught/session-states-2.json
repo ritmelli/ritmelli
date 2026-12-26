@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/ports/session/states_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T08:25:19+00:00", "tool": "ruff format"}
+    {"file": "src/ritmelli/ports/session/states_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T08:25:19+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/ports/session/states_property_test.py", "rule": "packed-module-constants", "time": "2026-12-26T16:28:30+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "7d962136ffea15ab11c499ce2c81fed724411416da1c0f98f11bba70c413824d"
+  "fingerprint": "5abaa3b76dfb3a5c07db04921b087810317e7f2b3136eec9d742f5d97bc92ef0"
 }
