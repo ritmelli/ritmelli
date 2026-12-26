@@ -24,8 +24,8 @@ class Opening(NamedTuple):
 
 
 class Stopped(BaseException):
-    """The app closes in the middle of a file, so what was read of it is not all. No
-    reader takes it for an error of its own."""
+    """The app closes in the middle of a file or of a log of Windows, so what was read
+    of it is not all. No reader takes it for an error of its own."""
 
 
 Reader = Callable[[Opening, Json], Json]
