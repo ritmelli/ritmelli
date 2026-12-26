@@ -1,3 +1,4 @@
+import select
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from typing import Any
@@ -60,6 +61,8 @@ def test_the_link_that_opens_the_app_comes_before_one_clicked_while_it_opens(
     def kept(
         keeper: Keeper, name: str, args: Any, role: Role, request: str, /
     ) -> Future[Reply]:
+        if args == {"invite": INVITE}:
+            select.select([clicked[0].sock], [], [], 0.3)
         first.append((name, args, role))
         return submit(keeper, name, args, role, request)
 
