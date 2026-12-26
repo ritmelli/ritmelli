@@ -28,6 +28,8 @@ type Told = list[dict[str, Any]]
 
 TEXT = f"[youtube] {' '.join(SECRETS)} is not available"
 BOT = "Sign in to confirm you're not a bot"
+BROKEN = "Unable to extract initial player response"
+NO_ADDRESS = "YouTube didn't give an audio address"
 PRIVATE = "Private video. Sign in if you've been granted access to this video"
 PLANTED = replace(DECK, ref="youtube:dQw4w9WgXcQ")
 HOW = {
@@ -45,13 +47,14 @@ OFFLINE = (
     "Unable to download API page: ('Connection aborted.', ConnectionResetError(10054,",
     'Got error: ("Connection broken: ConnectionResetError(10054,',
     "Unable to download API page: [SSL: UNEXPECTED_EOF_WHILE_READING]",
+    "Unable to download API page: [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1000)",
     "Got error: 60000 bytes read, 940000 more expected. Giving up after 10 retries",
 )
 REFUSED = (
     BOT,
     "HTTP Error 503: Service Unavailable",
-    "YouTube didn't give an audio address",
-    "Unable to extract initial player response",
+    NO_ADDRESS,
+    BROKEN,
     "Failed to resolve url (does the playlist exist?)",
     PRIVATE,
     DENIED.reason,

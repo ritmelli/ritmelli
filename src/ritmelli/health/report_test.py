@@ -22,7 +22,7 @@ from ritmelli.health.wrong_on_deck_test import DECK, PLAYING, heard
 from ritmelli.kernel import State
 from ritmelli.ports.ffmpeg.run import FfmpegDecoder
 from ritmelli.ports.process.child import Child
-from ritmelli.sources.standby_told_test import BOT, OFFLINE, PRIVATE
+from ritmelli.sources.standby_told_test import BOT, BROKEN, NO_ADDRESS, OFFLINE, PRIVATE
 
 
 def asked(title: str, queue: tuple[Entry, ...] = (), /) -> State:
@@ -34,12 +34,8 @@ BOTH = (gave_up, queue_stopped)
 OTHER = asked("Microfone Secreto (USB)")
 SECOND = asked("busca secreta")
 THIRD = asked("Nome Secreto")
-MEMBERS = (
-    "Join this channel to get access to members-only content like this video, and other"
-    " exclusive perks."
-)
-BROKEN = "Unable to extract initial player response"
-NO_ADDRESS = "YouTube didn't give an audio address"
+MEMBERS = "Join this channel to get access to members-only content like this video"
+NOT_AN_ID = ("Postprocessing: Conversion failed!", "MemoryError")
 LIMITED = "dQw4w9WgXcQ: This content isn't available, try again later."
 LOST = (0, 187, 152, 145, 251, -9, None, 1, 4294967291)
 REFUSED = (8, 3436169992, 2812791304, 3419392776, 3335375624)
@@ -90,7 +86,7 @@ def test_a_refused_pc_counts_each_time_and_no_internet_never(recorded: Told) -> 
 def test_any_other_failure_counts_once_for_each_song(recorded: Told) -> None:
     songs = (ALONE, QUEUED, ALONE, SECOND, QUEUED, THIRD, ALONE)
     only_the_third_song = [*[False] * 5, True, False]
-    for said in ((PRIVATE, "Video unavailable"), (MEMBERS,), (BROKEN,)):
+    for said in ((PRIVATE, "Video unavailable"), (MEMBERS,), (BROKEN,), NOT_AN_ID):
         states = map(failed, songs, cycle(said))
         assert opened(recorded, *states) == only_the_third_song
     gone = [play_failed(each, "queue.audio_missing").state for each in songs]

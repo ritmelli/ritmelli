@@ -10,7 +10,6 @@ from ritmelli.sources.rate_limit import RATE_LIMIT
 FFMPEG_EXIT = re.compile(r"ffmpeg did not exit with code 0: (\d+)?")
 SERVER_REFUSED = 8
 NO_AUDIO = "the decoder gave no audio"
-VIDEO_ID = re.compile(r"[\w-]{11}(?=: )")
 
 
 def _audio_lost(said: str, /) -> bool:
@@ -29,10 +28,11 @@ def _counted_once(said: str, title: object, /) -> object:
     so it counts once. The id of its video is the same by any link: the text begins with
     it, or the title is still the link. YouTube holding this PC back is of no song, and
     counts each time. Its words come after the id, which can have 429 in it."""
-    video = VIDEO_ID.match(said)
-    if RATE_LIMIT.search(said, video.end() if video else 0):
+    head, cut, rest = said.partition(": ")
+    video = video_id(head) if cut else None
+    if RATE_LIMIT.search(rest if video else said):
         return None
-    return video[0] if video else video_id(str(title)) or title
+    return video or video_id(str(title)) or title
 
 
 def _failed(now: Look, before: Look, /) -> Wrong | None:

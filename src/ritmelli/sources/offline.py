@@ -7,7 +7,7 @@ import re
 
 NO_CONNECTION = re.compile(
     r"getaddrinfo|HTTPSConnection|urlopen error|timed out|didn't answer in"
-    r"|Connection (?:aborted|broken)|UNEXPECTED_EOF|more expected"
+    r"|Connection (?:aborted|broken)|UNEXPECTED_EOF|WRONG_VERSION_NUMBER|more expected"
 )
 
 
