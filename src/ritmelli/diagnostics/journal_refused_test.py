@@ -43,9 +43,9 @@ def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_g
     def fills() -> Record:
         return sized(ceiling - file.stat().st_size)
 
-    def minute() -> Record:
+    def pulse() -> Record:
         sizes.append(file.stat().st_size)
-        clock[0] += 60
+        clock[0] += journal.PULSE_S
         return {}
 
     def settled(*given: journal.Told) -> None:
@@ -62,7 +62,7 @@ def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_g
     made = journal.Journal(tmp_path, {})
     settled()
     with held(file, aside):
-        settled(fills, {}, *[minute] * 5)
+        settled(fills, {}, *[pulse] * 5)
         assert [*sizes, file.stat().st_size] == [ceiling] * 6
         with pytest.raises((IsADirectoryError, PermissionError)) as kept:
             file.replace(aside)
@@ -92,6 +92,7 @@ def test_a_disk_that_refuses_is_told_once_and_gets_another_try_later(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     clock, room, files = [0.0], [0], list[FileIO]()
+    pulse = journal.PULSE_S
     logs = tmp_path / "logs"
     logs.touch()
 
@@ -122,14 +123,15 @@ def test_a_disk_that_refuses_is_told_once_and_gets_another_try_later(
 
     def a_folder_again() -> Record:
         logs.unlink()
-        return at(119.9, 9000)()
+        return at(2 * pulse - 0.1, 9000)()
 
     monkeypatch.setattr(journal.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(journal, "FileIO", opened)
     made = journal.Journal(logs, {})
-    never_begun = (at(60, 9000), a_folder_again, at(120, 9000))
-    begun = ({"n": 1}, sized(9000), {"n": 2}, at(240, 0), {"n": 3}, at(300, 9000))
-    for told in (*never_begun, *begun, {"n": 4}, at(300, 0), at(300, 9000)):
+    never_begun = (at(pulse, 9000), a_folder_again, at(2 * pulse, 9000))
+    full_again = (at(4 * pulse, 0), {"n": 3}, at(5 * pulse, 9000))
+    begun = ({"n": 1}, sized(9000), {"n": 2}, *full_again, {"n": 4})
+    for told in (*never_begun, *begun, at(5 * pulse, 0), at(5 * pulse, 9000)):
         made.put(told)
     made.end("closed")
     [start, *told, end] = lines(logs / journal.FILE)

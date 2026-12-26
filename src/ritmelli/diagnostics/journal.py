@@ -33,7 +33,8 @@ type Told = Record | Callable[[], Record]
 
 def cause_of(file: Path, /) -> str | None:
     """How the run before this one ended. None when it did not say, as one that was
-    killed or that left no line, or when the file cannot be read."""
+    killed, or when the file cannot be read. One that left no line, nor took the line
+    end off the last one as _mark_refused does, gives how an older run ended."""
     edges = rb'{"kind": "(?:start"|end".*"cause": "(\w+)".*\n)'
     try:
         causes: list[bytes] = [b"", *re.findall(edges, file.read_bytes())]
@@ -139,7 +140,8 @@ class Journal:
 
     def _mark_refused(self) -> None:
         """While no line of this run is in the file, the last one there is of an older
-        run. It loses its line end, which takes no room, so cause_of leaves it out."""
+        run. It loses its line end, which takes no room, so cause_of leaves it out. A
+        file that refuses that too keeps it."""
         with contextlib.suppress(OSError):
             if self._first and (told := self._path.read_bytes()).endswith(b"\n"):
                 os.truncate(self._path, len(told) - 1)
