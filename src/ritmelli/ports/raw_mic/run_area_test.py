@@ -229,9 +229,8 @@ def test_the_voice_comes_back_by_the_area_after_each_mute_of_a_second(
 
 
 class Served(Pc):
-    """The filter of Pc also writes to the real area, where the count of the frames
-    starts at OF_AREA. With `writes` off it only beats, and with no permission it frees
-    the place."""
+    """The filter of Pc also writes to the real area, its frames counted from OF_AREA.
+    With `writes` off it only beats. With no permission it frees the place."""
 
     def __init__(self, of_ring: str, of_area: str) -> None:
         super().__init__(Layout.parse(of_ring))
@@ -296,31 +295,30 @@ def test_an_area_the_app_cannot_read_or_trust_leaves_the_voice_to_the_ring(
     before = served.comes()
     file = tmp_path / "raw_voice.layout.json"
     (tmp_path / "ring.layout.json").write_text(text, "utf-8")
+    served.trusted.reset_mock()
     served.trusted.return_value = None
-    for calls, old, new in (
-        (0, None, ""),
-        (0, served.of_area, "[]"),
-        (0, '"offset": 133144', '"offset": 133140'),
-        (0, "RAW_VOICE_BLOCKS", "BLOCKS"),
-        (1, "RitmelliRawVoice1", "Another\u00e9"),
+    for old, new in (
+        (None, ""),
+        (served.of_area, "[]"),
+        ('"offset": 133144', '"offset": 133140'),
+        ("RAW_VOICE_BLOCKS", "BLOCKS"),
+        ("RitmelliRawVoice1", "Another\u00e9"),
     ):
         if old is not None:
             file.write_text(served.of_area.replace(old, new), "utf-8")
-        served.trusted.reset_mock()
-        served.start(run.RawMic.open(tmp_path, served.mute_of))
+        mic = run.RawMic.open(tmp_path, served.mute_of)
+        file.unlink(missing_ok=True)
+        served.start(mic)
         assert served.comes() == before == ("ring", 1, 66)
-        assert served.trusted.call_count == calls
     served.trusted.return_value = served.map
     served.record["pista_reservado"], served.bench.memory[4] = 8, 2
     assert served.comes() == ("ring", 2, 66)
-    assert served.map.close.call_count == 1
     served.record["pista_reservado"], served.bench.memory[4] = 9, 1
     assert served.comes() == ("area", 4, 67)
-    assert served.trusted.call_args == mock.call(r"Global\Anotheré", 133152)
-    told = [(each["where"], each["fault"]["type"]) for each in recorded]
-    of_layout = [("load", f"{kind}Error") for kind in ("Type", "Value", "Key")]
-    assert told == [*of_layout, ("look", "ValueError")]
-    served.closes.reset_mock()
+    assert served.trusted.call_args_list == [mock.call(r"Global\Anotheré", 133152)] * 3
+    told = [(each["where"], each["fault"]["type"], each["opens"]) for each in recorded]
+    of_layout = [("load", f"{kind}Error", True) for kind in ("Type", "Value", "Key")]
+    assert told == [*of_layout, ("look", "ValueError", True)]
     served.mic.close()
     assert (served.map.close.call_count, served.closes.call_count) == (2, 1)
 
@@ -329,16 +327,19 @@ def test_a_call_that_mutes_between_two_looks_starts_the_voice_over_by_each_reade
     served: Served,
 ) -> None:
     generation = served.waiting()
-    for permission, writes in ((7, True), (8, False), (9, True)):
-        served.record["pista_reservado"], served.writes = permission, writes
+    for permission, who, first in ((7, "area", 65), (8, "ring", 64), (9, "area", 65)):
+        served.record["pista_reservado"], served.writes = permission, permission == 9
         for on in (False, True, False, True):
             served.mic.allow(on)
         assert served.left() == ("call_mute", 0)
         served.run(LOOK_S)
         assert served.left() == ("call_mute", 0)
-        who = "area" if writes else "ring"
-        assert served.comes() == (who, generation + 1, 66)
-        generation = served.waiting()
+        served.writes = False
+        served.run(2 * LOOK_S)
+        served.writes = who == "area"
+        assert served.comes() == (who, generation + 1, first)
+        generation, served.writes = served.waiting(), True
+        served.run(LOOK_S, takes=False)
     assert served.trusted.call_count == 1
 
 
@@ -349,6 +350,7 @@ def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
     served.writes = False
     served.run(0.5)
     assert (served.mic.blocked, served.voice()[0]) == ("no_filter", 1)
+    served.now += 1 / 1024 - LOOK_S
     assert served.comes() == ("ring", 2, 66)
     served.writes = True
     assert served.comes() == ("ring", 2, -19)
@@ -368,8 +370,10 @@ def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
         return looks(area)
 
     monkeypatch.setattr(Area, "raw_voice", after_more_sound)
-    opened = run.opened_voice(Layout.parse(text), served.bench.layout)
-    assert opened is not None
+    layout = Layout.parse(text)
+    voice, _ = run.opened_voice(layout, served.bench.layout) or pytest.fail()
     served.writes, start = False, served.written()
-    heard = [opened[0].raw_voice().pcm for _ in range(9)]
+    heard = [voice.raw_voice().pcm for _ in range(9)]
     assert np.concatenate(heard).tolist() == [*range(start, start + 8 * 9)]
+    monkeypatch.setattr(run, "opened_ring", mock.Mock(return_value=None))
+    assert run.opened_voice(layout, None) is None

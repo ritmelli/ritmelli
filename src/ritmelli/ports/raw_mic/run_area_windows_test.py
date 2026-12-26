@@ -37,8 +37,7 @@ Register-ScheduledTask NAME -Action $does -Principal $who | Start-ScheduledTask
 REMOVE = """
 Stop-ScheduledTask NAME
 Unregister-ScheduledTask NAME -Confirm:$false
-if (Get-ScheduledTask NAME*) { exit 3 }
-exit 0
+exit @(Get-ScheduledTask NAME*).Count
 """
 
 
@@ -48,8 +47,7 @@ def powershell(script: str) -> None:
 
 
 def trusts(rules: str) -> bool:
-    """Of a map made here with these rules, whose owner is this account when they name
-    none. Nothing stays open."""
+    """Of a map made here. Rules that name no owner leave it to this account."""
     import _winapi
 
     name = rf"Local\RitmelliTest{uuid.uuid4().hex}"
@@ -57,12 +55,9 @@ def trusts(rules: str) -> bool:
     attributes, was = (ctypes.c_void_p * 3)(24), ctypes.c_byte()
     parse = advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW
     assert parse(rules, 1, ctypes.byref(attributes, 8), None)
-    allow, given = (
-        ctypes.WinDLL("ntdll").RtlAdjustPrivilege,
-        ctypes.addressof(attributes),
-    )
+    allow = ctypes.WinDLL("ntdll").RtlAdjustPrivilege
     assert allow(SE_RESTORE_PRIVILEGE, True, False, ctypes.byref(was)) == 0
-    writes = _winapi.PAGE_READWRITE
+    given, writes = ctypes.addressof(attributes), _winapi.PAGE_READWRITE
     handle = _winapi.CreateFileMapping(-1, given, writes, 0, SIZE, name)
     allow(SE_RESTORE_PRIVILEGE, was, False, ctypes.byref(was))
     kernel.LocalFree(ctypes.c_void_p(attributes[1]))

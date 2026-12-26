@@ -132,11 +132,9 @@ def trusted(name: str, size: int) -> Mapped | None:
     mapped = open_read_only(name, size)
     if mapped is None:
         return None
-    denied = False
+    denied, access = False, _winapi.FILE_MAP_WRITE
     try:
-        _winapi.CloseHandle(
-            _winapi.OpenFileMapping(_winapi.FILE_MAP_WRITE, False, name)
-        )
+        _winapi.CloseHandle(_winapi.OpenFileMapping(access, False, name))
     except OSError as error:
         denied = error.winerror == _winapi.ERROR_ACCESS_DENIED
     if not (denied and made_by_windows(mapped.handle)):
@@ -157,6 +155,7 @@ def area_layout(abi: Path) -> AreaLayout | None:
 
 
 def opened_area(layout: AreaLayout, ring: Ring) -> OpenedArea | None:
+    """Raises on an area of another version, once it let the map go."""
     mapped = trusted(layout.map, layout.size)
     if mapped is None:
         return None
@@ -246,7 +245,7 @@ class RawMic:
             self._let_go()
 
     def look(self) -> None:
-        """One turn of the thread that looks, the only one that reads the voice."""
+        """One turn of the thread that looks, the only one that reads the ring."""
         with self._lock:
             try:
                 self._pass_on(perf_counter())
