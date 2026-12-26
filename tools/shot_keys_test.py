@@ -45,11 +45,11 @@ PASS fits 1366x768
 PASS texts
 """
 MOVING_PAGE = """const [center, landed, pages] = process.argv.slice(1);
-let [now, page, scrolled, heard] = [0, {}, false, []];
+let now, page, scrolled, heard;
 const top = () => scrolled ? page.tops[Math.min(now / 50, page.tops.length - 1)] : 5000;
 const drawn = (at) => ({
   at,
-  scrollIntoView: ({ block }) => { scrolled = block === "center" && now >= (page.room ?? 0); },
+  scrollIntoView: ({ block }) => { scrolled = at === now && block === "center" && now >= (page.room ?? 0); },
   getBoundingClientRect: () => ({ x: 100, y: at === now ? top() : 0, width: 1, height: 40 }),
   contains: (other) => at === now && other.at === now,
 });
@@ -68,6 +68,7 @@ for (page of JSON.parse(pages)) {
   const point = await eval(center);
   const took = now;
   now += 50;
+  if (page.press === "gone") delete page.tops;
   if (page.press) heard[0].pointerdown({ target: drawn(page.press === "on" ? now : -1) });
   seen.push([point, took, heard.length, eval(landed)]);
 }
@@ -189,7 +190,8 @@ def test_a_press_waits_for_a_page_that_moves_or_redraws_and_hears_where_it_lands
 ):
     pages = [
         {"tops": [20], "press": "on"},
-        {"tops": [20, 110], "room": 50},
+        {"tops": [110], "room": 50},
+        {"tops": [20], "press": "gone"},
         {"tops": [*range(40)], "press": "off"},
         {"tops": [20], "covered": True},
         {},
@@ -200,6 +202,7 @@ def test_a_press_waits_for_a_page_that_moves_or_redraws_and_hears_where_it_lands
     assert json.loads(ran.stdout) == [
         [[100.5, 40], 50, 1, True],
         [[100.5, 130], 100, 1, False],
+        [[100.5, 40], 50, 1, None],
         [[100.5, 40], 1000, 1, False],
         [False, 50, 0, False],
         [False, 50, 0, False],

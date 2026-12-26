@@ -203,7 +203,7 @@ class Tab:
             return False
         x, y = point
         await self.call(*self.hand(0, x, y))
-        landed = await self.value(LANDED)
+        landed = bool(await self.value(LANDED))
         for phase, at in [*((1, x + dx) for dx in moves), (2, x + sum(moves))]:
             await self.call(*self.hand(phase, at, y))
         return landed
