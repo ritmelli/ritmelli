@@ -151,7 +151,12 @@
    leave room for the second line of the artist and the focus ring of the transport. The pixel under the title shows the
    descenders of its last line. Under 200 px the artist and the time leave their room to the title. In a column too
    narrow for the transport, it takes the margins at its sides, the tempo leaves its room to the artist, and the bar no
-   longer keeps the width a browser gives a range. */
+   longer keeps the width a browser gives a range.
+   The numbers add up sizes of the rules above, in px: 18 the margins of the cover, 49 its small square, 26.55 a line of
+   the title, 34 the artist or 54 on two lines, 39 the time, 48 the transport and 5 its focus ring. 27 is a line of the
+   title, rounded up, and 166 is 18 + 54 + 39 + 48 + 5, with 2 to spare. The heights from 241 to 348 are 49 + 18 + 34 +
+   39 + 48 and two to six lines of the title, to the pixel, and 168, with no artist and no time, is 49 + 18 + 48 and two
+   lines. 250 is three keys of 48, two gaps of 37 and two margins of 16. */
 @container fitted-player (height < 348px) or (width < 288px) {
   #player { --title-lines: 11; }
   #player .art { min-height: min(49px, 100cqh - 166px - 27px * var(--title-lines)); }

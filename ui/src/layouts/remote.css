@@ -1,8 +1,8 @@
 /* The page of the remote role: the player over the volume at the left, and at the right the field that asks for a song
-   over the queue, which scrolls alone. Below 700 px wide, one column in that order, and the page scrolls. Whoever
-   serves the page may set --inset-top and the other three to the room to keep clear at each side; without them, the
-   page keeps clear of the notch and the home bar. The scroll bars are as faint as the one of the side panel of the
-   desk. */
+   over the queue, which scrolls alone. Below 700 px wide, one column in that order, and the page scrolls. The small
+   window at the end of this sheet holds the player alone. Whoever serves the page may set --inset-top and the other
+   three to the room to keep clear at each side; without them, the page keeps clear of the notch and the home bar. The
+   scroll bars are as faint as the one of the side panel of the desk. */
 [data-role="remote"] {
   --top: max(16px, var(--inset-top, env(safe-area-inset-top)));
   --right: max(16px, var(--inset-right, env(safe-area-inset-right)));
@@ -43,17 +43,19 @@
    while a finger types a request, or presses anything beside the field, the field and the queue take the place of the
    player, and a notice goes to their foot, off the field: a field that hides loses the focus and the keyboard closes,
    and a key that hides under the finger sends nothing. The focus a press leaves on a key does not keep them there: it
-   would hold the queue in place of the player in a window made small later. */
+   would hold the queue in place of the player in a window made small later. The player comes back under the finger, so
+   it takes no press for the time of a double tap, whose second tap would skip or pause the song the first one played.
+   Each of these rules is flat, since a phone browser that reads the rest of the sheet may read no nested rule. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
   [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
   [data-role="remote"] #notice { right: var(--right); font-size: 12px; pointer-events: none; }
   #pane-player { overflow-y: visible; }
   #mix, #pane-queue { display: none; }
   @media (pointer: coarse) {
-    #app:has(#pane-queue :is(input:focus, :active)) {
-      & > #pane-player { display: none; }
-      & > #pane-queue { display: flex; }
-      & ~ #notice { top: auto; bottom: var(--bottom); }
-    }
+    #pane-player { animation: finger-off 500ms; }
+    #app:has(#pane-queue :is(input:focus, :active)) > #pane-player { display: none; }
+    #app:has(#pane-queue :is(input:focus, :active)) > #pane-queue { display: flex; }
+    #app:has(#pane-queue :is(input:focus, :active)) ~ #notice { top: auto; bottom: var(--bottom); }
   }
 }
+@keyframes finger-off { from, to { pointer-events: none; } }
