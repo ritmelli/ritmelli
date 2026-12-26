@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/sources/mock_test.py", "rule": "uv run pytest", "time": "2026-12-26T03:34:01+00:00", "tool": "pytest"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T03:34:27+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "3a2f0cf193ad1987d3b0b8d591333a60219203c3b5060fb1485c990593474aa2"
+  "fingerprint": "5bd8f1606766901b5fd17c1ec2662c935c7be83da31b31e06dd251e5934910e6"
 }
