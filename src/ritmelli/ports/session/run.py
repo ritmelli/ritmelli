@@ -20,15 +20,13 @@ SESSION_STOP_S = Constant(
     2,
     "s",
     why="Longer than a child takes to say goodbye to the relay, and short, because the"
-    " other effects of the rail wait meanwhile. A child still alive by then is stuck,"
-    " and is killed.",
+    " other effects of the rail wait meanwhile. A child alive by then is killed.",
 )
 
 
 class Setup(NamedTuple):
-    """What a session child needs of this app: the address of the relay, the version of
-    the app, the port where it answers on this PC, the token of the `remote` role and
-    the folder of `ring.layout.json`."""
+    """What a session child needs: the relay, the version of this app, its port on this
+    PC, the token of the `remote` role and the folder of `ring.layout.json`."""
 
     relay: str
     app: str
@@ -37,7 +35,7 @@ class Setup(NamedTuple):
     abi: str
 
 
-def log_unknown(_line: str | None) -> None:
+def log_unknown(_line: str) -> None:
     """Without the text of the line, which can hold the invite or the token."""
     print("session: unknown line", file=sys.stderr)
 
@@ -53,8 +51,10 @@ class SessionChild:
         threading.Thread(target=self.write, daemon=True).start()
 
     def heard(self, line: str | None) -> None:
-        told = "ended crashed" if line is None else line
-        event = ChildLine.event_of(self.effect, told)
+        if line is None:
+            self.unsent.put(None)
+            line = "ended crashed"
+        event = ChildLine.event_of(self.effect, line)
         if event is None:
             log_unknown(line)
             return
@@ -96,9 +96,9 @@ def leave(*orders: str) -> None:
 
 
 def stop() -> None:
-    """The app is closing, and no child stays, not even one that opens meanwhile. The
-    end of its input, with no `stop` before it, is how the child tells that from the
-    person ending the session."""
+    """The app is closing: ends the child, also one that opens meanwhile. One that a
+    close already waits for is left to that close. The end of its input, with no `stop`
+    before it, is how the child tells that from the person ending the session."""
     global prepared
     prepared = None
     leave()
