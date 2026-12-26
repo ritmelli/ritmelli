@@ -345,10 +345,11 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
-The command and the output go out with no folder of the machine that records them: a path in the clone reads from its
-root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as stand-ins, which the
-dry run prints. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&` or
-`;`, goes; a `cd` into another folder stays.
+The command, the output and the path of `--file` go out with no folder of the machine that records them: a path in the
+clone reads from its root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as
+stand-ins, which the dry run prints. The folder that pytest names after the user, `pytest-of-<user>`, shows as `pytest`
+after any folder. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&`
+or `;`, goes; a `cd` into another folder stays.
 A folder of another machine, where the command ran, goes out as it is.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
