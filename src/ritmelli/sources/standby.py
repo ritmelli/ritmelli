@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Any
 
+from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
 from ritmelli.features.queue.ops.video_id import VIDEO
 from ritmelli.kernel import Constant
@@ -25,6 +26,7 @@ PREPARE = Constant(30, "s", why="A transition can wait longer while the deck pla
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
 )
+HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 @dataclass
@@ -48,8 +50,24 @@ def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
             cache.pop(ref).folder.cleanup()
 
 
-def _report(target: str, error: Exception) -> None:
+def _said(target: str, error: Exception) -> None:
     print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+
+
+def _report(target: str, error: Exception) -> None:
+    _said(target, error)
+    match error:
+        case children.NotRequested():
+            return
+        case children.SourceFailed():
+            how = children.how(error)
+        case TimeoutError():
+            how = "late"
+        case OSError():
+            how = "not_started" if hasattr(error, "__notes__") else "disk"
+        case _:
+            how = "malformed"
+    diagnostics.reason(f"standby.{how}")
 
 
 def _download(target: str, timeout: float) -> Pending:
@@ -87,8 +105,9 @@ def _download(target: str, timeout: float) -> Pending:
 
     try:
         children.once("youtube", request, timeout, progress, finish)
-    except OSError:
+    except OSError as error:
         folder.cleanup()
+        error.add_note("the child did not start")
         raise
     return pending
 
@@ -161,12 +180,17 @@ def _start(
 
 
 def _retry_stream(
-    pending: Pending, stream: Callable[[], Resolved] | None
+    target: str, pending: Pending, stream: Callable[[], Resolved] | None
 ) -> Resolved | None:
     if not pending.can_stream or stream is None:
         return None
     pending.can_stream = False
-    return stream()
+    try:
+        found = stream()
+    except HANDLED as error:
+        _said(target, error)
+        found = None
+    return found
 
 
 def _wait(
@@ -205,7 +229,7 @@ def audio(
         wanted()
         failed = effect.stream_error is not None
         if failed and download.served:
-            return _retry_stream(download, stream)
+            return _retry_stream(target, download, stream)
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
@@ -223,10 +247,10 @@ def audio(
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
         if hit.ref != effect.ref or file.name != answer["file"]:
-            raise children.SourceFailed
+            raise KeyError
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
-    except (OSError, KeyError, TypeError, children.SourceFailed) as error:
+    except HANDLED as error:
         if pending:
             _release(kept, effect.ref, pending)
         _report(target, error)
