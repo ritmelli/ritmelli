@@ -55,6 +55,18 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
         mic.failing, mic.muted = fails, on
         answers.append(late())
     assert answers == [None, True, True, None]
+    mic.failing, mic.context, mic.meanwhile = "", range(0), [True, False]
+    assert (late(), late()) == (True, False), "told with an empty context"
+    mic.called.clear()
+    for before in (True, False):
+        mic.failing, answers = "GetMute", list[bool | None]()
+        for undone in (before, not before):
+            mic.mute(undone)
+            mic.mute(False)
+            answers.append(late())
+        mic.failing = ""
+        assert [*answers, late(), late()] == [None, None, True, False]
+    assert mic.called == ["GetMute"] * 8
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: Pc) -> None:
@@ -86,6 +98,8 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     first.muted = second.muted = True
     mute = run.MicMute()
     old = [mute.of(target_of(guid)) for guid in (SECOND, FIRST, FIRST)]
+    assert [read() for read in old if read] == [None, None, True]
+    assert run.MicMute().of(target_of(SECOND)) is not None
     assert [read() for read in old if read] == [None, None, True]
     in_a_thread(partial(mute.of, target_of(SECOND)))
     assert (len(first.listeners), second.listeners) == (1, [])
