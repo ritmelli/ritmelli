@@ -15,6 +15,7 @@ from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session.commands import Commands, Post
+from ritmelli.ports.session.commands_test import error, reply
 from ritmelli.ports.session.cut import CUT_TEXT_LETTERS, TEXT_MESSAGE_BYTES
 from ritmelli.ports.session.cut_test import LETTER
 from ritmelli.transports.http_local import REQUEST_ID
@@ -43,14 +44,6 @@ class Link:
         return json.dumps(await self._said.get())
 
 
-def reply(id_: str, rev: int, body: Said) -> dict[str, object]:
-    return {"type": "reply", "id": id_, "ok": "data" in body, "rev": rev, **body}
-
-
-def failed(key: str, **params: str) -> dict[str, Any]:
-    return {"error": {"key": f"queue.{key}", "params": params}}
-
-
 def asked(outcome: str, title: str | None, place: int | None) -> dict[str, Any]:
     return {"data": {"outcome": outcome, "title": title, "position": place}}
 
@@ -65,11 +58,11 @@ def bodies(title: str, other: str) -> list[dict[str, Any]]:
         asked("playing_now", title, None),
         asked("already_playing", title, None),
         asked(other, None, None),
-        failed("play_failed", title=title),
-        failed("audio_missing", title=title),
+        error("queue.play_failed", title=title),
+        error("queue.audio_missing", title=title),
         {"data": {"stopped": True}},
         {"data": {"duck": {"db": 6.0, "ms": 2000}}},
-        failed("empty"),
+        error("queue.empty"),
     ]
 
 
@@ -103,9 +96,9 @@ def test_a_real_skip_to_a_huge_title_replies_with_its_first_letters(
     said = served((started(request, keeper), {}), lambda _: Role.REMOTE, talk)
     shown = [
         {"data": {"ref": "mock:one", "title": LETTER * FIRST}},
-        failed("play_failed", title=LETTER * FIRST),
+        error("queue.play_failed", title=LETTER * FIRST),
         {"data": {"ref": "mock:two", "title": long}},
-        failed("play_failed", title=longest),
+        error("queue.play_failed", title=longest),
     ]
     due = [json.dumps(reply(*each)) for each in zip("abcd", revs, shown, strict=True)]
     assert [each == due for each in said] == [True] * 2
