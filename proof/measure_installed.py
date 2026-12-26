@@ -13,7 +13,7 @@ kept = Path(sys.argv[2])
 held = {name: kept / f"{name}.exe" for name in ("head", "base")}
 kept.mkdir()
 shutil.copyfile(exe, held["head"])
-shutil.copyfile(exe.parent / "_internal" / "base.exe", held["base"])
+shutil.copyfile(exe.parent / "_internal" / "base.bin", held["base"])
 given = [str(exe)], None
 
 

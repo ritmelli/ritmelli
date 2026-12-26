@@ -77,7 +77,7 @@ try {
   Remove-Item (Join-Path $venv '*.exe')
   Copy-Item (Join-Path $ours '*.exe') $venv
   Run 'pyinstaller, base' { uv run --no-sync pyinstaller --noconfirm --log-level ERROR --distpath $twice --workpath "$twice\work" installer\ritmelli.spec }
-  Copy-Item "$twice\ritmelli\ritmelli.exe" dist\ritmelli\_internal\base.exe
+  Copy-Item "$twice\ritmelli\ritmelli.exe" dist\ritmelli\_internal\base.bin
   Run 'the port of the head' { git checkout -q HEAD -- $port }
   Run 'uv sync, head' { uv sync --locked --group build --reinstall-package ritmelli }
   # the user folder first: .github/actions/inno-setup puts 6.7.3 there, and an older Inno

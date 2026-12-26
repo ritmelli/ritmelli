@@ -8,7 +8,7 @@ Set-TestHook
 Install $setup 0 "$env:RUNNER_TEMP\setup.log"
 $exe = Join-Path (Get-ItemProperty -LiteralPath $Is1).InstallLocation.TrimEnd('\') 'ritmelli.exe'
 Write-Host "installed $exe, $((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion), commit $($info.commit)"
-Get-FileHash -LiteralPath $exe, (Join-Path (Split-Path $exe) '_internal\base.exe') | ForEach-Object { Write-Host "$($_.Hash) $($_.Path)" }
+Get-FileHash -LiteralPath $exe, (Join-Path (Split-Path $exe) '_internal\base.bin') | ForEach-Object { Write-Host "$($_.Hash) $($_.Path)" }
 $ErrorActionPreference = 'Continue'
 python --version
 python -m pip install -q --disable-pip-version-check --target "$env:RUNNER_TEMP\pip" aiohttp==3.14.5
