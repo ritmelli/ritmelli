@@ -12,8 +12,9 @@ TARGET = 25684882
 
 
 class Filter:
-    """What the filter of one microphone writes in a test ring. The voice is a ramp:
-    each sample is the count of the frames before it."""
+    """What the filter of one microphone writes in a test ring, and the target that the
+    app writes there. The voice is a ramp: each sample is the count of the frames before
+    it."""
 
     def __init__(self, layout: Layout, memory: NDArray[np.uint8]) -> None:
         self.record = memory.view(layout.ring)
