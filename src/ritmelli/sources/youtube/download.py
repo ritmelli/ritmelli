@@ -68,8 +68,8 @@ class IdOfLinkPP(PostProcessor):
 
 def _clear(fresh: Path) -> None:
     """With no turn, so the mark goes last: a file with no mark is one that stays."""
-    left = fresh.parent.glob(f"{fresh.name}.*")
-    for each in sorted(left, key=lambda file: file == _mark(fresh)):
+    files = {*fresh.parent.glob(f"{fresh.name}.*")} - {_mark(fresh)}
+    for each in (*files, _mark(fresh)):
         with contextlib.suppress(OSError):
             each.unlink()
 
