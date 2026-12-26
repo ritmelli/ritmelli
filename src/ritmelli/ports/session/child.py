@@ -1,5 +1,4 @@
-"""One session: it follows the app on this PC as the `remote` role, and only then links
-to the relay."""
+"""One session: it links to the relay only after the app gives the `remote` role."""
 
 import asyncio
 import json
@@ -11,7 +10,8 @@ from aiohttp import ClientSession
 
 from ritmelli.ports.session.commands import Broken, Commands
 from ritmelli.ports.session.cut import Cut
-from ritmelli.ports.session.link import Link, Refused
+from ritmelli.ports.session.from_server import Refused
+from ritmelli.ports.session.link import Link
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.pace import Pace
 from ritmelli.ports.session.relink import Clock
