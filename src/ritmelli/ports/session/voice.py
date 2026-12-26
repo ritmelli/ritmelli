@@ -60,7 +60,7 @@ class Voice:
                 self._told.set()
 
     async def run(self) -> None:
-        """Goes on until it is cancelled, then waits for the audio link to hang up."""
+        """Cancelled, it waits for the link to hang up and leaves the voice off."""
         async with asyncio.TaskGroup() as group:
             try:
                 while True:
@@ -75,6 +75,7 @@ class Voice:
                 self._turn_off()
                 if self._tries is not None:
                     await asyncio.wait([self._tries])
+                self._turn_off()
 
     def _turn_off(self) -> None:
         if self._mic is not None:
