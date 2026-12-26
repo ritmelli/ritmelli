@@ -1,0 +1,13 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/commands.py", "rule": "W505", "time": "2026-12-26T06:37:55+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/audio/beat/golden_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/ports/window/run_shown_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/transports/run_data_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/transports/run_remote_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "installer/third_party_components_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:43:20+00:00", "tool": "pytest"},
+    {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-26T06:44:16+00:00", "tool": "python tools/proof/prove.py"}
+  ],
+  "fingerprint": "c2ce6f72ec9e4103f690ca52f748a392f31fb15ceb608a20f96041b1aa36bb67"
+}
