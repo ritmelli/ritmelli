@@ -14,7 +14,7 @@ from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome
 from ritmelli.ports.analysis.effects import AnalyzeTrack, TrackAnalyzed
 from ritmelli.sources.effects import FindAlbumTrack, Hit, Similar
-from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveShelf, SaveTempos
+from ritmelli.storage.effects import FindAudio, SaveShelf, SaveTempos
 
 ROW = VideoTempo("youtube:video000001", Tempo(98.0, 100.0))
 
@@ -44,9 +44,8 @@ def test_a_record_that_left_keeps_its_video_tempo_for_the_queue_and_the_deck() -
     done = start.put(replace(left, analyzed=(record,), analyzing=None))
     done = done.put(PlaybackState(replace(track, tempo=ROW.tempo), "playing"))
     done = done.put(QueueState(items=(replace(entry, tempo=ROW.tempo),)))
-    gone = (DeleteAudio(record, in_use=False), SaveTempos((ROW,)))
     assert track_analyzed(start, TrackAnalyzed(asked, None, 98.0, 100.0)) == Outcome(
-        done.put(AutoplayState(analyzed=(ROW,))), effects=gone
+        done.put(AutoplayState(analyzed=(ROW,))), effects=(SaveTempos((ROW,)),)
     )
 
 
@@ -70,7 +69,7 @@ def test_a_record_deleted_on_the_deck_keeps_its_late_tempo_and_is_not_measured_a
     done = done.put(QueueState(items=(replace(near, tempo=tempos[0].tempo), fast)))
     assert late == Outcome(
         done.put(AutoplayState(analyzed=kept)),
-        effects=(DeleteAudio(record, in_use=True), SaveTempos(kept)),
+        effects=(SaveTempos(kept),),
         events=(NextChanged(),),
     )
     assert unmeasured(late.state) == {fast.ref: 200.0}

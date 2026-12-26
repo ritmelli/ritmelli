@@ -7,7 +7,7 @@ from ritmelli.features.library.ops.analysis_if_due import (
     ask_or_wait,
     deck_analysis_if_due,
 )
-from ritmelli.features.library.ops.let_go import let_go
+from ritmelli.features.library.ops.in_use import in_use
 from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.library.tuning import COVER_STEP
@@ -16,7 +16,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import FindAlbumTrack, Hit
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import DeleteAudio, SaveShelf
 
 
 @on(Waited)
@@ -26,7 +26,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     library, deck = state[LibraryState], state[PlaybackState]
     for each in library.removed:
         if event.of.lane == f"library.removed:{each.record.id}":
-            return _let_go_once_no_download_runs(state, each, event.of)
+            return _file_goes(state, each, event.of)
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
     )
@@ -62,15 +62,16 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     return analysis_if_due(state.put(again), record, (SaveShelf(shelf), wait))
 
 
-def _let_go_once_no_download_runs(
-    state: State, gone: Removed, wait: Wait, /
-) -> Outcome[Result]:
-    library = state[LibraryState]
-    if any(each.status == "running" for each in library.downloads):
+def _file_goes(state: State, gone: Removed, wait: Wait, /) -> Outcome[Result]:
+    library, record = state[LibraryState], gone.record.id
+    downloads = any(each.status == "running" for each in library.downloads)
+    if downloads or library.analyzing == record:
         return Outcome(state, effects=(wait,))
     removed = tuple(each for each in library.removed if each is not gone)
-    left = state.put(replace(library, removed=removed))
-    return Outcome(left, effects=let_go(left, gone.record.id))
+    left, ref = state.put(replace(library, removed=removed)), f"shelf:{record}"
+    if played(left, ref):
+        return Outcome(left)
+    return Outcome(left, effects=(DeleteAudio(record, in_use(left, ref)),))
 
 
 def _look_again(state: State, record: str, /) -> Outcome[Result]:

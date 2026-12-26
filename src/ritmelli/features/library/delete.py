@@ -1,13 +1,13 @@
-"""Delete a record from the shelf, and its file. The app keeps both for a while, for
-the restore that puts the record back, and then the file goes. The deck, or a quick
-sound on top, keeps playing it, or the next deck holds it for a transition, and the
-file goes when the sound lets go of it, unless the record is saved again first or the
-library of v0.7.0 lists the file. The file of a record under analysis waits for the
-end of the analysis first. The record and the entries of its video leave the queue
-and the history; the record stays out of both when it leaves the deck. A record off
-the shelf refuses, and so does a delete while the shelf file did not open. As the
-DELETE /api/library/{iid} in `server.py:2090-2099` of `v0.7.0`, which deleted the
-file at once."""
+"""Delete a record from the shelf, and its file. The deck, or a quick sound on top,
+keeps playing it, or the next deck holds it for a transition, and the file goes when
+the sound lets go of it, unless the record is saved again first or the library of
+v0.7.0 lists the file. The file of a record under analysis waits for the end of the
+analysis first. The record and the entries of its video leave the queue and the
+history; the record stays out of both when it leaves the deck. A record off the
+shelf refuses, and so does a delete while the shelf file did not open. As the
+DELETE /api/library/{iid} in `server.py:2090-2099` of `v0.7.0`. For a while before the
+file goes, restore puts the record back; a download that runs, which may have found
+the file, holds it for as long again."""
 
 from dataclasses import dataclass, replace
 

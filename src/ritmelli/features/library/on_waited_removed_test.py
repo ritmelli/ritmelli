@@ -1,7 +1,6 @@
 from dataclasses import replace
 
 from ritmelli.features.library.delete_test import AT, held
-from ritmelli.features.library.on_analysis_failed_test import EXITED
 from ritmelli.features.library.on_waited import waited
 from ritmelli.features.library.state import Download, LibraryState, Record, Removed
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -42,11 +41,3 @@ def test_a_record_saved_again_or_put_back_keeps_its_file() -> None:
     let_go = again.put(replace(HELD, shelf=(ONE,), removed=(OTHER,)))
     assert waited(again, ENDED) == Outcome(let_go)
     assert waited(let_go, ENDED) == Outcome(let_go)
-
-
-def test_the_end_of_an_analysis_leaves_the_file_of_a_record_that_can_come_back() -> (
-    None
-):
-    start = State().put(replace(HELD, analyzing="r1"))
-    ended = start.put(replace(HELD, analyzed=("r1",)))
-    assert waited(start, EXITED) == Outcome(ended)

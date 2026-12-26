@@ -9,7 +9,7 @@ from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalyzeTrack
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, Resolved
-from ritmelli.storage.effects import AudioMissing, DeleteAudio, FindAudio
+from ritmelli.storage.effects import AudioMissing, FindAudio
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
 VIDEO = replace(ONE, youtube_id="video000001")
@@ -17,18 +17,18 @@ MISSING = AudioMissing(FindAudio("r1", lane="library.analyze"))
 
 
 @pytest.mark.parametrize(
-    ("shelf", "effect"),
+    ("shelf", "effects"),
     [
-        ((ONE,), Wait(600.0, lane="library.failed:r1")),
-        ((), DeleteAudio("r1", in_use=False)),
+        ((ONE,), (Wait(600.0, lane="library.failed:r1"),)),
+        ((), ()),
     ],
 )
 def test_a_missing_file_with_no_video_waits_ten_minutes_unless_it_left_the_shelf(
-    shelf: tuple[Record, ...], effect: Effect
+    shelf: tuple[Record, ...], effects: tuple[Effect, ...]
 ) -> None:
     start = State().put(LibraryState(shelf, analyzed=("r3",), analyzing="r1"))
     after = State().put(LibraryState(shelf, analyzed=("r3", "r1")))
-    assert audio_missing(start, MISSING) == Outcome(after, effects=(effect,))
+    assert audio_missing(start, MISSING) == Outcome(after, effects=effects)
 
 
 def test_a_missing_file_with_a_video_is_measured_by_the_stream_of_the_video() -> None:

@@ -10,7 +10,7 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged, TransitionState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.analysis.effects import AnalyzeTrack, TrackAnalyzed
-from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveShelf, SaveTempos
+from ritmelli.storage.effects import FindAudio, SaveShelf, SaveTempos
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00", lufs=-14.2)
 TWO = Record("r2", "Two", 180.0, None, None, None, "2000-01-01T00:00:00")
@@ -65,23 +65,23 @@ def test_the_record_on_the_deck_listened_or_settled_meanwhile_is_asked_next(
     )
 
 
-def test_an_answer_for_a_record_that_left_the_shelf_deletes_its_file() -> None:
+def test_an_answer_for_a_record_that_left_the_shelf_keeps_its_tempo() -> None:
     link = replace(ANALYZE, record="1234567890")
     row = VideoTempo("youtube:1234567890", Tempo(98.0, 100.0))
     left = replace(ANALYZING, shelf=(TWO,), listen_ref="shelf:r2", listen_left=180.0)
     start = ON_AIR.put(left)
     done = replace(left, analyzed=("r3", link.record), analyzing="r2")
     find = FindAudio("r2", lane="library.analyze")
-    gone = (DeleteAudio(link.record, in_use=False), find, SaveTempos((row,)))
     assert track_analyzed(start, TrackAnalyzed(link, -9.5, 98.0, 100.0)) == Outcome(
-        start.put(done).put(AutoplayState(analyzed=(row,))), effects=gone
+        start.put(done).put(AutoplayState(analyzed=(row,))),
+        effects=(find, SaveTempos((row,))),
     )
     idle = start.put(PlaybackState())
     no_video = VideoTempo("youtube:r1", row.tempo)
     ended = replace(left, analyzed=("r3", "r1"), analyzing=None)
     assert track_analyzed(idle, TrackAnalyzed(ANALYZE, -9.5, 98.0, 100.0)) == Outcome(
         idle.put(ended).put(AutoplayState(analyzed=(no_video,))),
-        effects=(DeleteAudio("r1", in_use=False), SaveTempos((no_video,))),
+        effects=(SaveTempos((no_video,)),),
     )
 
 
