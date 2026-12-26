@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.library.on_album_track_failed import album_track_failed
 from ritmelli.features.library.on_album_track_found_again_test import AGAIN, MINE
+from ritmelli.features.library.on_album_track_found_test import STEP
 from ritmelli.features.library.state import LibraryState
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait
@@ -23,5 +24,5 @@ def test_a_failed_lookup_by_the_title_of_the_source_goes_on_to_the_next_record()
     looked = (replace(MINE, cover_looked_up=True),)
     assert album_track_failed(start, AlbumTrackFailed(AGAIN, "no answer")) == Outcome(
         start.put(LibraryState(shelf=looked)),
-        effects=(SaveShelf(looked), Wait(2.0, lane="library.covers")),
+        effects=(SaveShelf(looked), STEP),
     )
