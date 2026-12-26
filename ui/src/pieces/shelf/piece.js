@@ -455,14 +455,15 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * its More button, or a control of another piece, such as the ⋯ of a quick sound, that sends ritmelli:record-menu
    * with the id of the record and keeps its click from toggling the menu. The control then targets the menu, so a press
    * on it leaves the menu open, and its next click closes it. The control takes the focus first, for the browser to give
-   * it back as the menu closes.
+   * it back as the menu closes. No menu opens under a dialog that came while the record was held: it would show over
+   * the dialog, and a press on it would land on what the dialog has there.
    * @param {string} id
    * @param {{x: number, y: number}} [point]
    * @param {EventTarget | null} [more]
    */
   function showMenu(id, point, more = records.querySelector(`li[data-id="${CSS.escape(id)}"] .more`)) {
     const current = shelf.find((each) => each.id === id);
-    if (!current || !(more instanceof HTMLButtonElement)) return;
+    if (!current || !(more instanceof HTMLButtonElement) || document.querySelector("dialog:modal")) return;
     if (!point && opener === more && menu.matches(":popover-open")) return menu.hidePopover();
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
