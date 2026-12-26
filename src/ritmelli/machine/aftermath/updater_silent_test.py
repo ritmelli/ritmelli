@@ -109,5 +109,5 @@ def test_only_the_days_leave_the_state_that_a_round_wrote(
     about = {"process": "app", "kind": "reason", "opens": False}
     days = {"code": "updater.silent", "numbers": {"days": 3}}
     assert json.dumps(told) == json.dumps({"at": "", "up": 0, **about, **days})
-    kept = (tmp_path / "logs" / "aftermath.json").read_text("utf-8")
+    kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
     assert not [secret for secret in SECRETS if secret in kept]
