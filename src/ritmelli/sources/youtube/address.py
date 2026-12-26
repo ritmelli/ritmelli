@@ -42,6 +42,7 @@ def fast_visitor() -> tuple[str, bool]:
 def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
     chosen = client.options() | {
         "noplaylist": True,
+        "playlist_items": "1",
         "skip_download": True,
         "format": AUDIO,
     }
