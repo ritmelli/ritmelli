@@ -68,6 +68,18 @@ try {
   & filter\apo\check_version.ps1 -Folder dist\ritmelli\_internal\microfone -Version $Version
   Run 'third_party.py' { uv run --no-sync python installer\third_party.py dist\ritmelli dist\TERCEIROS.txt }
   Run 'voices.py' { uv run --no-sync python installer\voices.py dist }
+  # throwaway: the exe of the base too, which differs from this one only in the window port
+  $base, $port, $twice = 'c9e54a8d47b850b16392f67172c9efcb1c2586f4', 'src/ritmelli/ports/window/run.py', "$env:RUNNER_TEMP\twice"
+  Run 'fetch the base' { git fetch -q --depth=1 origin $base }
+  Run 'the port of the base' { git checkout -q $base -- $port }
+  Run 'what the base changes' { git diff --stat HEAD }
+  Run 'uv sync, base' { uv sync --locked --group build --reinstall-package ritmelli }
+  Remove-Item (Join-Path $venv '*.exe')
+  Copy-Item (Join-Path $ours '*.exe') $venv
+  Run 'pyinstaller, base' { uv run --no-sync pyinstaller --noconfirm --log-level ERROR --distpath $twice --workpath "$twice\work" installer\ritmelli.spec }
+  Copy-Item "$twice\ritmelli\ritmelli.exe" dist\ritmelli\_internal\base.exe
+  Run 'the port of the head' { git checkout -q HEAD -- $port }
+  Run 'uv sync, head' { uv sync --locked --group build --reinstall-package ritmelli }
   # the user folder first: .github/actions/inno-setup puts 6.7.3 there, and an older Inno
   # may not append to the uninstall log v0.7.0 left
   $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" |

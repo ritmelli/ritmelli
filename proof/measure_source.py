@@ -1,0 +1,48 @@
+"""The head and its base from the source, by pythonw, so with run.log and run.err. The trees are the commits themselves."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from drive import closed_while_it_starts, finish, no_runtime, normal_shape, run, say
+from measure import clean, late, paired
+
+HEAD = "b06985d6732faf7c56e930f806b2cb170d5f66c5"
+BASE = "c9e54a8d47b850b16392f67172c9efcb1c2586f4"
+pythonw = str(Path(sys.executable).with_name("pythonw.exe"))
+ordered = [pythonw, str(Path(__file__).with_name("ordered.py").resolve())]
+
+
+def git(*what: str, cwd: Path | None = None) -> str:
+    return subprocess.run(["git", *what], cwd=cwd, check=True, capture_output=True, encoding="utf-8").stdout.strip()
+
+
+def tree(name: str, commit: str) -> Path:
+    where = Path(os.environ["RUNNER_TEMP"]) / f"tree-{name}"
+    git("worktree", "add", "--detach", str(where), commit)
+    say(name, git("rev-parse", "HEAD", cwd=where), "changed:", git("status", "--short", cwd=where) or "nothing")
+    return where
+
+
+git("fetch", "-q", "--depth=1", "origin", HEAD, BASE)
+head, base = (ordered, tree("head", HEAD)), (ordered, tree("base", BASE))
+shape = run("the ordinary run, head", normal_shape, "head", *head) or {}
+run("item 1, head", no_runtime, "head", *head, False, shape)
+run("item 1, base", no_runtime, "base", *base, True, shape, unheard=True)
+paired(head, base, 10)
+for turn in range(5):
+    run(f"item 4, head, {turn + 1} of 5", closed_while_it_starts, "item 4, head", *head)
+took = []
+for turn, order in enumerate([("base", "head")] * 3 + [("head", "base")] * 3):
+    for name in order:
+        given = head if name == "head" else base
+        took.append((name, run(f"item 3, {name}, pair {turn + 1}, {' then '.join(order)}", late, f"{name}, pair {turn + 1}", *given, name == "head")))
+clean()
+for name in ("head", "base"):
+    given = head if name == "head" else base
+    took.append((f"{name} after the ones left were ended", run(f"item 3, {name}, after the ones left were ended", late, f"{name}, after the ones left were ended", *given, name == "head")))
+    clean()
+say("SUMMARY item 3, in the order they ran:", [(name, each and round(each, 1)) for name, each in took])
+finish()
