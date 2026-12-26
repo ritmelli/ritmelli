@@ -38,7 +38,7 @@ public:
         return left;
     }
 
-    // Takes only what the host got from Windows, whole, with its own CLSID in the place of the one it had
+    // Takes only the size that Windows gave the host, and its own CLSID in the place of the one of the host
     STDMETHODIMP Initialize(UINT32 size, BYTE* start) override {
         const auto* given = reinterpret_cast<const APOInitBaseStruct*>(start);
         if (given->cbSize != size || given->clsid != CLSID_FakeVendor) {
@@ -56,7 +56,7 @@ public:
         for (UINT32 i = 0; i < ins[0]->u32ValidFrameCount * m_u32SamplesPerFrame; i++) {
             to[i] = std::fabs(from[i]) < 0.25f ? 0.0f : from[i];
         }
-        outs[0]->u32ValidFrameCount = ins[0]->u32ValidFrameCount;
+        outs[0]->u32ValidFrameCount = std::exchange(ins[0]->u32ValidFrameCount, 0u);  // a second run gives none
         outs[0]->u32BufferFlags = ins[0]->u32BufferFlags;
     }
 
