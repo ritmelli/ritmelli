@@ -8,9 +8,9 @@ import numpy as np
 
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
 from ritmelli.audio.raw_voice.gate_test import Seen
-from ritmelli.ports.session.frames import FRAME
+from ritmelli.ports.session.frames import FRAME, PART, pcm_frame, time_frame
 from ritmelli.ports.session.microphone import TIME_EVERY_S, Microphone, RawVoice
-from ritmelli.ports.session.relay_test import LIMITS
+from ritmelli.ports.session.relay_test import LIMITS, SHARED
 
 type Frame = tuple[bytes, tuple[int, ...]]
 
@@ -180,6 +180,18 @@ class Raw(RawVoice):
             if asks and turn % 2:
                 frames += self.due()
         return frames
+
+
+def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
+    shared = {
+        each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
+        for each in SHARED["audio_from_pc"]
+    }
+    assert shared == {
+        "10 ms of sound at 0": pcm_frame(0, np.zeros(240, np.int16)),
+        "the clock at 240": time_frame(240),
+        "a new generation: drop what is not text yet": PART,
+    }
 
 
 def test_any_order_of_mutes_stalls_and_microphones_keeps_each_rule() -> None:

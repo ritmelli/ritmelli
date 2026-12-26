@@ -8,8 +8,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.core.voice import To48k
 from ritmelli.audio.raw_voice.gate import RawBlock
 from ritmelli.audio.waveform_test import tone
-from ritmelli.ports.session.frames import PART, To24k, pcm_frame, time_frame
-from ritmelli.ports.session.relay_test import SHARED
+from ritmelli.ports.session.frames import To24k
 
 RATES = (8000, 16000, 44100, 48000, 96000)
 EVERY_RATE = [base << up for base in (8000, 11025, 12000) for up in range(5)]
@@ -52,18 +51,6 @@ def by_way_of_48k(voice: NDArray[np.float32], rate: int) -> NDArray[np.int16]:
     """The voice as a microphone at 48 kHz would send it. `To48k` gives that one back a
     sample late."""
     return heard(np.roll(To48k(48000)((voice,), rate), -1), 48000)
-
-
-def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
-    shared = {
-        each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
-        for each in SHARED["audio_from_pc"]
-    }
-    assert shared == {
-        "10 ms of sound at 0": pcm_frame(0, np.zeros(240, np.int16)),
-        "the clock at 240": time_frame(240),
-        "a new generation: drop what is not text yet": PART,
-    }
 
 
 def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> None:
