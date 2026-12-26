@@ -1,9 +1,9 @@
 # The raw voice area of a filter on a real PC. It notes the installed version, installs -Tested, opens its app on a data
 # folder of its own, and holds the microphone open itself to the end, so that the filter lives on once the app closes.
-# Without the area it stops there and exits with 1, as with every setup whose filter does not make one. With it, it goes
-# through seven points, each with its PASS line, for a little over an hour. Then, also when a step fails, it puts the
-# noted version back and compares the PC with what it was. As administrator, in the 64-bit PowerShell of the person who
-# is logged on, with Ritmelli closed and the room quiet. The PC needs uv: Python of this checkout holds the microphone.
+# Without the area it stops there and exits with 1. With it, it goes through seven points, each with its PASS line, for
+# a little over an hour. Then, also when a step fails, it puts the noted version back and compares the PC with what it
+# was. As administrator, in the 64-bit PowerShell of the person who is logged on, with Ritmelli closed, its filter on
+# every microphone and the room quiet. The PC needs uv: Python of this checkout holds the microphone.
 #   raw_voice_area.ps1 -Tested <setup> -Published <published setup of the installed version>
 # The sound of the PC stops for some seconds when the filter DLL changes, on the way there and on the way back.
 # The note is on the disk before the first change, and while it is there a run only puts the PC back, with or without
@@ -33,7 +33,7 @@ Add-Type -Namespace RawVoiceArea -Name Native -MemberDefinition @'
 # The child that holds the microphone with the hash of its argument, in the shared mode of Windows, as the app does. For
 # each line it reads it gives the level at the pitch of the test tone, in dBFS, of the loudest 20 ms since the line before,
 # or none when no sound came. It ends as its stdin closes, so also when this script is killed, and Ctrl+C does not end it.
-# With no argument it only shows that it starts. It has no double quote, because it goes inside a pair of them.
+# With no argument it counts the microphones that a setup would change. It has no double quote: it goes inside a pair.
 $Hold = @'
 import signal, sys
 from collections import deque
@@ -41,8 +41,9 @@ import numpy as np
 import sounddevice as sd
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.tuning import TONE_HZ
-from ritmelli.ports.sound_device.wasapi import target_of_mic
-if len(sys.argv) == 1: sys.exit()
+from ritmelli.machine.mic_slots import CAPTURE_KEY, _gone, has_filter, microphones
+from ritmelli.ports.sound_device.wasapi import _enhanced, target_of_mic
+if len(sys.argv) == 1: sys.exit(print(sum(not (_gone(rf'{CAPTURE_KEY}\{e}') or has_filter(e) and _enhanced(e)) for e, *_ in microphones())))
 signal.signal(signal.SIGINT, signal.SIG_IGN)
 FRAMES = RATE // 50
 WAVE = np.exp(-2j * np.pi * TONE_HZ * np.arange(FRAMES) / RATE)
@@ -129,7 +130,10 @@ function Invoke-Setup([string]$File, [string]$Name) {
 
 # The devices that give no sound now. _mudos is older: a device stays in it after its cable was pulled.
 function Get-SilentDevices {
-  $check = & "$App\ritmelli.exe" --microfone confere | Out-String | ConvertFrom-Json
+  $child = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = "$App\ritmelli.exe"; Arguments = '--microfone confere'; UseShellExecute = $false; RedirectStandardOutput = $true })
+  $said = $child.StandardOutput.ReadToEndAsync()
+  if (-not ($said.Wait(60000) -and $child.WaitForExit(10000))) { $child.Kill(); throw 'the check of the devices by ritmelli.exe did not end in a minute: a driver may hold it' }
+  $check = $said.Result | ConvertFrom-Json
   if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
   $check.silent
 }
@@ -159,7 +163,7 @@ function Close-App {
     if (-not (Get-Busy $App)) { return $true }
     try { $null = Send-Command $Pc 'shutdown' -Timeout 10 } catch { $false }
   }
-  if (-not $gone) { throw "still running after 120 s of asking it to shut down: $((Get-Busy $App).Name -join ', ')" }
+  if (-not $gone) { throw "still running after 120 s of asking it to shut down: $((Get-Busy $App).Name -join ', '). End it by hand" }
 }
 
 function Read-Mic([int]$Seconds) {
@@ -170,11 +174,9 @@ function Read-Mic([int]$Seconds) {
 }
 
 function Open-Mic([uint32]$Target) {
-  $child = [Diagnostics.ProcessStartInfo]::new('uv', "run --project `"$Root`" python -c `"$Hold`" $Target")
-  $child.UseShellExecute, $child.RedirectStandardInput, $child.RedirectStandardOutput = $false, $true, $true
-  $script:Mic = [Diagnostics.Process]::Start($child)
-  $said = Read-Mic 60
-  if ($said -ne 'open') { throw $said }
+  $child = @{ FileName = 'uv'; Arguments = "run --project `"$Root`" python -c `"$Hold`" $Target"; UseShellExecute = $false; RedirectStandardInput = $true; RedirectStandardOutput = $true }
+  $script:Mic = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]$child)
+  if (($said = Read-Mic 60) -ne 'open') { throw $said }
 }
 
 function Read-Level {
@@ -229,8 +231,9 @@ try {
   $App = "$((Get-Values $Is1)['Inno Setup: App Path'])" -replace $Kind
   if (-not $App) { throw 'Ritmelli is not installed' }
   # It may take minutes the first time, and nothing waits for it here.
-  uv run --project $Root python -c $Hold
+  $bare = uv run --project $Root python -c $Hold
   if ($LASTEXITCODE) { throw "the Python of this checkout cannot hold a microphone: uv run exited with $LASTEXITCODE" }
+  if ($bare -ne 0) { throw "a setup would put the filter or the audio enhancements on $bare microphones that lack them, and no setup takes them off again: run the -Published setup by hand first" }
   if ((Get-Busy $App) -or (Get-Listeners)) { throw 'Ritmelli, its setup or its update runs, or 8799 is taken: close it, or wait for it' }
   $version = Get-Version $Tested
   $before = Read-State $App
@@ -243,6 +246,7 @@ try {
   Copy-Item -LiteralPath "$App\microfone\micfx.dll" "$Proof\micfx.dll"
   $note = Get-Kept $before
   $note['silent'] = @(Get-SilentDevices | ForEach-Object { Get-Sha $_ }) -join ' '
+  if ((Get-Busy $App) -or (Get-Listeners)) { throw 'Ritmelli or its update started while this read the PC, or 8799 was taken: close it, or wait for it' }
   Save-Map $note 'note.partial'
   Move-Item -LiteralPath "$Proof\note.partial" "$Proof\note.json"
   "note: $($before['exe']), the filter DLL $($before['dll']), _sources $($before['tree|_sources']), the hook $(if ($before['hook']) { 'there' } else { 'absent' })"
@@ -269,7 +273,7 @@ try {
   "setup: $version is installed, and the audio service was down for $stopped s"
 
   $at = 'area'
-  # As the shortcut does, but on a data folder of its own
+  # As administrator, which the shortcut does not, and on a data folder of its own. Point 6 has the rights of the person.
   $kept = $env:LOCALAPPDATA, $env:XDG_CACHE_HOME
   try {
     $env:LOCALAPPDATA, $env:XDG_CACHE_HOME = 'local', 'cache' | ForEach-Object { (New-Item -ItemType Directory "$Proof\draft\$_").FullName }
@@ -353,9 +357,10 @@ try {
     $person.read = (Read-Area).Written
     try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($Area.map, 'Write').Dispose() }
     catch [UnauthorizedAccessException] { $person.refused = $true }
+    try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($Ring.map, 'ReadWrite').Dispose() } catch { $person.ring = "$_" }
   })
-  if ($person.read -ne $got.Written -or -not $person.refused) { throw "the person read $($person.read) blocks of $($got.Written), and was refused to write: $([bool]$person.refused)" }
-  '6: PASS: the person reads the area, and is refused to write it'
+  if ($person.read -ne $got.Written -or -not $person.refused -or $person.ring) { throw "the person read $($person.read) blocks of $($got.Written), and was refused to write: $([bool]$person.refused). The ring for the person: $(if ($person.ring) { $person.ring } else { 'opens' })" }
+  '6: PASS: the person reads the area, is refused to write it, and opens the ring to read and write'
 
   $at = '2'
   # The last record from before the setup comes too: without it the log was cleared, and says nothing.
