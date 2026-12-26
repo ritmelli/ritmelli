@@ -102,3 +102,22 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
     assert (hung, ended) == ([60.0], [0.0])
     ends = [(limit, child.cause, wait.mock_calls) for limit, child, wait in opened]
     assert ends == [(None, "late", [call(0.1), call(0.2)]), (None, None, [call(60.0)])]
+
+
+def test_a_child_is_late_only_when_its_limit_ended_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ritmelli.ports.process.child.terminate", Mock())
+    told: list[children.SourceFailed] = []
+    for code in (None, 70):
+        process, left = Mock(), [60.0, 0.0]
+        process.poll.return_value = code
+        opened = Mock(return_value=Child(process))
+        monkeypatch.setattr(children, "open_child", opened)
+        before = set(threading.enumerate())
+        children.once("planted", {}, left.pop, lambda _: None, told.append)
+        for thread in set(threading.enumerate()) - before:
+            thread.join(5.0)
+        opened.call_args.args[1](None)
+        assert left == [60.0]
+    assert list(map(children.how, told)) == ["late", "quit"]

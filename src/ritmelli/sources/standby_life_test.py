@@ -1,184 +1,142 @@
+from collections.abc import Generator
+from dataclasses import replace
 from pathlib import Path
 from threading import Event
-from types import SimpleNamespace
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 
-import ritmelli.features
 from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import BLOCK, RATE
-from ritmelli.audio.tuning import STREAM_AHEAD
-from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.kernel import State
-from ritmelli.kernel.command import discover
-from ritmelli.ports.ffmpeg.tuning import FREEZE_S
-from ritmelli.sources import children, run, standby
+from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S
+from ritmelli.sources import children, standby
 from ritmelli.sources.effects import Resolve, Resolved
-from ritmelli.sources.prepare_test import EARLY, FIRST, NOW
-from ritmelli.sources.run_download_test import Recording
-from ritmelli.sources.run_similar_test import FINDING, LOADING
-from ritmelli.sources.run_test import STREAM, plant_ask
+from ritmelli.sources.prepare_test import EARLY
+from ritmelli.sources.run_test import STREAM
+from ritmelli.sources.skip_pending_test import stopped
 from ritmelli.sources.skip_test import BACKUP, delayed
-from ritmelli.sources.standby_test import DECK, NEXT, REF
+from ritmelli.sources.standby_test import DECK, NEXT, prepared
 
-BUFFER = STREAM_AHEAD * BLOCK / RATE
+PLAYED = Resolved(DECK, STREAM)
+OTHER = replace(DECK, ref="youtube:bbbbbbbbbbb")
 
 
-class Night:
-    """The app at a moment that the scenario moves, with the download of one song."""
+@pytest.fixture
+def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    moment = [0.0]
+    monkeypatch.setattr(children, "clock", lambda: moment[0])
+    return moment
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        self.now = 0.0
-        self.state = FIRST
-        self.calls = delayed(monkeypatch)
-        self.keeper = Recording(discover(ritmelli.features), {}, FIRST)
-        monkeypatch.setattr(children, "clock", lambda: self.now)
-        first = self.keeper.snapshot()
-        monkeypatch.setattr(
-            self.keeper, "snapshot", lambda: first._replace(state=self.state)
-        )
 
-    def deck(
-        self,
-        status: Literal["loading", "playing", "paused"],
-        starting: bool = False,
-        ref: str = REF,
-    ) -> None:
-        track = Track(ref, "First", similar=True)
-        self.state = State().put(PlaybackState(track, status, starting=starting))
-
-    def asks(self, effect: Resolve) -> object:
-        run.resolve(effect, self.keeper.post)
-        return self.keeper.posted[-1]
-
-    def plays(self, effect: Resolve) -> Growing:
-        hit = self.asks(effect)
-        assert isinstance(hit, Resolved) and isinstance(hit.stream, Growing)
-        return hit.stream
+class Download:
+    def __init__(self, call: tuple[Any, ...], now: list[float]) -> None:
+        _, request, self.left, self._progress, _ = call
+        self._file = Path(request["folder"]) / f"{request['target']}.webm"
+        self._now = now
 
     def piece(self) -> float:
-        [(_, request, _, progress, _)] = self.calls
-        (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
-        progress(0.1)
-        return self.now
+        self._file.write_bytes(b"part")
+        self._progress(0.0)
+        return self._now[0]
 
-    def left(self) -> float:
-        return self.calls[0][2]()
+    def opened(self, effect: Resolve) -> Generator[bytes]:
+        hit = prepared(effect)
+        assert hit and isinstance(hit.stream, Growing)
+        blocks = hit.stream.blocks(Event())
+        assert next(blocks) == b"part"
+        return blocks
 
     def ends(self) -> float:
-        now = self.now
+        [kept] = self._now
         while (seconds := self.left()) > 0:
-            self.now += seconds
-        end, self.now = self.now, now
+            self._now[0] += seconds
+        end, self._now[0] = self._now[0], kept
         self.left()
         return end
 
 
 @pytest.mark.parametrize(
-    ("refused", "limit", "asked"),
-    ((False, standby.PREPARE, 3.0), (True, standby.WAIT, 7.0)),
+    ("asking", "limit"),
+    ((None, standby.PREPARE), (NEXT, standby.PREPARE), (DECK, standby.WAIT)),
 )
-def test_the_deck_has_time_to_open_the_file_it_got_while_its_song_stays(
-    monkeypatch: pytest.MonkeyPatch, refused: bool, limit: float, asked: float
-) -> None:
-    plant_ask(monkeypatch, {"stream": STREAM})
-    night = Night(monkeypatch)
-    if refused:
-        night.deck("loading", starting=True)
-        assert night.asks(DECK) == Resolved(DECK, STREAM)
-    else:
-        run.prepare_audio(EARLY, night.keeper.post)
-    assert night.ends() == limit
-    night.now = asked - 2.0
-    piece = night.piece()
-    night.now = asked
-    night.deck("loading", starting=True)
-    night.plays(BACKUP if refused else DECK)
-    assert night.ends() == max(limit, asked + standby.WAIT)
-    night.deck("playing", ref=NOW.ref)
-    assert night.ends() == limit
-    night.deck("playing")
-    assert night.ends() == max(limit, asked + standby.WAIT)
-    night.deck("loading")
-    assert night.ends() == piece + FREEZE_S
-
-
-def test_a_download_lasts_while_the_deck_reads_it_until_it_hangs_or_the_deck_is_dry(
+def test_a_download_nobody_reads_ends_at_the_limit_of_its_first_request(
     monkeypatch: pytest.MonkeyPatch,
+    now: list[float],
+    asking: Resolve | None,
+    limit: float,
 ) -> None:
-    night = Night(monkeypatch)
-    run.prepare_audio(EARLY, night.keeper.post)
-    night.now = standby.PREPARE - 1.0
-    piece = night.piece()
-    night.deck("loading", starting=True)
-    stream = night.plays(DECK)
-    closed = 0.0
-    for gap in (3.0, 25.0, BUFFER - 1.0):
-        stopped = Event()
-        blocks = stream.blocks(stopped)
+    calls = delayed(monkeypatch)
+    if asking is None:
+        standby.prepare(EARLY, lambda: True)
+    else:
+        assert standby.audio(asking, "abcdefghijk", stopped) is None
+    [download] = [Download(call, now) for call in calls]
+    assert download.left() == standby.RECHECK and download.ends() == limit
+    now[0] = limit - 0.375
+    download.piece()
+    hit = prepared(DECK)
+    assert hit and isinstance(hit.stream, Growing) and not hit.stream.has_reader
+    assert download.ends() == limit
+
+
+@pytest.mark.parametrize("refused", (False, True))
+def test_past_its_limit_a_download_lasts_while_the_deck_reads_it_and_pieces_come(
+    monkeypatch: pytest.MonkeyPatch, now: list[float], refused: bool
+) -> None:
+    calls = delayed(monkeypatch)
+    if refused:
+        assert standby.audio(DECK, "abcdefghijk", lambda: None, lambda: PLAYED)
+    else:
+        standby.prepare(EARLY, lambda: True)
+    [download] = [Download(call, now) for call in calls]
+    limit = standby.WAIT if refused else standby.PREPARE
+    now[0] = 1.375
+    piece = download.piece()
+    blocks = download.opened(BACKUP if refused else DECK)
+    assert download.ends() == limit
+    now[0] = limit - 0.375
+    for _ in range(4):
+        piece = download.piece()
+        assert download.ends() == piece + FREEZE_S
+        now[0] = piece + FREEZE_S - 0.125
+    piece = download.piece()
+    stream = standby.kept[DECK.ref].ready.result()
+    assert stream is not None
+    for closed in (0.625, FREEZE_S - 0.625):
+        now[0] = piece + closed
+        assert download.left() == standby.RECHECK
+        blocks.close()
+        assert download.ends() == piece + min(closed + standby.SEEK, FREEZE_S)
+        now[0] = piece + min(closed + EXIT_S + 0.5, FREEZE_S - 0.125)
+        blocks = stream.blocks(Event())
         assert next(blocks) == b"part"
-        assert night.ends() == piece + BUFFER
-        piece = night.piece()
-        night.now += 1.0
-        for status in ("playing", "paused"):
-            night.deck(status)
-            assert night.ends() == piece + BUFFER
-        night.deck("loading")
-        assert night.ends() == piece + FREEZE_S
-        night.deck("playing", ref=NOW.ref)
-        assert night.ends() == piece + BUFFER
-        night.deck("playing")
-        closed = night.now = piece + gap
-        assert night.left() == standby.RECHECK
-        stopped.set()
-        assert not list(blocks)
-        assert night.ends() == min(closed + standby.WAIT, piece + BUFFER)
-    night.now = closed + standby.WAIT - 1.0
-    night.piece()
-    night.deck("loading")
-    assert night.ends() == closed + standby.WAIT
-    night.deck("playing", ref=NOW.ref)
-    assert night.left() <= 0
+        assert download.ends() == piece + FREEZE_S
+    blocks.close()
+    now[0] += FREEZE_S / 2
+    download.piece()
+    assert download.left() <= 0
 
 
-@pytest.mark.parametrize(
-    ("asking", "asked"),
-    ((NEXT, standby.PREPARE - 1.0), (DECK, standby.PREPARE - 1.0), (DECK, 1.0)),
-)
-def test_a_request_holds_the_download_past_its_limit_only_while_it_waits(
-    monkeypatch: pytest.MonkeyPatch, asking: Resolve, asked: float
+def test_two_downloads_at_once_have_each_its_own_reader_and_pieces(
+    monkeypatch: pytest.MonkeyPatch, now: list[float]
 ) -> None:
-    night = Night(monkeypatch)
-    run.prepare_audio(EARLY, night.keeper.post)
-    late = asked + (standby.PREPARE if asking == NEXT else standby.WAIT) - 1.0
-    others: list[Resolve] = []
-    held: list[float] = []
-    given = False
-
-    def look() -> None:
-        night.now = late
-        held.append(night.left())
-
-    def answer(*_asked: Any) -> dict[str, str]:
-        look()
-        if given:
-            return {"stream": STREAM}
-        raise children.SourceFailed("403")
-
-    def leave(_futures: object, timeout: float) -> Any:
-        look()
-        if others:
-            night.asks(others.pop())
-            look()
-        night.state = State()
-        return SimpleNamespace(done=False)
-
-    monkeypatch.setattr(children, "ask", answer)
-    monkeypatch.setattr(standby, "wait", leave)
-    for given, other in ((False, None), (False, NEXT), (True, None)):
-        others.extend([other] if other else [])
-        night.now, night.state = asked, FINDING.put(LOADING[PlaybackState])
-        assert isinstance(night.asks(asking), Resolved) == (given and asking == DECK)
-        assert night.ends() == max(standby.PREPARE, late)
-    assert held and set(held) == {standby.RECHECK}
+    calls = delayed(monkeypatch)
+    standby.prepare(EARLY, lambda: True)
+    assert standby.audio(OTHER, "bbbbbbbbbbb", stopped) is None
+    first, second = (Download(call, now) for call in calls)
+    now[0] = standby.WAIT - 1.0
+    second.piece()
+    first.piece()
+    reads, reads_too = first.opened(DECK), second.opened(OTHER)
+    piece = later = now[0]
+    while now[0] < 2 * standby.PREPARE:
+        now[0] += 2.125
+        piece = first.piece()
+        now[0] += 1.25
+        assert first.left() > 0 and second.left() > 0
+        later = second.piece()
+    assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + FREEZE_S)
+    reads_too.close()
+    assert (first.ends(), second.ends()) == (piece + FREEZE_S, later + standby.SEEK)
+    second.piece()
+    reads.close()
+    assert first.ends() == now[0] + standby.SEEK

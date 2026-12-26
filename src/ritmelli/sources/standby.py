@@ -24,42 +24,32 @@ from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
-HUNG = Constant(30, "s", why="The most a deck plays with no more of its file coming.")
 RECHECK = Constant(
     0.25, "s", why="See soon that the queue or the deck changed during a download."
+)
+SEEK = Constant(
+    2, "s", why="A seek closes the file for 0.05 s. The old decoder has EXIT_S to end."
 )
 HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 
 class Life:
-    """A download goes on until its first limit, and past it only while a request waits
-    for it or the deck reads its file. To seek, the deck closes the file: it has WAIT to
-    open it again. With no request waiting, the deck gives a silent download up after
-    HUNG, and after FREEZE_S when it is dry, also before the first limit."""
+    """A download lasts as long as the request that started it gives it. Past that, it
+    goes on only while the deck reads its file, or closed it to SEEK, and a piece came
+    in the last FREEZE_S."""
 
-    def __init__(self, seconds: float) -> None:
+    def __init__(self, seconds: float, ready: Future[Growing | None]) -> None:
         self._read = self.piece = children.clock()
         self._limit = self.piece + seconds
-        self.waits: list[Resolve] = []
-        self._deck: tuple[Growing, Callable[[], bool | None]] | None = None
-
-    def play(self, stream: Growing, wanted: Callable[[], bool | None]) -> None:
-        self._read = children.clock()
-        self._deck = stream, wanted
+        self._ready = ready
 
     def left(self) -> float:
-        if self.waits:
-            return RECHECK
-        now, end = children.clock(), self._limit
-        if self._deck is not None:
-            stream, wanted = self._deck
-            if stream.has_reader:
-                self._read = now
-                end = self.piece + HUNG
-            with contextlib.suppress(children.NotRequested):
-                silent = FREEZE_S if wanted() else HUNG
-                end = min(max(end, self._read + WAIT), self.piece + silent)
-        return min(end - now, RECHECK)
+        now = children.clock()
+        stream = self._ready.result() if self._ready.done() else None
+        if stream is not None and stream.has_reader:
+            self._read = now
+        needed = min(self._read + SEEK, self.piece + FREEZE_S)
+        return min(max(self._limit, needed) - now, RECHECK)
 
 
 @dataclass
@@ -67,7 +57,6 @@ class Pending:
     folder: TemporaryDirectory[str]
     answer: Future[Mapping[str, Any] | children.SourceFailed]
     ready: Future[Growing | None]
-    life: Life
     served: bool = False
     can_stream: bool = True
     deck_deadline: float | None = None
@@ -106,7 +95,8 @@ def _report(target: str, error: Exception) -> None:
 
 def _download(target: str, timeout: float) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
-    pending = Pending(folder, Future(), Future(), Life(timeout))
+    pending = Pending(folder, Future(), Future())
+    life = Life(timeout, pending.ready)
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
     request = {
         "op": "download",
@@ -122,7 +112,7 @@ def _download(target: str, timeout: float) -> Pending:
                 if stat.S_ISREG(info.st_mode) and info.st_size:
                     pending.ready.set_result(Growing(str(file)))
         if pending.ready.done() and (stream := pending.ready.result()) is not None:
-            pending.life.piece = children.clock()
+            life.piece = children.clock()
             stream.notify()
 
     def finish(answer: Mapping[str, Any] | children.SourceFailed) -> None:
@@ -139,7 +129,7 @@ def _download(target: str, timeout: float) -> Pending:
         pending.answer.set_result(answer)
 
     try:
-        children.once("youtube", request, pending.life.left, progress, finish)
+        children.once("youtube", request, life.left, progress, finish)
     except OSError as error:
         folder.cleanup()
         error.add_note("the child did not start")
@@ -167,7 +157,7 @@ def _pending(
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
-            pending = Pending(saved.folder, saved.answer, saved.ready, saved.life)
+            pending = Pending(saved.folder, saved.answer, saved.ready)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
             return pending
@@ -232,7 +222,7 @@ def _wait(
     download: Pending,
     progressive: bool,
     timeout: float,
-    wanted: Callable[[], object],
+    wanted: Callable[[], None],
 ) -> None:
     deadline = download.deck_deadline or children.clock() + timeout
     left = deadline - children.clock()
@@ -246,7 +236,7 @@ def _wait(
 
 
 def _watch(
-    target: str, pending: Pending, playing: Growing, wanted: Callable[[], object]
+    target: str, pending: Pending, playing: Growing, wanted: Callable[[], None]
 ) -> None:
     def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
         if playing.finished:
@@ -263,13 +253,12 @@ def _watch(
 def audio(
     effect: Resolve,
     target: str,
-    wanted: Callable[[], bool | None],
+    wanted: Callable[[], None],
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
-    waiting = contextlib.ExitStack()
     pending = None
     refused = None
     found = None
@@ -281,8 +270,6 @@ def audio(
         failed = effect.stream_error is not None
         if failed and download.served:
             return _retry_stream(target, download, stream)
-        download.life.waits.append(effect)
-        waiting.callback(download.life.waits.remove, effect)
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
@@ -293,7 +280,6 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            pending.life.play(growing, wanted)
             _watch(target, pending, growing, wanted)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
@@ -310,8 +296,6 @@ def audio(
             _release(kept, effect.ref, pending)
         _report(target, error)
         return _fallback(found, refused)
-    finally:
-        waiting.close()
     pending.served = True
     return Resolved(
         effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb

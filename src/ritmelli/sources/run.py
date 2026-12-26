@@ -99,24 +99,20 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _wanted(
-    effect: Resolve, emit: Emit, why: str = "no longer requested"
-) -> bool | None:
-    """Raises once nobody asks for the track any more. For the deck, says whether it is
-    dry on that track."""
+def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
     owner = getattr(emit, "__self__", None)
     if not effect.similar or not isinstance(owner, Keeper):
-        return None
+        return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
         items = state[QueueState].items
         finding = state[TransitionState].stage == "finding"
         if finding and items and items[0].ref == effect.ref:
-            return None
+            return
     else:
-        deck = state[PlaybackState]
-        if deck.track is not None and deck.track.ref == effect.ref:
-            return deck.status == "loading" and not deck.starting
+        track = state[PlaybackState].track
+        if track is not None and track.ref == effect.ref:
+            return
     raise children.NotRequested(why)
 
 
