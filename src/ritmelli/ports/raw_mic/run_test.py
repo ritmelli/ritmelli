@@ -200,12 +200,12 @@ def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
     assert (pc.opens.call_count, pc.closes.call_count, len(recorded)) == (8, 3, 2)
     pc.run(0.25)
     assert pc.waiting() == generation + 1
-    enter, read = mock.Mock(), SlowRead()
-    monkeypatch.setattr(run, "sound_thread", enter)
+    read, leave, alive = SlowRead(), SlowRead(0.3), list[bool]()
+    monkeypatch.setattr(run, "sound_thread", lambda: leave)
+    pc.closes.side_effect = lambda: alive.append(leave.thread.is_alive())
     pc.muted.side_effect = read
     pc.mic.listen()
     assert read.asked.wait(5)
     pc.mic.close()
-    assert not read.thread.is_alive()
+    assert (alive, read.thread.is_alive()) == ([False], False)
     assert (pc.left(), pc.closes.call_count) == (("no_filter", 0), 4)
-    assert enter.return_value.call_count == 1

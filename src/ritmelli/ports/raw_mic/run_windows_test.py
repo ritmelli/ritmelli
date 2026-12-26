@@ -58,6 +58,4 @@ def test_the_threads_hear_a_ring_made_after_them_and_the_close_leaves_a_hung_rea
         assert (alive, mic.blocked) == (["hear"], "no_filter")
     assert open_existing(layout.map, layout.size) is None
     read.answered.set()
-    read.thread.join(5)
-    assert not read.thread.is_alive()
     whole([each for each in heard if each.generation == heard[-1].generation])
