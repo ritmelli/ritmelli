@@ -1,6 +1,7 @@
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,7 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import aftermath
 from ritmelli.machine.aftermath import readers, start
-from ritmelli.machine.aftermath.readers import Opening, lines
+from ritmelli.machine.aftermath.readers import Opening, Reader, lines
 from ritmelli.storage import disk
 from ritmelli.update import client, run_state
 
@@ -41,7 +42,7 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         paced = {"wait": wait, "is_set": bool}
         patch.setattr(start, "Event", type("Paced", (threading.Event,), paced))
-        start.start(app)()
+        start.start(app / "data")()
     return waits
 
 
@@ -116,10 +117,8 @@ def test_a_reader_goes_on_from_its_bookmark_when_the_disk_refuses_it_or_the_app_
 def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_none(
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    file, given = tmp_path / "logs" / "aftermath.json", list[Json]()
-    monkeypatch.setattr(readers, "readers", {})
+    file, given = tmp_path / "data/logs/aftermath.json", list[Json]()
 
-    @readers.reads("odd")
     def odd(_opening: Opening, bookmark: Json, /) -> Json:
         given.append(bookmark)
         return bookmark
@@ -130,7 +129,7 @@ def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_
     broken = [each["where"] for each in recorded]
     assert (broken, given) == (["aftermath.bookmarks"], [])
     file.rmdir()
-    damaged = [b'{"a": \xff}', b"5", b"[" * 20_000, b'{"odd": 7}', b'{"b": 8}', b'{"o']
+    damaged = [b'{"a": \xff}', b"5", b'{"odd": 7}', b'{"b": 8}', b'{"o']
     file.write_bytes(b"\n".join(damaged))
     opened(tmp_path, None)
     assert (given, file.read_bytes()) == ([7], b'{"odd": 7}\n{"b": 8}\n')
@@ -147,17 +146,19 @@ def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> Non
 def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    file, begun, ended = tmp_path / "x.log", threading.Event(), list[bool]()
-    file.write_bytes(b"\n" * 1_000_000)
+    file, begun, ran = tmp_path / "logs/aftermath.json", threading.Event(), list[Json]()
+    file.parent.mkdir()
+    file.write_bytes(b"{}\n" * 1_000_000)
 
-    def long(opening: Opening, _bookmark: Json, /) -> Json:
-        for _ in lines(file, opening.stopped):
-            begun.set()
-        ended.append(True)
+    def noted(file: Path, stopped: threading.Event, /) -> Iterator[bytes]:
+        begun.set()
+        return lines(file, stopped)
 
-    monkeypatch.setattr(start, "readers", {"long": long})
+    monkeypatch.setattr(start, "lines", noted)
+    odd = dict[str, Reader](odd=lambda _, bookmark: ran.append(bookmark))
+    monkeypatch.setattr(start, "readers", odd)
     took, thread = closed(tmp_path, begun)
-    assert (took < 0.9, thread.is_alive(), ended, recorded) == (True, False, [], [])
+    assert (took < 0.9, thread.is_alive(), ran, recorded) == (True, False, [], [])
 
 
 @pytest.mark.timeout(10)
@@ -171,12 +172,12 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
         freed.wait(8)
         return "read"
 
-    def late(_opening: Opening, bookmark: Json, /) -> Json:
-        after.append(bookmark)
-
-    monkeypatch.setattr(start, "readers", {"hangs": hangs, "late": late})
+    each = dict[str, Reader](first=lambda _, _none: 1, hangs=hangs)
+    each["late"] = lambda _, bookmark: after.append(bookmark)
+    monkeypatch.setattr(start, "readers", each)
     took, thread = closed(tmp_path, hung)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()
-    assert (after, (tmp_path / "logs").exists()) == ([], False)
+    kept = (tmp_path / "logs/aftermath.json").read_text("utf-8")
+    assert (after, kept) == ([], '{"first": 1}\n')

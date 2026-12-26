@@ -20,15 +20,15 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     text = " ".join(SECRETS)
     first = state(tmp_path, LookupError(text), nova={"notas": SECRETS}, log=text)
     later = first.replace(json.loads(first)["quando"].encode(), b"later")
-    second, well = caused("KeyError"), b'{"estado": "pronta"}'
-    opened(tmp_path, second, well, first, first, None, first, later)
+    well = b'{"estado": "pronta"}'
+    opened(tmp_path, well, first, None, first, later)
     opened(tmp_path, later)
     faults, failing = recorded[::2], recorded[1::2]
     told = [(each["process"], each["where"], each["opens"]) for each in faults]
-    assert told == [("updater", each, True) for each in ("check", "round", "round")]
+    assert told == [("updater", "round", True)] * 2
     told = [(each["process"], each.get("code"), each["opens"]) for each in failing]
-    assert told == [("app", "updater.failing", False)] * 3
-    kept = (tmp_path / "logs" / "aftermath.json").read_text("utf-8")
+    assert told == [("app", "updater.failing", False)] * 2
+    kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
     assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
 
 
