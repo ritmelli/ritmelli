@@ -220,12 +220,7 @@
 }
 #shelf .sleeve > svg { width: 30px; height: 30px; color: var(--ruby); }
 #shelf .download .error { margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--ruby); overflow-wrap: anywhere; }
-#shelf .retry {
-  justify-self: start; min-height: 36px; margin-top: 8px; padding: 0 14px 2px; border: 1px solid #FFFFFF31;
-  border-radius: 999px; font-size: 13.5px; font-weight: 500; line-height: 1.15; color: var(--text);
-  background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
-}
-@media (hover: hover) and (pointer: fine) { #shelf .retry:hover { background: #FFFFFF35; } }
+#shelf .retry { justify-self: start; margin-top: 8px; line-height: 1.15; }
 /* The first open, with no record, no download and no file of the shelf unread, as the approved prototype draws it: a
    tile of glass with a waveform, tilted over a record, then a title and where to look for music. While a file is
    unread, whose records may be missing, the shelf shows its title and the warning in its place. On the desk the stage
