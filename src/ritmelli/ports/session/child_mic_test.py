@@ -13,7 +13,7 @@ import pytest
 
 import ritmelli
 from ritmelli.audio.ring import Layout, target_of
-from ritmelli.ports.process.child import open_child
+from ritmelli.ports.process.child import Child, open_child
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.relay_test import (
     FROM_PC,
@@ -46,7 +46,9 @@ FIRST = Mic("{0A1B-F1}", 48000, 0.5)
 FIRST_WHILE_MUTED = FIRST._replace(level=-0.5)
 SECOND = Mic("{7E1F-D4}", 44100, -0.5)
 MUTED_LATER = Mic("{3C95-A2}", 48000, -0.5)
-MUTES = {target_of(mic.guid): mic is MUTED_LATER for mic in (FIRST, SECOND, MUTED_LATER)}
+MUTES = {
+    target_of(mic.guid): mic is MUTED_LATER for mic in (FIRST, SECOND, MUTED_LATER)
+}
 WITH_MUTES = (
     "from ritmelli.ports.win_volume.run import MicMute;"
     " read = lambda first, then: lambda: next(first, then);"
@@ -109,7 +111,7 @@ async def quiet(relay: Relay) -> None:
     await until(lambda: clock(relay) > began + QUIET_S)
 
 
-type Talk = Callable[[Relay, list[str | None]], Awaitable[None]]
+type Talk = Callable[[Relay, Child, list[str | None]], Awaitable[None]]
 
 
 class Asked(NamedTuple):
@@ -141,7 +143,7 @@ class Asked(NamedTuple):
                     await until(lambda: "TIME" in told(relay))
                     opened = FROM_SERVER["the microphone is open in the call"]
                     await relay.open[0][0].send_json(opened)
-                    await talk(relay, said)
+                    await talk(relay, child, said)
                     child.send("stop")
                     assert await asyncio.to_thread(child.wait, WAIT_S) == 0
                 finally:
@@ -170,7 +172,7 @@ def test_the_voice_reaches_the_relay_only_while_the_app_permits_it(
 ) -> None:
     pc = Pc(asked.layout, FIRST_WHILE_MUTED, 0)
 
-    async def talk(relay: Relay, said: list[str | None]) -> None:
+    async def talk(relay: Relay, _: object, said: list[str | None]) -> None:
         await quiet(relay)
         await until(lambda: "voice closed" in said)
         assert "PCM " not in told(relay)
@@ -188,7 +190,12 @@ def test_another_microphone_starts_after_one_part_and_nothing_of_the_old_one(
 ) -> None:
     pc = Pc(asked.layout, FIRST, 1)
 
-    async def talk(relay: Relay, _: object) -> None:
+    async def talk(relay: Relay, child: Child, _: object) -> None:
+        await until(lambda: "+" in told(relay))
+        child.send("voice off")
+        await until(lambda: relay.audio is not None and relay.audio[0].closed)
+        relay.frames.clear()
+        child.send("voice on")
         await until(lambda: "+" in told(relay))
         pc.mic, pc.permission = SECOND, 2
         await until(lambda: told(relay).count("-") > 40)
@@ -206,7 +213,7 @@ def test_a_microphone_that_windows_mutes_after_the_first_read_lets_no_voice_leav
 ) -> None:
     pc = Pc(asked.layout, FIRST, 1)
 
-    async def talk(relay: Relay, said: list[str | None]) -> None:
+    async def talk(relay: Relay, _: object, said: list[str | None]) -> None:
         await until(lambda: "+" in told(relay))
         pc.mic, pc.permission = MUTED_LATER, 2
         await quiet(relay)
@@ -220,7 +227,7 @@ def test_a_microphone_that_windows_mutes_after_the_first_read_lets_no_voice_leav
 def test_with_no_ring_or_with_a_microphone_windows_does_not_know_no_voice_leaves(
     asked: Asked, ring: bool, why: str
 ) -> None:
-    async def talk(relay: Relay, said: list[str | None]) -> None:
+    async def talk(relay: Relay, _: object, said: list[str | None]) -> None:
         await quiet(relay)
         await until(lambda: f"voice {why}" in said)
         assert "PCM " not in told(relay)
