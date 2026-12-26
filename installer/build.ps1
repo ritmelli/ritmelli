@@ -65,6 +65,7 @@ try {
   Copy-Item (Join-Path $vendor (Split-Path $Pinned[2].Url -Leaf)) (Join-Path $vendor 'downbeat.onnx')
   Run 'pyinstaller' { uv run --no-sync pyinstaller --noconfirm --log-level ERROR installer\ritmelli.spec }
   Get-Content dist\ritmelli\_internal\modules.txt
+  Get-FileHash filter\abi\*.layout.json, dist\ritmelli\_internal\microfone\*.layout.json | Format-List Hash, Path
   & filter\apo\check_version.ps1 -Folder dist\ritmelli\_internal\microfone -Version $Version
   Run 'third_party.py' { uv run --no-sync python installer\third_party.py dist\ritmelli dist\TERCEIROS.txt }
   Run 'voices.py' { uv run --no-sync python installer\voices.py dist }
