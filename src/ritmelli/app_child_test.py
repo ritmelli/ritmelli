@@ -38,7 +38,7 @@ def test_a_child_that_raises_names_the_line_with_no_text_and_exits_with_70(
         "line": fails.__code__.co_firstlineno + 1,
         "ours": True,
     }
-    for where in ("source", "voice-changer", "analyze"):
+    for where in ("source", "voice-changer", "session", "analyze"):
         monkeypatch.setitem(app.MODES, f"--{where}", fails)
         assert app.main([f"--{where}", "x"]) == 70
         line = capsys.readouterr().err
@@ -46,7 +46,7 @@ def test_a_child_that_raises_names_the_line_with_no_text_and_exits_with_70(
         assert (told["where"], told["opens"]) == (where, True)
         assert told["fault"]["frames"][-1] == raised
         assert not [secret for secret in SECRETS if secret in line]
-    assert stacks == ["on"] * 3
+    assert stacks == ["on"] * 4
 
 
 def test_a_system_mode_that_raises_exits_with_70_and_writes_nothing(

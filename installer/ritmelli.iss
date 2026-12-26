@@ -122,6 +122,14 @@ Source: "{#App}\..\TERCEIROS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Ritmelli"; Filename: "{app}\ritmelli.exe"
 Name: "{autodesktop}\Ritmelli"; Filename: "{app}\ritmelli.exe"; Tasks: desktopicon
 
+[Registry]
+; the session link, which the page of an invite opens. Each setup registers it, an update in
+; silence too. Without --link, the exe would read the address as a mode and exit with 2
+Root: HKLM; Subkey: "Software\Classes\ritmelli"; ValueType: string; ValueData: "URL:Ritmelli"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\ritmelli"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\ritmelli\DefaultIcon"; ValueType: string; ValueData: "{app}\ritmelli.exe,0"
+Root: HKLM; Subkey: "Software\Classes\ritmelli\shell\open\command"; ValueType: string; ValueData: """{app}\ritmelli.exe"" --link ""%1"""
+
 [Run]
 ; the phone reaches the PC on the home network. Private and public: many home Wi-Fi
 ; networks are public in Windows, and private alone left the phone out

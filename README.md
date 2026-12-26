@@ -197,7 +197,9 @@ Ritmelli runs on your computer, and your phone talks to it directly on your netw
 - check GitHub for new versions and download the installer from
   [ritmelli/ritmelli-releases](https://github.com/ritmelli/ritmelli-releases), and during installation download the
   voice changer voices from [ritmelli/ritmelli-voices](https://github.com/ritmelli/ritmelli-voices), sending none of
-  your data.
+  your data;
+- connect to the session server, only when you open a **Discord session** invite and during a session you accepted (see
+  the privacy policy).
 
 Ritmelli asks and saves your preference for usage data and error reports locally (you can change it later in
 **Audio devices**), but this version does not send usage data or error reports even when that option is turned on.

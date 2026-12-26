@@ -27,6 +27,7 @@ from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.session.state import SessionState
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
@@ -40,8 +41,11 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
 from ritmelli.ports.graphics import run as graphics
+from ritmelli.ports.invite.run import RELAY
+from ritmelli.ports.session import run as session
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.voice_changer import run as voice_changer
@@ -106,6 +110,12 @@ def sound_setup(devices: DevicesState, data_folder: Path, /) -> SoundSetup:
         downbeat,
         data_folder / "logs" / "passagens",
     )
+
+
+def session_setup(port: int, token: str, layout: Path, /) -> session.Setup:
+    built = build()
+    version = "source" if built is None else built.version
+    return session.Setup(RELAY, version, port, token, str(layout.parent))
 
 
 def voices_folder() -> Path:
@@ -191,10 +201,8 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
-    keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
-    )
-    return keeper, setup
+    opens = loaded.put(seeded).put(voiced).put(SessionState(ready=True))
+    return Keeper(boxed(registry), railed(mixed_executors()), opens), setup
 
 
 def served(port: int, invite: str | None = None, /) -> Served:
@@ -210,6 +218,10 @@ def served(port: int, invite: str | None = None, /) -> Served:
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
+    session.prepare(
+        session_setup(given, token, setup.layout),
+        lambda: keeper.snapshot().state[SessionState].ready,
+    )
     closing: asyncio.Future[None] = loop.create_future()
     thread = threading.Thread(
         target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
@@ -231,6 +243,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     thread.start()
 
     def close() -> None:
+        session.stop()
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
