@@ -10,7 +10,7 @@ from ritmelli.features.library.state import LibraryState, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.draw import draw
 from ritmelli.features.queue.ops.take import take
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, StreamAsked, Waiting
 from ritmelli.features.request.on_tracks_found import Requested
 from ritmelli.features.request.on_tracks_found_test import (
     NEW,
@@ -55,6 +55,8 @@ def test_a_request_queued_before_the_similar_entries_orders_them_from_its_end() 
     )
     items = found(start, (ONE,), "queue").state[QueueState].items
     assert [each.qid for each in items] == ["q5", "q2", "q1"]
+    waits = start.put(QueueState(waiting=Waiting(ZERO, 30.0, 1)))
+    assert found(waits, (ONE,), "queue").events[-1] == StreamAsked()
 
 
 def test_a_request_queued_brings_a_clip_of_the_list_and_asks_its_album_track() -> None:

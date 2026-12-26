@@ -2,7 +2,8 @@
 no next, at a random place before them. A video on the shelf goes as its record; one
 off it starts to download now, unless the shelf file did not open. The remote queues
 by request, in mode queue. An idle deck, or one whose track ended, plays the entry now,
-unless the app is closing.
+unless the app is closing. While the deck waits for the internet, a record of the shelf
+makes it try again now, and plays if that fails.
 See `server.py:452-481` of `v0.7.0`, `server.py:1267-1350` of `v0.7.0` and
 `comandos.py:162-192` of `v0.7.0`.
 """
@@ -20,6 +21,7 @@ from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
+from ritmelli.features.queue.ops.saved_arrived import saved_arrived
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.thumb import thumb
 from ritmelli.features.queue.ops.too_long import too_long
@@ -79,7 +81,8 @@ class Enqueue(Command):
         state, asked = ordered.state, (*asked, *ask_album_tracks(ordered))
         if played is None:
             queued = Queued(entry.qid, at + 1, playing=False)
-            events = (*asked, *next_changed(before, state), TempoAsked())
+            arrived = saved_arrived(state, entry.ref)
+            events = (*asked, *next_changed(before, state), TempoAsked(), *arrived)
             return Outcome(state, events=events, result=queued)
         queued = Queued(entry.qid, at + 1, playing=True)
         events = (*asked, DeckChanged(moved=True))

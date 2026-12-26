@@ -13,6 +13,7 @@ from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
+from ritmelli.features.queue.ops.saved_arrived import saved_arrived
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
@@ -119,7 +120,7 @@ def _added(
     was_first = state[QueueState].items[:1] == (old,)
     swapped = (NextChanged(swapped=True),) if was_first else ()
     events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
-    events = (*events, *ask_album_tracks(ordered))
+    events = (*events, *ask_album_tracks(ordered), *saved_arrived(state, track.ref))
     return Outcome(ordered.state, events=events, result=said)
 
 

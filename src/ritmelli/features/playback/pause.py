@@ -1,7 +1,7 @@
 """Pause the deck and silence the quick sounds on top of it. A deck that is still
 loading pauses too: the track that leaves goes silent at once, and the new one starts
 paused, at the second it was to start from. With nothing playing, only the quick
-sounds stop. A pause also ends the wait of autoplay to try the next track, so no
+sounds stop. A pause also ends each wait, of autoplay or for the internet, so no
 music starts by itself after it. A record of the shelf keeps the second the sound
 paused at. As `server.py:2169-2172` of `v0.7.0`."""
 

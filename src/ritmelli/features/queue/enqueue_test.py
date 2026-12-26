@@ -4,7 +4,7 @@ from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTem
 from ritmelli.features.library.state import DownloadAsked, LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.enqueue import Enqueue, Queued
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, StreamAsked, Waiting
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
@@ -52,6 +52,9 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         events=(TempoAsked(),),
         result=Queued("q5", 2, playing=False),
     )
+    waits = queued.put(QueueState(waiting=Waiting(ZERO, 30.0, 1)))
+    assert run(waits, Enqueue(id="r1")).events[-1] == StreamAsked()
+    assert StreamAsked() not in run(waits, Enqueue(url=WATCH)).events
     asked = (
         Enqueue(youtube_id="dQw4w9WgXcQ"),
         Enqueue(url="https://youtube.com/shorts/dQw4w9WgXcQ"),

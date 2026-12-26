@@ -11,6 +11,15 @@ FAILURES_BEFORE_WAIT = Constant(
     why="A removed video or two in a row is normal in a radio, and must not stop the"
     " music. Each one more is a title that an internet drop takes from the list.",
 )
+FIRST_WAIT = Constant(
+    2.0, "s", why="Most drops end in seconds. Each wait doubles the one before."
+)
+LONGEST_WAIT = Constant(
+    30.0, "s", why="The music is back this soon, with two requests a minute at most."
+)
+MOST_TRIES = Constant(
+    23, "tries", why="These waits last 10 minutes in all. A router restarts in less."
+)
 NEXT_TRY_AFTER = Constant(
     30.0,
     "s",

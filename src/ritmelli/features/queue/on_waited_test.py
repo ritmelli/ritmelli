@@ -4,7 +4,7 @@ from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import MOVED
 from ritmelli.features.queue.on_waited import waited
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, StreamAsked, Waiting
 from ritmelli.kernel import Outcome, State, message
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.sources.effects import Resolve
@@ -21,7 +21,7 @@ QUEUED = State().put(QueueState(items=(NEXT,)))
 def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
     track = Track(NEXT.ref, "Similar", video="similar0001", similar=True)
     deck = PlaybackState(track, "loading", anchor=Anchor(0, 0.0), starting=True)
-    after = State().put(QueueState()).put(deck)
+    after = State().put(QueueState(waiting=Waiting(track, 0.0, entry=NEXT))).put(deck)
     assert waited(QUEUED.put(PlaybackState(error=FAILED)), ENDED) == Outcome(
         after.put(AutoplayState(last_similar=NEXT.ref)),
         effects=(Resolve(NEXT.ref, lane="deck.load", similar=True),),
@@ -32,6 +32,8 @@ def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
 def test_with_an_empty_queue_it_waits_again_only_with_autoplay_on() -> None:
     on = State().put(PlaybackState(error=FAILED))
     assert waited(on, ENDED) == Outcome(on, effects=(AGAIN,))
+    song = Waited(Wait(2.0, lane="deck.load"), ENDED.at)
+    assert waited(on, song) == Outcome(on, events=(StreamAsked(),))
     off = on.put(AutoplayState(on=False))
     assert waited(off, ENDED) == Outcome(off)
 

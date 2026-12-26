@@ -1,9 +1,11 @@
 from ritmelli.audio.effects import DeckStarted, LoadDeck, PauseDeck
-from ritmelli.features.autoplay.state import SimilarAsked
+from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.library.state import DeckHeard
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_started import deck_started
+from ritmelli.features.queue.ops.track_of import track_of
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Outcome, State
 
@@ -46,6 +48,21 @@ def test_a_started_link_tells_the_autoplay_the_video_its_site_gives() -> None:
     started = deck_started(State().put(loading), DeckStarted(load, 7, 0.0))
     asked = SimilarAsked(new_track=True, track=ONE.ref, video=video)
     assert started.events[-1] == asked
+
+
+def test_a_start_ends_the_wait_and_a_recommendation_is_then_the_last_similar() -> None:
+    entry = Entry("q1", "youtube:similar0001", "Similar", similar=True)
+    loads = State().put(PlaybackState(track_of(State(), entry), "loading"))
+    start = DeckStarted(LoadDeck("memory:x", 0.0, False, None), 7, 0.0)
+    tried = loads.put(QueueState(waiting=Waiting(ONE, 30.0, entry=entry)))
+    played = deck_started(tried, start).state
+    assert played[QueueState] == QueueState()
+    assert played[AutoplayState].last_similar == entry.ref
+    song = Track("youtube:dropped0001", "Dropped")
+    waited = QueueState(retrying=song.ref, waiting=Waiting(song, 30.0, 1))
+    back = deck_started(loads.put(PlaybackState(song)).put(waited), start).state
+    assert back[QueueState] == QueueState(retrying=song.ref)
+    assert AutoplayState not in back.slices
 
 
 def test_a_start_with_no_track_on_the_deck_names_no_track() -> None:

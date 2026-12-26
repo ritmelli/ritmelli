@@ -6,8 +6,9 @@ from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolve_failed_test import DROPPED, LOADING, MOVED
 from ritmelli.features.queue.on_waited_test import AGAIN
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import Entry, QueueState, Waiting
 from ritmelli.kernel import Outcome, Rejected, Result, State, message
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
 OFFLINE = ResolveFailed(Resolve(DROPPED.ref, lane="deck.load"), "offline")
@@ -48,6 +49,31 @@ def test_the_third_similar_track_that_fails_in_a_row_stops_the_deck_and_waits() 
     left = QueueState(items=NEXT[2:], history=(one,), played=played)
     after = State().put(left).put(AutoplayState(last_similar=NEXT[1].ref))
     assert resolve_failed(second, OFFLINE) == waits(after, "Similar 3")
+
+
+def test_the_waits_double_up_to_the_longest_and_then_the_app_gives_up() -> None:
+    late = replace(OFFLINE, reason="the youtube source didn't answer in 15 s")
+    queue = QueueState(items=NEXT, waiting=Waiting(DROPPED, 200.0, 1))
+    tried = resolve_failed(State().put(LOADING).put(queue), late)
+    seconds = list[float]()
+    while tried.rejected is None:
+        [again] = tried.effects
+        assert isinstance(again, Wait)
+        seconds.append(again.seconds)
+        tried = resolve_failed(tried.state, late)
+    assert seconds == [4.0, 8.0, 16.0, *[30.0] * 19]
+    assert tried.effects == STOPPED
+    assert tried.state[PlaybackState].error is not None
+    left = QueueState(items=NEXT, history=(DROPPED,), played=(DROPPED.ref,))
+    assert tried.state[QueueState] == left
+
+
+def test_a_queued_song_refused_after_a_wait_leaves_the_queue_as_it_is() -> None:
+    waiting = Waiting(DROPPED, 200.0, 1, NEXT[0])
+    queue = QueueState(items=NEXT, retrying=DROPPED.ref, waiting=waiting)
+    failed = resolve_failed(State().put(LOADING).put(queue), OFFLINE)
+    assert (failed.effects, failed.events) == (STOPPED, MOVED)
+    assert failed.state[QueueState] == QueueState(items=NEXT)
 
 
 def test_a_similar_track_that_fails_with_nothing_after_it_waits_from_the_first() -> (

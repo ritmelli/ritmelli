@@ -58,6 +58,10 @@ class DeckAsked(Event, feature="queue"):
 
 
 @dataclass(frozen=True)
+class StreamAsked(Event, feature="queue"): ...
+
+
+@dataclass(frozen=True)
 class ChannelWanted(Event, feature="queue"): ...
 
 
