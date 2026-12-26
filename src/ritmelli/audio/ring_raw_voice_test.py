@@ -42,11 +42,11 @@ def test_a_look_copies_the_new_sound_and_tells_the_age_of_each_beat(text: str) -
     record["voz_taxa"], record["voz_escrito"] = 44100, size + 380
     look = ring.raw_voice()
     assert look[:-1] == (0xFFFFFFFF, MIC, 5000, 11, (3,), False, True, 44100)
-    record["voz_escrito"] = size + 382
-    in_one_piece = ring.raw_voice().pcm
+    record["batida_app"], record["voz_escrito"] = NOW, size + 382
+    last = ring.raw_voice()
     voice[:] = -1
     assert (look.pcm * 8).tolist() == [*range(size - 100, size), *range(380)]
-    assert (in_one_piece * 8).tolist() == [380, 381]
+    assert (last.voice_ms, (last.pcm * 8).tolist()) == (11, [380, 381])
 
 
 def test_a_look_is_whole_up_to_half_a_ring_and_never_backwards(text: str) -> None:

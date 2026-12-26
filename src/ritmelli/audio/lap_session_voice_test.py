@@ -87,7 +87,7 @@ def test_each_closing_changes_the_permission_and_it_starts_at_0(bench: Bench) ->
 
 
 def test_another_microphone_changes_the_permission_and_none_is_0(bench: Bench) -> None:
-    assert [bench.after(SHARE, target=t) for t in (MIC, OTHER, 0, MIC)] == [1, 2, 0, 3]
+    assert [bench.after(SHARE, target=t) for t in (OTHER, MIC, 0, MIC)] == [1, 2, 0, 3]
     assert bench.after_in_the_lap(lambda: bench.sound.use(Nothing(), OTHER)) == 3
     assert (int(bench.record["alvo"][0]), bench.after(target=OTHER)) == (MIC, 4)
 
