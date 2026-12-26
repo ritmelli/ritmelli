@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.feeder import Decoder, Kept, OpenDecoder
+from ritmelli.audio.growing import over_http
 from ritmelli.audio.loudness.meter import Loudness
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.transition.beat_plan import firmed, long_grid
@@ -24,7 +25,7 @@ from ritmelli.ports.analysis.tuning import (
     END_READ_S,
     START_READ_S,
 )
-from ritmelli.ports.ffmpeg.run import decoder, duration_of, over_http
+from ritmelli.ports.ffmpeg.run import decoder, duration_of
 from ritmelli.ports.onnx.downbeat import open_downbeat
 
 OpenModel = Callable[[], Downbeat | None]

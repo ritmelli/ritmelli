@@ -8,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ritmelli.audio.feeder import Decoder, OpenDecoder
-from ritmelli.audio.growing import Growing
+from ritmelli.audio.growing import Growing, over_http
 from ritmelli.audio.messages import CHANNELS, RATE
 from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S, MEASURE_S, WAVE_RATE
 from ritmelli.ports.process.child import (
@@ -22,10 +22,6 @@ FRAME_BYTES = CHANNELS * np.dtype(np.float32).itemsize
 INTEGRATED = re.compile(rb"I:\s+(-?[\d.]+) LUFS")
 DURATION = re.compile(rb"^  Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", re.MULTILINE)
 GATE_LUFS = -70.0
-
-
-def over_http(stream: str) -> bool:
-    return stream.startswith("http")
 
 
 def network(stream: str) -> list[str]:

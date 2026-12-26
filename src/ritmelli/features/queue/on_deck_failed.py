@@ -13,7 +13,7 @@ def _has_backup(state: State, track: Track, load: LoadDeck) -> bool:
     live = not track.duration
     if live or saving(state, track.ref):
         return False
-    return load.stream.startswith("http")
+    return load.over_http
 
 
 @on(DeckFailed)
