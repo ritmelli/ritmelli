@@ -71,6 +71,7 @@ def test_with_no_first_link_the_tries_end_as_unreachable() -> None:
     assert tried(8, drawn=0) == ("unreachable", [0, 9, 11, 15, 23, last, 30])
     assert tried(8, drawn=1) == ("unreachable", [0, 9.5, 12.5, 18.5, latest, 30])
     assert tried(last - 0.5, drawn=0) == ("unreachable", [0, last + 0.5, 30])
+    assert tried(last, drawn=0) == ("unreachable", [0, 30])
     assert tried(8, drawn=0, back=25)[0] == "call_ended"
 
 
