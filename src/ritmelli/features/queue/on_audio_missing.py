@@ -12,8 +12,8 @@ from ritmelli.storage.effects import AudioMissing
 @on(AudioMissing)
 def audio_missing(state: State, _event: AudioMissing, /) -> Outcome[NowPlaying]:
     match state[PlaybackState]:
-        case PlaybackState(track=Track() as track) as deck if (
-            streamed := as_stream(state, track)
+        case PlaybackState(track=Track() as track) as deck if streamed := as_stream(
+            state, track
         ):
             found = find_stream(streamed.ref, "deck.load", streamed.similar)
             return Outcome(state.put(replace(deck, track=streamed)), reply_on=found)
