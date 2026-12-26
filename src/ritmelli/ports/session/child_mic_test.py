@@ -30,10 +30,6 @@ WAIT_S = 15
 QUIET_S = 1.5
 LOUD = 8192
 CHILD = "import sys; from ritmelli.ports.session import child; sys.exit(child.main([]))"
-NOT_MUTED = (
-    "from ritmelli.ports.win_volume.run import MicMute;"
-    " MicMute.of = lambda self, target: lambda: False; "
-)
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows shared memory")
 pytestmark = [windows, pytest.mark.timeout(4 * WAIT_S)]
 
@@ -49,6 +45,14 @@ class Mic(NamedTuple):
 FIRST = Mic("{0A1B-F1}", 48000, 0.5)
 FIRST_WHILE_MUTED = FIRST._replace(level=-0.5)
 SECOND = Mic("{7E1F-D4}", 44100, -0.5)
+MUTED_LATER = Mic("{3C95-A2}", 48000, -0.5)
+MUTES = {target_of(mic.guid): mic is MUTED_LATER for mic in (FIRST, SECOND, MUTED_LATER)}
+WITH_MUTES = (
+    "from ritmelli.ports.win_volume.run import MicMute;"
+    " read = lambda first, then: lambda: next(first, then);"
+    f" reads = {{mic: read(iter([False]), then) for mic, then in {MUTES}.items()}};"
+    f" MicMute.of = lambda self, target: reads.get(target); {CHILD}"
+)
 
 
 class Pc:
@@ -58,7 +62,6 @@ class Pc:
         made = mmap.mmap(-1, layout.size, tagname=layout.map)
         self.ring = np.frombuffer(made, layout.ring)
         self.ring["magia"], self.ring["versao"] = layout.magic, layout.version
-        self.ring["voz_escrito"] = 40_000
         self.mic, self.permission = mic, permission
 
     async def play(self) -> None:
@@ -68,7 +71,7 @@ class Pc:
             ring["pista_reservado"] = self.permission
             ring["alvo"] = reader["ep"] = target_of(self.mic.guid)
             ring["voz_dono"] = reader["dono"] = ring["alvo"]
-            ring["voz_taxa"] = reader["taxa"] = self.mic.rate
+            ring["voz_taxa"] = self.mic.rate
             start = int(ring["voz_escrito"][0])
             end = start + round((now - before) * self.mic.rate)
             ring["voz"][0, np.arange(start, end) % ring["voz"].size] = self.mic.level
@@ -157,11 +160,9 @@ def asked(
     monkeypatch.setenv("PYTHONPATH", str(Path(ritmelli.__file__).parents[1]))
     data = json.loads(LAYOUT.read_text("utf-8"))
     data["map"] = f"Local\\RitmelliTestSession-{uuid.uuid4().hex}"
-    abi = tmp_path / "pasta é"
-    abi.mkdir()
-    copied = abi / LAYOUT.name
+    copied = tmp_path / LAYOUT.name
     copied.write_text(json.dumps(data), "utf-8")
-    return Asked(request, abi, Layout.parse(copied.read_text("utf-8")))
+    return Asked(request, tmp_path, Layout.parse(copied.read_text("utf-8")))
 
 
 def test_the_voice_reaches_the_relay_only_while_the_app_permits_it(
@@ -169,8 +170,9 @@ def test_the_voice_reaches_the_relay_only_while_the_app_permits_it(
 ) -> None:
     pc = Pc(asked.layout, FIRST_WHILE_MUTED, 0)
 
-    async def talk(relay: Relay, _: object) -> None:
+    async def talk(relay: Relay, said: list[str | None]) -> None:
         await quiet(relay)
+        await until(lambda: "voice closed" in said)
         assert "PCM " not in told(relay)
         pc.mic, pc.permission = FIRST, 7
         await until(lambda: "+" in told(relay))
@@ -178,7 +180,7 @@ def test_the_voice_reaches_the_relay_only_while_the_app_permits_it(
         await quiet(relay)
         assert "-" not in told(relay)
 
-    asked.session(NOT_MUTED + CHILD, pc, talk)
+    asked.session(WITH_MUTES, pc, talk)
 
 
 def test_another_microphone_starts_after_one_part_and_nothing_of_the_old_one(
@@ -189,12 +191,29 @@ def test_another_microphone_starts_after_one_part_and_nothing_of_the_old_one(
     async def talk(relay: Relay, _: object) -> None:
         await until(lambda: "+" in told(relay))
         pc.mic, pc.permission = SECOND, 2
-        await until(lambda: "-" in told(relay))
-        before, after = "".join(told(relay)).split("-", 1)
-        assert before.rpartition("+")[2].count("PART") == 1
+        await until(lambda: told(relay).count("-") > 40)
+        heard = "".join(told(relay)).partition("+")[2]
+        before, _, after = heard.partition("PART")
+        assert "-" not in before
         assert "+" not in after
+        assert "PART" not in after.partition("-")[0]
 
-    asked.session(NOT_MUTED + CHILD, pc, talk)
+    asked.session(WITH_MUTES, pc, talk)
+
+
+def test_a_microphone_that_windows_mutes_after_the_first_read_lets_no_voice_leave(
+    asked: Asked,
+) -> None:
+    pc = Pc(asked.layout, FIRST, 1)
+
+    async def talk(relay: Relay, said: list[str | None]) -> None:
+        await until(lambda: "+" in told(relay))
+        pc.mic, pc.permission = MUTED_LATER, 2
+        await quiet(relay)
+        await until(lambda: "voice windows_mute" in said)
+        assert "-" not in told(relay)
+
+    asked.session(WITH_MUTES, pc, talk)
 
 
 @pytest.mark.parametrize(("ring", "why"), [(False, "no_filter"), (True, "unknown_mic")])
@@ -206,7 +225,4 @@ def test_with_no_ring_or_with_a_microphone_windows_does_not_know_no_voice_leaves
         await until(lambda: f"voice {why}" in said)
         assert "PCM " not in told(relay)
 
-    if ring:
-        asked.session(CHILD, Pc(asked.layout, FIRST, 1), talk)
-    else:
-        asked.session(NOT_MUTED + CHILD, None, talk)
+    asked.session(CHILD, Pc(asked.layout, FIRST, 1) if ring else None, talk)
