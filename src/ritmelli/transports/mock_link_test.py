@@ -22,6 +22,8 @@ from ritmelli.transports import mock_link
 from ritmelli.transports.http_local_test import Client
 from ritmelli.transports.mock_link import PageLink
 
+NINE = "pause resume skip previous volume play_queued remove move request".split()
+
 SONG: dict[str, Json] = {
     "ref": "mock:one",
     "title": "One",
@@ -111,7 +113,7 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(linked: Linked) -
         for page in pages:
             assert page.compress == 15
             assert await heard(page, 3) == [
-                {"type": "caps", "role": "remote", "commands": []},
+                {"type": "caps", "role": "remote", "commands": NINE},
                 {"type": "status", "is": "on"},
                 said,
             ]
@@ -154,7 +156,7 @@ def test_a_socket_closes_with_the_code_of_its_reason(
         used = await opened(http, hello(good))
         await heard(used, 3)
         assert await closed(await opened(http, hello(good))) == 4401
-        await used.send_json({"type": "command", "id": "1", "name": "skip", "args": {}})
+        await used.send_json({"type": "later", "id": "1", "name": "skip", "args": {}})
         assert await closed(used) == 4400
         monkeypatch.setattr(mock_link, "MAX_BYTES", 2**20)
         assert await closed(await opened(http, "[" * 200_000)) == 4400

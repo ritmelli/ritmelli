@@ -1,14 +1,25 @@
 """The page link of --mock: what a hosted page and the app say to each other, through
-link/. Every port answers it, and a pass from one port opens a socket on any of them.
+link/. Every port answers it, and they all share one session.
 
 POST link/pass gives {"pass": "mock-1"}, then mock-2 and so on. Each opens one socket.
 GET link/live is a WebSocket with one JSON object in each message. The page says
 {"type": "hello", "protocol": 1, "pass": "mock-1"} first, and then hears, in this order:
-- {"type": "caps", "role": "remote", "commands": []}, once. commands is empty because
-  this link takes no command.
-- {"type": "status", "is": "on"}, once.
-- {"type": "state", "rev": 3, "state": {...}, "age": null}, and one more at each change
-  of the app, also when nothing the page sees changed. age is always null.
+- {"type": "caps", "role": "remote", "commands": [...]}, once.
+- {"type": "status", "is": "on"}, and again at each change: no_session when the session
+  is over, host_away when the app does not answer.
+- {"type": "state", "rev": 3, "state": {...}, "age": 1.5}, only while the status is on,
+  and one more at each change of the app, also when nothing the page sees changed. age
+  is how many seconds ago the anchor was set, or null until the track, the status or the
+  anchor first changes. A track whose download ends is still the same track.
+- {"type": "beat"}, every 20 s.
+
+The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
+hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
+an error with key, params and text. The app never gets that id: it keeps the replies to
+the remote role by id, so a second page that says "7" would get the reply of the first.
+The link itself refuses with link.not_allowed, link.no_session and link.host_away, and
+an error of the app goes out as the app gave it. The server of a hosted page also
+refuses commands that come too fast, with link.slow_down. This link does not.
 
 The state holds only playback.track, playback.status, playback.anchor, queue.items and
 mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
@@ -18,12 +29,17 @@ for its ref and no channel, thumb, video or album, and puts a digest in place of
 other ref with an address. This link does neither.
 
 The socket closes with 4400 on a hello that is not valid, on a message over 4 KiB and on
-any message after the hello, with 4401 on a pass that is wrong or used or when no hello
-comes in 5 s, with 4426 on another protocol, and with 1001 when the app stops.
+any other message after the hello, with 4401 on a pass that is wrong or used or when no
+hello comes in 5 s, with 4426 on another protocol, and with 1001 when the app stops.
+
+POST link/api/command/<name> plays the other end: away is an app that stops answering,
+leave ends the session, back turns the status on again, and drop closes every socket,
+with 1001.
 """
 
 import asyncio
 import json
+import uuid
 import weakref
 from contextlib import ExitStack, suppress
 from itertools import count
@@ -33,16 +49,19 @@ from aiohttp import WSCloseCode, WSMessage, WSMsgType, web
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
-from ritmelli.kernel import Constant, Role
+from ritmelli.kernel import Constant, Message, Role
 from ritmelli.kernel.codec import Json, encode
-from ritmelli.kernel.keeper import Keeper, Snapshot
+from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 
 HELLO = Constant(5, "s", why="A page says hello as soon as its socket opens.")
+BEAT = Constant(20, "s", why="A page gives up on a socket after 45 s of silence.")
 MAX_BYTES = 4096
 INVALID = 4400
 NOT_KNOWN = 4401
 OTHER_PROTOCOL = 4426
-CAPS: Json = {"type": "caps", "role": Role.REMOTE.value, "commands": []}
+COMMANDS = "pause resume skip previous volume play_queued remove move request".split()
+CAPS: Json = {"type": "caps", "role": Role.REMOTE.value, "commands": [*COMMANDS]}
+STATUS = {"away": "host_away", "leave": "no_session", "back": "on"}
 TRACK = ("ref", "title", "duration", "channel", "thumb", "tempo", "video", "similar")
 ENTRY = (*TRACK, "qid", "album_title", "album_artist")
 
@@ -53,7 +72,7 @@ def _kept(whole: object, names: tuple[str, ...], /) -> dict[str, object]:
     return {name: getattr(whole, name) for name in names}
 
 
-def _state(now: Snapshot, /) -> str:
+def _state(now: Snapshot, age: float | None, /) -> str:
     playback = now.state[PlaybackState]
     shown = {
         "playback": {
@@ -64,7 +83,19 @@ def _state(now: Snapshot, /) -> str:
         "queue": {"items": [_kept(e, ENTRY) for e in now.state[QueueState].items]},
         "mix": {"volume": now.state[MixState].volume},
     }
-    return encode({"type": "state", "rev": now.rev, "state": shown, "age": None})
+    return encode({"type": "state", "rev": now.rev, "state": shown, "age": age})
+
+
+def _deck(now: Snapshot, /) -> tuple[object, ...]:
+    playback = now.state[PlaybackState]
+    song = playback.track and playback.track.ref.partition(":")[2]
+    return song, playback.status, playback.anchor
+
+
+def _reply(asked: str, reply: Reply, /) -> str:
+    ok = reply.error is None
+    said = {"data": reply.result} if ok else {"error": reply.error}
+    return encode({"type": "reply", "id": asked, "ok": ok, "rev": reply.rev, **said})
 
 
 def _read(message: WSMessage, /) -> Json:
@@ -80,13 +111,22 @@ async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
         await socket.send_str(await outbox.get())
 
 
+async def _beats(outbox: Outbox, /) -> None:
+    while True:
+        await asyncio.sleep(BEAT)
+        outbox.put_nowait(encode({"type": "beat"}))
+
+
 class PageLink:
     def __init__(self, keeper: Keeper, /) -> None:
+        self._keeper = keeper
         self._loop = asyncio.get_running_loop()
         self._numbers = count(1)
         self._passes: set[str] = set()
         self._sockets: weakref.WeakSet[web.WebSocketResponse] = weakref.WeakSet()
         self._outboxes: weakref.WeakSet[Outbox] = weakref.WeakSet()
+        self._status = "on"
+        self._since: float | None = None
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
@@ -94,15 +134,30 @@ class PageLink:
     def join(self, made: web.Application, /) -> None:
         made.router.add_post("/link/pass", self._give)
         made.router.add_get("/link/live", self._live)
+        played = "/link/api/command/{name:away|leave|back|drop}"
+        made.router.add_post(played, self._play)
         made.on_shutdown.append(self._end)
 
     def _changed(self, now: Snapshot, /) -> None:
         self._loop.call_soon_threadsafe(self._hear, now)
 
     def _hear(self, now: Snapshot, /) -> None:
+        if _deck(now) != _deck(self._now):
+            self._since = self._loop.time()
         self._now = now
+        self._tell(self._standing()[1:])
+
+    def _standing(self) -> list[str]:
+        status = encode({"type": "status", "is": self._status})
+        if self._status != "on":
+            return [status]
+        age = None if self._since is None else self._loop.time() - self._since
+        return [status, _state(self._now, age)]
+
+    def _tell(self, texts: list[str], /) -> None:
         for outbox in self._outboxes:
-            outbox.put_nowait(_state(now))
+            for text in texts:
+                outbox.put_nowait(text)
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -138,17 +193,54 @@ class PageLink:
     async def _served(self, socket: web.WebSocketResponse, /) -> int:
         outbox = asyncio.Queue[str]()
         outbox.put_nowait(encode(CAPS))
-        outbox.put_nowait(encode({"type": "status", "is": "on"}))
-        outbox.put_nowait(_state(self._now))
+        for text in self._standing():
+            outbox.put_nowait(text)
         self._outboxes.add(outbox)
         sending = asyncio.create_task(_sent(socket, outbox))
+        beating = asyncio.create_task(_beats(outbox))
         try:
-            await socket.receive()
+            while self._obeyed(_read(await socket.receive()), outbox):
+                pass
         finally:
             sending.cancel()
+            beating.cancel()
         return INVALID
+
+    def _obeyed(self, said: Json, outbox: Outbox, /) -> bool:
+        match said:
+            case {
+                "type": "command",
+                "id": str(id_),
+                "name": str(name),
+                "args": dict(args),
+            }:
+                pass
+            case _:
+                return False
+        if name in COMMANDS and self._status == "on":
+            reply = self._keeper.submit(name, args, Role.REMOTE, uuid.uuid4().hex)
+            asyncio.wrap_future(reply).add_done_callback(
+                lambda done: outbox.put_nowait(_reply(id_, done.result()))
+            )
+        else:
+            why = self._status if name in COMMANDS else "not_allowed"
+            error = Message(f"link.{why}", {"detail": "no answer"}, f"link.{why}")
+            outbox.put_nowait(_reply(id_, Reply(self._now.rev, None, error)))
+        return True
+
+    async def _play(self, request: web.Request, /) -> web.Response:
+        name = request.match_info["name"]
+        if name == "drop":
+            await self._drop()
+        elif STATUS[name] != self._status:
+            self._status = STATUS[name]
+            self._tell(self._standing())
+        return web.Response()
+
+    async def _drop(self) -> None:
+        for socket in [*self._sockets]:
+            await socket.close(code=WSCloseCode.GOING_AWAY)
 
     async def _end(self, _: web.Application, /) -> None:
         self._listening.close()
-        for socket in [*self._sockets]:
-            await socket.close(code=WSCloseCode.GOING_AWAY)
+        await self._drop()
