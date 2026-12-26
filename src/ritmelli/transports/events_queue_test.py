@@ -6,7 +6,7 @@ import pytest
 from aiohttp import web
 
 from ritmelli.kernel import Role
-from ritmelli.kernel.keeper import Snapshot
+from ritmelli.kernel.keeper import Keeper, Snapshot
 from ritmelli.transports import http_local
 from ritmelli.transports.events_test import EVENTS, phone, planted, volume
 from ritmelli.transports.http_local_test import Client, served
@@ -26,7 +26,7 @@ def sized(role: Role, sizes: list[int], asked: web.Request, /) -> Role:
     return role
 
 
-async def stalled(client: Client, /) -> socket.socket:
+async def behind(client: Client, keeper: Keeper, /) -> socket.socket:
     loop, reader = asyncio.get_running_loop(), socket.socket()
     reader.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
     reader.setblocking(False)
@@ -36,6 +36,8 @@ async def stalled(client: Client, /) -> socket.socket:
     heard = b""
     while b'"rev": 0, "long"' not in heard:
         heard += await loop.sock_recv(reader, 64)
+    for step in range(STATES):
+        await volume(keeper, step / 100)
     return reader
 
 
@@ -46,9 +48,7 @@ def test_a_phone_that_stalls_then_hears_the_newest_state_and_few_old_ones(
     monkeypatch.setattr(http_local.Encoded, "state", long_state)
 
     async def talk(client: Client) -> int:
-        with await stalled(client) as reader:
-            for step in range(STATES):
-                await volume(given[0], step / 100)
+        with await behind(client, given[0]) as reader:
             heard = b""
             while f'"rev": {STATES},'.encode() not in heard:
                 heard += await asyncio.get_running_loop().sock_recv(reader, 1 << 20)
@@ -61,14 +61,15 @@ def test_a_phone_that_stalls_then_hears_the_newest_state_and_few_old_ones(
 def test_the_app_stops_with_a_phone_that_takes_nothing_and_is_then_lost(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    given = planted(request)
     monkeypatch.setattr(http_local.Encoded, "state", long_state)
 
     async def talk(client: Client) -> None:
-        with await stalled(client):
+        with await behind(client, given[0]):
             await client.app.shutdown()
             await client.server.close()
 
-    served(planted(request), phone, talk)
+    served(given, phone, talk)
 
 
 def test_a_page_of_the_pc_that_is_behind_as_the_app_stops_hears_its_stream_to_the_end(
@@ -78,9 +79,7 @@ def test_a_page_of_the_pc_that_is_behind_as_the_app_stops_hears_its_stream_to_th
     monkeypatch.setattr(http_local.Encoded, "state", long_state)
 
     async def talk(client: Client) -> bytearray:
-        with await stalled(client) as reader:
-            for step in range(STATES):
-                await volume(given[0], step / 100)
+        with await behind(client, given[0]) as reader:
             await client.app.shutdown()
             closing = asyncio.create_task(client.server.close())
             heard = bytearray()
