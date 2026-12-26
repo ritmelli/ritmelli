@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/diagnostics/outside.py", "rule": "W505", "time": "2026-12-26T09:58:43+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/window/run_state_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T09:59:37+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "f29cc437e7832324d7084d3270ab26ef9c2a5a8eaf86f065e0606ae7814545b5"
+  "fingerprint": "960068245279bbf4fed255d51d815f194fb3a5ac3de0e137bb1ddd02bbdea20f"
 }

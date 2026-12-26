@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from pathlib import Path
-from types import SimpleNamespace
 from typing import override
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.trace import traced
 from ritmelli.ports.window.effects import WindowShown
+from ritmelli.ports.window.run_ended_test import Kind, fail
 from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 
 NO_RUNTIME = FileNotFoundError(2, "no runtime")
@@ -30,8 +30,7 @@ def too_old_for_the_drag_region(window: Window) -> None:
     page.Settings = TooOld()
     window.events.before_show.set()
     window.webview2_started()
-    failure = SimpleNamespace(ProcessFailedKind="RenderProcessExited", ExitCode=1)
-    page.ProcessFailed.set(page, failure)
+    fail(window, Kind.RenderProcessExited, 1)
 
 
 @pytest.mark.parametrize(
