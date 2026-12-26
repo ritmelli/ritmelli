@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/ffmpeg/progressive_test.py", "rule": "PLR0915", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/ffmpeg/run.py", "rule": "W505", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "155239784b5a0cf87a15ad3f25fa496f6f1521d4ec2058563ea862bc65624095"
+  "fingerprint": "e5c9a79bad72fd088a84a8f371cdffe565d8912e06ef97c8af1372be0ded568a"
 }

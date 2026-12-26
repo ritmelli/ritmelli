@@ -15,6 +15,7 @@ from ritmelli.audio.messages import CHANNELS, RATE
 from ritmelli.ports.ffmpeg.tuning import EXIT_S, FREEZE_S, MEASURE_S, WAVE_RATE
 from ritmelli.ports.process.child import (
     Child,
+    limit_of,
     spawn,
     spawn_below_normal,
     spawn_below_normal_with_stderr,
@@ -53,7 +54,7 @@ def exit_of(child: Child, good: tuple[int, ...], **numbers: float) -> int | None
     code = child.wait(EXIT_S)
     if code is None:
         cause = cause or "late"
-    limit = {cause: 1} if cause in ("late", "frozen") else {}
+    limit = limit_of(cause)
     if cause != "app" and (limit or code not in good):
         seconds = time.monotonic() - child.born
         numbers |= coded(code) | limit
