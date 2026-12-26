@@ -322,7 +322,10 @@ def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
         if taken and not single_instance.bring_forward(PORT):
-            webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            if single_instance.claim(INSTANCE) is None:
+                webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            else:
+                taken = None
         if taken is not None:
             return 0
     data_folder = folder.found(folder.base())
