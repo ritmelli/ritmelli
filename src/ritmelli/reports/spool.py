@@ -2,6 +2,7 @@ import json
 import math
 import os
 import time
+from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
 from threading import Lock
@@ -14,6 +15,7 @@ MOST_WAITING = Constant(20, "reports", why="Days with no network fit, and no mor
 MOST_SENT = Constant(20, "reports", why="As many as can wait, for a person to read.")
 MOST_BYTES = Constant(64 * 1024, "bytes", why="Both folders stay under 3 MB.")
 LAST_STEPS = Constant(10, "steps", why="The steps right before an error say the most.")
+PAUSE = Constant(0.001, "s", why="The sound runs after each file, not after all 20.")
 
 
 def fitted(report: dict[str, Json], /) -> bytes | None:
@@ -72,10 +74,11 @@ class Spool:
         path = self._waiting / f"{report['id']}.json"
         with self._lock:
             try:
-                kept = self._kept()
+                every = self._kept()
+                automatic = [name for name, each in every if not each.get("by_person")]
                 files = files_in(self._waiting)
                 timed = oldest_first(files)
-                if not self._makes_room(kept, len(files) + 1 - int(MOST_WAITING)):
+                if not self._makes_room(automatic, len(files) + 1 - int(MOST_WAITING)):
                     return False
                 disk.write_bytes(path, data)
             except OSError:
@@ -88,7 +91,7 @@ class Spool:
 
     def waiting(self) -> list[dict[str, Json]]:
         with self._lock, suppress(OSError):
-            return [*self._kept().values()]
+            return [report for _, report in self._kept()]
         return []
 
     def sent(self, name: str, at: float, /) -> None:
@@ -117,16 +120,15 @@ class Spool:
 
     def clear(self) -> None:
         with self._lock, suppress(OSError):
-            for name, report in self._kept().items():
+            for name, report in self._kept():
                 if report.get("installation") is not None:
                     self._leave(name)
 
-    def _kept(self) -> dict[str, dict[str, Json]]:
+    def _kept(self) -> Iterator[tuple[str, dict[str, Json]]]:
         files = files_in(self._waiting)
         for path in files:
             if path.suffix == ".tmp" or path.stem in self._left:
                 unlinked(path)
-        kept: dict[str, dict[str, Json]] = {}
         for _, path in oldest_first(json_files(files)):
             report: Json = None
             with suppress(OSError):
@@ -135,11 +137,10 @@ class Spool:
                 if not isinstance(report, dict) or report.get("id") != path.stem:
                     self._leave(path.stem)
                 elif path.stem not in self._left:
-                    kept[path.stem] = report
-        return kept
+                    yield path.stem, report
+            time.sleep(PAUSE)
 
-    def _makes_room(self, kept: dict[str, dict[str, Json]], over: int, /) -> bool:
-        automatic = [name for name in kept if not kept[name].get("by_person")]
+    def _makes_room(self, automatic: list[str], over: int, /) -> bool:
         if len(automatic) < over:
             return False
         for name in automatic:
