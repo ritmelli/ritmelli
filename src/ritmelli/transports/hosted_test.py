@@ -18,7 +18,10 @@ MARKED = """<head>
 </head>
 <script src="1.2.3/src/main.js"></script>
 """
-PICTURES = "https://a.example/=src/ https://b.example/C/=d&quot;=&amp;/"
+PICTURES = (
+    "https://a.example/=src/ https://b.example/c/=d&quot;=&amp;/"
+    " https://b.example/C/=d&quot;=&amp;/"
+)
 
 
 def planted(root: Path) -> Path:
@@ -54,9 +57,16 @@ def test_the_page_has_its_link_and_a_folder_of_its_version_with_the_sources_and_
 
 def test_the_pairs_of_the_pictures_are_one_mark_after_the_link(tmp_path: Path) -> None:
     ui = planted(tmp_path)
-    pairs = ("https://a.example/=src/", 'https://b.example/C/=d"=&/')
+    pairs = (
+        "https://a.example/=src/",
+        'https://b.example/c/=d"=&/',
+        'https://b.example/C/=d"=&/',
+    )
     page = files({"messages": {}}, ui, "1.2.3", 'src/"&/', pairs)
     mark = f'<meta name="ritmelli-pictures" content="{PICTURES}">\n<link'
+    assert page["index.html"].decode() == MARKED.replace("<link", mark)
+    page = files({"messages": {}}, ui, "1.2.3", 'src/"&/', pairs[:1])
+    mark = f'<meta name="ritmelli-pictures" content="{pairs[0]}">\n<link'
     assert page["index.html"].decode() == MARKED.replace("<link", mark)
 
 
