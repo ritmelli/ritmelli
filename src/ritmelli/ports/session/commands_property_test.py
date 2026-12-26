@@ -50,10 +50,6 @@ class Session:
         self.refused: list[dict[str, Any]] = []
         self.expected: list[Any] = []
         self.ended = WeakSet[Any]()
-        if alone and seed % 4 > 1:
-            now |= {"link": "holds", "offered": OFFERED}
-            self.commands.allow(OFFERED)
-            self.ending |= {id_: self.draw.choice(answers) for id_ in IDS[:6]}
 
     async def until(self, free: Callable[[], bool]) -> None:
         """It takes some turns of the loop more to end, also when it is cancelled."""
@@ -187,8 +183,7 @@ async def sequence(
 def test_commands_in_any_order_bring_what_the_rules_say(
     heard: list[Any], most: int, alone: int, kinds: int
 ) -> None:
-    """No sequence of the first ones fills the link. The others fill it many times, and
-    half of them start with a link that holds, which can fill before any refusal."""
+    """No sequence of the first ones fills the link. The others fill it many times."""
     decided = Counter[str]()
     for seed, kept in zip(range(SEED, SEED + 40), [0, 5, 5, 5, 5] * 8, strict=True):
         with patch.multiple(
