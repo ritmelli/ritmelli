@@ -22,9 +22,10 @@ function apart(name) {
  * do, and Join, off until the place is known. Only Join accepts, and it sends the invite the dialog shows, so the app
  * refuses a click that lands as another link takes the dialog. Not now, Escape, the back button and a click on the veil
  * decline: the link still opens until it expires. The focus starts on the title, and goes back to it when another link
- * takes the dialog, since the window can come forward while the person types. The second click of a double click is no
- * answer: a refusal of the first one can have opened the dialog again, with another link. The microphone is offered
- * only where it can go without the music, and comes unmarked for each link.
+ * takes the dialog, since the window can come forward while the person types. The microphone is offered only where it
+ * can go without the music, and comes unmarked for each link. Its box is outside the form, where Enter would answer with
+ * the first key. The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is
+ * open, such as the place, never puts the box where a key was.
  *
  * `ask` is the last invite the dialog showed. Its `until` is the revision of the state from which that invite asks
  * again: -1 until the person answers, no revision while the app has not replied, and then the one of the reply, since
@@ -34,17 +35,16 @@ function apart(name) {
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
-  root.innerHTML = `<dialog class="glass-floating compact" aria-labelledby="offer-title"><form method="dialog"><div class="roll">
+  root.innerHTML = `<dialog class="glass-floating compact" aria-labelledby="offer-title"><div class="roll">
 <h2 id="offer-title" tabindex="-1" autofocus></h2><p></p><p></p>
 <label><input type="checkbox"><span></span><small></small></label></div>
-<div class="choices"><button class="no glass-key"></button><button class="yes glass-key" value="yes"></button></div></form></dialog>`;
+<form method="dialog" class="choices"><button class="no glass-key"></button><button class="yes glass-key" value="yes"></button></form></dialog>`;
   const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
   const title = /** @type {HTMLElement} */ (root.querySelector("h2"));
   const [what, leaves] = root.querySelectorAll("p");
   const label = /** @type {HTMLElement} */ (root.querySelector("label"));
   const [voice, voiceName, voiceText] = /** @type {[HTMLInputElement, HTMLElement, HTMLElement]} */ ([...label.children]);
-  const choices = /** @type {HTMLElement} */ (root.querySelector(".choices"));
-  const [no, yes] = choices.querySelectorAll("button");
+  const [no, yes] = root.querySelectorAll("button");
   voiceName.textContent = t("offer.voice");
   voiceText.textContent = t("offer.voice_text");
   yes.textContent = t("offer.join");
@@ -57,7 +57,7 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function draw() {
-    const { offer, current, voice_ready: ready } = mirror.state.session ?? {};
+    const { offer, current, voice_ready: voiceReady } = mirror.state.session ?? {};
     if (!offer) {
       ask = { invite: "", until: -1 };
       dialog.close();
@@ -71,20 +71,22 @@ export function mount(root, { send, mirror, t }) {
     what.textContent = error ? said(error) : t("offer.what");
     leaves.hidden = !current || Boolean(error);
     leaves.textContent = t("offer.leaves", { place: apart(current?.place ?? "") });
-    label.hidden = !ready || !place;
+    label.hidden = !voiceReady || Boolean(error);
     yes.hidden = Boolean(error);
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
     if (same && ask.until < 0) return;
     ask = { invite, until: -1 };
     voice.checked = false;
-    if (dialog.open) title.focus();
-    else open();
+    if (dialog.open) {
+      title.focus();
+      return;
+    }
+    dialog.style.removeProperty("--below");
+    open();
+    dialog.style.setProperty("--below", `max(19px, 50dvh - ${dialog.offsetHeight / 2}px)`);
   }
 
-  choices.addEventListener("click", (event) => {
-    if (event.detail > 1) event.preventDefault();
-  });
   dialog.addEventListener("close", async () => {
     if (!ask.invite || dialog.open) return;
     const mine = ask;

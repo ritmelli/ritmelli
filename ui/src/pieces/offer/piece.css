@@ -1,7 +1,9 @@
 /* The offer of a session is a compact dialog of floating glass, as the one that asks before Ritmelli shuts down. Other
-   people write its names, which can be long, so what grows scrolls in a box of its own and the keys stay in view. */
+   people write its names, which can be long, so what grows scrolls in a box of its own and the keys stay in view.
+   offer/piece.js gives the room under the dialog in --below as it opens, and what grows later grows up. */
+#offer dialog { margin-bottom: var(--below, auto); }
 #offer .roll {
-  max-height: calc(100dvh - 134px); overflow-y: auto; margin-inline: -6px; padding-inline: 6px;
+  max-height: calc(100dvh - 115px - var(--below, 19px)); overflow-y: auto; margin-inline: -6px; padding-inline: 6px;
   scroll-padding-block: 6px; overflow-wrap: anywhere;
 }
 #offer h2 { outline: none; }

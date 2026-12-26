@@ -5,6 +5,8 @@ const MODAL = "dialog:modal";
 /** The notice is a popover on the desk only to show over what is open, and takes no key, so no key waits for it. */
 const COVERS = `${MODAL}, :popover-open:not(#notice)`;
 const TAKERS = "dialog:modal, :popover-open:not(#notice)";
+/** A card that takes no close request, such as the closing card. */
+const CARD = "dialog[closedby=none]:modal";
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
@@ -19,14 +21,23 @@ const steps = new Map();
 /** @typedef {HTMLElement | null | (() => HTMLElement | null | undefined)} Opener */
 /** @type {WeakMap<HTMLDialogElement, (opener: Opener) => void>} */
 const modals = new WeakMap();
+/**
+ * The dialogs of openModal, from the first to the last one that opened.
+ * @type {Set<HTMLDialogElement>}
+ */
+const opened = new Set();
 let watched = 0;
+let openings = 0;
+/** The openings and the count of open dialogs at the last click that was not the second one of a double click. */
+let before = "";
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
  * covers the page, only a record in flight goes back, and the key goes on to the browser, which closes the dialog or an
  * auto popover such as the record menu, and leaves open a dialog that takes no close request, such as the closing card.
  * The off card keeps the key from the browser, which then closes nothing. When the key went to the search field, the
- * field cancels it to keep its text, and the browser closes nothing.
+ * field cancels it to keep its text, and the browser closes nothing. With one dialog over another, the key closes only
+ * the one on top: the browser would close together the dialogs that opened with no click or key between them.
  * @param {(typeof STEPS)[number]} step
  * @param {() => boolean} open
  * @param {() => void} close
@@ -76,7 +87,8 @@ function typed(target) {
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
- * double click on the veil closes nothing: the first one can have opened this dialog, or closed one over it.
+ * double click acts on nothing when a dialog opened or closed since the first one, since it lands on what that one
+ * showed. The close event comes a frame late, or only once the page is seen again: by then the dialog can be open again.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -137,9 +149,10 @@ function watch(dialog) {
     pressed = onVeil(dialog, event);
   });
   dialog.addEventListener("click", (event) => {
-    if (event.detail < 2 && pressed && onVeil(dialog, event)) dialog.close();
+    if (pressed && onVeil(dialog, event)) dialog.close();
   });
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     popBack(key);
     const at = document.activeElement;
     const control = typeof from === "function" ? from() : from;
@@ -148,6 +161,9 @@ function watch(dialog) {
   /** @param {Opener} opener */
   const open = (opener) => {
     from = opener;
+    openings += 1;
+    opened.delete(dialog);
+    opened.add(dialog);
     dialog.showModal();
     pushBack(key, () => dialog.close());
   };
@@ -159,9 +175,19 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   const native = document.querySelector(COVERS);
   const walked = STEPS.filter((name) => !native || name === "flight");
-  const step = walked.map((name) => steps.get(name)).find((each) => each?.open());
+  const dialogs = [...opened].filter((each) => each.open);
+  const over = dialogs.length > 1 && !document.querySelector(CARD) ? dialogs.at(-1) : undefined;
+  const step = walked.map((name) => steps.get(name)).find((each) => each?.open()) ?? over;
   if (!step) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   step.close();
+}, true);
+
+document.addEventListener("click", (event) => {
+  const now = `${openings} ${document.querySelectorAll(MODAL).length}`;
+  if (event.detail < 2) before = now;
+  if (now === before) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
 }, true);
