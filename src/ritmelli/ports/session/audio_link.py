@@ -86,7 +86,7 @@ async def _send(
         try:
             while True:
                 heard.clear()
-                await socket.ping()
+                await socket.ping(b"heard")
                 for _ in range(int(TURNS_PER_PING)):
                     if sound := frames.due():
                         await socket.send_bytes(sound)
@@ -98,11 +98,11 @@ async def _send(
 
 async def _answer(socket: ClientWebSocketResponse, heard: asyncio.Event) -> After:
     """The code comes from the goodbye itself: `close_code` loses it when the relay
-    hangs up at once."""
+    hangs up at once. A pong with no text answers the heartbeat, not `_send`."""
     kept = WSMsgType.TEXT, WSMsgType.BINARY, WSMsgType.PING, WSMsgType.PONG
     while (said := await socket.receive()).type in kept:
         if said.type is WSMsgType.PING:
             await socket.pong(said.data)
-        elif said.type is WSMsgType.PONG:
+        elif said.type is WSMsgType.PONG and said.data:
             heard.set()
     return "never" if said.data == REFUSED else "again"

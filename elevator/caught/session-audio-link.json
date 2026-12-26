@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/audio_link_test.py", "rule": "PLR0915", "time": "2026-12-26T17:45:34+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "e2f5de3f2b1bff55f3b1f7824a6b3d78cf14e61fad3c25f4b3c6a2bb0bc56ba7"
+  "fingerprint": "a81030612f02868f6ddc607079c415c81d9e5eb99412860fd84e5540fde2821f"
 }
