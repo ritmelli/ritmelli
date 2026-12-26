@@ -23,7 +23,7 @@ class StallWatch:
         self._parts, self._before = watched, now
 
     def turn(self, now: float, /, *, last: bool) -> None:
-        turn, self._before = now - self._before, now
+        turn, self._before = round(now - self._before, 3), now
         for part in self._parts:
             if turn >= LONG_TURN_S:
                 part.skip(now, turn)

@@ -108,8 +108,9 @@ def test_a_night_asleep_is_no_part_of_a_stall_and_the_wait_starts_over(pc: Pc) -
     assert pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, sound="xxxxx") == []
     assert pc.told(0.0, 0.0, NIGHT, 0.0, 0.0, 0.0, sound="xxxxxxx") == [STALL]
     assert pc.told(2.0, sound="x") == []
+    assert pc.told(1.9996, sound="x") == []
     assert pc.told(0.0, 1.5, sound="xxx") == [("stall.sound", {"seconds": 3.5})]
-    due = [("stall.sound", {"seconds": pytest.approx(3.99)})]
+    due = [("stall.sound", {"seconds": 3.99})]
     assert pc.told(1.99, 0.0, sound=silence(7)) == due
     quiet = [STALL, over(4.0), ("stall.sound", {"seconds": 60.75})]
     script = "xxx." + "x" * 62

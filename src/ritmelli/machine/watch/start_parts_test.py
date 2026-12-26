@@ -70,7 +70,7 @@ def test_a_connection_and_a_window_are_told_when_due_and_no_sooner(pc: Pc) -> No
         return pc.told(*held, sound=silence(*range(9)))
 
     def both(seconds: float) -> list[tuple[str, Any]]:
-        numbers = {"seconds": pytest.approx(seconds)}
+        numbers = {"seconds": seconds}
         return [("stall.connection", numbers), ("stall.window", numbers)]
 
     def answered_at_once(answer: Callable[[], None], /) -> None:
@@ -99,9 +99,9 @@ def test_as_the_app_opens_and_closes_a_connection_and_a_window_that_stop_are_not
     hung = iter([*[thread] * 7, None])
     pc.patch.setattr(window, "hung", lambda: next(hung))
     pc.loop = Mock(is_running=Mock(side_effect=[*[True] * 7, False]))
-    assert pc.told(*[0.0] * 7, sound=moving, closed=0.5) == [
+    assert pc.told(*[0.0] * 7, sound=moving, closed=0.49) == [
         ("stall.connection", {"seconds": 5.0}),
         ("stall.window", {"seconds": 5.0}),
-        ("stall.connection", {"over": True, "lasted_seconds": 6.5}),
-        ("stall.window", {"over": True, "lasted_seconds": 6.5}),
+        ("stall.connection", {"over": True, "lasted_seconds": 6.49}),
+        ("stall.window", {"over": True, "lasted_seconds": 6.49}),
     ]
