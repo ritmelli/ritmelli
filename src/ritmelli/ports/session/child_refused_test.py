@@ -36,6 +36,7 @@ def test_each_way_a_link_ends_gives_its_reason_or_is_a_drop_and_the_next_link(
         (takes, b"", True, None),
         (full, framed(skip, skip), False, None),
         (full, framed(skip, skip, idle), False, "idle"),
+        (full, framed(skip) + b"\x88\x02" + (4401).to_bytes(2), False, "expired"),
         (takes, framed(stop), False, None),
         (takes, framed(stop, end), True, "call_ended"),
     ]

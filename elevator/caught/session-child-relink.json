@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/ports/session/child_relink_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:53:18+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "9a10abe404f8441e9a165c2bea8fbdc726ba37f400d18c330c6c2d4a5943d87a"
+  "fingerprint": "f7aa78aff00ce743cf8e6e86f47b8a6d685d0083ffcec1a4c2ca62153e8a0b26"
 }
