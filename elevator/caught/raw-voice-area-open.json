@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "filter/bench/raw_voice_open_test.py", "rule": "I001", "time": "2026-12-26T17:33:03+00:00", "tool": "ruff check"}
+    {"file": "filter/bench/raw_voice_open_test.py", "rule": "I001", "time": "2026-12-26T17:33:03+00:00", "tool": "ruff check"},
+    {"file": "filter/bench/raw_voice_open_test.py", "rule": "PLR0915", "time": "2026-12-26T18:28:01+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "77a799aab6c256daddb943e160a4ba2bc6612ec84da0ba64d6e684774de0faa0"
+  "fingerprint": "468bc00666e55d3980937f640ece3bc4be08fcc3bd5fdcd68bff31a898aabc66"
 }

@@ -37,7 +37,7 @@ struct Bench {
 };
 
 // A program opens the microphone: the instance opens the ring by its name, and takes a place in it when the app picked
-// this microphone
+// this microphone, unless bench_voice_only is on
 extern "C" __declspec(dllexport) HRESULT bench_lock(Bench* bench) {
     APO_CONNECTION_DESCRIPTOR in = {APO_CONNECTION_BUFFER_TYPE_EXTERNAL, 0, bench->max_frames, bench->format.Get(),
                                     APO_CONNECTION_DESCRIPTOR_SIGNATURE};
@@ -91,14 +91,11 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     }
     APOInitSystemEffects start = {};
     start.APOInit.cbSize = sizeof(start);
-    start.APOInit.clsid = host ? CLSID_Hospede[0] : CLSID_MicFx;
+    start.APOInit.clsid = CLSID_MicFx;
     start.pAPOEndpointProperties = endpoint.Get();
     ComPtr<IAudioProcessingObject> filter;
     HRESULT started = host ? MakeHost(&filter) : g_fabrica.CreateInstance(nullptr, IID_PPV_ARGS(&filter));
-    if (SUCCEEDED(started)) {
-        started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
-    }
-    if (FAILED(started)) {
+    if (FAILED(started) || FAILED(started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start)))) {
         return started;
     }
     auto bench = std::make_unique<Bench>(Bench{ring, max_frames, format, filter});
@@ -112,33 +109,32 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     return S_OK;
 }
 
-// Makes the filter act as on a microphone that has a host, and undoes it: it hands the raw voice to the app, takes no
-// place in the ring, and leaves the voice effect and the music to the host. In audiodg.exe the registry says so, when
-// the filter starts. A host refuses it
-extern "C" __declspec(dllexport) HRESULT bench_voice_only(Bench* bench, int on) {
-    auto* filter = dynamic_cast<CMicFx*>(bench->filter.Get());
-    if (!filter) {
-        return E_NOINTERFACE;
-    }
-    filter->BancaSoVoz(on != 0);
-    return S_OK;
+// Makes a filter act as on a microphone that has a host, and undoes it: it hands the raw voice to the app, takes no
+// place in the ring, and leaves the rest to the host. In audiodg.exe the registry says so, when the filter starts
+extern "C" __declspec(dllexport) void bench_voice_only(Bench* bench, int on) {
+    static_cast<CMicFx*>(bench->filter.Get())->BancaSoVoz(on != 0);
 }
 
-// Whether the instance answers for the interface with this IID, "{...}", as Windows asks before it opens a microphone
-extern "C" __declspec(dllexport) int bench_answers(Bench* bench, const wchar_t* interface_id) {
-    IID asked = {};
-    ComPtr<IUnknown> answer;
-    IIDFromString(interface_id, &asked);
-    return SUCCEEDED(bench->filter->QueryInterface(asked, &answer));
+// The interfaces the instance answers for, a bit for each, the first one the highest. The fake vendor has only that one
+extern "C" __declspec(dllexport) unsigned bench_answers(Bench* bench) {
+    const IID asked[] = {__uuidof(IApoAcousticEchoCancellation), __uuidof(IApoAcousticEchoCancellation2),
+                         __uuidof(IAudioSystemEffects2), __uuidof(IAudioSystemEffects3),
+                         __uuidof(IApoAuxiliaryInputConfiguration), __uuidof(IApoAuxiliaryInputRT),
+                         __uuidof(IAudioProcessingObjectNotifications)};
+    unsigned answers = 0;
+    for (const IID& each : asked) {
+        ComPtr<IUnknown> answer;
+        answers = answers * 2 + SUCCEEDED(bench->filter->QueryInterface(each, &answer));
+    }
+    return answers;
 }
 
 // The CLSID in the registration that the instance gives Windows
 extern "C" __declspec(dllexport) void bench_clsid(Bench* bench, CLSID* clsid) {
     APO_REG_PROPERTIES* registration = nullptr;
-    if (SUCCEEDED(bench->filter->GetRegistrationProperties(&registration))) {
-        *clsid = registration->clsid;
-        CoTaskMemFree(registration);
-    }
+    bench->filter->GetRegistrationProperties(&registration);
+    *clsid = registration->clsid;
+    CoTaskMemFree(registration);
 }
 
 // One block as audiodg.exe gives it, `frames` x channels interleaved. Leaves in `frames` how many the filter says are
@@ -154,8 +150,7 @@ extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float*
     return to.u32BufferFlags == BUFFER_SILENT;
 }
 
-// What is alive: each instance of the filter and of the host, each fake vendor and each reference to one. The hook that
-// makes the fake vendor counts too while it is set
+// What is alive: each filter, host and fake vendor, and the hook that makes the fake vendor while it is set
 extern "C" __declspec(dllexport) LONG bench_alive() {
     return g_objetos + g_vendors + (g_cria_hospedado ? 1 : 0);
 }
