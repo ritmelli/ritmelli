@@ -15,12 +15,13 @@ FIRST = 0x9C400001
 SECOND = 0x9C400002
 OF_ANOTHER_PROCESS = 0x1A2C0001
 ABOUT = (3, 5, 48000)
-SAMPLES = 32768
-LONGEST = SAMPLES // 4
-EDGES = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES // 2, 2), (SAMPLES + 1, 1), (0, 2)]
 FILE = Path(__file__).parents[1] / "abi/raw_voice.layout.json"
 LAYOUT = json.loads(FILE.read_text("utf-8"))
 BEAT = LAYOUT["constants"]["RAW_VOICE_BEAT_MS"]
+BLOCKS = LAYOUT["constants"]["RAW_VOICE_BLOCKS"]
+SAMPLES = LAYOUT["constants"]["RAW_VOICE_SAMPLES"]
+LONGEST = SAMPLES // 4
+EDGES = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES // 2, 2), (SAMPLES + 1, 1), (0, 2)]
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def fresh() -> NDArray[np.void]:
         numbers = {f["name"]: f"<u{f['size']}" for f in LAYOUT[name]["fields"]}
         return laid_out(LAYOUT[name], numbers | arrays)
 
-    blocks = struct("RawVoiceBlock"), 64
+    blocks = struct("RawVoiceBlock"), BLOCKS
     area = np.zeros(1, struct("RawVoiceArea", blocks=blocks, samples=("<f4", SAMPLES)))
     area["magic"], area["version"] = LAYOUT["magic"], LAYOUT["version"]
     return area
@@ -84,7 +85,7 @@ def read_back(raw: RawVoice, area: NDArray[np.uint8], fresh: NDArray[np.void]) -
     """Gives `raw` blocks of the usual sizes and of the edges. `area` is its memory,
     which starts as `fresh`, and after each block all of it is as the header says."""
     count = int(fresh["written"][0])
-    start, wide = int(fresh["blocks"]["start"][0, (count - 1) % 64]), count % 2**32
+    start, wide = int(fresh["blocks"]["start"][0, (count - 1) % BLOCKS]), count % 2**32
     usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
     for n, (frames, channels) in enumerate([*usual, *EDGES, (160, 2), (96, 6)]):
         voice = uneven(n, frames, channels)
@@ -95,7 +96,7 @@ def read_back(raw: RawVoice, area: NDArray[np.uint8], fresh: NDArray[np.void]) -
         about = (wide + 1 + n, 0xF0000000 + n, wide + 8000 + n)
         raw.write(voice, now, now + 1, *about)
         if 0 < frames <= LONGEST:
-            fresh["blocks"][0, count % 64] = (start, now, *about, frames)
+            fresh["blocks"][0, count % BLOCKS] = (start, now, *about, frames)
             fresh["samples"][0, (start + np.arange(frames)) % SAMPLES] = heard
             start, count = start + frames, count + 1
             fresh["owner"], fresh["owner_beat"] = FIRST, now
@@ -110,7 +111,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     raw = RawVoice(FIRST, area.ctypes.data)
     read_back(raw, area.view(np.uint8), fresh.copy())
     count = 0x500070007
-    fresh["blocks"]["start"][0, (count - 1) % 64] = 3 * count
+    fresh["blocks"]["start"][0, (count - 1) % BLOCKS] = 3 * count
     fresh["written"] = count
     area = fresh.copy()
     raw = RawVoice(FIRST, area.ctypes.data)
