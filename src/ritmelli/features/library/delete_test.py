@@ -65,7 +65,7 @@ def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> N
     assert _file_goes(off_deck.state, "r1") == (DeleteAudio("r1", in_use=False),)
 
 
-def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> None:
+def test_a_record_on_top_waits_for_the_sound_and_one_off_both_does_not() -> None:
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )

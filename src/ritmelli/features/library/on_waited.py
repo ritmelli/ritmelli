@@ -31,7 +31,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
     )
     if kept != library.analyzed:
-        freed = deck_analysis_if_due(state.put(replace(library, analyzed=kept)), ())
+        freed = deck_analysis_if_due(state.put(replace(library, analyzed=kept)))
         return replace(freed, events=(TempoAsked(),))
     if event.of.lane == "library.analyze" and library.analyzing is not None:
         return _look_again(state, library.analyzing)
