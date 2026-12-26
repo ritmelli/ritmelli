@@ -70,10 +70,11 @@ def told_in(
 def test_old_reads_in_a_row_are_told_and_a_round_in_the_middle_starts_again(
     tmp_path: Path, recorded: Told
 ) -> None:
-    told, old, other = partial(told_in, tmp_path, recorded), left(RAN), left(RAN - 1)
+    told, old = partial(told_in, tmp_path, recorded), left(RAN)
     assert told(turns(THIRD_DAY, 3), old) == []
     assert told(turns(THIRD_DAY, 8), *[old] * 3, left(THIRD_DAY + 1500)) == []
-    assert told(turns(THIRD_DAY, 6), *[old] * 3, other) == []
+    for other in (left(RAN - 1), left(RAN + 1)):
+        assert told(turns(THIRD_DAY, 6), *[old] * 3, other) == []
     assert told(turns(RAN + 2 * DAY, 4), old) == []
     assert told(turns(RAN + 2 * DAY, 5), old) == [2]
     assert told(turns(THIRD_DAY, 4), old) == [3]
@@ -90,6 +91,10 @@ def test_a_stop_is_told_once_for_each_day_it_lasts_also_when_the_app_opens_again
     assert told(turns(THIRD_DAY + 3600, 6), old) == []
     assert told(turns(THIRD_DAY + 1.5 * DAY, 6), old) == [4]
     assert told(turns(THIRD_DAY + 5 * DAY, 6), left(THIRD_DAY + DAY)) == [4]
+    shorter = left(THIRD_DAY + 5 * DAY)
+    assert told(turns(THIRD_DAY + 8 * DAY, 4), shorter) == [3]
+    assert told(turns(THIRD_DAY + 9 * DAY, 3), shorter) == []
+    assert told(turns(THIRD_DAY + 9 * DAY, 4), shorter) == [4]
 
 
 def test_an_app_that_opens_again_and_again_with_an_old_read_in_each_tells_nothing(
@@ -104,6 +109,9 @@ def test_old_reads_from_before_and_after_a_sleep_or_a_clock_set_back_do_not_add_
     tmp_path: Path, recorded: Told
 ) -> None:
     told, awake = partial(told_in, tmp_path, recorded), turns(THIRD_DAY, 3)
+    back = [*awake, RAN + DAY, *turns(awake[-1] + start.EVERY_S, 3)]
+    for between in (left(RAN), None):
+        assert told(back, *[left(RAN)] * 3, between, left(RAN)) == []
     wakes = [THIRD_DAY + wake * 7200 for wake in range(9)]
     assert told(wakes, left(RAN)) == []
     for after in (721.0, 0.0, -3600.0):

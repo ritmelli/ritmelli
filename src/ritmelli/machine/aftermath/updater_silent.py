@@ -37,17 +37,19 @@ def _last_round(folder: Path, /) -> datetime:
 def updater_silent(opening: Opening, bookmark: Json, /) -> Json:
     """A PC that was off or asleep had no round either, and it can take minutes to start
     one once it is back. So the same old time has to be there in IN_A_ROW reads of one
-    opening of the app, each within NEXT_S of the one before. The bookmark is the time
-    and the days it told: a stop is told once for each day it lasts, also on a PC whose
-    clock or time zone goes back. The time is as the state has it, with no zone. A state
-    with no time is no stop, and a damaged one is for the reader `updater` to tell."""
+    opening of the app, with no other read between them and each within NEXT_S of the
+    one before. The bookmark is the time and the days it told: a stop is told once for
+    each day it lasts, also on a PC whose clock or time zone goes back. The time is as
+    the state has it, with no zone. A state with no time is no stop, and a damaged one
+    is for the reader `updater` to tell."""
     now = clock()
     try:
         last = _last_round(opening.app / UPDATE_FOLDER)
         age_s = now - last.timestamp()
+        if age_s <= OLD_DAYS * DAY_S:
+            raise ValueError
     except (OSError, ValueError):
-        return bookmark
-    if age_s <= OLD_DAYS * DAY_S:
+        _old.clear()
         return bookmark
     _old.append((now, last))
     in_a_row = len(_old) == IN_A_ROW and all(
