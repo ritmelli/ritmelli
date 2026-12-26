@@ -92,20 +92,20 @@ def test_the_session_port_reads_in_the_state_of_now_whether_the_app_is_ready(
         assert answers == [True, False] * len(states)
 
 
-@pytest.mark.parametrize("version", ["0.900.12", "1.2.0"])
 def test_the_exe_hands_the_version_its_recipe_wrote_and_the_ring_folder_it_carries(
-    version: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     internal = tmp_path / "Program Files" / "_internal"
     internal.mkdir(parents=True)
-    (internal / "version.txt").write_text(version, "ascii")
     (internal / "commit.txt").write_text(COMMIT, "ascii")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(internal.with_name("ritmelli.exe")))
     layout = run.sound_setup(DevicesState(), tmp_path).layout
-    setup = run.session_setup(8123, "token-example", layout)
-    ours = {"relay": RELAY, "app": version, "port": 8123, "remote": "token-example"}
-    assert setup._asdict() == {**ours, "abi": str(internal / "microfone")}
+    for version in ("0.900.12", "0.900.100", "1.2.0", "1.10.12"):
+        (internal / "version.txt").write_text(version, "ascii")
+        setup = run.session_setup(8123, "token-example", layout)
+        ours = {"relay": RELAY, "app": version, "port": 8123, "remote": "token-example"}
+        assert setup._asdict() == {**ours, "abi": str(internal / "microfone")}
 
 
 @pytest.mark.usefixtures("first")
@@ -123,10 +123,10 @@ def test_the_close_waits_for_one_stop_of_the_session_first_with_the_app_still_an
             heard(events)
             happened.append(heard(events)["state"]["window"]["closing"])
 
-    monkeypatch.setattr(session, "stop", stopped)
     for invite in (None, INVITE):
         running = run.served(0, invite)
         address = f"{run.HOST}:{running.port}"
+        monkeypatch.setattr(session, "stop", stopped)
         try:
             if shut_down:
                 assert asked(address, "POST", "/api/command/shutdown").status == 200
