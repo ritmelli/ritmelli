@@ -116,7 +116,9 @@ def sound_setup(devices: DevicesState, data_folder: Path, /) -> SoundSetup:
 def session_setup(port: int, token: str, layout: Path, /) -> session.Setup:
     built, _ = _built()
     version = built.get("version", "source")
-    return session.Setup(RELAY, version, port, token, str(layout.parent))
+    return session.Setup(
+        relay=RELAY, app=version, port=port, remote=token, abi=str(layout.parent)
+    )
 
 
 def voices_folder() -> Path:
