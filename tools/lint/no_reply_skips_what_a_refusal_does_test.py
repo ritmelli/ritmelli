@@ -2,6 +2,7 @@ import ast
 from pathlib import Path
 
 import no_reply_skips_what_a_refusal_does as rule
+from run_test import read
 
 SENDER = "ui/src/send.js"
 TEXTS = "ui/src/texts.js"
@@ -74,8 +75,5 @@ def test_the_texts_pass_and_a_fetch_past_a_try_does_not() -> None:
 def test_it_reads_send_js_and_each_piece_and_no_script_outside_src(
     tmp_path: Path,
 ) -> None:
-    for path in (SENDER, DECK, "ui/eslint.config.js"):
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).touch()
-    read = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.glob(rule.FILES))
-    assert read == [DECK, SENDER]
+    planted = (SENDER, DECK, "ui/eslint.config.js")
+    assert read(rule.FILES, tmp_path, planted) == [DECK, SENDER]

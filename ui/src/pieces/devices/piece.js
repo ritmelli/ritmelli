@@ -36,8 +36,8 @@ const MARKUP = `
 <label class="toggle auto-level"><span aria-hidden="true" data-text="devices.auto_level"></span><small id="devices-auto-level"></small></label>
 <label class="toggle usage"><span aria-hidden="true" data-text="devices.usage"></span><small id="devices-usage" data-text="devices.usage_text"></small></label>
 <p class="tips" data-text="devices.same_mic"></p>
-<p class="said" role="status"></p>
-</div></form></dialog>`;
+</div>
+<p class="said" role="status"></p></form></dialog>`;
 
 /** @param {string} name */
 function real(name) {

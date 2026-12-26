@@ -64,7 +64,7 @@ def test_a_system_mode_that_raises_exits_with_70_and_writes_nothing(
 def test_a_mode_that_a_person_opens_still_raises(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name in ("--run", "--mock", "--describe", "--contract"):
+    for name in ("--run", "--link", "--mock", "--describe", "--contract"):
         monkeypatch.setitem(app.MODES, name, fails)
         with pytest.raises(RuntimeError, match=SECRETS[0]):
             app.main([name])
