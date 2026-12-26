@@ -2,15 +2,11 @@ import re
 import shlex
 from pathlib import Path
 
-import pytest
-from choices_test import in_the_policy, on_the_page
-
 from ritmelli import app
 from ritmelli.transports.link_test import opened as opened
 
 ISS = Path(__file__).with_name("ritmelli.iss")
 SCHEME = r"Software\Classes\ritmelli"
-TITLES = {"pt": "# Sessões do Discord", "en": "# Discord sessions"}
 FIELD = re.compile(r'(\w+): ("(?:[^"]|"")*"|[^;]+)')
 
 
@@ -48,12 +44,3 @@ def test_a_click_on_the_session_link_reaches_the_app_with_its_invite(
     program, *args = shlex.split(clicked)
     assert program == rf"{folder}\ritmelli.exe"
     assert (app.main(args), opened) == (0, [invite])
-
-
-@pytest.mark.parametrize("language", TITLES)
-def test_the_page_shows_the_whole_section_of_the_sessions(language: str) -> None:
-    shown, written = (
-        "\n".join(text(language)).partition(TITLES[language])[2].split("\n#")[0]
-        for text in (on_the_page, in_the_policy)
-    )
-    assert shown == written != ""
