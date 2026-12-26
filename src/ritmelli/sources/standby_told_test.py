@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import replace
 from itertools import count
 from pathlib import Path
@@ -9,21 +10,22 @@ import pytest
 
 import ritmelli.features
 from ritmelli.features.queue.on_deck_stream_test import DENIED
-from ritmelli.kernel import Event, State
+from ritmelli.kernel import Emit, Event, State
 from ritmelli.kernel.command import discover
+from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.children import SourceFailed, SourceGone, SourceLate, SourceQuit
 from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_download_test import Recording
+from ritmelli.sources.run_find_test import SENT
 from ritmelli.sources.run_similar_test import FINDING, LOADING, QUEUE
 from ritmelli.sources.run_test import plant_ask
 from ritmelli.sources.skip_test import BACKUP, delayed
-from ritmelli.sources.standby_test import DECK, NEXT, empty_cache
+from ritmelli.sources.standby_test import DECK, NEXT, empty_cache, prepared
 
 type Told = list[dict[str, Any]]
 
-SECRETS = ("Nome Secreto", "busca secreta", "dQw4w9WgXcQ", "fulano")
 TEXT = f"[youtube] {' '.join(SECRETS)} is not available"
 BOT = "Sign in to confirm you're not a bot"
 PLANTED = replace(DECK, ref="youtube:dQw4w9WgXcQ")
@@ -67,6 +69,16 @@ def plant(monkeypatch: pytest.MonkeyPatch, error: SourceFailed) -> None:
     monkeypatch.setattr(children, "once", once)
 
 
+def play_what_came(monkeypatch: pytest.MonkeyPatch, emit: Emit) -> Callable[..., None]:
+    calls = delayed(monkeypatch)
+    standby.prepare(EARLY, lambda: True)
+    [(_, request, _, progress, done)] = calls
+    (Path(request["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
+    progress(0.3)
+    run.resolve(DECK, emit)
+    return done
+
+
 def test_a_standby_that_fails_tells_how_and_the_reply_is_still_of_the_address(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
@@ -90,7 +102,7 @@ def test_the_text_tells_a_pc_with_no_connection_from_a_source_that_refused(
 ) -> None:
     for text in (*OFFLINE, *REFUSED):
         plant(monkeypatch, SourceFailed(text))
-        assert standby.audio(DECK, DECK.ref[8:], lambda: None) is None
+        assert prepared(DECK) is None
     offline = ["standby.offline"] * len(OFFLINE)
     assert codes(recorded) == offline + ["standby.refused"] * len(REFUSED)
 
@@ -116,26 +128,42 @@ def test_what_nobody_asks_for_any_more_tells_nothing(
     assert recorded == []
 
 
-def test_an_address_that_fails_after_its_file_played_is_no_failure_of_the_standby(
+def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
+    monkeypatch: pytest.MonkeyPatch, recorded: Told, caplog: pytest.LogCaptureFixture
+) -> None:
+    whole = {"file": "abcdefghijk.webm", "hit": SENT | {"ref": DECK.ref}}
+    for answer, state in (
+        (SourceLate(TEXT), LOADING),
+        (whole | {"file": "other.webm"}, LOADING),
+        (whole, LOADING),
+        (SourceLate(TEXT), State()),
+    ):
+        keeper = Recording(discover(ritmelli.features), {}, LOADING)
+        ends = play_what_came(monkeypatch, keeper.post)
+        now = keeper.snapshot()._replace(state=state)
+        monkeypatch.setattr(keeper, "snapshot", Mock(return_value=now))
+        ends(answer)
+    assert codes(recorded) == ["standby.late", "standby.malformed"]
+    assert not [secret for secret in SECRETS if secret in repr(recorded)]
+    assert not caplog.records
+
+
+def test_an_address_that_fails_after_its_file_tells_nothing_more(
     monkeypatch: pytest.MonkeyPatch, recorded: Told, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls = delayed(monkeypatch)
-    standby.prepare(EARLY, lambda: True)
-    (Path(calls[-1][1]["folder"]) / "abcdefghijk.webm").write_bytes(b"part")
-    calls[-1][-2](0.3)
     events: list[Event] = []
-    run.resolve(DECK, events.append)
+    play_what_came(monkeypatch, events.append)(SourceGone(BOT))
+    assert capsys.readouterr().err == "autoplay: SourceGone preparing abcdefghijk\n"
     for error in (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT)):
         plant_ask(monkeypatch, error)
         standby.kept[DECK.ref].can_stream = True
-        capsys.readouterr()
         run.resolve(BACKUP, events.append)
         said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"
         assert capsys.readouterr().err.startswith(said)
     growing, *again = events
     assert isinstance(growing, Resolved)
     assert again == [ResolveFailed(BACKUP, "403")] * 4
-    assert recorded == []
+    assert codes(recorded) == ["standby.quit"]
 
 
 def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(

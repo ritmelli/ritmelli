@@ -210,6 +210,21 @@ def _wait(
     wanted()
 
 
+def _watch(
+    target: str, pending: Pending, playing: Growing, wanted: Callable[[], None]
+) -> None:
+    def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
+        if playing.finished:
+            return
+        answer = done.result()
+        with contextlib.suppress(children.NotRequested):
+            wanted()
+            known = isinstance(answer, children.SourceFailed)
+            _report(target, answer if known else KeyError())
+
+    pending.answer.add_done_callback(ended)
+
+
 def audio(
     effect: Resolve,
     target: str,
@@ -240,6 +255,7 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
+            _watch(target, pending, growing, wanted)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
