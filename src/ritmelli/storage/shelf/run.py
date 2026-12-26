@@ -257,7 +257,7 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     left = () if now.undeletable else effect.waiting
     paths = [_audio(now.here, names.get(record)) for record in left]
     found = [*now.shelf.waiting, *filter(None, map(_listed, filter(None, paths)))]
-    cited = _cited(now) if found else set[str]()
+    cited = _cited(now)
     kept = [each for each in found if ntpath.normcase(each.file) not in cited]
     for back in {*now.shelf.waiting} - {*kept}:
         with suppress(OSError):

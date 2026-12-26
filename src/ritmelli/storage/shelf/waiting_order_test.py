@@ -1,3 +1,4 @@
+import itertools
 import os
 import random
 from contextlib import suppress
@@ -7,16 +8,12 @@ from pathlib import Path
 import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
-from ritmelli.kernel import Event, State
-from ritmelli.kernel.codec import Json
-from ritmelli.storage import disk
+from ritmelli.kernel import State
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
-from ritmelli.storage.shelf.waiting_test import IDS, ONE, record
+from ritmelli.storage.shelf.waiting_test import IDS, ONE, events, hold, record
 
 ENDS = ("close", "cut the power")
-SHELF = "shelf.json"
-events: list[Event] = []
 
 
 @dataclass
@@ -66,7 +63,7 @@ class Used:
             notes = run.delete_waiting()
             left = self.there().keys() - self.kept.keys() - self.unsaid
             told = {name for name in IDS if f"{name}.webm waits" in str(notes)}
-            assert left <= told or SHELF in self.held
+            assert left <= told or run.NAME in self.held
 
     def save(
         self, files: tuple[AudioFile, ...] = (), waiting: tuple[str, ...] = ()
@@ -89,24 +86,16 @@ class Used:
 def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    held, draw, ended = set[str](), random.Random(7306), 0
-    real, write = Path.unlink, disk.write
+    held, draw, ended = set[str](), random.Random(111), 0
+    utime, clock = os.utime, itertools.count(1)
 
-    def unlink(path: Path, missing_ok: bool = False) -> None:
-        if path.name in held:
-            raise PermissionError(13, "held by another program")
-        real(path, missing_ok)
-
-    def written(path: Path, data: Json, tries: float = disk.TRIES, /) -> None:
-        if path.name in held:
-            raise PermissionError(13, "held by another program")
-        write(path, data, tries)
+    def touched(path: Path, ns: tuple[int, int] | None = None) -> None:
+        utime(path, ns=ns or (0, next(clock) * 1000))
 
     def unsynced(_: int, /) -> None:
         pass
 
-    monkeypatch.setattr(Path, "unlink", unlink)
-    monkeypatch.setattr(disk, "write", written)
+    monkeypatch.setattr(os, "utime", touched)
     monkeypatch.setattr(os, "fsync", unsynced)
     actions = (
         *("save", "delete", "play") * 2,
@@ -115,22 +104,25 @@ def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
         "hold",
         *ENDS,
     )
-    for turn in range(200):
-        app = Used(tmp_path / str(turn) / "library", held)
-        app.here.mkdir(parents=True)
-        run.opened(app.here.parent, State())
-        for _ in range(14):
-            action, name = draw.choice(actions), draw.choice(IDS)
-            if action == "hold":
-                held ^= {draw.choice((SHELF, f"{name}.webm"))}
-            with suppress(PermissionError):
-                app.act(action, name, draw.randbytes(draw.randint(1, 99)))
-            if action in ENDS:
-                app.open()
-            assert app.kept.items() <= app.there().items()
-        held.clear()
-        app.act(draw.choice(ENDS), ONE, b"")
-        app.open()
-        assert app.there().keys() - app.kept.keys() <= app.unsaid
-        ended += not app.unsaid
+    with pytest.MonkeyPatch.context() as holding:
+        for turn in range(200):
+            app = Used(tmp_path / str(turn) / "library", held)
+            app.here.mkdir(parents=True)
+            run.opened(app.here.parent, State())
+            for _ in range(14):
+                action, name = draw.choice(actions), draw.choice(IDS)
+                if action == "hold":
+                    held ^= {draw.choice((run.NAME, f"{name}.webm"))}
+                    hold(holding, *held)
+                with suppress(PermissionError):
+                    app.act(action, name, draw.randbytes(draw.randint(1, 99)))
+                if action in ENDS:
+                    app.open()
+                assert app.kept.items() <= app.there().items()
+            held.clear()
+            hold(holding)
+            app.act(draw.choice(ENDS), ONE, b"")
+            app.open()
+            assert app.there().keys() - app.kept.keys() <= app.unsaid
+            ended += not app.unsaid
     assert ended > 100

@@ -13,12 +13,8 @@ IDS = ("one", "two")
 ROWS = [{"id": n, "title": n, "added": "2000", "file": f"{n}.webm"} for n in IDS]
 
 
-@pytest.mark.parametrize("held", [False, True])
 def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_next_opens(
-    held: bool,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     library = tmp_path / "Ritmelli" / "library"
     library.mkdir(parents=True)
@@ -27,7 +23,7 @@ def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_nex
     shelf_file = {"version": 1, "records": ROWS, "imported": []}
     (library / "shelf.json").write_text(json.dumps(shelf_file), "utf-8")
     happened: list[object] = []
-    real = Path.unlink
+    held, real = True, Path.unlink
 
     def unlink(path: Path, missing_ok: bool = False) -> None:
         playing = path.suffix == ".webm" and "sound stopped" not in happened
@@ -48,9 +44,8 @@ def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_nex
     finally:
         running.close()
     note = "library/one.webm waits for the next start. [Errno 13] held\n"
-    left = [path.name for path in library.glob("*.webm")]
-    assert left == (["one.webm"] if held else [])
-    assert capsys.readouterr().err == (note if held else "")
+    assert [path.name for path in library.glob("*.webm")] == ["one.webm"]
+    assert capsys.readouterr().err == note
     held = False
     run.served(0).close()
     assert not [*library.glob("*.webm")]

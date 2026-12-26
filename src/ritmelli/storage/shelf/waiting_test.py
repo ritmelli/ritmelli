@@ -126,10 +126,12 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
 
     monkeypatch.setattr(disk, "write", refused)
     with pytest.raises(OSError):
-        run.save_shelf(SaveShelf(()), events.append)
+        run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
     for name in IDS:
-        with suppress(PermissionError):
-            run.delete_audio(DeleteAudio(name, in_use=False), events.append)
+        with suppress(OSError):
+            run.delete_audio(DeleteAudio(name, in_use=name == ONE), events.append)
+    there = {each.stem for each in audio.parent.glob("*.webm")}
+    assert there == ({ONE} if goes else {*IDS})
     closed = run.delete_waiting()
     state, notes = run.opened(tmp_path, State())
     left = () if goes else IDS
@@ -137,7 +139,7 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
     said = "library/shelf.json is not saved. [Errno 13] refused"
     assert (closed, notes) == (() if goes else (said,), ())
-    assert tried == ([100] * 3 if goes else [100, 100, 100, 100, 1])
+    assert tried == [disk.TRIES] * (5 if goes else 3) + [1] * (2 if goes else 1)
 
 
 def test_a_file_that_is_held_waits_and_the_others_go(
