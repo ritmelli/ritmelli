@@ -1,4 +1,5 @@
 import http.client
+import io
 import json
 import threading
 import urllib.request
@@ -30,6 +31,18 @@ class Unmoved(urllib.request.HTTPRedirectHandler):
         of an invite never comes from another address."""
 
 
+class Lines(io.BufferedReader):
+    """Keeps the last line read, which is empty at the end of the head of a reply and at
+    the end of its chunks. It takes a buffer of 1: a longer one waits for bytes past the
+    reply, for as long as the relay keeps the connection open."""
+
+    last = b"\r\n"
+
+    def readline(self, size: int | None = None, /) -> bytes:
+        self.last = super().readline(size)
+        return self.last
+
+
 def _line(text: str, /) -> str:
     """The text with no control character and no line or paragraph separator."""
     shown = "".join(each for each in text if category(each) not in ("Cc", "Zl", "Zp"))
@@ -46,9 +59,11 @@ def _asked(effect: FindInvite, /) -> Answer:
         https = urllib.request.HTTPSHandler(context=tls())
         opener = urllib.request.build_opener(Unmoved, https)
         with opener.open(request, timeout=TIMEOUT) as reply:
+            reply.fp = lines = Lines(reply.fp, 1)
             body, head = reply.read(MOST_BYTES + 1), reply.headers
             sizes = head.get_all("Content-Length", [])
-            whole = not head.defects and all(int(size) == len(body) for size in sizes)
+            ended = lines.last == b"\r\n" and not head.defects
+            whole = ended and all(int(size) == len(body) for size in sizes)
             if len(body) > MOST_BYTES or not whole:
                 return InviteUnreached(effect)
             status, said = reply.status, json.loads(body)

@@ -1,6 +1,6 @@
 import http.server
 import json
-import urllib.request
+import ssl
 from collections.abc import Iterator
 from queue import SimpleQueue
 from typing import ClassVar
@@ -23,8 +23,8 @@ CUT = 0
 
 
 class Relay(http.server.BaseHTTPRequestHandler):
-    """A field that is a number is a length. Once its body is past the limit, it waits
-    for the app to hang up first."""
+    """A field that is a number is a length. Once its body is past the limit, or has the
+    empty line that ends its chunks, it waits for the app to hang up first."""
 
     status: ClassVar[int] = 200
     body: ClassVar[bytes] = b""
@@ -43,7 +43,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
             self.send_header(*field.split(": "))
         self.end_headers()
         self.wfile.write(Relay.body)
-        if len(Relay.body) > run.MOST_BYTES:
+        if len(Relay.body) > run.MOST_BYTES or Relay.body.endswith(b"\r\n\r\n"):
             self.rfile.read(1)
 
     def do_GET(self) -> None:
@@ -55,7 +55,8 @@ class Relay(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(urllib.request, "getproxies", dict)
+    no_roots = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    monkeypatch.setattr(run, "tls", lambda: no_roots)
     Relay.asked.clear()
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
@@ -119,15 +120,20 @@ def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
     said, coded = b'{"place": "Here", "by": "Ana"}', "Transfer-Encoding: chunked"
     full, over = said.ljust(4096), said.ljust(4096) + b"!"
     chunks = b"1\r\n{\r\n1d\r\n" + said[1:] + b"\r\n0\r\n\r\n"
+    trailed = chunks[:-2] + b"Via: ab\r\n\r\n"
     padded, bom = "Content-Length: 30 ", b"\xef\xbb\xbf" + said
-    for body, *fields in ((full, 4096), (said, 30, padded), (bom,), (chunks, coded)):
+    good = (full, 4096), (said, 30, padded), (bom,), (chunks, coded), (trailed, coded)
+    for body, *fields in good:
         sent, event = answer(200, body, *fields)
         assert event == InviteFound(sent, "Here", "Ana")
     joined, spaced = "Content-Length: 30, 128", "Content-Length : 128"
-    sizes = (31,), (-30,), (30, 128), (128, 30), (30, 30, 128), (joined,), (30, spaced)
+    sizes = [(31,), (-30,), (30, 128), (128, 30), (30, 30, 128), (30, 128, 30)]
     bad: list[tuple[bytes, *tuple[int | str, ...]]] = [(said, *each) for each in sizes]
-    bad += [(over, 30, 4097), (chunks, coded, 128), (chunks[:-5], coded)]
-    bad += [(over,), (full + b" ",), (said[:-1],), (said * 2,), (b"\f" + said,)]
+    bad += [(said, 128, 30, 30), (said, joined), (said, 30, spaced), (over, 30, 4097)]
+    bad += [(chunks[:cut], coded) for cut in range(-5, 0)]
+    bad += [(trailed[:-5], coded), (chunks[:-2] + b"\n", coded), (chunks, coded, 128)]
+    bad += [(b"0" * 99_999, coded), (over,), (full + b" ",), (said[:-1],), (said * 2,)]
+    bad += [(b"\f" + said,)]
     bad += [(said.replace(b"er", each),) for each in (b"\n", b"\xff")]
     for body, *fields in bad:
         sent, event = answer(200, body, *fields)
