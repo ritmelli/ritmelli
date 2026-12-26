@@ -1,3 +1,7 @@
+from typing import Literal
+
+import pytest
+
 from ritmelli.audio.effects import DeckResumed, ResumeDeck
 from ritmelli.features.library.state import DeckHeard
 from ritmelli.features.playback.on_deck_resumed import deck_resumed
@@ -8,8 +12,11 @@ ONE = Track("mock:one", "One")
 RESUMED = DeckResumed(ResumeDeck(), 9, 12.5)
 
 
-def test_the_playing_deck_takes_the_anchor_of_the_resume() -> None:
-    playing = State().put(PlaybackState(ONE, "playing"))
+@pytest.mark.parametrize("status", ["playing", "loading"])
+def test_the_deck_plays_from_the_anchor_of_the_resume_also_if_it_starved_before(
+    status: Literal["playing", "loading"],
+) -> None:
+    playing = State().put(PlaybackState(ONE, status))
     after = State().put(PlaybackState(ONE, "playing", anchor=Anchor(9, 12.5)))
     heard = DeckHeard("mock:one", 12.5, True)
     assert deck_resumed(playing, RESUMED) == Outcome(after, events=(heard,))
