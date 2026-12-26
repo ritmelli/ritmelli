@@ -4,13 +4,12 @@ import pytest
 
 from ritmelli.audio.effects import AdoptDeck, LoadDeck, LoudnessMeasured
 from ritmelli.features.library.on_loudness_measured import loudness_measured
-from ritmelli.features.library.ops.rows_to_keep_test import FULL
+from ritmelli.features.library.ops.rows_to_keep_test import FULL, LINK
 from ritmelli.features.library.state import LibraryState, Record, VideoLoudness
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import SaveLoudness, SaveShelf
 
-LINK = "youtube:https://soundcloud.com/artist/track"
 SAVED = Record("1234567890", "Three", 240.0, "1234567890", None, None, "2000-01-01")
 TAGGED = LoadDeck("https://e.com/3", 0.0, False, None, "youtube:1234567890")
 DECK = PlaybackState(Track(LINK, "Three"), "playing")
