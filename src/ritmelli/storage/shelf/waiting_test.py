@@ -16,6 +16,7 @@ IDS = ("fixture0001", "fixture0002", "fixture0003")
 ONE = IDS[0]
 SECOND = 1_000_000_000
 events: list[Event] = []
+swaps: list[float] = []
 
 
 def record(name: str, /) -> Record:
@@ -43,6 +44,7 @@ def hold(monkeypatch: pytest.MonkeyPatch, *names: str, code: int = EACCES) -> No
         os.unlink(path)
 
     def written(path: Path, data: Json, tries: float = disk.TRIES) -> None:
+        swaps.append(tries)
         if path.name in names:
             raise OSError(code, "held")
         write(path, data, tries)
@@ -181,6 +183,7 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         _, notes = run.opened(tmp_path, State())
         assert not (tmp_path / "library" / f"{ONE}.webm").exists()
         assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
+        assert swaps[-1] == 1
 
 
 def test_a_file_put_back_or_replaced_and_one_v070_lists_stay_after_a_power_cut(

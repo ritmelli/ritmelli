@@ -109,7 +109,13 @@ def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
     monkeypatch.setattr(Path, "unlink", unlink)
     monkeypatch.setattr(disk, "write", written)
     monkeypatch.setattr(os, "fsync", unsynced)
-    actions = (*("save", "delete", "play") * 2, "copy by hand", "put back", "hold", *ENDS)
+    actions = (
+        *("save", "delete", "play") * 2,
+        "copy by hand",
+        "put back",
+        "hold",
+        *ENDS,
+    )
     for turn in range(200):
         app = Used(tmp_path / str(turn) / "library", held)
         app.here.mkdir(parents=True)
