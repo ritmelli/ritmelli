@@ -9,7 +9,7 @@ from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath.readers import Opening, changed, reads
-from ritmelli.machine.mic_setup import FOLDER, RESULT
+from ritmelli.machine.mic_setup import RESULT, filter_folder
 
 LONGEST_S = Constant(300.0, "s", why="Windows ends the mic task that runs past it.")
 
@@ -46,7 +46,7 @@ def mic_setup(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark is a digest of the whole result, which holds the time it began. One
     that is not whole tells its error once too: the next mic setup can be months away.
     Only one that cannot be read, such as one too large, tells it at each opening."""
-    new = changed(opening.app / FOLDER / RESULT, bookmark)
+    new = changed(filter_folder(opening.app) / RESULT, bookmark)
     if new is None:
         return bookmark
     digest, told = new

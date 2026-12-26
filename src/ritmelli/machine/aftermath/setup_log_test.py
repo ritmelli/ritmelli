@@ -13,7 +13,7 @@ from ritmelli.machine.mic_setup_result_test import TEXT
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.update import run_state
 
-LOG = run_state.LOG.format("10.23.45")
+LOG = run_state.LOG.format("10203.40506.70809")
 VOICES = "voices: not downloaded: "
 FOLDER = "unprotected folder: "
 EXITS = "mic filter: the setup exits with "
@@ -90,7 +90,7 @@ def test_a_log_that_grows_in_a_read_loses_no_line_and_a_second_setup_begins_it_a
 def test_the_app_that_closes_in_the_middle_of_a_log_tells_nothing_of_it(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
-    (folder / LOG).write_bytes(log(VOICES, *["x"] * 200))
+    (folder / LOG).write_bytes(log(VOICES, *["x"] * int(readers.SLICE)))
     assert [*opened(tmp_path, named()), *recorded] == [start.FIRST_S, readers.PAUSE_S]
 
 
@@ -98,16 +98,14 @@ def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
     (folder / "sub").mkdir()
-    wide = LOG.replace("4", "\N{FULLWIDTH DIGIT FOUR}")
-    into = ("..\\", "../", "sub\\", "sub/", f"{tmp_path}/")
-    names = [f"{each}{LOG}" for each in into]
-    names += [f"{LOG}.txt", LOG.replace(".45", ""), LOG.replace(".log", "-log"), wide]
-    for name in names:
+    short, four = run_state.LOG.format("0.7.0"), "\N{FULLWIDTH DIGIT FOUR}"
+    wrong = f"1.2 1.2.3.4 1-2.3 1.2-3 .2.3 1..3 1.2. {four}.2.3 1.{four}.3 1.2.{four}"
+    names = [*map(run_state.LOG.format, wrong.split()), f"{LOG}.txt", LOG[:-4] + "-log"]
+    names += [f"{at}{LOG}" for at in ("..\\", "../", "sub\\", "sub/", f"{tmp_path}/")]
+    for name in (*names, short):
         (folder / name).write_bytes(log(VOICES))
     for name in (*names, LOG, None):
         assert (told(tmp_path, recorded, named(name)), name) == ([], name)
-    short = run_state.LOG.format("0.7.0")
-    (folder / short).write_bytes(log(VOICES))
     assert told(tmp_path, recorded, named(short)) == [NO_VOICES]
 
 
