@@ -317,7 +317,6 @@ def main(args: Sequence[str]) -> int:
     return opened(None)
 
 
-@uncaught.heard()
 def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
@@ -332,7 +331,7 @@ def opened(invite: str | None, /) -> int:
     with journal(data_folder / "logs", built):
         if unread:
             diagnostics.fault(unread, "build")
-        _shown_until_closed(data_folder)
+        _shown_until_closed(data_folder, invite)
     return 0
 
 
@@ -346,7 +345,7 @@ def _built() -> tuple[dict[str, str], Exception | None]:
 
 
 @uncaught.heard()
-def _shown_until_closed(data_folder: Path, /) -> None:
+def _shown_until_closed(data_folder: Path, invite: str | None, /) -> None:
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
