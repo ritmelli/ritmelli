@@ -4,7 +4,8 @@
    it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
    prototype, and its tags theirs. The compact window keeps the kind and countdown together without the tempo.
    As the middle narrows in the two-column layout, the tempo goes first, then the cover beside a transition label.
-   The narrowest middle hides the cover and both tags. Up next keeps to one line. A crossing can wrap, and a
+   In a crossing, whose percent takes room from the song, both go sooner, and then the kind. The narrowest middle hides
+   the cover and both tags. Up next and the artist on the deck keep to one line. A crossing can wrap, and a
    word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
    right, so the line breaks or not for the whole crossing. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
@@ -21,6 +22,7 @@
 #dock:not([data-pausing]) .toggle svg + svg, #dock[data-pausing] .toggle svg:first-child { display: none; }
 #dock .buttons button:disabled { opacity: .42; }
 #dock .divider { flex: none; width: 1px; height: 38px; background: rgb(255 255 255 / 22%); }
+@media (forced-colors: active) { #dock .divider { background: CanvasText; } }
 #dock .middle { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 #dock .middle > button {
   display: flex; grid-area: 1 / 1; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 12px;
@@ -33,15 +35,24 @@
 }
 #dock .thumb { flex: none; width: 54px; height: 54px; overflow: hidden; border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 40%); }
 #dock .cover { display: grid; place-items: center; height: 100%; font-size: 1.375rem; font-weight: 700; }
-#dock .cover img { width: 100%; height: 100%; object-fit: cover; }
 #dock .meta { flex: 1; min-width: 0; }
 #dock small { display: block; font-size: 12.5px; color: rgb(240 245 255 / 84%); }
 #dock strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 500; color: #FFF; }
 #dock small:empty + strong { font-size: 15px; font-weight: 400; color: rgb(240 245 255 / 88%); }
 #dock .on-deck strong { font-size: 15.5px; }
-#dock .on-deck small { margin-top: 1px; }
+#dock .on-deck small { margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #dock :is(.time, .crossed) { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
 #dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
+/* In a contrast theme the filled part is a bar in the color of a selection and the rest a line, since two colors of a
+   theme may be close to each other. */
+@media (forced-colors: active) {
+  #dock :is(.time, .crossed) {
+    --end: calc(var(--f, 0) * 100%); forced-color-adjust: none;
+    background: linear-gradient(to right, Highlight var(--end), transparent 0),
+      linear-gradient(to right, transparent var(--end), CanvasText 0) center / 100% 1px no-repeat;
+  }
+  #dock :is(.time, .crossed)::before { content: none; }
+}
 #dock .line { display: flex; align-items: center; gap: 10px; }
 #dock .words { flex: 1; min-width: 0; }
 #dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }
@@ -56,6 +67,9 @@
 #dock .label > span { display: block; }
 #dock .tag:has(.label:empty, .kind:empty) { display: none; }
 @media (min-width: 1000px) {
+  @container (width < 390px) { #dock[data-crossing] .tempo { display: none; } }
+  @container (width < 290px) { #dock[data-crossing] .thumb { display: none; } }
+  @container (width < 230px) { #dock[data-crossing] .tag { display: none; } }
   @container (width < 310px) { #dock .tempo { display: none; } }
   @container (width < 230px) { #dock button:has(.kind:not(:empty)) .thumb { display: none; } }
   @container (width < 160px) { #dock :is(.thumb, .tag) { display: none; } }
@@ -78,10 +92,12 @@
 #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
   color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%);
 }
-/* A record dragged from the shelf over the dock: an outline, as the two-deck desk of v0.7.0 drew on its deck, in the
-   white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than
-   the dock and paints over it under the pointer. */
-#dock[data-drop-target] { outline: 2px solid var(--text); outline-offset: 3px; }
+/* In a contrast theme it takes the system colors of a selection, under the mouse too. */
+@media (forced-colors: active) {
+  #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
+    forced-color-adjust: none; outline-color: CanvasText; color: HighlightText; background: Highlight !important; box-shadow: none;
+  }
+}
 
 /* In the narrowest two-column windows, leave room for Up next inside the button that opens the queue. */
 @media (1000px <= width < 1140px) {
