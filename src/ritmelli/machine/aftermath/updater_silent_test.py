@@ -23,8 +23,9 @@ THIRD_DAY = RAN + 3 * DAY
 
 @pytest.fixture(autouse=True)
 def moved() -> Iterator[Callable[[str], None]]:
-    """The PC is 3 hours behind UTC until it moves to another time zone. Windows has no
-    tzset, so there it stays in its own."""
+    """The PC is 2 hours behind UTC, and 3 once its summer time ends, between RAN and
+    THIRD_DAY, until it moves to another time zone. Windows has no tzset, so there it
+    stays in its own."""
     tzset = getattr(time, "tzset", None)
     with pytest.MonkeyPatch.context() as patch:
 
@@ -33,7 +34,7 @@ def moved() -> Iterator[Callable[[str], None]]:
                 patch.setenv("TZ", zone)
                 tzset()
 
-        move("BRT3")
+        move("BRT3BRST,J300,J356")
         yield move
     if tzset:
         tzset()
@@ -118,7 +119,7 @@ def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
     told, four = partial(told_in, tmp_path, recorded), turns(THIRD_DAY, 4)
     wrong = [20261220, "2026-13-20T12:00:00", "0001-01-01T00:00:00"]
     states = [json.dumps({"quando": each}).encode() for each in wrong]
-    for state in (None, b"{}", *states, left(THIRD_DAY + DAY)):
+    for state in (None, b"{}", *states, left(THIRD_DAY + 5 * DAY)):
         assert told(four, state) == []
     full = left(RAN) + b" " * (MOST_BYTES - len(left(RAN)))
     assert told(four, full + b" ") == ["aftermath.updater"]
