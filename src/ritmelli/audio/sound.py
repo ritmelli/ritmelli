@@ -80,7 +80,6 @@ from ritmelli.audio.tuning import (
     WAVE_LATE_S,
 )
 from ritmelli.audio.waveform import Done, NoWaveform, Waveforms, columns
-from ritmelli.kernel import Command
 
 BLOCKS_AN_HOUR = 3600 * RATE // BLOCK
 PLAYING = ("playing", "planning", "overlap")
@@ -282,10 +281,10 @@ class Sound:
     def meter(self) -> Meter | None:
         return self._meter
 
-    def waveform(self, stream: str, done: Done, kept: bool) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, wait: float) -> None:
         with self._asking:
             asks = self._asked.setdefault((stream, kept), [])
-            asks.append((time.monotonic(), done))
+            asks.append((time.monotonic() + wait, done))
             self._asking.notify()
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None:
@@ -358,8 +357,8 @@ class Sound:
 
     def _draw(self) -> None:
         for (stream, kept), asks in iter(self._oldest, None):
-            newest, dones = asks[-1][0], [done for _, done in asks]
-            if time.monotonic() - newest < Command.TIMEOUT:
+            until, dones = asks[-1][0], [done for _, done in asks]
+            if time.monotonic() < until:
                 self._answer(stream, kept, dones)
             else:
                 for done in dones:

@@ -7,6 +7,7 @@ from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.play import QUICK
 from ritmelli.features.playback.state import PlaybackState, QuickSound
+from ritmelli.features.playback.waveform import Waveform
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Constant, Outcome, Result, State, on
 from ritmelli.storage.effects import AudioFound
@@ -27,7 +28,8 @@ MOST = Constant(
 @on(AudioFound)
 def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
     if event.of.lane is None:
-        return Outcome(state, reply_on=DrawWaveform(event.stream))
+        drawing = DrawWaveform(event.stream, wait=Waveform.TIMEOUT)
+        return Outcome(state, reply_on=drawing)
     if event.of.lane == "playback.swap":
         return _swapped(state, event)
     shelf = state[LibraryState].shelf

@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -242,10 +243,12 @@ class FilterReaderBack(Event, feature="devices"):
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
     For a recommendation it can complete the cached columns from the finished
-    file on the deck."""
+    file on the deck. `wait` is how many seconds the command that asks waits: a file
+    whose turn comes later is not opened."""
 
     stream: str
     kept: bool = False
+    wait: float = math.inf
 
 
 @dataclass(frozen=True)

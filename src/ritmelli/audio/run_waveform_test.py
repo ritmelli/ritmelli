@@ -23,7 +23,7 @@ from ritmelli.audio.sound import Sound
 from ritmelli.audio.sound_test import Realtime, drawer
 from ritmelli.audio.waveform import columns
 from ritmelli.audio.waveform_test import noise
-from ritmelli.kernel import Command, Emit, Event
+from ritmelli.kernel import Emit, Event
 
 A = DrawWaveform("a.webm")
 B = DrawWaveform("b.webm")
@@ -153,24 +153,25 @@ def test_asks_of_one_file_that_wait_together_are_all_answered_from_one_drawing(
     ]
 
 
-def test_asks_of_different_files_are_drawn_in_order_but_one_past_the_timeout(
+def test_asks_of_different_files_are_drawn_in_order_but_one_past_its_own_wait(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    now, late = [0.0], DrawWaveform("late.webm")
+    now, late = [0.0], DrawWaveform("late.webm", wait=20.0)
+    again, long = DrawWaveform("a.webm", wait=15.0), DrawWaveform("b.webm", wait=300.0)
     monkeypatch.setattr("ritmelli.audio.sound.time.monotonic", lambda: now[0])
     files = [noise(0.5, seed) for seed in (4, 5, 6)]
     drawn = drawer(*(Tape(audio, None) for audio in files))
     sound = attached(request, opener(), drawn, list[Event]().append)
     events = SimpleQueue[Event]()
-    for ask in (A, late):
+    for ask in (again, late, long):
         run.draw_waveform(ask, events.put)
-    now[0] = Command.TIMEOUT
-    for ask in (A, B, C):
+    now[0] = late.wait
+    for ask in (again, C):
         run.draw_waveform(ask, events.put)
     sound.start()
     first, second, third = (
         WaveformDrawn(ask, encoded(columns(audio.mean(axis=1), 12000)))
-        for ask, audio in zip((A, B, C), files, strict=True)
+        for ask, audio in zip((again, long, C), files, strict=True)
     )
     failed = WaveformFailed(late, "timeout")
     answers = [events.get(timeout=1) for _ in range(5)]

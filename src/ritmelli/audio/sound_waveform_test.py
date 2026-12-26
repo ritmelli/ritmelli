@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable
 from queue import SimpleQueue
 from typing import Any, override
@@ -74,7 +75,7 @@ class Rig:
 
     def asked(self, stream: str, kept: bool) -> SimpleQueue[str]:
         answers = SimpleQueue[str]()
-        self.sound.waveform(stream, lambda _, why: answers.put(why), kept)
+        self.sound.waveform(stream, lambda _, why: answers.put(why), kept, math.inf)
         return answers
 
     def ask(self, stream: str, kept: bool = True) -> str:

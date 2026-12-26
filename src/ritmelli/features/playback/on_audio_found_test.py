@@ -2,6 +2,7 @@ from ritmelli.audio.effects import DrawWaveform, PlayQuickSound
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.on_audio_found import MOST, audio_found
 from ritmelli.features.playback.state import PlaybackState, QuickSound
+from ritmelli.features.playback.waveform import Waveform
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import AudioFound, FindAudio
 
@@ -51,5 +52,5 @@ def test_each_play_of_one_sound_is_a_new_entry_on_top_also_past_the_most() -> No
 
 def test_a_file_found_in_no_lane_is_drawn_in_no_lane() -> None:
     wanted = AudioFound(FindAudio("r2"), "memory:shelf:r2")
-    draw = DrawWaveform("memory:shelf:r2")
+    draw = DrawWaveform("memory:shelf:r2", wait=Waveform.TIMEOUT)
     assert audio_found(State(), wanted) == Outcome(State(), reply_on=draw)

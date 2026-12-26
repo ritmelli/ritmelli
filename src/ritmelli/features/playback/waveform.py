@@ -30,5 +30,6 @@ class Waveform(Command):
         record = self.ref.removeprefix("shelf:")
         if record != self.ref:
             return Outcome(state, reply_on=FindAudio(record))
-        drawing = DrawWaveform(waveform_key(state, self.ref), kept=True)
+        key = waveform_key(state, self.ref)
+        drawing = DrawWaveform(key, kept=True, wait=self.TIMEOUT)
         return Outcome(state, reply_on=drawing)
