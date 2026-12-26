@@ -158,9 +158,10 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
   background: linear-gradient(175deg, rgb(255 255 255 / 9.5%), rgb(255 255 255 / 1.5%) 55%, rgb(255 255 255 / 5%));
 }
 
-/* Under reduced transparency the glass turns opaque and keeps its edge and its shadow, so only with no such wish does
-   the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the glass. */
-@media (prefers-reduced-transparency: no-preference) {
+/* Under reduced transparency or a contrast theme the glass turns opaque and keeps its edge and its shadow, so only with
+   neither does the glass leave them to the layer. The glass isolates the layer, so it paints over what lies behind the
+   glass. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
   /* Below full opacity the panel cuts its refraction off from the page, so the layer draws black. Keep the rise
      on the panel and fade the layer and content together. The queue's Clear dialog has its own entrance. */
   html[data-refraction] { --glass-rise: var(--glass-motion); }
@@ -173,7 +174,7 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     isolation: isolate;
   }
 }
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :is(.glass-floating, .glass-anchored, .glass-raised) {
     background: var(--glass-opaque); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -181,5 +182,7 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     background: linear-gradient(var(--tint) 0 0) var(--glass-opaque);
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
-  .refraction { display: none; }
+  :is(.glass-floating, .glass-anchored, .glass-pill, .glass-raised) > .refraction { display: none; }
 }
+/* A circle of the phone turns opaque only under reduced transparency, so in a contrast theme it keeps its layer. */
+@media (prefers-reduced-transparency: reduce) { .refraction { display: none; } }

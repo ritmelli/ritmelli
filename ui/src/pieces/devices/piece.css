@@ -12,6 +12,7 @@
 }
 #devices .dot[data-state="warn"] { --dot: var(--warn); }
 #devices .dot[data-state="off"] { --dot: var(--ruby); }
+@media (forced-colors: active) { #devices .dot { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; } }
 #devices .heard:has(.dot[data-state=""]) { display: none; }
 #devices dialog { width: min(424px, 100vw - 32px); max-width: none; padding: 22px 24px 20px; border-radius: 30px; }
 #devices header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }

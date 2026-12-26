@@ -36,6 +36,15 @@
 :is(#shelf, #shelf-order) .order [aria-pressed="true"] {
   border-color: rgb(255 255 255 / 22%); color: var(--text); background: rgb(255 255 255 / 15%);
 }
+/* In a contrast theme the order picked takes the system colors of a selection, over each look below, and the others the
+   background of the page, since the order lies on the cover. */
+@media (forced-colors: active) {
+  :is(#shelf, #shelf-order) .order button { background: Canvas; }
+  :is(#shelf, #shelf-order) .order [aria-pressed="true"] {
+    forced-color-adjust: none; outline-color: CanvasText; border-color: Highlight !important;
+    background: Highlight !important; box-shadow: none !important; color: HighlightText !important; text-shadow: none;
+  }
+}
 /* Below 1000 px wide the tab of the shelf on the desk says its name and its count, so the title row leaves, and the
    order lies under the tabs, in their place for it, #shelf-order. There it shows while the shelf tab is open and the
    column is scrolled, as in the prototype, or while a key put the focus in it, or held for the frame in which such a

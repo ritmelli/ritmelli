@@ -78,6 +78,12 @@
 #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
   color: #FFF; background: rgb(255 255 255 / 18%); box-shadow: inset 0 1px 1px rgb(255 255 255 / 22%);
 }
+/* In a contrast theme it takes the system colors of a selection, under the mouse too. */
+@media (forced-colors: active) {
+  #dock :is(.repeat, .right button):is([aria-pressed="true"], [aria-expanded="true"]) {
+    forced-color-adjust: none; outline-color: CanvasText; color: HighlightText; background: Highlight !important; box-shadow: none;
+  }
+}
 /* A record dragged from the shelf over the dock: an outline, as the two-deck desk of v0.7.0 drew on its deck, in the
    white ring of the glass. The label of what the drop does rides on the lifted cover of the shelf, which is taller than
    the dock and paints over it under the pointer. */
