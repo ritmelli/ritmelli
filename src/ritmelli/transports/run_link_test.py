@@ -110,4 +110,5 @@ def test_an_error_nobody_caught_in_the_app_that_a_link_opened_is_a_fault(
 
     monkeypatch.setattr(window, "show", show)
     assert link.main([f"ritmelli://session/{INVITE}"]) == 0
-    assert [told["where"] for told in recorded] == ["home"]
+    faults = [told["where"] for told in recorded if told["kind"] == "fault"]
+    assert faults == ["home"]

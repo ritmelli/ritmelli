@@ -2,7 +2,8 @@ from typing import Literal
 
 import pytest
 
-from ritmelli.audio.effects import PauseDeck, SilenceQuickSounds
+from ritmelli.audio.effects import PauseDeck
+from ritmelli.features.playback.ops.paused_test import QUIET
 from ritmelli.features.playback.pause import Pause
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.kernel import Outcome, State
@@ -17,5 +18,5 @@ def test_pause_holds_a_deck_that_plays_or_starves_and_stops_the_quick_sounds(
     playing = PlaybackState(one, status, on_top=(two,), next_play=1)
     assert run(playing, Pause()) == Outcome(
         State().put(PlaybackState(one, "paused", next_play=1)),
-        effects=(PauseDeck(), SilenceQuickSounds()),
+        effects=(PauseDeck(), QUIET),
     )

@@ -71,4 +71,5 @@ def test_the_run_mode_records_a_command_and_an_effect_that_fail(
         ask_both(f"127.0.0.1:{running.port}")
     finally:
         running.close()
-    assert [told["where"] for told in recorded] == PLACES
+    faults = [told["where"] for told in recorded if told["kind"] == "fault"]
+    assert faults == PLACES

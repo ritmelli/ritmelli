@@ -1,7 +1,8 @@
 from dataclasses import replace
 
-from ritmelli.audio.effects import ReadPosition, SilenceQuickSounds, StopDeck
+from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.window.shutdown import Shutdown
 from ritmelli.features.window.state import WindowState
@@ -10,11 +11,7 @@ from ritmelli.ports.window.effects import CloseWindow
 from ritmelli.testing import run
 
 SILENT = State().put(PlaybackState()).put(AutoplayState())
-LAST = (
-    StopDeck(lane="deck.load"),
-    SilenceQuickSounds(lane="quick.find"),
-    CloseWindow(),
-)
+LAST = (*STOP, CloseWindow())
 
 
 def test_with_no_second_to_read_the_sound_stops_and_then_the_window_closes() -> None:

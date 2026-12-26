@@ -4,11 +4,26 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
+from yt_dlp.postprocessor.common import PostProcessor
+
 from ritmelli.sources.youtube import address, attested, client, failures, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
 Saved = tuple[Path, dict[str, Any]]
+
+
+class IdOfLinkPP(PostProcessor):
+    """Gives the video its id before yt-dlp names the file by it."""
+
+    def __init__(self, link: str) -> None:
+        super().__init__()
+        self.link = link
+
+    def run(self, information: Any) -> tuple[list[str], Any]:
+        extractor = information.get("extractor_key")
+        named = ids.id_of(information["id"], extractor, self.link)
+        return [], information | {"id": named}
 
 
 def _refused(error: Exception) -> bool:
@@ -17,6 +32,7 @@ def _refused(error: Exception) -> bool:
 
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
+    ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
     info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):
         info = info["entries"][0]
