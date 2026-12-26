@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/devices/on_mic_setup_ended_test.py", "rule": "table-column-with-one-value", "time": "2026-12-26T23:35:34+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "61179f56e1d38c5fb89b7521e29eb0319ec4c3cea34a24eb51c43608544d9664"
+  "fingerprint": "b7a4129555a60adff4e3e490e1bf5b9296baa76409e77424c2749ef467eaff50"
 }
