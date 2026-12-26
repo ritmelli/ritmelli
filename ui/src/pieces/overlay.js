@@ -38,8 +38,8 @@ let watched = 0;
 let openings = 0;
 /**
  * The last press: its place and time, the openings and the count of open dialogs it found, and whether it was stray:
- * the second one of a double click, over what a dialog showed, or one that follows a stray press as fast and as near. A
- * pointerdown brings no count of clicks, so the place and the time tell both.
+ * the second one of a double click, over what a dialog or an alert that left showed, or one that follows a stray press
+ * as fast and as near. A pointerdown brings no count of clicks, so the place and the time tell both.
  */
 let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
 /**

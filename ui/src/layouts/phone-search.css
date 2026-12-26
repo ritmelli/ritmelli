@@ -11,7 +11,7 @@
   padding: 0; border: 0;
 }
 .open-search svg { stroke-width: 2; }
-/* The pane of the magnifier takes the whole screen, with no mini header and no button row, as the approved prototype
+/* The pane of the magnifier takes the screen under the alert of a session, with no mini header or row, as the prototype
    draws it: the field of the search with Cancel on its right, Paste a YouTube link under them, the hint of the paste
    while it shows, then the results. The pane places the parts of the search in a grid of its own. */
 [data-pane="search"] :is(#mini_header, #buttons) { display: none; }

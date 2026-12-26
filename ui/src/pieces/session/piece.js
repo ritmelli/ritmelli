@@ -41,13 +41,10 @@ export function mount(root, { send, mirror, t }, near) {
   const phone = mirror.role === "phone";
   let closed = false;
 
-  /**
-   * @param {HTMLElement} element
-   * @param {string} text
-   */
-  function write(element, text) {
+  /** @type {(element: HTMLElement, text: string) => void} */
+  const write = (element, text) => {
     if (element.textContent !== text) element.textContent = text;
-  }
+  };
 
   /** @param {SessionCurrent} current */
   function stateLine(current) {

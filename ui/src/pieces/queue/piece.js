@@ -166,7 +166,7 @@ function middle(each) {
  * However the box around the list scrolls, a dragged row stays under the pointer. Held past an edge of that box, it
  * scrolls the box EDGE_SPEED px a second for each px past it; a row that was past the edge when it was pressed counts
  * from there, so a press with no move scrolls nothing. A queue that hides during a drag keeps the row at its place, and
- * one row at a time is dragged.
+ * one row at a time is dragged. On the desk, --queue-least on it is the height that shows its heading and first entry.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -385,6 +385,11 @@ export function mount(root, { send, mirror, t }) {
   autoplay.addEventListener("click", () => {
     told(send("autoplay", { on: !mirror.state.autoplay?.on }));
   });
+  if (desk) new ResizeObserver(() => {
+    const song = /** @type {HTMLElement} */ (entries()[0] ?? list);
+    const under = root.offsetHeight - list.offsetTop - list.offsetHeight;
+    root.style.setProperty("--queue-least", `${song.offsetTop + song.offsetHeight + under}px`);
+  }).observe(list);
   mirror.subscribe(draw);
   draw();
 }

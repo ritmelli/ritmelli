@@ -171,9 +171,8 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
 }
 
 /**
- * The desk in two columns under its top: the left one holds the alert of a session, the alert of YouTube down, the hero
- * and the place of the tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as
- * a popover of
+ * The desk in two columns under its top: the left one holds the two alerts, the hero and the place of the
+ * tabs, which holds the shelf, with the dock over its bottom, whose queue button opens the queue as a popover of
  * floating glass, which the search shuts as it opens, and the side panel holds the mixer, Mute voice, the quick sounds
  * and the effects, on a glass fixed to the window that stays while the panel scrolls. Below 1000 px the desk is one
  * column, with no glass at its side, and the pieces of the side panel move to the tabs, keeping their focus and an open
@@ -183,7 +182,8 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * the top. In a wide window while the text of the hero shows, the alert of YouTube down lies over it, measured here, and
  * the hero makes room for it. In a compact window or while that text is hidden, the alert sits above the hero.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
- * the room the open queue leaves under it too. The alert of a session sits above both, at every width.
+ * the room the open queue leaves under it too. The alert of a session sits above both, at every width. While it shows,
+ * the queue of a low window can lie over the alerts, and shuts as the focus comes to a key of theirs below its top.
  * The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
  * cross, the live transition takes it off its covers, so the hero ends above the dock with its visor. Where that
@@ -198,15 +198,13 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * the height of the drag region of the window, and the column marks when it has scrolled more than FADE_AFTER px, for
  * the fade under the top. The window controls come last, after the overlays.
  * The warning of a file of the shelf that did not open sits first in the column. One thing lies over the hero at a
- * time. The warning lies over the hero while its normal text shows, the alert of YouTube down is hidden,
- * no alert of a session shows
+ * time. The warning lies over the hero while its normal text shows, the two alerts are hidden
  * and the whole text of the warning fits the room the hero
  * keeps above its text, and the hero then takes data-alert; else it sits at the top of the column and moves down what
  * the column holds under it, as the alert does above the hero. Where it lies is measured again as the warning, the hero
  * or the alert change size and as a font loads, since over the hero its box keeps the height of the room while its text
- * grows, and once the alert is placed, also as the alert of a session changes size, and as the hero shows or hides any
- * of its parts and as an alert shows or hides, with no wait for a frame: the alert and the warning then move in the
- * measure of that change, so the column
+ * grows, and once the alert is placed, also as the hero shows or hides any of its parts and as an alert shows, hides or
+ * grows, with no wait for a frame: the alert and the warning then move in the measure of that change, so the column
  * does not clamp its scroll between them. Its observer of a size is made before the one of the alert, and those run in
  * the order they were made, so the alert then measures the text of the hero without data-alert. The warning or the
  * alert moving into or out of the column, the trial of the warning out of the column and the hero changing height move
@@ -320,6 +318,9 @@ export function mount(root, tools) {
   const resized = new ResizeObserver(lay);
   for (const each of [unread, places.hero, alert]) resized.observe(each);
   document.fonts.addEventListener("loadingdone", lay);
+  const uncover = (/** @type {FocusEvent} */ { target }) =>
+    /** @type {HTMLElement} */ (target).getBoundingClientRect().bottom > places.queue.offsetTop && places.queue.hidePopover();
+  for (const each of [places.session, alert]) each.addEventListener("focusin", uncover);
   shutdown(places.shutdown, tools);
   welcome(places.welcome, tools);
   usage(places.usage, tools);

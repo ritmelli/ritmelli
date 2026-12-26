@@ -52,8 +52,8 @@
    its hero: past the padding of the column, level with the top of the cover, from the left of the text to the right of
    the column, which the hero gives in --hero-cover-top and --hero-text-left, and no taller than the room the hero keeps
    above its text, less a gap that keeps it off that text. There it takes no room in the column, and the hero keeps its
-   place. layouts/desk.js lays it there while its whole text fits, the alert of YouTube down does not lie there and
-   no alert of a session shows, and else at the top of the column. */
+   place. layouts/desk.js lays it there while its whole text fits, with no alert of a session nor of YouTube down there,
+   and else at the top of the column. */
 .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
   position: absolute; top: calc(var(--room) + var(--hero-cover-top));
   left: calc(var(--room) + var(--hero-text-left)); right: var(--room);
@@ -69,16 +69,20 @@
    --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
    no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
-   with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf or of the
-   alert of a session takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue
-   keeps that room under them too. Over the open queue the notice can lie on the records, so one with no key lets the
-   press through, and the next record can be taken from under it. Over the dialog of a session, which opens again when
-   the app refuses its answer, the notice goes to the top, off the keys. */
+   with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
+   takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
+   the warning too. Over the open queue the notice can lie on the records, so one with no key lets the press through,
+   and the next record can be taken from under it. Over the dialog of a session, which opens again when the app refuses
+   its answer, the notice goes to the top, off the keys. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
+  width: 390px; max-height: max(var(--least, 0px), 100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
+/* The bottom of the alert of a session counts in --alert-bottom too. While that alert shows, the queue is never shorter
+   than its heading and its first song, whose height its piece gives in --queue-least: in a low window it takes the room
+   of the notice, which then lies over the alerts, and past that room the queue lies over them too, until it shuts. */
+.desk:has(#session:not([hidden])) #queue { --least: var(--queue-least); }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }

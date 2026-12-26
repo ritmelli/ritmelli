@@ -116,7 +116,7 @@
 #hero .bar::-moz-range-thumb { width: var(--thumb-width); height: 6px; border: 0; background: none; }
 
 /* The two covers share a row with their titles and artists. The first dims as the mixer hands over to the second.
-   Where the layout has less room for it than its height, the layout writes the height it lacks in
+   Where the layout has less room for it than its height, it writes the height it lacks, or the part it takes off, in
    --live-short, and both covers give up that much of their side: the cover coming in, with its song and its artist,
    is the taller of the two and sets the height of their row, so the hero is that much shorter. Where it lacks more
    than the side of the cover going out, with the error of the deck whole, the layout marks the hero with data-short,
