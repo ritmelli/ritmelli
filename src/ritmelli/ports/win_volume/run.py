@@ -1,12 +1,22 @@
 import ctypes
 from collections import deque
 from collections.abc import Callable
-from ctypes import POINTER, Structure, c_float, c_uint, c_uint64, c_void_p, c_wchar_p
+from ctypes import (
+    POINTER,
+    Structure,
+    c_float,
+    c_int,
+    c_uint,
+    c_uint64,
+    c_void_p,
+    c_wchar_p,
+)
 from functools import cache
 from threading import Event, Thread
 from types import SimpleNamespace
 from typing import Any, NamedTuple
 
+from ritmelli.audio.ring import target_of
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.win_volume.com import enter_com
 from ritmelli.ports.win_volume.effects import MicVolumeRead, SetMicVolume
@@ -19,6 +29,13 @@ MULTIMEDIA = 1
 READ = 0
 ALL_CONTEXTS = 23
 ENUMERATOR = "{BCDE0395-E52F-467C-8E3D-C4579291692E}"
+TIMED_BUSES = (
+    "HDAUDIO",
+    "USB",
+    "TUSBAUDIO_ENUM",
+    "BTHENUM",
+    "BTHHFENUM",
+)
 
 
 class Devices(NamedTuple):
@@ -72,7 +89,7 @@ def core_audio() -> SimpleNamespace:
         "{D666063F-1587-4E43-81F1-B948E807363F}",
         method("Activate", POINTER(GUID), c_uint, c_void_p, gives=POINTER(IUnknown)),
         method("OpenPropertyStore", c_uint, gives=POINTER(store)),
-        method("GetId", gives=c_wchar_p),
+        method("GetId", gives=c_void_p),
     )
     collection = interface(
         "IMMDeviceCollection",
@@ -96,9 +113,19 @@ def core_audio() -> SimpleNamespace:
         STDMETHOD(HRESULT, "SetMasterVolumeLevelScalar", [c_float, POINTER(GUID)]),
         STDMETHOD(HRESULT, "GetMasterVolumeLevel"),
         method("GetMasterVolumeLevelScalar", gives=c_float),
+        STDMETHOD(HRESULT, "SetChannelVolumeLevel"),
+        STDMETHOD(HRESULT, "SetChannelVolumeLevelScalar"),
+        STDMETHOD(HRESULT, "GetChannelVolumeLevel"),
+        STDMETHOD(HRESULT, "GetChannelVolumeLevelScalar"),
+        STDMETHOD(HRESULT, "SetMute"),
+        method("GetMute", gives=c_int),
     )
-    friendly_name = PropertyKey(GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}"), 14)
-    return SimpleNamespace(**made, friendly_name=friendly_name)
+    described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
+    return SimpleNamespace(
+        **made,
+        friendly_name=PropertyKey(described, 14),
+        bus=PropertyKey(described, 24),
+    )
 
 
 def _enumerator() -> Any:
@@ -107,11 +134,25 @@ def _enumerator() -> Any:
     return CoCreateInstance(GUID(ENUMERATOR), core_audio().IMMDeviceEnumerator)
 
 
+def _text(device: Any, key: Any) -> str:
+    value = device.OpenPropertyStore(READ).GetValue(key)
+    try:
+        text: str | None = value.text
+    finally:
+        ctypes.windll.ole32.PropVariantClear(ctypes.byref(value))
+    return text or ""
+
+
 def _name(device: Any) -> str:
-    value = device.OpenPropertyStore(READ).GetValue(core_audio().friendly_name)
-    name: str | None = value.text
-    ctypes.windll.ole32.PropVariantClear(ctypes.byref(value))
-    return name or ""
+    return _text(device, core_audio().friendly_name)
+
+
+def _guid(device: Any) -> str:
+    endpoint = c_void_p(device.GetId())
+    try:
+        return ctypes.wstring_at(endpoint).rpartition(".")[2]
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(endpoint)
 
 
 def _active(enumerator: Any, flow: int) -> list[Any]:
@@ -140,8 +181,7 @@ def _devices(enumerator: Any) -> Devices:
 
 def _capture_names(enumerator: Any) -> dict[str, str]:
     return {
-        device.GetId().rpartition(".")[2].lower(): _name(device)
-        for device in _active(enumerator, CAPTURE)
+        _guid(device).lower(): _name(device) for device in _active(enumerator, CAPTURE)
     }
 
 
@@ -155,12 +195,43 @@ def capture_names() -> dict[str, str]:
     return _capture_names(_enumerator())
 
 
+def _control(device: Any) -> Any:
+    control = core_audio().IAudioEndpointVolume
+    return device.Activate(control._iid_, ALL_CONTEXTS, None).QueryInterface(control)
+
+
 def _endpoint(enumerator: Any, name: str) -> Any:
     named = [device for device in _active(enumerator, CAPTURE) if _name(device) == name]
     if not named:
         return None
-    control = core_audio().IAudioEndpointVolume
-    return named[0].Activate(control._iid_, ALL_CONTEXTS, None).QueryInterface(control)
+    return _control(named[0])
+
+
+def _unless_windows_fails[T](ask: Callable[[], T]) -> T | None:
+    from _ctypes import COMError
+
+    try:
+        answer = ask()
+    except (COMError, OSError):
+        return None
+    return answer
+
+
+def _timed_endpoint(target: int) -> Any:
+    enter_com()
+    active = _active(_enumerator(), CAPTURE)
+    found = [device for device in active if target_of(_guid(device)) == target]
+    if len(found) != 1 or _text(found[0], core_audio().bus) not in TIMED_BUSES:
+        return None
+    return _control(found[0])
+
+
+class MicMute:
+    def of(self, target: int) -> Callable[[], bool | None] | None:
+        endpoint = _unless_windows_fails(lambda: _timed_endpoint(target))
+        if endpoint is None:
+            return None
+        return lambda: _unless_windows_fails(lambda: bool(endpoint.GetMute()))
 
 
 def start_volume(

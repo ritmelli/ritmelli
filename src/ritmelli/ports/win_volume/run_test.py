@@ -92,6 +92,7 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
     order = [m.name for m in audio.IPropertyStore._methods_ + audio.IMMDevice._methods_]
     enumerator = fake_enumerator(audio, ENDPOINTS)
     clear = ctypes.windll.ole32.PropVariantClear
+    free = ctypes.windll.ole32.CoTaskMemFree
     log: list[str] = []
 
     def create(clsid: Any, interface: Any) -> Any:
@@ -102,9 +103,14 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
         log.append("clear")
         return clear(value)
 
+    def freed(text: Any) -> None:
+        log.append(f"free {ctypes.wstring_at(text)}")
+        free(text)
+
     monkeypatch.setattr(run, "enter_com", lambda: log.append("enter"))
     monkeypatch.setattr(comtypes, "CoCreateInstance", create)
     monkeypatch.setattr(ctypes.windll.ole32, "PropVariantClear", cleared)
+    monkeypatch.setattr(ctypes.windll.ole32, "CoTaskMemFree", freed)
     assert run.devices() == run.Devices(
         inputs=("IN 2 (2- BEHRINGER UMC 404HD 192k)",),
         outputs=("Speakers (USB)",),
@@ -115,8 +121,47 @@ def test_core_audio_lists_leave_no_pointer(monkeypatch: pytest.MonkeyPatch) -> N
     assert run.capture_names() == {
         "{5d2a-a1}": "IN 2 (2- BEHRINGER UMC 404HD 192k)",
     }
-    assert (log[5:], enumerator.alive()) == (["enter", "create", "clear"], 0)
+    read = ["enter", "create", f"free {ENDPOINTS[0][2]}", "clear"]
+    assert (log[5:], enumerator.alive()) == (read, 0)
     assert order == SDK_ORDER
+
+
+def test_a_text_that_cannot_be_read_still_goes_back_to_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    com.enter_com()
+    import comtypes
+
+    audio, ole32 = run.core_audio(), ctypes.windll.ole32
+    enumerator, returned = fake_enumerator(audio, ENDPOINTS), list[str]()
+    value = audio.IPropertyStore._methods_[2].argtypes[1]._type_
+
+    def create(clsid: Any, interface: Any) -> Any:
+        return enumerator().QueryInterface(interface)
+
+    def logged(name: str) -> None:
+        release = getattr(ole32, name)
+
+        def released(memory: Any) -> int:
+            returned.append(name)
+            return release(memory)
+
+        monkeypatch.setattr(ole32, name, released)
+
+    def unreadable(memory: Any) -> str:
+        raise MemoryError
+
+    monkeypatch.setattr(comtypes, "CoCreateInstance", create)
+    logged("CoTaskMemFree")
+    logged("PropVariantClear")
+    monkeypatch.setattr(value, "text", property(unreadable))
+    with pytest.raises(MemoryError):
+        run.devices()
+    assert returned == ["PropVariantClear"]
+    monkeypatch.setattr(ctypes, "wstring_at", unreadable)
+    with pytest.raises(MemoryError):
+        run.capture_names()
+    assert returned == ["PropVariantClear", "CoTaskMemFree"]
 
 
 def test_a_name_windows_leaves_empty_reads_as_empty_text(
