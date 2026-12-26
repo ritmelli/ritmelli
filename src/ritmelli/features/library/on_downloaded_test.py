@@ -58,6 +58,7 @@ def test_the_record_goes_on_the_shelf_and_the_deck_loading_its_link_keeps_it(
     deck = PlaybackState(
         Track(fetched, "x", similar=similar, seed_title=seed), "loading", None, True, AT
     )
+    deck = replace(deck, starting=True)
     library = LibraryState(shelf=(RECORD,), downloads=(running, other))
     start = State().put(library).put(deck)
     start = start.put(AutoplayState(analyzed=(VideoTempo(VIDEO, tempo),)))
