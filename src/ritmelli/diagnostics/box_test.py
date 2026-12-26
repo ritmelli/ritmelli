@@ -93,7 +93,7 @@ def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack
     assert wrapped.reactions["box_test", Asked].__module__ == reacts.__module__
 
 
-def test_each_step_says_who_asked_or_which_feature_reacted_how_it_ended_and_its_time(
+def test_each_step_says_who_asked_or_reacted_how_it_ended_and_its_time_before_its_fault(
     recorded: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     keeper = Keeper(box.boxed(REGISTRY), box.railed(EXECUTORS), State())
@@ -104,13 +104,25 @@ def test_each_step_says_who_asked_or_which_feature_reacted_how_it_ended_and_its_
     keeper.stop()
     clock = [10.0]
 
-    def lasts(*_given: object) -> None:
-        clock.append(12.5)
+    def lasts(first: Any, *_given: object) -> Any:
+        clock.append(clock[-1] + 2.5)
+        if first.fails == "effect":
+            raise LookupError(first.fails)
 
     monkeypatch.setattr(time, "perf_counter", lambda: clock[-1])
-    box.railed({Ask: Executor(Ask, "general", lasts)})[Ask].run(Ask("nothing"), print)
-    *told, timed = [each() for each in recorded if not isinstance(each, dict)]
-    assert timed["ms"] == 2500.0
+    timed = box.railed({Ask: Executor(Ask, "general", lasts)})[Ask].run
+    timed(Ask("nothing"), print)
+    kind = type("Late", (Command,), {"apply": lasts, "ROLES": frozenset[Role]()})
+    late = box.boxed(Registry({"late": kind}, (), {("box_test", Asked): lasts}))
+    apply = getattr(late.commands["late"], "apply", None)
+    works: list[Any] = [apply, late.reactions["box_test", Asked], timed]
+    for work in works:
+        with pytest.raises(LookupError):
+            work(Ask("effect"), Asked(Ask("effect")))
+    records: list[Record] = [e if isinstance(e, dict) else e() for e in recorded]
+    ends = [("step", 2500.0), *[("step", 2500.0), ("fault", None)] * 3]
+    assert [(each["kind"], each.get("ms")) for each in records[-7:]] == ends
+    told = [each for each in records[:-7] if each["kind"] == "step"]
     ended = [(e["name"], e.get("role") or e.get("of"), e["result"]) for e in told]
     assert [each for each in ended if each[0] == "try"] == [
         ("try", "phone", "ok"),
