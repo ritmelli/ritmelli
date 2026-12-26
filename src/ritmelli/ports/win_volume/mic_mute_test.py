@@ -50,10 +50,6 @@ class Mic:
         for listener in self.listeners:
             listener.OnNotify(ctypes.byref(told))
 
-    def unplug(self) -> None:
-        self.unplugged = True
-        self.listeners.clear()
-
     def answers(self) -> None:
         from comtypes import ReturnHRESULT
 
@@ -162,7 +158,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = False
     mic.notify(False)
     assert (held, read()) == ((True, True), False)
-    mic.unplug()
+    mic.unplugged = True
     assert read() is None
 
 
@@ -184,7 +180,7 @@ def test_a_change_of_volume_alone_is_no_mute(pc: Pc) -> None:
     assert read() is False
 
 
-def test_only_a_microphone_on_a_bus_of_known_delay_has_a_reader(pc: Pc) -> None:
+def test_the_mute_is_read_only_on_a_bus_of_known_delay(pc: Pc) -> None:
     timed = ["HDAUDIO", "USB", "TUSBAUDIO_ENUM", "BTHENUM", "BTHHFENUM"]
     for number, bus in enumerate(["ROOT", "A_BUS_NO_ONE_KNOWS", *timed]):
         pc.plug(f"{{{number}}}", bus)
@@ -206,13 +202,15 @@ def test_another_target_ends_the_notifications_of_the_first_and_leaves_no_pointe
     assert (entered, pc.alive()) == (["enter"] * 3, 0)
 
 
-def test_a_microphone_that_left_has_no_reader_until_it_is_back(pc: Pc) -> None:
+def test_the_mute_of_a_microphone_that_left_is_not_read_until_it_is_back(
+    pc: Pc,
+) -> None:
     mic, mute = pc.plug(FIRST, "USB"), run.MicMute()
     pc.plug(SECOND, "USB")
-    mic.unplug()
+    mic.unplugged = True
     assert mute.of(target_of(FIRST)) is None
     mic.unplugged = False
     read = mute.of(target_of(FIRST))
     assert read is not None and read() is False
-    mic.unplug()
+    mic.unplugged = True
     assert mute.of(target_of(SECOND)) is not None
