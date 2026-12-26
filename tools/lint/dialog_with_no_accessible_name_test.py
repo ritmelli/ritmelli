@@ -3,8 +3,8 @@ from pathlib import Path
 
 import dialog_with_no_accessible_name as rule
 import pytest
+from run_test import SCRIPTS, read
 
-ROOT = Path(__file__).resolve().parents[2]
 QUEUE = """\
 const SKELETON = `<header><h2></h2><button type="button" class="clear"></button></header><ol></ol>
 <p class="empty"></p><button type="button" class="autoplay" role="switch"></button>
@@ -47,21 +47,25 @@ const BOX = `<dialog class="box"><form method="dialog"></form></dialog>`;
 """
 
 
-def flagged(path: str, first: int, source: str) -> list[int]:
-    assert ROOT / path in ROOT.glob(rule.FILES)
-    found = rule.check(Path(path), ast.parse(""), "\n" * (first - 1) + source)
+def flagged(first: int, source: str) -> list[int]:
+    found = rule.check(Path(), ast.parse(""), "\n" * (first - 1) + source)
     return [line for line, _ in found]
 
 
 @pytest.mark.parametrize("pr", CASES)
 def test_it_flags_each_occurrence(pr: str) -> None:
-    path, first, source, lines = CASES[pr]
-    assert flagged(path, first, source) == lines
+    _, first, source, lines = CASES[pr]
+    assert flagged(first, source) == lines
 
 
 def test_the_dialogs_named_in_their_tag_or_on_the_next_line_pass() -> None:
-    assert flagged("ui/src/pieces/shutdown/piece.js", 1, NAMED) == []
+    assert flagged(1, NAMED) == []
 
 
 def test_a_role_dialog_and_a_name_past_the_next_line_are_flagged() -> None:
-    assert flagged("ui/src/layouts/phone.js", 1, UNNAMED) == [1, 2, 3, 4, 5, 9]
+    assert flagged(1, UNNAMED) == [1, 2, 3, 4, 5, 9]
+
+
+def test_it_reads_each_script_of_src_and_none_outside(tmp_path: Path) -> None:
+    wanted = sorted([*SCRIPTS, *(path for path, *_ in CASES.values())])
+    assert read(rule.FILES, tmp_path, (*wanted, "ui/eslint.config.js")) == wanted

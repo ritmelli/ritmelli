@@ -1,6 +1,7 @@
 import contextlib
 from collections import deque
 from collections.abc import Callable
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -10,6 +11,7 @@ from ritmelli.audio.messages import BLOCK, CHANNELS, RATE
 from ritmelli.audio.ring import target_of
 from ritmelli.machine.installed import CAPTURE_KEY, NO_ENHANCEMENTS
 from ritmelli.machine.mic_slots import has_filter, microphones
+from ritmelli.ports.sound_device.headphones import Headphones
 from ritmelli.ports.win_volume.com import enter_com
 from ritmelli.ports.win_volume.run import capture_names
 
@@ -34,6 +36,9 @@ class Wasapi:
             np.copyto(self._queued[self._written % len(self._queued)], block)
             self._written += 1
 
+    def forget_queued(self) -> None:
+        self._played = self._written
+
     def voice(self) -> NDArray[np.float32] | None:
         return self._voice.popleft() if self._voice else None
 
@@ -51,24 +56,31 @@ class Wasapi:
 class Opened(NamedTuple):
     device: Wasapi
     mic: str
-    headphones: str | None
     close: Callable[[], None]
+    output: Headphones | None
+
+    @property
+    def headphones(self) -> str | None:
+        return None if self.output is None else self.output.name
 
 
-def _chosen(asked: str | None, listed: Listed, api: Any, kind: str) -> str | None:
+def _chosen(
+    asked: str | None, listed: Listed, api: Any, kind: str
+) -> tuple[int, Any] | None:
     if asked != "default":
-        return asked
+        return None if asked is None else _find(listed, asked, kind)
     index = api[f"default_{kind}_device"]
-    names = [d["name"] for at, d in listed if at == index]
+    found = [(at, d) for at, d in listed if at == index]
     if kind == "input":
-        names += [d["name"] for _, d in listed if d["max_input_channels"] > 0]
-    return next((name for name in names if CABLE not in name.lower()), None)
+        found += [(at, d) for at, d in listed if d["max_input_channels"] > 0]
+    return next((each for each in found if CABLE not in each[1]["name"].lower()), None)
 
 
 def _find(listed: Listed, name: str, kind: str) -> tuple[int, Any]:
-    channels = f"max_{kind}_channels"
-    for index, device in listed:
-        if name.lower() in device["name"].lower() and device[channels] > 0:
+    asked, channels = name.lower(), f"max_{kind}_channels"
+    whole_name_first = sorted(listed, key=lambda each: each[1]["name"].lower() != asked)
+    for index, device in whole_name_first:
+        if asked in device["name"].lower() and device[channels] > 0:
             return index, device
     raise NoDevice(f"Couldn't find the device \"{name}\". Check that it's connected.")
 
@@ -80,12 +92,11 @@ def open_devices(
     apis = sd.query_hostapis()
     api = next(i for i, each in enumerate(apis) if "WASAPI" in each["name"])
     listed = [(i, d) for i, d in enumerate(sd.query_devices()) if d["hostapi"] == api]
-    mic_name = _chosen(mic, listed, apis[api], "input")
-    if mic_name is None:
+    chosen_mic = _chosen(mic, listed, apis[api], "input")
+    if chosen_mic is None:
         raise NoDevice("Windows has no microphone that is not a virtual cable.")
-    mic_at, mic_device = _find(listed, mic_name, "input")
-    out_name = _chosen(headphones, listed, apis[api], "output")
-    out = None if out_name is None else _find(listed, out_name, "output")
+    mic_at, mic_device = _find(listed, chosen_mic[1]["name"], "input")
+    out = _chosen(headphones, listed, apis[api], "output")
     device = Wasapi(voice_blocks)
     shared = {"samplerate": RATE, "blocksize": BLOCK, "dtype": "float32"}
     shared["extra_settings"] = sd.WasapiSettings(auto_convert=True)
@@ -98,17 +109,18 @@ def open_devices(
                 **shared,
             )
         )
+        output = None
         if out is not None:
-            streams.enter_context(
-                sd.OutputStream(
-                    device=out[0],
-                    channels=CHANNELS,
-                    callback=device.to_headphones,
-                    **shared,
-                )
+            made = partial(
+                sd.OutputStream,
+                device=out[0],
+                channels=CHANNELS,
+                callback=device.to_headphones,
+                **shared,
             )
-        out_device = None if out is None else out[1]["name"]
-        return Opened(device, mic_device["name"], out_device, streams.pop_all().close)
+            output = Headphones(out[1]["name"], made, device.forget_queued)
+            streams.callback(output.close)
+        return Opened(device, mic_device["name"], streams.pop_all().close, output)
 
 
 def _enhanced(endpoint: str) -> bool:

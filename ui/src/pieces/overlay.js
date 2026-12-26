@@ -1,10 +1,13 @@
 import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
-const MODAL = "dialog:modal";
-/** The notice is a popover on the desk only to show over what is open, and takes no key, so no key waits for it. */
-const COVERS = `${MODAL}, :popover-open:not(#notice)`;
-const TAKERS = "dialog:modal, :popover-open:not(#notice)";
+/** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
+export const NOTICE = "#notice";
+/**
+ * The notice and a record in flight are popovers on the desk only to show over what is open. The notice takes no key,
+ * and the record only Esc, through its step, so no key waits for them.
+ */
+const COVERS = `dialog:modal, :popover-open:not(${NOTICE}, .flying-record)`;
 const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
@@ -58,12 +61,12 @@ export function pageKeyActs(event) {
 }
 
 /**
- * Whether the browser keeps what a key does: a dialog or a popover other than the notice is open, whose controls take
- * the key, or the key went to a text field.
+ * Whether the browser keeps what a key does: a dialog or a popover other than the notice and a record in flight is
+ * open, whose controls take the key, or the key went to a text field.
  * @param {EventTarget | null} target
  */
 export function browserKeeps(target) {
-  return Boolean(document.querySelector(TAKERS)) || typed(target);
+  return Boolean(document.querySelector(COVERS)) || typed(target);
 }
 
 /** @param {EventTarget | null} target */

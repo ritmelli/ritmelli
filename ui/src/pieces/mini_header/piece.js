@@ -1,12 +1,12 @@
 import { told } from "../../notice.js";
 import { cover } from "../cover.js";
+import { position } from "../deck/air.js";
 import { icon } from "../icons.js";
-import { playKey } from "../play.js";
+import { busy, playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { tempoText } from "../tempo.js";
 import { splitTrack } from "../title.js";
 
-/** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const TICK_MS = 500;
@@ -26,18 +26,13 @@ await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
 
-/** @param {State["playback"]} playback */
-function busy(playback) {
-  return playback?.status === "playing" || playback?.status === "loading";
-}
-
 /**
  * The mini header of the phone, pinned on top of the panes as the approved prototype draws it: the cover of the track
  * on the deck, its song over its artist and its tempo, play or pause, and a thin bar of how far it played. It names the
  * song and the artist as the player does, and a long artist gives up its end before the tempo does. A tap anywhere on
- * it but on play or pause opens the player, which the layout does on a click of its open button. The clock of the bar
- * runs only while the track plays and the mini header shows on a page in sight, and it starts again as the page or the
- * mini header comes back into view.
+ * it but on play or pause opens the player, which the layout does on a click of its open button. The bar follows the
+ * second of the deck, as the player does, only while the track plays and the mini header shows on a page in sight, and
+ * it starts again as the page or the mini header comes back into view.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -48,18 +43,12 @@ export function mount(root, { send, mirror, t }) {
   const [open, art, title, by, tempo, progress] =
     [".open", ".art", ".title", ".sub > span", ".bpm", ".progress span"].map(pick);
   const play = /** @type {HTMLButtonElement} */ (pick(".play"));
-  let mark = "";
-  let since = 0;
   let covered = "";
   let ticking = 0;
 
   function drawTime() {
-    const playback = mirror.state.playback;
-    const duration = playback?.track?.duration ?? 0;
-    const ran = playback?.status === "playing" ? (performance.now() - since) / 1000 : 0;
-    const at = (playback?.anchor?.seconds ?? 0) + ran;
-    const shown = playback?.repeat ? at % duration : Math.min(at, duration);
-    progress.style.setProperty("--played", duration ? String(shown / duration) : "0");
+    const duration = mirror.state.playback?.track?.duration;
+    progress.style.setProperty("--played", duration ? String(position(mirror) / duration) : "0");
   }
 
   function time() {
@@ -95,18 +84,14 @@ export function mount(root, { send, mirror, t }) {
     play.disabled = !track && !over && !queue?.history.length;
     play.title = t(word);
     root.toggleAttribute("data-pausing", word === "mini_header.pause");
-    const anchored = `${status} ${playback?.anchor?.frame} ${playback?.anchor?.seconds}`;
-    if (anchored !== mark) {
-      mark = anchored;
-      since = performance.now();
-    }
     time();
   }
 
-  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
+  play.addEventListener("click", () => told(send(playKey(mirror), {})));
   pressUnderFinger(root, "button");
   document.addEventListener("visibilitychange", time);
   new ResizeObserver(time).observe(root);
   mirror.subscribe(draw);
   draw();
+  return { open };
 }

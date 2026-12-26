@@ -55,8 +55,10 @@ def test_a_choice_that_names_no_device_opens_nothing() -> None:
 def test_a_choice_that_opens_saves_those_named_and_says_one_left_out_is_missing(
     sent: ChooseDevices, mic: str, headphones: str, missing: str | None
 ) -> None:
-    asked = run(GONE, sent).reply_on
+    chose = run(GONE, sent)
+    asked = chose.reply_on
     assert isinstance(asked, OpenDevices)
+    assert chose.state[DevicesState].choosing == asked.lane
     after = replace(OPEN, chosen_mic=mic, chosen_headphones=headphones)
     saved = (
         SaveSettings("devices.chosen_mic", mic),
