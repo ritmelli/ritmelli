@@ -116,6 +116,8 @@ def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
     read.side_effect = lambda: mute.shut(7) is None
     held = mute.turn(held)
     assert (held, mute.shut(7)) == ((9, read), "windows_mute")
+    mute_of.side_effect = (mute.shut(9) or read for _ in range(1))
+    assert (mute.turn(None), mute.shut(9)) == ((7, read), "windows_mute")
     assert (mute.shut(0), mute.turn(held)) == (None, None)
     assert [each["where"] for each in recorded] == ["hear"] * 2
 
