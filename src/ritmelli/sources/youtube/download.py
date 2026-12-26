@@ -21,11 +21,14 @@ Saved = tuple[Path, dict[str, Any]]
 
 @contextlib.contextmanager
 def turn(folder: Path) -> Generator[None]:
-    """One download at a time, of all processes, takes a name or ends. It is a lock of
-    SQLite on an empty file: the system lets go of it when the process dies."""
-    with contextlib.closing(sqlite3.connect(folder / ".turn", timeout=WAIT)) as lock:
-        lock.execute("BEGIN IMMEDIATE")
-        yield
+    """One download at a time, of all processes, takes a name or ends well. It is a
+    lock of SQLite on an empty file: the system lets go of it when the process dies."""
+    try:
+        with contextlib.closing(sqlite3.connect(folder / ".turn", timeout=WAIT)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            yield
+    except sqlite3.Error as error:
+        raise OSError(f"no turn in the library folder: {error}") from error
 
 
 def _mark(file: Path) -> Path:
@@ -64,10 +67,9 @@ class IdOfLinkPP(PostProcessor):
 
 
 def _clear(fresh: Path) -> None:
-    """The mark goes last: a file with no mark is one that stays."""
-    mark = _mark(fresh)
-    left = {*fresh.parent.glob(f"{fresh.name}.*")} - {mark}
-    for each in (*left, mark):
+    """With no turn, so the mark goes last: a file with no mark is one that stays."""
+    left = fresh.parent.glob(f"{fresh.name}.*")
+    for each in sorted(left, key=lambda file: file == _mark(fresh)):
         with contextlib.suppress(OSError):
             each.unlink()
 
@@ -79,7 +81,7 @@ def _ended(file: Path, video: str) -> Path:
     if not _mark(file).exists():
         return file
     own = re.compile(rf"{video}(~\d{{1,7}})?")
-    with contextlib.suppress(OSError, sqlite3.Error), turn(file.parent):
+    with contextlib.suppress(OSError), turn(file.parent):
         _mark(file).unlink()
         there = {*file.parent.iterdir()} - {file}
         whole = [e for e in there if own.fullmatch(e.stem) and _mark(e) not in there]

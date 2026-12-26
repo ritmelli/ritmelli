@@ -1,5 +1,6 @@
 import http.server
 import os
+import signal
 import sqlite3
 import sys
 import threading
@@ -13,10 +14,10 @@ from yt_dlp import YoutubeDL
 from yt_dlp.downloader.http import HttpFD
 from yt_dlp.utils import DownloadError, PostProcessingError, UnavailableVideoError
 
-from ritmelli.ports.process.child import Child, open_child
+from ritmelli.ports.process.child import Child, spawn
 from ritmelli.sources.youtube import address, client
 from ritmelli.sources.youtube.address_test import slept as slept
-from ritmelli.sources.youtube.download import download
+from ritmelli.sources.youtube.download import WAIT, download
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.update.download_test import local_url
@@ -80,9 +81,8 @@ TUBE = WHOLE["Youtube"]
 M4A = f"{ID[:9]}_4"
 LONG = TUBE + ID[:9].encode() * 300
 SAME = f"{ID[:9]}_S"
-HOLDS = """import pathlib, sys
-from ritmelli.sources.youtube.download import turn
-with turn(pathlib.Path(sys.argv[1])): print(flush=True), sys.stdin.read()"""
+HOLDS = """import pathlib, sys, ritmelli.sources.youtube.download as it
+with it.turn(pathlib.Path(sys.argv[1])): print(flush=True), sys.stdin.read()"""
 
 
 @pytest.fixture
@@ -134,6 +134,7 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
         (f"{ID}~3.webm", {f"{ID}.mp4": OLD * 2, f"{ID}~2.webm.part": OLD[:9]}),
         (f"{ID}~2.webm", {f"{ID}~2.webm": TUBE}),
         (f"{ID}~2.webm", {f"{ID}~3.webm": TUBE, f"{ID}~2.webm": TUBE}),
+        (f"{ID}~10.webm", {f"{ID}~{n}.webm": TUBE for n in range(2, 14)}),
         (f"{ID}~4.webm", {f"{ID}{each}.webm": OLD for each in ("", "~2", "~3")}),
     ]
     for number, (name, files) in enumerate(left):
@@ -181,12 +182,12 @@ def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_fi
         assert set(kept(folder)) == {f"{name}.webm" for _, name in asked}
 
 
-def closed(_: float) -> None:
+def closed(*_: object) -> None:
     raise BrokenPipeError("the app closed")
 
 
 def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
-    one_id: None, tmp_path: Path
+    one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     def closed_in_parts(done: float) -> None:
         for part in [*tmp_path.rglob(f"{ID}~2.webm.part")]:
@@ -194,7 +195,7 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
             part.with_suffix(".part-Frag1").touch()
         closed(done)
 
-    link = f"https://www.bitchute.com/video/{ID}/"
+    link, ended = f"https://www.bitchute.com/video/{ID}/", list[Any]()
     old, start = {f"{ID}.webm": OLD}, WHOLE["Youtube"][:1024]
     others = {f"{ID}~BitChute.webm.part": OLD[:9], f"{ID}~3.taken": b""}
     cases: list[tuple[str, str, bool, Files, Files]] = [
@@ -223,21 +224,30 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
             assert (done[0] > 0.5) is (left != before)
             assert kept(folder) == before | {str(saved["file"]): WHOLE[name]}
 
+    def another_after(file: Path) -> None:
+        patched.undo()
+        file.unlink()
+        ended.append(download(ID, file.parent, print)["file"])
+
+    with monkeypatch.context() as patched, pytest.raises(BrokenPipeError):
+        patched.setattr(YoutubeDL, "post_process", closed)
+        patched.setattr(Path, "unlink", another_after)
+        download(ID, tmp_path / "another", print)
+    assert kept(tmp_path / "another") == {ended[0]: TUBE}
+
 
 @pytest.mark.timeout(30)
 def test_what_another_process_holds_loses_no_error_and_no_download(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     unlink, connect, ends = Path.unlink, sqlite3.connect, [""]
-    turns, holds, other = list[Path](), threading.Event(), list[Child]()
+    turns, other = iter(range(99)), list[Child]()
 
     def held_at_the_second(file: Path, timeout: float) -> sqlite3.Connection:
-        assert timeout == 60
-        turns.append(file)
-        if len(turns) == 2:
-            argv = [sys.executable, "-c", HOLDS, str(tmp_path)]
-            other.append(open_child(argv, lambda _: holds.set(), print, None))
-            assert holds.wait(20)
+        assert timeout == WAIT
+        if next(turns) == 1:
+            other.append(spawn([sys.executable, "-c", HOLDS, str(tmp_path)]))
+            assert other[0].stdout.readline()
         return connect(file, timeout=1)
 
     def held(file: Path, **_: bool) -> None:
@@ -249,9 +259,9 @@ def test_what_another_process_holds_loses_no_error_and_no_download(
     monkeypatch.setattr(sqlite3, "connect", held_at_the_second)
     assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.webm"
     assert [*kept(tmp_path).values()].count(TUBE) == 2
-    with pytest.raises(sqlite3.OperationalError, match="locked"):
+    with pytest.raises(OSError, match="locked"):
         download(ID, tmp_path, lambda _: None)
-    other[0].kill()
+    os.kill(other[0].pid, signal.SIGTERM)
     assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}.webm"
     monkeypatch.setattr(Path, "unlink", held)
     assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~3.webm"

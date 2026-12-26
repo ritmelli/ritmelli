@@ -62,8 +62,6 @@ def test_an_id_with_the_form_of_a_video_id_is_one_only_from_youtube() -> None:
         ("BV1xx411c7mD", "BiliBili"): "BV1xx411c7mD",
         ("7331.234.56", "Other"): "7331.234.56",
     }
-    link = "http://example.com/a.mp3"
-    given = {key: ids.id_of(*key, link) for key in expected}
+    given = {key: ids.id_of(*key, "http://example.com/a.mp3") for key in expected}
     assert given == expected
-    named = [name for name in given.values() if ids.VIDEO_ID.match(name)]
-    assert named == ["UGlrF9o9b-Q"]
+    assert [*filter(ids.VIDEO_ID.match, given.values())] == ["UGlrF9o9b-Q"]
