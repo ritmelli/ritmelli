@@ -31,11 +31,13 @@ def test_a_hold_while_loading_keeps_the_first_block_until_continue() -> None:
     parts = Parts(MusicGain(1.0), Load(1, 0, 1, 7.0), Hold(2, 0))
     parts.mixer.render()
     parts.put(0.5)
+    parts.deck.measured(1, -11.0, 0.0, True)
     assert not parts.mixer.render().game.any()
     parts.inbox.append(Continue(3, 0))
     assert float(parts.mixer.render().game[-1, 0]) == 0.5
     assert list(parts.outbox) == [
         Held(2, 0, 7.0),
+        Measured(1, -11.0, True),
         Started(1, BLOCK, 7.0),
         Continued(3, 2 * BLOCK, 7.0),
     ]
