@@ -116,3 +116,6 @@ class Recent:
                 calls.tell_later(step)
         except Exception as error:
             calls.fault(error, name)
+
+
+recent = Recent()
