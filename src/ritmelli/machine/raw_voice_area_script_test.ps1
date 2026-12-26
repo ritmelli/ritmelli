@@ -8,9 +8,9 @@ if ($Id -notmatch '^RitmelliTest[0-9a-f]{8}$') { throw "$Id is not a name of the
 $E2e, $faults = (Split-Path -Parent $Script), 0
 $TestKey, $Served = "HKLM:\SOFTWARE\$Id", "$env:ProgramData\$Id"
 
-function Check([string]$Label, [scriptblock]$Act) {
+function Check([string]$Label, [scriptblock]$Act, [switch]$Seen) {
   $clock0 = [Diagnostics.Stopwatch]::StartNew()
-  try { $told = @(. $Act) -join '; '; "$(if ($told -like 'not on this runner*') { 'NOT RUN' } else { 'PASS' }) ${Label}: $told [$([math]::Round($clock0.Elapsed.TotalSeconds, 1)) s]" }
+  try { $told = @(. $Act) -join '; '; "$(if ($told -like 'not on this runner*') { 'NOT RUN' } elseif ($Seen) { 'SEEN' } else { 'PASS' }) ${Label}: $told [$([math]::Round($clock0.Elapsed.TotalSeconds, 1)) s]" }
   catch { $script:faults++; "FAIL ${Label}: $("$_" -replace '\s+', ' ') [$($_.Exception.GetType().FullName), $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')]" }
 }
 function Want([string]$What, $Got, $Need) { if ("$Got" -cne "$Need") { throw "$What is '$Got', not '$Need'" } }
@@ -325,7 +325,7 @@ switch ($Part) {
     # What a runner has, so that the task, the rule and the shortcut of a state are not empty
     $Tasks, $Rule = '\Microsoft\Windows\Defrag\ScheduledDefrag', 'File and Printer Sharing (Echo Request - ICMPv4-In)'
     $Tested = $Published = "$App\ritmelli.exe"
-    . Check 'the note, by the statements of the script' {
+    . Check -Seen 'the note, by the statements of the script' {
       if ((Get-Taken '$version = Get-Version' '"note: ') -notmatch '\.Flush\(\$true\)[\s\S]*Move-Item') { throw 'they send nothing to the disk before the note takes its name' }
       . (Take '$version = Get-Version' '"note: ')
       if (Test-Path -LiteralPath "$Proof\note.partial") { throw 'note.partial is left' }
@@ -337,7 +337,7 @@ switch ($Part) {
       if ($raw -match 'a-test-id|OLD ONE|a voice|a song') { throw 'the note names a device or a file' }
       "of a state with $($kinds -join ', '), $($note.Count) values in $($raw.Length) characters, with no id, no device and no file"
     }
-    . Check 'Read-Map and Get-App' {
+    . Check -Seen 'Read-Map and Get-App' {
       $was, $note = $note, (Read-Map 'note.json')
       Want 'the count' $note.Count $was.Count
       foreach ($k in $was.Keys) { Want $k $note[$k] $was[$k] }
@@ -376,7 +376,7 @@ switch ($Part) {
     . (Take 'if (-not $before[''hook''])' '$null = New-ItemProperty -LiteralPath $HookKey')
     $whole = [IO.File]::ReadAllText("$Proof\note.json")
     foreach ($bad0 in @('an empty note', ''), @('a note of 4096 zeros', "$([char]0)" * 4096), @('half a note', $whole.Substring(0, [int]($whole.Length / 2))), @('a note of {}', '{}')) {
-      . Check "the way back on $($bad0[0])" {
+      . Check -Seen "the way back on $($bad0[0])" {
         [IO.File]::WriteAllText("$Proof\note.json", $bad0[1])
         $was = & $see
         $told = (& $PSCommandPath -Part 'way-back-alone' -Script $Script -Work $Work -Id $Id 6>&1 | Out-String -Width 999) -replace '\s+', ' '
@@ -388,7 +388,7 @@ switch ($Part) {
         "exit 2, no step ran, and the $(@($was -split "`n").Count) values and files are the same, the hook of the run among them; it said '$($line.Groups[1].Value)'"
       }
     }
-    . Check 'Stop-Service of this PowerShell' {
+    . Check -Seen 'Stop-Service of this PowerShell' {
       $has = (Get-Command Stop-Service -CommandType Cmdlet).Parameters
       if (-not $has.ContainsKey('NoWait')) { throw 'it has no -NoWait' }
       "it has -NoWait, a $($has['NoWait'].ParameterType.Name), and no real service was stopped"
@@ -448,7 +448,7 @@ switch ($Part) {
       Want 'the error' $e 'the event log lost its records from before the setup'
       "an error, by the text of the script: '$e'"
     }
-    . Check 'point 2 on a log of the test that is cleared' {
+    . Check -Seen 'point 2 on a log of the test that is cleared' {
       $log, $lost = "${Id}Log", 'the event log lost its records from before the setup'
       New-EventLog -LogName $log -Source "${Id}Source"
       $write = { param($text) Write-EventLog -LogName $log -Source "${Id}Source" -EventId 1 -EntryType Information -Message $text; Start-Sleep 1 }
@@ -598,8 +598,10 @@ switch ($Part) {
     . ([scriptblock]::Create((Get-WayBack)))
     . ([scriptblock]::Create("$lockLine"))
     . ([scriptblock]::Create($firstValues))
+    Add-Type -Namespace RitmelliTest -Name Kernel -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool FreeConsole(); [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();'
     $Middle = {
       $at = 'area'
+      if ($env:RITMELLI_TEST_CASE -like '*no console*') { "the run lets go of its console: $([RitmelliTest.Kernel]::FreeConsole()), and has the window $([RitmelliTest.Kernel]::GetConsoleWindow())" }
       if ($env:RITMELLI_TEST_CASE -notlike 'loop*') { throw 'the area is not there' }
       $null = New-Item "$Work\holding"
       while ($true) { Start-Sleep 1 }
@@ -629,7 +631,7 @@ switch ($Part) {
     Set-Content -LiteralPath $Published -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3'
     $null = New-Item -ItemType Directory $Proof
     $mark = { param($file) $m = "$(Get-Content -LiteralPath $file -Stream Zone.Identifier -ErrorAction SilentlyContinue)"; if ($m) { $m } else { 'none' } }
-    . Check 'the copy of a file with the mark of a download, by the line of the script' {
+    . Check -Seen 'the copy of a file with the mark of a download, by the line of the script' {
       Copy-Item -LiteralPath $Published "$Work\plain.exe"
       . (Take 'Copy-Item -LiteralPath $Published')
       $copy = "$Proof\Ritmelli-1.1.3-setup.exe"

@@ -565,7 +565,7 @@ def test_a_ctrl_c_in_the_way_back_is_a_key_like_another(
         ok = ok and (wanted is None or code == wanted)
         say(f"--- a Ctrl+C {one.name}\n{said}")
         say(
-            f"{'PASS' if ok else 'FAIL'} a Ctrl+C {one.name}: missing: {missing}, left: {left}, exit code {code}"
+            f"{'SEEN' if ok else 'FAIL'} a Ctrl+C {one.name}: missing: {missing}, left: {left}, exit code {code}"
         )
         bad += [] if ok else [one.name]
     say(
@@ -584,6 +584,13 @@ def typed(one: Case) -> list[str]:
 AGAIN: list[list[object]] = [["sleep", 2], ["type", "go second-run"]]
 OUT: list[list[object]] = [["sleep", 1], ["type", "exit"], ["end", 20]]
 WAIT = "Start-Sleep 25; 'slept' + ' on'"
+PLAIN_KEY = "'the plain script runs'; Start-Sleep 25; 'the plain script' + ' went on'"
+
+
+def stopped_the_plain_one(said: str) -> bool:
+    before = said.partition("WINDOW typed: go way-back")[0]
+    went_on = not lacks(before, "the plain script went on")
+    return not lacks(before, "the plain script runs") and not went_on
 
 
 @pytest.mark.timeout(420)
@@ -593,7 +600,11 @@ def test_a_window_is_used_again_after_a_ctrl_c_in_the_way_back(
     say("=== 8. The same window again, and without the line that makes a Ctrl+C a key")
     window = Case(tmp_path, "a window that is used again", "throw")
     cut = Case(tmp_path, "the same without the line of the key", "throw no key")
-    begin: list[list[object]] = [["text", "READY>", 60], ["type", "go way-back"]]
+    plain = tmp_path / "plain.ps1"
+    plain.write_text(PLAIN_KEY)
+    begin: list[list[object]] = [["text", "READY>", 60], ["type", f"& '{plain}'"]]
+    begin += [["text", "the plain script runs", 20], ["sleep", 1], ["press", 1]]
+    begin += [["text", "READY>", 10], ["sleep", 1], ["type", "go way-back"]]
     first: list[list[object]] = [*presses(window.work, INSIDE), ["text", "CODE ", 90]]
     second: list[list[object]] = [*AGAIN, ["text", "CODE ", 60], ["sleep", 2]]
     third: list[list[object]] = [["type", WAIT], ["sleep", 3], ["press", 1]]
@@ -610,20 +621,22 @@ def test_a_window_is_used_again_after_a_ctrl_c_in_the_way_back(
     refused = not lacks(two, "being used by another process")
     ends = bool(three) and bool(lacks(three, "slept on"))
     left = window.left()
+    stops = stopped_the_plain_one(said)
     good = not missing and not refused and ends and "FAILED" not in said + left
     say(
-        f"--- {window.name}\n{said}\n{'PASS' if good else 'FAIL'} {window.name}: missing: {missing}, left: {left}, the second run was refused by the lock: {refused}, a Ctrl+C ends a command of the window again: {ends}"
+        f"--- {window.name}\n{said}\n{'SEEN' if good else 'FAIL'} {window.name}: first the key stops a plain script: {stops}; then the way back, with 5 of them, three in a row: missing: {missing}, left: {left}, the second run was refused by the lock: {refused}, a Ctrl+C ends a command of the window again: {ends}"
     )
 
     _, said = cut.said(240)
     one, _, two = said.partition("WINDOW typed: go second-run")
+    stops = stops and stopped_the_plain_one(said)
     began = not lacks(one, "the stub of the setup starts") and "FAILED" not in said
     was_cut = bool(lacks(one, "the stub of the DLL ended")) and bool(lacks(one, *BACK))
     refused = not lacks(two, "being used by another process")
     say(
-        f"--- {cut.name}\n{said}\n{'PASS' if began and was_cut else 'FAIL'} {cut.name}, so the test sees a way back that is cut: {was_cut}; the next run in that window was refused by the lock: {refused}"
+        f"--- {cut.name}\n{said}\n{'SEEN' if began and was_cut else 'FAIL'} {cut.name}, so the test sees a way back that is cut: {was_cut}; the next run in that window was refused by the lock: {refused}"
     )
-    assert good and began and was_cut
+    assert stops and good and began and was_cut
 
 
 @pytest.mark.timeout(420)
@@ -632,15 +645,14 @@ def test_the_way_back_with_no_console_and_after_a_signal(
 ) -> None:
     say("=== 9. No console, the input redirected, and a signal of another program")
     bad: list[str] = []
-    detached = Case(tmp_path, "no console", "throw")
+    alone = Case(tmp_path, "no console", "throw no console")
     redirected = Case(tmp_path, "the input redirected", "throw")
     signal = Case(tmp_path, "a signal of another program", "throw")
-    detached_process = 0x00000008
-    detached.run(pieces("way-back", detached.work, detached.id), detached_process)
+    alone.run(pieces("way-back", alone.work, alone.id))
     redirected.run(pieces("way-back", redirected.work, redirected.id))
     press = [sys.executable, "-I", "-c", PRESS, str(signal.work / "in-the-setup")]
     signal.run([*press, *pieces("way-back", signal.work, signal.id)])
-    for one in (detached, redirected):
+    for one in (alone, redirected):
         code, said = one.said(120)
         flat = "".join(said.split())
         wants = (*WAY_BACK, *BACK, "raw_voice_area: FAIL at area")
@@ -648,9 +660,18 @@ def test_the_way_back_with_no_console_and_after_a_signal(
         left = one.left()
         ok = code == 1 and not missing and "FAILED" not in left
         say(
-            f"--- {one.name}\n{said}\n{'PASS' if ok else 'FAIL'} {one.name}: exit code {code}, missing: {missing}, left: {left}"
+            f"--- {one.name}\n{said}\n{'SEEN' if ok else 'FAIL'} {one.name}: exit code {code}, missing: {missing}, left: {left}"
         )
         bad += [] if ok else [one.name]
+    plain, log = tmp_path / "detached.ps1", tmp_path / "detached.txt"
+    plain.write_text("$null = New-Item \"$PSScriptRoot\\ran\"; 'a plain script ran'")
+    detached_process = 0x00000008
+    argv = [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(plain)]
+    code, said = finish(start(argv, log, detached_process), log, 30)
+    ran = (tmp_path / "ran").exists()
+    say(
+        f"SEEN a plain script of one line, started with DETACHED_PROCESS: it ran: {ran}, exit code {code}, it said: '{said.strip()}'"
+    )
     _, said = signal.said(120)
     code = said.partition("with the code ")[2].partition("\n")[0].strip()
     whole = not lacks(said, *WAY_BACK, *BACK)
