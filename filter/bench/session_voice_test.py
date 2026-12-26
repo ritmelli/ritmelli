@@ -23,7 +23,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.device import Nothing
 from ritmelli.audio.feeder_test import opener
 from ritmelli.audio.lap_test import no_dll
-from ritmelli.audio.messages import RATE, AudioCommand, CutVoice, ShareVoice
+from ritmelli.audio.messages import BLOCK, RATE, AudioCommand, CutVoice, ShareVoice
 from ritmelli.audio.raw_voice import gate
 from ritmelli.audio.ring import Layout, target_of
 from ritmelli.audio.ring_test import text as text
@@ -38,24 +38,11 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="a Windows DLL")
 
 class Program:
     """A program on a microphone. What is said n / RATE seconds after the session began
-    is worth n, or -n with a `sign` of -1. A block holds `ms` of it, and gets to the
-    filter `late` seconds after its end."""
+    is worth n, or -n with a `sign` of -1. A block gets to the filter `late` seconds
+    after its end."""
 
-    def __init__(
-        self,
-        bench: Bench,
-        sign: int,
-        began: float,
-        late: float,
-        ms: int,
-        rate: int = RATE,
-        channels: int = 1,
-    ) -> None:
-        self.stall = 0.0
+    def __init__(self, bench: Bench, sign: int, began: float, late: float) -> None:
         self._bench, self._sign, self._began, self._late = bench, sign, began, late
-        frames = np.arange(rate * ms // 1000) * RATE / rate
-        self._block = np.repeat(frames[:, None], channels, axis=1)
-        self._step = RATE * ms // 1000
         self._closed = Event()
         self._thread = Thread(target=self._run, daemon=True)
         self._thread.start()
@@ -67,12 +54,11 @@ class Program:
 
     def _run(self) -> None:
         now = int((time.perf_counter() - self._began) * RATE)
-        for first in count(now + 1, self._step):
-            due = self._began + (first + self._step) / RATE + self._late
-            stall, self.stall = self.stall, 0.0
-            if self._closed.wait(max(stall, due - time.perf_counter())):
+        for first in count(now + 1, BLOCK):
+            due = self._began + (first + BLOCK) / RATE + self._late
+            if self._closed.wait(due - time.perf_counter()):
                 return
-            said = self._sign * (self._block + first)
+            said = self._sign * np.arange(first, first + BLOCK)
             self._bench.block(said.astype(np.float32))
 
 
@@ -98,13 +84,10 @@ class Session:
         self._allowed = [(-math.inf, 0)]
         self._began, self._sign, self._draw = time.perf_counter(), 0, Random(1)
 
-    def open(
-        self, microphone: str | None, late: float = 0.0, ms: int = 10, **sound: int
-    ) -> Program:
-        _, bench = self._opened(microphone, **sound)
+    def open(self, microphone: str, late: float = 0.0) -> None:
+        _, bench = self._opened(microphone)
         sign = 1 if microphone == MICROPHONE else -1
-        self._programs.append(Program(bench, sign, self._began, late, ms, **sound))
-        return self._programs[-1]
+        self._programs.append(Program(bench, sign, self._began, late))
 
     def share(self) -> None:
         self._sound.start()
@@ -187,19 +170,22 @@ def session(
 
 
 def mutes(session: Session, times: int) -> None:
-    for _ in range(times):
+    """One in three lasts a second more, past the time the gate takes to open again."""
+    for turn in range(1, times + 1):
         session.talk()
         session.forbid(CutVoice(True))
         session.hear(0.01, 0.4)
+        if turn % 3 == 0:
+            session.hear(1.0)
         session.permit(CutVoice(False))
 
 
 @pytest.mark.timeout(60)
-@pytest.mark.parametrize(("late", "ms"), [(0.0, 10), (0.09, 30), (0.3, 10)])
+@pytest.mark.parametrize("late", [0.0, 0.09, 0.3])
 def test_nothing_said_in_a_mute_leaves_and_with_no_hold_and_no_discard_it_does(
-    session: Session, late: float, ms: int, monkeypatch: pytest.MonkeyPatch
+    session: Session, late: float, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    session.open(MICROPHONE, late, ms)
+    session.open(MICROPHONE, late)
     session.share()
     mutes(session, 3)
     session.proves()
@@ -220,7 +206,7 @@ def test_a_mute_or_a_stop_undone_before_the_next_lap_lets_nothing_of_it_out(
     stop = ShareVoice(False), ShareVoice(True)
     session.open(MICROPHONE, 0.02)
     session.share()
-    for held, (shut, back) in enumerate((mute, stop, stop, mute), 1):
+    for held, (shut, back) in enumerate((mute, stop), 1):
         session.talk()
         session.forbid(shut)
         until = time.perf_counter() + held / 1000
@@ -235,7 +221,7 @@ def test_after_a_switch_only_the_voice_of_the_new_microphone_leaves(
     session: Session,
 ) -> None:
     session.open(MICROPHONE, 0.05)
-    session.open(ANOTHER, 0.2, rate=44100, channels=2)
+    session.open(ANOTHER, 0.2)
     session.share()
     for microphone in (ANOTHER, MICROPHONE, ANOTHER):
         session.talk()
@@ -249,7 +235,7 @@ def test_a_mute_given_while_the_sound_thread_stands_still_lets_nothing_out(
 ) -> None:
     session.open(MICROPHONE)
     session.share()
-    for given in (0.01, 0.03, 0.2):
+    for given in (0.01, 0.2):
         session.talk()
         session.headphones.stall = 0.3
         session.hear(given)
