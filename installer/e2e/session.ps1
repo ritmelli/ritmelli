@@ -20,8 +20,7 @@ $app, $data = "$env:ProgramFiles\Ritmelli", "$work\Ritmelli"
 $name, $pc = 'session.ritmelli.com', 'http://127.0.0.1:8799'
 $hostsFile = "$env:SystemRoot\System32\drivers\etc\hosts"
 $shown = (Get-Content -LiteralPath "$root\src\ritmelli\ports\session\session-v1.json" -Raw -Encoding UTF8 | ConvertFrom-Json).invite[0].body
-# Each text no log may hold, with what it is
-$secrets = @{ $shown.place = 'the place' }
+$secrets = @{ $shown.place = 'the place' } # each text no log may hold, with what it is
 
 function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Done) {
   $got = Wait-Until $Seconds $Done
@@ -185,5 +184,4 @@ try {
   "changed and not put back: $(if ($left) { $left -join ', ' } else { 'nothing' })"
 }
 if ($left) { throw "not put back: $($left -join ', ')" }
-# curl on the event stream (28) and taskkill leave a non-zero $LASTEXITCODE
-exit 0
+exit 0 # curl on the event stream (28) and taskkill leave a non-zero $LASTEXITCODE
