@@ -4,8 +4,10 @@
 // can still have the map open.
 //
 // Block n is blocks[n % RAW_VOICE_BLOCKS], and its frame i is samples[(start + i) % RAW_VOICE_SAMPLES]. The filter
-// writes the samples and the block, then a barrier, then written. It waits for nobody: who copied a block reads written
-// again, and drops the copy when the filter may have come round to it.
+// writes the samples and the block, then a barrier, then written. It waits for nobody, and may be in the middle of the
+// next block, whose size nobody can know yet. So who copied block n reads written again, and keeps the copy only if
+// written - n < RAW_VOICE_BLOCKS and the newest block, written - 1, ends at most RAW_VOICE_SAMPLES / 2 frames after the
+// start of n. That is enough while no block is longer than RAW_VOICE_SAMPLES / 2 frames.
 //
 // One instance of the filter writes at a time, the owner, by the rule of voz_dono in ../apo/anel.h: another one takes
 // the place when it is free, or when the owner has not beaten for longer than RAW_VOICE_BEAT_MS. An instance that does
