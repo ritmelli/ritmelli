@@ -81,7 +81,7 @@
   background: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
   box-shadow: inset 0 1px rgb(255 255 255 / 24%); font-size: 14px;
 }
-#player .continue svg { flex: none; width: 14px; height: 14px; }
+#player .continue svg { width: 14px; height: 14px; }
 #player .continue span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* While two tracks cross: the pill that says how, the two covers side by side, the one going out smaller and dimmed,
    and the song and the artist of each under them, as in the approved prototype. They lie over the room that the
