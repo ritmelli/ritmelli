@@ -1,10 +1,13 @@
 import asyncio
+import contextlib
 import json
 import queue
 import runpy
+import shutil
 import socket
 import sys
 import threading
+from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,12 +25,25 @@ time.sleep(30)"""
 SILENT = "import time; time.sleep(30)"
 ECHO = "import sys; print(open(sys.argv[1]).read(), flush=True); sys.stdin.read()"
 STORED = ["--expect", "body=empty then written"]
-STORE = b"""<body><script>
+STORE = b"""<!doctype html><body><script>
 const before = localStorage.getItem("shot") ?? "empty";
 localStorage.setItem("shot", "written");
 document.body.textContent = `${before} then ${localStorage.getItem("shot")}`;
 document.body.dataset.ready = "1";
 </script>"""
+STYLE = """<style>
+body, p, input, dialog { margin: 0; } p { position: absolute; top: 0; }
+.column { overflow-y: auto; } .reel { overflow-y: scroll; } #Pane { overflow: hidden scroll; }
+.strip { overflow: auto hidden; } .belt { overflow: scroll hidden; }
+.shut { overflow: hidden; } .clip { overflow: clip; }
+.unseen { visibility: hidden; } .faint { opacity: 0; }
+@keyframes slide { from { translate: 14px; } } .slides { animation: slide 100s 2; }
+@keyframes nudge { from { translate: 5px; } } .nudges { animation: nudge 500ms paused; }
+@keyframes settle { to { translate: -14px; } } .settles { animation: settle 100s forwards; }
+.rises { transition: translate 100s; @starting-style { translate: 14px; } }
+.spins { animation: slide 1s infinite; }
+</style>"""
+INSTALLED = shutil.which("google-chrome") or Path(shot.EDGE).exists()
 
 
 class Page(BaseHTTPRequestHandler):
@@ -36,6 +52,44 @@ class Page(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.end_headers()
         self.wfile.write(STORE)
+
+
+@contextlib.contextmanager
+def opened() -> Generator[tuple[str, str]]:
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
+        shot.opened() as address,
+    ):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", address
+        finally:
+            server.shutdown()
+
+
+async def filled(tab: shot.Tab, html: str, /) -> bool:
+    page = json.dumps(STYLE + html)
+    await tab.value(f"void (document.body.innerHTML = {page}, scrollTo(1, 1))")
+    return True
+
+
+def sized(width: int, height: int) -> str:
+    return f'<p id=Page class=full style="width: {width}px; height: {height}px"></p>'
+
+
+def at(left: float, right: float, tag: str = "button", style: str = "") -> str:
+    place = f"position: fixed; left: {left}px; width: {right - left}px"
+    look = f"box-sizing: border-box; {style}"
+    return f'<{tag} style="{place}; {look}"></{tag.split()[0]}>'
+
+
+def held(kind: str, inside: str) -> str:
+    return f"<div class={kind}>{inside}</div>"
+
+
+def roll(names: str, room: int, holds: int) -> str:
+    inside = f'<div style="width: {holds}px; height: 9px"></div>'
+    return f'<div {names} style="width: {room}px; border: 3px solid">{inside}</div>'
 
 
 @pytest.mark.timeout(10)
@@ -114,15 +168,89 @@ def test_what_a_shot_stores_in_its_page_the_next_shot_in_the_same_browser_does_n
 ) -> None:
     monkeypatch.setattr(shot, "MOCK", (sys.executable, "-c", ECHO))
     monkeypatch.setattr(shot, "EXPECT", 0.5)
-    with (
-        ThreadingHTTPServer(("127.0.0.1", 0), Page) as server,
-        shot.opened() as address,
-    ):
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        ports = {"pc": f"http://127.0.0.1:{server.server_port}"}
-        (tmp_path / "seed.json").write_text(json.dumps(ports), "utf-8")
+    with opened() as (site, address):
+        (tmp_path / "seed.json").write_text(json.dumps({"pc": site}), "utf-8")
         argv = [*options(tmp_path, "800x600"), "--browser", address]
         failing = [*argv, "--expect", "body=never"]
         codes = [asyncio.run(shot.shoot(each)) for each in (failing, [*argv, *STORED])]
-        server.shutdown()
     assert codes == [1, 0]
+
+
+@pytest.mark.skipif(not INSTALLED, reason="Chrome or Edge")
+@pytest.mark.timeout(90)
+def test_fits_reads_a_real_page_and_names_the_control_and_the_box_it_cuts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(shot, "MOCK", (sys.executable, "-c", ECHO))
+    monkeypatch.setitem(shot.STEPS, "--page", filled)
+    whole = [
+        sized(391, 845),
+        at(0, 390, "button class=slides"),
+        at(0, 390, "button class=nudges"),
+        "<p class=spins></p>",
+        at(0, 390, "button class=rises"),
+        at(14, 404, "button class=settles"),
+        at(-1, 391, "button", "top: 900px"),
+        f'<div style="width: 9px">{at(20, 100, "button", "top: -50px")}</div>',
+        at(0, 392, "button class=unseen"),
+        at(0, 392, "div"),
+        at(0, 392, "a"),
+        held("strip", held("column", at(-318, -200))),
+        held("belt", at(380, 500)),
+        roll("class=column", 376, 377),
+        roll('class="column unseen"', 300, 350),
+        roll("class=strip", 300, 350),
+        roll("", 300, 350),
+    ]
+    level = held("faint", at(-1.25, 99, "input id=Level type=range"))
+    pane = roll('id=Pane class="Pill Lit On"', 250, 252)
+    wide = '<div style="width: 321px; height: 9px"></div>'
+    mute = at(50, 321.25, "button id=Mute class=Key") + at(-9, 9, "input")
+    low = at(9, 99, "div id=Low", "top: 900px")
+    link = at(-2, 9, 'a class=strip href="#"')
+    ask = at(-2, 9, "dialog id=Ask open")
+    past, narrow = "goes past the screen", "is narrower than what it holds"
+    shots = [
+        ("phone", "390x844", "".join(whole), ""),
+        ("phone", "390x844", sized(390, 846), f"p#Page {past}"),
+        ("public", "390x844", sized(390, 846), ""),
+        ("phone", "390x844", low + sized(392, 844), f"p#Page {past}"),
+        ("phone", "390x844", sized(391, 844) + level, f"input#Level {past}"),
+        (
+            "pc",
+            "320x640",
+            held("strip", pane + roll("class=column", 250, 260)),
+            f"div#Pane.Pill.Lit.On {narrow}",
+        ),
+        (
+            "public",
+            "320x640",
+            wide + roll('class="column faint"', 200, 202) + mute,
+            f"button#Mute.Key {past}, div.column.faint {narrow}",
+        ),
+        (
+            "pc",
+            "390x844",
+            held("column", at(9, 392, "select disabled")),
+            f"select {past}",
+        ),
+        ("pc", "390x844", at(9, 391.25, "textarea"), f"textarea {past}"),
+        ("pc", "390x844", held("reel", f"<div>{link}</div>"), f"a.strip {past}"),
+        ("pc", "390x844", held("clip", at(-2, 9, "div tabindex=0")), f"div {past}"),
+        (
+            "pc",
+            "390x844",
+            held("shut", at(-2, 9, 'div class="Pill Lit" tabindex=-1')),
+            f"div.Pill.Lit {past}",
+        ),
+        ("pc", "390x844", ask + at(9, 392), f"dialog#Ask {past}"),
+    ]
+    with opened() as (site, address):
+        for role, size, html, wrong in shots:
+            ports = dict.fromkeys(["pc", "phone", "public"], "about:") | {role: site}
+            (tmp_path / "seed.json").write_text(json.dumps(ports), "utf-8")
+            argv = [*options(tmp_path, size)[:-2], "--role", role, "--browser", address]
+            code = asyncio.run(shot.shoot([*argv, "--touch", "--page", html]))
+            fits = f"FAIL fits {size}: {wrong}" if wrong else f"PASS fits {size}"
+            said = capsys.readouterr().out.splitlines()[-2]
+            assert (code, said) == (int(bool(wrong)), fits)
