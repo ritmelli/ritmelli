@@ -95,7 +95,7 @@ def test_the_mic_rate_comes_once_never_0_and_again_on_a_new_target_or_ring() -> 
     assert rates == [
         MicRate(hz=48000),
         MicRate(hz=48000),
-        RingFailed(reason="the view is gone"),
+        RingFailed(reason="the view is gone", fault={}),
         MicRate(hz=48000),
     ]
 

@@ -217,11 +217,11 @@ def test_an_error_closes_the_ring_says_why_once_a_retry_and_reopens_in_1_s() -> 
     assert opener.opened == 3
     assert ring.calls.count(("closed", None)) == 1
     assert list(bench.events) == [
-        RingFailed(reason="the ring has magic 0x0"),
+        RingFailed(reason="the ring has magic 0x0", fault={}),
         ReadersChanged(count=1),
-        RingFailed(reason="the view is gone"),
+        RingFailed(reason="the view is gone", fault={}),
         ReadersChanged(count=0),
-        RingFailed(reason="the device is gone"),
+        RingFailed(reason="the device is gone", fault={}),
         ReadersChanged(count=1),
     ]
 
