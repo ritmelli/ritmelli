@@ -10,7 +10,7 @@ from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
 from ritmelli.sources.youtube.download import download
-from ritmelli.sources.youtube.download_refused_test import AGED, VIDEO
+from ritmelli.sources.youtube.download_refused_test import VIDEO
 from ritmelli.sources.youtube.download_test import no_real_priority as no_real_priority
 from ritmelli.sources.youtube.failures_test import CARRIED, RELEASE, SECRETS, Told
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
@@ -19,6 +19,10 @@ from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 type Line = tuple[str, str, dict[str, float]]
 type Answer = Callable[[dict[str, Any]], object]
 
+PRIVATE = RuntimeError(
+    f"ERROR: [youtube] {ID}: Private video. "
+    "Sign in if you've been granted access to this video"
+)
 LIMITED = RuntimeError("HTTP Error 429: Too Many Requests")
 REFUSED_AGAIN = RuntimeError(f"{NOT_A_BOT} {CARRIED}")
 TRUSTED = "tok_segredo"
@@ -48,7 +52,7 @@ def test_a_failure_of_the_only_request_tells_its_kind_in_one_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded: Told
 ) -> None:
     asked: list[tuple[object, bool, str]] = [
-        (AGED, False, "visitor-1"),
+        (PRIVATE, False, "visitor-1"),
         (LIMITED, False, "visitor-1"),
         (VIDEO, False, "visitor-1"),
         (NOT_A_BOT, True, "visitor-1"),
