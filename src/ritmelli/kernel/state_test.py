@@ -10,7 +10,7 @@ from ritmelli.kernel.state import visible
 MIX = """
 from dataclasses import dataclass
 
-from ritmelli.kernel import LocalPath, Message, Role, shown, slice_
+from ritmelli.kernel import LocalPath, Message, Role, shown, slice_, unseen
 
 
 @slice_
@@ -19,6 +19,7 @@ class MixState:
     volume: float = shown(0.6, to={Role.PHONE, Role.REMOTE})
     error: Message | None = shown(None, to={Role.PHONE})
     folder: LocalPath = LocalPath("music")
+    measured: tuple[str, ...] = unseen(())
 """
 UNMARK = " Leave the field unmarked: only the pc sees it."
 FREEZE = (
@@ -40,8 +41,10 @@ def test_each_role_sees_only_the_fields_shown_to_it(
     (feature / "state.py").write_text(MIX, "utf-8")
     monkeypatch.syspath_prepend(tmp_path)
     mix = importlib.import_module("planted_slices.features.mix.state").MixState
-    state = State().put(mix(volume=0.7))
+    state = State().put(mix(volume=0.7, measured=("r1",)))
+    assert state[mix].measured == ("r1",)
     assert [role.value for role in Role] == ["pc", "phone", "public", "remote"]
+    assert visible(state, Role.PUBLIC) == {"mix": {}}
     assert visible(state, Role.REMOTE) == {"mix": {"volume": 0.7}}
     assert visible(state, Role.PHONE) == {"mix": {"volume": 0.7, "error": None}}
     assert visible(state, Role.PC) == {
