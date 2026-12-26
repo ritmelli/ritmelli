@@ -15,10 +15,12 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * back button and a click on the veil decline: the link still opens until it expires. A click of a mouse, a pen or a
  * finger counts only when its press began on the same part of the dialog, with the same invite in it and, for Join,
  * with Join on: an offer can come or change between the two, and the click of a finger lands on what is under it by
- * then. A press on the dialog clicks nothing under it once it is gone. The click of a key or of a screen reader has no
- * press, and always counts. The focus starts on the title, and goes back to it when another link takes the dialog,
- * since the window can come forward while the person types. The microphone is offered only where it can go without the
- * music, and comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * then. So does its mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the
+ * focus. A press on the dialog does nothing under it once it is gone. The click of a key or of a screen reader has no
+ * press, and always counts. The focus starts on the title, since the window can come forward while the person types. It
+ * goes back there when another link takes the dialog, and when a click does not count: a press of the mouse on Join
+ * leaves it on that key, where a Space would join. The microphone is offered only where it can go without the music,
+ * and comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
  * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
  * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
  * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
@@ -115,12 +117,16 @@ export function mount(root, { send, mirror, t }) {
   addEventListener("pointerdown", (event) => {
     press = { part: partAt(event.target), ask };
   }, true);
-  addEventListener("click", (event) => {
-    const part = partAt(event.target);
-    if (!event.pointerType || (part === press.part && (!part || ask === press.ask))) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }, true);
+  for (const type of /** @type {const} */ (["mousedown", "click"])) {
+    addEventListener(type, (event) => {
+      const part = partAt(event.target);
+      const typed = event instanceof PointerEvent && !event.pointerType;
+      if (typed || (part === press.part && (!part || ask === press.ask))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (dialog.open) title.focus({ preventScroll: true });
+    }, true);
+  }
   mirror.subscribe(draw);
   draw();
 }
