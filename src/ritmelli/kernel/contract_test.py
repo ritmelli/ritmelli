@@ -9,7 +9,7 @@ from ritmelli.kernel.contract import contract
 STATE = """
 from dataclasses import dataclass
 
-from ritmelli.kernel import Message, Role, shown, slice_
+from ritmelli.kernel import Message, Role, shown, slice_, unseen
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Item:
 class QueueState:
     items: tuple[Item, ...] = shown((), to={Role.PHONE, Role.REMOTE})
     error: Message | None = None
+    measured: tuple[str, ...] = unseen(())
 """
 PLAY_QUEUED = """
 from dataclasses import dataclass
@@ -88,6 +89,11 @@ def test_the_contract_types_each_field_and_carries_each_message(
                     "shown": ["phone", "remote"],
                 },
                 "error": {"type": "Message | None", "default": "None"},
+                "measured": {
+                    "type": "tuple[str, ...]",
+                    "default": "()",
+                    "unseen": True,
+                },
             }
         },
         "types": {"queue": {"Item": {"qid": {"type": "str"}}}},
