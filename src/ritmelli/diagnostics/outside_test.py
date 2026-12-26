@@ -55,12 +55,18 @@ STALL: dict[str, Json] = {
         {"frames": []},
     ],
 }
+OF_FFMPEG: dict[str, Json] = {
+    "kind": "child",
+    "opens": False,
+    "process": "ffmpeg",
+    "numbers": {"exit": -11, "late": True},
+}
 CODED = {name: STALL[name] for name in ("opens", "code", "numbers")}
 RECORDS: list[dict[str, Json]] = [
     FAULT,
     PAGE_FAULT,
     STALL,
-    {"kind": "child", "opens": False, "numbers": {"exit": -11, "late": True}},
+    OF_FFMPEG,
     {"kind": "reason", **CODED, "code": "mic_setup.did_not_end"},
     {"kind": "health", **CODED},
 ]
@@ -125,10 +131,11 @@ def test_what_a_child_tells_comes_back_the_same_from_the_one_who_read_it(
         ("deno", True, {"exit": -11, "seconds": 312}),
         ("ffmpeg", False, {"exit": 1, "seconds": 3.5}),
     ]
-    assert [diagnostics.relayed("source", line) for line in lines] == [True] * 5
-    now = {"at": "", "up": 0, "process": "source"}
+    assert [diagnostics.relayed("analysis", line) for line in lines] == [True] * 5
+    now = {"at": "", "up": 0, "process": ""}
     assert [told | now for told in recorded] == [each | now for each in sent]
-    assert {told["process"] for told in recorded} == {"source"}
+    named = [told["process"] for told in recorded]
+    assert named == ["analysis", "analysis", "analysis", "deno", "ffmpeg"]
 
 
 def test_a_record_enters_with_the_fields_the_app_knows_and_no_other(
@@ -138,7 +145,7 @@ def test_a_record_enters_with_the_fields_the_app_knows_and_no_other(
         assert diagnostics.passed("screen", noted(given))
         told = recorded.pop()
         del told["at"], told["up"]
-        assert told == given | {"process": "screen"}
+        assert told == {"process": "screen"} | given
 
 
 def test_one_part_out_of_its_shape_refuses_the_whole_record(recorded: Told) -> None:
