@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from aiohttp import ClientWebSocketResponse as Dialed
@@ -27,7 +27,6 @@ AGAIN: dict[str, Any] = FROM_PC["hello after a drop"]
 CAPS: dict[str, Any] = FROM_PC["caps"]
 MUTED: dict[str, Any] = FROM_SERVER["the microphone is muted in the call"]
 REFUSED: dict[str, Any] = FROM_SERVER["the app answered with another role"]
-INVITE = "/session/v1/invite"
 LINK = "/session/v1/link"
 
 
@@ -62,16 +61,17 @@ def read(text: str, /) -> dict[str, Any]:
 
 
 class Relay(TestServer):
-    """One session of the server on 127.0.0.1. A test acts on the last of open."""
+    """One session. Accepts more than the real relay. Tests act on the last of open."""
 
     def __init__(self) -> None:
         app = web.Application()
-        app.router.add_route("*", "/session/v1/{what:invite|link}", self.served)
+        app.router.add_route("*", LINK, self.served)
         super().__init__(app)
         self.requests: list[web.Request] = []
         self.messages: list[dict[str, Any]] = []
-        self.live = {("invite", HELLO["invite"])}
+        self.live = {("invite", HELLO["invite"]): ""}
         self.open: list[Held] = []
+        self.holder: Held | None = None
         self.resume = ""
         self.redirect = ""
         self.sees_drops = True
@@ -80,8 +80,6 @@ class Relay(TestServer):
         self.requests.append(request)
         if self.redirect:
             raise web.HTTPFound(self.redirect)
-        if request.path == INVITE:
-            return await self.shown(request)
         socket = web.WebSocketResponse(max_msg_size=LIMITS["text_message_bytes"] + 1)
         await socket.prepare(request)
         assert request.transport is not None
@@ -98,30 +96,28 @@ class Relay(TestServer):
         await socket.close(code=code)
         return socket
 
-    async def shown(self, request: web.Request) -> web.Response:
-        body = await request.read()
-        asked = json.loads(body if len(body) <= LIMITS["invite_body_bytes"] else "{}")
-        example = SHARED["invite"][("invite", asked.get("invite")) not in self.live]
-        return web.json_response(example["body"], status=example["status"])
-
     async def follow(self, held: Held) -> None:
         socket, _ = held
         self.open.append(held)
         async with asyncio.timeout(LIMITS["hello_within_s"]):
             hello = await self.heard(socket, "hello")
-        if self.live.isdisjoint(hello.items()):
+        used = next((each for each in self.live if each in hello.items()), None)
+        if used is None:
             raise WebSocketError(4401, "secret")
-        resume = token_urlsafe(32)
-        self.live.add(("resume", resume))
+        for each, giver in [*self.live.items()]:
+            if giver and each != used and (self.live[used] or giver == used[1]):
+                del self.live[each]
+        self.live["resume", resume := token_urlsafe(32)] = used[1]
         await socket.send_json(FROM_SERVER["welcome"] | {"resume": resume})
         said = await self.heard(socket, "caps")
-        if ("resume", resume) not in self.live:
+        if ("resume", resume) not in self.live or resume in self.live.values():
             raise WebSocketError(4401, "secret")
         self.resume = resume
-        mine = self.live = {("resume", resume)}
-        older, self.open = [each for each in self.open if each != held], [held]
-        for old, _ in older:
-            await old.close()
+        mine = self.live = {("resume", resume): ""}
+        old, self.holder = self.holder, held
+        self.open = [each for each in self.open if each != old]
+        if old:
+            await old[0].close()
         await socket.send_json(MUTED)
         while said["type"] != "caps" or said["role"] == "remote":
             said = await self.heard(socket, "caps", "state", "reply", "end")
@@ -156,7 +152,7 @@ async def dialed(pc: Client, *sent: object) -> Dialed:
 
 
 async def linked(relay: Relay, pc: Client) -> Dialed:
-    socket = await dialed(pc, AGAIN | dict(relay.live) if relay.resume else HELLO)
+    socket = await dialed(pc, AGAIN | dict([*relay.live]) if relay.resume else HELLO)
     assert (await socket.receive_json())["type"] == "welcome"
     await socket.send_json(CAPS)
     assert await socket.receive_json() == MUTED
@@ -169,21 +165,23 @@ async def closed(socket: Dialed, /) -> int | None:
     return socket.close_code
 
 
-def test_the_file_is_the_agreed_one_and_an_invite_shows_its_place_until_used() -> None:
+def test_the_file_is_the_agreed_one_and_the_last_welcome_takes_the_place() -> None:
     async def said(relay: Relay, pc: Client) -> None:
-        async def shown(asked: dict[str, str]) -> tuple[int, dict[str, Any]]:
-            async with pc.post(INVITE, json=asked) as reply:
-                return reply.status, await reply.json()
-
-        for each in SHARED["invite"]:
-            assert await shown(each["request"]) == (each["status"], each["body"])
-        asked = {"invite": HELLO["invite"], "later": ""}
-        room = " " * (LIMITS["invite_body_bytes"] - len(json.dumps(asked)))
-        got = [(await shown(asked | {"later": each}))[0] for each in (room, room + " ")]
-        assert got == [200, 404]
-        link = await dialed(pc, HELLO, CAPS | {"role": "pc"})
+        for used, order in ((0, 1), (0, -1), (-1, 1), (-1, -1)):
+            relay.live["invite", HELLO["invite"]] = ""
+            links, secrets = list[Dialed](), [HELLO]
+            for _ in range(3):
+                links.append(await dialed(pc, secrets[used]))
+                given = (await links[-1].receive_json())["resume"]
+                secrets.append(AGAIN | {"resume": given})
+            assert await closed(await dialed(pc, secrets[1])) == 4401
+            for link in links[::order]:
+                await link.send_json(CAPS)
+                due = json.dumps(MUTED) if link is links[-1] else 4401
+                assert (await link.receive()).data == due
+            assert relay.open == [relay.holder]
+        link = await dialed(pc, AGAIN | {"resume": relay.resume}, CAPS | {"role": "pc"})
         assert [await link.receive_json() for _ in range(3)][1:] == [MUTED, REFUSED]
-        assert await shown({"invite": HELLO["invite"]}) == (404, {})
 
     assert sha256(FILE.read_bytes()).hexdigest() == SHA256
     talk(said)
@@ -192,9 +190,9 @@ def test_the_file_is_the_agreed_one_and_an_invite_shows_its_place_until_used() -
 def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) -> None:
     async def said(relay: Relay, pc: Client) -> None:
         lost = (await (await dialed(pc, HELLO)).receive_json())["resume"]
-        again = await (await dialed(pc, AGAIN | {"resume": lost})).receive_json()
-        assert again | {"resume": ""} == FROM_SERVER["welcome"] | {"resume": ""}
-        assert again["resume"] != lost
+        for _ in range(2):
+            again = await (await dialed(pc, AGAIN | {"resume": lost})).receive_json()
+            assert again | {"resume": ""} == FROM_SERVER["welcome"] | {"resume": ""}
         new = await linked(relay, pc)
         for dead in (HELLO, AGAIN | {"resume": lost}):
             assert await closed(await dialed(pc, dead)) == 4401
@@ -202,11 +200,13 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
         for last in (FROM_PC["the person pressed stop"], CAPS | {"role": "pc"}):
             old, new = new, await dialed(pc, AGAIN | {"resume": relay.resume})
             assert (await new.receive_json())["type"] == "welcome"
-            assert len(relay.open) == 2
-            await new.send_json(CAPS)
-            await old.send_json(last)
+            assert relay.open[-2] == relay.holder
+            for held, message in zip(relay.open[:-3:-1], (CAPS, last), strict=True):
+                wire, text = cast(Any, held[1].get_protocol()), json.dumps(message)
+                wire.data_received(bytes([0x81, len(text)]) + text.encode())
             muted, code = await asyncio.gather(new.receive_json(), closed(old))
             assert (muted, code) == (MUTED, 1000)
+        await (await dialed(pc, AGAIN | {"resume": relay.resume})).receive_json()
         late = await dialed(pc, AGAIN | {"resume": relay.resume})
         assert (await late.receive_json())["type"] == "welcome"
         sent = [each for each in FROM_PC.values() if each["type"] != "hello"]
@@ -227,6 +227,7 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         for each in {tuple(each): each for each in FROM_PC.values()}.values():
             nulls = [each | {key: None} for key in each if key != "data"]
             broken += [(json.dumps(null), 4400) for null in nulls]
+        assert await closed(await dialed(pc, HELLO, HELLO)) == 4400
         for text, close in broken:
             assert await closed(await dialed(pc, later, text)) == close
             link = await linked(relay, pc)
@@ -235,7 +236,6 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
         link = await dialed(pc)
         await link.send_bytes(json.dumps(later).encode())
         assert await closed(link) == 4400
-        assert await closed(await dialed(pc, AGAIN | dict(relay.live), HELLO)) == 4400
         link = await linked(relay, pc)
         await link.send_json(CAPS | {"role": "pc"})
         assert (await link.receive_json(), await closed(link)) == (REFUSED, 1000)
@@ -250,12 +250,12 @@ def test_a_broken_message_closes_with_its_code(monkeypatch: pytest.MonkeyPatch) 
 
 def test_a_test_can_redirect_the_link_and_cut_it_seen_or_not() -> None:
     async def said(relay: Relay, pc: Client) -> None:
-        for relay.sees_drops in (True, False):
+        for relay.sees_drops in (False, True):
             link = await linked(relay, pc)
             relay.open[-1][1].abort()
             assert (await link.receive()).type is WSMsgType.CLOSED
-            await (await dialed(pc, AGAIN | dict(relay.live))).receive_json()
-            assert len(relay.open) == (1 if relay.sees_drops else 2)
+            await (await dialed(pc, AGAIN | {"resume": relay.resume})).receive_json()
+            assert len(relay.open) == 2
         assert (await pc.get(f"{LINK}s")).status == 404
         relay.redirect = "http://127.0.0.1:1/elsewhere"
         async with pc.get(LINK, allow_redirects=False) as reply:
