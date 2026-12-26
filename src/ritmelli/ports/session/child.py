@@ -1,5 +1,4 @@
-"""One session: it follows the app on this PC as the `remote` role, and only then links
-to the relay, again after each drop."""
+"""One session: it links to the relay only after the app gives the `remote` role."""
 
 import asyncio
 import json
@@ -47,7 +46,7 @@ class Child:
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
         self._made = partial(Link, asked.relay, asked.app, out)
-        self._link = self._made()
+        self._link, self._dropped = self._made(), asyncio.Event()
         self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
@@ -107,6 +106,7 @@ class Child:
                 await link.end(self._goodbye)
             else:
                 await link.close(code)
+                self._dropped.set()
 
     async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
         """The reason in the `end` of the relay, after each command before it."""
@@ -119,7 +119,7 @@ class Child:
     async def _tell(self, link: Link, up: Callable[[], None]) -> None:
         """The replies go to this link only from here on: one before its caps would
         break the protocol."""
-        self._link = link
+        self._link, self._dropped = link, asyncio.Event()
         await link.say(self._offered)
         self._states.again()
         up()
@@ -133,7 +133,7 @@ class Child:
         await self._link.say(snapshot)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
-        """One that its link does not take is lost: the relay asks again on the next."""
+        """One that does not go out before the drop is lost: the relay asks again."""
         with suppress(OSError):
-            await self._link.say(reply)
-            self._states.replied(reply["rev"])
+            if not await first(self._link.say(reply), self._dropped.wait()):
+                self._states.replied(reply["rev"])
