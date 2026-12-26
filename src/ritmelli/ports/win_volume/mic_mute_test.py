@@ -49,7 +49,7 @@ class Mic:
         self.guid, self.bus, self.id_failure, self.failing = guid, bus, 0, ""
         self.muted = self.unplugged = False
         self.called, self.threads = list[str](), set[int]()
-        self.listeners = list[tuple[Any, Any]]()
+        self.listeners, self.meanwhile = list[tuple[Any, Any]](), list[bool]()
 
     def reached(self, method: str) -> None:
         from comtypes import ReturnHRESULT
@@ -93,8 +93,11 @@ def slot(name: str) -> Callable[..., None]:
             mic.listeners = [each for each in mic.listeners if each != listener]
         mic.reached(name)
         if name == REGISTER:
+            passed.QueryInterface(passed.__com_interface__)
             mic.listeners.append(listener)
         if name == "GetMute":
+            while mic.meanwhile:
+                mic.mute(mic.meanwhile.pop(0))
             passed[0] = mic.muted
 
     return called
