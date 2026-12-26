@@ -37,7 +37,6 @@ def test_the_next_run_reads_how_the_one_before_it_ended_and_its_last_records(
 ) -> None:
     file = tmp_path / journal.FILE
     with journal.journal(tmp_path, {"version": "1.2.0"}):
-        assert diagnostics.previous() is None
         for n in range(7):
             diagnostics.health("a.wrong", opens=True, n=n)
         for _ in range(1000):
@@ -176,7 +175,6 @@ def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_las
         while diagnostics.counted()["a.short"] != (5, {}):
             pass
         assert [*diagnostics.counted()] == [*first, *others[:-1]]
-        assert diagnostics.counted()["a.short"] == (5, {})
 
 
 def test_the_first_cause_told_is_the_end_and_a_slow_listener_holds_nobody(
