@@ -310,7 +310,8 @@ export function mount(root, { send, mirror, t }) {
    * The line at the end of the YouTube rows. The page changes only when what the line says does, so a redraw between
    * the press and the release of Try again keeps the click. When Try again leaves with the focus, the line takes it,
    * then the first of the rows that come: Enter does nothing on either, so Enter held down asks once. The line keeps
-   * its height while the page Try again asked for loads, so no row moves under a finger, also when it fails again.
+   * its height while the page Try again asked for loads, so no row moves under a finger, also when it fails again. The
+   * row it shares with the shelf heading on the desk has a height of its own, which wins over the kept one.
    * @param {Looked} now
    */
   function drawTail({ hits, more, stuck, end }) {
@@ -318,7 +319,7 @@ export function mount(root, { send, mirror, t }) {
     const key = more ? "search.loading_more" : stuck ? failed : end && hits.length ? "search.end" : "";
     if (key === tailDrawn) return;
     tailDrawn = key;
-    tail.style.minHeight = more && retry.isConnected ? `${tail.offsetHeight}px` : "";
+    tail.style.setProperty("--kept", more && retry.isConnected ? `${tail.offsetHeight}px` : "");
     if (document.activeElement === retry) tail.focus({ preventScroll: true });
     tail.replaceChildren(key && t(key));
     if (more) tail.prepend(made("span", "lamp"));
