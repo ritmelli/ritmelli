@@ -16,3 +16,4 @@ def test_the_output_carries_stderr_and_the_timeout_ends_the_child_on_a_daemon() 
     assert [thread.daemon for thread in started] == [True]
     assert child.stdout.read() == b"said"
     assert isinstance(child.wait(1.0), int)
+    assert child.cause == "late"
