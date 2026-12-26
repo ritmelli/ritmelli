@@ -82,8 +82,9 @@ def test_30_dry_outs_and_silence_end_the_minute_and_a_later_one_starts_another(
     later = 2 * DRIED_WINDOW_S
     dried.add(dry(later, 35.0))
     dried.add(dry(later + 9.0, 45.0))
-    dried.tell(BEGAN + later + 59.98)
-    dried.add(dry(later + 60.01, 70.0))
+    dried.tell(BEGAN + later + DRIED_WINDOW_S - 0.02)
+    assert len(recorded) == 3
+    dried.add(dry(later + DRIED_WINDOW_S + 0.01, 70.0))
     dried.tell(math.inf)
     assert laps_told(recorded) == [
         (0.021, None),
