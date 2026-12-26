@@ -40,10 +40,12 @@ class Queued(Result):
 
 
 def _entry_of(state: State, record: Record, /) -> Entry:
+    entry = entry_of(record_track(state, record))
     return replace(
-        entry_of(record_track(state, record)),
+        entry,
         album_title=record.album_title,
         album_artist=record.album_artist,
+        video=entry.video if record.from_youtube else None,
     )
 
 

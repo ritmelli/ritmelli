@@ -1,9 +1,16 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTempo
-from ritmelli.features.library.state import DownloadAsked, LibraryState, Record, Tempo
+from ritmelli.features.library.state import (
+    Download,
+    DownloadAsked,
+    LibraryState,
+    Record,
+    Tempo,
+)
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.enqueue import Enqueue, Queued
+from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
@@ -79,12 +86,19 @@ def test_a_video_on_the_shelf_goes_as_its_record_and_any_other_link_as_itself() 
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
         (replace(SHELVED, **ALBUM),),
-        (Entry("q0", "shelf:r0", "Zero", video="private-keY"),),
+        (Entry("q0", "shelf:r0", "Zero"),),
         (replace(watched, title=WATCH, from_youtube=True),),
         (replace(watched, title="X", channel="C", thumb="T"),),
         (Entry("q0", f"youtube:{HTTP}", HTTP, 0.0, job=f"youtube:{HTTP}"),),
         (Entry("q0", f"youtube:{HTTPS}", HTTPS, 86400.0, job=f"youtube:{HTTPS}"),),
     ]
+    got = Download(f"youtube:{HTTP}", "download", "", "done", 1.0, None, "r0", False, 0)
+    failed = replace(got, status="error", record_id=None)
+    library = LibraryState(shelf=(R0,), downloads=(got,))
+    waits = run(State().put(library).put(deck), Enqueue(id="r0")).state
+    taken = advance(waits.put(replace(library, downloads=(failed,))))
+    zero = Track("shelf:r0", "Zero", video="private-keY")
+    assert taken and taken[0][PlaybackState].track == zero
 
 
 def test_an_idle_or_ended_deck_plays_the_entry_now_unless_the_app_closes() -> None:
