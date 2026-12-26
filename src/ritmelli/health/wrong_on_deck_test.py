@@ -23,7 +23,7 @@ def heard(at: int, state: State, seconds: float, /) -> Look:
 def watch(check: Check, /, *seen: tuple[State, float]) -> None:
     """One look a second: what the app says, and the second its deck is at."""
     [found] = [each for each in rules if each.check is check]
-    episode = Episode(found)
+    episode = Episode(found, [])
     looks = [heard(at, state, seconds) for at, (state, seconds) in enumerate(seen)]
     for before, now in pairwise(looks):
         episode.see(now, before)

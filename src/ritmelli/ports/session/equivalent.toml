@@ -3,3 +3,9 @@ file = "src/ritmelli/ports/session/pace.py"
 function = "Pace.allows"
 change = "left[count] + SLACK >= 1 -> left[count] + SLACK > 1"
 why = "Only a count exactly SLACK under one credit tells them apart. SLACK is there for float steps, far smaller than it, and that command passes a moment later."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/lines.py"
+function = "ChildLine.event_of"
+change = "return None -> pass"
+why = "The last case ends the function, which then gives None by itself. pyright asks for that case, and RET503 of ruff for its return."
