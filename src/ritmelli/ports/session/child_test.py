@@ -16,7 +16,6 @@ from ritmelli.kernel.keeper_test import started
 from ritmelli.kernel.remote_test import Bump
 from ritmelli.ports.session.child import Asked, Child
 from ritmelli.ports.session.cut_test import queued
-from ritmelli.ports.session.link import Link
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.outbound import Outbound
@@ -88,17 +87,13 @@ def between(
 def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_session(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    posts, ends, goodbye = LocalApp.post, Link.end, asyncio.Event()
+    posts, goodbye = LocalApp.post, asyncio.Event()
 
     async def post(app: LocalApp, *ask: Any) -> object:
         if ask[2] == "b3":
             await goodbye.wait()
         reply = await posts(app, *ask)
         return reply | {"rev": 4} if ask[2] == "a2" else reply
-
-    async def end(link: Link, reason: str) -> None:
-        await until(lambda: False, 1000)
-        await ends(link, reason)
 
     async def said(bench: Bench) -> None:
         messages = await bench.heard(3)
@@ -122,13 +117,11 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
         goodbye.set()
-        await until(lambda: False, 1000)
         assert messages[6] == FROM_PC["too many commands"] | {"id": "b4", "rev": 1}
         assert "b3" not in [each.get("id") for each in messages]
         assert messages[-1] == FROM_PC["the person pressed stop"]
 
     monkeypatch.setattr(LocalApp, "post", post)
-    monkeypatch.setattr(Link, "end", end)
     between(request, said)
 
 

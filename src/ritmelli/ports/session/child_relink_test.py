@@ -37,16 +37,15 @@ type Call = Callable[..., Awaitable[Any]]
 
 BACK = ["linked", "lost", "linked"]
 SEED = 4821
-CLIENT = ClientWebSocketResponse
 
 
 def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_one(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The link before it drops while aiohttp still packs a long snapshot."""
-    given, sends, sockets = planted(request), CLIENT.send_str, list[Any]()
+    given, sends = planted(request), ClientWebSocketResponse.send_str
     padding = f"{random.getrandbits(10**6):b}".translate({48: " ", 49: "\t"})
-    packing = asyncio.Lock()
+    packing, sockets = asyncio.Lock(), list[Any]()
     asks = [STOP | {"id": str(n)} for n in range(int(REPLIES_WAITING) + 1)]
 
     async def full(socket: Any, text: str, compress: int | None = None) -> None:
@@ -79,7 +78,7 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
 
     monkeypatch.setattr(Time, "sleep", sleep)
     monkeypatch.setattr(local_app, "sleep", Time().sleep)
-    monkeypatch.setattr(CLIENT, "send_str", full)
+    monkeypatch.setattr(ClientWebSocketResponse, "send_str", full)
     between(request, said, given)
 
 
@@ -156,8 +155,7 @@ class Dropping(Relay):
 
     def __init__(self, plan: list[Drop], keeper: Keeper, ids: "count[int]") -> None:
         super().__init__()
-        self.plan, self.here, self.ids = iter(plan), plan[0], ids
-        self.keeper, self.linked, self.held_until, self.unsent = keeper, False, "", 0
+        self.plan, self.ids, self.keeper, self.unsent = iter(plan), ids, keeper, 0
         self.secret, self.pairs = HELLO, list[tuple[object, object]]()
         self.dues = {"early": NOT_OFFERED | {"type": "reply", "id": "early"}}
         self.replies = defaultdict[str, list[dict[str, Any]]](list)
@@ -255,9 +253,8 @@ class Dropping(Relay):
         if last:
             await self.at(socket, kind)
         rev, app = self.keeper.snapshot()
-        state = {"mix": {"volume": app[MixState].volume}}
-        newest = {"type": "state", "rev": rev, "state": state}
-        if self.state == newest and not self.waiting:
+        newest = {"rev": rev, "state": {"mix": {"volume": app[MixState].volume}}}
+        if self.state == {"type": "state", **newest} and not self.waiting:
             await self.at(socket, "all")
         return message
 
@@ -292,7 +289,7 @@ def test_a_session_is_back_from_every_drop_until_its_end(
     silent = {each: Executor(each, "sound", Mock()) for each in effects}
     registry = Registry({"volume": Volume}, (MixState,), {})
     keeper = started(request, Keeper(registry, silent, State()))
-    sends, posts = CLIENT.send_str, LocalApp.post
+    sends, posts = ClientWebSocketResponse.send_str, LocalApp.post
     for code, end, reason in ENDS:
         plan = planned(draw, code, end)
         for each in plan[:-1]:
@@ -301,7 +298,7 @@ def test_a_session_is_back_from_every_drop_until_its_end(
         with monkeypatch.context() as patch:
             patch.setattr(gc, "collect", gc.collect if end == ENDS[-1][1] else Mock())
             patch.setattr(LocalApp, "post", relay.posting(posts))
-            patch.setattr(CLIENT, "send_str", relay.sending(sends))
+            patch.setattr(ClientWebSocketResponse, "send_str", relay.sending(sends))
             said = partial(relay.checked, links=len(plan), reason=reason)
             patch.setattr(child_test, "Relay", partial(next, iter([relay])))
             between(request, said, (keeper, contract(registry)))
