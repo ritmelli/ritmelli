@@ -17,22 +17,11 @@ const LAPPED_S = 2;
 
 const mark = /** @type {HTMLMetaElement} */ (document.querySelector("meta[name=ritmelli-link]"));
 const link = new URL(mark.content, document.baseURI);
-/** @type {Map<string, (reply: Reply) => void>} */
-const waiting = new Map();
 /** @type {readonly (keyof Commands)[]} */
 let commands = Object.freeze([]);
-/** @type {WebSocket | null} */
-let wire = null;
+/** @type {((name: string, args: object) => Promise<Reply>) | null} */
+let ask = null;
 let sent = 0;
-
-/**
- * @param {string} id
- * @param {Reply} reply
- */
-function answer(id, reply) {
-  waiting.get(id)?.(reply);
-  waiting.delete(id);
-}
 
 /**
  * Sends a command. It never rejects: no reply comes back as UNANSWERED, at once when the socket is closed or closes.
@@ -42,37 +31,46 @@ function answer(id, reply) {
  * @returns {Promise<Reply>}
  */
 export async function command(name, args) {
-  if (wire?.readyState !== WebSocket.OPEN) return UNANSWERED;
-  sent += 1;
-  const id = String(sent);
-  wire.send(JSON.stringify({ type: "command", id, name, args }));
-  return new Promise((done) => {
-    const late = setTimeout(answer, REPLY_MS, id, UNANSWERED);
-    waiting.set(id, (reply) => {
-      clearTimeout(late);
-      done(reply);
-    });
-  });
+  return ask?.(name, args) ?? UNANSWERED;
 }
 
 /**
  * Opens the connection that writes the mirror, and returns what closes it. The page takes the remote role at once, with
- * the commands of the connection before, so it draws with no link and keeps its controls while it connects again.
+ * the commands of the connection before, so it draws with no link and keeps its controls while it connects again. The
+ * page also opens a new one each time it comes back into view: the socket of the one before stays until the commands
+ * sent on it have their reply, since the other end drops what a closed socket asked.
  * @param {Page} page
  */
 export function open(page) {
   let closed = false, silence = 0, pulse = 0, counted = -1;
+  /** @type {WebSocket | null} */
+  let socket = null;
+  /** @type {Map<string, (reply: Reply) => void>} */
+  const waiting = new Map();
+
+  function leave() {
+    if (closed && !waiting.size) socket?.close();
+  }
 
   function close() {
     closed = true;
     clearTimeout(silence);
     clearInterval(pulse);
-    wire?.close();
-    wire = null;
-    for (const id of waiting.keys()) answer(id, UNANSWERED);
+    leave();
+  }
+
+  /**
+   * @param {string} id
+   * @param {Reply} reply
+   */
+  function answer(id, reply) {
+    waiting.get(id)?.(reply);
+    waiting.delete(id);
+    leave();
   }
 
   function lost() {
+    for (const id of waiting.keys()) answer(id, UNANSWERED);
     if (!closed) page.lost();
   }
 
@@ -109,8 +107,10 @@ export function open(page) {
 
   /** @param {MessageEvent<string>} event */
   function take(event) {
-    heard();
     const given = JSON.parse(event.data, (_, value) => Object.freeze(value));
+    if (given.type === "reply") answer(given.id, given);
+    if (closed) return;
+    heard();
     if (given.type === "caps") {
       ({ commands } = given);
       page.caps({ role: "remote", commands });
@@ -125,28 +125,38 @@ export function open(page) {
       clearInterval(pulse);
       if (status === "playing" && anchor && given.age !== null) meter(track, anchor, given.age);
       else if (!held) unmeter();
-    } else if (given.type === "reply") {
-      answer(given.id, given);
     }
   }
 
   async function connect() {
     try {
       const response = await fetch(new URL("pass", link), { method: "POST" });
-      const known = response.status !== 401;
-      const { pass } = known ? await response.json() : { pass: "" };
+      const pass = response.status === 401 ? null : (await response.json()).pass;
       if (closed) return;
-      if (!known) {
+      if (pass === null) {
         page.refused();
         return;
       }
       const live = new URL("live", link);
       live.protocol = live.protocol.replace("http", "ws");
-      const socket = new WebSocket(live);
-      socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "hello", protocol: 1, pass })));
-      socket.addEventListener("message", take);
-      socket.addEventListener("close", lost);
-      wire = socket;
+      const wire = new WebSocket(live);
+      wire.addEventListener("open", () => wire.send(JSON.stringify({ type: "hello", protocol: 1, pass })));
+      wire.addEventListener("message", take);
+      wire.addEventListener("close", lost);
+      socket = wire;
+      ask = (name, args) => new Promise((done) => {
+        if (wire.readyState !== WebSocket.OPEN) {
+          done(UNANSWERED);
+          return;
+        }
+        sent += 1;
+        const id = String(sent), late = setTimeout(answer, REPLY_MS, id, UNANSWERED);
+        waiting.set(id, (reply) => {
+          clearTimeout(late);
+          done(reply);
+        });
+        wire.send(JSON.stringify({ type: "command", id, name, args }));
+      });
     } catch {
       lost();
     }
