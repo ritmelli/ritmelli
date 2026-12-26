@@ -9,6 +9,10 @@ from pathlib import Path
 import pytest
 
 SHA = "19599c3a177e6420c061a473b5aa63d1bc73c925"
+MEASURES = (
+    [sys.executable, "proof/headphones_measure.py"],
+    [sys.executable, "proof/reopen_measure.py"],
+)
 HELPERS = f"https://codeload.github.com/LABSN/sound-ci-helpers/zip/{SHA}"
 
 
@@ -21,8 +25,9 @@ def test_the_measure_on_a_virtual_cable(tmp_path: Path) -> None:
     shell = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
     root = Path(__file__).parents[3]
     env = os.environ | {"PYTHONUTF8": "1", "PYTHONPATH": str(root / "src")}
+    env = {key: each for key, each in env.items() if key.upper() != "PSMODULEPATH"}
     said: list[str] = []
-    for argv in ([*shell, str(setup)], [sys.executable, "proof/headphones_measure.py"]):
+    for argv in ([*shell, str(setup)], *MEASURES):
         done = subprocess.run(
             argv,
             cwd=root,
@@ -32,7 +37,7 @@ def test_the_measure_on_a_virtual_cable(tmp_path: Path) -> None:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=200,
+            timeout=180,
         )
         said.append(f"{argv[-1]} exited with {done.returncode}\n{done.stdout}")
     pytest.fail("MEASURED\n" + "\n".join(said), pytrace=False)
