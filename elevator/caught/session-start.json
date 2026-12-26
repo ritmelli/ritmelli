@@ -2,7 +2,8 @@
   "caught": [
     {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T13:44:37+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "I001", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff format"}
+    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:22:07+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/transports/run_sessions_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:48:03+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a2db34c802e34281cabd0b0463ae9fa489ec6b4bdcbb18d2a776b5f11b678c1a"
+  "fingerprint": "3a0867d8b852b5006963aca7c8d35eb5c102eeac0f91616ff339e49bd3404e38"
 }

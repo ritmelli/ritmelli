@@ -16,12 +16,13 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session.commands import Commands, Post
 from ritmelli.ports.session.cut import CUT_TEXT_LETTERS, TEXT_MESSAGE_BYTES
+from ritmelli.ports.session.cut_test import LETTER
 from ritmelli.transports.http_local import REQUEST_ID
 from ritmelli.transports.http_local_test import Client, served
 
-LETTER = "\u6b4c"
-ALPHABETS = (f'aZ\u00e9{LETTER}\U0001f3b5\u0661"\\ \n\x1f', "x", "\u0661", " ")
-FILLS = int(TEXT_MESSAGE_BYTES) // len(r"\u6b4c")
+MIXED = f'aZ\u00e9e\u0301\uff21{LETTER}\U0001f3b5\u0661"\\ \n\x1f'
+ALPHABETS = (MIXED, "x", "\u0661", " ")
+LETTERS_THAT_FIT = int(TEXT_MESSAGE_BYTES) // len(r"\u6b4c")
 FIRST = int(CUT_TEXT_LETTERS)
 SIZES = (0, FIRST - 1, FIRST, FIRST + 1, FIRST + 2, FIRST + 700)
 NAMES = ("play_queued", "request", "skip")
@@ -51,11 +52,12 @@ def failed(key: str, **params: str) -> dict[str, Any]:
 
 
 def bodies(title: str, other: str) -> list[dict[str, Any]]:
-    """What a reply shows of each answer of the app that has a title, and of three that
-    have no text to cut."""
+    """What a reply shows of each answer of the app that has a title, and of four that
+    have none."""
     return [
         {"data": {"ref": other, "title": title}},
         {"data": {"outcome": "queued", "title": title, "position": 1 + len(title[:6])}},
+        {"data": {"outcome": "playing_now", "title": title, "position": None}},
         {"data": {"outcome": other, "title": None, "position": None}},
         failed("play_failed", title=title),
         failed("audio_missing", title=title),
@@ -68,10 +70,10 @@ def bodies(title: str, other: str) -> list[dict[str, Any]]:
 def test_a_real_skip_to_a_huge_title_replies_with_its_first_letters(
     request: pytest.FixtureRequest,
 ) -> None:
-    long, longest = LETTER * 150_000, LETTER * (FILLS - 25)
+    long, longest = LETTER * 150_000, LETTER * (LETTERS_THAT_FIT - 25)
     songs = {
         "mock:one": LETTER * 175_000,
-        "mock:refuse": LETTER * FILLS,
+        "mock:refuse": LETTER * LETTERS_THAT_FIT,
         "mock:two": long,
         "youtube:three:broken": longest,
     }
@@ -120,8 +122,8 @@ def test_only_a_reply_that_reaches_the_limit_is_cut_and_it_comes_again_equal(
 
     async def ask_each() -> None:
         link = Link(post)
-        for n, kind, at in product(range(12), range(8), range(3)):
-            id_ = f"{n}_{kind}_{at}".ljust(draw.randint(1, 64), "-")
+        for n, kind, at in product(range(12), range(9), range(3)):
+            id_ = f"Mm{n}_{kind}_{at}".ljust(draw.randint(1, 64), "-")
             rev, name = draw.choice((0, 7, 12_345)), draw.choice(NAMES)
             texts = zip(drawn(), drawn(), strict=True)
             whole, cut = (reply(id_, rev, bodies(*each)[kind]) for each in texts)
