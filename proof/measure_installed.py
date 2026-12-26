@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from drive import closed_while_it_starts, finish, no_runtime, normal_shape, run, say
-from measure import clean, late, paired
+from measure import clean, debugged, late, paired
 
 exe = Path(sys.argv[1])
 kept = Path(sys.argv[2])
@@ -34,7 +34,8 @@ if sys.argv[3] == "early":
     run("item 1, installed head", no_runtime, "installed head", *given, False, shape)
     swap("base")
     run("item 1, installed base", no_runtime, "installed base", *given, True, shape, unheard=True)
-    paired(given, given, 10, swap)
+    with debugged():
+        paired(given, given, 10, swap)
     swap("head")
     for turn in range(5):
         run(f"item 4, installed head, {turn + 1} of 5", closed_while_it_starts, "item 4, installed head", *given)

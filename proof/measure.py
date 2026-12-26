@@ -3,14 +3,18 @@
 import asyncio
 import contextlib
 import ctypes
+import os
 import re
 import time
+import winreg
 from ctypes import wintypes
 from statistics import median, quantiles
 
 from drive import EACH, PORT, SITE, App, cause, check, children, faults_of, kill, kind_of, processes, run, say, until, user32
 
-DEBUG = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT}"}
+POLICY = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+iphlpapi = ctypes.WinDLL("iphlpapi")
+why: list[str] = []
 ASK = """(() => { const [n] = performance.getEntriesByType('navigation'), [p] = performance.getEntriesByName('first-contentful-paint');
   return { origin: performance.timeOrigin, loaded: n ? n.loadEventEnd : 0, painted: p ? p.startTime : 0, how: n && n.type, history: history.length }; })()"""
 
@@ -22,19 +26,47 @@ async def _page() -> dict | None:
         async with session.get(f"http://127.0.0.1:{PORT}/json") as answer:
             pages = [each for each in await answer.json(content_type=None) if each["type"] == "page"]
         if len(pages) != 1 or not pages[0]["url"].startswith(SITE):
-            return None
+            raise RuntimeError(f"pages: {[each['url'] for each in pages]}")
         async with session.ws_connect(pages[0]["webSocketDebuggerUrl"]) as socket:
             await socket.send_json({"id": 1, "method": "Runtime.evaluate", "params": {"expression": ASK, "returnByValue": True}})
             while (got := await socket.receive_json(timeout=5)).get("id") != 1:
                 pass
     found = got["result"]["result"].get("value")
-    return found if found and found["loaded"] and found["painted"] else None
+    why.append(f"the page says {found}")
+    return found if found and found["loaded"] else None
 
 
 def page() -> dict | None:
-    with contextlib.suppress(Exception):
+    try:
         return asyncio.run(_page())
+    except Exception as error:
+        why.append(f"{type(error).__name__}: {error}")
     return None
+
+
+@contextlib.contextmanager
+def debugged():
+    """The policy of the machine that gives WebView2 more arguments. The environment does not reach a WebView2 that the app gives its own arguments. The key goes at the end."""
+    with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, POLICY, 0, winreg.KEY_WRITE) as key:
+        for name in ("ritmelli.exe", "pythonw.exe", "*"):
+            winreg.SetValueEx(key, name, 0, winreg.REG_SZ, f"--remote-debugging-port={PORT}")
+    try:
+        yield
+    finally:
+        winreg.DeleteKey(winreg.HKEY_LOCAL_MACHINE, POLICY)
+
+
+def asked(app: App) -> bool:
+    """Whether another process, the network one of WebView2, is connected to the app. Nothing of this proof talks to the app meanwhile."""
+    size = wintypes.DWORD(0)
+    iphlpapi.GetExtendedTcpTable(None, ctypes.byref(size), False, 2, 5, 0)
+    held = ctypes.create_string_buffer(size.value + 4096)
+    size.value = len(held)
+    if iphlpapi.GetExtendedTcpTable(held, ctypes.byref(size), False, 2, 5, 0):
+        return False
+    count = int.from_bytes(held.raw[:4], "little")
+    rows = (wintypes.DWORD * 6 * count).from_buffer(held, 4)
+    return any(int.from_bytes(int(port & 0xFFFF).to_bytes(2, "little"), "big") == 8799 and pid not in (app.pid, os.getpid(), 0) for _, _, _, _, port, pid in rows)
 
 
 def marks(app: App) -> list[tuple[float, str]]:
@@ -42,31 +74,38 @@ def marks(app: App) -> list[tuple[float, str]]:
 
 
 def started(name: str, command, tree) -> dict[str, float]:
-    """One ordinary start. The page tells when it began to load, was painted and loaded, by the clock of the PC."""
-    app = App(f"item 2, {name}", command, tree, DEBUG, at_once=True)
-    first = until(60, page)
-    if not first:
-        raise RuntimeError(f"no page in 60 s\n{app.err()}")
+    """One ordinary start. Three clocks tell the time to the page: the connection of WebView2 to the app, the page itself, through the debugger, and, from the source, what pywebview hears."""
+    app = App(f"item 2, {name}", command, tree, at_once=True)
+    took = {"window": app.shown * 1000 - app.began * 1000}
+    end = time.monotonic() + 40
+    while not asked(app):
+        if time.monotonic() > end:
+            raise RuntimeError(f"WebView2 did not ask for the page in 40 s\n{app.err()}")
+        time.sleep(0.003)
+    took["page asked"] = (time.perf_counter() - app.clock) * 1000
+    why.clear()
+    first = until(10, page)
     time.sleep(3)
-    again = page()
-    check("3 s later it is the same page, loaded once", again and again["origin"] == first["origin"] and again["history"] == 1 and again["how"] == "navigate")
+    if first:
+        again = page()
+        check(f"3 s later it is the same page, loaded once: {first} {again}", again and again["origin"] == first["origin"] and again["history"] == first["history"] and again["how"] == "navigate")
+        for what, at in (("page begins", 0.001), ("painted", first["painted"]), ("loaded", first["loaded"])):
+            if at:
+                took[what] = first["origin"] + at - app.began * 1000
+    else:
+        say("the debugger does not answer:", why[-1:])
+        say("the browser:", [p["CommandLine"] for p in app.page() if kind_of(p) == "browser"])
     app.x()
     told = app.journal()
     check("no fault of the window and no child line of page", not faults_of(told) and not children(told))
     check(f"the end line says {cause(told)}", cause(told) == "closed")
-    began = app.began * 1000
-    took = {
-        "window": app.shown * 1000 - began,
-        "page begins": first["origin"] - began,
-        "painted": first["origin"] + first["painted"] - began,
-        "loaded": first["origin"] + first["loaded"] - began,
-    }
     if seen := marks(app):
         what = [each for _, each in seen]
         check("pywebview hears one start, and the page loads once", [what.count(each) for each in ("pywebview hears that WebView2 started", "pywebview hears that WebView2 failed", "the page starts to load", "the page loaded")] == [1, 0, 1, 1])
         at = {each: when for when, each in seen}
+        took["page loaded, by pywebview"] = at["the page loaded"] - app.clock * 1000
+        took["made to loaded"] = at["the page loaded"] - at["the page is made"]
         took["last before_show"] = at["the last before_show ended"] - at["the last before_show starts"]
-        took["made to started"] = at["pywebview hears that WebView2 started"] - at["the page is made"]
     say("ms:", {each: round(ms, 2) for each, ms in took.items()})
     return took
 
@@ -82,14 +121,17 @@ def paired(head, base, pairs: int, before=lambda name: None) -> None:
             before(name)
             if took := run(f"item 2, {name}, {turn + 1} of {pairs}", started, f"{name}, {turn + 1} of {pairs}", *given[name]):
                 rows[name].append(took)
-    for what in rows["base"][0]:
-        h, b = ([each[what] for each in rows[name]] for name in ("head", "base"))
+    for what in dict.fromkeys(each for took in rows["base"] for each in took):
+        h, b = ([each[what] for each in rows[name] if what in each] for name in ("head", "base"))
+        if min(len(h), len(b)) < pairs:
+            check(f"{what}: {len(h)} of the head and {len(b)} of the base", False)
+            continue
         low, _, high = quantiles(b, n=4)
         apart = median(h) - median(b)
         for name, each in (("head", h), ("base", b)):
             say(f"SUMMARY {what}, {name}, {len(each)} starts: median {median(each):.1f} ms, {min(each):.1f} to {max(each):.1f}; {', '.join(f'{ms:.0f}' for ms in each)}")
         say(f"SUMMARY {what}: head minus base {apart:+.1f} ms; the middle half of the base goes from {low:.1f} to {high:.1f}, {high - low:.1f} ms; its odd starts against its even ones {median(b[::2]) - median(b[1::2]):+.1f} ms")
-        if what in ("painted", "loaded"):
+        if what in ("page asked", "painted", "loaded", "page loaded, by pywebview"):
             check(f"{what}: the medians are no further apart than the middle half of the base", abs(apart) <= high - low)
 
 

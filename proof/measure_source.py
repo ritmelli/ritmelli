@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from drive import closed_while_it_starts, finish, no_runtime, normal_shape, run, say
-from measure import clean, late, paired
+from measure import clean, debugged, late, paired
 
 HEAD = "b06985d6732faf7c56e930f806b2cb170d5f66c5"
 BASE = "c9e54a8d47b850b16392f67172c9efcb1c2586f4"
@@ -31,7 +31,8 @@ head, base = (ordered, tree("head", HEAD)), (ordered, tree("base", BASE))
 shape = run("the ordinary run, head", normal_shape, "head", *head) or {}
 run("item 1, head", no_runtime, "head", *head, False, shape)
 run("item 1, base", no_runtime, "base", *base, True, shape, unheard=True)
-paired(head, base, 10)
+with debugged():
+    paired(head, base, 10)
 for turn in range(5):
     run(f"item 4, head, {turn + 1} of 5", closed_while_it_starts, "item 4, head", *head)
 took = []

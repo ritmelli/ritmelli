@@ -140,7 +140,7 @@ class App:
         env |= more or {}
         if titled() or answers():
             raise RuntimeError("an app is already open")
-        self.began = time.time()
+        self.began, self.clock = time.time(), time.perf_counter()
         self.opened = subprocess.Popen(command, env=env, cwd=tree or Path(command[0]).parent, creationflags=subprocess.DETACHED_PROCESS)
         stop = time.monotonic() + 90
         while not (found := titled()) and time.monotonic() < stop:
