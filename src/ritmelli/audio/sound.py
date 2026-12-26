@@ -41,23 +41,26 @@ from ritmelli.audio.messages import (
     AudioCommand,
     AudioEvent,
     CancelTransition,
+    CutVoice,
     DryOut,
     HandedOver,
     Loop,
     QuickSoundDone,
     QuickSoundPlay,
     RingFailed,
+    ShareVoice,
     SpliceDone,
     StartTransition,
     TransitionLate,
 )
-from ritmelli.audio.ring import Chain, Lap, Ring, loop
+from ritmelli.audio.ring import Chain, Lap, Ring, Sharing, loop
 from ritmelli.audio.transition.journal import line, write
 from ritmelli.audio.transition.levels import second
 from ritmelli.audio.transition.planner import VOLUME, Planned, plan
 from ritmelli.audio.tuning import (
     AHEAD,
     DECAY,
+    DUCK_BACK_DB_S,
     GAIN_RAMP_DB_S,
     LAP_BUCKETS,
     LATE_PER_HOUR,
@@ -116,6 +119,7 @@ class Metered(Mixer):
             int(LIMIT_AHEAD),
             LIMIT_RELEASE_S,
             *on_top,
+            DUCK_BACK_DB_S,
         )
         self._publish = publish
         self.blocks_played = 0
@@ -270,7 +274,14 @@ class Sound:
         self._dried.tell(math.inf)
 
     def send(self, command: AudioCommand) -> None:
-        self._mixer.inbox.append(command)
+        lap = self._lap
+        on, muted, closings = lap.sharing
+        if isinstance(command, CutVoice):
+            lap.sharing = Sharing(on, command.on, closings + command.on)
+        if isinstance(command, ShareVoice):
+            lap.sharing = Sharing(command.on, muted, closings + (not command.on))
+        else:
+            self._mixer.inbox.append(command)
 
     def feed(self, deck: int, feed: Feed) -> None:
         self._deck_holds(deck, feed)
