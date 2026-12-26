@@ -4,46 +4,56 @@ from collections import Counter
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 from weakref import WeakSet
 
 import pytest
+from aiohttp import ClientConnectionResetError
 
-from ritmelli.ports.session.commands import Broken, Commands
-from ritmelli.ports.session.commands_test import AWAY, error, reply
+from ritmelli.ports.session.commands import Broken, Clogged, Commands
+from ritmelli.ports.session.commands_test import AWAY, VALUES, error, reply
 from ritmelli.ports.session.commands_test import heard as heard
 
 SEED = 4821
 IDS = [form.format(n) for n in range(300) for form in ("{}", "a_{:->62}", "A_{:->62}")]
 OTHERS = "duck move pause play play_queued previous remove resume skip volume".split()
-NAMES = (*["request"] * 4, *OTHERS, "../play")
-VALUES: Any = (None, False, True, 0, 0.43, "", " três É ", [{}, 1], {"a": []})
-ARGS = [(key, value) for key in "level mode qid text to".split() for value in VALUES]
+OFFERED = (*["request"] * 4, *OTHERS, "play_test_tone")
+NEVER_OFFERED = ("../play", "SKIP", "skip ", "skip\n", "")
+ARGS = [(k, v) for k in "exact_title id level mode qid text to".split() for v in VALUES]
 CHANGES: dict[str, tuple[Any, ...]] = {
     "link": ("takes", "holds", "drops"),
-    "offered": ((), NAMES[:-1], NAMES[:-1], NAMES[1::2], OTHERS[4:]),
+    "offered": ((), OFFERED, OFFERED, OFFERED[1::2], OTHERS[4:]),
     "passes": (True, True, False),
     "rev": (0, 101, 102),
 }
 KINDS = (*["take"] * 9, *["end"] * 3, "torn", *CHANGES)
+GONE = (ConnectionError, ClientConnectionResetError, asyncio.CancelledError, Exception)
+HOURS = iter(range(0, 10**12, 3600)).__next__
 
 
 class Session:
-    """A fake app, a fake link, and what the rules say that each one gets. All that ran
-    and all that was refused stay in two lists, and a command reads the end of both."""
+    """A fake app, a fake link, and what the rules say that each one gets."""
 
-    def __init__(self, seed: int, answers: list[Any]) -> None:
-        self.draw, self.answers = random.Random(seed), answers
+    def __init__(
+        self, seed: int, kept: int, most: int, alone: int, answers: list[Any]
+    ) -> None:
+        self.draw, self.kept, self.answers = random.Random(seed), kept, answers
+        self.most, self.kinds = most, (*KINDS, *["one"] * alone)
         self.now = now = {kind: values[0] for kind, values in CHANGES.items()}
         self.got = got = Mock()
         self.commands = Commands(self.post, self.say, lambda: now["rev"], got.allows)
-        self.newest = self.waiting = 0
+        self.newest = 0
+        self.waiting: list[asyncio.Future[Any]] = []
         self.running: dict[str, str] = {}
         self.ending: dict[str, Any] = {}
         self.ran: list[dict[str, Any]] = []
         self.refused: list[dict[str, Any]] = []
         self.expected: list[Any] = []
         self.ended = WeakSet[Any]()
+        if alone and seed % 4 > 1:
+            now |= {"link": "holds", "offered": OFFERED}
+            self.commands.allow(OFFERED)
+            self.ending |= {id_: self.draw.choice(answers) for id_ in IDS[:6]}
 
     async def until(self, free: Callable[[], bool]) -> None:
         """It takes some turns of the loop more to end, also when it is cancelled."""
@@ -56,6 +66,7 @@ class Session:
 
     async def post(self, name: str, args: object, id_: str) -> Any:
         self.got.asked(name, args, id_)
+        self.running[id_] = name
         await self.until(lambda: id_ in self.ending)
         answer, part = self.ending.pop(id_)
         rev = self.now["rev"] if part == AWAY else answer["rev"]
@@ -63,26 +74,36 @@ class Session:
         self.expected.append(call.said(self.ran[-1]))
         del self.running[id_]
         if isinstance(answer, Exception):
-            raise answer
+            raise deepcopy(answer)
         return answer
 
     async def say(self, reply: object) -> None:
+        """The link ends one reply alone when `one` says how, or all those it holds."""
         self.got.said(reply)
-        self.waiting += 1
-        await self.until(lambda: self.now["link"] != "holds")
-        self.waiting -= 1
-        if self.now["link"] == "drops":
+        self.waiting.append(one := asyncio.Future[Any]())
+        await self.until(lambda: one.done() or self.now["link"] != "holds")
+        self.waiting.remove(one)
+        if one.done() and one.result():
+            raise one.result()
+        if not one.done() and self.now["link"] == "drops":
             raise ConnectionResetError
         self.ended.add(asyncio.current_task())
 
     def step(self) -> tuple[str, object]:
-        kind = self.draw.choice(KINDS)
+        kind = self.draw.choice(self.kinds)
         if kind in ("take", "torn"):
             return self.take(kind == "torn")
         if kind == "end":
             id_ = self.draw.choice([*self.running, IDS[self.newest + 1]])
             self.ending[id_] = self.draw.choice(self.answers)
             return kind, (id_, self.ending[id_])
+        if kind == "one":
+            held = [each for each in self.waiting if not each.done()]
+            if not held:
+                return "none waits", None
+            how = self.draw.choice((None, None, *GONE))
+            self.draw.choice(held).set_result(how)
+            return kind, how
         self.now[kind] = self.draw.choice(CHANGES[kind])
         self.got.allows.return_value = self.now["passes"]
         self.commands.allow(iter(self.now["offered"]))
@@ -93,22 +114,24 @@ class Session:
         draw, now = self.draw, self.now
         self.newest += draw.random() < 0.6
         id_ = IDS[self.newest - draw.choice((0, draw.randrange(16)))]
-        name, args = draw.choice(NAMES), dict(draw.sample(ARGS, draw.randrange(4)))
+        name = draw.choice(OFFERED + NEVER_OFFERED)
+        args = dict(draw.sample(ARGS, draw.randrange(9)))
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
             field = draw.choice(("id", "name", "args"))
             del message[field]
-            message |= draw.choice(({}, {field: None}, {field: 7}, {field: [id_]}))
+            message |= draw.choice([{}, *({field: v} for v in (None, 0, 7, [], [id_]))])
         requests = [*self.running.values()].count("request")
         others = len(self.running) - requests
         full = requests >= 2 if name == "request" else others >= 3
-        kept = [*self.ran[-5:], *self.refused[-5:]]
+        kept = [*self.ran[::-1][: self.kept], *self.refused[::-1][: self.kept]]
         again = [call.said(each) for each in kept if each["id"] == id_]
         absent = reply(id_, now["rev"], error("session.not_offered"))
         many = reply(id_, now["rev"], error("session.too_many"))
         rows: tuple[tuple[str, bool, list[Any]], ...] = (
             ("torn", torn, [call.raised(Broken)]),
             ("in progress", id_ in self.running, []),
+            ("clogged", len(self.waiting) >= self.most, [call.raised(Clogged)]),
             ("again", again != [], again),
             ("not offered", name not in now["offered"], [call.said(absent)]),
             ("too many", full, [call.said(many)]),
@@ -119,49 +142,57 @@ class Session:
         self.expected += calls
         if rule in ("not offered", "too many", "pace"):
             self.refused.append(calls[-1].args[0])
-        if rule == "runs":
-            self.running[id_] = name
+        given = deepcopy(message)
         try:
-            self.commands.take(deepcopy(message))
+            self.commands.take(given)
         except Exception as raised:
             self.got.raised(type(raised))
+        assert str(given) == str(message)
         return rule, message
 
 
-async def sequence(seed: int, answers: list[Any]) -> list[str]:
+async def sequence(
+    seed: int, kept: int, most: int, alone: int, answers: list[Any]
+) -> list[str]:
     """An hour goes by in each turn of the loop. An even seed closes with none alive."""
     loop, idle = asyncio.get_running_loop(), seed % 2 == 0
-    loop.set_exception_handler(lambda _loop, _told: None)
-    loop.time = iter(range(0, 10**9, 3600)).__next__
-    session, steps = Session(seed, answers), list[tuple[str, object]]()
+    gone = {repr(each()) for each in (ConnectionResetError, *(GONE if alone else ()))}
+    broke = {*gone}
+    loop.set_exception_handler(lambda _, told: broke.add(repr(told.get("exception"))))
+    session = Session(seed, kept, most, alone, answers)
+    steps = list[tuple[str, object]]()
     while len(steps) < 150 or {not session.running, not session.waiting} != {idle}:
         steps.append(session.step())
         await session.until(lambda: True)
-        where = f"seed {seed}, step {len(steps)}, after {steps[-5:]}"
+        where = f"seed {seed}, step {len(steps)}, after {steps[:-6:-1]}"[:3000]
         assert str([*session.got.mock_calls]) == str(session.expected), where
-        alive = 1 + len(session.running) + session.waiting
+        alive = 1 + len(session.running) + len(session.waiting)
         assert len(asyncio.all_tasks()) == alive, where
         assert len(session.ended) < 60, where
         session.got.reset_mock()
         session.expected.clear()
-    loop.set_task_factory(asyncio.eager_task_factory)
-    closing = asyncio.create_task(session.commands.close())
+    session.ending |= dict.fromkeys(session.running, answers[0])
+    closing = asyncio.Task(session.commands.close(), loop=loop, eager_start=True)
     session.commands.take({"id": "late", "name": "skip", "args": {}})
-    await closing
+    await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
     session.commands.take({})
-    left = [*session.got.mock_calls, *asyncio.all_tasks()]
-    assert left == [asyncio.current_task()], f"seed {seed}, closed"
+    left = [*session.got.mock_calls, *session.ended, *asyncio.all_tasks()]
+    assert (left, broke) == ([asyncio.current_task()], gone), f"seed {seed}, closed"
     return [kind for kind, _ in steps]
 
 
+@pytest.mark.parametrize(("most", "alone", "kinds"), [(1000, 0, 12), (3, 4, 15)])
+@patch.multiple("time", monotonic=HOURS, time=HOURS)
+@patch.multiple("ritmelli.ports.session.commands", REQUESTS_AT_ONCE=2, OTHERS_AT_ONCE=3)
 def test_commands_in_any_order_bring_what_the_rules_say(
-    monkeypatch: pytest.MonkeyPatch, heard: list[Any]
+    heard: list[Any], most: int, alone: int, kinds: int
 ) -> None:
-    monkeypatch.setattr("ritmelli.ports.session.commands.REQUESTS_AT_ONCE", 2)
-    monkeypatch.setattr("ritmelli.ports.session.commands.OTHERS_AT_ONCE", 3)
-    monkeypatch.setattr("ritmelli.ports.session.commands.REPLIES_KEPT", 5)
+    """No sequence of the first ones fills the link. The others fill it many times, and
+    half of them start with a link that holds, which can fill before any refusal."""
     decided = Counter[str]()
-    for seed in range(SEED, SEED + 40):
-        decided.update(asyncio.run(sequence(seed, heard)))
-    assert len(decided) == 12
-    assert min(decided.values()) > 50, decided
+    for seed, kept in zip(range(SEED, SEED + 40), [0, 5, 5, 5, 5] * 8, strict=True):
+        with patch.multiple(
+            "ritmelli.ports.session.commands", REPLIES_KEPT=kept, REPLIES_WAITING=most
+        ):
+            decided.update(asyncio.run(sequence(seed, kept, most, alone, heard)))
+    assert [n > 50 for n in decided.values()] == [True] * kinds, decided
