@@ -1,4 +1,5 @@
 import ctypes
+import json
 import math
 import struct
 from collections import deque
@@ -15,21 +16,14 @@ from ritmelli.audio.raw_voice.area import Area, AreaLayout
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
 from ritmelli.audio.ring import Layout, RawLook, Ring
 from ritmelli.machine.protected_folder import OWNER_SECURITY_INFORMATION
-from ritmelli.ports.raw_mic.tuning import (
-    AREA_STOPPED_MS,
-    AREA_WAIT_S,
-    RAW_KEEP_S,
-    RAW_LOOK_S,
-    RAW_TRY_S,
-)
+from ritmelli.ports.raw_mic.tuning import AREA_WAIT_S, RAW_KEEP_S, RAW_LOOK_S, RAW_TRY_S
 from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 from ritmelli.ports.realtime.run import sound_thread
 from ritmelli.ports.shared_memory.filter_ring import opened_ring
-from ritmelli.ports.shared_memory.run import Mapped, open_read_only, tick_ms
+from ritmelli.ports.shared_memory.run import Mapped, built, open_read_only, tick_ms
 
 FROM_AREA = -1
-DESCRIPTOR = struct.Struct("<2BH4I68s")
-LOCAL_SYSTEM = bytes.fromhex("01 01 000000000005 12000000")
+SYSTEM = bytes.fromhex("01 01 000000000005 12000000")
 LOCAL_SERVICE = bytes.fromhex("01 01 000000000005 13000000")
 
 
@@ -115,11 +109,11 @@ OpenedVoice = tuple[AreaOrRing, Callable[[], None]]
 def made_by_windows(handle: int) -> bool:
     """Whether SYSTEM or LOCAL SERVICE owns the map of this handle. When Windows does
     not tell the owner, the buffer keeps its zeros, which are neither."""
-    held, needed = ctypes.create_string_buffer(DESCRIPTOR.size), ctypes.c_ulong()
+    held, needed = ctypes.create_string_buffer(88), ctypes.c_ulong()
     asked = ctypes.c_void_p(handle), OWNER_SECURITY_INFORMATION, held, len(held)
     ctypes.WinDLL("advapi32").GetKernelObjectSecurity(*asked, ctypes.byref(needed))
-    _, _, _, owner, *_ = DESCRIPTOR.unpack(held)
-    return held.raw[owner:].startswith((LOCAL_SYSTEM, LOCAL_SERVICE))
+    [owner] = struct.unpack_from("<I", held, 4)
+    return held.raw[owner:].startswith((SYSTEM, LOCAL_SERVICE))
 
 
 def trusted(name: str, size: int) -> Mapped | None:
@@ -141,31 +135,27 @@ def trusted(name: str, size: int) -> Mapped | None:
     return mapped
 
 
-def area_layout(abi: Path) -> AreaLayout | None:
-    """None with no file, or with one this app cannot read: the ring serves then."""
-    layout, file = None, abi / "raw_voice.layout.json"
+def area_layout(abi: Path) -> tuple[AreaLayout, int] | None:
+    """With the ms a copy may stall before another takes its place, which then writes
+    nothing for as long again. None with no file, or with one this app cannot read."""
     try:
-        if file.exists():
-            layout = AreaLayout.parse(file.read_text("utf-8"))
+        text = (abi / "raw_voice.layout.json").read_text("utf-8")
+        stopped_ms: int = json.loads(text)["constants"]["RAW_VOICE_BEAT_MS"]
+        return AreaLayout.parse(text), stopped_ms
     except Exception as error:
         diagnostics.fault(error, "load")
-    return layout
 
 
-def opened_area(layout: AreaLayout, ring: Ring) -> OpenedArea | None:
+def opened_area(layout: AreaLayout, stopped_ms: int, ring: Ring) -> OpenedArea | None:
     """Raises on an area of another version, once it let the map go."""
     mapped = trusted(layout.map, layout.size)
-    if mapped is None:
-        return None
-    try:
-        area = Area(mapped.memory, layout, ring, tick_ms)
-    except ValueError:
-        mapped.close()
-        raise
-    return OpenedArea(area.raw_voice, int(AREA_STOPPED_MS), mapped.close)
+    opened = built(mapped, lambda memory: Area(memory, layout, ring, tick_ms))
+    return OpenedArea(opened[0].raw_voice, stopped_ms, opened[1]) if opened else None
 
 
-def opened_voice(layout: Layout, area: AreaLayout | None) -> OpenedVoice | None:
+def opened_voice(
+    layout: Layout, area: tuple[AreaLayout, int] | None
+) -> OpenedVoice | None:
     """The area reads the ring through a copy, which has its own place in the sound:
     what lands between the two looks of a turn still reaches the gate."""
     opened = opened_ring(layout)
@@ -175,7 +165,7 @@ def opened_voice(layout: Layout, area: AreaLayout | None) -> OpenedVoice | None:
     voice = AreaOrRing(
         ring.raw_voice,
         close_ring,
-        lambda: opened_area(area, copy(ring)) if area else None,
+        lambda: opened_area(*area, copy(ring)) if area else None,
         perf_counter,
     )
     return voice, voice.close

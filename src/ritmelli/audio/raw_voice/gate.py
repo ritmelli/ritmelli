@@ -36,7 +36,7 @@ class RawBlock(NamedTuple):
 
 
 class Look(Protocol):
-    """One look at the ring: what the app and the filter wrote there, and the sound that
+    """One look at the raw voice: what the app and the filter wrote, and the sound that
     came since the look before."""
 
     @property
