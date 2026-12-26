@@ -1,4 +1,6 @@
+import contextlib
 import ctypes
+import filecmp
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -13,8 +15,33 @@ BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 Saved = tuple[Path, dict[str, Any]]
 
 
-class IdOfLinkPP(PostProcessor):
-    """Gives the video its id before yt-dlp names the file by it."""
+def _mark(fresh: Path) -> Path:
+    return fresh.with_name(f"{fresh.name}.taken")
+
+
+def _free(folder: Path, video: str) -> Path:
+    """The mark holds the name until the download ends, so two at once get two names."""
+    folder.mkdir(parents=True, exist_ok=True)
+    fresh, number = folder / video, 1
+    while True:
+        mark = _mark(fresh)
+        with contextlib.suppress(FileExistsError):
+            mark.touch(exist_ok=False)
+            if [*folder.glob(f"{fresh.name}.*")] == [mark]:
+                return fresh
+            with contextlib.suppress(PermissionError):
+                mark.unlink()
+        number += 1
+        fresh = folder / f"{video}~{number}"
+
+
+class NamingPP(PostProcessor):
+    """Gives the video its id before yt-dlp names the file by it. yt-dlp goes on with
+    any whole file or .part of that name, and nothing in one tells its site. So a video
+    of YouTube gets a name that no file of the folder has. A temporary download, which
+    has nopart, has a folder of its own and keeps the name its reader waits for."""
+
+    fresh: Path | None = None
 
     def __init__(self, link: str) -> None:
         super().__init__()
@@ -23,7 +50,29 @@ class IdOfLinkPP(PostProcessor):
     def run(self, information: Any) -> tuple[list[str], Any]:
         extractor = information.get("extractor_key")
         named = ids.id_of(information["id"], extractor, self.link)
+        if extractor == ids.YOUTUBE and not self.get_param("nopart"):
+            template = self.get_param("outtmpl")
+            self.fresh = _free(Path(template["default"]).parent, named)
+            template["default"] = f"{self.fresh}.%(ext)s"
         return [], information | {"id": named}
+
+
+def _clear(fresh: Path) -> None:
+    with contextlib.suppress(OSError):
+        for left in fresh.parent.glob(f"{fresh.name}.*"):
+            left.unlink()
+
+
+def _only(fresh: Path, file: Path, video: str) -> Path:
+    """The same bytes again leave one file: the one there, which a deck can hold. The
+    first by name stays, so two downloads at once never drop both."""
+    with contextlib.suppress(OSError):
+        _mark(fresh).unlink()
+        for each in file.parent.glob(f"{video}*{file.suffix}"):
+            if each.name < file.name and filecmp.cmp(each, file, shallow=False):
+                file.unlink()
+                return each
+    return file
 
 
 def _refused(error: Exception) -> bool:
@@ -32,13 +81,21 @@ def _refused(error: Exception) -> bool:
 
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
-    ydl.add_post_processor(IdOfLinkPP(url), when="pre_process")
-    info: Any = ydl.extract_info(url, download=True)
-    if info.get("entries"):
-        info = info["entries"][0]
-    file = Path(ydl.prepare_filename(info))
-    if not file.exists():
-        raise RuntimeError("the download finished without an audio file")
+    naming = NamingPP(url)
+    ydl.add_post_processor(naming, when="pre_process")
+    try:
+        info: Any = ydl.extract_info(url, download=True)
+        if info.get("entries"):
+            info = info["entries"][0]
+        file = Path(ydl.prepare_filename(info))
+        if not file.exists():
+            raise RuntimeError("the download finished without an audio file")
+    except Exception:
+        if naming.fresh:
+            _clear(naming.fresh)
+        raise
+    if naming.fresh:
+        file = _only(naming.fresh, file, info["id"])
     return file, client.trimmed(info)
 
 
