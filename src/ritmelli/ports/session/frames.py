@@ -10,6 +10,13 @@ from ritmelli.audio.raw_voice.gate import RawBlock
 from ritmelli.kernel import Constant
 
 FRAME = 480
+ROOM = Constant(
+    RATE + 1,
+    "samples at 48 kHz",
+    why="What a block of one second needs. At some rates the division by the rate gives"
+    " a hair over 48000, which counts as one more sample. With no room for it, `To48k`"
+    " drops the oldest one.",
+)
 CUTOFF = Constant(
     10500,
     "Hz",
@@ -39,7 +46,7 @@ class To24k:
 
     def __init__(self) -> None:
         self._next: tuple[int, int] | None = None
-        self._to48k = To48k(RATE)
+        self._to48k = To48k(int(ROOM))
         self._left = np.zeros(len(LOW_PASS) - 2)
 
     def __call__(self, block: RawBlock) -> NDArray[np.int16]:
