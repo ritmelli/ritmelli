@@ -88,13 +88,14 @@ def in_a_thread(work: Callable[[], object]) -> int | None:
 
 def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
+        mic, listener = endpoint.mic, (endpoint, passed)
         if name == UNREGISTER:
-            endpoint.mic.listeners.remove((endpoint, passed))
-        endpoint.mic.reached(name)
+            mic.listeners = [each for each in mic.listeners if each != listener]
+        mic.reached(name)
         if name == REGISTER:
-            endpoint.mic.listeners.append((endpoint, passed))
+            mic.listeners.append(listener)
         if name == "GetMute":
-            passed[0] = endpoint.mic.muted
+            passed[0] = mic.muted
 
     return called
 
@@ -181,6 +182,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = False
     assert read() is False
     mic.unplugged = True
+    mic.listeners.clear()
     assert read() is None
 
 

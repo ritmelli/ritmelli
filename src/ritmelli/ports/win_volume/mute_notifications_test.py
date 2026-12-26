@@ -25,18 +25,21 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
     other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "BTHENUM")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
-    other.mute(True)
-    assert read() is False
     for times in (1, 2):
         for _ in range(times):
             mic.mute(True)
             mic.mute(False)
         assert (read(), read()) == (True, False)
+    other.mute(True)
+    assert read() is False
     mic.mute(True)
     mic.mute(False)
+    unread = list[bool | None]()
+    in_a_thread(lambda: unread.append(read()))
     mic.failing = "GetMute"
-    assert read() is None
+    unread.append(read())
     mic.failing = ""
+    assert unread == [None, None]
     assert (read(), read()) == (True, False)
 
 
