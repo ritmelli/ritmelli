@@ -14,8 +14,6 @@ import { dragToDock } from "./drag.js";
 /** @import { Tools } from "../../main.js" */
 
 const RESUME_PAST_SECONDS = 5;
-const HOP_PX = 6;
-const HOP_MS = 300;
 const HOLD_MS = 450;
 const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
@@ -23,9 +21,9 @@ const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
+/** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const twoDeck = matchMedia("(min-width: 1400px) and (min-aspect-ratio: 20/19)");
 const compact = matchMedia("(max-width: 999.98px)");
 const sheet = new URL("piece.css", import.meta.url).href;
 document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet }));
@@ -132,6 +130,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   let downloadsDrawn = "";
   /** @type {HTMLButtonElement | null} */
   let opener = null;
+  let menuId = "";
 
   /**
    * @template {keyof Commands} Name
@@ -168,7 +167,9 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
   /**
    * The menu of a record: its cover, its title and its artist on top, then what it can do. Rename also gives a quick
-   * sound its short title for the phone, which an empty field clears, and its icon.
+   * sound its short title for the phone, which an empty field clears, and its icon. An open menu takes its record again
+   * when the cards are drawn again, with the same items, as one that came or went would move the others under the
+   * pointer.
    * @param {LibraryRecord} each
    * @param {HTMLButtonElement} from
    */
@@ -179,18 +180,15 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const named = document.createElement("div");
     named.append(made("strong", "", song), made("small", "", artist));
     heading.replaceChildren(shelfCover(each, true), named);
-    toResume.hidden = each.last_position <= RESUME_PAST_SECONDS;
     resumeText.textContent = t("shelf.resume_from", { time: clock(each.last_position) });
     toResume.onclick = () => ask("play", { id: each.id, resume: true });
     toPlayNow.onclick = () => ask("play", { id: each.id });
     toPlayNext.onclick = () => enqueue(each, true);
     toQueue.onclick = () => enqueue(each, false);
-    toQuick.hidden = short(each);
     quickText.textContent = t(each.quick ? "shelf.remove_quick" : "shelf.add_quick");
     toQuick.onclick = () => {
       ask("edit", { id: each.id, quick: !each.quick }, t(each.quick ? "shelf.quick_removed" : "shelf.quick_added"));
     };
-    toYoutube.hidden = !each.youtube_id;
     toYoutube.onclick = () => window.open(`https://www.youtube.com/watch?v=${each.youtube_id}`, "_blank", "noopener");
     toRename.onclick = () => {
       field.value = each.title;
@@ -231,15 +229,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const play = made("button", "play");
     play.setAttribute("aria-label", t("shelf.play_from_start", { title: each.title }));
     play.title = each.title;
-    play.addEventListener("click", () => {
-      ask("play", { id: each.id });
-      if (twoDeck.matches && root.closest(".desk") && !reducedMotion.matches) {
-        li.animate(
-          [{ transform: "translateY(0)" }, { transform: `translateY(-${HOP_PX}px)`, offset: 0.35 }, { transform: "translateY(0)" }],
-          { duration: HOP_MS, easing: "ease-out" },
-        );
-      }
-    });
+    play.addEventListener("click", () => ask("play", { id: each.id }));
     const dot = made("span", "dot");
     dot.innerHTML = icon("play");
     play.append(shelfCover(each), dot);
@@ -293,6 +283,17 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
   }
 
+  /**
+   * Puts the More button that opened the menu back on the card of its record, drawn again: the browser ties the open
+   * menu to that button, for the Tab key into the menu and for the focus once it closes.
+   * @param {LibraryRecord} each
+   * @param {HTMLButtonElement} more
+   */
+  function giveBack(each, more) {
+    more.setAttribute("aria-label", t("shelf.more", { title: each.title }));
+    again(each.id, 0, ".more")?.replaceWith(more);
+  }
+
   /** @param {string | undefined} id */
   const onDeck = (id) => mirror.state.playback?.track?.ref === `shelf:${id}`;
 
@@ -339,13 +340,19 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     if (shown !== drawn) {
       drawn = shown;
       labelsDrawn = labels;
-      menu.hidePopover();
+      const inMenu = menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
+      if (!inMenu) menu.hidePopover();
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
       const id = kept?.getAttribute("data-id") ?? "";
-      const moved = order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
+      const moved = !(inMenu && document.activeElement === opener) && order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
+      const onCard = records.contains(opener);
       records.replaceChildren(...shelf.map(record), ...downloadItems);
+      if (inMenu && opener) {
+        if (onCard) giveBack(inMenu, opener);
+        opened(inMenu, opener);
+      }
       if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
       syncDrag();
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
@@ -430,7 +437,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
    * Opens the menu of a record, at the point of a right click or a long press, or under the control that asks for it:
    * its More button, or a control of another piece, such as the ⋯ of a quick sound, that sends ritmelli:record-menu
    * with the id of the record and keeps its click from toggling the menu. The control then targets the menu, so a press
-   * on it leaves the menu open, and its next click closes it.
+   * on it leaves the menu open, and its next click closes it. The control takes the focus first, for the browser to give
+   * it back as the menu closes.
    * @param {string} id
    * @param {{x: number, y: number}} [point]
    * @param {EventTarget | null} [more]
@@ -442,8 +450,13 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     opener?.setAttribute("aria-expanded", "false");
     menu.hidePopover();
     opener = more;
+    menuId = id;
     more.popoverTargetElement = menu;
+    toResume.hidden = current.last_position <= RESUME_PAST_SECONDS;
+    toQuick.hidden = short(current);
+    toYoutube.hidden = !VIDEO_ID.test(current.youtube_id ?? "");
     opened(current, more);
+    more.focus({ preventScroll: true });
     openMenu(menu, more, point);
     more.setAttribute("aria-expanded", "true");
   }
