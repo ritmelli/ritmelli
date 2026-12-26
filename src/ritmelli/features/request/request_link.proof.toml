@@ -1,0 +1,26 @@
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "https://youtu.be/abcdefghijk"}
+reply = {ok = true, data = {outcome = "playing_now", title = "Abcdefghijk"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "mock:abcdefghijk"}}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "https://www.youtube.com/watch?v=zyxwvutsrqp", mode = "queue"}
+reply = {ok = true, data = {outcome = "queued", title = "Zyxwvutsrqp", position = 1}}
+state = {"queue.items" = [{ref = "mock:zyxwvutsrqp"}]}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "remix v=abcdefghijk bom"}
+reply = {ok = true, data = {title = "One"}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "mock:one"}}
+
+[[step]]
+role = "remote"
+command = "request"
+args = {text = "https://example.com/?v=abcdefghijk"}
+reply = {ok = true, data = {outcome = "already_playing", title = "One"}}
