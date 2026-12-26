@@ -104,14 +104,14 @@ function Test-Session {
   }
   'the relay set the volume to 0.37, in the app and in its next state'
 
-  $null = Invoke-Relay 'down'
+  $before = @((Invoke-Relay 'down').messages).Count
   $null = Wait-For 'the session is lost, at its place' 15 { (Get-PcState 1).session.current | Where-Object { $_.status -eq 'lost' -and $_.place -ceq $shown.place } }
   Start-Sleep 5
   $null = Invoke-Relay 'up'
   $null = Wait-For 'the session is on again, at its place' 30 { (Get-PcState 1).session.current | Where-Object { $_.status -eq 'on' -and $_.place -ceq $shown.place } }
-  $hello = (Invoke-Relay 'seen').messages | Where-Object type -eq 'hello' | Select-Object -Last 1
-  if ($hello.resume -cne $linked.resume) { throw 'the session came back by something other than the resume the relay gave' }
-  'with the link cut for 5 s, the session was lost and came back by its resume'
+  $back = Wait-For 'the relay has the state again' 15 { $new = @((Invoke-Relay 'seen').messages | Select-Object -Skip $before); if ($new.Count -ge 3) { $new[0..2] } }
+  if ("$($back.type)" -cne 'hello caps state' -or $back[0].resume -cne $linked.resume -or $back[2].state.mix.volume -ne 0.37) { throw "the session came back with '$($back.type)', the volume '$($back[2].state.mix.volume)', or another resume than the one the relay gave" }
+  'with the link cut for 5 s, the session was lost, came back by its resume and told its state again'
 
   $null = Send-Command $pc 'end_session'
   $null = Wait-For 'the app shows no session' 15 { (Get-PcState 1).session | Where-Object { -not $_.current } }
