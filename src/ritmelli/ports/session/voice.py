@@ -12,16 +12,13 @@ LOOK_S = Constant(
     0.02, "s", why="How soon the voice that is back is said. No one feels this much."
 )
 LASTED_S = Constant(
-    1.0,
-    "s",
-    why="A stop up to this long, such as the start of an audio link, is over before"
-    " the person can act on its reason.",
+    1.0, "s", why="A shorter stop, as a link that starts, is over before anyone acts."
 )
 
 
 class Voice:
-    """The audio link is up only while the text link lives and the person has the voice
-    on. A mute shuts only the voice gate: the server counts the links of a session."""
+    """The audio link is up only while the text link is up and the voice is on. A
+    mute shuts only the voice gate: the server counts the links that a session opens."""
 
     def __init__(
         self,
@@ -77,6 +74,13 @@ class Voice:
                 self._told.set()
 
     async def run(self) -> None:
+        """Raises the error itself: a report reads no line of one inside a group."""
+        try:
+            await self._run()
+        except ExceptionGroup as errors:
+            raise errors.exceptions[0] from None
+
+    async def _run(self) -> None:
         """Cancelled, it waits for the link to hang up and leaves the voice off."""
         async with asyncio.TaskGroup() as group:
             group.create_task(self._tell())

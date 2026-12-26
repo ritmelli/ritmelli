@@ -12,8 +12,7 @@ from ritmelli.transports.http_local_test import Client, served
 OPEN = MUTED | {"on": True}
 WITH_A_MIC = """
 from ritmelli.ports.session.voice_test import Raw
-made = child.Voice
-child.Voice = lambda _, *others: made(Raw, *others)
+child.Voice = lambda _, *others, made=child.Voice: made(Raw, *others)
 """
 
 
@@ -23,7 +22,7 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
 ) -> None:
     async def talk(client: Client) -> None:
         async with (relay := Relay()):
-            started = Started(client.port, relay, WITH_A_MIC, voice=True)
+            started = Started(client.port, relay, WITH_A_MIC)
 
             def asked(path: str) -> int:
                 return [each.path for each in relay.requests].count(path)
@@ -63,5 +62,32 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
             started.child.close()
             lines = ["voice open", "voice closed", "ended host_left"]
             assert await started.ended() == (0, lines, [])
+
+    served(planted(request), by_token, talk)
+
+
+@pytest.mark.timeout(20)
+def test_a_stop_ends_a_link_as_the_other_hangs(request: pytest.FixtureRequest) -> None:
+    hangs = "from ritmelli.ports.session import audio_link, link\n"
+    hangs += "audio_link.CLOSE_S = link.CLOSE_S = 60"
+
+    async def last_heard(client: Client, holds_voice: bool) -> object:
+        async with (relay := Relay()):
+            started = Started(client.port, relay, WITH_A_MIC + hangs)
+            await until(lambda: relay.audio)
+            assert relay.audio
+            await relay.open[-1][0].send_json(OPEN)
+            await until(lambda: b"PCM " in tags(relay.frames))
+            _, held = relay.audio if holds_voice else relay.open[-1]
+            held.pause_reading()
+            started.child.send("stop")
+            assert (await started.ended())[0] == 0
+            heard = relay.messages[-1]["type"], tags(relay.frames)[-1]
+            held.resume_reading()
+            return heard[not holds_voice]
+
+    async def talk(client: Client) -> None:
+        heard = last_heard(client, True), last_heard(client, False)
+        assert await asyncio.gather(*heard) == ["end", b"PART"]
 
     served(planted(request), by_token, talk)

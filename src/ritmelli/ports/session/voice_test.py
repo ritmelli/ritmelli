@@ -11,6 +11,7 @@ from typing import get_args, override
 
 import numpy as np
 import pytest
+from aiohttp import WebSocketError
 from aiohttp.test_utils import TestClient
 
 from ritmelli.audio.raw_voice.gate import Blocked, RawBlock
@@ -392,7 +393,7 @@ async def test_an_error_closes_the_microphone_and_is_raised(session: Session) ->
     broken = Session(session.relay, session.audio_link)
     broken.speak()
     asyncio.get_running_loop().call_later(5, setattr, broken, "at", 10**9)
-    with pytest.RaisesGroup(pytest.RaisesExc(match="order")):
+    with pytest.raises(WebSocketError, match="order"):
         await asyncio.wait_for(broken.voice.run(), 60)
     assert broken.raws[0].closed
 

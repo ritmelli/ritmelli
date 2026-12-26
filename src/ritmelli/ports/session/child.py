@@ -77,24 +77,25 @@ class Child:
         rev, allows = self._states.rev, Pace(clock.now).allows
         self._commands = Commands(self._app.post, self._reply, rev, allows)
         self._relink = Relink(self._once, say, clock)
-        audio = AudioLink(asked.relay, out)
-        self._voice = Voice(lambda: None, audio.run, say, clock)
+        self._voice = Voice(lambda: None, AudioLink(asked.relay, out).run, say, clock)
         self._caps, self._offered = asyncio.Queue[dict[str, Any]](), dict[str, Any]()
         self._goodbye = ""
 
-    async def run(self, left: asyncio.Queue[str]) -> str | None:
-        """The reason put in left, or the one of the link, which is back after a drop.
+    async def run(self, orders: asyncio.Queue[str]) -> str | None:
+        """The orders are turns of the voice, and the last one is the reason to leave.
+        Gives that, or the reason of the link, whose goodbye the voice does not delay.
         An app that cannot be followed raises, as one that gives another role."""
         try:
-            works = self._leave(left), self._linked(), self._app.follow()
-            return await first(*works, self._voice.run())
+            works = self._leave(orders), self._voice.run(), self._linked()
+            return await first(*works, self._app.follow())
         finally:
             await self._commands.close()
             await self._app.close()
 
-    async def _leave(self, left: asyncio.Queue[str]) -> str:
-        while (order := await left.get()) in TURNS:
+    async def _leave(self, orders: asyncio.Queue[str]) -> str:
+        while (order := await orders.get()) in TURNS:
             self._voice.turn(TURNS[order])
+        self._voice.turn(False)
         self._goodbye = order
         return order
 
@@ -182,7 +183,7 @@ def end(reason: str | None) -> NoReturn:
         os._exit(0)
 
 
-def listen(lines: Iterable[str], leave: Callable[[str], object]) -> None:
+def listen(lines: Iterable[str], give: Callable[[str], object]) -> None:
     """Gives each turn of the voice, and at the end the reason to leave."""
     reason = "host_left"
     for order in map(str.strip, lines):
@@ -190,20 +191,20 @@ def listen(lines: Iterable[str], leave: Callable[[str], object]) -> None:
             reason = "host_ended"
             break
         if order in TURNS:
-            leave(order)
-    leave(reason)
+            give(order)
+    give(reason)
     sleep(LEAVE_S)
     end(reason)
 
 
 async def session(asked: Asked, lines: Iterable[str]) -> NoReturn:
-    left = asyncio.Queue[str]()
-    leave = partial(asyncio.get_running_loop().call_soon_threadsafe, left.put_nowait)
-    Thread(target=listen, args=(lines, leave)).start()
+    orders = asyncio.Queue[str]()
+    give = partial(asyncio.get_running_loop().call_soon_threadsafe, orders.put_nowait)
+    Thread(target=listen, args=(lines, give)).start()
     clock = Clock(monotonic, asyncio.sleep, random)
     try:
         async with Outbound(tls()).opened() as out:
-            ended = await Child(asked, out, say, clock).run(left)
+            ended = await Child(asked, out, say, clock).run(orders)
     except Exception as error:
         diagnostics.fault(error, "session")
         os._exit(FAILED)

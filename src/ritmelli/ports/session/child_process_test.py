@@ -65,19 +65,14 @@ async def until(seen: Callable[[], object]) -> None:
 class Started:
     """A child in a process of its own, as the app opens it."""
 
-    def __init__(
-        self,
-        port: int | None,
-        relay: Relay | None,
-        before: str = "",
-        voice: bool = False,
-    ) -> None:
+    def __init__(self, port: int | None, relay: Relay | None, before: str = "") -> None:
         self.said, self.told = list[str | None](), list[str]()
         others = {*threading.enumerate()}
         argv = [sys.executable, "-c", RUN.format(before)]
         self.child = open_child(argv, self.said.append, self.told.append, None)
         self.readers = {*threading.enumerate()} - others
         to = {"relay": str(relay.make_url("/").origin())} if relay else {}
+        voice = "child.Voice" in before
         self.child.send(json.dumps(LINE | to | {"port": port, "voice": voice}))
 
     async def ended(self, within: float = 2) -> tuple[object, ...]:
