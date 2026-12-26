@@ -15,7 +15,7 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click left with the focus,
  * since any key turns it on. A held Space belongs to `taker`, the element of its first keydown, until that element
  * loses the focus or the mouse or a finger presses anywhere. Until then its repeats and its release ask again, by
- * `takes`: they go on while `browserKeeps` holds, or while no other key came since that Tab, so not on the button of
+ * `takes`: they go on while `browserKeeps` holds, or while nothing else came since that Tab, so not on the button of
  * the queue once Esc has closed it. Space keeps the page from scrolling, also held or while the search is open, but not
  * with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role that may not send
  * toggle neither key acts on the deck, so a Space meant for something else never pauses the music of everyone. The page
