@@ -41,12 +41,19 @@ jobs:
           failed=0
           # the pc window has no title bar, but keeps the left, right and bottom borders Windows gives it at 96 dpi
           smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; width, height = SMALLEST; border = 8; print(f'{width - 2 * border}x{height - border}')")
+          shoot() {
+            echo "$1 $2 $3"
+            # the wait lets the color changes of the page end, so no picture shows a key halfway between two colors
+            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --wait 1000 --out "shots/$1-$2-$3.png" || failed=1
+          }
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
-            uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
+            for seed in desk readme alerts; do shoot "$seed" pc "$size"; done
           done
           for size in 1366x768 1920x1080 390x844; do
-            uv run python tools/shot.py --seed ui/shots/phone.json --role phone --size "$size" --out "shots/phone-$size.png" || failed=1
+            for seed in phone readme alerts; do shoot "$seed" phone "$size"; done
           done
+          # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
+          shoot unread pc 1920x1080
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
