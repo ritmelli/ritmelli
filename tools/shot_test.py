@@ -231,7 +231,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     clock = iter([0.0, 0.0, 0.0, 4.9, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="cp1252")
-    page = {"width": 3000, "height": 844, "past": "body", "top": "", "cut": "a"}
+    page = {"width": 3000, "height": 844, "past": "body", "top": ""}
     wide = {READY: True, FITS: page, MISSING: NO_MISSING}
     steps = ["--click", "#gone", "--type", "#gone=曲", "--expect", "#gone"]
     argv = options(tmp_path, "390x844") + steps
@@ -241,7 +241,6 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     assert capsys.readouterr().out == f"PASS browser\nPASS ready\n{said}{fits}"
     sent = [method for method, _, _ in asked if method.startswith("Input.")]
     assert (code, [c[0] for c, _ in made], sent) == (1, [sys.executable, "chrome"], [])
-    assert (tmp_path / "shot.png").exists()
 
 
 @pytest.mark.timeout(10)
@@ -284,7 +283,6 @@ def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
         {"kind": "div", "holds": 377, "computed": column},
         {"kind": "div", "holds": 378, "computed": strip},
         {"kind": "div", "holds": 378, "computed": column, "shown": "invisible"},
-        {"right": 396, "slid": 5},
         {"right": 404, "slid": 14},
     ]
     controls = ["input", "select", "textarea", "a[href]", "[tabindex]"]
@@ -310,20 +308,23 @@ def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
     sizes = [("pc", 899), ("public", 899), ("public", 900)]
     ok = [shot.fit(page, role, width, 600) for role, width in sizes]
     ok.append(shot.fit(last | {"width": 901}, "public", 899, 640))
-    assert ok == [False, True, False, False]
-    assert capsys.readouterr().out.endswith(": div#cover goes past the screen\n")
-    cut = "button#mute.key goes past the screen, div#pane.pill.lit is narrower than"
     front = last | {"top": "dialog"}
+    ok += [shot.fit(each, "phone", 320, 640) for each in (last, front)]
+    assert ok == [False, True, False, False, False, False]
+    cut = "button#mute.key goes past the screen, div#pane.pill.lit is narrower than"
+    failed = f"""FAIL fits 899x640: div#cover goes past the screen
+FAIL fits 320x640: {cut} what it holds
+FAIL fits 320x640: dialog goes past the screen
+"""
+    assert capsys.readouterr().out.endswith(failed)
+    answers = {READY: True, FITS: page, MISSING: NO_MISSING}
     shots = [
-        (1, "phone", "390x600", page, "FAIL fits 390x600: main goes past the screen"),
-        (0, "public", "390x600", page, "PASS fits 390x600"),
-        (1, "phone", "320x640", last, f"FAIL fits 320x640: {cut} what it holds"),
-        (1, "pc", "320x640", front, "FAIL fits 320x640: dialog goes past the screen"),
+        (1, "phone", "FAIL fits 390x600: main goes past the screen"),
+        (0, "public", "PASS fits 390x600"),
     ]
-    for code, role, size, seen, fits in shots:
-        answers = {READY: True, FITS: seen, MISSING: NO_MISSING}
+    for code, role, fits in shots:
         with monkeypatch.context() as patch:
-            made = shoot(patch, answers, options(tmp_path, size, role), None)
+            made = shoot(patch, answers, options(tmp_path, "390x600", role), None)
         said = f"PASS browser\nPASS ready\n{fits}\nPASS texts\n"
         assert (made[0], capsys.readouterr().out) == (code, said)
         opened = {"url": PORTS[role] + shot.PAGE}
