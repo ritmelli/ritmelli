@@ -221,6 +221,7 @@ def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_pag
     async def talk(http: Client, _keeper: Keeper) -> None:
         good = '{"type": "command", "id": "1", "name": "skip", "args": {}}'
         for old, new in (
+            ('"command"', '"later"'),
             ('"1"', "1"),
             ('"skip"', "null"),
             ("{}", "[]"),

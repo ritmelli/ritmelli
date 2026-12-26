@@ -149,7 +149,8 @@ after the fix (`the build stops when ...`). No PR number.
 4. `## Proof`, the proof card. It ends with `Verdict: PASS on <head>`, and the Budget check reads that line: see
    "Its proof".
 5. `## Review`, the review rounds: a `Round <n>` line for each round that `review.toml` sets, each finding and what was
-   done with it, then `No open findings.` The Body step of the Budget check reads them.
+   done with it, then `No open findings.`, or the line that `.claude/rules.md` gives for a finding left open after the
+   third push. The Body step of the Budget check reads them.
 
 The `Citations` step of the Budget check reads each `path:N` or `path:N-M` in backticks, in every section, as a file at
 the head whose path ends with `path`. It fails when the head lacks the file or the line. A citation of another tree,
@@ -208,10 +209,10 @@ of `src/ritmelli/features/`, such as the catalog test and the conformance, are c
 
 - At most 400 changed lines, added plus removed. The paths in `.github/uncounted-paths.txt`, such as `uv.lock` and the
   fixtures, do not count. Bigger: split it.
-- At most 3 pushes after the PR opens. Past that, close it and start again with a smaller plan. A push that only merges
-  the base does not count, keeps the proof and needs no review round, also when it resolves a conflict; a change of the
-  merge outside its conflicts counts as a push. The required checks still apply, the merge queue tests the merged code,
-  and the final review sees the resolution.
+- At most 3 pushes after the PR opens. Past that, close it and start again with a smaller plan; `.claude/rules.md` says
+  which finding may stay open instead. A push that only merges the base does not count, keeps the proof and needs no
+  review round, also when it resolves a conflict; a change of the merge outside its conflicts counts as a push. The
+  required checks still apply, the merge queue tests the merged code, and the final review sees the resolution.
 
 The Budget check counts both.
 
@@ -234,6 +235,11 @@ Write `Kind: core` only when the owner asked for the change. The next line names
 - `Type 2: fixes the note of the final review of #<n> at <file>:<line>.` A small fix of a note on a merged PR.
 - `Type 3: the owner's triage of <date> picked a lint rule for #<n>.` The rule of a promoted finding.
 - `Type 4: asked by the owner on <date>: <what>.` A change the owner asked for directly.
+
+The request covers each file the task needs, and the owner names none. For each file of a check that the PR changes,
+such as those of the group "Checks" of `REVIEW.md`, the body says which check changes, how, and why the task needs it;
+in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs; in
+Type 1, more than that section asks.
 
 If your change is core and nobody asked, open an issue first. A core PR goes in through the merge queue with every
 check green, after its proof card and the decision of the final reviewer the owner named. No agent bypasses a check.

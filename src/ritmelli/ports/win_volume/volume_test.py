@@ -24,6 +24,12 @@ SDK_ORDER = [
     "SetMasterVolumeLevelScalar",
     "GetMasterVolumeLevel",
     "GetMasterVolumeLevelScalar",
+    "SetChannelVolumeLevel",
+    "SetChannelVolumeLevelScalar",
+    "GetChannelVolumeLevel",
+    "GetChannelVolumeLevelScalar",
+    "SetMute",
+    "GetMute",
 ]
 UNPLUGGED = 0x88890004 - (1 << 32)
 
@@ -39,6 +45,12 @@ class Mic:
         self.asked_while_read = list[float]()
         self.unplugged = False
 
+    def fail_when_unplugged(self) -> None:
+        from comtypes import ReturnHRESULT
+
+        if self.unplugged:
+            raise ReturnHRESULT(UNPLUGGED, "unplugged")
+
 
 class Pc:
     def __init__(
@@ -46,7 +58,7 @@ class Pc:
     ) -> None:
         com.enter_com()
         import comtypes
-        from comtypes import IUnknown, ReturnHRESULT
+        from comtypes import IUnknown
 
         audio = run.core_audio()
         self.log: list[str] = []
@@ -72,14 +84,14 @@ class Pc:
             def SetMasterVolumeLevelScalar(
                 self, this: Any, level: float, context: Any
             ) -> None:
+                self.mic.fail_when_unplugged()
                 self.mic.level = level
                 self.mic.written.append(level)
 
             def GetMasterVolumeLevelScalar(self) -> float:
                 while self.mic.asked_while_read:
                     ask(self.mic.asked_while_read.pop())
-                if self.mic.unplugged:
-                    raise ReturnHRESULT(UNPLUGGED, "unplugged")
+                self.mic.fail_when_unplugged()
                 return self.mic.level
 
         class Enumerator(fake_enumerator(audio, ())):
@@ -204,3 +216,40 @@ def test_a_mic_back_under_the_same_name_has_its_level_written_and_read_again(
     reads = [MicVolumeRead(level) for level in (0.5, 0.75, 0.375)]
     log = ["enter", *["create"] * 3]
     assert (posted, back.written, pc.log) == (reads, [0.75], log)
+
+
+def test_a_level_asked_with_the_mic_away_is_written_once_and_only_to_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pc = Pc(monkeypatch, {FIRST: 0.5, SECOND: 0.0})
+    first, second = pc.mics[FIRST], pc.mics[SECOND]
+    active, posted = list[str | None]([FIRST]), list[Event]()
+
+    def leave() -> None:
+        first.unplugged = True
+        del pc.mics[FIRST]
+
+    def come_back() -> None:
+        first.unplugged = False
+        pc.mics[FIRST] = first
+        active.append(FIRST)
+
+    pc.laps(
+        monkeypatch,
+        lambda: ask(0.375),
+        lambda: (leave(), ask(0.875)),
+        come_back,
+        leave,
+        lambda: ask(0.75),
+        lambda: ask(0.0),
+        lambda: active.append(None),
+        come_back,
+        lambda: None,
+        leave,
+        lambda: ask(0.75),
+        lambda: active.append(SECOND),
+        come_back,
+    )
+    run.start_volume(lambda: active[-1], posted.append)()
+    reads = [MicVolumeRead(level) for level in (0.375, 0.0, 0.0, 0.0)]
+    assert (posted, first.written, second.written) == (reads, [0.375, 0.0], [])

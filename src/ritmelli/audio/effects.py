@@ -177,6 +177,24 @@ class DeckEnded(Event, feature="queue"):
 
 
 @dataclass(frozen=True)
+class DeckStarved(Event, feature="playback"):
+    """The deck played the last block it had of the track that the LoadDeck in `of` put
+    on it, and is silent until more of its stream comes. A ResumeDeck that finds the
+    deck still with no block sends it again. After an AdoptDeck, `of` is the
+    AdoptDeck."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
+class DeckFed(Event, feature="playback"):
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
 class MarkDeck(Effect):
     """DeckMarked comes once, at the block in which the deck plays second `seconds` of
     its track, or at its next block when it is already past it. A paused deck waits. A
@@ -338,9 +356,10 @@ class SilenceQuickSounds(Effect):
 
 @dataclass(frozen=True)
 class DuckMusic(Effect):
-    """The music in the game goes down `db` decibels for `ms` milliseconds, then back
-    by itself, on a ramp of one block each way; the headphones stay as they are. A new
-    one replaces the one before, and zero in either ends it."""
+    """The music goes down `db` decibels for `ms` milliseconds, in the game and in the
+    headphones, then back by itself: down in one block, back at 20 dB a second. One's
+    own voice in the headphones stays as it is. A new one replaces the one before, and
+    zero in either ends it."""
 
     db: float
     ms: int
@@ -352,6 +371,15 @@ class SendTestTone(Effect):
     the game hears, not through the gain or the duck of the music. A new one starts it
     over. With the voice muted, nothing plays; muting the voice during the beep cuts
     the rest, which does not play when the voice comes back."""
+
+
+@dataclass(frozen=True)
+class ToneSent(Event):
+    """`readers` counts the filters that read the ring when the sound took the request
+    in `of`. The event comes even when a mute got there first, and no beep plays."""
+
+    of: SendTestTone
+    readers: int
 
 
 @dataclass(frozen=True)

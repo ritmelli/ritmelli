@@ -13,6 +13,7 @@ from ritmelli.audio.messages import (
     Moved,
     SpliceDone,
     Started,
+    Starved,
     Unload,
 )
 
@@ -96,4 +97,5 @@ def test_a_repeat_on_before_the_handover_cancels_the_armed_one() -> None:
     rig.decks[0].end(1, BLOCK)
     rig.inbox.append(Loop(True))
     assert rig.heard(2) == [0.125, 0.0]
-    assert list(rig.outbox) == [SpliceDone(2, BLOCK, 30.0, False), STARTED]
+    starved = Starved(1, 2 * BLOCK)
+    assert list(rig.outbox) == [SpliceDone(2, BLOCK, 30.0, False), STARTED, starved]

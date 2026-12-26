@@ -1,55 +1,35 @@
-"""The page link of --mock: what a hosted page and the app say to each other, through
-link/. Every port answers it, and they all share one session.
+"""The page link of --mock: what a hosted page and the app say to each other. On any
+port, POST link/pass gives {"pass": "mock-1"}, which opens one link/live, a WebSocket
+with one JSON object in each message. The page says {"type": "hello", "protocol": 1,
+"pass": "mock-1"} within HELLO. It hears CAPS, {"type": "status", "is": "on"} and the
+state, and one more state at each change of the app, also when nothing it sees changed.
+The track holds only TRACK, and an item of the queue only ENTRY. Unlike the server of a
+hosted page, it hides no track that may not be from YouTube and no address in a ref.
+The age is how many seconds ago the song, the status or the anchor last changed, or null
+before the first change. A {"type": "beat"} comes every BEAT.
 
-POST link/pass gives {"pass": "mock-1"}, then mock-2 and so on. Each opens one socket.
-GET link/live is a WebSocket with one JSON object in each message. The page says
-{"type": "hello", "protocol": 1, "pass": "mock-1"} first, and then hears, in this order:
-- {"type": "caps", "role": "remote", "commands": [...]}, once.
-- {"type": "status", "is": "on"}, and again at each change: no_session when the session
-  is over, host_away when the app does not answer.
-- {"type": "state", "rev": 3, "state": {...}, "age": 1.5}, only while the status is on,
-  and one more at each change of the app, also when nothing the page sees changed. age
-  is how many seconds ago the track, the status or the anchor last changed, or null
-  before the first change. A track whose download ends is still the same track. A song
-  that starts over at the anchor it had is no change: no state goes out and age goes on.
-- {"type": "beat"}, every BEAT seconds.
+The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}, and only
+it hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false
+and the error of the app, with key, params and text. The link itself refuses a name that
+is not in COMMANDS with the key link.not_allowed, and any other while the status is not
+on, with link.host_away or link.no_session. The text is then the key too, and params is
+{"detail": "no answer"}. While the status is not on, the rev of a refusal is -1.
 
-The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
-hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
-an error with key, params and text, as the app gave them. The app never gets that id: it
-keeps the replies to the remote role by id, so a second page that says "7" would get the
-reply of the first. The link itself refuses with link.not_allowed a command that is not
-in caps, and with link.no_session or link.host_away any other while the status is not
-on. The params are then {"detail": "no answer"} and the text is the key. While the
-status is not on, the rev of a refusal is -1.
+POST link/api/command/<name>, on any port, plays the other end for all of them. After
+away the status is host_away, after leave it is no_session, and no state comes until
+back. drop closes every socket, and a new pass opens the link again.
 
-The server of a hosted page differs:
-- It sends a state only when what the page sees changed, so a page cannot wait for one
-  with the rev of its reply.
-- Its age is null until the deck changes: in a new session, and when the app comes back
-  with a change or with a song in loading. It stands while a song is paused or over, or
-  waits in loading for its stream, and a new status at the same anchor does not start it
-  again. Here age always counts from the last change. --mock never waits for a stream.
-- It refuses commands that come too fast, with link.slow_down, and args it does not
-  know, with link.not_allowed. This link lets the app answer both.
-- Of data it sends only outcome, title and position, and a long text can come cut. Of an
-  error of the app it sends only the key, as text too, and in params the title and the
-  same detail.
+The server of a hosted page sends a state only when what the page sees changed, so a
+page cannot wait for one with the rev of its reply. Its age can be null again after
+host_away or no_session. It also refuses a command that comes too fast, with
+link.slow_down, and args it does not take, with link.not_allowed. Of data it sends only
+outcome, title and position, and of an error of the app only the key and the title, with
+the text and the detail of a refusal.
 
-The state holds only playback.track, playback.status, playback.anchor, queue.items and
-mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
-similar, and an item of the queue also qid, album_title and album_artist. The server of
-a hosted page sends a track that may not be from YouTube with the title Link, a digest
-for its ref and no channel, thumb, video or album, and puts a digest in place of any
-other ref with an address. This link does neither.
-
-The socket closes with 4400 on a hello that is not valid, on a message over 4 KiB and on
-any other message after the hello, with 4401 on a pass that is wrong or used or when no
-hello comes in 5 s, with 4426 on another protocol, and with 1001 when the app stops.
-
-POST link/api/command/<name> plays the other end: away is an app that stops answering,
-leave ends the session, back turns the status on again, and drop closes every socket,
-with 1001.
+The socket closes with 4400 on a hello that is not valid, a message over MAX_BYTES or
+one after the hello that is no command, with 4401 on a wrong or used pass or no hello in
+time, with 4426 on another protocol, and with 1001 on drop or when the app stops, or
+1006 when a state was on its way.
 """
 
 import asyncio
@@ -135,6 +115,7 @@ class PageLink:
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
+        self._stopped = 0
 
     def join(self, made: web.Application, /) -> None:
         made.router.add_post("/link/pass", self._give)
@@ -174,7 +155,7 @@ class PageLink:
         socket = web.WebSocketResponse(max_msg_size=0)
         await socket.prepare(request)
         self._sockets.add(socket)
-        await socket.close(code=await self._greeted(socket))
+        await socket.close(code=self._stopped or await self._greeted(socket))
         return socket
 
     async def _greeted(self, socket: web.WebSocketResponse, /) -> int:
@@ -200,7 +181,7 @@ class PageLink:
         outbox = asyncio.Queue[str]()
         outbox.put_nowait(encode(CAPS))
         self._say([outbox])
-        self._senders[outbox] = asyncio.create_task(self._sent(socket, outbox))
+        self._senders[outbox] = sender = asyncio.create_task(self._sent(socket, outbox))
         try:
             while True:
                 match _read(await socket.receive()):
@@ -212,9 +193,11 @@ class PageLink:
                     }:
                         self._ask(outbox, id_, name, args)
                     case _:
-                        return INVALID
+                        break
         finally:
             outbox.put_nowait("")
+        await asyncio.wait([sender])
+        return INVALID
 
     async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
         due = self._loop.time() + BEAT
@@ -226,6 +209,8 @@ class PageLink:
                 except TimeoutError:
                     due += BEAT
                     text = encode({"type": "beat"})
+                if not text:
+                    break
                 await socket.send_str(text)
         del self._senders[outbox]
 
@@ -257,5 +242,6 @@ class PageLink:
             await socket.close(code=WSCloseCode.GOING_AWAY)
 
     async def _end(self, _: web.Application, /) -> None:
+        self._stopped = WSCloseCode.GOING_AWAY
         self._listening.close()
         await self._drop()
