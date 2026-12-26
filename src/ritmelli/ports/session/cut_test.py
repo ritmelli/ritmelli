@@ -118,6 +118,7 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
     latin = replace(NOW, title="x" * 1001)
     many = [*SHORT[:89], *each_huge(SHORT[0], latin.title).values()] * 10
     growing = queued(LETTER * (1000 + 2**n) for n in range(19))
+    growing += queued("\ufffd" * n for n in (1500, 2000, 2001, 200_000))
     snapshots: dict[str, Songs] = {
         "the title of the track, with no entry": (huge, []),
         "the title of the track, with 100 entries": (huge, SHORT[:100]),
@@ -145,6 +146,7 @@ def test_the_texts_are_cut_only_when_the_first_entries_do_not_fit_whole() -> Non
     snapshots: dict[str, Songs] = {
         "an entry too many": (NOW, SHORT[:1001]),
         "two entries too many": (NOW, SHORT),
+        "2,006 entries too many": (NOW, SHORT * 3),
         "1,001 too many, the last to stay huge": (NOW, queued(titles[1:] + titles)),
         "an entry too many, the only huge one": (long, queued(titles)),
         "long texts in 900 KB": (long, filled(900_000, long, 100)),
@@ -166,6 +168,7 @@ def test_as_many_entries_as_fit_stay_when_their_sizes_differ() -> None:
         for name, sizes in letters.items()
     }
     snapshots["only 200, each a long one"] = NOW, queued([LETTER * 1000] * 200)
+    snapshots["only 100, of 12 KB each"] = NOW, queued(["\U0001f3b5" * 1000] * 100)
     assert broken(snapshots) == []
 
 
