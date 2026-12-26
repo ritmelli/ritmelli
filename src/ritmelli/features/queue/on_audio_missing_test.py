@@ -1,9 +1,23 @@
-from ritmelli.features.playback.state import PlaybackState, Track
+from dataclasses import replace
+
+import pytest
+
+from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.kernel import Message, Outcome, Rejected, State
+from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import AudioMissing, FindAudio
+
+MISSING = AudioMissing(FindAudio("R2", lane="deck.load"))
+TWO = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
+LINK = "https://example.com/Two"
+OTHER = Download(
+    "youtube:other000001", "download", "", "done", 1.0, None, "r1", False, 0
+)
+BROUGHT = replace(OTHER, id=f"youtube:{LINK}", record_id="R2")
 
 
 def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do() -> None:
@@ -16,4 +30,25 @@ def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do() -> No
         effects=STOPPED,
         events=(DeckChanged(moved=True),),
         rejected=Rejected("queue.audio_missing", **why),
+    )
+
+
+@pytest.mark.parametrize("similar", [False, True])
+@pytest.mark.parametrize(
+    ("record", "job", "video"),
+    [
+        (TWO, OTHER, "AbcdefghijK"),
+        (replace(TWO, youtube_id=None), BROUGHT, LINK),
+    ],
+)
+def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
+    record: Record, job: Download, video: str, similar: bool
+) -> None:
+    track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
+    deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
+    library = LibraryState(shelf=(record,), downloads=(OTHER, job))
+    start, ref = State().put(library), f"youtube:{video}"
+    streamed = replace(deck, track=replace(track, ref=ref))
+    assert audio_missing(start.put(deck), MISSING) == Outcome(
+        start.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
     )

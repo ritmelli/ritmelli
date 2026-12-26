@@ -3,7 +3,7 @@ shelf = [
     {id = "r1", title = "One", duration = 200.0, youtube_id = "mockvideo01", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"},
     {id = "r2", title = "Horn", duration = 5.0, youtube_id = "mockvideo02", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"},
     {id = "r3", title = "Siren", duration = 200.0, youtube_id = "mockvideo03", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00", quick = true},
-    {id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"},
+    {id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"},
 ]
 
 [seed.playback]

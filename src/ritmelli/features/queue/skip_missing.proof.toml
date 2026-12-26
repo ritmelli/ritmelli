@@ -1,0 +1,18 @@
+[seed.library]
+shelf = [{id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+
+[seed.autoplay]
+on = false
+
+[seed.queue]
+items = [
+    {qid = "q1", ref = "shelf:mock:missing", title = "Gone", duration = 200.0},
+    {qid = "q2", ref = "shelf:mock:missing", title = "Gone"},
+]
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "youtube:mockvideo05", title = "Gone"}}
+state = {"transition.stage" = "armed", "queue.items" = [{qid = "q2", ref = "youtube:mockvideo05"}]}

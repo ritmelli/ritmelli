@@ -1,0 +1,44 @@
+from dataclasses import replace
+
+import pytest
+
+from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.on_audio_missing import audio_missing
+from ritmelli.features.transition.on_deck_changed_test import ONE
+from ritmelli.features.transition.on_next_changed_test import TWO as OTHER
+from ritmelli.features.transition.on_resolved import resolved
+from ritmelli.features.transition.state import TransitionState
+from ritmelli.kernel import Outcome, State
+from ritmelli.sources.effects import Resolve, Resolved
+from ritmelli.storage.effects import AudioMissing, FindAudio
+
+MISSING = AudioMissing(FindAudio("R2", lane="transition.next"))
+RECORD = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
+VIDEO = "youtube:AbcdefghijK"
+HEAD = Entry("q5", "shelf:R2", "Mine", 181.0)
+FINDING = TransitionState(stage="finding", qid="q5")
+PLAYING = State().put(LibraryState(shelf=(RECORD,))).put(PlaybackState(ONE, "playing"))
+
+
+@pytest.mark.parametrize(("similar", "on_air"), [(False, None), (True, ONE.ref)])
+def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
+    similar: bool, on_air: str | None
+) -> None:
+    head = replace(HEAD, similar=similar)
+    start = PLAYING.put(QueueState(items=(head, OTHER), shuffle=True)).put(FINDING)
+    streamed = QueueState(items=(replace(head, ref=VIDEO), OTHER), shuffle=True)
+    asked = Resolve(VIDEO, lane="transition.next", similar=similar, on_air=on_air)
+    missed = audio_missing(start, MISSING)
+    assert missed == Outcome(start.put(streamed), effects=(asked,))
+    ready = resolved(missed.state, Resolved(asked, "memory:two")).state
+    assert ready[TransitionState].stage == "planning"
+
+
+def test_a_missing_file_of_a_song_that_is_no_longer_next_asks_no_stream() -> None:
+    moved = PLAYING.put(QueueState(items=(OTHER, HEAD))).put(FINDING)
+    assert audio_missing(moved, MISSING).effects == ()
+    waiting = PLAYING.put(QueueState(items=(HEAD,)))
+    waiting = waiting.put(TransitionState(stage="waiting"))
+    assert audio_missing(waiting, MISSING) == Outcome(waiting)
