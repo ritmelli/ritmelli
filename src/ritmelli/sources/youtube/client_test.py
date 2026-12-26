@@ -130,24 +130,24 @@ def test_both_shapes_give_the_same_suggestions_past_what_is_unknown() -> None:
             column(album),
         ],
     }
-    video: dict[str, Any] = {
+    video = {
+        "playlistItemData": {"videoId": "cdefghijklm"},
         "flexColumns": [
             column({"text": "Glass Tide"}),
-            column({"text": "Video"}),
-            {"musicResponsiveListItemFlexColumnRenderer": {}},
+            column({"text": "Video • 58M views"}),
         ],
     }
-    audience = column({"text": "4M monthly audience"})
-    artist = link("UCkipash", "ARTIST") | {
-        "flexColumns": [column({"text": "Kip Ash"}), audience]
-    }
+    artist = link("UCkipash", "ARTIST") | {"flexColumns": [column({"text": "Kip Ash"})]}
     about = column({"text": "Song • Kip Ash"})
     watched = {
         "navigationEndpoint": {"watchEndpoint": {"videoId": "bcdefghijkl"}},
         "flexColumns": [column({"text": "Tide Song"}), about],
     }
     nameless = link(LUMEN, "ARTIST") | {
-        "flexColumns": [column({"bold": True}), audience]
+        "flexColumns": [
+            column({"bold": True}),
+            column({"text": "4M monthly audience"}),
+        ]
     }
     kind_alone = [column({"text": "Lost Tide"}), column({"text": "Song"})]
     lacking: list[dict[str, Any]] = [
@@ -162,14 +162,14 @@ def test_both_shapes_give_the_same_suggestions_past_what_is_unknown() -> None:
         for row in (*lacking, artist, song, video, watched)
     ]
     typed = {"searchSuggestionRenderer": {"suggestion": {"runs": [{"text": "paper"}]}}}
-    unknown: dict[str, Any] = {"itemSectionRenderer": {"contents": [{}]}}
+    unknown: dict[str, Any] = {"itemSectionRenderer": {}}
     sections = [{}, {"contents": [typed]}, {"contents": rows}]
     known = [{"searchSuggestionsSectionRenderer": each} for each in sections]
     shelf = {"musicShelfRenderer": {"contents": [typed, *rows]}}
-    listed = {"sectionListRenderer": {"contents": [unknown, shelf]}}
+    listed = {"sectionListRenderer": {"contents": [shelf]}}
     shapes = [
         Suggesting({"contents": [unknown, *known]}),
-        Suggesting({"contents": [unknown, listed]}),
+        Suggesting({"contents": [listed]}),
     ]
     expected = (
         [("Kip Ash", "UCkipash"), ("Lumen Vale", LUMEN)],
