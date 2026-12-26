@@ -178,9 +178,11 @@ class Relay(TestServer):
         mine = self.live = {("resume", resume): ""} if said["role"] == "remote" else {}
         old, self.holder = self.holder, held
         self.open = [each for each in self.open if each != old]
-        await self.swap_audio(None)
-        if old:
-            await old[0].close()
+        try:
+            await self.swap_audio(None)
+        finally:
+            if old:
+                await old[0].close()
         await socket.send_json(MUTED)
         while said["type"] != "caps" or said["role"] == "remote":
             said = await self.heard(socket, "caps", "state", "reply", "end")
@@ -286,6 +288,17 @@ async def ended(way: str, socket: Dialed, held: Held, /) -> None:
     assert (await socket.receive()).data == (4400 if way == "broken" else None)
 
 
+async def dropped_over(relay: Relay, pc: Client, role: str, /) -> list[Any]:
+    """What a link and its audio get from a new link that drops right after its caps."""
+    old, audio = await with_audio(relay, pc)
+    await welcomed(relay, pc)
+    wire = cast(Any, relay.open[-1][1])
+    text = json.dumps(CAPS | {"role": role})
+    wire.get_protocol().data_received(bytes([0x81, len(text)]) + text.encode())
+    wire.abort()
+    return [(await each.receive()).data for each in (old, audio)]
+
+
 async def closed(socket: Dialed, /) -> int | None:
     while not socket.closed:
         await socket.receive()
@@ -359,6 +372,9 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
             wire.abort()
             assert (await old.receive()).data == 1000
         assert await closed(await dialed(pc, AGAIN | dict([*relay.live]))) == 4401
+        relay.live["resume", relay.resume] = ""
+        got = [await dropped_over(relay, pc, role) for role in ("remote", "pc")]
+        assert got == [[1000, 1001]] * 2
 
     talk(said)
 
