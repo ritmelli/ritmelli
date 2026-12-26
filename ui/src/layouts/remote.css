@@ -1,26 +1,28 @@
-/* The page of the remote role: the player over the volume at the left, and at the right the field that asks for a song
-   over the queue, which scrolls alone. Below 700 px wide, one column in that order, and the page scrolls. The small
-   window at the end of this sheet holds the player alone. Whoever serves the page may set --inset-top and the other
-   three to the room to keep clear at each side; without them, the page keeps clear of the notch and the home bar. The
-   scroll bars are as faint as the one of the side panel of the desk. */
+/* From 700 px wide, two panes as tall as the window, where the queue scrolls alone. Below, one column, and the page
+   scrolls. The small window at the end of this sheet holds the player alone. Whoever serves the page may set
+   --inset-top and the other three to the room to keep clear at each side; without them, the page keeps clear of the
+   notch and the home bar. */
 [data-role="remote"] {
+  --home-bar: var(--inset-bottom, env(safe-area-inset-bottom));
   --top: max(16px, var(--inset-top, env(safe-area-inset-top)));
   --right: max(16px, var(--inset-right, env(safe-area-inset-right)));
-  --bottom: max(16px, var(--inset-bottom, env(safe-area-inset-bottom)));
+  --bottom: max(16px, var(--home-bar));
   --left: max(16px, var(--inset-left, env(safe-area-inset-left)));
 }
 [data-role="remote"] #app {
   display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); column-gap: 16px; height: 100dvh;
   padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
-/* Outside the small window below, a notice lies over the cover, so it covers no key of a page that is not scrolled. */
-[data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); }
-/* The parts of the player stack in the column of the pane, as wide as the column of the phone at most. The cover
-   shrinks down to its small square, then the pane scrolls. Under the name fitted-player, a low or narrow pane makes the
-   player give up more before that. */
+/* Outside the small window below, a notice lies over the cover, so it covers no key of a page that is not scrolled.
+   Over a key, it lets the press through: no notice of this role has a key of its own. */
+[data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); pointer-events: none; }
+/* The parts of the player stack in the column of the pane, up to 460px tall: the sum, rounded up, of the cover, 244px
+   tall, a title of one line, the artist, the time, the keys, the volume and their margins. A longer title shrinks the
+   cover down to its small square, so the keys stay under the hand that presses Next again. Then the pane scrolls. Under
+   the name fitted-player, a low or narrow pane makes the player give up more before that. */
 #pane-player {
-  display: flex; flex-direction: column; width: 100%; max-width: 480px; margin-inline: auto; overflow-y: auto;
-  container: player fitted-player / size; --player-gap: 4px;
+  display: flex; flex-direction: column; width: 100%; max-width: 480px; max-height: 460px; margin-inline: auto;
+  overflow-y: auto; container: player fitted-player / size; --player-gap: 4px;
 }
 #pane-player > #player { display: contents; }
 #pane-player > #mix { margin-inline: 16px; }
@@ -29,12 +31,12 @@
 #pane-queue > #queue {
   display: flex; flex-direction: column; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px;
 }
-/* The player takes the height of the window, up to the one its parts need with the whole cover. #app scrolls, and not
-   the document, so a song held at an edge of the window scrolls it, as the queue scrolls the box around it. */
+/* The player takes the height of the window over the home bar. #app scrolls, and not the document, so a song held at an
+   edge of the window scrolls it, as the queue scrolls the box around it. */
 @media (min-width: 320px) and (max-width: 699.98px) and (min-height: 260px) {
-  [data-role="remote"] #app { display: block; overflow-y: auto; scroll-padding-block: 6px; }
+  [data-role="remote"] #app { display: block; overflow-y: auto; scroll-padding-block: var(--top) var(--bottom); }
   [data-role="remote"] #notice { right: var(--right); }
-  #pane-player { height: min(100dvh - var(--top), 460px); margin-bottom: 16px; }
+  #pane-player { height: calc(100dvh - var(--top) - var(--home-bar)); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
 /* A small window, too low or too narrow for more, holds the player alone. Its pane clips nothing, so the focus ring of
