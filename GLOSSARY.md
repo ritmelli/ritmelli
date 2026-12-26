@@ -138,6 +138,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
 - passagem de volume = volume transition (only the volumes cross)
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
+- passo = step (one command, event or effect that the keeper ran, as a journal record: its name, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)
@@ -219,6 +220,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - véu = veil (the dark layer behind an open dialog or the open search)
 - vidro = glass (a surface that blurs and saturates the page behind it, in one of the three tiers)
 - vigia = watch (the thread that looks at the app at a steady pace and runs the health rules; it changes nothing)
+- vigia das travas = stall watch (the thread that asks the sound again and again whether it goes on, and records one that does not)
 - vista = pane (what the middle of the phone shows, one at a time: the player, the effects, the queue, the shelf or the search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz crua = raw voice (the microphone before the music, the effect and the mute)
