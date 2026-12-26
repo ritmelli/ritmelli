@@ -12,7 +12,7 @@ import tempfile
 import threading
 import tomllib
 from collections.abc import Generator, Iterator
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -38,10 +38,9 @@ ATOM = re.compile(r"[$^]|\\[bBdDsSwW]")
 QUANTIFIER = re.compile(r"(?:[*+?]|\{\d*,?\d*\})\??")
 Node = ast.stmt | ast.expr | ast.keyword | ast.pattern
 Site = tuple[str, ast.AST, str, Node]
-Case = tuple[str, bytes]
+Mutant = tuple[str, bytes]
 GIT_TIMEOUT = 60.0
 TESTS_TIMEOUT = 120.0
-OUT_OF_TIME = re.compile(rb"from pytest-timeout|\+ Timeout \+|the tests ran past")
 RUNNING: set[subprocess.Popen[bytes]] = set()
 STOPPING = threading.Event()
 
@@ -232,12 +231,12 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
     return source[:start] + new.encode() + source[end:]
 
 
-def failure(root: Path, tests: list[Path]) -> bytes | None:
+def failure(root: Path, tests: list[Path], *options: str) -> bytes | None:
     if not tests:
         return None
-    command = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
+    command = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *options]
     with subprocess.Popen(
-        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        [*command, *tests], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     ) as pytest:
         RUNNING.add(pytest)
         try:
@@ -290,10 +289,10 @@ def covering(root: Path, path: str) -> list[Path]:
     ]
 
 
-def cases(
+def mutants_of(
     source: bytes, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
-) -> list[Case]:
-    planned: list[Case] = []
+) -> list[Mutant]:
+    planned: list[Mutant] = []
     for function, parent, field, node in sites(ast.parse(source), "<module>"):
         made = [
             *removals(parent, field, node),
@@ -321,28 +320,30 @@ def copies(root: Path, planned: int) -> list[Path]:
 
 
 def uncaught(
-    pool: ThreadPoolExecutor,
-    path: str,
-    planned: list[Case],
-    tests: dict[Path, list[Path]],
+    pool: ThreadPoolExecutor, path: str, planned: list[Mutant], made: list[Path]
 ) -> list[str]:
-    free = [*tests]
+    root, free = made[0], [*made]
 
-    def answer(new: bytes) -> bytes | None:
+    def answer(copy: Path, n: int, *again: str) -> bytes | None:
+        (copy / path).write_bytes(planned[n][1])
+        cache = f"-ocache_dir={root / '.pytest_cache' / str(n)}"
+        return failure(copy, covering(copy, path), cache, *again)
+
+    def beside(n: int) -> bytes | None:
         mine = free.pop()
         try:
-            (mine / path).write_bytes(new)
-            return failure(mine, tests[mine])
+            return answer(mine, n)
         finally:
             free.append(mine)
 
-    beside = [pool.submit(answer, new) for _, new in planned if len(tests) > 1]
+    first = [pool.submit(beside, n) for n in range(len(planned)) if len(made) > 1]
     found: list[str] = []
-    for n, (line, new) in enumerate(planned):
-        output = beside[n].result() if beside else answer(new)
-        if beside and OUT_OF_TIME.search(output or b""):
-            wait(beside)
-            output = answer(new)
+    for n, (line, _) in enumerate(planned):
+        output = first[n].result() if first else answer(root, n)
+        if first and output is not None:
+            for each in first:
+                each.exception()
+            output = answer(root, n, "--lf") or answer(root, n)
         if output is None:
             found.append(shown(line))
     return found
@@ -351,25 +352,13 @@ def uncaught(
 def survivors(
     root: Path, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
 ) -> list[str]:
-    planned: list[Case] = []
-    broken: SyntaxError | None = None
-    try:
-        planned = cases((root / path).read_bytes(), path, lines, equivalent)
-    except SyntaxError as error:
-        broken = error
-    tests = {each: covering(each, path) for each in copies(root, len(planned))}
-    with side_by_side(len(tests)) as pool:
-        outputs = [*pool.map(failure, tests, tests.values())]
-        if len(tests) > 1 and outputs != [None] * len(tests):
-            tests = {root: tests[root]}
-            outputs = [failure(root, tests[root])]
-        if (output := outputs[0]) is not None:
-            sys.stderr.buffer.write(output)
-            failing = "the tests the check runs for it fail with no change"
-            return [shown(f"{path}: {failing}")]
-        if broken:
-            raise broken
-        return uncaught(pool, path, planned, tests)
+    if (output := failure(root, covering(root, path))) is not None:
+        sys.stderr.buffer.write(output)
+        return [shown(f"{path}: the tests the check runs for it fail with no change")]
+    planned = mutants_of((root / path).read_bytes(), path, lines, equivalent)
+    made = copies(root, len(planned))
+    with side_by_side(len(made)) as pool:
+        return uncaught(pool, path, planned, made)
 
 
 def copied(root: Path, into: Path) -> Path:

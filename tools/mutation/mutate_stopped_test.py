@@ -3,7 +3,6 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 import mutate
@@ -31,36 +30,24 @@ CHANGES = {
     "A = 1\nB = 1\npass\n": "values.py:3: <module>: C = 1 -> pass",
     "A = 1\nB = 1\nC = 2\n": "values.py:3: <module>: 1 -> 2",
 }
-FIRST, SECOND, *_ = CHANGES.values()
-OUT_OF_TIME = (
-    b"Failed: Timeout (>10.0s) from pytest-timeout.",
-    b"++++++++++ Timeout ++++++++++",
-    b"the tests ran past 120 s\n",
-)
+FIRST, SECOND, _, FOURTH, *_ = CHANGES.values()
+BUSY = """import tempfile
+from pathlib import Path
+
+import values
+
+RAN = Path(__file__).parents[1]
 
 
-class Pytest:
-    """A pytest that plays what the scenario says for the change in its copy."""
+def test_quick():
+    tempfile.mkdtemp("quick", dir=RAN)
 
-    def __init__(self, play: Callable[["Pytest"], bytes], root: Path) -> None:
-        self.play = play
-        self.case = case(root)
-        self.returncode = 0
-        self.killed = threading.Event()
 
-    def __enter__(self) -> "Pytest":
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        pass
-
-    def communicate(self, timeout: float) -> tuple[bytes, None]:
-        output = self.play(self)
-        self.returncode = len(output)
-        return output, None
-
-    def kill(self) -> None:
-        self.killed.set()
+def test_busy():
+    tempfile.mkdtemp("busy", dir=RAN)
+    if values.A == 2:
+        assert (RAN / "late").exists() or (RAN / "late").mkdir()
+"""
 
 
 def case(root: Path) -> int:
@@ -83,7 +70,7 @@ def test_a_survivor_shows_before_a_run_stopped_at_the_next_mutant(
     (tmp_path / "kinds.toml").write_text(KINDS, "utf-8")
     (tmp_path / "same.py").write_text(SAME, "utf-8")
 
-    def failure(root: Path, tests: list[Path]) -> None:
+    def failure(root: Path, tests: list[Path], *_: str) -> None:
         if "pass" in (root / "same.py").read_text("utf-8"):
             raise TimeoutError
 
@@ -123,7 +110,7 @@ def test_survivors_show_in_order_each_once_those_before_it_ended(
     second_ended, two_shown = threading.Event(), threading.Event()
     lines: list[str] = []
 
-    def failure(root: Path, tests: list[Path]) -> None:
+    def failure(root: Path, tests: list[Path], *_: str) -> None:
         if case(root) == 1:
             second_ended.wait(5)
         if case(root) == 2:
@@ -143,81 +130,99 @@ def test_survivors_show_in_order_each_once_those_before_it_ended(
     assert found == lines == [*CHANGES.values()]
 
 
-def test_a_case_out_of_time_beside_others_runs_again_with_nothing_beside_it(
+def test_a_failure_beside_others_counts_only_when_it_repeats_with_nothing_beside_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    plant(tmp_path, monkeypatch, 2)
-    second, again = threading.Event(), threading.Event()
-    ran: list[int] = []
-    beside: list[int] = []
+    root = tmp_path / "copy"
+    plant(root, monkeypatch, 2)
+    answers: list[list[bytes | None]] = [
+        [None],
+        [b"beside others", b"again"],
+        [b"beside others", None, None],
+        [b"beside others", None, b"another test"],
+        [None],
+    ]
+    again = threading.Event()
+    ran: list[tuple[int | str, ...]] = []
 
-    def failure(root: Path, tests: list[Path]) -> bytes | None:
-        ran.append(case(root))
-        if case(root) == 1 and ran.count(1) == 1:
-            second.wait(5)
-            return OUT_OF_TIME[0]
-        if case(root) == 1:
+    def failure(copy: Path, tests: list[Path], *options: str) -> bytes | None:
+        ran.append((case(copy), copy.name, *options))
+        if "--lf" in options:
             again.set()
-        if case(root) > 1:
-            second.set()
-            beside.extend([case(root)] if again.wait(0.1) else [])
-        return b"caught" if case(root) > 1 else None
+        if case(copy) == 4:
+            assert not again.wait(0.1)
+        return answers[case(copy)].pop(0)
 
     monkeypatch.setattr(mutate, "failure", failure)
-    assert mutate.survivors(tmp_path, "values.py", {1, 2}, set()) == [FIRST]
-    assert (sorted(ran), beside) == ([0, 0, 1, 1, 2, 3, 4], [])
+    found = mutate.survivors(root, "values.py", {1, 2}, set())
+    first, second, third = (
+        f"-ocache_dir={root / '.pytest_cache' / str(n)}" for n in range(3)
+    )
+    assert (found, ran[5:]) == (
+        [SECOND, FOURTH],
+        [
+            (1, "copy", first, "--lf"),
+            (2, "copy", second, "--lf"),
+            (2, "copy", second),
+            (3, "copy", third, "--lf"),
+            (3, "copy", third),
+        ],
+    )
 
 
-def test_each_time_limit_is_told_from_a_failure_and_counts_for_a_case_alone(
+@pytest.mark.timeout(20)
+def test_only_the_test_that_failed_runs_again_until_it_passes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ran: list[int] = []
-
-    def survivors(cores: int, output: bytes) -> list[str]:
-        def failure(root: Path, tests: list[Path]) -> bytes | None:
-            ran.append(case(root))
-            limited = case(root) == 1 or (case(root) == 2 and ran.count(2) == 1)
-            return output if limited else None
-
-        ran.clear()
-        monkeypatch.setattr(mutate, "failure", failure)
-        root = tmp_path / f"{cores}{OUT_OF_TIME.index(output)}"
-        plant(root, monkeypatch, cores)
-        return mutate.survivors(root, "values.py", {1}, set())
-
-    for output in OUT_OF_TIME:
-        assert (survivors(2, output), sorted(ran)) == ([SECOND], [0, 0, 1, 1, 2, 2])
-    assert (survivors(1, OUT_OF_TIME[0]), ran) == ([], [0, 1, 2])
+    plant(tmp_path / "copy", monkeypatch, 2)
+    (tmp_path / "copy/values_test.py").write_text(BUSY, "utf-8")
+    assert mutate.survivors(tmp_path / "copy", "values.py", {1}, set()) == [SECOND]
+    ran = [len([*tmp_path.glob(f"*{name}")]) for name in ("quick", "busy")]
+    assert ran == [4, 6]
 
 
 def test_an_error_in_one_case_ends_each_pytest_even_one_that_starts_meanwhile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     plant(tmp_path, monkeypatch, 3)
-    third, stopping = threading.Event(), threading.Event()
+    second, third, stopping = (threading.Event() for _ in range(3))
     opened: list[int] = []
     ended: dict[int, bool] = {}
 
-    def play(run: Pytest) -> bytes:
-        if run.case == 3:
-            third.set()
-        if run.case:
-            ended[run.case] = run.killed.wait(5)
-        if run.case == 3:
-            stopping.set()
-        return b""
+    class Pytest:
+        returncode = 0
 
-    def popen(command: list[object], cwd: Path, **_: object) -> Pytest:
-        opened.append(case(cwd))
-        if case(cwd) == 1:
-            third.wait(5)
-            raise OSError("planted")
-        if case(cwd) == 2:
-            stopping.wait(5)
-            time.sleep(0.05)
-        return Pytest(play, cwd)
+        def __init__(self, command: list[object], cwd: Path, **_: object) -> None:
+            self.case = case(cwd)
+            self.killed = threading.Event()
+            opened.append(self.case)
+            if self.case == 1:
+                third.wait(5)
+                raise OSError("planted")
+            if self.case == 2:
+                stopping.wait(5)
 
-    monkeypatch.setattr(subprocess, "Popen", popen)
+        def __enter__(self) -> "Pytest":
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            pass
+
+        def communicate(self, timeout: float) -> tuple[bytes, None]:
+            if self.case:
+                (second if self.case == 2 else third).set()
+                killed = self.killed.wait(5)
+                time.sleep(0.05)
+                ended[self.case] = killed
+            return b"", None
+
+        def kill(self) -> None:
+            self.killed.set()
+            if self.case == 3:
+                stopping.set()
+                second.wait(5)
+
+    monkeypatch.setattr(subprocess, "Popen", Pytest)
     with pytest.raises(OSError, match="planted"):
         mutate.survivors(tmp_path, "values.py", {1, 2, 3}, set())
     assert (ended.pop(2), ended.pop(3), {*ended.values()} <= {True}) == (True,) * 3

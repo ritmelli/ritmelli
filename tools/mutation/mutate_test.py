@@ -246,7 +246,7 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
         runpy.run_path(str(TOOL), run_name="__main__")
     code = done.value.code
     assert signal.signal(signal.SIGTERM, before) is signal.default_int_handler
-    assert [*tmp_path.glob("*-*")] == []
+    assert [*tmp_path.glob("tmp*")] == []
     failing = "bad/calls.py: the tests the check runs for it fail with no change\n"
     assert (written.getvalue().decode(), code) == (failing + SHOWN, 1)
     out, err = capfd.readouterr()

@@ -1,4 +1,3 @@
-import multiprocessing
 import subprocess
 import threading
 from pathlib import Path
@@ -13,7 +12,6 @@ FILES = {
     "filter/bench/out/bench.dll": "built",
     "build/other.dll": "built",
 }
-FAILING = "values.py: the tests the check runs for it fail with no change"
 
 
 @pytest.mark.timeout(10)
@@ -32,60 +30,31 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
     assert sorted(copies) == [".gitignore", *built]
 
 
-def ran(
-    root: Path, monkeypatch: pytest.MonkeyPatch, lines: set[int], alone: bytes | None
-) -> tuple[list[str], list[str]]:
-    copies = min(multiprocessing.cpu_count(), 2 * len(lines))
-    together = threading.Barrier(copies, timeout=5)
-    names: list[str] = []
-
-    def failure(copy: Path, tests: list[Path]) -> bytes | None:
-        assert tests == [copy / "values_test.py"]
-        names.append(copy.name)
-        if len(names) > copies:
-            return alone
-        assert (copy / "values.py").read_text("utf-8") == VALUES
-        together.wait()
-        return b"beside others" if copy.name.endswith("1") else None
-
-    monkeypatch.setattr(mutate, "failure", failure)
-    found = mutate.survivors(root, "values.py", lines, set())
-    return found, [*sorted(names[:copies]), *names[copies:]]
-
-
-def test_tests_that_fail_with_no_change_beside_others_and_alone_stop_the_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
-) -> None:
-    for cores, lines, names, output in (
-        (3, {1, 2, 3}, ["3", "3-1", "3-2", "3"], "alone"),
-        (8, {1}, ["8", "8-1", "8"], "alone"),
-        (1, {1}, ["1"], "beside others"),
-    ):
-        plant(tmp_path / str(cores), monkeypatch, cores)
-        found = ran(tmp_path / str(cores), monkeypatch, lines, b"alone")
-        assert found == ([FAILING], names)
-        assert capfd.readouterr() == (f"{FAILING}\n", output)
-
-
-def test_tests_that_fail_only_beside_others_judge_the_cases_one_at_a_time(
+def test_as_many_changes_run_at_once_as_cores_each_in_its_copy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = tmp_path / "3"
-    plant(root, monkeypatch, 3)
-    found, names = ran(root, monkeypatch, {1, 2, 3}, None)
-    assert found == [*CHANGES.values()]
-    assert names == ["3", "3-1", "3-2", *["3"] * 7]
+    def ran(
+        cores: int, lines: set[int], copies: list[str], caught: bytes | None
+    ) -> int:
+        together = threading.Barrier(len(copies), timeout=5)
+        names: list[str] = []
 
+        def failure(copy: Path, tests: list[Path], *_: str) -> bytes | None:
+            assert tests == [copy / "values_test.py"]
+            if (copy / "values.py").read_text("utf-8") == VALUES:
+                return None
+            names.append(copy.name)
+            together.wait()
+            return caught
 
-@pytest.mark.timeout(10)
-def test_a_syntax_error_shows_what_its_tests_say_before_it_stops_the_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    plant(tmp_path, monkeypatch, 2)
-    (tmp_path / "values.py").write_text("A =\n", "utf-8")
-    (tmp_path / "conftest.py").write_text("import values\n", "utf-8")
-    assert mutate.survivors(tmp_path, "values.py", {1}, set()) == [FAILING]
-    assert "SyntaxError" in capsys.readouterr().err
-    (tmp_path / "values_test.py").unlink()
-    with pytest.raises(SyntaxError):
-        mutate.survivors(tmp_path, "values.py", {1}, set())
+        monkeypatch.setattr(mutate, "failure", failure)
+        plant(tmp_path / str(cores), monkeypatch, cores)
+        found = mutate.survivors(tmp_path / str(cores), "values.py", lines, set())
+        assert found == ([] if caught else [*CHANGES.values()][: 2 * len(lines)])
+        made = sorted(each.name for each in tmp_path.glob(f"{cores}*"))
+        assert (made, sorted({*names})) == (copies, copies)
+        return len(names)
+
+    assert ran(3, {1, 2, 3}, ["3", "3-1", "3-2"], None) == 6
+    assert ran(8, {1}, ["8", "8-1"], None) == 2
+    assert ran(1, {1}, ["1"], b"caught") == 2
