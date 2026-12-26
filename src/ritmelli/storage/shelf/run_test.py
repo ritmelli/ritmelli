@@ -180,8 +180,7 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
             untitled,
         ],
         "downloads": [
-            {"ref": "a", "label": "L", "starts": 1},
-            {"ref": "c", "label": "L", "starts": 1},
+            *({"ref": ref, "label": "L", "starts": 1} for ref in "ac"),
             {"ref": "d", "label": "D", "starts": 0},
         ],
     }

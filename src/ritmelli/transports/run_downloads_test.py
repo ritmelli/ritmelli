@@ -15,8 +15,8 @@ from ritmelli.transports import run
 from ritmelli.transports.run_test import cold, no_pedal
 
 LINK = "https://downloads.example.com/a-long-folder-name/A-Song-With-A-Long-Name.mp3"
-IDS = {each: each for each in ("bbbbbbbbbbb", "aBcDeFgHiJk", "AbCdEfGhIjK")}
-SONGS = {**IDS, LINK: "A-Song~0f0f0f0f"}
+SONGS = {each: each for each in ("bbbbbbbbbbb", "aBcDeFgHiJk", "AbCdEfGhIjK")}
+SONGS[LINK] = "A-Song~0f0f0f0f"
 ACTIONS = ("save", "play_now", "enqueue", "delete", "shelf", "fail", "close")
 
 
@@ -107,9 +107,9 @@ def test_a_song_asked_for_goes_on_at_the_next_three_starts_until_it_is_on_the_sh
     draw = random.Random(1)
     for evening in range(6):
         runs = Runs(tmp_path / str(evening), live)
-        first = [*(("save", song) for song in SONGS), ("close", LINK)]
-        drawn = [(draw.choice(ACTIONS), draw.choice([*SONGS])) for _ in range(40)]
-        for name, song in first + drawn:
+        acts = [*(("save", song) for song in SONGS), ("close", LINK)]
+        acts += [(draw.choice(ACTIONS), draw.choice([*SONGS])) for _ in range(40)]
+        for name, song in acts:
             runs.act(name, song)
             runs.check()
         runs.keeper.stop()

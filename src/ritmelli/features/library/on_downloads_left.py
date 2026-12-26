@@ -11,8 +11,8 @@ def downloads_left(state: State, event: DownloadsLeft, /) -> Outcome[Result]:
     version put on the shelf is not asked for again."""
     shelf = state[LibraryState].shelf
     here = {f"youtube:{record.youtube_id}" for record in shelf}
-    left = [each for each in event.downloads if each.ref not in here]
     ended = tuple(each.ref for each in event.downloads if each.ref in here)
+    left = [each for each in event.downloads if each.ref not in here]
     for each in left:
         state = running(state, each.ref, each.label)
     sent = (DownloadAudio(each.ref, each.ref) for each in left)

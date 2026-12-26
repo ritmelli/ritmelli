@@ -3,12 +3,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from ritmelli.features.autoplay.state import VideoAlbumTrack, VideoTempo
-from ritmelli.features.library.state import (
-    DownloadAsked,
-    Record,
-    Tempo,
-    VideoLoudness,
-)
+from ritmelli.features.library.state import Record, Tempo, VideoLoudness
 from ritmelli.kernel import Event
 from ritmelli.storage.effects import (
     AudioFile,
@@ -55,8 +50,8 @@ def test_the_mock_keeps_each_shelf_with_its_new_files_and_emits_nothing() -> Non
     record = Record(
         "fixture0001", "One", 180.0, None, None, None, "2000-01-01T00:00:00"
     )
-    files, asked = (AudioFile("fixture0001", "a.webm"),), (DownloadAsked("a", "A"),)
-    shelf = SaveShelf((record,), files=files, asked=asked, ended=("b",))
+    files = (AudioFile("fixture0001", "fixture0001.webm"),)
+    shelf = SaveShelf((record,), files=files, asked=(), ended=("a",))
     events: list[Event] = []
     save_shelf(shelf, events.append)
     assert (shelves, events) == ([shelf], [])
