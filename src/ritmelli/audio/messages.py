@@ -42,6 +42,7 @@ class Load(AudioCommand):
     deck: int
     generation: int
     seconds: float
+    paused: bool = False
 
 
 @dataclass(frozen=True)
@@ -165,6 +166,11 @@ class Starved(AudioEvent):
 
 
 @dataclass(frozen=True)
+class Fed(AudioEvent):
+    token: int
+
+
+@dataclass(frozen=True)
 class Measured(AudioEvent):
     token: int
     lufs: float
@@ -237,7 +243,13 @@ class DuckGame(AudioCommand):
 
 @dataclass(frozen=True)
 class Tone(AudioCommand):
-    pass
+    token: int
+
+
+@dataclass(frozen=True)
+class ToneTaken(AudioEvent):
+    token: int
+    readers: int
 
 
 @dataclass(frozen=True)

@@ -67,10 +67,20 @@ export function screen(root, { send, mirror, t }) {
     });
   }
 
+  /**
+   * A screen reader can announce the line at each write, so a text it already has is not written again. Too few digits
+   * go through say, so each Enter says it again.
+   * @param {string} key
+   */
+  function sayOnce(key) {
+    const text = t(key);
+    if (message.textContent !== text) say(message, text);
+  }
+
   /** @param {string} code */
   async function pair(code) {
     input.readOnly = true;
-    say(message, t("pairing.connecting"));
+    sayOnce("pairing.connecting");
     const reply = await send("pair", { code, device: navigator.userAgent });
     if (reply.ok) return location.reload();
     input.readOnly = false;
@@ -85,7 +95,7 @@ export function screen(root, { send, mirror, t }) {
     const full = input.value.length === DIGITS;
     clearTimeout(timer);
     if (full) timer = setTimeout(() => pair(input.value), SEND_MS);
-    say(message, t(full ? "pairing.connecting" : "pairing.auto"));
+    sayOnce(full ? "pairing.connecting" : "pairing.auto");
     draw();
   });
   input.addEventListener("click", () => input.setSelectionRange(DIGITS, DIGITS));

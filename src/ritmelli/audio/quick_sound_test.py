@@ -52,7 +52,7 @@ def test_the_ninth_stops_the_oldest_by_name() -> None:
 
 def test_the_tone_is_0_4_s_of_880_hz_at_minus_18_db_past_the_gain_and_duck() -> None:
     mixer = Metered([Deck(2)], Levels(0.85), {}, lambda: None)
-    mixer.inbox.extend([DuckGame(db=20.0, frames=48000), Tone()])
+    mixer.inbox.extend([DuckGame(db=20.0, frames=48000), Tone(token=1)])
     game = np.concatenate([mixer.render().game.copy() for _ in range(41)])
     t = np.arange(19200) / 48000
     edges = np.minimum(1.0, np.minimum(t, 0.4 - t) / 0.02)
