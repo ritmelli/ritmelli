@@ -50,7 +50,7 @@ class Voice:
             self._microphone.owe_part()
 
     def turn(self, on: bool) -> None:
-        """The person turns the voice on or off. Off, nothing reads the microphone."""
+        """The person's choice. Off closes the microphone, and no more sound leaves."""
         if not on:
             self._turn_off()
         elif self._mic is None:
