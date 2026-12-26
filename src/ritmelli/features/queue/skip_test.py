@@ -1,5 +1,6 @@
-from ritmelli.audio.effects import ReadPosition, SilenceQuickSounds, StopDeck
+from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.skip import Skip, Stopped
 from ritmelli.features.queue.state import Entry, QueueState
@@ -42,7 +43,7 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
         .put(QueueState(history=(zero,)))
         .put(PlaybackState())
         .put(AutoplayState()),
-        effects=(StopDeck(lane="deck.load"), SilenceQuickSounds(lane="quick.find")),
+        effects=STOP,
         events=MOVED,
         result=Stopped(stopped=True),
     )

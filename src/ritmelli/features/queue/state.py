@@ -22,6 +22,7 @@ class Entry:
     tempo: Tempo | None = None
     video: str | None = None
     seed_title: str | None = None
+    from_youtube: bool = False
 
 
 @slice_
