@@ -9,6 +9,9 @@ items = [
     {qid = "q5", ref = "youtube:ooooooooooo", title = "Moved last", similar = true},
 ]
 
+[seed.autoplay]
+looked_up = [{ref = "youtube:ppppppppppp", track = {ref = "youtube:ooooooooooo", title = "Moved last", artist = "Mock", cover = "", duration = 180.0}}]
+
 [[step]]
 role = "phone"
 command = "move"
@@ -60,6 +63,13 @@ command = "play_now"
 args = {youtube_id = "nnnnnnnnnnn", title = "Moved too"}
 reply = {ok = true}
 state = {"playback.track" = {ref = "youtube:nnnnnnnnnnn", similar = false}, "queue.items" = [{qid = "q5", pinned = true}, {ref = "mock:one", seed_title = "Moved too"}, {ref = "mock:two", seed_title = "Moved too"}, {ref = "mock:three", seed_title = "Moved too"}, {ref = "mock:four", seed_title = "Moved too"}]}
+
+[[step]]
+role = "phone"
+command = "play_now"
+args = {youtube_id = "ppppppppppp", title = "Clip of moved last"}
+reply = {ok = true}
+state = {"playback.track" = {ref = "youtube:ppppppppppp"}, "queue.items" = [{ref = "mock:one"}, {ref = "mock:two"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five", seed_title = "Clip of moved last"}]}
 
 [[step]]
 role = "phone"

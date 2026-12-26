@@ -1,6 +1,6 @@
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.library.state import Tempo
+from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import Entry, QueueState
@@ -76,3 +76,13 @@ def test_a_chosen_video_or_live_takes_the_similar_out_a_similar_or_mock_not() ->
             (0, "youtube:ccccccccccc", None, "Live"),
         ],
     )
+
+
+def test_a_chosen_record_takes_its_moved_video_out_and_leaves_another_one() -> None:
+    record = Record("r1", "One", None, "aaaaaaaaaaa", None, None, "")
+    shelf = State().put(LibraryState(shelf=(record,)))
+    chosen = Entry("q1", "shelf:r1", "One")
+    same = Entry("q2", "youtube:aaaaaaaaaaa", "One", similar=True, pinned=True)
+    other = Entry("q3", "youtube:bbbbbbbbbbb", "Two", similar=True, pinned=True)
+    taken = advance(shelf.put(QueueState(items=(chosen, same, other))))
+    assert taken and taken[0][QueueState].items == (other,)
