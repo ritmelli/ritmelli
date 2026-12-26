@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T00:19:53+00:00", "tool": "lint-imports"},
+    {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-26T00:24:27+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "dbd1db9f0c23c9bba65128ad9b1256f9d8483816aafaa8ce8c12e4e5d14f4f01"
+  "fingerprint": "6a3ef0ab92c9283d79cdd0c75b27134c1725eb510af8741c7fa23349eac36910"
 }

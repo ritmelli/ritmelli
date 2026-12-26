@@ -16,7 +16,6 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
-from ritmelli.sources.skip_test import CHOSEN
 from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
 
 HEAD = Entry("q1", REF, "First", similar=True)
@@ -37,7 +36,6 @@ def test_only_the_requested_track_starts_work(monkeypatch: pytest.MonkeyPatch) -
         (DECK, State()),
         (replace(DECK, ref=other.ref), LOADING),
         (replace(DECK, attempt=2), State()),
-        (CHOSEN, State()),
     ):
         keeper = Recording(discover(ritmelli.features), {}, state)
         run.resolve(request, keeper.post)

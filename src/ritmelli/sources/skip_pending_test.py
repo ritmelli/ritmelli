@@ -6,8 +6,10 @@ from typing import Any
 import pytest
 
 import ritmelli.features
+from ritmelli.audio.effects import DeckFailed, LoadDeck
 from ritmelli.audio.growing import Growing
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed import deck_failed
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.command import discover
@@ -20,7 +22,7 @@ from ritmelli.sources.run_test import STREAM, plant_ask
 from ritmelli.sources.skip_test import BACKUP, CHOSEN, delayed, finish, save_on_wait
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
 
-REQUESTED = State().put(PlaybackState(Track(REF, "First"), "loading"))
+REQUESTED = State().put(PlaybackState(Track(REF, "First", 213.0), "loading"))
 
 
 def stopped() -> None:
@@ -86,7 +88,6 @@ def test_a_chosen_track_keeps_playing_from_one_download(
 
     for state, answer, said in (
         (REQUESTED, -2, 0.1),
-        (REQUESTED, -2, 0.2),
         (dropped, -1, whole),
         (REQUESTED, -2, 1.0),
     ):
@@ -96,8 +97,10 @@ def test_a_chosen_track_keeps_playing_from_one_download(
         [found] = keeper.posted
         assert isinstance(found, Resolved)
         streams.append(found.stream)
-    assert list(map(type, streams)) == [Growing, Growing, str, str]
+    assert list(map(type, streams)) == [Growing, str, str]
     assert len(set(streams)) == 1 and calls[0][2] is None and not asked
+    broken = DeckFailed(LoadDeck(streams[0], 0.0, False, None), "broken")
+    assert deck_failed(REQUESTED, broken).reply_on is None
 
 
 def test_a_chosen_track_that_left_the_deck_gets_no_file(

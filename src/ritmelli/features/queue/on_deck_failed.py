@@ -10,7 +10,10 @@ from ritmelli.sources.effects import Resolve
 def _has_backup(state: State, track: Track, load: LoadDeck) -> bool:
     if track.similar:
         return load.streaming
-    return load.stream.startswith("http") and not saving(state, track.ref)
+    live = not track.duration
+    if live or saving(state, track.ref):
+        return False
+    return load.stream.startswith("http")
 
 
 @on(DeckFailed)

@@ -10,7 +10,7 @@ from ritmelli.kernel import Outcome, Result, State, on
 @on(DownloadLost)
 def download_lost(state: State, event: DownloadLost, /) -> Outcome[Result]:
     match state[PlaybackState]:
-        case PlaybackState(track=Track(similar=True)) if any(
+        case _ if any(
             job.id == event.ref and not job.play
             for job in state[LibraryState].downloads
         ):

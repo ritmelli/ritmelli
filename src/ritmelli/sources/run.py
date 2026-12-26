@@ -76,13 +76,9 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _takes_file(effect: Resolve) -> bool:
-    return effect.similar or effect.stream_error is not None
-
-
 def _wanted(effect: Resolve, emit: Emit) -> None:
     owner = getattr(emit, "__self__", None)
-    if not _takes_file(effect) or not isinstance(owner, Keeper):
+    if not effect.takes_file or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
@@ -120,7 +116,7 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     try:
         name, target = children.split(effect.ref)
         prepared = None
-        if _takes_file(effect) and effect.attempt == 1 and name == "youtube":
+        if effect.takes_file and effect.attempt == 1 and name == "youtube":
             _wanted(effect, emit)
             stream = None
             if effect.lane == "deck.load":

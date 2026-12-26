@@ -14,12 +14,12 @@ from ritmelli.sources.effects import Resolve
 TWO = "youtube:bbbbbbbbbbb"
 RUNNING = Download(TWO, "download", "Two", "running", 0.5, None, None, True, 0.0)
 FORBIDDEN = DeckFailed(LoadDeck("https://two.invalid", 0.0, False, None), "403")
-LOADING = PlaybackState(Track(TWO, "Two"), "loading", starting=True)
+LOADING = PlaybackState(Track(TWO, "Two", 213.0), "loading", starting=True)
 MOVED = (DeckChanged(moved=True),)
 
 
 def test_an_entry_whose_deck_failed_stays_out_and_the_deck_says_why() -> None:
-    deck = State().put(PlaybackState(Track("mock:broken", "Broken")))
+    deck = State().put(PlaybackState(Track("mock:broken", "Broken", 213.0)))
     event = DeckFailed(
         LoadDeck("https://broken.invalid", 0.0, False, None), "mock stream broken"
     )
