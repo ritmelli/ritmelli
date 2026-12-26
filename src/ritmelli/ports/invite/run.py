@@ -46,15 +46,16 @@ def _asked(effect: FindInvite, /) -> Answer:
         https = urllib.request.HTTPSHandler(context=tls())
         opener = urllib.request.build_opener(Unmoved, https)
         with opener.open(request, timeout=TIMEOUT) as reply:
-            body = reply.read(MOST_BYTES + 1)
-            still_to_come = reply.length
-            if len(body) > MOST_BYTES or still_to_come:
+            body, head = reply.read(MOST_BYTES + 1), reply.headers
+            sizes = head.get_all("Content-Length", [])
+            whole = not head.defects and all(int(size) == len(body) for size in sizes)
+            if len(body) > MOST_BYTES or not whole:
                 return InviteUnreached(effect)
             status, said = reply.status, json.loads(body)
     except HTTPError as answer:
         gone = answer.code == 404
         return InviteRefused(effect) if gone else InviteUnreached(effect)
-    except (OSError, http.client.HTTPException, ValueError):
+    except (OSError, http.client.HTTPException, ValueError, RecursionError):
         return InviteUnreached(effect)
     match status, said:
         case 200, {"place": str(place), "by": str(by)} if _line(place) and _line(by):

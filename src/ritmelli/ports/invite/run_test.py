@@ -17,18 +17,18 @@ from ritmelli.ports.invite.effects import (
 )
 from ritmelli.update.download_test import local_url
 
-INVITE = "saturday-0123456789abcdef"
+INVITE = "Saturday-0123456789_aBcDeF"
 GOOD = '{"place": "Turma do sábado / Geral", "by": "Ana", "expires_in_s": 540}'.encode()
 CUT = 0
-MOVED = 302
 
 
 class Relay(http.server.BaseHTTPRequestHandler):
-    """Once its body is past the limit, it waits for the app to hang up first."""
+    """A field that is a number is a length. Once its body is past the limit, it waits
+    for the app to hang up first."""
 
     status: ClassVar[int] = 200
     body: ClassVar[bytes] = b""
-    announced: ClassVar[int | None] = None
+    fields: ClassVar[tuple[int | str, ...]] = ()
     asked: ClassVar[list[tuple[str, str | None, bytes]]] = []
 
     def do_POST(self) -> None:
@@ -38,10 +38,9 @@ class Relay(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"HTTP/1.1 2")
             return
         self.send_response(Relay.status)
-        if Relay.status == MOVED:
-            self.send_header("Location", "/elsewhere")
-        if Relay.announced is not None:
-            self.send_header("Content-Length", str(Relay.announced))
+        for given in Relay.fields:
+            field = given if isinstance(given, str) else f"Content-Length: {given}"
+            self.send_header(*field.split(": "))
         self.end_headers()
         self.wfile.write(Relay.body)
         if len(Relay.body) > run.MOST_BYTES:
@@ -58,7 +57,6 @@ class Relay(http.server.BaseHTTPRequestHandler):
 def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(urllib.request, "getproxies", dict)
     Relay.asked.clear()
-    Relay.announced = None
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
         yield
@@ -67,10 +65,8 @@ def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 pytestmark = pytest.mark.usefixtures("local_relay")
 
 
-def answer(
-    status: int, body: bytes, announced: int | None = None
-) -> tuple[FindInvite, Event]:
-    Relay.status, Relay.body, Relay.announced = status, body, announced
+def answer(status: int, body: bytes, *fields: int | str) -> tuple[FindInvite, Event]:
+    Relay.status, Relay.body, Relay.fields = status, body, fields
     sent = FindInvite(INVITE)
     told: SimpleQueue[Event] = SimpleQueue()
     run.find_invite(sent, told.put)
@@ -80,17 +76,19 @@ def answer(
 def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -> None:
     sent, event = answer(200, GOOD)
     assert event == InviteFound(sent, "Turma do sábado / Geral", "Ana")
-    body = b'{"invite": "saturday-0123456789abcdef"}'
+    body = b'{"invite": "Saturday-0123456789_aBcDeF"}'
     assert Relay.asked == [("/session/v1/invite", "application/json", body)]
 
 
 def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
+    kept = "\U0001f469\u200d\U0001f4bb\ufe0f  \u0928\u0940\u20dd\u02b0\u01c5\u2167\xbd1"
+    kept += "_-(\xab\xbb)+$^\U0001fae9\uf8ff\ud800"
     said = {
-        "place": f"\0\u2028 {'x' * 50}\u2029\u2028{'x' * 49} y\u2029",
-        "by": f"\u2029A\r\n\u2028\u2029{'n' * 100}\u2028",
+        "place": f"\0\u2028 {kept}{'x' * 24}\u2029\u2028{'x' * 49}\xa0y\u2029",
+        "by": f"\u2029\u3000{kept}\r\n\u2028\u2029{'n' * 100}\u2028",
     }
     sent, event = answer(200, json.dumps(said).encode())
-    assert event == InviteFound(sent, "x" * 99, "A" + "n" * 99)
+    assert event == InviteFound(sent, kept + "x" * 73, kept + "n" * 74)
 
 
 def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
@@ -99,15 +97,15 @@ def test_a_404_is_an_invite_that_was_used_or_expired() -> None:
 
 
 def test_any_other_status_is_no_answer_even_with_a_place() -> None:
-    for status in (202, 503):
+    for status in (202, 400, 410, 503):
         sent, event = answer(status, GOOD)
         assert event == InviteUnreached(sent)
 
 
 def test_a_text_that_is_blank_absent_or_no_text_is_no_answer() -> None:
     for said in (
-        {"place": " \n", "by": "Ana"},
-        {"place": "Here", "by": "\t"},
+        {"place": " \0", "by": "Ana"},
+        {"place": "Here", "by": "\0\u3000"},
         {"by": "Ana"},
         {"place": "Here"},
         {"place": 7, "by": "Ana"},
@@ -118,12 +116,23 @@ def test_a_text_that_is_blank_absent_or_no_text_is_no_answer() -> None:
 
 
 def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
-    said = b'{"place": "Here", "by": "Ana"}'
-    longest = said.ljust(4096)
-    sent, event = answer(200, longest, len(longest))
-    assert event == InviteFound(sent, "Here", "Ana")
-    sent, event = answer(200, said, len(said) + 1)
-    assert event == InviteUnreached(sent)
-    for body in (longest + b"!", longest + b" ", said[:-1]):
-        sent, event = answer(200, body)
+    said, coded = b'{"place": "Here", "by": "Ana"}', "Transfer-Encoding: chunked"
+    full, over = said.ljust(4096), said.ljust(4096) + b"!"
+    chunks = b"1\r\n{\r\n1d\r\n" + said[1:] + b"\r\n0\r\n\r\n"
+    padded, bom = "Content-Length: 30 ", b"\xef\xbb\xbf" + said
+    for body, *fields in ((full, 4096), (said, 30, padded), (bom,), (chunks, coded)):
+        sent, event = answer(200, body, *fields)
+        assert event == InviteFound(sent, "Here", "Ana")
+    joined, spaced = "Content-Length: 30, 128", "Content-Length : 128"
+    sizes = (31,), (-30,), (30, 128), (128, 30), (30, 30, 128), (joined,), (30, spaced)
+    bad: list[tuple[bytes, *tuple[int | str, ...]]] = [(said, *each) for each in sizes]
+    bad += [(over, 30, 4097), (chunks, coded, 128), (chunks[:-5], coded)]
+    bad += [(over,), (full + b" ",), (said[:-1],), (said * 2,), (b"\f" + said,)]
+    bad += [(said.replace(b"er", each),) for each in (b"\n", b"\xff")]
+    for body, *fields in bad:
+        sent, event = answer(200, body, *fields)
         assert event == InviteUnreached(sent)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run, "MOST_BYTES", 99_999)
+        sent, event = answer(200, b"[" * 99_999)
+    assert event == InviteUnreached(sent)

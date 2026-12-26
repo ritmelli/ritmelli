@@ -10,7 +10,7 @@ import pytest
 from ritmelli.kernel import Event
 from ritmelli.ports.invite import run
 from ritmelli.ports.invite.effects import FindInvite, InviteUnreached
-from ritmelli.ports.invite.run_test import CUT, GOOD, INVITE, MOVED, Relay, answer
+from ritmelli.ports.invite.run_test import CUT, GOOD, INVITE, Relay, answer
 from ritmelli.ports.invite.run_test import local_relay as local_relay
 
 
@@ -52,32 +52,37 @@ def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     coming = threading.Event()
-    asker: SimpleQueue[threading.Thread] = SimpleQueue()
-    opened = urllib.request.OpenerDirector.open
+    waited: list[tuple[threading.Thread, threading.Thread, float | None]] = []
+    opened, join = urllib.request.OpenerDirector.open, threading.Thread.join
 
     def late(opener: urllib.request.OpenerDirector, request: Any, **_: object) -> Any:
-        asker.put(threading.current_thread())
         coming.wait(5)
         return opened(opener, request)
 
+    def joined(asker: threading.Thread, limit: float | None = None) -> None:
+        waited.append((threading.current_thread(), asker, limit))
+        join(asker, limit)
+
     monkeypatch.setattr(run, "TIMEOUT", 0.2)
+    monkeypatch.setattr(threading.Thread, "join", joined)
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", late)
-    Relay.status, Relay.body = 200, GOOD
+    Relay.status, Relay.body, Relay.fields = 200, GOOD, ()
     sent = FindInvite(INVITE)
     told: SimpleQueue[Event] = SimpleQueue()
     run.find_invite(sent, told.put)
-    try:
-        assert told.get() == InviteUnreached(sent)
-    finally:
-        coming.set()
-        asker.get().join()
+    event = told.get()
+    coming.set()
+    [(teller, asker, limit)] = waited
+    join(asker)
+    join(teller)
+    assert (event, limit) == (InviteUnreached(sent), run.TIMEOUT)
     assert len(Relay.asked) == 1
     assert told.empty()
 
 
 @pytest.mark.usefixtures("local_relay")
 def test_a_redirect_is_no_answer_and_the_address_it_names_is_never_asked() -> None:
-    sent, event = answer(MOVED, b"")
+    sent, event = answer(302, b"", "Location: /elsewhere")
     assert event == InviteUnreached(sent)
     assert [path for path, *_ in Relay.asked] == ["/session/v1/invite"]
 
