@@ -254,23 +254,6 @@ def _watch_page(
     webview2.CoreWebView2.ProcessFailed += failed
 
 
-@_recorded("window.closed")
-def _closed(_sender: object, closed: "webview.FormClosedEventArgs", /) -> None:
-    """FormClosing comes while another program can still cancel the end of the session.
-    This one comes once it is certain."""
-    if str(closed.CloseReason) == "WindowsShutDown":
-        diagnostics.ended("session")
-
-
-def _follow(window: webview.Window, /) -> None:
-    def before_show() -> None:
-        window.native.FormClosed += _closed
-
-    window.events.before_show += before_show
-    window.events.shown += lambda: windows.append(window)
-    window.events.closed += windows.clear
-
-
 def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
     """Shows the page in the app window, or in the browser with no WebView2.
 
@@ -342,13 +325,18 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
         _restore(window, bounds, asked)
 
     window.events.before_show += before_show
+    _listed(window)
     window.events.maximized += tell
     window.events.restored += tell
     _remember(folder, window, place)
-    _follow(window)
     webview.start(
         gui="edgechromium", private_mode=False, storage_path=str(folder / WEBVIEW2_DATA)
     )
+
+
+def _listed(window: webview.Window, /) -> None:
+    window.events.shown += lambda: windows.append(window)
+    window.events.closed += windows.clear
 
 
 def _remember(

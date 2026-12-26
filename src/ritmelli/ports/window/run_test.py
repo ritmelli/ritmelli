@@ -116,7 +116,6 @@ class Window:
             SetBounds=self.set_bounds,
             Handle=SimpleNamespace(ToInt64=lambda: HWND),
             browser=SimpleNamespace(webview=webview2),
-            FormClosed=Fired(self, True),
         )
         self.done = done
         self.minimized = False

@@ -51,16 +51,12 @@ class WebView2:
 class Browser:
     webview: WebView2
 
-class FormClosedEventArgs:
-    CloseReason: object
-
 class Form:
     Handle: IntPtr
     Bounds: Rectangle
     RestoreBounds: Rectangle
     WindowState: object
     browser: Browser
-    FormClosed: DotNetEvent[FormClosedEventArgs]
     def SetBounds(self, x: int, y: int, width: int, height: int) -> None: ...
 
 class Window:
