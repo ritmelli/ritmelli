@@ -23,8 +23,8 @@ class AudioFile:
 
 @dataclass(frozen=True)
 class SaveShelf(Effect):
-    """The next starts, up to STARTS of `shelf/file.py`, ask again for each download
-    asked, until it is ended. The write that puts its record on the shelf ends it."""
+    """A limited number of the next starts ask again for each download asked, until it
+    is ended. The write that puts its record on the shelf ends it."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
