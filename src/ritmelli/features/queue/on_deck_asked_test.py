@@ -23,8 +23,9 @@ def test_the_load_takes_the_second_repeat_and_pause_unless_the_app_closes() -> N
     paused = PlaybackState(
         one, "paused", repeat=True, anchor=Anchor(0, 30.0), starting=True
     )
-    assert deck_asked(State(), asked) == Outcome(
-        State().put(paused), effects=(FIND,), events=MOVED
+    start = State().put(PlaybackState(one))
+    assert deck_asked(start, asked) == Outcome(
+        start.put(paused), effects=(FIND,), events=MOVED
     )
     closing = State().put(WindowState(closing=True))
     assert deck_asked(closing, asked) == Outcome(closing)
@@ -32,8 +33,10 @@ def test_the_load_takes_the_second_repeat_and_pause_unless_the_app_closes() -> N
 
 def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> None:
     zero, one = Track("mock:zero", "Zero"), Track("shelf:r1", "One", 200.0)
+    first = Record("r0", "Zero", None, None, None, None, "")
     other = Download("mock:zero", "download", "", "done", 1.0, None, "r0", False, 0.0)
-    start = State().put(LibraryState(downloads=(other,)))
+    library = LibraryState(shelf=(first, replace(first, id="r1")), downloads=(other,))
+    start = State().put(library)
     playing = start.put(PlaybackState(zero, "playing", anchor=Anchor(9, 12.0)))
     deck = PlaybackState(one, "loading", anchor=Anchor(0, 199.95), starting=True)
     after = start.put(QueueState(history=(zero,))).put(deck)

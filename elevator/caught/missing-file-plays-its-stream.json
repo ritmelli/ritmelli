@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/library/delete_deck_test.py", "rule": "command-cases-packed", "time": "2026-12-26T20:13:55+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T20:15:43+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "2d7132d92cf17bf1eac32e15b40ef286a5f9b508661c591815058d3c7785dcd0"
+  "fingerprint": "7e6675c6397a98537694765f492407b4bf9032835043951c41431e6e112675c3"
 }

@@ -1,9 +1,14 @@
-from ritmelli.features.library.state import LibraryState
-from ritmelli.features.queue.ops.video_of import video_of
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import State
 
 
-def same_refs(state: State, ref: str, /) -> set[str]:
+def refs_of(state: State, record: Record, /) -> set[str]:
     downloads = state[LibraryState].downloads
-    fetched = {each.id for each in downloads if f"shelf:{each.record_id}" == ref}
-    return {ref, video_of(state, ref), *fetched}
+    brought = {each.id for each in downloads if each.record_id == record.id}
+    return {f"shelf:{record.id}", f"youtube:{record.youtube_id}", *brought}
+
+
+def same_refs(state: State, ref: str, /) -> set[str]:
+    shelf = state[LibraryState].shelf
+    named = (refs_of(state, each) for each in shelf if f"shelf:{each.id}" == ref)
+    return next(named, {ref})

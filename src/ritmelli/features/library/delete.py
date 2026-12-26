@@ -22,7 +22,6 @@ from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import played_with
-from ritmelli.features.queue.ops.same_refs import same_refs
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
@@ -35,13 +34,12 @@ def _tempo_to_video(state: State, record: Record, /) -> Outcome[Result]:
     return keep_tempo(state, f"youtube:{record.youtube_id}", record.tempo)
 
 
-def _deck_off_shelf(state: State, ref: str, /) -> State:
-    deck, queue = state[PlaybackState], state[QueueState]
-    if deck.track is None or deck.track.ref not in same_refs(state, ref):
+def _deck_video_played(state: State, ref: str, /) -> State:
+    deck, queue = state[PlaybackState].track, state[QueueState]
+    if deck is None or deck.ref != ref:
         return state
     played = played_with(queue.played, video_of(state, ref))
-    held = replace(deck, track=replace(deck.track, ref=ref))
-    return state.put(replace(queue, played=played)).put(held)
+    return state.put(replace(queue, played=played))
 
 
 def _forget_video(state: State, video: str, before: State, /) -> State:
@@ -74,7 +72,7 @@ class Delete(Command):
             return Outcome(state, rejected=Rejected("library.missing"))
         ref = f"shelf:{self.id}"
         record = next(each for each in library.shelf if each.id == self.id)
-        counted = _deck_off_shelf(state, ref)
+        counted = _deck_video_played(state, ref)
         off_shelf = forget(counted.put(replace(library, shelf=shelf)), ref)
         kept = _forget_video(off_shelf, video_of(state, ref), state)
         handed = _tempo_to_video(kept, record)
