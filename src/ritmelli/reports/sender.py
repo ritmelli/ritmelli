@@ -31,15 +31,15 @@ LONGEST_ASKED = Constant(
 )
 
 
-class Choice(NamedTuple):
+class LastChoice(NamedTuple):
     """What the person chose last, and how many times in this run it was not a yes. Each
     of them still counts after the yes that follows it."""
 
     made: TelemetryState
     noes: int
 
-    def then(self, made: TelemetryState, /) -> "Choice":
-        return Choice(made, self.noes + (made.choice != "on"))
+    def then(self, made: TelemetryState, /) -> "LastChoice":
+        return LastChoice(made, self.noes + (made.choice != "on"))
 
 
 class Sender:
@@ -62,7 +62,7 @@ class Sender:
         self._installation = installation
         self._shown = shown
         self._may = may
-        self._choice = self._settled = Choice(TelemetryState(), 0)
+        self._choice = self._settled = LastChoice(TelemetryState(), 0)
         self._woken = Event()
         self._stopped = False
         self._failures = 0
@@ -71,7 +71,7 @@ class Sender:
     def start(self, telemetry: TelemetryState, /) -> None:
         """telemetry is the choice the app opens with. With no yes in it, the code that
         another run left goes first, with the reports that carry it."""
-        self._settled = Choice(telemetry, 0)
+        self._settled = LastChoice(telemetry, 0)
         self._choice = self._choice.then(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
@@ -124,7 +124,7 @@ class Sender:
             self._send(report)
         return 0.0
 
-    def _settle(self, choice: Choice, /) -> None:
+    def _settle(self, choice: LastChoice, /) -> None:
         """Each yes of this run draws another code, also one to a newer usage text with
         no no before it: what happened while that text had no answer comes before the
         code."""

@@ -165,10 +165,11 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 def chosen(
     patch: pytest.MonkeyPatch, folder: Path, when: str, *said: TelemetryState
 ) -> tuple[Run, set[str | None]]:
-    """The app opens with off or with no answer, over what another run left. The person
-    says yes, three reports wait, and the person says the rest as the sender asks about
+    """The app opens over what another run left. When said is one yes, it opens with a
+    yes to an older text. Else it opens with off or with no answer, and the person says
+    yes. Then three reports wait, and the person says the rest as the sender asks about
     a report, posts one or sleeps. Gives the run and the codes from before that."""
-    unsaid, codes = [*said], set[str | None]()
+    unsaid, codes = list[TelemetryState](), set[str | None]()
 
     def say(now: str) -> None:
         if now == when:
@@ -180,11 +181,16 @@ def chosen(
         say("asks")
         return leaves
 
+    def agree() -> None:
+        assert Installation(folder).id is None
+        run.choose(YES)
+
     def fill() -> None:
         codes.add(run.code.id)
+        unsaid.extend(said)
         run.put("a", installation=run.code.id)
-        run.put("c", installation=None, by_person=True)
         run.put("d", installation=run.code.id, by_person=True)
+        run.put("c", installation=None, by_person=True)
         run.sender.wake()
 
     run = Run(patch, folder, OFFLINE, TAKEN, may=may)
@@ -192,17 +198,22 @@ def chosen(
     codes.add(run.code.id)
     run.put("left", installation=run.code.id)
     run.on_post = partial(say, "posts")
-    yes = partial(run.choose, YES)
-    run.meanwhile = [yes, fill, partial(say, "sleeps"), nothing]
-    run.sender.start(NO if when == "asks" else TelemetryState())
+    run.meanwhile = [fill, partial(say, "sleeps"), nothing]
+    if said == (YES,):
+        run.choice = OLDER
+    else:
+        run.choice = NO if when == "asks" else TelemetryState()
+        run.meanwhile.insert(0, agree)
+    run.sender.start(run.choice)
     return run, codes
 
 
-def test_a_no_takes_back_what_carries_the_code_also_with_a_yes_right_after_it(
+def test_a_no_or_a_newer_yes_takes_back_what_carries_the_code_before_the_next_post(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     posted = {"asks": "cc", "posts": "ac", "sleeps": "ac"}
-    cases = product(posted, ((NO,), (NO, YES)), (False, True))
+    cases = [*product(posted, ((NO,), (NO, YES)), (False, True))]
+    cases += product(("asks",), ((YES,),), (False, True))
     for n, (when, said, refusing) in enumerate(cases):
         folder = tmp_path / f"{n}"
         with monkeypatch.context() as other:
@@ -211,7 +222,7 @@ def test_a_no_takes_back_what_carries_the_code_also_with_a_yes_right_after_it(
             run, codes = chosen(other, folder, when, *said)
         assert run.posted == [*zip((0, sender.RETRIES[0]), posted[when], strict=True)]
         after = Installation(folder)
-        assert len(codes) == 2 and after.id not in codes
+        assert len(codes) == 1 + (NO in said) and after.id not in codes
         assert (after.id is None) == (said == (NO,))
         stayed = [Report.read(each) for each in Spool(folder).waiting()]
         assert [each.id for each in stayed if each] == (
