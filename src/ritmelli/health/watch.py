@@ -1,6 +1,6 @@
 """The thread that runs the health rules while the app is open. It reads the state and
-the meter, and changes neither. It loads the rules too: when one does not load, none
-runs and a fault says so, but the app still opens."""
+the meter, takes each deck end, and changes nothing in the app. It loads the rules
+too: when one does not load, none runs and a fault says so, but the app still opens."""
 
 import configparser
 import importlib
@@ -13,6 +13,7 @@ from threading import Event, Thread
 
 from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
+from ritmelli.health import ends
 from ritmelli.health import rules as folder
 from ritmelli.health.episode import LOOK_S, Episode
 from ritmelli.health.rule import Look, Rule, rules
@@ -70,7 +71,8 @@ def start(
         seen = Watch(found)
         while True:
             if (heard := meter()) is not None:
-                seen.see(Look(time.monotonic(), snapshot().state, heard, data_folder))
+                at, state, end = time.monotonic(), snapshot().state, ends.taken()
+                seen.see(Look(at, state, heard, data_folder, end))
             if stopped.wait(LOOK_S):
                 return
 
