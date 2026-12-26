@@ -2,6 +2,7 @@ from typing import get_args
 
 import pytest
 
+from ritmelli.features.reports.draft_report_test import QUIET
 from ritmelli.features.reports.on_report_refused import report_refused
 from ritmelli.kernel import Outcome, Rejected, State, message
 from ritmelli.ports.reports.effects import (
@@ -12,6 +13,7 @@ from ritmelli.ports.reports.effects import (
 )
 
 
+@pytest.mark.parametrize("start", [State(), QUIET])
 @pytest.mark.parametrize(
     ("of", "asked", "reasons"),
     [
@@ -24,11 +26,14 @@ from ritmelli.ports.reports.effects import (
     ],
 )
 def test_each_reason_is_a_refusal_of_its_command_with_a_text_and_nothing_written(
-    of: FreezeReport | KeepReport, asked: str, reasons: tuple[RefusedReason, ...]
+    start: State,
+    of: FreezeReport | KeepReport,
+    asked: str,
+    reasons: tuple[RefusedReason, ...],
 ) -> None:
     for reason in reasons:
         refused = Rejected(f"{asked}.{reason}")
-        assert report_refused(State(), ReportRefused(of, reason)) == Outcome(
-            State(), rejected=refused
+        assert report_refused(start, ReportRefused(of, reason)) == Outcome(
+            start, rejected=refused
         )
         assert message(report_refused.__module__, refused.key).text

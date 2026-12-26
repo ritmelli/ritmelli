@@ -1,5 +1,11 @@
 [[step]]
 role = "pc"
+command = "list_reports"
+args = {}
+reply = {ok = true, data = {reports = []}}
+
+[[step]]
+role = "pc"
 command = "draft_report"
 args = {}
 reply = {ok = true, data = {id = "00000000000000000000000000000000"}}
