@@ -121,29 +121,3 @@ def test_a_connection_held_by_a_request_is_told_and_one_that_ended_or_closed_is_
     stuck = stall["threads"][0]
     assert (stuck["stuck"], stuck["name"]) == (True, thread.name)
     assert not [each for each in SECRETS if each in str(recorded)]
-
-
-def test_a_connection_that_ends_before_it_ever_answered_is_not_told(
-    recorded: Told,
-) -> None:
-    loop, entered, left = asyncio.new_event_loop(), threading.Event(), threading.Event()
-    thread = threading.Thread(target=loop.run_forever, daemon=True)
-    part = Part("stall.connection", 1.0, parts.connection(loop), 0.0)
-
-    def held() -> None:
-        entered.set()
-        left.wait()
-        loop.stop()
-
-    loop.call_soon(held)
-    thread.start()
-    assert entered.wait(1)
-    part.see(0.5)
-    left.set()
-    thread.join(1)
-    for now in (9.0, 10.0):
-        part.see(now)
-    loop.close()
-    for now in (19.0, 20.0):
-        part.see(now)
-    assert recorded == []

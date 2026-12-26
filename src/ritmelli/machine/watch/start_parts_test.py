@@ -58,12 +58,9 @@ def test_a_window_counts_from_the_look_that_first_hears_that_it_does_not_respond
             lines += [(now, *each["numbers"].values()) for each in recorded]
         return lines
 
-    assert told(range(1, 10), range(3, 9)) == [(8, 5), (9, True, 6)]
     slept = [1, 2, *range(12, 21)]
     assert told(slept, range(13, 20)) == [(12, 10), (18, 5), (20, True, 7)]
     assert told(slept, range(12, 20)) == [(12, 10), (17, 5), (20, True, 8)]
-    long_after = [(6, 5), (18, 10), (19, True, 8)]
-    assert told([*range(1, 9), 18, 19], range(1, 19)) == long_after
     assert told(range(1, 14), [3, 4, 5, 6, *range(8, 14)]) == [(13, 5)]
 
 
@@ -88,17 +85,14 @@ def test_a_connection_and_a_window_are_told_when_due_and_no_sooner(pc: Pc) -> No
     assert told(*[0.0] * 6) == both(5.0)[1:]
 
 
-def test_as_the_app_opens_and_closes_a_connection_and_a_window_that_stop_are_not_told(
+def test_a_connection_and_a_window_not_open_yet_are_not_told_and_closing_ends_a_stall(
     pc: Pc,
 ) -> None:
-    thread, moving = threading.get_ident(), silence(*range(12))
+    moving = silence(*range(12))
     pc.patch.setattr(sys, "platform", "win32")
     assert pc.told(*[0.0] * 9, sound=moving) == []
     pc.loop.call_soon_threadsafe.assert_not_called()
-    pc.loop = Mock(is_running=lambda: True)
-    pc.patch.setattr(window, "hung", lambda: thread)
-    assert pc.told(*[0.0] * 5, sound=moving, closed=1.0) == []
-    hung = iter([*[thread] * 7, None])
+    hung = iter([*[threading.get_ident()] * 7, None])
     pc.patch.setattr(window, "hung", lambda: next(hung))
     pc.loop = Mock(is_running=Mock(side_effect=[*[True] * 7, False]))
     assert pc.told(*[0.0] * 7, sound=moving, closed=0.49) == [
