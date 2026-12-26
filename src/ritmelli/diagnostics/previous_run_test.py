@@ -68,7 +68,7 @@ def test_a_damaged_line_hides_no_other_and_a_run_goes_on_from_the_copy(
         for n in range(3):
             diagnostics.health("a.wrong", opens=True, n=n)
     [start, *told] = file.read_bytes().splitlines(keepends=True)
-    damaged = [b"\0" * 9, b'{"opens": true, "\xff', b"5", b"[" * 20_000]
+    damaged = [b"\0" * 9, *[b'{"opens": true, "\xff'] * 3, b"5", b"[" * 20_000]
     file.write_bytes(b"".join([start, *told[:3], *(b"%b\n" % d for d in damaged)]))
     whole = journal.previous_of(file)
     assert whole and [len(whole.last), len(whole.opened)] == [3, 3]
