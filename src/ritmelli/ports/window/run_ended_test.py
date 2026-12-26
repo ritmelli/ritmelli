@@ -8,13 +8,21 @@ from typing import Any, override
 import pytest
 
 from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.journal import FILE, journal
+from ritmelli.diagnostics.journal_test import lines
 from ritmelli.diagnostics.trace_test import SECRETS
 from ritmelli.ports.window import run
 from ritmelli.ports.window.effects import WindowShown
 from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 
 
-class Kind(Enum):
+class DotNetEnum(Enum):
+    @override
+    def __str__(self) -> str:
+        return self.name
+
+
+class Kind(DotNetEnum):
     BrowserProcessExited = 0
     RenderProcessExited = 1
     RenderProcessUnresponsive = 2
@@ -22,14 +30,20 @@ class Kind(Enum):
     UtilityProcessExited = 4
     GpuProcessExited = 6
 
-    @override
-    def __str__(self) -> str:
-        return self.name
+
+class CloseReason(DotNetEnum):
+    WindowsShutDown = 1
+    UserClosing = 3
+    TaskManagerClosing = 4
 
 
 class Broken:
     @property
     def ProcessFailedKind(self) -> Kind:
+        return planted()
+
+    @property
+    def CloseReason(self) -> CloseReason:
         return planted()
 
 
@@ -130,6 +144,8 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
         webview2.CoreWebView2InitializationCompleted.set(webview2, None)
         monkeypatch.setattr(run, "_maximized", planted)
         window.webview2_started()
+        window.events.shown.set()
+        window.native.FormClosed.set(window.native, Broken())
 
     shown = WindowShown(True, False)
     done = since_start(lived(monkeypatch, tmp_path, life))
@@ -141,6 +157,28 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
         ("window.page_failed", True, "planted"),
         ("window.started", True, "_watch_page"),
         ("window.started", True, "planted"),
+        ("window.closed", True, "planted"),
     ]
     assert not caplog.records
     assert not [each for each in SECRETS if each in json.dumps(recorded)]
+
+
+@pytest.mark.parametrize(
+    ("reason", "cause"),
+    [
+        (CloseReason.WindowsShutDown, "session"),
+        (CloseReason.UserClosing, "closed"),
+        (CloseReason.TaskManagerClosing, "closed"),
+    ],
+)
+def test_only_a_window_that_windows_closes_ends_the_run_with_the_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: CloseReason, cause: str
+) -> None:
+    def life(window: Window) -> None:
+        window.events.before_show.set()
+        window.native.FormClosed.set(None, SimpleNamespace(CloseReason=reason))
+
+    with journal(tmp_path / "logs", {}):
+        lived(monkeypatch, tmp_path, life)
+    last = lines(tmp_path / "logs" / FILE)[-1]
+    assert (last["kind"], last["cause"]) == ("end", cause)

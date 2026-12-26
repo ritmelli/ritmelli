@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T17:42:48+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/diagnostics/journal_refused_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T17:42:48+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "65fd08aaac6a304d06af2d28ebe1eaaab89b91065eb69dd683a15ac6e51037f5"
+}

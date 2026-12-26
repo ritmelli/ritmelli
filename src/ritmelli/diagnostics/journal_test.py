@@ -78,7 +78,7 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     made.end("closed")
     leave.set()
     join(writer)
-    assert (writer.daemon, waited, slept) == (True, [1.0], [0.002] * 251)
+    assert (writer.daemon, waited, slept) == (True, [1.0], [])
     [_, *told, end] = lines(tmp_path / journal.FILE)
     assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 2)
 
