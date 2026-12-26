@@ -31,10 +31,10 @@ export function nextOnAir(mirror) {
 /**
  * The second of the track on the deck: the meter's once the deck started the track and the meter is newer than the
  * anchor, else the anchor's. The anchor is at frame 0 until the deck starts the track, while the meter still reads the
- * track before it. A pause reaches the state before its anchor does. A meter at the frame of a seek still reads the
- * second before it. A meter of a track that came on air after the anchor reads the next one, before the state of its
- * handover comes. The track on the deck is then at the second the sound handed it over at, `out_seconds` of the meter,
- * moved on by the frames since the next one came on air, at `speed_out` of the plan coming, or at 1 with none.
+ * track before it. A pause reaches the state before its anchor does. A meter at the frame of a seek in a pause still
+ * reads the second before it. A meter of a track that came on air after the anchor reads the next one, before the state
+ * of its handover comes. The track on the deck is then at the second the sound handed it over at, `out_seconds` of the
+ * meter, moved on by the frames since the next one came on air, at `speed_out` of the plan coming, or at 1 with none.
  * @param {Tools["mirror"]} mirror
  */
 export function deckSecond(mirror) {
