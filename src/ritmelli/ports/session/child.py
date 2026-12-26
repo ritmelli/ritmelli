@@ -4,7 +4,6 @@ import asyncio
 import json
 from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
-from functools import partial
 from typing import Any, NamedTuple
 
 from aiohttp import ClientSession
@@ -40,13 +39,11 @@ async def first[T](*works: Coroutine[Any, Any, T]) -> T:
 
 
 class Child:
-    """The resume, the caps, the commands and the snapshots outlive a dropped link."""
-
     def __init__(
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
-        self._made = partial(Link, asked.relay, asked.app, out)
-        self._link, self._dropped = self._made(), asyncio.Event()
+        self._made = lambda: Link(asked.relay, asked.app, out)
+        self._link, self._next = self._made(), asyncio.Event()
         self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
@@ -83,15 +80,16 @@ class Child:
         return await self._relink.run()
 
     async def _once(self, up: Callable[[], None]) -> str | None:
-        """What came before a failure is still read: an `end` in it is the reason."""
-        link, code = self._made(), 1000
+        """What came before a failure is still read: an `end` in it is the reason. What
+        still waits on the last link had 1 s or more between the two to fail alone."""
+        self._next.set()
+        self._next, link, code = asyncio.Event(), self._made(), 1000
         try:
             with suppress(OSError):
                 welcome = await link.open(invite=self._invite, resume=self._resume)
                 self._resume = welcome.resume
                 try:
-                    works = self._ended(link, up=True), self._tell(link, up)
-                    return await first(*works)
+                    return await first(self._ended(link, up=True), self._tell(link, up))
                 except OSError:
                     async with asyncio.timeout(0):
                         return await self._ended(link, up=False)
@@ -102,11 +100,9 @@ class Child:
             return "refused"
         finally:
             if self._goodbye:
-                await self._commands.close()
                 await link.end(self._goodbye)
             else:
                 await link.close(code)
-                self._dropped.set()
 
     async def _ended(self, link: Link, *, up: bool) -> str:
         """The reason in the `end` of the relay. Replies go out between the commands."""
@@ -118,9 +114,8 @@ class Child:
         return str(message["reason"])
 
     async def _tell(self, link: Link, up: Callable[[], None]) -> None:
-        """The replies go to this link only from here on: one before its caps would
-        break the protocol."""
-        self._link, self._dropped = link, asyncio.Event()
+        """The replies go to this link from here on, so none goes before its caps."""
+        self._link = link
         await link.say(self._offered)
         self._states.again()
         up()
@@ -132,12 +127,17 @@ class Child:
         while not self._caps.empty():
             self._offered = self._caps.get_nowait()
             await self._link.say(self._offered)
-        sent = asyncio.gather(self._link.say(snapshot), return_exceptions=True)
-        if failed := (await asyncio.shield(sent))[0]:
+        await self._say(snapshot)
+
+    async def _say(self, message: Mapping[str, Any] | str) -> None:
+        """Goes on until the next link when its caller is cancelled."""
+        sent = first(self._link.say(message), self._next.wait())
+        done = asyncio.gather(sent, return_exceptions=True)
+        if isinstance(failed := (await asyncio.shield(done))[0], Exception):
             raise failed
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         """One that does not go out before the drop is lost: the relay asks again."""
         with suppress(OSError):
-            if not await first(self._link.say(reply), self._dropped.wait()):
-                self._states.replied(reply["rev"])
+            await self._say(reply)
+            self._states.replied(reply["rev"])
