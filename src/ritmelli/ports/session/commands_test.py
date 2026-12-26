@@ -122,7 +122,8 @@ def test_the_command_after_100_replies_that_wait_drops_the_link(
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    """A reply that fails does not count, and leaves nothing in the log."""
+    """A reply that fails does not count. This code neither records nor logs its error:
+    only asyncio tells it, and this test leaves that out."""
     post = AsyncMock(return_value=DONE)
     held = [asyncio.Event().wait() for _ in range(100)]
     say: Any = Mock(side_effect=[OSError(FOLDER), *held])

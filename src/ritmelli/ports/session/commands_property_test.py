@@ -150,11 +150,13 @@ class Session:
 async def sequence(
     seed: int, kept: int, most: int, alone: int, answers: list[Any]
 ) -> list[str]:
-    """An hour goes by in each turn of the loop. An even seed closes with none alive."""
+    """An hour goes by in each turn of the loop. An even seed closes with none alive.
+    It gives the kind of each step, and the errors of replies that asyncio told."""
     loop, idle = asyncio.get_running_loop(), seed % 2 == 0
-    gone = {repr(each()) for each in (ConnectionResetError, *(GONE if alone else ()))}
-    broke = {*gone}
-    loop.set_exception_handler(lambda _, told: broke.add(repr(told.get("exception"))))
+    ways = (ConnectionResetError, *(GONE if alone else ()))
+    gone = {repr(way()) for way in ways if way is not asyncio.CancelledError}
+    broke = list[str]()
+    loop.set_exception_handler(lambda _, why: broke.append(repr(why.get("exception"))))
     session = Session(seed, kept, most, alone, answers)
     steps = list[tuple[str, object]]()
     while len(steps) < 150 or {not session.running, not session.waiting} != {idle}:
@@ -173,11 +175,12 @@ async def sequence(
     await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
     session.commands.take({})
     left = [*session.got.mock_calls, *session.ended, *asyncio.all_tasks()]
-    assert (left, broke) == ([asyncio.current_task()], gone), f"seed {seed}, closed"
-    return [kind for kind, _ in steps]
+    assert left == [asyncio.current_task()], f"seed {seed}, closed"
+    assert {*broke} <= gone, f"seed {seed}, closed"
+    return [*(kind for kind, _ in steps), *broke]
 
 
-@pytest.mark.parametrize(("most", "alone", "kinds"), [(1000, 0, 12), (3, 4, 15)])
+@pytest.mark.parametrize(("most", "alone", "kinds"), [(1000, 0, 13), (3, 4, 19)])
 @patch.multiple("time", monotonic=HOURS, time=HOURS)
 @patch.multiple("ritmelli.ports.session.commands", REQUESTS_AT_ONCE=2, OTHERS_AT_ONCE=3)
 def test_commands_in_any_order_bring_what_the_rules_say(
