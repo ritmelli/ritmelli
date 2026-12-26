@@ -56,7 +56,7 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     inside, leave = threading.Event(), threading.Event()
-    slept, waited = list[float](), list[float | None]()
+    slept, waited = list[float](), list[tuple[float | None, bool]]()
     join = threading.Thread.join
 
     def stuck() -> Record:
@@ -65,7 +65,10 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
         return {}
 
     def joined(_thread: threading.Thread, timeout: float | None = None) -> None:
-        waited.append(timeout)
+        late = threading.Thread(target=made.put, args=({},), daemon=True)
+        late.start()
+        join(late, 1)
+        waited.append((timeout, late.is_alive()))
 
     monkeypatch.setattr(journal.time, "sleep", slept.append)
     monkeypatch.setattr(threading.Thread, "join", joined)
@@ -78,9 +81,9 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     made.end("closed")
     leave.set()
     join(writer)
-    assert (writer.daemon, waited, slept) == (True, [1.0], [0.002] * 251)
+    assert (writer.daemon, waited, slept) == (True, [(1.0, False)], [0.002] * 251)
     [_, *told, end] = lines(tmp_path / journal.FILE)
-    assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 2)
+    assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 3)
 
 
 def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
