@@ -32,8 +32,9 @@ function keys(mirror) {
  * @param {Tools} tools
  */
 export function mount(root, { mirror, t }) {
-  root.innerHTML = `<dialog class="glass-floating compact" role="alertdialog" closedby="none" aria-labelledby="offline-title"
-    aria-describedby="offline-text"><h2 id="offline-title"></h2><p id="offline-text"></p><p class="retrying"></p></dialog>`;
+  root.innerHTML = `<dialog class="glass-floating compact scrolls" role="alertdialog" closedby="none" aria-labelledby="offline-title"
+    aria-describedby="offline-text"><h2 id="offline-title" tabindex="-1" autofocus></h2>
+    <div class="scroll"><p id="offline-text"></p><p class="retrying"></p></div></dialog>`;
   const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
   const [title, text, retrying] = root.querySelectorAll("h2, p");
   retrying.textContent = t("offline.retrying");

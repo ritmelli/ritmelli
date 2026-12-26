@@ -129,7 +129,9 @@ dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.comp
    keeps room for the focus ring around its controls. */
 dialog.scrolls[open], dialog.scrolls > form { display: flex; flex-direction: column; }
 dialog.scrolls > form { min-height: 0; }
-dialog.scrolls > form > .scroll { overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
+dialog.scrolls > .scroll, dialog.scrolls > form > .scroll {
+  overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px;
+}
 
 /* In the app window with no Windows title bar, a dialog, a popover and the notice take their own clicks over the drag
    region, and so does the veil of a dialog, which inherits its app-region from its dialog. Under the card of the app

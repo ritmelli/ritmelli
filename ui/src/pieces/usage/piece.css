@@ -1,7 +1,7 @@
 /* The request of the usage data is a dialog of floating glass, which the approved prototype does not draw. Its two keys
    are alike, so neither answer stands out. */
 #usage { width: 520px; }
-#usage form { display: grid; gap: 14px; }
+#usage form { gap: 14px; }
 #usage h2:focus { outline: none; }
 #usage p { font-size: 14px; color: var(--text-soft); }
-#usage div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-self: end; margin-top: 6px; }
+#usage div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-self: flex-end; margin-top: 6px; }
