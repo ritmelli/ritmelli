@@ -20,6 +20,7 @@ HELD = {
     "video": "abcdefghijk",
     "similar": True,
     "seed_title": "One",
+    "from_youtube": True,
 }
 
 

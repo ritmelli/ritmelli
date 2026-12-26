@@ -13,19 +13,21 @@ from ritmelli.machine.watch.tuning import LAST_TURN_S, LONG_TURN_S, TURN_S
 NAME = "stall-watch"
 
 
-class Watch:
+class StallWatch:
     """A turn of LONG_TURN_S or more held the watch too, as when the PC slept or Windows
-    suspended the app. It says nothing of a part, so the wait of each starts over."""
+    suspended the app. It says nothing of a part, so the wait of each starts over. The
+    last turn comes as the app closes, when a part may stop on purpose, so it tells only
+    that a stall already told is over."""
 
     def __init__(self, watched: Sequence[Part], now: float, /) -> None:
         self._parts, self._jobs, self._before = watched, Jobs(), now
 
-    def turn(self, now: float, /) -> None:
+    def turn(self, now: float, /, *, last: bool) -> None:
         turn, self._before = now - self._before, now
         for part in (*self._parts, *self._jobs.threads(now)):
             if turn >= LONG_TURN_S:
                 part.skip(now, turn)
-            else:
+            if part.told or not last:
                 part.see(now)
 
 
@@ -36,12 +38,11 @@ def start() -> Callable[[], None]:
 
     def watch() -> None:
         now = time.monotonic()
-        watching = Watch(parts(now), now)
-        last = False
+        watching, last = StallWatch(parts(now), now), False
         while not last:
             last = stopped.wait(TURN_S)
             try:
-                watching.turn(time.monotonic())
+                watching.turn(time.monotonic(), last=last)
             except Exception as error:
                 diagnostics.fault(error, NAME)
 
