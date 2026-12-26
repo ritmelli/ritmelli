@@ -72,7 +72,7 @@ def test_a_mute_counts_while_another_program_on_the_microphone_stands_still(
     other.stall = 0.4
     session.hear(0.02, 0.1)
     session.forbid(CutVoice(True))
-    session.hear(0.2, 0.4)
+    session.hear(0.1, 0.25)
     session.permit(CutVoice(False))
     session.proves()
 
