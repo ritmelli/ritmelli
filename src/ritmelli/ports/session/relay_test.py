@@ -175,7 +175,7 @@ class Relay(TestServer):
         if ("resume", resume) not in self.live or resume in self.live.values():
             raise WebSocketError(4401, "secret")
         self.resume = resume
-        mine = self.live = {("resume", resume): ""}
+        mine = self.live = {("resume", resume): ""} if said["role"] == "remote" else {}
         old, self.holder = self.holder, held
         self.open = [each for each in self.open if each != old]
         await self.swap_audio(None)
@@ -350,6 +350,15 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
         assert caplog.records == []
         await late.send_json(CAPS)
         assert await closed(late) == 4401
+        relay.live["resume", relay.resume] = ""
+        for text in (json.dumps(CAPS), json.dumps(CAPS | {"role": "pc"})):
+            old = await linked(relay, pc)
+            await (await dialed(pc, AGAIN | {"resume": relay.resume})).receive_json()
+            wire = cast(Any, relay.open[-1][1])
+            wire.get_protocol().data_received(bytes([0x81, len(text)]) + text.encode())
+            wire.abort()
+            assert (await old.receive()).data == 1000
+        assert await closed(await dialed(pc, AGAIN | dict([*relay.live]))) == 4401
 
     talk(said)
 
