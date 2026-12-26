@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from ritmelli.audio.effects import (
@@ -40,5 +42,6 @@ def test_a_plan_for_an_entry_that_is_no_longer_first_is_dropped(
 
 def test_a_plan_that_comes_after_the_transition_left_planning_is_dropped() -> None:
     finding = TransitionState(stage="finding", qid="q2")
-    state = State().put(QueueState(items=(TWO,))).put(finding)
-    assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)
+    for left in (finding, replace(finding, burst="changed")):
+        state = State().put(QueueState(items=(TWO,))).put(left)
+        assert transition_planned(state, PLANNED) == Outcome(state, effects=DROPPED)

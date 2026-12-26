@@ -25,7 +25,9 @@ LOOKUP = Resolve(ALBUM, lane="transition.next")
 
 def test_the_album_track_is_looked_up_and_the_clip_stream_prepares_nothing() -> None:
     state = SWAPPED.put(replace(FINDING, burst=None))
-    assert resolved(state, Resolved(CLIP_LOOKUP, "memory:clip")) == Outcome(state)
+    clip = Resolved(CLIP_LOOKUP, "memory:clip")
+    for each in (state, state.put(replace(FINDING, burst="changed"))):
+        assert resolved(each, clip) == Outcome(each)
     assert next_changed(state, NextChanged(swapped=True)) == Outcome(
         state.put(FINDING), effects=(LOOKUP, WAIT)
     )

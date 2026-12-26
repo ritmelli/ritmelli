@@ -61,3 +61,5 @@ def test_a_failure_before_the_queue_change_leaves_the_lookup_active() -> None:
         queue = State().put(QueueState(items=items))
         state = queue.put(TransitionState(stage="finding", qid="q2"))
         assert resolve_failed(state, REFUSED) == Outcome(state)
+        changed = queue.put(TransitionState(stage="finding", qid="q2", burst="changed"))
+        assert resolve_failed(changed, REFUSED) == Outcome(changed)
