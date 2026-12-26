@@ -19,12 +19,13 @@ ANSWER_MS = 30_000
 
 
 class Logged(NamedTuple):
-    """One Windows event: its number in the log, its time in seconds and its texts in
-    order. Windows 11 names each text and Windows 10 may not, so their order is all
-    there is to go by."""
+    """One Windows event: its number in the log, its time in seconds, the account of the
+    program when Windows tells it, and its texts in order. Windows 11 names each text
+    and Windows 10 may not, so their order is all there is to go by."""
 
     record: int
     at: float
+    account: str | None
     texts: tuple[str, ...]
 
 
@@ -38,6 +39,7 @@ def _logged(xml: str, /) -> Logged | None:
         logged = Logged(
             int(root.findtext("{*}System/{*}EventRecordID", "")),
             datetime.fromisoformat(told["SystemTime"]).timestamp(),
+            told.get("UserID"),
             tuple(each.text or "" for each in root.iterfind("{*}EventData/{*}Data")),
         )
     return logged
