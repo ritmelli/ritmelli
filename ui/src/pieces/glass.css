@@ -102,6 +102,13 @@ dialog.glass-floating button.glass-key, #shutdown .choices button {
 }
 dialog.glass-floating button.glass-key { color: var(--text); transition: background 140ms ease; }
 @media (hover: hover) { dialog.glass-floating button.glass-key:hover { background: rgb(255 255 255 / 20%); color: white; } }
+/* The pill of Try again in the alert of the approved prototype, on a download and on a page of results that failed. */
+:is(#shelf, #search .more) .retry {
+  min-height: 36px; padding: 0 14px 2px; border: 1px solid #FFFFFF31; border-radius: 999px; color: var(--text);
+  background: linear-gradient(165deg, #FFFFFF30, #FFFFFF15); box-shadow: inset 0 1px #FFFFFF22, 0 2px 5px #00000011;
+  font-size: 13.5px; font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) { :is(#shelf, #search .more) .retry:hover { background: #FFFFFF35; } }
 /* The compact dialog of glass, which asks or says one thing in a title and a text, as the approved prototype asks
    before Ritmelli shuts down. */
 dialog.glass-floating.compact { width: min(420px, 100vw - 32px); max-width: none; outline: none; }

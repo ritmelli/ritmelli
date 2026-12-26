@@ -10,6 +10,7 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu } from "../shelf/menu.js";
 import { tempoText } from "../tempo.js";
@@ -50,7 +51,7 @@ ${icon("search")}</button><button class="clear" type="button">
 <button class="esc" type="button">Esc</button></form><button class="cancel" type="button" hidden></button>
 <div class="found" hidden><h2 class="sr"></h2>
 <p class="status" role="status"></p><p class="error" role="alert"></p>
-<div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite"></p>
+<div class="roll"><h3 class="group" hidden></h3><ul></ul><p class="more" aria-live="polite" tabindex="-1"></p>
 <div class="shelf" hidden><h3 class="group"></h3><ul></ul></div></div></div></div>`;
 const SHELF_HITS = 5;
 
@@ -117,6 +118,7 @@ export function mount(root, { send, mirror, t }) {
     ? worded("get", "download", "search.result.download") + worded("kept", "check", "search.result.saved") + gauge
     : `<span class="get">${icon("download")}</span>${gauge}<span class="kept">${icon("check")}</span>`;
   const count = made("span", "count");
+  const retry = made("button", "retry", t("search.retry"));
   const watcher = new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
@@ -131,6 +133,7 @@ export function mount(root, { send, mirror, t }) {
   let opened = false;
   let pressed = false;
   let shelfDrawn = "[]";
+  let tailDrawn = "";
   let pane = document.body.dataset.pane;
   let youtubeDown = false;
 
@@ -276,11 +279,11 @@ export function mount(root, { send, mirror, t }) {
     found.hidden = !looked;
     showCancel();
     if (!looked) return;
-    const { text, link, hits, busy, failed, more, stuck, end } = looked;
+    const { text, link, hits, busy, failed } = looked;
     const youtubeHidden = lit && youtubeDown && !link;
     heading.textContent = link ? t("search.pasted_link") : t("search.results_for", { query: text });
     youtube.hidden = !hits.length || youtubeHidden;
-    if (youtubeHidden && list.contains(document.activeElement)) input.focus();
+    if (youtubeHidden && [list, tail].some((each) => each.contains(document.activeElement))) input.focus();
     list.hidden = tail.hidden = youtubeHidden;
     drawShelf();
     const none = !youtubeHidden && !busy && !failed && !hits.length && !shelfList.childElementCount;
@@ -293,18 +296,39 @@ export function mount(root, { send, mirror, t }) {
       status.append(made("strong", "", t("search.no_match")), made("small", "", t("search.no_match_hint")));
     } else status.textContent = link ? t("search.link_hint") : none ? t("search.no_results") : "";
     showError(youtubeHidden && failed?.key === "search.failed" ? null : failed);
-    const over = end && hits.length ? t("search.end") : "";
-    if (more) tail.replaceChildren(made("span", "lamp"), t("search.loading_more"));
-    else if (stuck) tail.textContent = t(lit && !shelf.hidden ? "search.more_failed_short" : "search.more_failed");
-    else tail.textContent = over;
+    drawTail(looked);
     if (hits !== drawn) {
       const grown = drawn.length > 0 && drawn.every((hit, at) => hits[at] === hit);
       const rows = hits.slice(grown ? drawn.length : 0).map((hit) => row(hit, link));
       if (grown) list.append(...rows);
       else list.replaceChildren(...rows);
       drawn = hits;
+      if (grown && document.activeElement === tail) {
+        rows[0].tabIndex = -1;
+        rows[0].focus({ preventScroll: true });
+      }
     }
     mark();
+  }
+
+  /**
+   * The line at the end of the YouTube rows. The page changes only when what the line says does, so a redraw between
+   * the press and the release of Try again keeps the click. When Try again leaves with the focus, the line takes it,
+   * then the first of the rows that come: Enter does nothing on either, so Enter held down asks once. The line keeps
+   * its height while the page Try again asked for loads, so no row moves under a finger, also when it fails again. The
+   * row it shares with the shelf heading on the desk has a height of its own, which wins over the kept one.
+   * @param {Looked} now
+   */
+  function drawTail({ hits, more, stuck, end }) {
+    const failed = lit && !shelf.hidden ? "search.more_failed_short" : "search.more_failed";
+    const key = more ? "search.loading_more" : stuck ? failed : end && hits.length ? "search.end" : "";
+    if (key === tailDrawn) return;
+    tailDrawn = key;
+    tail.style.setProperty("--kept", more && retry.isConnected ? `${tail.offsetHeight}px` : "");
+    if (document.activeElement === retry) tail.focus({ preventScroll: true });
+    tail.replaceChildren(key && t(key));
+    if (more) tail.prepend(made("span", "lamp"));
+    if (key === "search.more_failed") tail.append(retry);
   }
 
   /**
@@ -528,7 +552,7 @@ export function mount(root, { send, mirror, t }) {
   const clear = pick(".clear");
   clear.title = t("search.clear");
   short.addEventListener("change", () => {
-    if (document.activeElement === clear && !clear.checkVisibility()) input.focus();
+    if (document.activeElement === clear && !seen(clear)) input.focus();
   });
   clear.addEventListener("click", () => {
     clearTimeout(timer);
@@ -560,6 +584,7 @@ export function mount(root, { send, mirror, t }) {
     if (event.pointerType !== "touch" || document.activeElement !== input) return;
     if (!form.contains(/** @type {Node} */ (event.target))) input.blur();
   }, true);
+  retry.addEventListener("click", next);
   pill.addEventListener("click", open);
   esc.addEventListener("click", shut);
   overlay.addEventListener("pointerdown", (event) => {

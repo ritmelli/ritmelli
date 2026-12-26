@@ -90,7 +90,7 @@ def _wanted(effect: Resolve, emit: Emit) -> None:
         track = state[PlaybackState].track
         if track is not None and track.ref == effect.ref:
             return
-    raise SourceFailed("no longer requested")
+    raise children.NotRequested("no longer requested")
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
