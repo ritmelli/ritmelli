@@ -156,8 +156,10 @@ def test_a_file_that_fails_while_the_deck_plays_it_tells_how(
     assert codes(recorded) == ["standby.late", "standby.malformed"]
     assert capsys.readouterr().err.split()[1::4] == ["SourceLate", "KeyError"]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
-    play_what_came(monkeypatch, lambda _: None, CHOSEN, CHOSEN)(SourceLate(TEXT))
+    play_what_came(monkeypatch, lambda _: None, DECK, CHOSEN)(SourceLate(TEXT))
     assert capsys.readouterr().err == "backup: SourceLate preparing abcdefghijk\n"
+    [left] = standby.until_exit
+    assert Path(left.name, "abcdefghijk.webm").is_file() and not standby.kept
     assert not caplog.records
 
 

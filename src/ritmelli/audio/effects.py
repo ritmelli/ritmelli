@@ -2,7 +2,7 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.audio.growing import over_http, streaming
+from ritmelli.audio.growing import Growing, streaming
 from ritmelli.audio.messages import ByApp
 from ritmelli.kernel import Effect, Event
 
@@ -40,7 +40,7 @@ class LoadDeck(Effect):
 
     @property
     def over_http(self) -> bool:
-        return over_http(self.stream)
+        return self.streaming and not isinstance(self.stream, Growing)
 
 
 @dataclass(frozen=True)

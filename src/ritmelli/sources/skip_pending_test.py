@@ -17,7 +17,7 @@ from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT
-from ritmelli.sources.run_similar_test import LOADING
+from ritmelli.sources.run_similar_test import LOADING, SAVING
 from ritmelli.sources.run_test import STREAM, plant_ask
 from ritmelli.sources.skip_test import BACKUP, CHOSEN, delayed, finish, save_on_wait
 from ritmelli.sources.standby_test import DECK, NEXT, REF, plant_download
@@ -74,6 +74,7 @@ def test_a_chosen_track_keeps_playing_from_one_download(
     calls = delayed(monkeypatch)
     asked = plant_ask(monkeypatch, {"stream": STREAM})
     dropped = REQUESTED.put(QueueState(retrying=REF, retries=1))
+    saving = Recording(discover(ritmelli.features), {}, SAVING)
     whole = {"file": "abcdefghijk.webm", "hit": SENT | {"ref": REF}}
     streams: list[str] = []
     polls: list[float] = []
@@ -84,6 +85,7 @@ def test_a_chosen_track_keeps_playing_from_one_download(
         def waited(futures: list[Future[Any]], timeout: float) -> Any:
             polls.append(timeout)
             if len(polls) % 2:
+                monkeypatch.setattr(keeper, "snapshot", saving.snapshot)
                 now[0] += standby.BACKUP_WAIT - 0.1
                 return wait(futures[:0], timeout=0)
             [call] = calls

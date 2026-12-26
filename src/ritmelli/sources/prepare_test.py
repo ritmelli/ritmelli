@@ -2,6 +2,7 @@ from concurrent.futures import Future, wait
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -9,14 +10,14 @@ import ritmelli.features
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.state import TransitionState
-from ritmelli.kernel import Event, State
+from ritmelli.kernel import State
 from ritmelli.kernel.command import discover
 from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import PrepareAudio, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import plant_child_that_cannot_start
 from ritmelli.sources.run_similar_test import HEAD
-from ritmelli.sources.skip_pending_test import stopped
+from ritmelli.sources.skip_pending_test import REQUESTED, stopped
 from ritmelli.sources.skip_test import CHOSEN, delayed, finish
 from ritmelli.sources.standby_test import DECK, NEXT, empty_cache, prepared
 
@@ -83,23 +84,28 @@ def test_a_launch_failure_leaves_no_reply_or_stale_file(
     assert not keeper.posted and not standby.kept
 
 
-def test_a_song_asked_again_fails_with_the_download_it_joined(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_song_asked_again_ends_the_first_wait_and_fails_with_its_download(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     calls = delayed(monkeypatch)
-    events: list[Event] = []
+    keeper = Recording(discover(ritmelli.features), {}, REQUESTED)
 
     def fail(futures: list[Future[Any]], timeout: float) -> Any:
         calls[0][-1](children.SourceFailed("silent"))
         return wait(futures, timeout=timeout)
 
-    assert standby.audio(CHOSEN, HEAD.ref[8:], stopped) is None
-    monkeypatch.setattr(standby, "wait", fail)
-    run.resolve(CHOSEN, events.append)
-    assert events == [ResolveFailed(CHOSEN, "403")] and len(calls) == 1
+    def ask_again(futures: list[Future[Any]], timeout: float) -> Any:
+        monkeypatch.setattr(standby, "wait", fail)
+        run.resolve(replace(CHOSEN), keeper.post)
+        return wait(futures[:0], timeout=0)
+
+    monkeypatch.setattr(standby, "wait", ask_again)
+    run.resolve(CHOSEN, keeper.post)
+    assert keeper.posted == [ResolveFailed(CHOSEN, "403")] * 2 and len(calls) == 1
+    assert "backup: NotRequested" in capsys.readouterr().err
 
 
-def test_each_request_after_a_download_that_failed_starts_its_own(
+def test_a_chosen_song_and_its_recommendation_share_no_failed_download(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = delayed(monkeypatch)
@@ -112,5 +118,6 @@ def test_each_request_after_a_download_that_failed_starts_its_own(
     assert standby.audio(CHOSEN, HEAD.ref[8:], stopped) is None
     standby.kept.clear()
     standby.prepare(EARLY, lambda: True)
-    calls[-2][-1](children.SourceFailed("late"))
-    assert HEAD.ref in standby.kept
+    with patch.object(standby, "lock") as guard:
+        calls[-2][-1](children.SourceFailed("late"))
+    assert HEAD.ref in standby.kept and guard.__enter__.called

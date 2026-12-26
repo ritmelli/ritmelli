@@ -39,9 +39,5 @@ class Growing(str):
                 yield data
 
 
-def over_http(stream: str) -> bool:
-    return stream.startswith("http")
-
-
 def streaming(stream: str) -> bool:
-    return isinstance(stream, Growing) or over_http(stream)
+    return isinstance(stream, Growing) or stream.startswith("http")

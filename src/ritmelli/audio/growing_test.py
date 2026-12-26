@@ -1,4 +1,3 @@
-from dataclasses import replace
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
 from threading import Condition, Event, Thread
@@ -66,8 +65,8 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
 
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:
     stream = Growing("partial.webm")
-    remote = LoadDeck("https://a", 0.0, False, None)
-    assert remote.over_http and not replace(remote, stream=stream).over_http
+    loads = [LoadDeck(each, 0.0, False, None) for each in ("http", stream, "a.webm")]
+    assert [load.over_http for load in loads] == [True, False, False]
     deck, waves, tape = Deck(150), Waveforms(), Tape(noise(1.0, 1), None)
     measures: dict[str, tuple[float, bool]] = {}
     feeder = Feeder(deck, opener(tape), 150, 150, measures, waves)

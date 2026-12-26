@@ -10,25 +10,17 @@ from ritmelli.sources.effects import Resolve
 
 def _has_backup(state: State, track: Track, load: LoadDeck) -> bool:
     if track.similar:
-        return load.streaming
-    link = not VIDEO.fullmatch(track.ref.removeprefix("youtube:"))
-    live = not track.duration
-    if link or live or saving(state, track.ref):
-        return False
-    return load.over_http
+        return track.ref.startswith("youtube:") and load.streaming
+    whole = VIDEO.fullmatch(track.ref.removeprefix("youtube:")) and track.duration
+    return bool(whole and load.over_http and not saving(state, track.ref))
 
 
 @on(DeckFailed)
 def deck_failed(state: State, event: DeckFailed, /) -> Outcome[Result]:
     deck = state[PlaybackState]
     track = deck.track
-    if track is not None and track.ref.startswith("youtube:"):
-        if _has_backup(state, track, event.of):
-            backup = Resolve(
-                track.ref,
-                similar=track.similar,
-                stream_error=event.reason,
-                lane="deck.load",
-            )
-            return Outcome(state.put(replace(deck, load_sent=False)), reply_on=backup)
+    if track is not None and _has_backup(state, track, event.of):
+        asked = Resolve(track.ref, similar=track.similar, lane="deck.load")
+        backup = replace(asked, stream_error=event.reason)
+        return Outcome(state.put(replace(deck, load_sent=False)), reply_on=backup)
     return stream_failed(state, event.reason, None)

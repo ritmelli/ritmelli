@@ -6,7 +6,9 @@ from unittest.mock import patch
 import pytest
 
 import ritmelli.features
+from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed_test import RUNNING
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Event, State
@@ -16,12 +18,14 @@ from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_download_test import Recording
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask, plant_source
+from ritmelli.sources.skip_test import CHOSEN
 from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
 
 HEAD = Entry("q1", REF, "First", similar=True)
 QUEUE = State().put(QueueState(items=(HEAD,)))
 FINDING = QUEUE.put(TransitionState(stage="finding", qid="q1"))
 LOADING = State().put(PlaybackState(Track(REF, "First", similar=True), "loading"))
+SAVING = LOADING.put(LibraryState(downloads=(replace(RUNNING, id=REF),)))
 
 
 def test_only_the_requested_track_starts_work(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -36,13 +40,15 @@ def test_only_the_requested_track_starts_work(monkeypatch: pytest.MonkeyPatch) -
         (DECK, State()),
         (replace(DECK, ref=other.ref), LOADING),
         (replace(DECK, attempt=2), State()),
+        (CHOSEN, SAVING),
     ):
         keeper = Recording(discover(ritmelli.features), {}, state)
         run.resolve(request, keeper.post)
-        assert keeper.posted == [ResolveFailed(request, "no longer requested")]
+        why = request.stream_error or "no longer requested"
+        assert keeper.posted == [ResolveFailed(request, why)]
     assert files == asked == []
     same_next = FINDING.put(replace(QUEUE[QueueState], retrying=REF, retries=1))
-    for request, state in ((NEXT, same_next), (DECK, LOADING)):
+    for request, state in ((NEXT, same_next), (DECK, SAVING)):
         keeper = Recording(discover(ritmelli.features), {}, state)
         run.resolve(request, keeper.post)
         assert isinstance(keeper.posted[0], Resolved)

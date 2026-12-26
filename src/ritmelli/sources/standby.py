@@ -12,7 +12,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Any
-from weakref import WeakSet
 
 from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
@@ -41,11 +40,12 @@ class Pending:
     served: bool = False
     can_stream: bool = True
     deck_deadline: float | None = None
+    replaced: bool = False
 
 
 kept: OrderedDict[str, Pending] = OrderedDict()
 evicted: dict[str, Pending] = {}
-told: WeakSet[Growing] = WeakSet()
+until_exit: list[TemporaryDirectory[str]] = []
 lock = Lock()
 
 
@@ -57,8 +57,10 @@ def _release(cache: dict[str, Pending], ref: str, old: Pending | None) -> None:
 
 def _drop_failed(ref: str, answer: Future[Any]) -> None:
     failed = isinstance(answer.result(), children.SourceFailed)
-    if failed and (held := kept.get(ref)) and held.answer is answer:
-        _release(kept, ref, held)
+    with lock:
+        if failed and (held := kept.get(ref)) and held.answer is answer:
+            folder = kept.pop(ref).folder
+            until_exit.append(folder) if held.served else folder.cleanup()
 
 
 def _said(target: str, error: Exception, subject: str = "autoplay") -> None:
@@ -147,6 +149,7 @@ def _pending(
                 saved = None
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
+            saved.replaced = True
             pending = Pending(saved.folder, saved.answer, saved.ready)
         kept[effect.ref] = pending
         if len(kept) <= KEEP:
@@ -229,12 +232,11 @@ def _watch(
     pending: Pending, playing: Growing, wanted: Callable[[], None], subject: str
 ) -> None:
     def ended(done: Future[Mapping[str, Any] | children.SourceFailed]) -> None:
-        if playing.finished or playing in told:
+        if playing.finished or pending.replaced:
             return
         answer = done.result()
         with contextlib.suppress(children.NotRequested):
             wanted()
-            told.add(playing)
             known = isinstance(answer, children.SourceFailed)
             _report(Path(playing).stem, answer if known else KeyError(), subject)
 
