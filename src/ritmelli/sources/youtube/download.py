@@ -20,19 +20,23 @@ def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
     info: Any = ydl.extract_info(url, download=True)
     if info.get("entries"):
         info = info["entries"][0]
-    return Path(ydl.prepare_filename(info)), client.trimmed(info)
+    file = Path(ydl.prepare_filename(info))
+    if not file.exists():
+        raise RuntimeError("the download finished without an audio file")
+    return file, client.trimmed(info)
 
 
 def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
     try:
-        fast = address.stream_options(True)["extractor_args"]
+        visitor, trusted = address.fast_visitor()
+        fast = address.stream_options(True, visitor)["extractor_args"]
     except Exception:
         raise refusal from None
     try:
         file, kept = _ask(url, chosen, extractor_args=fast)
     except Exception as error:
+        failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
-            [visitor] = fast["youtube"]["visitor_data"]
             attested.forget(visitor)
         raise
     return file, kept | {"channel": client.channel_of(kept["id"])}
@@ -42,9 +46,15 @@ def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:
     try:
         return _ask(url, chosen)
     except Exception as error:
-        if temporary or not _refused(error):
-            raise
-        return _ask_again(url, chosen, error)
+        saved: Saved | None = None
+        try:
+            if temporary or not _refused(error):
+                raise
+            saved = _ask_again(url, chosen, error)
+            return saved
+        finally:
+            first = {"fast": False, "attested": False, "recovered": saved is not None}
+            failures.reason(error, "download", **first)
 
 
 def download(
@@ -72,6 +82,7 @@ def download(
 
     chosen = client.options() | {
         "noplaylist": True,
+        "playlist_items": "1",
         "noprogress": True,
         "format": "bestaudio/best",
         "outtmpl": str(folder / "%(id)s.%(ext)s"),
@@ -80,8 +91,6 @@ def download(
     if temporary:
         chosen["nopart"] = True
     file, kept = _save(url, chosen, temporary)
-    if not file.exists():
-        raise RuntimeError("the download finished without an audio file")
     channel = kept["channel"] or kept["uploader"]
     return {
         "file": file.name,

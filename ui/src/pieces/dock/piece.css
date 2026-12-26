@@ -4,7 +4,8 @@
    it can take the focus of the other, which hides once it has faded. The middles keep the normal line height of the
    prototype, and its tags theirs. The compact window keeps the kind and countdown together without the tempo.
    As the middle narrows in the two-column layout, the tempo goes first, then the cover beside a transition label.
-   The narrowest middle hides the cover and both tags. Up next keeps to one line. A crossing can wrap, and a
+   In a crossing, whose percent takes room from the song, both go sooner, and then the kind. The narrowest middle hides
+   the cover and both tags. Up next and the artist on the deck keep to one line. A crossing can wrap, and a
    word wider than its room ends in an ellipsis before the percent. The percent keeps the room of 100%, its text at its
    right, so the line breaks or not for the whole crossing. */
 #dock { position: relative; display: flex; align-items: center; gap: 11px; height: 78px; padding: 0 22px; border-radius: 999px; }
@@ -40,7 +41,7 @@
 #dock strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; font-weight: 500; color: #FFF; }
 #dock small:empty + strong { font-size: 15px; font-weight: 400; color: rgb(240 245 255 / 88%); }
 #dock .on-deck strong { font-size: 15.5px; }
-#dock .on-deck small { margin-top: 1px; }
+#dock .on-deck small { margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #dock :is(.time, .crossed) { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
 #dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
 /* In a contrast theme the filled part is a bar in the color of a selection and the rest a line, since two colors of a
@@ -67,6 +68,9 @@
 #dock .label > span { display: block; }
 #dock .tag:has(.label:empty, .kind:empty) { display: none; }
 @media (min-width: 1000px) {
+  @container (width < 390px) { #dock[data-crossing] .tempo { display: none; } }
+  @container (width < 290px) { #dock[data-crossing] .thumb { display: none; } }
+  @container (width < 230px) { #dock[data-crossing] .tag { display: none; } }
   @container (width < 310px) { #dock .tempo { display: none; } }
   @container (width < 230px) { #dock button:has(.kind:not(:empty)) .thumb { display: none; } }
   @container (width < 160px) { #dock :is(.thumb, .tag) { display: none; } }
