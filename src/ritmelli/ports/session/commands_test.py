@@ -27,7 +27,7 @@ def refused(key: str, rev: int, **params: str) -> dict[str, Any]:
 
 
 class Child:
-    """What the child gives to its commands: the app, the link, a rev and a pace."""
+    """What the commands get: a link, a rev, a pace and an app slow to cancel."""
 
     def __init__(self, runner: asyncio.Runner) -> None:
         self.run, self.loop = runner.run, runner.get_loop()
@@ -54,7 +54,7 @@ class Child:
         self.asked.append((name, args, id_))
         self.tasks.add(asyncio.current_task())
         if name in self.held:
-            await self.released.wait()
+            await asyncio.gather(self.released.wait())
         answer = self.answers.get(name, DONE)
         if isinstance(answer, Exception):
             raise answer
@@ -125,9 +125,9 @@ def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
     child.take("a1", "stop")
     child.rev = 8
     child.take("a2", "../events")
-    child.commands.allow(["stop"])
+    child.commands.allow(iter(["stop"]))
     child.together(*[command("a1", "stop", {})] * 2)
-    assert child.each("stop", "skip") == ["ok", "session.not_offered"]
+    assert child.each("skip", "stop") == ["session.not_offered", "ok"]
     child.commands = Commands(child.post, child.say, lambda: 0, child.allows)
     assert child.each("stop") == ["session.not_offered"]
     first = reply("a1", refused("session.not_offered", 7))
@@ -137,7 +137,7 @@ def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
 
 
 def test_a_command_of_another_form_breaks_the_protocol(child: Child) -> None:
-    ids = ("", "../a1", "aé", "a1\n", "a" * 65, 1)
+    ids = ("", "../a1", "a?", "aé", "a1\n", "a" * 65, 1)
     bad = [command("a1", None, {}), command("a1", "skip", [])]
     for each in [*bad, *(command(id_, "skip", {}) for id_ in ids)]:
         with pytest.raises(Broken):
