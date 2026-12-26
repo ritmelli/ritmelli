@@ -27,10 +27,9 @@ The server of a hosted page differs:
 - It sends a state only when what the page sees changed, so a page cannot wait for one
   with the rev of its reply.
 - Its age is null in a new session until the deck changes, and after a change while the
-  app was away. Here age counts from the last change, across both.
-- Its age stops while a song waits in loading for its stream, at the same anchor, and
-  then goes on from where it stopped. Here the new status starts age again, but --mock
-  never waits for a stream.
+  app was away. It stands while a song is paused or over, or waits in loading for its
+  stream, and a new status at the same anchor does not start it again. Here age always
+  counts from the last change, in every status. --mock never waits for a stream.
 - It refuses commands that come too fast, with link.slow_down, and args it does not
   know, with link.not_allowed. This link lets the app answer both.
 - Of data it sends only outcome, title and position, and a long text can come cut. Of an
@@ -161,8 +160,9 @@ class PageLink:
                 outbox.put_nowait(text)
 
     def _say(self, outboxes: Collection[Outbox], /) -> None:
+        text = encode({"type": "status", "is": self._status})
         for outbox in outboxes:
-            outbox.put_nowait(encode({"type": "status", "is": self._status}))
+            outbox.put_nowait(text)
         self._show(outboxes)
 
     async def _give(self, _: web.Request, /) -> web.Response:
