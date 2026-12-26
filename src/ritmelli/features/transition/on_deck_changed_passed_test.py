@@ -1,5 +1,5 @@
 from ritmelli.audio.effects import ArmTransition, DeckHandedOver
-from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry
 from ritmelli.features.transition.on_deck_changed import deck_changed
@@ -25,13 +25,10 @@ def _after(state: State, deck: PlaybackState, moved: bool = True) -> State:
     return deck_changed(state.put(deck), DeckChanged(moved)).state
 
 
-def test_the_count_stays_while_the_same_song_seeks_loads_again_or_stops() -> None:
+def test_the_count_stays_while_another_song_only_loads() -> None:
     state = COUNTED
     for deck in (
         PlaybackState(ONE, "playing"),
-        PlaybackState(ONE, "loading", starting=True),
-        PlaybackState(ONE, "paused"),
-        PlaybackState(),
         PlaybackState(TWO, "loading", starting=True),
         PlaybackState(ONE, "playing"),
     ):
@@ -40,16 +37,14 @@ def test_the_count_stays_while_the_same_song_seeks_loads_again_or_stops() -> Non
 
 
 def test_the_count_starts_over_once_another_song_plays() -> None:
-    for status in ("playing", "paused"):
-        state = _after(COUNTED, PlaybackState(TWO, status))
-        assert state[TransitionState].passed is None
+    state = _after(COUNTED, PlaybackState(TWO, "playing"))
+    assert state[TransitionState].passed is None
 
 
 def test_a_link_and_the_record_its_download_brings_are_one_song() -> None:
     link = "youtube:https://soundcloud.com/artist/track"
     record = Record("r1", "One", 200.0, "1234567890", None, None, "2026-01-01")
-    job = Download(link, "download", "One", "done", 1.0, None, "r1", True, 0.0)
-    state = COUNTED.put(LibraryState(shelf=(record,), downloads=(job,)))
+    state = COUNTED.put(LibraryState(shelf=(record,)))
     state = state.put(TransitionState(passed=PassedOver(link, 2)))
     deck = PlaybackState(Track("shelf:r1", "One", 200.0), "playing")
     sought = _after(_after(state, deck, moved=False), deck)

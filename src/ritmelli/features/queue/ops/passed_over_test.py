@@ -8,9 +8,8 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged, PassedOver, TransitionState
 from ritmelli.kernel import Outcome
 
-LINK = "youtube:https://www.youtube.com/live/SimilarAAAA"
 SIMILAR = (
-    Entry("q0", LINK, "Similar 0", similar=True, video="SimilarAAAA"),
+    Entry("q0", "youtube:similar0000", "Similar 0", similar=True),
     Entry("q1", "youtube:similar0001", "Similar 1", similar=True),
     Entry("q2", "youtube:similar0002", "Similar 2", similar=True),
     Entry("q3", "youtube:similar0003", "Similar 3", similar=True),
@@ -22,12 +21,12 @@ ON_AIR = SHELF.put(PlaybackState(ONE, "playing")).put(DUE)
 
 def test_a_refused_similar_song_leaves_and_counts_for_the_song_on_air() -> None:
     order = ("q3", "q0", "q1", "q2")
-    queue = QueueState(items=SIMILAR, shuffle=True, built_order=order)
+    queue = QueueState(SIMILAR, shuffle=True, built_order=order, played=(VIDEO,))
     left = replace(
         queue,
         items=SIMILAR[1:],
         built_order=("q3", "q1", "q2"),
-        played=("youtube:SimilarAAAA",),
+        played=(SIMILAR[0].ref, VIDEO),
     )
     after = ON_AIR.put(left).put(replace(DUE, passed=PassedOver(VIDEO, 1)))
     asked = (SimilarAsked(), NextChanged())
