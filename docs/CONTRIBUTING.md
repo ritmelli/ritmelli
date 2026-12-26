@@ -351,6 +351,8 @@ stand-ins, which the dry run prints. The folder that pytest names after the user
 after any folder. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&`
 or `;`, goes; a `cd` into another folder stays.
 A folder of another machine, where the command ran, goes out as it is.
+A path that the tool cut short as it printed it, as pytest does in its short summary, can keep the start of the user
+name: read the dry run before you record.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.

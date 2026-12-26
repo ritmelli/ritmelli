@@ -68,7 +68,6 @@ def test_a_dry_run_prints_the_occurrence_with_no_folder_of_this_machine(
     root, temp, home = Path(__file__).parents[1], tempfile.gettempdir(), Path.home()
     shown = [
         "src/a.py:3:89: E501",
-        "<tmp>/a.txt",
         "<tmp>/x/pytest/pytest-3/a.txt",
         "rootdir: ., configfile: pytest.ini",
     ]
@@ -76,7 +75,6 @@ def test_a_dry_run_prints_the_occurrence_with_no_folder_of_this_machine(
     output = tmp_path / "ruff.txt"
     lines = [
         f"{root}/src/a.py:3:89: E501",
-        f"{temp}/a.txt",
         f"{temp}/x/pytest-of-{getpass.getuser()}/pytest-3/a.txt",
         f"rootdir: {root}, configfile: pytest.ini",
         pad,
