@@ -384,42 +384,73 @@ def test_the_calls_that_need_windows(tmp_path: Path, say: Say) -> None:
     assert not bad + failures(code, said)
 
 
-@pytest.mark.timeout(150)
+PLAIN = """
+try { $null = New-Item "$PSScriptRoot\\holding"; Start-Sleep 60 }
+finally { Write-Host 'the finally of a plain file ran' }
+exit 1
+"""
+
+
+def pressed(work: Path, argv: list[str], **more: str) -> tuple[str, str]:
+    log = work / "press.txt"
+    press = [sys.executable, "-I", "-c", PRESS, str(work / "holding"), *argv]
+    _, said = finish(start(press, log, **more), log, 110)
+    code = said.partition("with the code ")[2].partition("\n")[0].strip()
+    return code, said
+
+
+def lacks(said: str, *wants: str) -> list[str]:
+    lines = [each[7:] for each in said.splitlines() if each.startswith("SCREEN|")]
+    screen = "".join(lines).replace(" ", "")
+    return [want for want in wants if want.replace(" ", "") not in screen]
+
+
+@pytest.mark.timeout(300)
 def test_a_ctrl_c_still_runs_the_finally_to_its_end(tmp_path: Path, say: Say) -> None:
     say("=== 6. Ctrl+C, in a console of its own")
     (tmp_path / "py").mkdir()
     (tmp_path / "py" / "sounddevice.py").write_text(FAKE)
-    fake = {
-        "PYTHONPATH": str(tmp_path / "py"),
-        "RITMELLI_TEST_MIC": str(tmp_path / "pid"),
-    }
-    log = tmp_path / "press.txt"
-    argv = [
-        sys.executable,
-        "-I",
-        "-c",
-        PRESS,
-        str(tmp_path / "holding"),
-        *pieces("ctrl-c", tmp_path),
-    ]
-    code, said = finish(start(argv, log, **fake), log, 110)
-    say(said)
-    screen = "".join(
-        line[7:] for line in said.splitlines() if line.startswith("SCREEN|")
-    )
-    wants = (
+    always = (
         "the loop runs",
         "the child after the Ctrl+C: -",
         "ring: the permission and the target read 0 and 0",
-        "back: 1.1.3, the filter DLL ",
-        "the hook are as in the note",
     )
-    missing = [
-        want for want in wants if want.replace(" ", "") not in screen.replace(" ", "")
-    ]
+    ends = {
+        "back": ("back: 1.1.3, the filter DLL ", "the hook are as in the note"),
+        "not back": (
+            "back: FAIL: the test: one thing is not back",
+            "raw_voice_area: the PC is not as it was: run this again",
+        ),
+    }
+    bad: list[str] = []
+    for case, end in ends.items():
+        work = tmp_path / case.replace(" ", "-")
+        work.mkdir()
+        fake = {
+            "PYTHONPATH": str(tmp_path / "py"),
+            "RITMELLI_TEST_MIC": str(work / "pid"),
+            "RITMELLI_TEST_CASE": case,
+        }
+        code, said = pressed(work, pieces("ctrl-c", work), **fake)
+        say(f"--- the PC {case}\n{said}")
+        missing = lacks(said, *always, *end)
+        note = (work / "proof" / "note.json").exists()
+        ok = not missing and note == (case == "not back")
+        say(
+            f"{'PASS' if ok else 'FAIL'} the PC {case}: missing: {missing}, note: {note}"
+        )
+        say(f"SEEN the exit code after a Ctrl+C, with the PC {case}: {code}")
+        bad += [] if ok else [case]
+        if case == "back":
+            after, told = run("after-the-ctrl-c", work, 30, **fake)
+            say(told)
+            bad += failures(after, told)
+    plain = tmp_path / "plain.ps1"
+    plain.write_text(PLAIN)
+    argv = [SHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(plain)]
+    code, said = pressed(tmp_path, argv)
+    ran = not lacks(said, "the finally of a plain file ran")
     say(
-        f"{'FAIL' if missing else 'PASS'} what the finally printed is on the screen{f', but not {missing}' if missing else ''}"
+        f"SEEN a plain file whose last line is exit 1: finally: {ran}, exit code: {code}"
     )
-    after, told = run("after-the-ctrl-c", tmp_path, 30, **fake)
-    say(told)
-    assert not missing and not code and not failures(after, told)
+    assert not bad

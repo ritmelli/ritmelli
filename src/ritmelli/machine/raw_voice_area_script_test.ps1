@@ -244,7 +244,7 @@ switch ($Part) {
     . Check 'the refusal to write, caught by its type' {
       $caught = 'nothing'
       try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($Area.map, 'Write').Dispose() }
-      catch [UnauthorizedAccessException] { $caught = "$($_.Exception.GetType().Name) with the inner $($_.Exception.InnerException.GetType().Name)" }
+      catch [UnauthorizedAccessException] { $caught = "$($_.Exception.GetType().Name), '$_'" }
       if ($caught -eq 'nothing') { throw 'it opened for writing' }
       "the typed catch took $caught"
     }
@@ -254,6 +254,11 @@ switch ($Part) {
         return "not on this runner, whose session has no explorer.exe; the script says '$(Get-Refusal { . ([scriptblock]::Create($six)) })'"
       }
       . ([scriptblock]::Create($six))
+      $role = @{}
+      [Security.Principal.WindowsIdentity]::RunImpersonated($token, [Action]{
+        $role.admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+      })
+      "the token of this explorer.exe has the rights of an administrator: $($role.admin)"
     }
     . Check 'point 6 on the token of this process' {
       $mine = $six -replace 'Get-Process explorer [^\r\n]*', 'Get-Process -Id $PID'
@@ -336,7 +341,8 @@ switch ($Part) {
     . Check 'point 2 when the last record is gone' {
       $last += 1000000
       $e = Get-Refusal { . (Take '$events = @(Get-WinEvent' '"2: PASS') }
-      "an error: '$e'"
+      $quiet = (Get-Taken '$events = @(Get-WinEvent' '"2: PASS').Replace('$last]]")', '$last]]" -ErrorAction SilentlyContinue)')
+      "an error: '$e'; with -ErrorAction SilentlyContinue on that read: '$(Get-Refusal { . ([scriptblock]::Create($quiet)) })'"
     }
     . Check 'the watch of the audio service, as it is in the script' {
       . (Take '$watch = Start-Job')
@@ -433,6 +439,7 @@ switch ($Part) {
     function Restore-Pc {
       Write-Host "the child after the Ctrl+C: $(try { "$(Read-Level) dBFS" } catch { "$_" })"
       foreach ($name in 'the ring', 'the microphone', 'the hook') { try { & $Steps[$name] } catch { "${name}: $_" } }
+      if ($env:RITMELLI_TEST_CASE -eq 'not back') { 'the test: one thing is not back' }
     }
     . ([scriptblock]::Create("$lockLine"))
     . ([scriptblock]::Create("$(@($top | Where-Object { "$_" -like '$failed, $bad*' })[0])"))
