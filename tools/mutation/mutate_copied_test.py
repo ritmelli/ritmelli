@@ -12,6 +12,7 @@ FILES = {
     "filter/bench/out/bench.dll": "built",
     "build/other.dll": "built",
 }
+FAILING = "values.py: the tests the check runs for it fail with no change"
 
 
 @pytest.mark.timeout(10)
@@ -58,3 +59,17 @@ def test_as_many_changes_run_at_once_as_cores_each_in_its_copy(
     assert ran(3, {1, 2, 3}, ["3", "3-1", "3-2"], None) == 6
     assert ran(8, {1}, ["8", "8-1"], None) == 2
     assert ran(1, {1}, ["1"], b"caught") == 2
+
+
+@pytest.mark.timeout(10)
+def test_a_syntax_error_shows_what_its_tests_say_before_it_stops_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plant(tmp_path, monkeypatch, 2)
+    (tmp_path / "values.py").write_text("A =\n", "utf-8")
+    (tmp_path / "conftest.py").write_text("import values\n", "utf-8")
+    assert mutate.survivors(tmp_path, "values.py", {1}, set()) == [FAILING]
+    assert "SyntaxError" in capsys.readouterr().err
+    (tmp_path / "values_test.py").unlink()
+    with pytest.raises(SyntaxError):
+        mutate.survivors(tmp_path, "values.py", {1}, set())
