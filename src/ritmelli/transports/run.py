@@ -20,6 +20,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
+from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -181,7 +182,9 @@ def served(port: int, invite: str | None = None, /) -> Served:
     seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
-    keeper = Keeper(registry, mixed_executors(), loaded.put(seeded).put(voiced))
+    keeper = Keeper(
+        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+    )
     hosts: set[str] = set()
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)

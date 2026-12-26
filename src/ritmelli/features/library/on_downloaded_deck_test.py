@@ -1,6 +1,8 @@
+from dataclasses import replace
+
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.library.on_downloaded import downloaded
-from ritmelli.features.library.state import LibraryState, Record
+from ritmelli.features.library.state import Download, LibraryState, Record
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
@@ -32,6 +34,27 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
         start.put(LibraryState(shelf=(RECORD,))),
         effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
         events=(DeckAsked(record, 30.0, False, paused=True),),
+    )
+
+
+def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -> None:
+    vid, live = "bbbbbbbbbbb", "https://www.youtube.com/live/bbbbbbbbbbb?si=deck"
+    ref = f"youtube:{live}"
+    mine = Record(vid, "Mine", 180.0, vid, None, "Channel", ADDED)
+    asked = Download(ref, "download", live, "running", 0.5, None, None, True, 0.0)
+    deck = PlaybackState(Track(ref, live), "loading", anchor=Anchor(0, 0.0))
+    seed = AutoplayState(found_of=f"youtube:{vid}", seed_title=live)
+    start = State().put(LibraryState(shelf=(mine,), downloads=(asked,)))
+    hit = Hit(f"youtube:{vid}", "Two", 180.0, "Channel", None)
+    event = Downloaded(DownloadAudio(ref, ref), "b.webm", hit, ADDED)
+    done = replace(asked, status="done", progress=1.0, record_id=vid, label="Mine")
+    track = Track(f"shelf:{vid}", "Mine", 180.0, "Channel", video=live)
+    assert downloaded(start.put(deck).put(seed), event) == Outcome(
+        start.put(LibraryState(shelf=(mine,), downloads=(done,)))
+        .put(deck)
+        .put(replace(seed, seed_title="Mine")),
+        effects=(SaveShelf((mine,), (AudioFile(vid, "b.webm"),)),),
+        events=(DeckAsked(track, 0.0, False),),
     )
 
 
