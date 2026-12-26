@@ -1,0 +1,259 @@
+import struct
+from collections import Counter, deque
+from itertools import cycle
+from random import Random
+from typing import override
+
+import numpy as np
+
+from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
+from ritmelli.audio.raw_voice.gate_test import Seen
+from ritmelli.ports.session.microphone import Microphone, RawVoice
+from ritmelli.ports.session.relay_test import LIMITS
+
+type Frame = tuple[bytes, tuple[int, ...]]
+
+RATE: int = LIMITS["audio_rate"]
+AHEAD: int = LIMITS["audio_ahead_s"] * RATE
+BODIES = {b"PART": "<H", b"TIME": "<q", b"PCM ": "<Hq480h"}
+SHORTEST, LONGEST = LIMITS["audio_block_samples"]
+
+
+def read(message: bytes) -> list[Frame]:
+    """As the server does: another tag, another size or a speaker that is not 0 closes
+    the link. A frame keeps its index, if it has one, and then its samples."""
+    frames: list[Frame] = []
+    while message:
+        tag, size = struct.unpack_from("<4sI", message)
+        body = struct.unpack(BODIES[tag], message[8 : 8 + size])
+        if tag != b"TIME":
+            assert body[0] == 0
+            body = body[1:]
+        frames.append((tag, body))
+        message = message[8 + size :]
+    return frames
+
+
+def tags(frames: list[Frame]) -> list[bytes]:
+    return [tag for tag, _ in frames]
+
+
+class Raw(RawVoice):
+    """The real gate, on a clock that only the test moves. What nobody took is gone
+    after 1 s, and when the gate shuts. Each voice with no gap has a level of its own,
+    on the other side of zero from the one before, and `due` holds each message to the
+    rules of the audio link."""
+
+    def __init__(self) -> None:
+        self.at = 1234.5
+        self.gate = Gate()
+        self.look: Seen | None = Seen()
+        self.on = True
+        self.muted = False
+        self.arrives: cycle[float] = cycle([1])
+        self.kept = deque[tuple[float, RawBlock]]()
+        self.next = (0, 0)
+        self.voices = 0
+        self.given = 0.0
+        self.left = 0
+        self.microphone = Microphone(self, lambda: self.at)
+        self.began: float | None = None
+        self.generation: int = 0
+        self.over = self.owed = 0
+        self.spoke = False
+        self.end = self.told = 0
+        self.decided = Counter[str]()
+
+    @property
+    @override
+    def blocked(self) -> Blocked | None:
+        return self.gate.blocked
+
+    @override
+    def allow(self, on: bool) -> None:
+        self.on = on
+        if not on:
+            self.muted = True
+            self.kept.clear()
+
+    @override
+    def take(self) -> tuple[RawBlock, ...]:
+        blocks: list[RawBlock] = []
+        for _, block in self.kept:
+            if self.next != (block.generation, block.start):
+                self.voices += 1
+                self.given, self.left = 0.0, 0
+            self.next = block.generation, block.start + len(block.pcm)
+            self.given += len(block.pcm) / block.rate
+            pcm = np.full(len(block.pcm), self.level() / 32768, np.float32)
+            blocks.append(block._replace(pcm=pcm))
+        self.kept.clear()
+        several = len({block.generation for block in blocks}) > 1
+        self.decided["two generations in one take"] += several
+        return tuple(blocks)
+
+    @override
+    def close(self) -> None:
+        self.look = None
+
+    def level(self) -> int:
+        return (8192 + 128 * (self.voices % 64)) * (-1) ** self.voices
+
+    def off(self) -> None:
+        self.allow(False)
+        self.microphone.owe_part()
+        self.owed += 1
+
+    def clock(self) -> int:
+        self.began = self.at if self.began is None else self.began
+        return round((self.at - self.began) * RATE)
+
+    def due(self) -> list[Frame]:
+        clock = self.clock()
+        message = self.microphone.due()
+        assert len(message) <= LIMITS["audio_message_bytes"]
+        frames = read(message)
+        shut, now = self.blocked is not None, self.next[0]
+        cut = self.spoke and (shut or now != self.generation)
+        parts = max(self.owed, cut)
+        said = [body for tag, body in frames if tag == b"PCM "]
+        times = [body for tag, body in frames if tag == b"TIME"]
+        order = [b"PART"] * parts + [b"PCM "] * len(said) + [b"TIME"] * len(times)
+        assert tags(frames) == order
+        gap = bool(said) and self.spoke and not parts and not self.left
+        self.decided["a voice with a gap"] += gap
+        self.decided["a cut"] += cut and not self.owed
+        self.decided["several receipts"] += self.owed > 1
+        self.decided["a receipt with nothing said"] += self.owed > 0 and not self.spoke
+        self.decided["a voice right after its receipt"] += self.owed > 0 and bool(said)
+        if parts:
+            self.over, self.spoke = self.generation, False
+        self.generation, self.owed = now, 0
+        self.hold(said, clock, shut or now == self.over)
+        for (index,) in times:
+            assert index == (self.end if self.spoke else max(self.end, clock))
+            self.decided["the clock waits for the voice"] += index < clock
+            self.end, self.told = index, clock
+        assert clock - self.told < LIMITS["audio_time_every_ms"] * RATE / 1000
+        return frames
+
+    def hold(self, said: list[tuple[int, ...]], clock: int, over: bool) -> None:
+        assert not (over and said)
+        for index, *samples in said:
+            assert SHORTEST <= len(samples) <= LONGEST
+            assert samples[-1] == self.level()
+            assert min(sample / self.level() for sample in samples) > -0.2
+            assert self.end <= index <= max(self.end, 0 if self.left else clock)
+            self.left += len(samples)
+            self.end = index + len(samples)
+            self.spoke = True
+        assert self.end <= clock + AHEAD
+        full = self.end + 480 > clock + AHEAD
+        self.decided["no room 2 s ahead"] += full and bool(self.given)
+        if over or full:
+            self.given = self.left / RATE
+        assert abs(self.given - self.left / RATE) < 0.0205
+
+    def hear(self, seconds: float, asks: bool = True) -> list[Frame]:
+        """A look each 10 ms and, when the link asks, a due each 20."""
+        frames: list[Frame] = []
+        for turn in range(round(seconds * 100)):
+            self.at += 0.01
+            look = self.look
+            if look is not None:
+                size = int(look.rate * next(self.arrives) / 100)
+                look = look._replace(pcm=np.zeros(size, np.float32))
+            shut = "call_mute" if self.muted or not self.on else None
+            self.muted = False
+            for block in self.gate.take(self.at, look, shut):
+                self.kept.append((self.at, block))
+            while self.kept and (self.blocked or self.kept[0][0] < self.at - 1):
+                self.kept.popleft()
+            if asks and turn % 2:
+                frames += self.due()
+        return frames
+
+
+def test_any_order_of_mutes_stalls_and_microphones_keeps_each_rule() -> None:
+    draw = Random(8)
+    raw = Raw()
+    asks = True
+    looks = [
+        *(Seen(permission=permission) for permission in (7, 7, 8, 9, 0)),
+        *(Seen(target=9, rate=rate) for rate in (8000, 16000, 44100, 96000)),
+        None,
+    ]
+    for _ in range(500):
+        if draw.random() < 0.5:
+            raw.look = draw.choice(looks)
+        for _ in range(draw.randrange(-12, 4)):
+            raw.off()
+            raw.allow(draw.random() < 0.8)
+        raw.on = raw.on or draw.random() < 0.5
+        asks = asks is not (draw.random() < 0.2)
+        paces = ((1,), (0.9,), (2, 0, 1), (0, 0, 0, 0, 0, 0, 0, 8), (0.3, 1.7))
+        raw.arrives = cycle(draw.choice((*paces, (2,)) if asks else paces))
+        raw.hear(draw.choice((0.01, 0.1, 0.75, 0.8, 0.9, 2.2)), asks)
+        if asks or draw.random() < 0.5:
+            raw.at += draw.choice((0, 0, 0, 0.03, 3))
+            raw.due()
+            assert raw.due() == []
+    assert min(raw.decided.values()) >= 5
+
+
+def test_two_seconds_of_mute_are_only_the_clock() -> None:
+    raw = Raw()
+    raw.allow(False)
+    clock = [480 * due for due in range(100) if due % 5 in (0, 3)]
+    assert raw.hear(2) == [(b"TIME", (index,)) for index in clock]
+    raw.allow(True)
+    raw.hear(0.4)
+    raw.allow(False)
+    assert set(tags(raw.hear(1))) == {b"TIME"}
+    raw.allow(True)
+    raw.hear(1)
+    raw.close()
+    assert tags(raw.hear(2)) == [b"PART", *[b"TIME"] * 40]
+
+
+def test_after_a_stall_the_voice_goes_on_at_the_clock() -> None:
+    raw = Raw()
+    raw.hear(1)
+    raw.hear(2, asks=False)
+    frames = raw.due()
+    assert frames[0][1][0] == raw.clock()
+    assert tags(frames) == [*[b"PCM "] * 50, b"TIME"]
+    assert raw.due() == []
+    end = raw.end
+    raw.allow(False)
+    assert raw.hear(0.5) == [(b"PART", ()), *[(b"TIME", (end,))] * 10]
+    raw.at -= 1
+    assert tags(raw.hear(2)) == [b"TIME"] * 40
+    assert end < raw.clock() - 1200 < raw.end
+
+
+def test_a_microphone_faster_than_the_clock_stops_at_the_limit() -> None:
+    raw = Raw()
+    raw.arrives = cycle((3,))
+    raw.hear(3)
+    assert raw.end == raw.clock() + AHEAD
+
+
+def test_each_time_the_server_turns_the_microphone_off_gives_a_part() -> None:
+    raw = Raw()
+    raw.off()
+    raw.off()
+    raw.allow(True)
+    raw.at += 3
+    assert raw.due() == [(b"PART", ()), (b"PART", ()), (b"TIME", (0,))]
+    assert set(tags(raw.hear(0.9))) == {b"TIME", b"PCM "}
+    raw.microphone.owe_part()
+    raw.owed += 1
+    assert tags(raw.hear(1)) == [b"PART", *[b"TIME"] * 20]
+    raw.off()
+    raw.allow(True)
+    raw.hear(0.9, asks=False)
+    assert tags(raw.due())[:2] == [b"PART", b"PCM "]
+    assert read(raw.microphone.part()) == [(b"PART", ())]
+    raw.over, raw.spoke = raw.generation, False
+    assert set(tags(raw.hear(0.1))) == {b"TIME"}
