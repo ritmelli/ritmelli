@@ -55,21 +55,27 @@ class Journal:
         self._first = self._start
         self._waiting = SimpleQueue[Told | None]()
         self._lost = itertools.count()
+        self._open = True
+        self._door = threading.RLock()
         self._due = time.monotonic() + PULSE_S
         self._thread = threading.Thread(target=self._run, name="journal", daemon=True)
         self._thread.start()
 
     def put(self, told: Told, /) -> None:
-        if self._waiting.qsize() < MOST_WAITING:
-            self._waiting.put(told)
-        else:
-            next(self._lost)
+        with self._door:
+            if self._waiting.qsize() < MOST_WAITING and self._open:
+                self._waiting.put(told)
+            else:
+                next(self._lost)
 
     def end(self, cause: str, /) -> None:
-        """Waits for the disk, but only up to LAST_WORDS_S."""
+        """Nothing enters after it: a late record is lost, and the end line counts it if
+        that line still waits. Waits for the disk, but only up to LAST_WORDS_S."""
         told = {"kind": "end", **stamped({"opens": False, "cause": cause})}
-        self._waiting.put(lambda: {**told, "lost": next(self._lost)})
-        self._waiting.put(None)
+        with self._door:
+            self._open = False
+            self._waiting.put(lambda: {**told, "lost": next(self._lost)})
+            self._waiting.put(None)
         self._thread.join(LAST_WORDS_S)
 
     def _run(self) -> None:

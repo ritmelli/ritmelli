@@ -6,7 +6,9 @@ import time
 from collections.abc import Callable
 from io import FileIO
 from pathlib import Path
+from queue import SimpleQueue
 from types import SimpleNamespace
+from typing import override
 
 import numpy as np
 import pytest
@@ -79,6 +81,68 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     assert (writer.daemon, waited, slept) == (True, [1.0], [0.002] * 251)
     [_, *told, end] = lines(tmp_path / journal.FILE)
     assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 2)
+
+
+def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inside, leave = threading.Event(), threading.Event()
+    before_it_enters = list[Callable[[], object]]()
+    rivals = list[threading.Thread]()
+
+    class Crossed(SimpleQueue[journal.Told | None]):
+        @override
+        def qsize(self) -> int:
+            seen = super().qsize()
+            if before_it_enters:
+                before_it_enters.pop()()
+            return seen
+
+        @override
+        def put(self, item: journal.Told | None, *_: object, **__: object) -> None:
+            super().put(item)
+            if item is None:
+                collected("during the end")
+
+    def stuck() -> Record:
+        inside.set()
+        leave.wait()
+        return {"n": 0}
+
+    def collected(n: object, /) -> None:
+        """As sys.unraisablehook tells a fault, on a thread that is telling another."""
+        made.put({"n": n})
+
+    def rival(call: Callable[[], None], /) -> None:
+        rivals.append(threading.Thread(target=call, daemon=True))
+        rivals[-1].start()
+        rivals[-1].join(0.2)
+
+    monkeypatch.setattr(journal, "SimpleQueue", Crossed)
+    monkeypatch.setattr(journal, "LAST_WORDS_S", 0)
+    monkeypatch.setattr(journal, "MOST_WAITING", 3)
+    made = journal.Journal(tmp_path, {})
+    [writer] = [each for each in threading.enumerate() if each.name == "journal"]
+    made.put(stuck)
+    inside.wait()
+    before_it_enters.append(lambda: collected(1))
+    outer = threading.Thread(target=made.put, args=({"n": 2},), daemon=True)
+    outer.start()
+    outer.join(1)
+    assert not outer.is_alive()
+    before_it_enters.append(lambda: rival(lambda: made.put({"n": "past the last"})))
+    made.put({"n": 3})
+    rivals[0].join()
+    monkeypatch.setattr(journal, "MOST_WAITING", 9)
+    before_it_enters.append(lambda: rival(lambda: made.end("closed")))
+    made.put({"n": 4})
+    rivals[1].join()
+    made.put({"n": "after the end"})
+    leave.set()
+    writer.join()
+    [_, *told, end] = lines(tmp_path / journal.FILE)
+    assert [each["n"] for each in told] == [0, 1, 2, 3, 4]
+    assert (end["cause"], end["lost"]) == ("closed", 3)
 
 
 def test_with_nothing_to_write_the_time_of_the_file_goes_on(
