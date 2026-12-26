@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import attested
+from ritmelli.sources.youtube import address, attested
 from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
@@ -66,6 +66,9 @@ def test_a_failure_of_the_only_request_tells_its_kind_in_one_line(
     first = {"fast": False, "attested": False, "recovered": False}
     kinds = ("video", "limit", "other", "bot", "bot")
     assert lines(recorded) == [line(kind, **first) for kind in kinds]
+    plant_music(monkeypatch, FakeMusic("", {}))
+    with pytest.raises(RuntimeError, match="no YouTube Music visitor id"):
+        address.fast_visitor()
 
 
 def test_a_second_request_that_saves_recovers_the_first_and_a_good_first_tells_nothing(
@@ -96,15 +99,21 @@ def test_a_second_request_that_fails_tells_whose_visitor_it_sent_though_dropped_
     tmp_path: Path,
     recorded: Told,
 ) -> None:
-    def drops_the_visitor(_: dict[str, Any]) -> object:
-        attested.forget(trusted)
-        return second
+    read = attested.visitor
+
+    def dropped_once_chosen() -> str | None:
+        chosen = read()
+        attested.forget(chosen)
+        return chosen
 
     plant(trusted, attested.clock())
+    monkeypatch.setattr(attested, "visitor", dropped_once_chosen)
     plant_music(monkeypatch, FakeMusic("visitor-1", {}))
-    plant_youtube_dl(monkeypatch, {WATCH: refused_once(drops_the_visitor)})
+    made = plant_youtube_dl(monkeypatch, {WATCH: refused_once(lambda _: second)})
     with pytest.raises(RuntimeError):
         download(ID, tmp_path, lambda _: None)
+    sent = made[1].options["extractor_args"]["youtube"]["visitor_data"]
+    assert sent == [trusted or "visitor-1"]
     again = line(kind, fast=True, attested=trusted is not None, recovered=False)
     first = line("bot", fast=False, attested=False, recovered=False)
     assert lines(recorded) == [again, first]

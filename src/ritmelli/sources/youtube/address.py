@@ -27,18 +27,25 @@ sleep = time.sleep
 breaker = 0
 
 
-def stream_options(fast: bool) -> dict[str, Any]:
+def fast_visitor() -> tuple[str, bool]:
+    """The visitor that the fast stream sends, and whether Edge attested it. One read
+    says both: between two, it can expire, or another process can drop it."""
+    asked = attested.visitor()
+    visitor = asked or client.music().headers.get("X-Goog-Visitor-Id")
+    if not visitor:
+        raise RuntimeError("no YouTube Music visitor id")
+    return visitor, asked is not None
+
+
+def stream_options(fast: bool, visitor: str | None = None) -> dict[str, Any]:
     chosen = client.options() | {
         "noplaylist": True,
         "skip_download": True,
         "format": AUDIO,
     }
     if fast:
-        visitor = attested.visitor() or client.music().headers.get("X-Goog-Visitor-Id")
-        if not visitor:
-            raise RuntimeError("no YouTube Music visitor id")
         chosen["extractor_args"] = {
-            "youtube": FAST_STREAM | {"visitor_data": [visitor]}
+            "youtube": FAST_STREAM | {"visitor_data": [visitor or fast_visitor()[0]]}
         }
     return chosen
 

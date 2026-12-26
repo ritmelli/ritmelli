@@ -28,11 +28,10 @@ def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
 
 def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
     try:
-        fast = address.stream_options(True)["extractor_args"]
+        visitor, trusted = address.fast_visitor()
+        fast = address.stream_options(True, visitor)["extractor_args"]
     except Exception:
         raise refusal from None
-    [visitor] = fast["youtube"]["visitor_data"]
-    trusted = visitor == attested.visitor()
     try:
         file, kept = _ask(url, chosen, extractor_args=fast)
     except Exception as error:
