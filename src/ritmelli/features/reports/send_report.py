@@ -25,8 +25,7 @@ LONGEST = Constant(
 @dataclass(frozen=True)
 class SendReport(Command):
     """id is the one draft_report gave.
-    said is what the person wrote, up to 1,000 characters, empty when they wrote
-    nothing."""
+    said is what the person wrote, empty when they wrote nothing."""
 
     id: str
     said: str = ""

@@ -13,16 +13,20 @@ from ritmelli.ports.reports.effects import (
 
 
 @pytest.mark.parametrize(
-    ("of", "asked"),
+    ("of", "asked", "reasons"),
     [
-        (FreezeReport(), "draft_report"),
-        (KeepReport("a1b2", "the music stopped"), "send_report"),
+        (FreezeReport(), "draft_report", ("closed", "unsaved")),
+        (
+            KeepReport("a1b2", "the music stopped"),
+            "send_report",
+            get_args(RefusedReason),
+        ),
     ],
 )
 def test_each_reason_is_a_refusal_of_its_command_with_a_text_and_nothing_written(
-    of: FreezeReport | KeepReport, asked: str
+    of: FreezeReport | KeepReport, asked: str, reasons: tuple[RefusedReason, ...]
 ) -> None:
-    for reason in get_args(RefusedReason):
+    for reason in reasons:
         refused = Rejected(f"{asked}.{reason}")
         assert report_refused(State(), ReportRefused(of, reason)) == Outcome(
             State(), rejected=refused

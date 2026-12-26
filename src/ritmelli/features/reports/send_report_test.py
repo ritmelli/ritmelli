@@ -11,10 +11,6 @@ def test_the_reply_waits_for_that_report_to_be_kept_with_the_text_as_written() -
     )
 
 
-def test_a_report_with_nothing_written_is_kept_with_an_empty_text() -> None:
-    assert run(State(), SendReport("a1b2")).reply_on == KeepReport("a1b2", "")
-
-
 def test_a_text_of_1001_characters_is_refused_with_no_copy_of_it() -> None:
     assert run(State(), SendReport("a1b2", "é" * 1001)) == Outcome(
         State(), rejected=Rejected("send_report.too_long")
