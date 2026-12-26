@@ -142,10 +142,10 @@ export function mount(root, { send, mirror, t }) {
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
-      choices(mic, [ownMic, ...inputs.map((name) => new Option(name))], now.chosen_mic, now.active_mic);
+      choices(mic, [ownMic, ...inputs.map((name) => new Option(name, name))], now.chosen_mic, now.active_mic);
       const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
       const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
-      const outputs = now.outputs.filter(real).map((name) => new Option(name));
+      const outputs = now.outputs.filter(real).map((name) => new Option(name, name));
       const none = new Option(t("devices.no_headphones"), "");
       choices(headphones, [ownOut, ...outputs, none], now.chosen_headphones, now.active_headphones);
     }

@@ -17,7 +17,7 @@ role = "pc"
 command = "play_now"
 args = {query = "two"}
 reply = {ok = true}
-state = {"library.shelf" = [{id = "r1"}, {id = "two", title = "Two"}], "library.downloads" = [{id = "mock:two", status = "done", record_id = "two", play = true}], "playback.status" = "playing", "queue.history" = [{ref = "mock:zero"}, {ref = "shelf:r1"}]}
+state = {"library.shelf" = [{id = "r1"}, {id = "two", title = "Two"}], "library.downloads" = [{id = "mock:two", status = "done", record_id = "two", play = false}], "playback.status" = "playing", "queue.history" = [{ref = "mock:zero"}, {ref = "shelf:r1"}]}
 
 [[step]]
 role = "phone"
