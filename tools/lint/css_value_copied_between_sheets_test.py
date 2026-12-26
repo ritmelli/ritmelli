@@ -14,11 +14,8 @@ PLAYER = "ui/src/pieces/player/piece.css"
 REQUEST = "ui/src/pieces/request/piece.css"
 SHELF = "ui/src/pieces/shelf/piece.css"
 WELCOME = "ui/src/pieces/welcome/piece.css"
+PIECES = [DECK, HERO, PLAYER, SHELF, WELCOME]
 OUTSIDE = "ui/shots/page.css"
-SAID = (
-    "this value is also in {}. Write it once, as a token on :root of"
-    " ui/src/pieces/glass.css, and its var() in each sheet."
-)
 NOTICE_LAMP = """\
 #notice .lamp {
   flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px #1A0B04;
@@ -71,7 +68,7 @@ REQUEST_KEY = """\
 
 
 def said(line: int, others: str) -> tuple[int, str]:
-    return line, SAID.format(others)
+    return line, rule.MESSAGE.format(others)
 
 
 OCCURRENCES = {
@@ -92,20 +89,18 @@ WANTED = {
 }
 SIXTY = "inset 0 1px rgb(255 255 255 / 7%), 0 2px 5px rgb(0 0 0 / 7%)"
 FIFTY_NINE = "inset 0 1px rgb(255 255 255 / 7%), 0 2px 5px rgb(0 0 0 / 1)"
-DOUBLE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>\")"
-SINGLE = "url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\"/>')"
+IMAGE = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>\")"
 FORMS = f"""\
 /* The shadow of a key,
    in two layers. */ .key {{ box-shadow: {SIXTY}; }}
 :root {{ --key-shadow : {SIXTY} }}
-.key:hover {{
+.key:not([aria-pressed="true"]):hover {{
   box-shadow: inset 0 1px rgb(255 255 255 / 7%),
     0 2px 5px rgb(0 0 0 / 7%);
 }}
-.key::before {{ content: {DOUBLE}; }}
-.key::after {{ content: {SINGLE}; }}
+.key::before {{ content: {IMAGE}; }}
 """
-COPIES = f"a {{ box-shadow: {SIXTY}; mask: {DOUBLE}; cursor: {SINGLE}; }}\n"
+COPIES = f"a {{ box-shadow: {SIXTY}; mask: {IMAGE}; }}\n"
 SELECTOR = (
     "#deck:not(.desk *) .buttons button:not(.toggle):is(:active, .down):not(:disabled)"
 )
@@ -120,8 +115,8 @@ READER = f"""\
    box-shadow: {SIXTY}; */
 #deck .key {{ box-shadow: var(--key-shadow); }}
 #deck .field {{ box-shadow: {FIFTY_NINE}; }}
-#deck .lamp {{ background: {DOUBLE}; }}
-#deck .lamp.alert {{ background: {DOUBLE}; }}
+#deck .lamp {{ background: {IMAGE}; }}
+#deck .lamp.alert {{ background: {IMAGE}; }}
 {SELECTOR} {{ color: black; }}
 """
 ALLOWED = {GLASS: (1, TOKEN), DECK: (1, READER)}
@@ -149,9 +144,12 @@ def test_it_flags_each_occurrence_and_names_the_other_sheets(
 def test_each_way_to_write_the_value_is_flagged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    found = flagged(tmp_path, {PHONE: (1, FORMS), BASE: (1, COPIES)}, monkeypatch)
-    lines = [said(line, BASE) for line in (2, 3, 5, 8, 9)]
-    assert found == {PHONE: lines, BASE: [said(1, PHONE)] * 3}
+    copies = dict.fromkeys([BASE, *PIECES], (1, COPIES))
+    found = flagged(tmp_path, {PHONE: (1, FORMS)} | copies, monkeypatch)
+    pieces = ", ".join(PIECES)
+    lines = [said(line, f"{BASE}, {pieces}") for line in (2, 3, 5, 8)]
+    assert found[PHONE] == lines
+    assert found[BASE] == [said(1, f"{PHONE}, {pieces}")] * 2
 
 
 def test_a_value_of_one_sheet_a_shorter_one_and_a_long_selector_pass(

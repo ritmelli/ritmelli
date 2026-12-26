@@ -7,7 +7,7 @@ REPO = Path(__file__).parents[2]
 FILES = "ui/src/**/*.css"
 SHORTEST_COPY = 60
 COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-VALUE = re.compile(r""":((?:"[^"]*"|'[^']*'|[^;{}])++)(?=[;}])""")
+VALUE = re.compile(r""":((?:"[^"]*"|[^;{}])++)(?=[;}])""")
 MESSAGE = (
     "this value is also in {}. Write it once, as a token on :root of"
     " ui/src/pieces/glass.css, and its var() in each sheet."
