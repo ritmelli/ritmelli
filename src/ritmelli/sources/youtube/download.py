@@ -1,49 +1,57 @@
 import contextlib
 import ctypes
 import filecmp
-import os
+import re
+import sqlite3
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
 from typing import Any, cast
 
 from yt_dlp.postprocessor.common import PostProcessor
 
+from ritmelli.kernel import Constant
 from ritmelli.sources.youtube import address, attested, client, failures, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+WAIT = Constant(60, "s", why="The turn before can read long songs of a slow disk.")
 
 Saved = tuple[Path, dict[str, Any]]
 
 
-def _mark(fresh: Path) -> Path:
-    return fresh.with_name(f"{fresh.name}.taken")
+@contextlib.contextmanager
+def turn(folder: Path) -> Generator[None]:
+    """One download at a time, of all processes, takes a name or ends. It is a lock of
+    SQLite on an empty file: the system lets go of it when the process dies."""
+    with contextlib.closing(sqlite3.connect(folder / ".turn", timeout=WAIT)) as lock:
+        lock.execute("BEGIN IMMEDIATE")
+        yield
+
+
+def _mark(file: Path) -> Path:
+    return file.with_suffix(".taken")
 
 
 def _free(folder: Path, video: str) -> Path:
-    """The mark holds the name until the download ends, so two at once get two names."""
+    """yt-dlp goes on with any whole file or .part of its name, and nothing in one tells
+    its site. So the name is one of no file, and the mark holds it until the end."""
     folder.mkdir(parents=True, exist_ok=True)
     fresh, number = folder / video, 1
-    while True:
-        if not any(folder.glob(f"{fresh.name}.*")):
-            with contextlib.suppress(FileExistsError):
-                _mark(fresh).touch(exist_ok=False)
-                return fresh
-        number += 1
-        fresh = folder / f"{video}~{number}"
+    with turn(folder):
+        while any(folder.glob(f"{fresh.name}.*")):
+            number += 1
+            fresh = folder / f"{video}~{number}"
+        _mark(fresh).touch()
+    return fresh
 
 
-class NamingPP(PostProcessor):
-    """Gives the video its id before yt-dlp names the file by it. yt-dlp goes on with
-    any whole file or .part of that name, and nothing in one tells its site. So a video
-    of YouTube gets a name that no file of the folder has. A temporary download, which
-    has nopart, has a folder of its own and keeps the name its reader waits for."""
-
-    fresh: Path | None = None
+class IdOfLinkPP(PostProcessor):
+    """Gives the video its id before yt-dlp names the file by it."""
 
     def __init__(self, link: str) -> None:
         super().__init__()
         self.link = link
+        self.fresh: Path | None = None
 
     def run(self, information: Any) -> tuple[list[str], Any]:
         extractor = information.get("extractor_key")
@@ -55,23 +63,30 @@ class NamingPP(PostProcessor):
         return [], information | {"id": named}
 
 
-def _clear(fresh: Path) -> None:
-    for left in fresh.parent.glob(f"{fresh.name}.*"):
-        with contextlib.suppress(OSError):
-            left.unlink()
+def _clear(fresh: Path | None) -> None:
+    """The mark goes last: a file with no mark is one that stays."""
+    if fresh:
+        mark = _mark(fresh)
+        left = {*fresh.parent.glob(f"{fresh.name}.*")} - {mark}
+        for each in (*left, mark):
+            with contextlib.suppress(OSError):
+                each.unlink()
 
 
-def _only(fresh: Path, file: Path, video: str) -> Path:
-    """The same bytes again leave one file: the one that was whole first, which a deck
-    can hold. Only a later one goes, so two downloads at once never drop both."""
-    with contextlib.suppress(OSError):
-        _mark(fresh).unlink()
-        files = file.parent.glob(f"{video}*{file.suffix}")
-        same = [each for each in files if filecmp.cmp(each, file)]
-        first = min(same, key=os.path.getmtime)
-        if os.path.getmtime(first) < os.path.getmtime(file):
+def _ended(file: Path, video: str) -> Path:
+    """The same bytes again leave one file of the video, with no mark: no download
+    removes it, and a deck can hold it. The eight digits of a hash of id_of are no
+    number here. With no turn, or a file that does not open, this one stays."""
+    if not _mark(file).exists():
+        return file
+    own = re.compile(rf"{video}(~\d{{1,7}})?")
+    with contextlib.suppress(OSError, sqlite3.Error), turn(file.parent):
+        _mark(file).unlink()
+        named = [each for each in file.parent.iterdir() if own.fullmatch(each.stem)]
+        whole = [each for each in named if each != file and not _mark(each).exists()]
+        if same := [each for each in whole if filecmp.cmp(each, file, shallow=False)]:
             file.unlink()
-            return first
+            return min(same)
     return file
 
 
@@ -79,23 +94,15 @@ def _refused(error: Exception) -> bool:
     return failures.kind(error) == "bot"
 
 
-def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
+def _ask(naming: IdOfLinkPP, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
-    naming = NamingPP(url)
     ydl.add_post_processor(naming, when="pre_process")
-    try:
-        info: Any = ydl.extract_info(url, download=True)
-        if info.get("entries"):
-            info = info["entries"][0]
-        file = Path(ydl.prepare_filename(info))
-        if not file.exists():
-            raise RuntimeError("the download finished without an audio file")
-    except Exception:
-        if naming.fresh:
-            _clear(naming.fresh)
-        raise
-    if naming.fresh:
-        file = _only(naming.fresh, file, info["id"])
+    info: Any = ydl.extract_info(naming.link, download=True)
+    if info.get("entries"):
+        info = info["entries"][0]
+    file = Path(ydl.prepare_filename(info))
+    if not file.exists():
+        raise RuntimeError("the download finished without an audio file")
     return file, client.trimmed(info)
 
 
@@ -105,9 +112,11 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
         fast = address.stream_options(True, visitor)["extractor_args"]
     except Exception:
         raise refusal from None
+    naming = IdOfLinkPP(url)
     try:
-        file, kept = _ask(url, chosen, extractor_args=fast)
+        file, kept = _ask(naming, chosen, extractor_args=fast)
     except Exception as error:
+        _clear(naming.fresh)
         failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
             attested.forget(visitor)
@@ -116,9 +125,11 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
 
 
 def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:
+    naming = IdOfLinkPP(url)
     try:
-        return _ask(url, chosen)
+        return _ask(naming, chosen)
     except Exception as error:
+        _clear(naming.fresh)
         saved: Saved | None = None
         try:
             if temporary or not _refused(error):
@@ -166,6 +177,6 @@ def download(
     file, kept = _save(url, chosen, temporary)
     channel = kept["channel"] or kept["uploader"]
     return {
-        "file": file.name,
         "hit": client.hit(kept["id"], kept["title"], kept["duration"], channel),
+        "file": _ended(file, kept["id"]).name,
     }
