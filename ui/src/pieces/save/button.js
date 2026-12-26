@@ -8,7 +8,9 @@
  * says that it is already downloading.
  * Undo sends save too, so the video downloads again. Once it is on the shelf, also after a failed download and a Retry,
  * one edit gives its record what the removed one had and it lacks: the title, the place in Quick sounds, the icon and
- * the short title. With no Undo, the ⊕ saves a new record.
+ * the short title. The app looks up the album track of a new record by its title, so a title the person gave to a
+ * record with an album waits for that lookup: before it, the cover and the artist of the album would not come. With no
+ * Undo, the ⊕ saves a new record.
  * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
@@ -38,8 +40,8 @@ const offShelf = new Set();
 /** @type {Map<string, string>} */
 const onDeck = new Map();
 /**
- * The removed records that Undo brings back, by the video of the click, each until its video is on the shelf again. rev
- * is the revision of the delete: a mirror behind it still shows the removed record.
+ * The removed records that Undo brings back, by the video of the click, each until its edit goes or its new record is
+ * removed too. rev is the revision of the delete: a mirror behind it still shows the removed record.
  * @type {Map<string, {kept: LibraryRecord, rev: number, send: Tools["send"], mirror: Tools["mirror"]}>}
  */
 const undone = new Map();
@@ -131,13 +133,13 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
- * Sends the edit of each Undo whose video is on the shelf again. One function serves them all: the mirror keeps a
- * listener once, however many times it subscribes, and never lets it go.
+ * Sends the edit of each Undo whose video is on the shelf again, once its title has no lookup to wait for. One function
+ * serves them all: the mirror keeps a listener once, however many times it subscribes, and never lets it go.
  */
 function giveBack() {
   for (const [video, { kept, rev, send, mirror }] of undone) {
     const back = mirror.rev < rev ? undefined : saveLook(mirror.state, video).kept;
-    if (!back) continue;
+    if (!back || (kept.album_title && kept.title !== back.title && !back.cover_looked_up)) continue;
     undone.delete(video);
     /** @type {Commands["edit"]["args"]} */
     const args = { id: back.id };
@@ -167,15 +169,20 @@ export function pressSave(button, { send, mirror, t }) {
     keep();
     return;
   }
+  const removed = undone.get(video)?.kept ?? kept;
   send("delete", { id: kept.id }).then((reply) => {
     const undo = async () => {
       await keep();
-      undone.set(video, { kept, rev: reply.rev, send, mirror });
+      undone.set(video, { kept: removed, rev: reply.rev, send, mirror });
       mirror.subscribe(giveBack);
       giveBack();
     };
-    if (!reply.ok) notice(reply.error);
-    else noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
+    if (!reply.ok) {
+      notice(reply.error);
+      return;
+    }
+    undone.delete(video);
+    noticeDone(t("save.removed"), { label: t("save.undo"), run: undo });
   });
 }
 
