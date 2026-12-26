@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/devices/on_mic_setup_ended_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T18:42:01+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "c5d96daa7ab32510f7886a5443c9bda4a0d235bd7545cc0036c5f5860c0b7eab"
+  "fingerprint": "ecb8956b1956f543438e13e914a63d948d365717bc0551a74ca6471f64fe0d8d"
 }

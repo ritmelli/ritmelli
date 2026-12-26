@@ -4,10 +4,12 @@ from ritmelli.features.devices.choose_devices import ChooseDevices
 from ritmelli.features.devices.on_device_list_changed import device_list_changed
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_checked import mic_checked
+from ritmelli.features.devices.on_mic_checked_test import PLAY_FAILED
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
+from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.kernel import Outcome, State
+from ritmelli.kernel import Message, Outcome, State
 from ritmelli.ports.sound_device.effects import (
     CheckDevices,
     DeviceListChanged,
@@ -51,23 +53,27 @@ def _opened_after(listed: DeviceListChanged) -> State:
 
 
 @pytest.mark.parametrize(
-    ("inputs", "outputs"),
+    ("inputs", "outputs", "other"),
     [
-        ((), ("Speakers",)),
-        (("Headset", "CABLE Output"), ("Speakers",)),
-        (("Headset",), ()),
+        ((), ("Speakers",), None),
+        (("Headset", "CABLE Output"), ("Speakers",), PLAY_FAILED),
+        (("Headset",), (), None),
     ],
 )
 def test_a_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
-    inputs: tuple[str, ...], outputs: tuple[str, ...]
+    inputs: tuple[str, ...], outputs: tuple[str, ...], other: Message | None
 ) -> None:
-    left = _opened_after(DeviceListChanged(inputs, outputs, None, "Speakers"))
-    said = left[PlaybackState].error
-    failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
-    ended = mic_setup_ended(left, failed)
+    without = DeviceListChanged(inputs, outputs, None, "Speakers")
+    left = _opened_after(without)
     for filtered in (False, True):
         assert mic_checked(left, MicChecked(USB, filtered)) == Outcome(left)
-    assert (ended.effects, ended.state[PlaybackState].error) == ((), said)
+    there = _opened_after(DeviceListChanged((USB,), ("Speakers",), USB, "Speakers"))
+    preparing = mic_checked(there, MicChecked(USB, False)).state
+    gone = device_list_changed(preparing, without).state
+    shown = gone if other is None else errored(gone, other)
+    failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
+    ended = mic_setup_ended(shown, failed)
+    assert (ended.effects, ended.state[PlaybackState].error) == ((), other)
     assert ended.state[DevicesState].mic_setup_for == (USB,)
 
 
