@@ -39,7 +39,7 @@ def paced(monkeypatch: pytest.MonkeyPatch, laps: int, /) -> list[float | None]:
 
 
 def only(monkeypatch: pytest.MonkeyPatch, check: Check, /) -> None:
-    monkeypatch.setattr(watch, "shipped", lambda: [Rule("deck.odd", 0.0, check)])
+    monkeypatch.setattr(watch, "shipped", lambda: [Rule("deck.odd", 0.0, check, 0)])
 
 
 def started(
@@ -114,7 +114,8 @@ def test_a_rule_that_raises_leaves_one_fault_and_the_others_go_on(
     def odd(now: Look, _before: Look, /) -> Wrong:
         return Wrong("busca secreta", {"seconds": now.at})
 
-    seen = watch.Watch([Rule("deck.broken", 0.0, broken), Rule("deck.odd", 3.0, odd)])
+    both = Rule("deck.broken", 0.0, broken, 0), Rule("deck.odd", 3.0, odd, 0)
+    seen = watch.Watch(both)
     for second in range(5):
         seen.see(look(float(second), State()))
     [fault, told] = recorded
