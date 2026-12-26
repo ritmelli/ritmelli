@@ -20,22 +20,27 @@ def test_a_real_folder_in_another_case_is_real(tmp_path: Path) -> None:
     assert folder.is_real(tmp_path / "RITMELLI", tmp_path) is True
 
 
-def test_a_folder_is_real_when_it_or_its_library_resolves_into_a_real_folder(
+def test_a_folder_is_real_when_it_or_its_library_or_logs_resolve_into_a_real_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    local, draft = tmp_path / "local", tmp_path / "draft"
-    resolve = Path.resolve
+    local, resolve = tmp_path / "local", Path.resolve
+    real, draft, other = local / "Ritmelli", tmp_path / "draft", tmp_path / "other"
+    junctions = {
+        draft / "library": tmp_path / "music",
+        real / "library": tmp_path / "music",
+        other / "logs": tmp_path / "records",
+        real / "logs": tmp_path / "records",
+        real / "covers" / "library": tmp_path / "elsewhere",
+        real / "covers" / "logs": tmp_path / "elsewhere",
+    }
 
     def through_junctions(path: Path) -> Path:
-        if path in (draft / "library", local / "Ritmelli" / "library"):
-            return tmp_path / "music"
-        if path == local / "Ritmelli" / "logs" / "library":
-            return tmp_path / "elsewhere"
-        return resolve(path)
+        return junctions.get(path) or resolve(path)
 
     monkeypatch.setattr(Path, "resolve", through_junctions)
     assert folder.is_real(draft, local) is True
-    assert folder.is_real(local / "Ritmelli" / "logs", local) is True
+    assert folder.is_real(other, local) is True
+    assert folder.is_real(real / "covers", local) is True
 
 
 def test_the_data_folder_of_a_draft_base_is_not_real(tmp_path: Path) -> None:
