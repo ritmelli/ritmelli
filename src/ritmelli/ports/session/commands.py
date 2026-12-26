@@ -33,7 +33,7 @@ REPLIES_KEPT = Constant(
 )
 MINUTE = 60
 REQUEST = "request"
-SONG_CHANGES = ("skip", "previous", "play", "play_queued")
+SONG_CHANGES = ("skip", "previous", "play", "play_queued", "resume")
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 type Reply = dict[str, object]

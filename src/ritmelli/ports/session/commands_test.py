@@ -9,7 +9,7 @@ from aiohttp import ServerDisconnectedError
 
 from ritmelli.ports.session.commands import COMMAND_BURST, Broken, Commands
 
-REMOTE = "duck pause play play_queued previous request skip volume".split()
+REMOTE = "duck pause play play_queued previous request resume skip volume".split()
 DONE = {"ok": True, "rev": 11, "data": None}
 SECRET = "OSError: C:\\Users\\alguem\\Music"
 
@@ -168,10 +168,11 @@ def test_a_command_the_app_did_not_answer_is_said_and_told(
         "volume": TimeoutError(SECRET),
         "duck": {},
     }
-    for name in child.answers:
+    for name in [*child.answers] * 2:
         child.take(name, name)
     away = refused("session.app_away", 7)
-    assert child.said == [reply(name, away) for name in child.answers]
+    assert child.said == [reply(name, away) for name in child.answers] * 2
+    assert len(child.asked) == 3
     told = [(each["where"], each["opens"]) for each in recorded]
     assert told == [("pause", False), ("volume", False), ("duck", True)]
 

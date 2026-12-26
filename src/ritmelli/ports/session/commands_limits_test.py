@@ -22,8 +22,8 @@ def test_requests_have_a_pace_and_a_refused_one_costs_nothing(child: Child) -> N
 
 
 def test_every_kind_of_song_change_shares_one_pace(child: Child) -> None:
-    changes = ["skip", "play_queued", "previous", "play"]
-    assert child.each(*changes, "skip", *changes) == [*[OK] * 5, *[MANY] * 4]
+    changes = ["skip", "play_queued", "resume", "previous", "play"]
+    assert child.each(*changes, *changes) == [*[OK] * 5, *[MANY] * 5]
     assert child.each("volume", "pause", "request") == [OK] * 3
     for more in (4, 5):
         child.now += 27.5
@@ -31,9 +31,9 @@ def test_every_kind_of_song_change_shares_one_pace(child: Child) -> None:
 
 
 def test_a_request_past_the_limit_never_runs_later(child: Child) -> None:
-    child.held = {"request"}
-    assert child.each(*["request"] * 10) == [MANY] * 6
-    assert child.each("pause") == [OK]
+    child.held = {"request", "volume"}
+    sent = [*["request"] * 10, "pause", *["volume"] * 9]
+    assert child.each(*sent) == [*[MANY] * 6, OK, MANY]
     child.release()
     assert child.times("request") == 4
     assert child.each("request") == [OK]
