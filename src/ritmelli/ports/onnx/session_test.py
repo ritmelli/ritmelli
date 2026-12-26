@@ -43,7 +43,7 @@ class Opened:
         return self.providers
 
     def get_inputs(self) -> list[SimpleNamespace]:
-        return [SimpleNamespace(name="x"), SimpleNamespace(name="y")]
+        return [SimpleNamespace(name=name, shape=[1]) for name in "xy"]
 
     def disable_fallback(self) -> None:
         self.asked.append("disable_fallback")
@@ -115,25 +115,17 @@ def test_the_import_turns_the_telemetry_off(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_telemetry_is_turned_off_again_right_before_each_model_opens(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    calls: list[object] = []
-    real = onnxruntime.InferenceSession
+    opened = Opened(CARD)
 
     def off() -> None:
-        calls.append("off")
-
-    def probe(
-        path: Path, chosen: onnxruntime.SessionOptions, providers: list[str]
-    ) -> onnxruntime.InferenceSession:
-        calls.append(providers)
-        return real(path, chosen, providers=CPU)
+        opened.asked.append("off")
 
     monkeypatch.setattr(onnxruntime, "disable_telemetry_events", off)
-    monkeypatch.setattr(onnxruntime, "InferenceSession", probe)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", opened)
     path = identity(tmp_path)
     session.on_cpu(path, 1)
-    with pytest.raises(session.NotOnTheCard):
-        session.on_card(path, fixed=True)
-    assert calls == ["off", CPU, "off", CPU, "off", CARD]
+    session.on_card(path, fixed=True)
+    assert opened.asked == ["off", CPU, "off", CPU, "off", CARD, "disable_fallback"]
 
 
 def test_a_cpu_session_has_no_arena_no_memory_pattern_and_no_spinning(
