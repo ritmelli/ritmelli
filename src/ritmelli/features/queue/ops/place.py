@@ -15,7 +15,7 @@ def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
     qids = tuple(item.qid for item in queue.items)
     at = 0 if first else _before_similar(qids, similar)
     seed = queue.seed
-    if queue.shuffle and not first:
+    if queue.shuffle and not (first or entry.similar):
         at, seed = draw(seed, at + 1)
     items = (*queue.items[:at], entry, *queue.items[at:])
     order = queue.built_order

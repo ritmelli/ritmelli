@@ -3,6 +3,7 @@ import pytest
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import MOVED
+from ritmelli.features.queue.on_stream_asked import stream_asked
 from ritmelli.features.queue.on_waited import waited
 from ritmelli.features.queue.state import Entry, QueueState, StreamAsked, Waiting
 from ritmelli.kernel import Outcome, State, message
@@ -29,11 +30,24 @@ def test_the_deck_goes_on_to_the_first_entry_and_its_error_clears() -> None:
     )
 
 
+def test_a_song_that_waits_is_asked_for_at_its_end_and_once_until_its_answer() -> None:
+    song = Track(NEXT.ref, "Similar", similar=True)
+    waits = QueueState(waiting=Waiting(song, 30.0, 1))
+    start = State().put(PlaybackState(song, "loading")).put(waits)
+    ended = Waited(Wait(2.0, lane="deck.load"), ENDED.at)
+    assert waited(start, ended) == Outcome(start, events=(StreamAsked(),))
+    asked = start.put(QueueState(retrying=song.ref, waiting=waits.waiting))
+    resolve = Resolve(song.ref, lane="deck.load", similar=True)
+    assert stream_asked(start, StreamAsked()) == Outcome(asked, effects=(resolve,))
+    first_try = start.put(QueueState(waiting=Waiting(song, 0.0)))
+    paused = start.put(PlaybackState(song, "paused"))
+    for state in (asked, first_try, paused, start.put(QueueState())):
+        assert stream_asked(state, StreamAsked()) == Outcome(state)
+
+
 def test_with_an_empty_queue_it_waits_again_only_with_autoplay_on() -> None:
     on = State().put(PlaybackState(error=FAILED))
     assert waited(on, ENDED) == Outcome(on, effects=(AGAIN,))
-    song = Waited(Wait(2.0, lane="deck.load"), ENDED.at)
-    assert waited(on, song) == Outcome(on, events=(StreamAsked(),))
     off = on.put(AutoplayState(on=False))
     assert waited(off, ENDED) == Outcome(off)
 

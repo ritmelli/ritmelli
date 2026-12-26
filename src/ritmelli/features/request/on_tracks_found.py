@@ -13,7 +13,6 @@ from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
-from ritmelli.features.queue.ops.saved_arrived import saved_arrived
 from ritmelli.features.queue.ops.shelved import shelved
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
@@ -120,7 +119,7 @@ def _added(
     was_first = state[QueueState].items[:1] == (old,)
     swapped = (NextChanged(swapped=True),) if was_first else ()
     events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
-    events = (*events, *ask_album_tracks(ordered), *saved_arrived(state, track.ref))
+    events = (*events, *ask_album_tracks(ordered))
     return Outcome(ordered.state, events=events, result=said)
 
 
@@ -155,7 +154,7 @@ def answered(state: State, event: TracksFound | SongsFound, /) -> Outcome[Reques
     if on_deck and deck.status in ("loading", "playing", "paused"):
         going = resumed(state)
         said = Requested("already_playing", track.title, None)
-        return Outcome(going.state, effects=going.effects, result=said)
+        return Outcome(going.state, going.effects, going.events, result=said)
     now = mode == "now" or deck.status == "paused"
     return _queued(state, track, now)
 

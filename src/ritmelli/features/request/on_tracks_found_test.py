@@ -4,7 +4,7 @@ from ritmelli.audio.effects import ResumeDeck
 from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.queue.state import DeckAsked, Entry, QueueState, StreamAsked
 from ritmelli.features.request.on_tracks_found import Requested, tracks_found
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Hit, SearchTracks, TracksFound
@@ -86,6 +86,9 @@ def test_the_video_on_the_deck_stays_and_goes_on_but_once_ended_plays_again() ->
     assert found(loading, (ONE,), "now") == Outcome(loading, result=already)
     resumed = Outcome(playing, effects=(ResumeDeck(),), result=already)
     assert found(paused, (ONE,), "queue") == resumed
+    held = SHELF.put(PlaybackState(video, "paused", starting=True))
+    going = Outcome(loading, (), (StreamAsked(),), already)
+    assert found(held, (ONE,), "now") == going
     assert found(ended, (ONE,), "queue") == asked(ended, SHELF_ONE, "One")
 
 

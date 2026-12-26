@@ -3,7 +3,7 @@ from dataclasses import replace
 from ritmelli.audio.effects import DeckStarted
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.ops.started import NowPlaying, started
-from ritmelli.features.queue.ops.end_wait import end_wait
+from ritmelli.features.queue.ops.no_retries import end_wait
 from ritmelli.kernel import Outcome, State, on
 
 

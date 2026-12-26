@@ -1,15 +1,14 @@
 from dataclasses import replace
 
-from ritmelli.features.autoplay.state import SimilarAsked
+from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.ops.load import using_save
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.features.queue.ops.end_wait import end_wait
 from ritmelli.features.queue.ops.failed_in_a_row import failed_in_a_row
 from ritmelli.features.queue.ops.keep_trying import keep_trying
-from ritmelli.features.queue.ops.no_retries import no_retries
+from ritmelli.features.queue.ops.no_retries import end_wait, no_retries
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.went_on import went_on
@@ -23,7 +22,8 @@ def stream_failed(
     state: State, reason: str, waiting: Message | None, /
 ) -> Outcome[Result]:
     if tried := keep_trying(state, reason):
-        return tried
+        gave_up = tried.rejected and state[PlaybackState].status == "loading"
+        return _later(tried) if gave_up and state[AutoplayState].on else tried
     state = end_wait(state)
     retrying = state[QueueState].retrying is not None
     paused = state[PlaybackState].status == "paused"
@@ -57,6 +57,10 @@ def _similar_failed(state: State, reason: str, /) -> Outcome[Result]:
         return replace(
             advanced, state=advanced.state.put(queue), rejected=refused.rejected
         )
+    return _later(refused)
+
+
+def _later(refused: Outcome[Result], /) -> Outcome[Result]:
     again = Wait(NEXT_TRY_AFTER, lane="queue.again")
     return replace(
         refused,

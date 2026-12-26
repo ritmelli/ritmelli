@@ -54,24 +54,31 @@ def test_the_third_similar_track_that_fails_in_a_row_stops_the_deck_and_waits() 
 def test_the_waits_double_up_to_the_longest_and_then_the_app_gives_up() -> None:
     late = replace(OFFLINE, reason="the youtube source didn't answer in 15 s")
     queue = QueueState(items=NEXT, waiting=Waiting(DROPPED, 200.0, 1))
-    tried = resolve_failed(State().put(LOADING).put(queue), late)
+    start = State().put(LOADING).put(queue)
+    tried = resolve_failed(start, late)
     seconds = list[float]()
     while tried.rejected is None:
         [again] = tried.effects
         assert isinstance(again, Wait)
         seconds.append(again.seconds)
-        tried = resolve_failed(tried.state, late)
+        start = tried.state
+        tried = resolve_failed(start, late)
     assert seconds == [4.0, 8.0, 16.0, *[30.0] * 19]
-    assert tried.effects == STOPPED
-    assert tried.state[PlaybackState].error is not None
+    assert tried.effects == (*STOPPED, AGAIN)
     left = QueueState(items=NEXT, history=(DROPPED,), played=(DROPPED.ref,))
     assert tried.state[QueueState] == left
+    for quiet in (AutoplayState(on=False), replace(LOADING, status="paused")):
+        assert resolve_failed(start.put(quiet), late).effects == STOPPED
+    waiting = Waiting(DROPPED, 0.0, 23, NEXT[0])
+    similar = resolve_failed(SIMILAR.put(QueueState(waiting=waiting)), late)
+    assert similar.state[QueueState] == QueueState()
 
 
 def test_a_queued_song_refused_after_a_wait_leaves_the_queue_as_it_is() -> None:
     waiting = Waiting(DROPPED, 200.0, 1, NEXT[0])
     queue = QueueState(items=NEXT, retrying=DROPPED.ref, waiting=waiting)
-    failed = resolve_failed(State().put(LOADING).put(queue), OFFLINE)
+    refused = replace(OFFLINE, reason="HTTP Error 403")
+    failed = resolve_failed(State().put(LOADING).put(queue), refused)
     assert (failed.effects, failed.events) == (STOPPED, MOVED)
     assert failed.state[QueueState] == QueueState(items=NEXT)
 

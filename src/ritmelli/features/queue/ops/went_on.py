@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.playback.ops.errored import errored
-from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import QueueState, Waiting
 from ritmelli.features.transition.state import DeckChanged
@@ -14,11 +14,9 @@ def went_on(state: State, saved: str | None = None, /) -> Outcome[Result] | None
     if advanced is None:
         return None
     state, _, resolve = advanced
-    match state[PlaybackState].track:
-        case Track(ref) as track if ref.startswith("youtube:"):
-            waiting = Waiting(track, 0.0, entry=items[0])
-            state = state.put(replace(state[QueueState], waiting=waiting))
-        case _:
-            pass
+    track = state[PlaybackState].track
+    if track and track.ref.startswith("youtube:"):
+        waiting = Waiting(track, 0.0, entry=items[0])
+        state = state.put(replace(state[QueueState], waiting=waiting))
     changed = (DeckChanged(moved=True),)
     return Outcome(errored(state, error), effects=(resolve,), events=changed)
