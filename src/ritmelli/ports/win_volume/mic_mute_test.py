@@ -50,6 +50,10 @@ class Mic:
         for listener in self.listeners:
             listener.OnNotify(ctypes.byref(told))
 
+    def unplug(self) -> None:
+        self.unplugged = True
+        self.listeners.clear()
+
     def answers(self) -> None:
         from comtypes import ReturnHRESULT
 
@@ -158,7 +162,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = False
     mic.notify(False)
     assert (held, read()) == ((True, True), False)
-    mic.unplugged = True
+    mic.unplug()
     assert read() is None
 
 
@@ -207,10 +211,10 @@ def test_the_mute_of_a_microphone_that_left_is_not_read_until_it_is_back(
 ) -> None:
     mic, mute = pc.plug(FIRST, "USB"), run.MicMute()
     pc.plug(SECOND, "USB")
-    mic.unplugged = True
+    mic.unplug()
     assert mute.of(target_of(FIRST)) is None
     mic.unplugged = False
     read = mute.of(target_of(FIRST))
     assert read is not None and read() is False
-    mic.unplugged = True
+    mic.unplug()
     assert mute.of(target_of(SECOND)) is not None
