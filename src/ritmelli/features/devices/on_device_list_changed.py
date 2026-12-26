@@ -6,6 +6,13 @@ from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.sound_device.effects import DeviceListChanged
 
+CABLE = "cable"
+
+
+def _default_mic(devices: DevicesState, /) -> str | None:
+    names = (devices.default_input, *devices.inputs)
+    return next((name for name in names if name and CABLE not in name.lower()), None)
+
 
 @on(DeviceListChanged)
 def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
@@ -14,9 +21,8 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
     after = state.put(listed)
     asked = wanted(after)
     if before.list_read:
-        moved = (
-            asked.mic == DEFAULT and event.default_input != before.default_input
-        ) or (
+        mic_moved = _default_mic(listed) not in (None, _default_mic(before))
+        moved = (asked.mic == DEFAULT and mic_moved) or (
             asked.headphones == DEFAULT
             and event.default_output != before.default_output
         )

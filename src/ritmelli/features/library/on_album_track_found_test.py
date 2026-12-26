@@ -15,8 +15,10 @@ ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00
 TWO = Record(
     "r2", "Two (Video)", 215.0, "dQw4w9WgXcQ", VIDEO, "Band", "2000-01-01T00:00:00"
 )
+MINE = replace(TWO, title="Mine")
+COVERED = replace(TWO, thumb=COVER, video_thumb=VIDEO)
 ASKED = FindAlbumTrack(
-    Hit("youtube:dQw4w9WgXcQ", TWO.title, 215.0, "Band", VIDEO), None
+    Hit("youtube:dQw4w9WgXcQ", TWO.title, 215.0, "Band", VIDEO), None, tag="cover"
 )
 START = State().put(LibraryState(shelf=(ONE, TWO)))
 STEP = Wait(2.0, lane="library.covers")
@@ -29,19 +31,20 @@ def _album(cover: str | None) -> AlbumTrackFound:
 
 
 @pytest.mark.parametrize(
-    ("cover", "looked"),
+    ("record", "cover", "looked"),
     [
-        (COVER, replace(TWO, thumb=COVER, video_thumb=VIDEO)),
-        (None, TWO),
+        (TWO, COVER, replace(COVERED, album_title="Two")),
+        (TWO, None, replace(TWO, album_title="Two")),
+        (MINE, COVER, replace(COVERED, title="Mine", album_title="Mine")),
     ],
 )
-def test_an_album_track_names_the_record_and_its_cover_if_any_becomes_the_thumb(
-    cover: str | None, looked: Record
+def test_an_album_track_names_a_record_unless_renamed_and_gives_its_artist_and_cover(
+    record: Record, cover: str | None, looked: Record
 ) -> None:
-    named = replace(looked, album_title="Two", album_artist="Singer")
-    shelf = (ONE, replace(named, cover_looked_up=True))
-    assert album_track_found(START, _album(cover)) == Outcome(
-        START.put(LibraryState(shelf=shelf)), effects=(SaveShelf(shelf), STEP)
+    start = State().put(LibraryState(shelf=(ONE, record)))
+    shelf = (ONE, replace(looked, album_artist="Singer", cover_looked_up=True))
+    assert album_track_found(start, _album(cover)) == Outcome(
+        start.put(LibraryState(shelf=shelf)), effects=(SaveShelf(shelf), STEP)
     )
 
 
