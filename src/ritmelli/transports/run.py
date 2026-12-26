@@ -1,11 +1,14 @@
 import asyncio
 import gc
+import json
 import logging
+import os
 import secrets
 import shutil
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
@@ -63,6 +66,16 @@ from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
+
+
+def told(event: str) -> None:
+    if out := os.environ.get("PROOF_OUT"):
+        names = [each.name for each in threading.enumerate()]
+        said = {"event": event, "at": time.perf_counter(), "threads": names}
+        with open(out, "a", encoding="utf-8") as file:
+            file.write(json.dumps(said) + "\n")
+
+
 PORT = 8799
 INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
@@ -232,20 +245,25 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    stop_stall_watch = stall_watch.start(loop)
+    off = os.environ.get("PROOF_NO_WATCH")
+    stop_stall_watch = (lambda: None) if off else stall_watch.start(loop)
 
     def close() -> None:
+        told("close begins")
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
         thread.join()
         loop.close()
         keeper.stop()
+        told("keeper stopped")
         stop_stall_watch()
+        told("watch stopped")
         stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()
+        told("closed")
 
     return Served(given, hosts, runner, loop, close, keeper.post)
 
@@ -337,6 +355,7 @@ def opened(invite: str | None, /) -> int:
         if unread:
             diagnostics.fault(unread, "build")
         _shown_until_closed(data_folder, invite)
+    told("main ends")
     return 0
 
 
@@ -356,6 +375,7 @@ def _shown_until_closed(data_folder: Path, invite: str | None, /) -> None:
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
         flush=True,
     )
+    told("before served")
     running = served(PORT, invite)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
