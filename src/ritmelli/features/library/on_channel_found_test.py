@@ -55,6 +55,7 @@ def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() 
         ("Tide", "Tide Band"),
         ("Tide", "Ti de"),
         ("Tide Topic", "Tide"),
+        ("Tide- Topic", "Tide"),
         ("Topic - Tide", "Tide"),
         ("Tide - Topic - Topic", "Tide"),
         ("Straße", "STRASSE"),

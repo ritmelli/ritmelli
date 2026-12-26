@@ -38,6 +38,7 @@ def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> N
     assert ask_channel(state) == Outcome(state, effects=(STEP,))
     again = state.put(replace(PLAYING, track=Track("shelf:r4", "Last")))
     assert ask_channel(again) == Outcome(again, effects=(STEP,))
+    assert ask_channel(State()) == Outcome(State(), effects=(STEP,))
     empty_deck = START.put(PlaybackState())
     assert ask_channel(empty_deck).effects == (FindChannel("youtube:bbbbbbbbbbb"), STEP)
 
@@ -45,7 +46,7 @@ def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> N
 @pytest.mark.parametrize(
     "busy",
     [
-        replace(PLAYING, status="loading", starting=True),
+        replace(PLAYING, status="paused", starting=True),
         TransitionState(stage="finding"),
         TransitionState(stage="planning"),
         replace(SHELF, youtube_down=True),
