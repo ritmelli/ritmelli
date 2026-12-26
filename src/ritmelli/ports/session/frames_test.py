@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from itertools import repeat
+from itertools import product, repeat
 from random import Random
 
 import numpy as np
@@ -86,26 +86,44 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
             assert whole.shape == (len(pcm) * 50 // rate, 480)
             sizes = draw.choices((0, 1, 2, 7, rate // 100, rate * 8 // 100), k=300)
             sizes[9:9] = [1] * 1000
-            pieces = np.concatenate(turned(to24k, voice, sizes))
-            assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
+            others = [2] * 1000 + [rate // 50, rate * 3 // 100, rate // 25] * 12
+            for each, split in ((to24k, sizes), (To24k(), others)):
+                out = turned(each, voice, split)
+                pieces = np.concatenate(out)
+                assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
+                taken = np.cumsum(split[: len(out)]).clip(max=len(pcm))
+                filled = -(-taken * 48000 // rate) // 960
+                assert np.array_equal(np.cumsum([*map(len, out)]), filled)
 
 
 def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
+    others = [RawBlock(3, 0, rate, noise(rate // 36)) for rate in EVERY_RATE]
     for rate in EVERY_RATE:
         old, new = np.split(noise(rate // 20), (rate // 36,))
         before, after = RawBlock(3, 0, rate, old), RawBlock(4, 0, rate, new)
         late = after._replace(start=len(old))
         gap = late._replace(generation=3, start=len(old) + 1)
-        for cut in (after, late, gap, gap._replace(start=0)):
+        skipped = after._replace(generation=5)
+        back, far = gap._replace(start=len(old) - 1), gap._replace(start=2 * rate)
+        cuts = (after, late, gap, gap._replace(start=0), skipped, back, far)
+        pairs = (*product((before,), cuts), *product(others, (after,)))
+        for first, cut in pairs:
             for empty in ((), (cut._replace(pcm=new[:0]),)):
                 to24k = To24k()
-                for block in (before, *empty):
+                for block in (first, *empty):
                     to24k(block)
                 assert np.array_equal(to24k(cut), To24k()(cut))
 
 
 def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
-    for level, full in ((0.7, 22938), (0.8, 26214), (1.5, 32767), (-1.5, -32768)):
+    for level, full in (
+        (0.00002, 1),
+        (0.0005, 16),
+        (0.7, 22938),
+        (0.8, 26214),
+        (1.5, 32767),
+        (-1.5, -32768),
+    ):
         steady = heard(np.full(1920, level, np.float32), 48000)
         assert set(steady[480:]) == {full}
     click = np.zeros(1920, np.float32)
