@@ -3,13 +3,13 @@ en = "Your last changes aren't saved"
 pt = "Últimas alterações não salvas"
 
 ["unsaved.settings"]
-en = "They are lost when Ritmelli closes. The computer's disk may be full: free up space, then change the volume to save."
-pt = "Elas se perdem ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e mude o volume para salvar."
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, then change the volume to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e mude o volume para salvar."
 
 ["unsaved.shelf"]
-en = "They are lost when Ritmelli closes. The computer's disk may be full: free up space, then add or rename a song to save."
-pt = "Elas se perdem ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e adicione ou renomeie uma música para salvar."
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, then add or rename a song to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço e adicione ou renomeie uma música para salvar."
 
 ["unsaved.both"]
-en = "They are lost when Ritmelli closes. The computer's disk may be full: free up space, then change the volume and add or rename a song to save."
-pt = "Elas se perdem ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço, mude o volume e adicione ou renomeie uma música para salvar."
+en = "They may be lost when Ritmelli closes. The computer's disk may be full: free up space, then change the volume and add or rename a song to save."
+pt = "Elas podem se perder ao fechar o Ritmelli. O disco do computador pode estar cheio: libere espaço, mude o volume e adicione ou renomeie uma música para salvar."

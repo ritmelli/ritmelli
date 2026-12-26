@@ -1,6 +1,6 @@
 /* The alert of changes not saved, with the title over its line as the alert of YouTube down has them, in the coral glass
    and with the sign of the warning of the shelf. It holds no control, and its layout places it where nothing the page
-   scrolls or opens covers it. */
+   scrolls covers it. */
 #unsaved {
   position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 20px 11px 15px; border-radius: 24px;
 }
@@ -8,3 +8,10 @@
 #unsaved > svg { width: 25px; height: 25px; color: var(--coral); }
 #unsaved strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; color: white; }
 #unsaved p > span { display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%); }
+/* In the smallest window of the desk and on a phone on its side, only the title shows, in one row, and a screen reader
+   still hears the line under it. A phone upright is taller than this, so it keeps the line. */
+@media (max-height: 540px) {
+  #unsaved { padding-block: 4px 5px; }
+  #unsaved > svg { width: 19px; height: 19px; }
+  #unsaved p > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
