@@ -239,8 +239,8 @@ def test_a_session_hears_the_picked_microphone_with_a_copy_that_knows_none_open_
     clock(-1)
     ring, unaware = opened(None, access=f"O:SY{access}")
     _, picked = opened(MICROPHONE, access=f"O:SY{access}")
-    for name, used in (("ring", picked.ring), ("raw_voice", picked.area)):
-        file = Path(__file__).parents[1] / "abi" / f"{name}.layout.json"
+    for part, used in (("ring", picked.ring), ("raw_voice", picked.area)):
+        file = Path(__file__).parents[1] / "abi" / f"{part}.layout.json"
         layout = json.loads(file.read_text("utf-8")) | {"map": used}
         (tmp_path / file.name).write_text(json.dumps(layout), "utf-8")
     ring.target(PICKED)
