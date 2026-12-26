@@ -12,7 +12,7 @@ from typing import NamedTuple, Self
 
 from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.area import Area, AreaLayout
-from ritmelli.audio.raw_voice.gate import Blocked, Gate, Look, RawBlock
+from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
 from ritmelli.audio.ring import Layout, RawLook, Ring
 from ritmelli.machine.protected_folder import OWNER_SECURITY_INFORMATION
 from ritmelli.ports.raw_mic.tuning import (
@@ -193,7 +193,6 @@ class RawMic:
         self._gate = Gate()
         self._opened: OpenedVoice | None = None
         self._retry_at = -math.inf
-        self._told: str | None = None
         self._allowed = False
         self._unseen: Blocked | None = None
         self._origin: tuple[object, ...] | None = None
@@ -232,8 +231,8 @@ class RawMic:
         return ready
 
     def close(self) -> None:
-        """Waits for both threads to end. One whose read of the mute never answers is
-        left after MUTE_HANG_S: it touches no ring, and ends once Windows answers."""
+        """Waits for both threads to end. One that asks Windows for the mute and has no
+        answer in MUTE_HANG_S is left: it touches no ring, and ends with the answer."""
         self._closed.set()
         for end in self._ends:
             end()
@@ -247,9 +246,7 @@ class RawMic:
                 self._pass_on(perf_counter())
             except Exception as error:
                 self._let_go()
-                told, self._told = self._told, repr(error)
-                if told != self._told:
-                    diagnostics.fault(error, "look")
+                diagnostics.fault(error, "look")
 
     def _keep_looking(self) -> None:
         leave = sound_thread()
@@ -263,7 +260,7 @@ class RawMic:
             self._opened = self._open_ring()
         if self._opened is None:
             return
-        seen: Look = self._opened[0].raw_voice()
+        seen = self._opened[0].raw_voice()
         origin = seen.permission, seen.rate, seen.source
         if self._ready and now - self._ready[0][0] > RAW_KEEP_S:
             self._unseen = "late"
