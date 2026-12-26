@@ -89,6 +89,7 @@ jobs:
             if ($p.ExitCode -ne $code -or $seconds -ge 5 -or $window -or $ports -or $files) { throw "ritmelli.exe $arguments exited with $($p.ExitCode) in $seconds s; window: $window; new ports: $ports; new files: $files. It should exit with $code in under 5 s and leave nothing" }
           }
           Exits 2 '--nao-existe'
+          Exits 2 '--session'
           $json = Join-Path $env:RUNNER_TEMP 'describe.json'
           Exits 0 "--describe `"$json`""
           $described = (Get-Content $json -Raw | ConvertFrom-Json).version
