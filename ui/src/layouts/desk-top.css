@@ -3,8 +3,8 @@
    glass fixed to the window, with Shut down beside it. In the wide window the right part is as wide as the side panel
    and stands over it, its keys at its left, clear of the window controls, and the pill takes the room between the name
    and the right part. The right part keeps 30 px clear before it, the gap of the top and a margin, as the prototype
-   keeps between them, so the open search, which keeps clear of the side panel, is never narrower than the field of the
-   pill. In the compact window the pill follows the name and gives up its room before the top wraps, and the whole
+   keeps between them, so the field of the open search never ends past the search, which keeps clear of the side panel.
+   In the compact window the pill follows the name and gives up its room before the top wraps, and the whole
    top keeps clear the width of the window controls, so a window too narrow for one row wraps the top into rows, none
    of them under the controls. Shut down takes no room while it hides. layouts/desk.js writes the height of the top to
    --window-top and locks the open search to the pill. */

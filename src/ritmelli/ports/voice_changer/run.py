@@ -98,13 +98,13 @@ def stop() -> None:
     while voice_changers:
         child, voice_changer = voice_changers.pop()
         voice_changer.end_known.set()
-        if voice_changer.ready.is_set():
+        if ready := voice_changer.ready.is_set():
             with contextlib.suppress(OSError):
                 child.send("stop")
             child.close()
             if child.wait(STOP_S) is not None:
                 continue
-        child.kill()
+        child.kill("late" if ready else "app")
         child.wait(STOP_S)
         voice_track_off(voice_changer.layout)
 

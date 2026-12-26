@@ -16,6 +16,7 @@ class Track:
     video: str | None = None
     similar: bool = False
     seed_title: str | None = None
+    from_youtube: bool = False
 
 
 @dataclass(frozen=True)

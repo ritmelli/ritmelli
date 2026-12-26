@@ -5,13 +5,25 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import IO, cast
+from typing import IO, Literal, LiteralString, cast
+
+from ritmelli import diagnostics
 
 STARTF_FORCEOFFFEEDBACK = 0x80
 PROCESS_TERMINATE = 0x1
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+NATIVE = 0xC0000000
+RAISED = 70
+EXIT_S = 1.0
+PROCESS_OF: dict[str, LiteralString] = {
+    "--source": "source",
+    "--analyze": "analysis",
+    "--voice-changer": "voice_changer",
+}
+Cause = Literal["app", "late", "frozen", "gone"]
 
 
 def terminate(pid: int) -> None:
@@ -25,8 +37,21 @@ def terminate(pid: int) -> None:
             os.kill(pid, signal.SIGKILL)
 
 
+def broke(code: int) -> bool:
+    """Whether a process that exited with code broke: a crash in native code, which
+    Linux gives as a negative number, or RAISED, the code kept for an error that none of
+    its code caught."""
+    return code < 0 or code >= NATIVE or code == RAISED
+
+
 class Child:
+    """A process that the app opened. Its cause is why the app ended it: app, on
+    purpose; late, past its time limit; frozen, with no output for too long; or gone,
+    when it seemed to have ended already."""
+
     def __init__(self, process: subprocess.Popen[bytes]) -> None:
+        self.born = time.monotonic()
+        self.cause: Cause | None = None
         self._process = process
         self._input = cast(IO[bytes], process.stdin)
         self.stdout = cast(IO[bytes], process.stdout)
@@ -43,8 +68,10 @@ class Child:
         with contextlib.suppress(OSError):
             self._input.close()
 
-    def kill(self) -> None:
+    def kill(self, cause: Cause = "app") -> None:
+        """The first cause stays."""
         if self._process.poll() is None:
+            self.cause = self.cause or cause
             terminate(self.pid)
 
     def wait(self, timeout: float) -> int | None:
@@ -76,29 +103,56 @@ def _text(raw: bytes) -> str:
     return raw.decode(errors="replace").rstrip("\r\n")
 
 
+def _tell_end(process: LiteralString, child: Child, cause: Cause | None) -> None:
+    code = child.wait(EXIT_S)
+    if not code or cause == "app":
+        return
+    limit = {cause: 1} if cause in ("late", "frozen") else {}
+    diagnostics.child(
+        process,
+        opens=broke(code) and not limit,
+        seconds=time.monotonic() - child.born,
+        exit=code,
+        pid=child.pid,
+        **limit,
+    )
+
+
 def _listen(
-    process: subprocess.Popen[bytes],
+    argv: Sequence[str],
+    priority: int,
     heard: Callable[[str | None], None],
     said: Callable[[str], None],
     timeout: float | None,
 ) -> Child:
+    """Whoever hears the end of the output kills the child at once, at times before a
+    child that crashed has its exit code. So the cause is read before that."""
+    process = _open(argv, subprocess.PIPE, priority)
     child = Child(process)
     errors = cast(IO[bytes], process.stderr)
+    name: LiteralString | None = next(
+        (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
+    )
 
     def hear() -> None:
         for raw in child.stdout:
             heard(_text(raw))
+        cause = child.cause
         heard(None)
+        if name is not None:
+            _tell_end(name, child, cause)
 
     def tell() -> None:
         for raw in errors:
-            said(_text(raw))
+            line = _text(raw)
+            if name is None or not diagnostics.relayed(name, line):
+                said(line)
 
     def expire() -> None:
         try:
             process.wait(timeout)
         except subprocess.TimeoutExpired:
-            terminate(process.pid)
+            child.kill("late")
 
     for target in (hear, tell) if timeout is None else (hear, tell, expire):
         threading.Thread(target=target, daemon=True).start()
@@ -111,7 +165,7 @@ def open_child(
     said: Callable[[str], None],
     timeout: float | None,
 ) -> Child:
-    return _listen(_open(argv, subprocess.PIPE, 0), heard, said, timeout)
+    return _listen(argv, 0, heard, said, timeout)
 
 
 def open_below_normal(
@@ -120,8 +174,7 @@ def open_below_normal(
     said: Callable[[str], None],
     timeout: float | None,
 ) -> Child:
-    process = _open(argv, subprocess.PIPE, BELOW_NORMAL_PRIORITY_CLASS)
-    return _listen(process, heard, said, timeout)
+    return _listen(argv, BELOW_NORMAL_PRIORITY_CLASS, heard, said, timeout)
 
 
 def app_argv(*args: str) -> list[str]:
@@ -143,7 +196,7 @@ def spawn_below_normal_with_stderr(argv: Sequence[str], timeout: float) -> Child
 
     def expire() -> None:
         child.wait(timeout)
-        child.kill()
+        child.kill("late")
 
     threading.Thread(target=expire, daemon=True).start()
     return child

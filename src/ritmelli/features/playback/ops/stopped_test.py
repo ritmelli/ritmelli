@@ -4,6 +4,12 @@ from ritmelli.features.playback.ops.stopped import stopped
 from ritmelli.features.playback.state import Anchor, PlaybackState, QuickSound, Track
 from ritmelli.kernel import Message, State
 
+STOP = (
+    StopDeck(lane="deck.load"),
+    SilenceQuickSounds(lane="quick.find"),
+    SilenceQuickSounds(lane="queue.again"),
+)
+
 
 def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silences_quick_sounds() -> (
     None
@@ -22,5 +28,5 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
     counted = AutoplayState(settled=True, counted="mock:one")
     assert stopped(State().put(full).put(counted)) == (
         State().put(PlaybackState(next_play=1)).put(AutoplayState(settled=True)),
-        (StopDeck(lane="deck.load"), SilenceQuickSounds(lane="quick.find")),
+        STOP,
     )

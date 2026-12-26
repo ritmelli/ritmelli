@@ -9,6 +9,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.voice import To48k
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.voice_changer.tuning import BATCH, CUSHION_MS, HOLD_S, STALL_S
@@ -75,10 +76,11 @@ class Writer:
         self._stopped = False
         self.stats = Stats(0, 0, 0.0, 0)
         self.error: str | None = None
+        self._conversion = threading.Thread(target=self._convert_all, daemon=True)
 
     def run(self, running: Callable[[], bool]) -> None:
         leave = self._enter_realtime()
-        threading.Thread(target=self._convert_all, daemon=True).start()
+        self._conversion.start()
         try:
             while running() and self.error is None:
                 self._turn(monotonic())
@@ -107,6 +109,10 @@ class Writer:
         self._dry = dry
         if self._in_flight and now - self._in_flight[0] >= STALL_S:
             self.error = "stalled"
+            stuck = self._conversion.ident
+            diagnostics.stall(
+                "stall.convert", opens=False, thread=stuck, seconds=STALL_S
+            )
 
     def _hear(self, now: float) -> None:
         views, rate = self._track.voice()
@@ -148,6 +154,7 @@ class Writer:
                 self.stats.convert_ms_max = max(self.stats.convert_ms_max, took_ms)
                 self._done.append(converted)
         except Exception as error:
+            diagnostics.fault(error, "convert")
             self.error = f"{type(error).__name__}: {error}"
         finally:
             leave()

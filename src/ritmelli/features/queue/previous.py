@@ -3,7 +3,8 @@ Otherwise the last record of the history goes on the deck, and the one that leav
 deck goes to the top of the queue, not to the history. While a record loads, past 3 s
 from its start second or with an empty history it starts over at 0 s; otherwise it goes
 back. An empty deck plays the last record, or with none refuses. With track=True,
-previous always goes back one track or refuses if the history is empty. See
+previous always goes back one track or refuses if the history is empty. Once the app is
+closing, previous refuses. See
 `server.py:1198-1218` of `v0.7.0` and `server.py:2152-2157` of `v0.7.0`.
 """
 

@@ -30,12 +30,14 @@ def _start(deck: PlaybackState, /) -> State:
     return State().put(library).put(deck)
 
 
-@pytest.mark.parametrize(("similar", "seed"), [(False, None), (True, "One")])
+@pytest.mark.parametrize(
+    ("status", "similar", "seed"), [("playing", False, None), ("loading", True, "One")]
+)
 def test_the_deck_on_the_stream_goes_on_from_the_file_with_its_anchor(
-    similar: bool, seed: str | None
+    status: Literal["playing", "loading"], similar: bool, seed: str | None
 ) -> None:
     stream = replace(STREAM, similar=similar, seed_title=seed)
-    start = _start(PlaybackState(stream, "playing", anchor=AT))
+    start = _start(PlaybackState(stream, status, anchor=AT))
     track = Track(
         "shelf:two",
         "Two",
@@ -46,7 +48,7 @@ def test_the_deck_on_the_stream_goes_on_from_the_file_with_its_anchor(
         similar=similar,
         seed_title=seed,
     )
-    deck = PlaybackState(track, "playing", anchor=AT)
+    deck = PlaybackState(track, status, anchor=AT)
     heard = LibraryState((ONE, TWO), DOWNLOADS, listen_ref="shelf:two")
     assert audio_found(start, FOUND) == Outcome(
         start.put(deck).put(heard),

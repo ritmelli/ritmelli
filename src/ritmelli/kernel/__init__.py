@@ -16,3 +16,4 @@ from ritmelli.kernel.state import LocalPath as LocalPath
 from ritmelli.kernel.state import State as State
 from ritmelli.kernel.state import shown as shown
 from ritmelli.kernel.state import slice_ as slice_
+from ritmelli.kernel.state import unseen as unseen

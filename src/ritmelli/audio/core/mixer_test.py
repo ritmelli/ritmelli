@@ -19,7 +19,7 @@ from ritmelli.audio.messages import (
     Unload,
 )
 
-TUNING = (6.0, 96, 0.15, 8, 0.4, 880.0, -18.0, 0.02)
+TUNING = (6.0, 96, 0.15, 8, 0.4, 880.0, -18.0, 0.02, 20.0)
 
 
 class Parts:

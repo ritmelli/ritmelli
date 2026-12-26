@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -52,14 +53,17 @@ def analyze_track(effect: AnalyzeTrack, emit: Emit, /) -> None:
         emit(AnalysisFailed(effect, "the analysis is not set up"))
         return
     _stop()
+    known = threading.Event()
 
     def heard(line: str | None) -> None:
+        known.wait()
         if _running.pop(child, None) is not None:
             emit(_answer(effect, line, began))
 
     began = time.perf_counter()
     child = open_below_normal(app_argv("--analyze"), heard, lambda _: None, ANALYZE_S)
     _running[child] = effect
+    known.set()
     request = {"stream": effect.stream, "duration": effect.duration, **_paths}
     child.send(json.dumps(request, default=str))
     child.close()

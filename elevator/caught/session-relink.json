@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/relink.py", "rule": "W505", "time": "2026-12-26T01:42:47+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "e07950896918c8b76d9755840c94e75407e2228d391995fbef885eb07add23c3"
+}

@@ -69,14 +69,13 @@ def test_the_file_draws_once_for_both_screens_while_the_deck_is_still_reading(
         lock.step("answered")
 
     expected = encoded(columns(audio.mean(axis=1), 12000))
-    ask = DrawWaveform(REF, kept=True, lane="desk")
+    ask = DrawWaveform(REF, kept=True)
     with lock:
         run.draw_waveform(ask, posted)
         assert lock.until("waits", "answered") and "waits" in lock.steps
     assert events.get(timeout=1) == WaveformDrawn(ask, expected)
-    phone = DrawWaveform(REF, kept=True, lane="phone")
-    run.draw_waveform(phone, events.put)
-    assert events.get(timeout=1) == WaveformDrawn(phone, expected)
+    run.draw_waveform(ask, events.put)
+    assert events.get(timeout=1) == WaveformDrawn(ask, expected)
     assert opened == [file] and not held.closed.is_set()
 
 

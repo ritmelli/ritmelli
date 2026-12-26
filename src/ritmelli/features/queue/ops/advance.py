@@ -4,14 +4,19 @@ from ritmelli.features.queue.ops.follow import follow
 from ritmelli.features.queue.ops.retire import retire
 from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.state import QueueState
-from ritmelli.kernel import State
+from ritmelli.features.window.state import WindowState
+from ritmelli.kernel import Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
+
+CLOSING = Rejected("queue.closing")
 
 
 def advance(
     state: State, /, qid: str | None = None
 ) -> tuple[State, tuple[ReadPosition, ...], Resolve | FindAudio] | None:
+    if state[WindowState].closing:
+        return None
     items = state[QueueState].items
     if qid is None:
         qid = next((item.qid for item in items), "")
