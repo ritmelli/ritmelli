@@ -166,6 +166,13 @@ def test_what_repeats_and_ends_well_is_only_a_count_in_the_next_step(
     ]
     assert "One" not in str(recent(99))
     assert [made() for made in recorded] == recent(99)
+    recent.add("waveform", None, Role.PHONE, (PICK, STATE), 0.0, WAITS)
+    recent.refuse("waveform", Role.PHONE, "no.room", 1.2345678)
+    [step] = recent(1)
+    assert [made() for made in recorded] == recent(99)
+    del step["at"], step["up"]
+    ended = {"role": "phone", "result": "no.room", "ms": 1234.6, "counted": 1}
+    assert step == {"kind": "step", "opens": False, "name": "waveform", **ended}
 
 
 def test_the_fields_of_a_class_are_looked_at_only_once(
@@ -209,19 +216,17 @@ def test_steps_that_cross_are_told_in_the_order_they_are_kept() -> None:
     recent = Recent()
     told, rivals = list[str](), list[threading.Thread]()
 
-    def adds(name: str, /) -> None:
-        recent.add(name, None, None, (PICK, print), 0.0, None)
-
     def put(made: Callable[[], calls.Record], /) -> None:
         name = made()["name"]
         if name == "first":
-            rivals.append(threading.Thread(target=adds, args=("another thread",)))
+            refused = ("another thread", Role.PC, "no.room", 0.0)
+            rivals.append(threading.Thread(target=recent.refuse, args=refused))
             rivals[0].start()
             rivals[0].join(0.2)
         told.append(name)
 
     calls.record_with(put)
-    adds("first")
+    recent.add("first", None, None, (PICK, print), 0.0, None)
     rivals[0].join()
     names = ["first", "another thread"]
     assert told == [each["name"] for each in recent(9)] == names
