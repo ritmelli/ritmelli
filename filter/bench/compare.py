@@ -1,6 +1,5 @@
 """Compares two builds of the filter: `compare.py <bench.dll before> <bench.dll after>`.
-Both take the same blocks and the same writes of the app, drawn from a seed, and have to
-give the same samples, silence marks and ring, bit for bit."""
+From the same input, both have to give the same samples, silence marks and ring."""
 
 import json
 import sys
@@ -41,14 +40,12 @@ preset = cache(preset_of)
 
 
 def seen(memory: NDArray[np.uint8]) -> dict[str, object]:
-    """The ring as it is now. Each build numbers its instances its own way, so an owner
-    counts only as there or not."""
-    kept = memory.copy()
-    readers = kept.view(LAYOUT.ring)["leitor"]
+    """The ring as it is now, where an owner counts only as there or not."""
+    readers = memory.copy().view(LAYOUT.ring)["leitor"]
     readers["dono"] = readers["dono"].astype(bool)
-    for part in (FIELDS["voz_dono"], FIELDS["fx_dono"]):
-        kept[part] = kept[part].any()
-    return {name: kept[part].tobytes() for name, part in FIELDS.items()}
+    fields = {name: memory[part].tobytes() for name, part in FIELDS.items()}
+    owners = {name: any(fields[name]) for name in ("voz_dono", "fx_dono")}
+    return {**fields, **owners, "leitor": readers.tobytes()}
 
 
 def noise(draw: np.random.Generator, *shape: int) -> NDArray[np.float32]:
@@ -72,27 +69,27 @@ def play(seed: int) -> Steps:
     after a change. Blocks end on each side of the time limits of the ring. The music
     starts near the end of its ring. A scene ends with an effect held for a second of
     voice and one of silence. The voice only filter feeds the host. A block marked as
-    silence holds other samples."""
+    silence holds other samples. A voice goes quiet, loud, quiet, for the noise gate."""
     draw, now = np.random.default_rng(seed), [LAYOUT.constants["MICFX_APP_MS"]]
     plan = [*zip_longest(draw.choice(CHANGES, 960), draw.permutation(range(1, 961)))]
     held = cycle(draw.permutation(EFFECTS))
-    for turn, (rate, channels, chain) in enumerate(SCENES):
+    for turn, (rate, channels, who) in enumerate(SCENES):
         name, on, effect = rf"Local\RitmelliTest{uuid4().hex}", set[str](), "none"
-        where = f"{rate} Hz, channels {channels}, {' and '.join(chain)}"
+        at = f"{rate} Hz, channels {channels}, {' and '.join(who)}"
         with ExitStack() as closes:
             clock(now[0])
             closes.callback(clock, -1)
-            made = (Bench(name, MICROPHONE, rate, channels, x == "host") for x in chain)
+            made = (Bench(name, MICROPHONE, rate, channels, x == "host") for x in who)
             filters = [closes.enter_context(closing(each)) for each in made]
             filters[0].unlock()
-            filters[0].voice_only("host" in chain)
+            filters[0].voice_only("host" in who)
             filters[0].lock()
             if (mapped := open_existing(name, LAYOUT.size)) is None:
                 raise OSError("no ring")
             memory = closes.enter_context(closing(mapped)).memory
             ring = Ring(memory, LAYOUT, lambda: now[0])
             ring.write(noise(draw, LAYOUT.constants["MICFX_QUADROS"] - BLOCK, 2))
-            yield f"{where}, open", seen(memory)
+            yield f"{at}, open", seen(memory)
             for changed, size in (*plan[turn::N], ("effect", rate), ("silence", rate)):
                 on = {changed} if size == rate else on ^ {changed}
                 if changed == "effect":
@@ -101,21 +98,21 @@ def play(seed: int) -> Steps:
                 now[0] += int(draw.choice([249, 250, 251, 499, 500, 501]))
                 clock(now[0])
                 lap(ring, draw, on)
-                states = ", ".join([effect, *(each for each in STATES if each in on)])
+                what = ", ".join([effect, *(each for each in STATES if each in on)])
                 voice, silent = noise(draw, size, channels), "silence" in on
-                for n in (0, 1) if "host" in chain else [size % len(chain)]:
+                voice[np.arange(size) * 3 // size != 1] *= 0.01
+                for n in (0, 1) if "host" in who else [size % len(who)]:
                     if changed == "opened again":
                         filters[n].unlock()
                         filters[n].lock()
-                        yield f"{where}, {chain[n]} opened again", seen(memory)
+                        yield f"{at}, {who[n]} opened again", seen(memory)
                     heard, silent = filters[n].block(voice + silent, silent)
                     voice = np.array(heard, np.float32)
                     got = {"samples": voice.tobytes(), "silence mark": silent}
-                    block = f"{size} frames on {chain[n]}, {states}"
-                    yield f"{where}, {block}", got | seen(memory)
+                    yield f"{at}, {size} frames on {who[n]}, {what}", got | seen(memory)
             for each in filters:
                 each.close()
-                yield f"{where}, close", seen(memory)
+                yield f"{at}, close", seen(memory)
 
 
 def answers(built: Path, seed: int) -> Steps:
@@ -135,7 +132,7 @@ def answers(built: Path, seed: int) -> Steps:
 def difference(before: Path, after: Path, seed: int) -> str:
     """The first operation that the two builds answer in two ways, and what differs."""
     with closing(answers(before, seed)) as old, closing(answers(after, seed)) as new:
-        for (did, was), (done, now) in zip_longest(old, new):
+        for (did, was), (done, now) in zip(old, new, strict=True):
             if did != done:
                 return f"before: {did}; after: {done}"
             if names := [name for name in was if was[name] != now[name]]:
