@@ -89,7 +89,7 @@ def test_a_file_refused_as_the_app_opens_is_waited_for_once_and_goes_only_once_r
     assert opened(tmp_path) == (MARKED, MixState().volume)
     for held in (True, False):
         outside.swaps = held
-        with pytest.raises(PermissionError):
+        with pytest.raises(PermissionError, match="Permission denied"):
             save("mix.volume", 0.3)
     assert len(outside.waits) == 198
     outside.holds(False)
@@ -97,7 +97,10 @@ def test_a_file_refused_as_the_app_opens_is_waited_for_once_and_goes_only_once_r
     save("devices.chosen_headphones", "default")
     outside.reads = True
     save("autoplay.on", False)
-    outside.reads = False
+    outside.holds(True)
+    outside.at[248] = lambda: outside.holds(False)
+    save("mix.volume", 0.4)
+    assert len(outside.waits) == 248
 
     values = {**CHOSEN, "mix.volume": 0.3, "devices.chosen_headphones": "default"}
     written: Json = {"version": 1, "values": values, "later": 7}
