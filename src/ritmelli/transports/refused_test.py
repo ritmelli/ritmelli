@@ -236,7 +236,7 @@ def test_a_late_command_sent_again_is_told_once_with_its_own_name_and_its_own_wa
             await ended
             held.gone.clear()
             now[0] += 60
-            asked += [ask("set"), ask("slow"), ask(SECRET)]
+            asked += [ask("set"), ask("slow")]
             await asyncio.wait(asked)
         return {json.loads((await each)[1])["error"]["key"] for each in asked}
 
@@ -255,7 +255,7 @@ def test_a_late_command_sent_again_is_told_once_with_its_own_name_and_its_own_wa
 def test_a_request_with_an_id_the_keeper_no_longer_keeps_or_with_none_is_a_new_one(
     request: pytest.FixtureRequest, recorded: list[Any]
 ) -> None:
-    others = [(SECRET, str(n)) for n in range(1, int(KEPT))]
+    others = [(SECRET, f"one id {n} of many") for n in range(1, int(KEPT))]
     asked = [(SECRET, "a"), *others, ("set", "a"), (SECRET, "A"), ("set", "a")]
 
     async def talk(client: Client) -> None:
@@ -264,8 +264,10 @@ def test_a_request_with_an_id_the_keeper_no_longer_keeps_or_with_none_is_a_new_o
             await said(client, "POST", f"/api/command/{name}", headers=headers)
         for _ in range(2):
             await said(client, "POST", "/api/command/set", headers={"As": "remote"})
+        await said(client, "POST", f"/api/command/{SECRET}")
 
     keeper = started(request, kept(SLOW, "sound", lambda _, __: None))
     served((keeper, contract(SLOW)), by_header, talk)
-    names = [each["name"] for each in seen(recorded)]
-    assert names == ["?"] * (int(KEPT) + 1) + ["set"] * 3
+    told = [(each["name"], each["result"]) for each in seen(recorded)]
+    unknown, refused = ("?", "kernel.unknown_command"), ("set", "kernel.not_allowed")
+    assert told == [unknown] * (int(KEPT) + 1) + [refused] * 3 + [unknown]
