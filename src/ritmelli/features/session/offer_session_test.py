@@ -12,6 +12,7 @@ SENT = sent(OfferSession)
 MADE_BY_THE_SERVER = "-AMZ_amz-AMZ_amz-AMZ_amz-AMZ_amz-AMZ_059amz"
 SHORTEST = "z" * 22
 LONGEST = "0" * 64
+LONGEST_MIXED = "-AM0zZ_9aM-Aa_Zz90A9_aMz-0ZaM0A-Zz_9z-Z0_AaM9_9Aa0-ZMzMaA0_z9Z-m"
 READY = SessionState(ready=True)
 ON = Current("There", "on", voice=True)
 OVER = message("ritmelli.features.session", "session.ended.idle", name="There")
@@ -23,6 +24,9 @@ WAITS = Offer(LONGEST)
 FOUND = Offer(LONGEST, "Here", "Ana")
 SPENT = Offer(LONGEST, error=USED)
 UNHEARD = Offer(LONGEST, error=SILENT)
+HEARD = replace(READY, voice_ready=True)
+LEFT = replace(AFTER, voice_ready=True)
+MUTE = replace(READY, current=ON)
 
 
 def asks(invite: str, rest: SessionState) -> Outcome[Result]:
@@ -66,6 +70,12 @@ def test_a_link_takes_the_screen_and_only_its_place_is_asked() -> None:
     takes(SENT.invite, DURING, SPENT)
     takes(SHORTEST, AFTER, UNHEARD)
     takes(MADE_BY_THE_SERVER, DURING, UNHEARD)
+    takes(LONGEST_MIXED, READY, None)
+    takes(SENT.invite, HEARD, None)
+    takes(SHORTEST, LEFT, WAITS)
+    takes(SENT.invite, HEARD, FOUND)
+    takes(SHORTEST, LEFT, SPENT)
+    takes(SENT.invite, MUTE, UNHEARD)
 
 
 def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
@@ -96,6 +106,8 @@ def test_the_link_on_the_screen_is_asked_again_only_after_a_failure() -> None:
     assert run(asking, SENT) == Outcome(asking)
     before_a_decline = run(LOUD.put(READY), SENT)
     assert run(LOUD.put(READY), SENT).effects[0] is not before_a_decline.effects[0]
+    takes(LONGEST, HEARD, SPENT)
+    takes(LONGEST, LEFT, UNHEARD)
 
 
 def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
@@ -133,3 +145,7 @@ def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
     refuses("", READY, None)
     taken = {each for each in map(chr, range(0x110000)) if INVITE.fullmatch(each * 22)}
     assert taken == {*ascii_letters, *digits, "_", "-"}
+    refuses("", HEARD, WAITS)
+    refuses("", LEFT, FOUND)
+    refuses("", MUTE, SPENT)
+    refuses("", AFTER, UNHEARD)

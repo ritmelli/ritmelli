@@ -35,6 +35,8 @@ def test_the_place_and_who_made_the_invite_go_to_the_offer_as_they_came() -> Non
     place, by = f"\u200b{'m' * 99}", f"João {'Z' * 95}"
     longest = invite_found(LOUD.put(ENDED), InviteFound(FIND, place, by))
     assert longest == shown(ENDED, Offer(INVITE, place, by))
+    alone = replace(LOOKING, voice_ready=True)
+    assert invite_found(LOUD.put(alone), FOUND) == shown(alone, named)
 
 
 def test_each_failure_goes_to_the_offer_with_its_own_text() -> None:
@@ -52,11 +54,10 @@ def test_each_failure_goes_to_the_offer_with_its_own_text() -> None:
 def test_an_answer_after_the_person_declined_brings_no_offer_back() -> None:
     joined = LOUD.put(SessionState(ready=True, current=ON))
     assert invite_found(joined, FOUND) == Outcome(joined)
-    ended = LOUD.put(SessionState(ready=True, ended=OVER))
-    assert invite_refused(ended, InviteRefused(FIND)) == Outcome(ended)
-    assert invite_unreached(ended, InviteUnreached(FIND)) == Outcome(ended)
     for asked in (LOOKING, ENDED, JOINED):
         declined = LOUD.put(replace(asked, offer=None))
         assert invite_found(declined, FOUND) == Outcome(declined)
         assert invite_refused(declined, InviteRefused(FIND)) == Outcome(declined)
         assert invite_unreached(declined, InviteUnreached(FIND)) == Outcome(declined)
+    alone = LOUD.put(SessionState(ready=True, voice_ready=True))
+    assert invite_found(alone, FOUND) == Outcome(alone)

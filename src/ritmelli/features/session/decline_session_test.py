@@ -25,9 +25,7 @@ def test_the_offer_leaves_the_screen_and_the_rest_of_the_session_stays() -> None
         LOUD.put(SessionState(ready=True, ended=OVER))
     )
     looking = SessionState(ready=True, offer=Offer("monday-0123456789abcdef"))
-    assert run(LOUD.put(looking), DeclineSession()) == Outcome(
-        LOUD.put(SessionState(ready=True))
-    )
+    leaves(looking)
     leaves(replace(looking, ended=OVER))
     leaves(replace(joined, offer=looking.offer))
     leaves(replace(failed, offer=found))
@@ -37,6 +35,8 @@ def test_the_offer_leaves_the_screen_and_the_rest_of_the_session_stays() -> None
     leaves(replace(looking, offer=silent))
     leaves(replace(failed, offer=silent))
     leaves(replace(joined, offer=silent))
+    leaves(replace(joined, current=None))
+    leaves(replace(failed, voice_ready=True))
 
 
 def test_with_no_offer_on_the_screen_it_answers_ok_and_changes_nothing() -> None:
@@ -44,3 +44,6 @@ def test_with_no_offer_on_the_screen_it_answers_ok_and_changes_nothing() -> None
     assert run(joined, DeclineSession()) == Outcome(joined)
     ended = LOUD.put(SessionState(ready=True, ended=OVER))
     assert run(ended, DeclineSession()) == Outcome(ended)
+    leaves(SessionState(ready=True))
+    leaves(SessionState(ready=True, voice_ready=True))
+    leaves(SessionState(ready=True, voice_ready=True, ended=OVER))
