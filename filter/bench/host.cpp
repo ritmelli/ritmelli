@@ -1,14 +1,12 @@
 // The host in the filter bench: the real CMicFxHospede, made by its class factory, with a fake vendor effect inside.
-// bench.cpp includes this file.
 
-// {6B0C1F2E-3D4A-4B5C-8D9E-0F1A2B3C4D5E}
 static const CLSID CLSID_FakeVendor = {0x6b0c1f2e, 0x3d4a, 0x4b5c, {0x8d, 0x9e, 0x0f, 0x1a, 0x2b, 0x3c, 0x4d, 0x5e}};
 static const CRegAPOProperties<1> g_vendor_registration(CLSID_FakeVendor, L"Fake vendor", L"", 1, 0,
                                                         __uuidof(IAudioProcessingObject));
-// The fake vendors alive plus the references to them: 0 again once the host gave back, one time, each one it took
+// The fake vendors alive: one goes only when its host gave back each reference it took
 static LONG g_vendors = 0;
 
-// A vendor effect that cancels echo and turns each sample whose size is under 0.25 into zero, as a noise reducer does.
+// A vendor effect that cancels echo and turns each quiet sample into zero, as a noise reducer does.
 // The base class of Windows says which formats it takes, and refuses a second LockForProcess
 class FakeVendor : public CBaseAudioProcessingObject, public IApoAcousticEchoCancellation {
 public:
@@ -16,7 +14,7 @@ public:
     virtual ~FakeVendor() { g_vendors--; }
 
     STDMETHODIMP QueryInterface(REFIID asked, void** given) override {
-        if (asked == __uuidof(IUnknown) || asked == __uuidof(IAudioProcessingObject)) {
+        if (asked == __uuidof(IAudioProcessingObject)) {
             *given = static_cast<IAudioProcessingObject*>(this);
         } else if (asked == __uuidof(IAudioProcessingObjectRT)) {
             *given = static_cast<IAudioProcessingObjectRT*>(this);
@@ -31,12 +29,8 @@ public:
         AddRef();
         return S_OK;
     }
-    STDMETHODIMP_(ULONG) AddRef() override {
-        g_vendors++;
-        return ++m_references;
-    }
+    STDMETHODIMP_(ULONG) AddRef() override { return ++m_references; }
     STDMETHODIMP_(ULONG) Release() override {
-        g_vendors--;
         const ULONG left = --m_references;
         if (!left) {
             delete this;
@@ -44,9 +38,10 @@ public:
         return left;
     }
 
-    // Takes only its own CLSID: Windows gives the host the one of the host
-    STDMETHODIMP Initialize(UINT32, BYTE* start) override {
-        if (reinterpret_cast<APOInitBaseStruct*>(start)->clsid != CLSID_FakeVendor) {
+    // Takes only what the host got from Windows, whole, with its own CLSID in the place of the one it had
+    STDMETHODIMP Initialize(UINT32 size, BYTE* start) override {
+        const auto* given = reinterpret_cast<const APOInitBaseStruct*>(start);
+        if (given->cbSize != size || given->clsid != CLSID_FakeVendor) {
             return E_INVALIDARG;
         }
         m_bIsInitialized = true;
