@@ -53,7 +53,7 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
         _caps, now = heard(events), heard(events)
         assert (now["state"]["session"]["ready"], Relay.asked) == (True, [])
         Relay.status, Relay.body, Relay.fields = 200, GOOD, ()
-        accepts = {"invite": INVITE, "voice": True}
+        accepts: dict[str, Any] = {"invite": INVITE, "voice": True}
         for answer, args in (("decline_session", {}), ("accept_session", accepts)):
             assert open_child.call_count == 0
             posted(address, "offer_session", {"invite": INVITE})

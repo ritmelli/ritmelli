@@ -6,6 +6,7 @@ import configparser
 import importlib
 import pkgutil
 import time
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -43,7 +44,10 @@ class Watch:
     own look before. A rule that raises leaves one fault and is not run again."""
 
     def __init__(self, found: Iterable[Rule], /) -> None:
-        self._episodes = [Episode(each) for each in found]
+        counted = defaultdict[str, list[object]](list)
+        self._episodes = [
+            Episode(each, counted[each.check.__module__]) for each in found
+        ]
         self._before: Look | None = None
 
     def see(self, now: Look, /) -> None:
