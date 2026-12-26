@@ -288,15 +288,23 @@ async def ended(way: str, socket: Dialed, held: Held, /) -> None:
     assert (await socket.receive()).data == (4400 if way == "broken" else None)
 
 
+def put(held: Held, message: dict[str, Any], /) -> None:
+    """Hands the fake a message of a link at once, with no turn of the loop."""
+    text = json.dumps(message)
+    wire = cast(Any, held[1].get_protocol())
+    wire.data_received(bytes([0x81, len(text)]) + text.encode())
+
+
 async def dropped_over(relay: Relay, pc: Client, role: str, /) -> list[Any]:
     """What a link and its audio get from a new link that drops right after its caps."""
     old, audio = await with_audio(relay, pc)
+    was = relay.holder
     await welcomed(relay, pc)
-    wire = cast(Any, relay.open[-1][1])
-    text = json.dumps(CAPS | {"role": role})
-    wire.get_protocol().data_received(bytes([0x81, len(text)]) + text.encode())
-    wire.abort()
-    return [(await each.receive()).data for each in (old, audio)]
+    put(relay.open[-1], CAPS | {"role": role})
+    relay.open[-1][1].abort()
+    got = [(await each.receive()).data for each in (old, audio)]
+    assert was not in relay.open
+    return got
 
 
 async def closed(socket: Dialed, /) -> int | None:
@@ -345,9 +353,7 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
             old, new = new, await dialed(pc, AGAIN | {"resume": relay.resume})
             assert (await new.receive_json())["type"] == "welcome"
             for held, message in zip(relay.open[:-3:-1], (CAPS, last), strict=True):
-                wire = cast(Any, held[1].get_protocol())
-                text = json.dumps(message)
-                wire.data_received(bytes([0x81, len(text)]) + text.encode())
+                put(held, message)
             muted, code = await asyncio.gather(new.receive_json(), closed(old))
             assert (muted, code) == (MUTED, 1000)
         chain = [relay.resume]
@@ -364,17 +370,19 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
         await late.send_json(CAPS)
         assert await closed(late) == 4401
         relay.live["resume", relay.resume] = ""
-        for text in (json.dumps(CAPS), json.dumps(CAPS | {"role": "pc"})):
+        for message in (CAPS, CAPS | {"role": "pc"}):
             old = await linked(relay, pc)
             await (await dialed(pc, AGAIN | {"resume": relay.resume})).receive_json()
-            wire = cast(Any, relay.open[-1][1])
-            wire.get_protocol().data_received(bytes([0x81, len(text)]) + text.encode())
-            wire.abort()
+            put(relay.open[-1], message)
+            relay.open[-1][1].abort()
             assert (await old.receive()).data == 1000
         assert await closed(await dialed(pc, AGAIN | dict([*relay.live]))) == 4401
         relay.live["resume", relay.resume] = ""
         got = [await dropped_over(relay, pc, role) for role in ("remote", "pc")]
-        assert got == [[1000, 1001]] * 2
+        relay.live["resume", relay.resume] = ""
+        relay.sees_drops = False
+        got += [await dropped_over(relay, pc, role) for role in ("remote", "pc")]
+        assert got == [[1000, 1001]] * 4
 
     talk(said)
 
