@@ -75,7 +75,7 @@ async def deck(page: Page, *wanted: object) -> Any:
 def test_two_pages_with_one_id_skip_twice_and_each_hears_only_its_own_reply(
     linked: Linked,
 ) -> None:
-    async def talk(http: Client, _keeper: Keeper) -> None:
+    async def talk(http: Client, keeper: Keeper) -> None:
         one, two = await greeted(http), await greeted(http)
         assert (await asked(one, "skip", "1"))["data"]["title"] == "Five"
         assert (await asked(two, "skip", "1"))["data"]["title"] == "Two"
@@ -87,9 +87,10 @@ def test_two_pages_with_one_id_skip_twice_and_each_hears_only_its_own_reply(
         replies = [await asked(two, name, name) for name in NINE]
         keys = [each["error"]["key"] for each in replies if not each["ok"]]
         assert keys == ["volume.needs_level_or_step", *["kernel.bad_argument"] * 4]
-        key = "link.not_allowed"
+        key, now = "link.not_allowed", keeper.snapshot().rev
         refused = {"key": key, "params": {"detail": "no answer"}, "text": key}
-        assert (await asked(two, "play", "9"))["error"] == refused
+        said = {"type": "reply", "id": "9", "ok": False, "rev": now, "error": refused}
+        assert await asked(two, "play", "9") == said
 
     linked(talk, STATE)
 
@@ -146,7 +147,7 @@ def test_away_and_leave_stop_the_state_and_refuse_a_command_until_back(
                 on, now = await heard(each, 2)
                 assert on == {"type": "status", "is": "on"}
                 assert now["state"]["mix"] == {"volume": level}
-                assert now["rev"] == refused["rev"]
+                assert (refused["rev"], now["rev"]) == (-1, keeper.snapshot().rev)
 
     linked(talk, STATE)
 
