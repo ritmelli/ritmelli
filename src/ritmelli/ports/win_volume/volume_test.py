@@ -215,7 +215,7 @@ def test_a_mic_back_under_the_same_name_has_its_level_written_and_read_again(
 def test_a_level_asked_with_the_mic_away_is_written_once_and_only_to_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    pc = Pc(monkeypatch, {FIRST: 0.5, SECOND: 0.375})
+    pc = Pc(monkeypatch, {FIRST: 0.5, SECOND: 0.25})
     first, second = pc.mics[FIRST], pc.mics[SECOND]
     active, posted = list[str | None]([FIRST]), list[Event]()
 
@@ -230,19 +230,20 @@ def test_a_level_asked_with_the_mic_away_is_written_once_and_only_to_it(
 
     pc.laps(
         monkeypatch,
-        lambda: None,
+        lambda: ask(0.375),
         lambda: (leave(), ask(0.875)),
         come_back,
         leave,
         lambda: ask(0.75),
-        lambda: (active.append(None), ask(0.25)),
+        lambda: ask(0.25),
+        lambda: active.append(None),
         come_back,
-        lambda: setattr(first, "level", 0.5),
+        lambda: None,
         leave,
         lambda: ask(0.75),
         lambda: active.append(SECOND),
         come_back,
     )
     run.start_volume(lambda: active[-1], posted.append)()
-    reads = [MicVolumeRead(level) for level in (0.5, 0.25, 0.5, 0.375, 0.5)]
-    assert (posted, first.written, second.written) == (reads, [0.25], [])
+    reads = [MicVolumeRead(level) for level in (0.375, 0.25, 0.25, 0.25)]
+    assert (posted, first.written, second.written) == (reads, [0.375, 0.25], [])

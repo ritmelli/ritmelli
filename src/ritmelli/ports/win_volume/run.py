@@ -181,7 +181,7 @@ def start_volume(
         while not stopped.wait(MIC_VOLUME_S):
             now = active_mic()
             if now not in (mic, None):
-                mic, endpoint, waiting = now, None, None
+                mic, endpoint, seen, waiting = now, None, None, None
             waiting = asked.popleft() if asked else waiting
             try:
                 if now is None or endpoint is None:

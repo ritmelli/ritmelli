@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/win_volume/run.py", "rule": "C901", "time": "2026-12-26T13:16:24+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/ports/win_volume/volume_test.py", "rule": "C901", "time": "2026-12-26T13:16:24+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "5e5f18c938d7e9a9d6a9657b4e7978eee450cd8dcddbd8a766f4af7084f5e936"
+  "fingerprint": "2339087b7afad9d7436bdc5605d454f99773523214ef5c464c74697a094e5808"
 }
