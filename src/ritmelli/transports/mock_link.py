@@ -9,9 +9,10 @@ GET link/live is a WebSocket with one JSON object in each message. The page says
   is over, host_away when the app does not answer.
 - {"type": "state", "rev": 3, "state": {...}, "age": 1.5}, only while the status is on,
   and one more at each change of the app, also when nothing the page sees changed. age
-  is how many seconds ago the anchor was set, or null until the track, the status or the
-  anchor first changes. A track whose download ends is still the same track.
-- {"type": "beat"}, every 20 s.
+  is how many seconds ago the track, the status or the anchor last changed, or null
+  before the first change. A track whose download ends is still the same track. A song
+  that starts over at the anchor it had is no change: no state goes out and age goes on.
+- {"type": "beat"}, every BEAT seconds.
 
 The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
 hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
@@ -25,8 +26,11 @@ status is not on, the rev of a refusal is -1.
 The server of a hosted page differs:
 - It sends a state only when what the page sees changed, so a page cannot wait for one
   with the rev of its reply.
-- Its age is null when the deck changed while the app was away. Here age counts from
-  that change.
+- Its age is null in a new session until the deck changes, and after a change while the
+  app was away. Here age counts from the last change, across both.
+- Its age stops while a song waits in loading for its stream, at the same anchor, and
+  then goes on from where it stopped. Here the new status starts age again, but --mock
+  never waits for a stream.
 - It refuses commands that come too fast, with link.slow_down, and args it does not
   know, with link.not_allowed. This link lets the app answer both.
 - Of data it sends only outcome, title and position, and a long text can come cut. Of an
@@ -53,6 +57,7 @@ import asyncio
 import json
 import uuid
 import weakref
+from collections.abc import Collection
 from contextlib import ExitStack, suppress
 from itertools import count
 
@@ -118,18 +123,6 @@ def _read(message: WSMessage, /) -> Json:
     return said
 
 
-async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
-    due = asyncio.get_running_loop().time() + BEAT
-    while True:
-        try:
-            async with asyncio.timeout_at(due):
-                text = await outbox.get()
-        except TimeoutError:
-            due += BEAT
-            text = encode({"type": "beat"})
-        await socket.send_str(text)
-
-
 class PageLink:
     def __init__(self, keeper: Keeper, /) -> None:
         self._keeper = keeper
@@ -137,7 +130,7 @@ class PageLink:
         self._numbers = count(1)
         self._passes: set[str] = set()
         self._sockets: weakref.WeakSet[web.WebSocketResponse] = weakref.WeakSet()
-        self._outboxes: weakref.WeakSet[Outbox] = weakref.WeakSet()
+        self._senders: dict[Outbox, asyncio.Task[None]] = {}
         self._status = "on"
         self._since: float | None = None
         self._listening = ExitStack()
@@ -158,17 +151,19 @@ class PageLink:
         if _deck(now) != _deck(self._now):
             self._since = self._loop.time()
         self._now = now
-        for outbox in self._outboxes:
-            self._show(outbox)
+        self._show(self._senders)
 
-    def _show(self, outbox: Outbox, /) -> None:
-        if self._status == "on":
+    def _show(self, outboxes: Collection[Outbox], /) -> None:
+        if outboxes and self._status == "on":
             age = None if self._since is None else self._loop.time() - self._since
-            outbox.put_nowait(_state(self._now, age))
+            text = _state(self._now, age)
+            for outbox in outboxes:
+                outbox.put_nowait(text)
 
-    def _say(self, outbox: Outbox, /) -> None:
-        outbox.put_nowait(encode({"type": "status", "is": self._status}))
-        self._show(outbox)
+    def _say(self, outboxes: Collection[Outbox], /) -> None:
+        for outbox in outboxes:
+            outbox.put_nowait(encode({"type": "status", "is": self._status}))
+        self._show(outboxes)
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -204,9 +199,8 @@ class PageLink:
     async def _served(self, socket: web.WebSocketResponse, /) -> int:
         outbox = asyncio.Queue[str]()
         outbox.put_nowait(encode(CAPS))
-        self._say(outbox)
-        self._outboxes.add(outbox)
-        sending = asyncio.create_task(_sent(socket, outbox))
+        self._say([outbox])
+        self._senders[outbox] = asyncio.create_task(self._sent(socket, outbox))
         try:
             while True:
                 match _read(await socket.receive()):
@@ -220,7 +214,20 @@ class PageLink:
                     case _:
                         return INVALID
         finally:
-            sending.cancel()
+            outbox.put_nowait("")
+
+    async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+        due = self._loop.time() + BEAT
+        with suppress(ConnectionError):
+            while True:
+                try:
+                    async with asyncio.timeout_at(due):
+                        text = await outbox.get()
+                except TimeoutError:
+                    due += BEAT
+                    text = encode({"type": "beat"})
+                await socket.send_str(text)
+        del self._senders[outbox]
 
     def _ask(
         self, outbox: Outbox, id_: str, name: str, args: dict[str, Json], /
@@ -242,8 +249,7 @@ class PageLink:
             await self._drop()
         elif STATUS[name] != self._status:
             self._status = STATUS[name]
-            for outbox in self._outboxes:
-                self._say(outbox)
+            self._say(self._senders)
         return web.Response()
 
     async def _drop(self) -> None:
