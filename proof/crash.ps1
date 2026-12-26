@@ -128,6 +128,8 @@ try {
   Check "still one record: $(@(Read-Crashes).Count)" (@(Read-Crashes).Count -eq 1)
   Close-App $opened
 
+  # The host of the runner puts the clock right again within seconds.
+  Stop-Service w32time -Force; "  w32time $((Get-Service w32time).Status), vmictimesync $((Get-Service vmictimesync -ErrorAction SilentlyContinue).Status)"
   foreach ($when in 'during', 'after') {
     "`n======== a new data folder: the clock goes 10 minutes back $when the run that crashes before its first read"
     Use-NewData "clock-$when"
@@ -138,7 +140,6 @@ try {
       if ($when -eq 'after') { $null = Set-Date (Get-Date).AddMinutes(10) }
       else {
         $null = Wait-Until 60 { (Invoke-Tool curl.exe @('-s', '-m', '5', '-o', 'NUL', '-w', '%{http_code}', '-X', 'POST', '-H', 'Content-Type: application/json', '-d', '{}', "$pc/api/command/focus_window")).Out -eq '200' }
-        Start-Sleep 1
       }
       Invoke-Crash $opened
       $logged = @(Wait-Until 60 { Get-Logged $id })
@@ -147,6 +148,9 @@ try {
       Check 'there is no aftermath.json' (-not (Test-Path -LiteralPath "$logs\aftermath.json"))
       $start = Get-Content -LiteralPath "$logs\diagnostics.jsonl" -Encoding UTF8 -TotalCount 1 | ConvertFrom-Json
       "  the run began at $($start.at); event at $($logged[0].TimeCreated.ToUniversalTime().ToString('o')); the journal was written at $((Get-Item -LiteralPath "$logs\diagnostics.jsonl").LastWriteTimeUtc.ToString('o')); now $((Get-Date).ToUniversalTime().ToString('o'))"
+      $began = ([datetime]$start.at).ToUniversalTime(); $at = $logged[0].TimeCreated.ToUniversalTime()
+      if ($when -eq 'during') { Check 'the crash has a time before the start of its run' ($at -lt $began.AddMinutes(-5)) }
+      else { Check 'the crash has a time still to come' ($at -gt (Get-Date).ToUniversalTime().AddMinutes(5)) }
       Clear-Left
       $since = Get-Date
       $opened = Open-App
@@ -168,6 +172,7 @@ try {
   if ($opened -and -not $opened.HasExited) { Stop-Process -Id $opened.Id -Force -ErrorAction SilentlyContinue }
   Clear-Left
   Remove-TestHook
+  Start-Service w32time -ErrorAction SilentlyContinue
   if (Test-Path $logs) { '--- run.err'; Get-Content -LiteralPath "$logs\run.err" -Tail 25 -ErrorAction SilentlyContinue }
 }
 if ($script:bad) { $script:bad | ForEach-Object { "WRONG $_" }; throw 'THE CRASH: WRONG' }

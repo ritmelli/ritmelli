@@ -92,9 +92,9 @@ def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new
 def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
     pc: PC,
 ) -> None:
-    def first_turn(start: Record, last_alive: float = T + 9) -> list[int]:
+    def first_turn(start: Record, *last_alive: float) -> list[int]:
         pc.bookmark = "null"
-        pc.ran_before(start, last_alive)
+        pc.ran_before(start, *last_alive)
         return [pid for _, pid, _ in pc.turn()]
 
     for pid, at in enumerate((T - 0.5, T, T + 90, T + 90.5)):
