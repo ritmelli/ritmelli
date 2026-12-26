@@ -32,11 +32,12 @@ def test_the_last_try_for_the_headphones_when_refused_brings_the_microphone_back
     "before",
     [
         NONE_OPEN,
+        replace(MIC_ALONE, active_headphones="Phones"),
         replace(MIC_ALONE, inputs=("Cable Out",)),
         replace(MIC_ALONE, choosing="devices.choose_mic"),
     ],
 )
-def test_a_refused_try_waits_with_no_microphone_to_bring_back_or_a_choice_on_its_way(
+def test_any_other_refused_open_waits_and_asks_for_no_microphone_alone(
     before: DevicesState,
 ) -> None:
     refused = devices_failed(State().put(before), DevicesFailed(TRY, "busy"))
