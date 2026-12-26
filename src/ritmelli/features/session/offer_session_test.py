@@ -66,8 +66,10 @@ def test_a_link_before_sessions_open_or_with_no_invite_is_refused() -> None:
     assert run(on, OfferSession("0" * 65)) == refused
     assert run(on, OfferSession("saturday:0123456789abcdef")) == refused
     assert run(on, OfferSession("sábado-0123456789abcdef")) == refused
+    assert run(on, OfferSession("\u212a" * 22)) == refused
+    assert run(on, OfferSession("\u017f" * 22)) == refused
     assert run(on, OfferSession(f"{SENT.invite}\n")) == refused
     over = LOUD.put(SessionState(ready=True, ended=OVER))
     assert run(over, OfferSession(f"{SENT.invite}/")) == replace(refused, state=over)
-    taken = {each for each in map(chr, range(128)) if INVITE.fullmatch(each * 22)}
+    taken = {each for each in map(chr, range(0x110000)) if INVITE.fullmatch(each * 22)}
     assert taken == {*ascii_letters, *digits, "_", "-"}
