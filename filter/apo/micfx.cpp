@@ -365,11 +365,13 @@ struct LeitorDoAnel {
             MicFxLeitor& l = m_anel->leitor[v];
             const uint32_t atual = l.dono;
             const bool livre = atual == 0 || agora - l.batida > (int64_t)MICFX_BATIDA_MS;
+            if (livre) {
+                l.batida = agora;  // before the owner: a filter that opens at once reads the old one as abandoned
+            }
             if (livre && InterlockedCompareExchange((volatile LONG*)&l.dono, (LONG)m_dono, (LONG)atual) == (LONG)atual) {
                 m_rs.Comeca(m_anel->escrito);  // so o que chegar daqui pra frente
                 l.lido = m_rs.MaisVelho();
                 m_anel->pista_lido[v] = -1;  // a vaga nova nao herda a leitura da antiga: ainda nao le a pista
-                l.batida = agora;
                 l.taxa = (uint32_t)m_taxa;
                 l.ep = m_ep;
                 m_vaga = (int)v;

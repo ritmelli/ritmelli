@@ -12,8 +12,22 @@ static ULONGLONG BenchTickCount64() {
     return held == -1 ? GetTickCount64() : (ULONGLONG)held;
 }
 
+static void (*g_meanwhile)() = nullptr;
+
+static LONG BenchCompareExchange(volatile LONG* at, LONG value, LONG expected) {
+    const LONG found = InterlockedCompareExchange(at, value, expected);
+    void (*const step)() = g_meanwhile;
+    g_meanwhile = nullptr;
+    if (step) {
+        step();
+    }
+    return found;
+}
+
 #define MICFX_MAPA g_ring
 #define GetTickCount64 BenchTickCount64
+#undef InterlockedCompareExchange
+#define InterlockedCompareExchange BenchCompareExchange
 #include "../apo/micfx.cpp"
 
 #include <audiomediatype.h>
@@ -120,4 +134,10 @@ extern "C" __declspec(dllexport) LONG bench_alive() {
 // Holds the clock of every instance at `ms`; -1 gives the real one back
 extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
+}
+
+// Runs `step` once, right after the next swap of any instance, such as the one that takes its place in the ring: what
+// another program does at that very moment
+extern "C" __declspec(dllexport) void bench_meanwhile(void (*step)()) {
+    g_meanwhile = step;
 }

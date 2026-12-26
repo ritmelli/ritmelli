@@ -2,6 +2,7 @@
 with no audio service. `build.ps1` builds the DLL this module loads."""
 
 import ctypes
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
@@ -22,6 +23,14 @@ def dll() -> ctypes.CDLL:
 def clock(ms: int) -> None:
     """Hold the clock of every filter at `ms`. -1 gives the real one back."""
     dll().bench_clock(ctypes.c_int64(ms))
+
+
+def meanwhile(first: Callable[[], None], second: Callable[[], None]) -> None:
+    """Run `first`, and `second` in the middle of it: right after the filter takes its
+    place in the ring, as when two programs open a microphone at once."""
+    step = ctypes.CFUNCTYPE(None)(second)
+    dll().bench_meanwhile(step)
+    first()
 
 
 class Bench:

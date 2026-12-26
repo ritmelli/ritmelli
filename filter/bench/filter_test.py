@@ -5,7 +5,7 @@ from contextlib import ExitStack, closing
 
 import numpy as np
 import pytest
-from bench import Bench, clock, dll
+from bench import Bench, clock, dll, meanwhile
 from numpy.typing import NDArray
 
 from ritmelli.audio.messages import BLOCK
@@ -152,6 +152,25 @@ def test_of_two_filters_on_a_microphone_one_writes_and_the_other_takes_over(
     first.block(ONE)
     second.block(TWO)
     assert raw(ring) == ONE.tolist()
+
+
+def test_two_filters_that_open_at_once_take_a_place_each_and_miss_no_music(
+    opened: Open, layout: Layout
+) -> None:
+    ring, first, second, *gone = opened(*[MICROPHONE] * 4, channels=2)
+    ring.target(target_of(MICROPHONE))
+    silence = np.zeros((BLOCK, 2), np.float32)
+    music = noise(4, BLOCK, 2).clip(-0.5, 0.5)
+    for each in gone:
+        each.block(silence)
+    for turn in (1, 2):
+        first.unlock()
+        second.unlock()
+        clock(NOW + turn * (layout.constants["MICFX_BATIDA_MS"] + 1))
+        meanwhile(first.lock, second.lock)
+        ring.write(music)
+        assert first.block(silence) == (music.tolist(), False)
+        assert second.block(silence) == (music.tolist(), False)
 
 
 def test_a_closed_filter_is_freed_once_and_refuses_each_call(opened: Open) -> None:
