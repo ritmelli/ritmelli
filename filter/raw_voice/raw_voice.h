@@ -73,9 +73,7 @@ struct RawVoiceInstance {
 
     // Writes one block of the microphone, `frames` x `channels` interleaved, as mono. `now` is GetTickCount64 at the
     // start of the block, and `clock` reads it again. It never allocates, locks, sleeps or logs. It writes nothing with
-    // no area, for a block of no frames or of more than RAW_VOICE_SAMPLES / 4, or while another instance owns the area,
-    // and in the wait only the beat. The oldest block and the samples under the new one are gone before `written` says
-    // so.
+    // no area, or for a block of no frames or over the limit above. One that loses the swap has written its beat
     template <typename Clock>
     void Write(int64_t now, Clock clock, uint32_t permission, uint32_t microphone, uint32_t rate, const float* voice,
                uint32_t frames, uint32_t channels) {
@@ -96,7 +94,8 @@ struct RawVoiceInstance {
         if (now <= waits_until) {
             return;
         }
-        const uint64_t written = RawVoiceShared(area->written).load();
+        int64_t counted = RawVoiceShared(area->written).load();
+        const uint64_t written = (uint64_t)counted;
         const RawVoiceBlock& last = area->blocks[(written - 1) % RAW_VOICE_BLOCKS];
         const uint64_t start = (uint64_t)last.start + last.frames;
         area->blocks[written % RAW_VOICE_BLOCKS] = {(int64_t)start, now, permission, microphone, rate, frames};
@@ -108,13 +107,14 @@ struct RawVoiceInstance {
             const float mean = sum / (float)channels;
             area->samples[(start + i) % RAW_VOICE_SAMPLES] = std::isfinite(mean) ? mean : 0.0f;
         }
-        RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: a block counts once it is whole
+        // Last, and with a barrier: a block counts once it is whole. By a compare and swap, so that an old owner that
+        // ends its block after the new one has written does not take the count back
+        RawVoiceShared(area->written).compare_exchange_strong(counted, written + 1);
     }
 
-    // Frees the place, so that the next instance writes at once. The filter calls it in place of Write, in each block
-    // with a permission of 0 or while the app has another microphone picked, and before it leaves the area. In the wait
-    // it does not free: it only beats, as Write does, or another instance would take this one for a stopped owner and
-    // wait all over again. It does nothing when another instance has the place
+    // Frees the place. The filter calls it in place of Write in each block it may not write, also in its wait, and
+    // before it leaves the area. In the wait it only beats, or another instance would take this one for a stopped owner
+    // and wait all over again
     void Free(int64_t now) {
         uint32_t owner = id;
         if (area && now > waits_until) {
