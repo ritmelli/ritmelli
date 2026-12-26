@@ -5,6 +5,7 @@ from ritmelli.features.playback.ops.clamped import clamped
 from ritmelli.features.playback.ops.find_stream import find_stream
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.no_retries import no_retries
+from ritmelli.features.queue.ops.waits_for_similar import ends_wait
 from ritmelli.kernel import State
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
@@ -33,4 +34,5 @@ def load(
         load_sent=False,
     )
     found = find_stream(track.ref, "deck.load", track.similar)
-    return using_save(no_retries(state.put(deck)), track, False), found
+    loading = no_retries(ends_wait(state.put(deck)))
+    return using_save(loading, track, False), found
