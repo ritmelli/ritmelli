@@ -1,4 +1,5 @@
 import sys
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -61,24 +62,31 @@ def test_each_start_hands_the_session_port_the_relay_and_the_way_back_to_this_ap
 def test_the_session_port_reads_in_the_state_of_now_whether_the_app_is_ready(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    said = message("ritmelli.features.session", "session.ended.lost", name="There")
     offer = Offer("monday-0123456789abcdef", "Here")
-    current = Current("There", "connecting", voice=True)
-    ended = message("ritmelli.features.session", "session.ended.lost", name="There")
-    full = SessionState(True, True, offer, current, ended)
-    states = iter((SessionState(ready=True), full, replace(full, ready=False)))
+    full = Offer(offer.invite, offer.place, "Someone", said)
+    states = (
+        SessionState(),
+        SessionState(current=Current("Here", "connecting", voice=False)),
+        SessionState(offer=Offer(offer.invite), current=Current("There", "on", False)),
+        SessionState(True, True, offer, Current("There", "connecting", True), said),
+        SessionState(True, True, full, Current("There", "lost", True, said), said),
+    )
+    given = [replace(each, ready=ready) for each in states for ready in (True, False)]
+    snapshots = iter([Snapshot(1, State().put(each)) for each in given])
 
     def snapshot(_keeper: Keeper) -> Snapshot:
-        return Snapshot(1, State().put(next(states)))
+        return next(snapshots)
 
     running = run.served(0)
     try:
         _, ready = handed()
         with monkeypatch.context() as patched:
             patched.setattr(Keeper, "snapshot", snapshot)
-            answers = [ready(), ready(), ready()]
+            answers = [ready() for _ in given]
     finally:
         running.close()
-    assert answers == [True, True, False]
+    assert answers == [True, False] * len(states)
 
 
 @pytest.mark.parametrize("version", ["0.900.12", "1.2.0"])
@@ -99,15 +107,17 @@ def test_the_exe_hands_the_version_its_recipe_wrote_and_the_ring_folder_it_carri
 
 @pytest.mark.usefixtures("first")
 @pytest.mark.parametrize("shut_down", [False, True])
-def test_the_close_stops_the_session_once_and_first_with_the_app_still_answering(
+def test_the_close_waits_for_one_stop_of_the_session_first_with_the_app_still_answering(
     shut_down: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     happened: list[object] = []
     quiet(monkeypatch, happened)
     running = run.served(0)
     address = f"{run.HOST}:{running.port}"
+    closer = threading.current_thread()
 
     def stopped() -> None:
+        happened.append(threading.current_thread())
         with asked(address, "GET", EVENTS) as events:
             heard(events)
             happened.append(heard(events)["state"]["window"]["closing"])
@@ -118,4 +128,4 @@ def test_the_close_stops_the_session_once_and_first_with_the_app_still_answering
             assert asked(address, "POST", "/api/command/shutdown").status == 200
     finally:
         running.close()
-    assert happened == ["sound started", shut_down, "sound stopped"]
+    assert happened == ["sound started", closer, shut_down, "sound stopped"]

@@ -32,7 +32,7 @@ def in_the_policy(language: str) -> list[str]:
     text = re.sub(r"\[([^]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
     text = re.sub(r"\*\*|`", "", text)
     text = re.sub(r"^#+", "#", text, flags=re.MULTILINE)
-    return [" ".join(p.split()) for p in re.split(r"\n\n+|\n(?=- )", text.strip())]
+    return [" ".join(p.split()) for p in re.split(r"\n\n+|\n(?=- )", text)]
 
 
 @pytest.mark.parametrize("language", CONTACT)
