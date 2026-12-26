@@ -29,13 +29,14 @@ The request: a core PR names the owner's request on the line after `Kind: core`,
 `docs/CONTRIBUTING.md` of main (`git show origin/main:./docs/CONTRIBUTING.md`). Check that the spec falls in that type
 and that the PR does what it says. None fits: HOLD for authorization.
 
-A PR the gate marked as changing a check (`changes_a_check`): read that change as a change of the gate. HOLD unless the
-request covers that change to that file: for a Type 1 request, the section of the plan the spec points to names the
-file; for any other request, an issue too, where the owner names no file, the task needs the change, and the body says
-which check changes, how, and why the task needs it. Or the file is in the paths of the PR's kind in `kinds.toml` of
-main, such as `pyproject.toml` in a `youtube`, `port` or `source` PR, and the change stays in what that kind is for,
-the dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than the task
-needs.
+A PR the gate marked as changing a check (`changes_a_check`): read that change as a change of the gate. For a request of
+Type 2, 3 or 4, or an issue the owner asked to fix, with the owner's words or the line of the request in the body, HOLD
+unless the task needs that change to that file, and the body says which check changes, how, and why the task needs it.
+For any other request, such as an issue the owner did not ask to fix, HOLD unless the spec asks for that change to that
+file: for a Type 1 request, the section of the plan the spec points to names the file; for the others, the issue or the
+owner's words do. Either way, do not HOLD for it when the file is in the paths of the PR's kind in `kinds.toml` of main,
+such as `pyproject.toml` in a `youtube`, `port` or `source` PR, and the change stays in what that kind is for, the
+dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than the task needs.
 
 A body with a line `No open findings, besides #<n>, ...`: for each issue it names, read the `Round <n>` line that left
 it open and what the issue holds on this PR, which can sit in a comment
