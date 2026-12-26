@@ -203,7 +203,7 @@ def _expire(child: Child, left: Callable[[], float]) -> None:
     while (seconds := left()) > 0:
         if child.wait(seconds) is not None:
             return
-    child.kill()
+    child.kill("late")
 
 
 def once(

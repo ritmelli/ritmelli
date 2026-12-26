@@ -1,6 +1,8 @@
+from collections.abc import Generator
 from io import DEFAULT_BUFFER_SIZE
 from pathlib import Path
 from threading import Condition, Event, Thread
+from typing import cast
 
 import pytest
 
@@ -55,12 +57,20 @@ def test_a_failed_transfer_stays_failed_when_another_reader_stops(
     file.write_bytes(b"partial")
     stream = Growing(str(file))
     stopped = Event()
+    gone, closed, failed = (stream.blocks(each) for each in (stopped, Event(), Event()))
+    assert [next(gone), next(closed), next(failed)] == [b"partial"] * 3
     stream.notify(False)
     stopped.set()
     stream.notify()
-    assert not list(stream.blocks(stopped))
+    assert not list(gone) and not list(stream.blocks(stopped))
+    assert stream.has_reader
+    with pytest.raises(OSError, match="the download failed during playback"):
+        next(failed)
     with pytest.raises(OSError, match="the download failed during playback"):
         next(stream.blocks(Event()))
+    assert stream.has_reader
+    cast(Generator[bytes], closed).close()
+    assert not stream.has_reader
 
 
 def test_a_growing_file_keeps_its_waveform_and_loudness_like_a_remote_stream() -> None:

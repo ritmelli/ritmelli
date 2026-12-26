@@ -1,8 +1,10 @@
 import threading
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
+from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources import children
 from ritmelli.sources.children_test import asked, plant_child
 
@@ -74,6 +76,13 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plant_child(monkeypatch)
+    opened: list[tuple[float | None, Child]] = []
+
+    def opening(*asked: Any) -> Child:
+        opened.append((asked[-1], open_child(*asked)))
+        return opened[-1][1]
+
+    monkeypatch.setattr(children, "open_child", opening)
     told: list[object] = []
     hung, ended = [0.1, 0.1, 0.0, 0.0], [60.0, 60.0, 0.0]
     for op, left in (("hang", hung), ("late", ended)):
@@ -87,3 +96,5 @@ def test_a_limit_that_moves_ends_the_child_only_once_no_time_is_left(
             thread.join(5.0)
     assert list(map(type, told)) == [children.SourceLate, children.SourceGone]
     assert (hung, ended) == ([], [0.0])
+    limits_and_causes = [(limit, child.cause) for limit, child in opened]
+    assert limits_and_causes == [(None, "late"), (None, None)]

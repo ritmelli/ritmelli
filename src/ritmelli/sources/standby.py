@@ -24,7 +24,7 @@ KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the n
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 HUNG = Constant(
-    30, "s", why="The deck has this much decoded. yt-dlp asks again after 20 s."
+    30, "s", why="With no byte for 20 s, yt-dlp ends by itself. This is for the rest."
 )
 RECHECK = Constant(
     0.25, "s", why="See soon that the queue or the deck changed during a download."
@@ -34,28 +34,33 @@ HANDLED = (OSError, KeyError, TypeError, children.SourceFailed)
 
 class Life:
     """A download goes on while a request waits for it, and while the deck reads its
-    file, until it is HUNG. The deck closes the file to seek: it has WAIT to open it."""
+    file, until it is HUNG. To seek, the deck closes the file: while the song is still
+    on the deck, it has WAIT to open the file again."""
 
     def __init__(self, seconds: float) -> None:
-        self._end = children.clock() + seconds
-        self._grown: tuple[Growing, float] | None = None
+        self._read = self._piece = children.clock()
+        self.ends = [self._piece + seconds]
+        self._deck: tuple[Growing, Callable[[], None]] | None = None
 
-    def reach(self, end: float) -> None:
-        with lock:
-            self._end = max(self._end, end)
+    def grew(self) -> None:
+        self._piece = children.clock()
 
-    def grew(self, stream: Growing) -> None:
-        self._grown = stream, children.clock() + HUNG
-        stream.notify()
+    def play(self, stream: Growing, wanted: Callable[[], None]) -> None:
+        self._read = children.clock()
+        self._deck = stream, wanted
 
     def left(self) -> float:
-        now = children.clock()
-        match self._grown:
-            case (stream, hung) if stream.has_reader:
-                self.reach(min(now + WAIT, hung))
-            case _:
-                pass
-        return min(self._end - now, RECHECK)
+        now, hung = children.clock(), self._piece + HUNG
+        ends = [*self.ends]
+        if self._deck is not None:
+            stream, wanted = self._deck
+            if stream.has_reader:
+                self._read = now
+                ends.append(hung)
+            with contextlib.suppress(children.NotRequested):
+                wanted()
+                ends.append(min(self._read + WAIT, hung))
+        return min(max(ends) - now, RECHECK)
 
 
 @dataclass
@@ -118,7 +123,8 @@ def _download(target: str, timeout: float) -> Pending:
                 if stat.S_ISREG(info.st_mode) and info.st_size:
                     pending.ready.set_result(Growing(str(file)))
         if pending.ready.done() and (stream := pending.ready.result()) is not None:
-            pending.life.grew(stream)
+            pending.life.grew()
+            stream.notify()
 
     def finish(answer: Mapping[str, Any] | children.SourceFailed) -> None:
         if not pending.ready.done():
@@ -203,7 +209,7 @@ def _start(
         return None, None
     pending.can_stream = False
     pending.deck_deadline = children.clock() + WAIT
-    pending.life.reach(pending.deck_deadline)
+    pending.life.ends.append(pending.deck_deadline)
     try:
         return stream(), None
     except Exception as error:
@@ -231,15 +237,19 @@ def _wait(
     wanted: Callable[[], None],
 ) -> None:
     deadline = download.deck_deadline or children.clock() + timeout
-    download.life.reach(deadline)
+    download.life.ends.append(deadline)
     left = deadline - children.clock()
     waiting: Future[Any] = download.ready if progressive else download.answer
-    while not wait([waiting], timeout=min(left, RECHECK)).done:
+    try:
+        while not wait([waiting], timeout=min(left, RECHECK)).done:
+            wanted()
+            left = deadline - children.clock()
+            if left <= 0:
+                raise TimeoutError
         wanted()
-        left = deadline - children.clock()
-        if left <= 0:
-            raise TimeoutError
-    wanted()
+    except Exception:
+        download.life.ends.remove(deadline)
+        raise
 
 
 def _watch(
@@ -287,7 +297,7 @@ def audio(
             and (growing := pending.ready.result()) is not None
         ):
             pending.served = True
-            pending.life.reach(children.clock() + WAIT)
+            pending.life.play(growing, wanted)
             _watch(target, pending, growing, wanted)
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
