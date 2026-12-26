@@ -21,7 +21,7 @@ STOP_TIMEOUT = 2.0
 SETTLE = 2.0
 SCRIPTS = "src/ritmelli/features"
 OPENED = ("pc", "phone", "remote")
-STEP_ROLES = {*OPENED, "public"}
+STEP_ROLES = (*OPENED, "public")
 STEP_KEYS = {"role", "command", "args", "reply", "state"}
 AT_ONCE = 8
 STDERR = 2
@@ -48,8 +48,7 @@ def _ports(app: subprocess.Popen[bytes]) -> dict[str, str]:
         raise TimeoutError(f"the app printed no ports in {START_TIMEOUT} s") from None
     if not line:
         raise EOFError("the app exited before it printed its ports")
-    ports = json.loads(line)
-    return {role: ports[role] for role in STEP_ROLES & ports.keys()}
+    return json.loads(line)
 
 
 def _stopped(app: subprocess.Popen[bytes]) -> str:
@@ -179,7 +178,12 @@ def _every_command(app: list[str]) -> list[str]:
 
 def _step(ports: dict[str, str], step: dict[str, Any]) -> list[str]:
     wrong = [f"{key} is not a key of a step" for key in sorted(step.keys() - STEP_KEYS)]
-    if "command" in step or "reply" in step:
+    sends = "command" in step or "reply" in step
+    if "role" in step and step["role"] not in STEP_ROLES:
+        if sends:
+            raise KeyError(step["role"])
+        return [*wrong, f"{step['role']!r} is not a role of a step"]
+    if sends:
         status, said = _sent(ports, step["role"], step["command"], step["args"])
         got = {**said, "status": status}
         if not _matches(step.get("reply", {}), got):
