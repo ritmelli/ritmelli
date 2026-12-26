@@ -30,7 +30,7 @@ class NowPlayingState:
 QUEUE = """
 from dataclasses import dataclass
 
-from ritmelli.kernel import Role, shown, slice_
+from ritmelli.kernel import Role, shown, slice_, unseen
 
 from ..now_playing.state import Track
 
@@ -40,6 +40,7 @@ from ..now_playing.state import Track
 class QueueState:
     history: tuple[Track, ...] = ()
     order: tuple[int, ...] = shown((), to={Role.PHONE})
+    measured: tuple[str, ...] = unseen(())
 """
 TWICE = """
 from dataclasses import dataclass
