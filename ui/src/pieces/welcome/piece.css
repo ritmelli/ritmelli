@@ -2,7 +2,6 @@
    stay in view, and its steps scroll in a box of their own where the window is too short for them. */
 #welcome { width: 880px; }
 #welcome form { gap: 18px; }
-#welcome h2:focus { outline: none; }
 #welcome .scroll > p { margin-bottom: 14px; font-size: 14px; color: var(--text-soft); }
 #welcome ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 #welcome li {

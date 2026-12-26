@@ -3,9 +3,7 @@
    the title over it would no longer drag the window. Only the card of the pc scrolls, and it is a grid: in a flex
    column, Chrome can keep the bar once the window grows. */
 #offline .scrolls[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-#offline h2:focus { outline: none; }
-#offline .scroll { margin-top: 12px; }
-#offline .scrolls > .scroll { margin-top: 6px; }
+#offline h2 { margin-bottom: 12px; }
 #offline .scroll[data-overflows] { app-region: no-drag; }
 #offline .scroll > * { app-region: initial; }
 #offline code { font-family: inherit; font-weight: 700; color: var(--text); }

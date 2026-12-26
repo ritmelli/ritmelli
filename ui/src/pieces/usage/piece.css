@@ -3,6 +3,5 @@
    the bar of the text once the window grows. */
 #usage { width: 520px; }
 #usage form { display: grid; grid-template-rows: auto minmax(0, max-content) auto; gap: 14px; }
-#usage h2:focus { outline: none; }
 #usage p { font-size: 14px; color: var(--text-soft); }
 #usage div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-self: end; margin-top: 6px; }

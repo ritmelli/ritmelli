@@ -125,6 +125,8 @@ dialog.glass-floating:not(.compact) { padding: 22px 24px; border-radius: 30px; }
 dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.compact) > form > * > h2 {
   font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white;
 }
+/* A dialog that opens on its title shows no ring there. */
+dialog.glass-floating h2:focus { outline: none; }
 /* A dialog of glass with a box that scrolls where the window is too short for it, while the rest stays in view. The box
    keeps room for the focus ring around its controls. The limits of the dialog are the ones of the browser, in the units
    of the window: with the percentages of the browser, Chrome can leave the box with no bar once the window shrinks. */
