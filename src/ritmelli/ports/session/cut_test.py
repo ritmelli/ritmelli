@@ -36,10 +36,10 @@ SHORT = queued(f"Track {n}" for n in range(1001))
 
 
 def message(track: Track | None, entries: Sequence[Entry]) -> str:
-    playing = PlaybackState(track=track, status="loading")
+    playback = PlaybackState(track=track, status="loading")
     if track and track.duration:
-        playing = PlaybackState(track, "playing", anchor=Anchor(48_000, 1.5))
-    state = State().put(MixState(volume=0.25)).put(playing)
+        playback = PlaybackState(track, "playing", anchor=Anchor(48_000, 1.5))
+    state = State().put(MixState(volume=0.25)).put(playback)
     state = state.put(QueueState(items=tuple(entries)))
     event = Encoded().state(Snapshot(7, state), Role.REMOTE).decode()
     return '{"type": "state", ' + event.partition("{")[2].strip()
@@ -47,24 +47,24 @@ def message(track: Track | None, entries: Sequence[Entry]) -> str:
 
 def filled(size: int, track: Track, count: int) -> list[Entry]:
     """This many entries, with the titles that give the message this many bytes."""
-    empty = message(track, queued([""] * count))
-    letters, rest = divmod(size - len(empty), count)
+    room = size - len(message(track, queued([""] * count)))
+    letters, rest = divmod(room, count)
     return queued("x" * (letters + (n < rest)) for n in range(count))
 
 
-def texts_of(song: Track | Entry) -> list[str]:
+def text_fields(song: Track | Entry) -> list[str]:
     return [each.name for each in fields(song) if each.type in (str, str | None)]
 
 
 def all_huge[Song: (Track, Entry)](song: Song) -> Song:
-    return replace(song, **dict.fromkeys(texts_of(song), HUGE))
+    return replace(song, **dict.fromkeys(text_fields(song), HUGE))
 
 
 def each_huge[Song: (Track, Entry)](song: Song) -> dict[str, Song]:
     """A song per text: only that one is huge, and what is no text has a value."""
-    texts = texts_of(song)
-    others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.name not in texts}
-    return {text: replace(song, **others, **{text: HUGE}) for text in texts}
+    names = text_fields(song)
+    others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.name not in names}
+    return {name: replace(song, **others, **{name: HUGE}) for name in names}
 
 
 def cut[Song: (Track, Entry)](song: Song) -> Song:
@@ -78,11 +78,13 @@ def follows_the_rule(track: Track | None, entries: Sequence[Entry]) -> bool:
     if len(message(track, entries).encode()) >= MIB:
         track, entries = track and cut(track), [cut(entry) for entry in entries]
     kept = len(json.loads(out)["state"]["queue"]["items"])
-    one_more = message(track, entries[: kept + 1])
     return (
         out == message(track, entries[:kept])
         and len(out.encode()) < MIB
-        and (kept == len(entries) or len(one_more.encode()) >= MIB)
+        and (
+            kept == len(entries)
+            or len(message(track, entries[: kept + 1]).encode()) >= MIB
+        )
     )
 
 
@@ -103,10 +105,10 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
             queued(["Next", LONG, "Last"]),
         ),
     }
-    for text, track in each_huge(NOW).items():
-        snapshots[f"only the {text} of the track"] = track, []
-    for text, entry in each_huge(SHORT[0]).items():
-        snapshots[f"only the {text} of an entry"] = NOW, [entry]
+    for name, track in each_huge(NOW).items():
+        snapshots[f"only the {name} of the track"] = track, []
+    for name, entry in each_huge(SHORT[0]).items():
+        snapshots[f"only the {name} of an entry"] = NOW, [entry]
     assert broken(snapshots) == []
 
 
@@ -117,7 +119,7 @@ def test_the_texts_are_cut_only_when_the_first_entries_do_not_fit_whole() -> Non
         "an entry too many": (NOW, SHORT),
         "an entry too many, the only huge one": (long, queued(titles)),
         "long texts in 900 KB": (long, filled(900_000, long, 100)),
-        "no track, and only huge titles": (None, queued([LONG] * 1000)),
+        "no track, and only long titles": (None, queued([LONG] * 1000)),
     }
     assert broken(snapshots) == []
 
