@@ -1,8 +1,11 @@
+import io
 import json
 import os
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from threading import Event
+from types import ModuleType
 from unittest import mock
 
 import pytest
@@ -18,7 +21,9 @@ from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import client, run_state
 from ritmelli.update.client_test import NEW, PID, VERSION, Fake, publish, run
 
-MINE, NEWER = ({"versao": each} for each in ("1.2.0", "1.10.0"))
+OLDER, MINE, NEWER, NEWEST = (
+    {"versao": each, "tamanho": 5} for each in ("1.1.0", "1.2.0", "1.10.0", "1.11.0")
+)
 WRONG = client.failure(LookupError())
 
 
@@ -62,6 +67,15 @@ def pc(tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch) -> Pc:
     return fresh
 
 
+def unwritten(folder: Path, module: ModuleType, name: str, writes: int) -> object:
+    """The fault of a real round that could not write the state, after some writes."""
+    answers = [*[mock.DEFAULT] * writes, OSError(28, "x"), *[mock.DEFAULT] * 5]
+    real = getattr(module, name)
+    with mock.patch.object(module, name, wraps=real, side_effect=answers):
+        left, _ = run(folder)
+    return left["fault"]
+
+
 def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     pc: Pc,
 ) -> None:
@@ -75,21 +89,55 @@ def test_a_failure_counts_its_days_from_the_first_one_since_a_round_went_well(
     setup_failed = {**ready, "falhas": {"1.10.0": 1}}
     offered_again = [(day, setup_failed) for day in (4.2, 4.4, 4.6)]
     clock_set_back = [(5.0, WRONG), (6.0, ready), (9.0, WRONG), (2.0, WRONG)]
-    for day, state in [*failures, *offered_again, *clock_set_back, (4.5, WRONG)]:
+    later = [(4.5, WRONG), (6.0, ready)]
+    later += [(day, WRONG) for day in (10.5, 11.5 - 1 / 86400, 11.5)]
+    for day, state in [*failures, *offered_again, *clock_set_back, *later]:
         pc.round_ends(day, **state)
         days.append(pc.reads("days"))
     told = [[0], [2], [], [], [2], [2], [3], [3], [], [], [4]]
-    assert days == [*told, [], [0], [0], [2]]
+    assert days == [*told, [], [0], [0], [2], [], [0], [0], [1]]
+    pc.round_ends(12.5, estado="instalando", **WRONG)
+    assert pc.reads("days") == [2]
+    both = [(each["process"], each.get("where"), each["opens"]) for each in pc.recorded]
+    assert both == [("updater", "round", True), ("app", None, False)]
+
+
+def test_the_days_count_with_the_date_of_the_state_that_was_read(
+    pc: Pc, tmp_path: Path
+) -> None:
+    """The update task swaps it right before the read, and again right after."""
+    file, second, third = pc.folder / run_state.NAME, tmp_path / "2", tmp_path / "3"
+    for day, swapped in ((3.0, second), (9.0, third)):
+        pc.round_ends(day, **WRONG)
+        file.replace(swapped)
+    pc.round_ends(1.0, **WRONG)
+
+    class Held(io.FileIO):
+        def close(self) -> None:
+            super().close()
+            if third.exists():
+                third.replace(file)
+
+    def opens(path: Path, mode: str) -> Held:
+        second.replace(path)
+        return Held(path, mode)
+
+    with mock.patch.object(Path, "open", opens):
+        pc.bookmark = readers["updater"](pc.opening, None)
+    assert pc.reads("days") == [6]
 
 
 def test_a_bookmark_of_another_form_or_damaged_counts_from_the_round_it_reads(
     pc: Pc,
 ) -> None:
-    pc.round_ends(9.0, **WRONG)
+    pc.round_ends(9.0, **WRONG, falhas={"1.10.0": 1})
     pc.reads("days")
     assert isinstance(pc.bookmark, dict)
-    damaged: list[Json] = [pc.bookmark["seen"], {"since": "x"}, {"since": 1.5}]
-    for lost in damaged:
+    seen, since = pc.bookmark["seen"], 9 * 86400
+    assert pc.bookmark == {"seen": seen, "since": since, "setups": [[1, 10, 0, 1]]}
+    damaged: list[Json] = [seen, *({"since": each} for each in ("x", 1.5, True))]
+    unread: list[Json] = [5, [5], [[]], [[1, 10, 0, "x"]]]
+    for lost in [*damaged, *({"setups": each} for each in unread)]:
         pc.bookmark = lost
         assert pc.reads("days") == [0]
 
@@ -102,26 +150,58 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
             raise OSError
 
     publish(NEW)
+    unasked = unwritten(pc.folder, os, "replace", 0)
     refused, _ = run(pc.folder, Refusing())
+    started = unwritten(pc.folder, tempfile, "mkstemp", 2)
     check, download = (
         {"fault": diagnostics.described(OSError(), each)}
         for each in ("check", "download")
     )
     gave_up = {"erro": "x", "falhas": {"1.1.0": 1, "1.10.0": 2, "1.2.0": 4}}
-    faults = (check, WRONG, download, {"fault": refused["fault"]})
+    no_version = (check, WRONG, {"fault": unasked}, {"fault": started})
+    faults = (*no_version, download, {"fault": refused["fault"]})
     again = {"estado": "pronta", "falhas": {"1.2.0": 1, "1.10.0": 1}}
     told = list[list[float]]()
-    for nova in (MINE, {"versao": "1.11.0"}, None, NEWER):
+    for nova in (MINE, OLDER, NEWEST, None, NEWER):
         for left in (*(each | gave_up for each in faults), gave_up, again):
             pc.round_ends(len(told) + 1, nova=nova, **left)
             told.append(pc.reads("setups_failed"))
-    reached = [[2], [2], [], [], [], []]
-    not_tried, ahead = [[2]] * 5 + [[]], [[2]] * 5 + [[1]]
-    assert told == [*reached, *not_tried, *not_tried, *ahead]
+            assert bool(pc.recorded) == bool(told[-1])
+    reached, ahead = [[2]] * 4 + [[]] * 4, [[2]] * 7 + [[]]
+    assert told == reached * 2 + ahead * 3
     pc.version = "1.10.0"
-    one_more = {"nova": {"versao": "1.11.0"}, "falhas": {"1.10.0": 1, "1.11.0": 1}}
+    one_more = {"nova": NEWEST, "falhas": {"1.10.0": 1, "1.11.0": 1}}
     pc.round_ends(len(told) + 1, estado="pronta", **one_more)
     assert pc.reads("setups_failed") == [1]
+    pc.round_ends(len(told) + 2, nova=NEWER, erro="x", falhas={"1.11.0": 2}, **download)
+    assert (pc.reads("setups_failed"), len(pc.recorded)) == ([2], 1)
+
+
+def test_a_failed_setup_is_told_once_for_its_version_whatever_is_on_offer(
+    pc: Pc,
+) -> None:
+    """The next version comes out before the round that finds it. The person installs a
+    version by hand, or goes back to an old one. The server takes an offer back."""
+    first, both = {"1.2.0": 1, "1.10.0": 1}, {"1.2.0": 1, "1.10.0": 2, "1.11.0": 1}
+    again = {"1.2.0": 1, "1.11.0": 1}
+    told = list[list[float]]()
+    for version, estado, nova, falhas in (
+        ("1.2.0", "pronta", NEWEST, first),
+        ("1.2.0", "baixando", NEWEST, both),
+        ("1.2.0", "pronta", NEWEST, both),
+        ("1.10.0", "pronta", NEWEST, both),
+        ("1.10.0", "parado", None, both),
+        ("1.10.0", "pronta", NEWEST, both),
+        ("1.2.0", "pronta", NEWEST, both),
+        ("1.2.0", "instalando", NEWEST, {}),
+        ("1.2.0", "pronta", NEWEST, again),
+        ("1.1.0", "pronta", NEWEST, again),
+    ):
+        pc.version = version
+        pc.round_ends(len(told) + 1, estado=estado, nova=nova, falhas=falhas)
+        told.append(pc.reads("setups_failed"))
+    assert told == [[1], [], [3], [], [], [], [], [], [1], [2]]
+    assert pc.recorded[-1]["numbers"] == {"days": 1, "setups_failed": 2}
 
 
 def test_a_setup_that_did_not_go_in_is_told_after_the_round_with_no_fault(

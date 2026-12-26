@@ -2,8 +2,10 @@
 ended until the next one: an exception as data, and a setup that failed, or that changed
 after its check, only as a text or a count."""
 
+import contextlib
 import hashlib
 import json
+import os
 import re
 from typing import Any
 
@@ -14,9 +16,12 @@ from ritmelli.machine.build import build
 from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import run_state
 
+type Number = tuple[int, ...]
+
 MOST_BYTES = 256 << 10
 DAY_S = 24 * 60 * 60
 UNDER_WAY = ("baixando", "instalando")
+STATE_WRITER = "update/run_state.py"
 CERTIFICATE = "SSLCertVerificationError"
 NO_NETWORK = frozenset(
     "URLError TimeoutError ConnectionResetError ConnectionAbortedError"
@@ -24,10 +29,10 @@ NO_NETWORK = frozenset(
 )
 
 
-def _number(version: object, /) -> list[int]:
-    """[] for none. The parse_version of the update task would bring the library that
+def _number(version: object, /) -> Number:
+    """() for none. The parse_version of the update task would bring the library that
     checks signatures into the app that plays."""
-    return [int(each) for each in re.findall(r"\d+", str(version))]
+    return tuple(int(each) for each in re.findall(r"\d+", str(version)))
 
 
 def _no_network(found: Any, /) -> bool:
@@ -42,22 +47,30 @@ def _no_network(found: Any, /) -> bool:
 
 def _on_offer(fault: Any, /) -> bool:
     """Whether it broke in the download or the start of the setup on offer. An error of
-    the check, or of the rest of a round, is about no version."""
-    steps = {each["function"] for each in fault["fault"]["frames"]}
+    the check, or of the rest of a round, is about no version. Nor is one of a write of
+    the state, which can still have the offer of an older round."""
+    frames = fault["fault"]["frames"]
+    if any(each["file"] == STATE_WRITER for each in frames):
+        return False
+    steps = {each["function"] for each in frames}
     return fault["where"] == "download" or "_install" in steps
 
 
-def _fails(state: dict[str, Any], failures: dict[Any, int], mine: list[int], /) -> bool:
-    """What failed about a version this app already reached is past, such as a setup
-    that the person then ran by hand. The round that finds a failed setup offers it
-    again, and that write leaves only the count of it."""
-    fault, nova = state.get("fault"), state.get("nova") or dict[str, Any]()
+def _broke(state: dict[str, Any], offered: Number, mine: Number, /) -> bool:
+    """Whether an error stopped the round. One about a version that this app already
+    reached is past, such as a setup that the person then ran by hand."""
+    fault = state.get("fault")
     if fault is not None and not _on_offer(fault):
         return True
-    offered = nova.get("versao")
-    number = _number(offered)
-    failed = state.get("erro") or failures.get(offered)
-    return bool(failed) and (not number or number > mine)
+    return bool(state.get("erro")) and not () < offered <= mine
+
+
+def _told(kept: dict[str, Any], /) -> dict[Number, int]:
+    """How many failed setups of each version were told. None in a damaged bookmark."""
+    setups: Any = kept.get("setups")
+    with contextlib.suppress(TypeError, ValueError):
+        return {tuple(v): n for *v, n in setups if isinstance(n, int)}
+    return {}
 
 
 @reads("updater")
@@ -65,37 +78,46 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark has a digest of the whole state, which holds the time of its last
     change: the same state tells nothing again, and an equal exception in a later round
     does. It also has the time of the first round that failed, of those the app read
-    since one went well, and the failed setups told last. A round under way, which has
-    no error, is neither, nor is one that offers again a setup already told, so both
-    stay. A PC with no network is no reason for a report. Windows refuses the swap of a
-    file open here, so it is measured by what is read, and decoded once it closes."""
-    path = opening.app / UPDATE_FOLDER / run_state.NAME
+    since one went well, and the failed setups told of each version, as long as the task
+    counts them. A round failed with an error, or when the task counts one more failed
+    setup of a version ahead of this app, whatever it offers now. The time stays in a
+    round under way, which has no error, and in one that offers again a setup already
+    told. A PC with no network is no reason for a report. Windows refuses the swap of a
+    file open here, so it is measured and dated by what is read, and decoded once it
+    closes."""
     try:
-        found = path.stat()
-        with path.open("rb") as file:
-            told = file.read(MOST_BYTES + 1)
+        with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
+            now = int(os.fstat(file.fileno()).st_mtime)
+            data = file.read(MOST_BYTES + 1)
     except FileNotFoundError:
         return bookmark
-    if len(told) > MOST_BYTES:
+    if len(data) > MOST_BYTES:
         raise ValueError
-    digest = hashlib.sha256(told).hexdigest()
+    digest = hashlib.sha256(data).hexdigest()
     kept = bookmark if isinstance(bookmark, dict) else {}
     if kept.get("seen") == digest:
         return bookmark
-    state: dict[str, Any] = json.loads(told)
-    mine = _number(built.version) if (built := build()) else []
-    failures: dict[Any, int] = state.get("falhas") or {}
-    ahead = {v: n for v, n in failures.items() if _number(v) > mine}
-    setups: Json = [[*_number(v), n] for v, n in ahead.items()]
-    fails = _fails(state, failures, mine)
-    again = fails and setups == kept.get("setups")
-    if not state.get("erro") and (again or state.get("estado") in UNDER_WAY):
-        return {**kept, "seen": digest}
-    if not fails:
-        return {"seen": digest}
-    first, now = kept.get("since"), int(found.st_mtime)
-    since = min(first, now) if isinstance(first, int) else now
-    if (fault := state.get("fault")) is not None:
+    state: dict[str, Any] = json.loads(data)
+    mine = _number(built.version) if (built := build()) else ()
+    offered = _number((state.get("nova") or dict[str, Any]()).get("versao"))
+    failures: dict[str, int] = state.get("falhas") or {}
+    counts = {_number(v): n for v, n in failures.items()}
+    before = _told(kept)
+    told = {v: min(n, before.get(v, 0)) for v, n in counts.items()}
+    ahead = {v: n for v, n in counts.items() if v > mine}
+    under_way = not state.get("erro") and state.get("estado") in UNDER_WAY
+    broke = _broke(state, offered, mine)
+    more = any(n > told[v] for v, n in ahead.items())
+    tells = not under_way and (broke or more)
+    if tells:
+        told |= ahead
+    setups: Json = [[*v, n] for v, n in told.items()]
+    if not tells:
+        same = kept if under_way or offered in ahead else {}
+        return {**same, "seen": digest, "setups": setups}
+    first = kept.get("since")
+    since = min(first, now) if type(first) is int else now
+    if broke and (fault := state.get("fault")) is not None:
         quiet = {"opens": False} if _no_network(fault) else {}
         if not diagnostics.passed("updater", {**fault, **quiet}):
             raise ValueError
