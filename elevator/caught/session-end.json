@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/session/session_voice_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T05:23:32+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "0290ee3232bdf8e2c2646436baa8a21c4706b7eb1da623eb3c1f1b6fa2c17852"
+  "fingerprint": "eae57a4b2c449b85abbb02efd62e2daae43fe6c7b833996cefdea18391cd467f"
 }
