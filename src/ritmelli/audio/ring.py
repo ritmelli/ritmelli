@@ -128,10 +128,11 @@ class Layout:
 
 
 class RawLook(NamedTuple):
-    """One look at the raw voice in the ring. `source` changes each time a copy of the
+    """One look at the raw voice. In the ring, `source` changes each time a copy of the
     filter on the target opens, closes or takes over the voice. With `stranger`, one
     that does not know its microphone may write it. Not `whole`, the filter may have
-    written over part of `pcm`, or counted back."""
+    written over part of `pcm`, or counted back, or `pcm` has two rates. In its own
+    area, `source` is only the copy of the filter that owns it, or 0 for none."""
 
     permission: int
     target: int
@@ -235,9 +236,7 @@ class Ring:
         written, now = int(self._voice_written[0]), self._now_ms()
         self._voice_at, slots = end, self._slots
         marks = [int(s["dono"] or s["batida"]) for s in slots if s["ep"] == target]
-        live = [
-            s["ep"] for s in slots if s["dono"] and now - s["batida"] <= self._beat_ms
-        ]
+        live = [s["ep"] for s in slots if self._beats(s, now)]
         return RawLook(
             permission,
             target,
@@ -323,10 +322,11 @@ class Ring:
         return [
             index
             for index, slot in enumerate(self._slots)
-            if slot["dono"]
-            and now - slot["batida"] <= self._beat_ms
-            and slot["ep"] in (target, 0)
+            if self._beats(slot, now) and slot["ep"] in (target, 0)
         ]
+
+    def _beats(self, slot: Any, now: int) -> bool:
+        return bool(slot["dono"] and now - slot["batida"] <= self._beat_ms)
 
 
 def between(

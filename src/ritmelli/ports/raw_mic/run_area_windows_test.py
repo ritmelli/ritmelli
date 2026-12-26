@@ -8,6 +8,7 @@ import pytest
 
 from ritmelli.machine.filter_dll import POWERSHELL
 from ritmelli.machine.installed import system32
+from ritmelli.machine.protected_folder import LOCAL_SERVICE
 from ritmelli.ports.process.run import run
 from ritmelli.ports.raw_mic.run import trusted
 from ritmelli.ports.shared_memory.run import open_read_only
@@ -31,7 +32,7 @@ $map = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew(
 Start-Sleep 60
 '@
 $does = New-ScheduledTaskAction powershell.exe "-NoProfile -Command $make"
-$who = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount
+$who = New-ScheduledTaskPrincipal -UserId '{LOCAL_SERVICE}' -LogonType ServiceAccount
 Register-ScheduledTask NAME -Action $does -Principal $who | Start-ScheduledTask
 """
 REMOVE = """
