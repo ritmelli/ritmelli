@@ -1,6 +1,8 @@
+import ctypes
 import errno
 import itertools
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -153,7 +155,7 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
         (os, "mkdir", mock.Mock(side_effect=stop)),
         (os, "mkdir", partial(fail, os.mkdir, stop)),
         (page, "built", partial(fail, page.built, ValueError("it failed"))),
-        (os, "rename", refuse),
+        (page, "moved", refuse),
     )
     outs = ("site/new", "empty/deep")
     for out, failure in itertools.product(outs, failures):
@@ -172,24 +174,32 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
     assert len({(p.is_dir(), p.stat().st_mode) for p in Path("site").rglob("*")}) == 2
 
 
-def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
+def test_a_run_leaves_the_page_or_the_folder_that_came_meanwhile_as_it_is(
     ui: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def after_another_run(*given: object) -> object:
         broken.undo()
-        page.main([out, *OPTIONS])
+        if out == "new":
+            os.mkdir(out, 0o700)
+        else:
+            page.main([out, *OPTIONS])
+        came.update(folders_and_files())
         if out == "stopped":
             raise KeyboardInterrupt
         return step(*given)
 
-    built, move = (page, "built"), (os, "rename")
-    for out, at in (("before", built), ("meanwhile", move), ("stopped", move)):
+    came: dict[Path, tuple[int, int]] = {}
+    built, move = (page, "built"), (page, "moved")
+    outs = (("before", built), ("meanwhile", move), ("stopped", move), ("new", move))
+    for out, at in outs:
         step = getattr(*at)
         with monkeypatch.context() as broken, pytest.raises(STOPS):
             broken.setattr(*at, after_another_run)
             page.main([out, *OTHERS])
-        assert held(Path(out)) == whole(ui)
-    assert sorted(os.listdir()) == ["before", "clone", "empty", "meanwhile", "stopped"]
+        assert held(Path(out)) == ({} if out == "new" else whole(ui))
+        assert folders_and_files()[Path(out)] == came[Path(out)]
+    there = ["before", "clone", "empty", "meanwhile", "new", "stopped"]
+    assert sorted(os.listdir()) == there
 
 
 def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commit(
@@ -226,3 +236,19 @@ def test_a_commit_that_git_cannot_give_whole_or_in_time_is_an_error(
     monkeypatch.setattr("check.GIT_TIMEOUT", 0.0)
     with pytest.raises(subprocess.TimeoutExpired, match="cat-file"):
         page.committed(tmp_path)
+
+
+def test_the_move_asks_linux_to_replace_nothing_and_a_refusal_is_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    libc = mock.Mock()
+    libc.return_value.renameat2.side_effect = (0, -1)
+    monkeypatch.setattr(ctypes, "CDLL", libc)
+    monkeypatch.setattr(sys, "platform", "linux")
+    page.moved(Path("page"), Path("new"))
+    ctypes.set_errno(errno.EINVAL)
+    told = f"[Errno {errno.EINVAL}] {os.strerror(errno.EINVAL)}: 'new'"
+    with pytest.raises(OSError, match=f"^{re.escape(told)}$"):
+        page.moved(Path("page"), Path("new"))
+    asked = mock.call().renameat2(-100, b"page", -100, b"new", 1)
+    assert libc.mock_calls == [mock.call(None, use_errno=True), asked] * 2

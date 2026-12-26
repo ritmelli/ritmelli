@@ -4,13 +4,15 @@
 
 The page is that of the commit this clone is on, made by its code: a change with no
 commit shows only in the --mock of the app. FOLDER must not exist, and its parent must.
-It appears whole, in one move, or not at all: the last of two runs to it fails. A run
-that is killed, or whose cleanup the system refuses, can leave a ritmelli-page-...
-folder beside it, and the next one works. No bytecode is saved: a full disk would cut
-it. The version is the tag of that commit. The link goes from the page to the app, so it
-ends in /."""
+It appears whole, in one move that never replaces a folder, or not at all: the last of
+two runs to it fails, and so does a run on a disk that has no such move. A run that is
+killed, or whose cleanup the system refuses, can leave a ritmelli-page-... folder beside
+it, and the next one works. No bytecode is saved: a full disk would cut it. The version
+is the tag of that commit. The link goes from the page to the app, so it ends in /."""
 
 import argparse
+import ctypes
+import os
 import re
 import signal
 import subprocess
@@ -23,6 +25,8 @@ from uuid import uuid4
 ROOT = Path(__file__).parents[1]
 GIT = "git --git-dir=.git --no-replace-objects"
 NO_PAGE = "no page written: it comes from the commit that this clone is on, and git"
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
 
 
 def committed(root: Path) -> dict[str, bytes]:
@@ -57,6 +61,17 @@ def written(folder: Path, files: dict[str, bytes]) -> None:
         file.write_bytes(content)
 
 
+def moved(page: Path, folder: Path) -> None:
+    if sys.platform == "win32":
+        page.rename(folder)
+        return
+    rename = ctypes.CDLL(None, use_errno=True).renameat2
+    old, new = os.fsencode(page), os.fsencode(folder)
+    if rename(AT_FDCWD, old, AT_FDCWD, new, RENAME_NOREPLACE):
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(folder))
+
+
 def built(source: Path, version: str, link: str) -> dict[str, bytes]:
     written(source, committed(ROOT))
     sys.path.insert(0, str(source / "src"))
@@ -88,7 +103,7 @@ def main(argv: list[str], /) -> None:
         try:
             page = built(beside / "source", given.version, given.link)
             written(beside / "page", page)
-            (beside / "page").rename(folder)
+            moved(beside / "page", folder)
         finally:
             signal.signal(signal.SIGINT, signal.SIG_IGN)
     finally:
