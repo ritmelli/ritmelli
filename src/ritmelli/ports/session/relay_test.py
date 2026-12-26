@@ -358,7 +358,7 @@ def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) ->
             wire.get_protocol().data_received(bytes([0x81, len(text)]) + text.encode())
             wire.abort()
             assert (await old.receive()).data == 1000
-        assert await closed(await dialed(pc, AGAIN | {"resume": relay.resume})) == 4401
+        assert await closed(await dialed(pc, AGAIN | dict([*relay.live]))) == 4401
 
     talk(said)
 
