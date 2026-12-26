@@ -1,9 +1,11 @@
-from ritmelli.audio.effects import ReadPosition, SilenceQuickSounds, StopDeck
+from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.skip import Skip, Stopped
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.testing import run
@@ -33,7 +35,7 @@ def test_the_first_entry_loads_with_repeat_off_and_the_track_goes_to_history() -
     )
 
 
-def test_an_empty_queue_stops_the_deck_and_a_second_skip_refuses() -> None:
+def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> None:
     zero = Track("mock:zero", "Zero")
     stop = run(PlaybackState(zero, "loading", repeat=True), Skip())
     assert stop == Outcome(
@@ -41,15 +43,17 @@ def test_an_empty_queue_stops_the_deck_and_a_second_skip_refuses() -> None:
         .put(QueueState(history=(zero,)))
         .put(PlaybackState())
         .put(AutoplayState()),
-        effects=(StopDeck(lane="deck.load"), SilenceQuickSounds(lane="quick.find")),
+        effects=STOP,
         events=MOVED,
         result=Stopped(stopped=True),
     )
     assert run(stop.state, Skip()) == Outcome(
         stop.state, rejected=Rejected("queue.empty")
     )
-    playing = run(PlaybackState(zero, "playing"), Skip())
-    assert playing.effects[0] == ReadPosition("save:mock:zero")
+    playing = State().put(PlaybackState(zero, "playing"))
+    assert run(playing, Skip()).effects[0] == ReadPosition("save:mock:zero")
+    late = playing.put(WindowState(closing=True))
+    assert run(late, Skip()) == Outcome(late, rejected=Rejected("queue.closing"))
 
 
 def test_a_skip_while_a_dropped_stream_resolves_again_forgets_its_retries() -> None:
