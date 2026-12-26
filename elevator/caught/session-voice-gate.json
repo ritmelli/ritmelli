@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/session/voice_test.py", "rule": "packed-module-constants", "time": "2026-12-26T18:36:00+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/ports/session/voice.py", "rule": "parameter-only-tests-pass", "time": "2026-12-26T18:36:00+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "ae055117778dc0467defeb859993852be4a5ae102f809b7cd549297507d3583e"
+  "fingerprint": "6050927ac02e0b0e611b4dedeed1f2d241624dbede6f417e853edb99b3ec7034"
 }
