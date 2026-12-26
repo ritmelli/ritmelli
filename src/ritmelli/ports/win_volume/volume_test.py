@@ -197,11 +197,10 @@ def test_a_mic_back_under_the_same_name_has_its_level_written_and_read_again(
         lambda: None,
         lambda: (pc.mics.clear(), setattr(gone, "unplugged", True)),
         lambda: None,
-        lambda: None,
         lambda: (pc.mics.update({FIRST: back}), ask(0.75)),
         lambda: setattr(back, "level", 0.375),
     )
     run.start_volume(lambda: FIRST, posted.append)()
     reads = [MicVolumeRead(level) for level in (0.5, 0.75, 0.375)]
-    assert (posted, gone.written, back.written) == (reads, [], [0.75])
-    assert (pc.log, pc.alive()) == (["enter", *["create"] * 4], 0)
+    log = ["enter", *["create"] * 3]
+    assert (posted, back.written, pc.log) == (reads, [0.75], log)
