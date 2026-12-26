@@ -36,10 +36,9 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
     assert ready[TransitionState].stage == "planning"
 
 
-def test_a_missing_file_of_a_song_that_is_no_longer_next_asks_no_stream() -> None:
-    for first in (OTHER, replace(OTHER, ref="youtube:ccccccccccc")):
-        moved = PLAYING.put(QueueState(items=(first, HEAD))).put(FINDING)
-        assert audio_missing(moved, MISSING).effects == ()
+def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:
+    moved = PLAYING.put(QueueState(items=(OTHER, HEAD))).put(FINDING)
+    assert audio_missing(moved, MISSING) == Outcome(moved)
     waiting = PLAYING.put(QueueState(items=(HEAD,)))
     waiting = waiting.put(TransitionState(stage="waiting"))
     assert audio_missing(waiting, MISSING) == Outcome(waiting)

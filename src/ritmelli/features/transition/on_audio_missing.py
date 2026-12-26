@@ -14,6 +14,6 @@ def audio_missing(state: State, event: AudioMissing, /) -> Outcome[Result]:
         case (Entry(ref=ref) as head, *_) if ref == gone and stage == "finding":
             if streamed := as_stream(state, head):
                 return find_as(state, streamed)
+            return given_up(state, "finding")
         case _:
-            pass
-    return given_up(state, "finding")
+            return Outcome(state)

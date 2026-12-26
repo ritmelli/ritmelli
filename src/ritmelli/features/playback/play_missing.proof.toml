@@ -1,9 +1,35 @@
 [seed.library]
-shelf = [{id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"}]
+shelf = [{id = "mock:missing", title = "Gone", duration = 200.0, youtube_id = "mockvideo05", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00", last_position = 42.0}]
+
+[seed.autoplay]
+on = false
+
+[seed.queue]
+items = [{qid = "q1", ref = "mock:two", title = "Two"}]
+
+[[step]]
+role = "phone"
+command = "play"
+args = {id = "mock:missing", repeat = true}
+reply = {ok = true, data = {on_top = false}}
+state = {"playback.status" = "playing", "playback.track" = {ref = "youtube:mockvideo05", title = "Gone", duration = 200.0}}
 
 [[step]]
 role = "phone"
 command = "play"
 args = {id = "mock:missing"}
-reply = {ok = true, data = {on_top = false}}
-state = {"playback.status" = "playing", "playback.track" = {ref = "youtube:mockvideo05", title = "Gone", duration = 200.0}}
+reply = {ok = true}
+state = {"playback.status" = "playing", "playback.repeat" = true, "library.shelf" = [{last_position = 0.0}]}
+
+[[step]]
+role = "phone"
+command = "delete"
+args = {id = "mock:missing"}
+reply = {ok = true}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {ref = "mock:two"}}
+state = {"queue.history" = []}

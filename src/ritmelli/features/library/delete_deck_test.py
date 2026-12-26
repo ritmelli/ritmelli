@@ -26,8 +26,9 @@ def _deck(ref: str, played: tuple[str, ...] = (), /) -> State:
     return shelf.put(deck).put(QueueState(played=played))
 
 
-def test_the_video_of_a_record_deleted_on_the_deck_stays_out_of_the_radio() -> None:
-    retired, _ = retire(run(_deck("shelf:r2"), Delete("r2")).state)
+def test_a_record_deleted_while_it_streams_stays_out_of_history_and_radio() -> None:
+    retired, _ = retire(run(_deck(VIDEO), Delete("r2")).state)
+    assert retired[QueueState].history == ()
     on_next = retired.put(PlaybackState(NEXT, "playing"))
     assert left_out(on_next) == {VIDEO, NEXT.ref}
 

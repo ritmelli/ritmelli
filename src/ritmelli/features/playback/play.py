@@ -8,6 +8,7 @@ from math import inf
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.same_refs import same_refs
 from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import (
     Command,
@@ -66,7 +67,7 @@ class Play(Command):
             find = FindAudio(record.id, lane="quick.find")
             return Outcome(state, effects=(find,), result=Played(on_top=True))
         deck = state[PlaybackState]
-        same = deck.track is not None and deck.track.ref == ref
+        same = deck.track is not None and deck.track.ref in same_refs(state, ref)
         kept = deck.repeat if same else False
         repeat = kept if self.repeat is None else self.repeat
         resumed = record.last_position if self.resume else 0.0

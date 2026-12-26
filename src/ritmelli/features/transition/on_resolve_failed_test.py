@@ -23,19 +23,21 @@ BROKEN = PrepareTransition(LoadDeck("memory:broken", 0.0, False, None))
 
 
 @pytest.mark.parametrize(
-    ("react", "event", "stage"),
+    ("react", "event", "ref", "stage"),
     [
-        (resolve_failed, REFUSED, "finding"),
-        (audio_missing, MISSING, "finding"),
-        (transition_failed, TransitionFailed(BROKEN, "broken"), "planning"),
+        (resolve_failed, REFUSED, "mock:refuse", "finding"),
+        (audio_missing, MISSING, "shelf:r2", "finding"),
+        (transition_failed, TransitionFailed(BROKEN, "broken"), TWO.ref, "planning"),
     ],
 )
 def test_a_failed_lookup_or_plan_lets_the_track_end_with_no_transition(
     react: Callable[[State, Event], Outcome[Result]],
     event: Event,
+    ref: str,
     stage: Literal["finding", "planning"],
 ) -> None:
-    state = QUEUED.put(TransitionState(stage=stage, qid="q2"))
+    queued = State().put(QueueState(items=(replace(TWO, ref=ref),)))
+    state = queued.put(TransitionState(stage=stage, qid="q2"))
     assert react(state, event) == Outcome(state.put(TransitionState()))
 
 
