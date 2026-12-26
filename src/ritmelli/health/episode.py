@@ -1,7 +1,7 @@
 import math
 
 from ritmelli import diagnostics
-from ritmelli.health.rule import Look, Rule
+from ritmelli.health.rule import Look, Rule, Wrong
 from ritmelli.kernel import Constant
 
 LOOK_S = Constant(1.0, "s", why="The shortest wait of a rule is a few seconds.")
@@ -19,16 +19,19 @@ class Episode:
     QUIET_S after the last one told ended, and never when it ends before that. A look
     more than LATE_S late ends a wait at the look before it, and the wait starts over. A
     rule with no wait tells each `of` once each time it comes, and nothing when it ends,
-    however late a look is."""
+    however late a look is. `counted` has the `once` of each time that counts in this
+    run of the app, of all the rules in the file of this one. The line that says a wait
+    ended is never worth a report."""
 
-    def __init__(self, rule: Rule, /) -> None:
+    def __init__(self, rule: Rule, counted: list[object], /) -> None:
         self._rule = rule
+        self._counted = counted
         self._began: tuple[object, float] | None = None
         self._told = False
         self._quiet_until = -math.inf
 
     def see(self, now: Look, before: Look, /) -> None:
-        code, after, check = self._rule
+        code, after, check, _ = self._rule
         wrong = check(now, before)
         slept = after and now.at - before.at > LOOK_S + LATE_S
         if self._began and (slept or wrong is None or wrong.of != self._began[0]):
@@ -45,4 +48,13 @@ class Episode:
             return
         self._told = True
         over = {"over": False} if after else {}
-        diagnostics.health(code, opens=False, **over, **wrong.fields)
+        diagnostics.health(code, opens=self._opens(wrong), **over, **wrong.fields)
+
+    def _opens(self, wrong: Wrong, /) -> bool:
+        if wrong.alone:
+            return bool(self._rule.opens)
+        again = wrong.once is not None and wrong.once in self._counted
+        if again or not wrong.counts:
+            return False
+        self._counted.append(wrong.once)
+        return 0 < self._rule.opens <= len(self._counted)

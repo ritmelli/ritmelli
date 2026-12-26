@@ -29,7 +29,7 @@ def test_the_music_reaches_the_headphones_at_its_level_with_the_game_at_0() -> N
 
 def test_one_s_own_voice_reaches_the_headphones_at_its_level() -> None:
     parts = Parts(MonitorVoice(True, 0.5))
-    parts.mixer.voice(np.full(BLOCK, 0.5, np.float32), False)
+    parts.mixer.voice(np.full(BLOCK, 0.5, np.float32), False, True)
     headphones = parts.mixer.render().headphones
     assert headphones is not None
     assert (headphones == 0.25).all()
@@ -48,7 +48,7 @@ def test_a_duck_lowers_the_music_in_the_headphones_and_not_one_s_voice() -> None
     for block in range(32):
         parts.put(0.5)
         parts.inbox.append(MonitorVoice(block % 2 == 1, 0.75))
-        parts.mixer.voice(voice if block % 4 < 2 else None, False)
+        parts.mixer.voice(voice if block % 4 < 2 else None, False, True)
         game, headphones = parts.mixer.render()
         assert headphones is not None
         own = 0.75 * 0.25 * (block % 4 == 1)
@@ -61,8 +61,17 @@ def test_a_duck_lowers_the_music_in_the_headphones_and_not_one_s_voice() -> None
 def test_one_s_own_voice_reaches_the_game_only_when_the_lap_asks() -> None:
     parts = Parts()
     voice = np.full(BLOCK, 0.5, np.float32)
-    parts.mixer.voice(voice, True)
+    parts.mixer.voice(voice, True, True)
     asked = parts.mixer.render().game.copy()
-    parts.mixer.voice(voice, False)
+    parts.mixer.voice(voice, False, True)
     assert (asked == 0.5).all()
     assert not parts.mixer.render().game.any()
+
+
+def test_a_voice_kept_out_of_the_headphones_still_reaches_the_game() -> None:
+    parts = Parts(MonitorVoice(True, 0.5))
+    parts.mixer.voice(np.full(BLOCK, 0.5, np.float32), True, False)
+    game, headphones = parts.mixer.render()
+    assert (game == 0.5).all()
+    assert headphones is not None and not headphones.any()
+    assert parts.levels.now["mic"] == 0.0
