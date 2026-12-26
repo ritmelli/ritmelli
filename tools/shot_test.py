@@ -52,7 +52,7 @@ const element = (localName, id, shown, nodes = [], box = null, select = null) =>
     get textContent() { return [...this.childNodes].map((each) => each.data ?? each.textContent).join(""); },
     get children() { return [...this.childNodes].filter((each) => each.nodeType === 1); },
     checkVisibility: (options) => shown === true || (shown === "invisible" && !options?.visibilityProperty),
-    getBoundingClientRect: () => box && { ...box },
+    getBoundingClientRect: () => ({ ...box }),
     closest: (name) => (name === "select" ? select : null),
   };
   const held = nodes.map((each) => each.nodeType ? each : { nodeType: 3, data: each, parentElement: made });
