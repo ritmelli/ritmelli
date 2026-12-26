@@ -160,7 +160,7 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
         hold(monkeypatch, "shelf.json", code=code)
         _, notes = run.opened(tmp_path, State())
-        assert not audio.exists()
+        assert audio.exists() == (code == EACCES)
         assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
     hold(monkeypatch)
     saved(tmp_path, ONE)
