@@ -119,7 +119,7 @@ def test_at_the_limit_the_texts_are_cut_and_then_the_last_entry_goes() -> None:
 
 
 @pytest.mark.parametrize("size", [100_000, 100_001])
-def test_only_a_message_past_100_000_bytes_is_opened_and_no_byte_changes(
+def test_only_a_message_past_unopened_bytes_is_opened_and_no_byte_changes(
     monkeypatch: pytest.MonkeyPatch, size: int
 ) -> None:
     raw, loads = message(NOW, filled(size, NOW, 1)), Mock(wraps=json.loads)
