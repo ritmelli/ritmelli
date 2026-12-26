@@ -5,12 +5,14 @@ from random import Random
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli.audio.core.voice import To48k
 from ritmelli.audio.raw_voice.gate import RawBlock
 from ritmelli.audio.waveform_test import tone
 from ritmelli.ports.session.frames import PART, To24k, pcm_frame, time_frame
 from ritmelli.ports.session.relay_test import SHARED
 
 RATES = (8000, 16000, 44100, 48000, 96000)
+EVERY_RATE = [base << up for base in (8000, 11025, 12000) for up in range(5)]
 
 
 def noise(size: int) -> NDArray[np.float32]:
@@ -45,6 +47,12 @@ def lost(hz: float, rate: int) -> float:
     return 10 * float(np.log10(np.mean(np.square(sent)) / np.mean(np.square(left))))
 
 
+def by_way_of_48k(voice: NDArray[np.float32], rate: int) -> NDArray[np.int16]:
+    """The voice as a microphone at 48 kHz would send it. `To48k` gives that one back a
+    sample late."""
+    return heard(np.roll(To48k(48000)((voice,), rate), -1), 48000)
+
+
 def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
     shared = {
         each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
@@ -69,10 +77,15 @@ def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:
     for hz in (200, 4000, 9500):
         assert abs(lost(hz, 48000)) < 0.5
     assert abs(lost(10500, 48000) - 6.02) < 0.005
+    assert abs(lost(11500, 48000) - 29.7) < 0.1
     for hz in (12100, 12500, 15000, 23000):
         assert lost(hz, 48000) > 50
     for rate in (44100, 96000):
         assert lost(15000, rate) > 30
+    for rate in EVERY_RATE:
+        sent = noise(rate // 10)
+        apart = heard(sent, rate) - by_way_of_48k(sent, rate).astype(np.int32)
+        assert np.abs(apart[480:]).max() <= 1
 
 
 def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
@@ -85,18 +98,23 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
             assert whole.dtype == np.int16
             assert whole.shape == (len(pcm) * 50 // rate, 480)
             sizes = draw.choices((0, 1, 2, 7, rate // 100, rate * 8 // 100), k=300)
+            sizes[9:9] = [1] * 1000
             pieces = np.concatenate(turned(to24k, voice, sizes))
             assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
 
 
 def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
-    old, new = np.split(noise(2234), (1234,))
-    after = RawBlock(4, 0, 44100, new)
-    late, gap = after._replace(start=1234), after._replace(generation=3, start=1235)
-    for cut in (after, late, gap, gap._replace(start=0)):
-        to24k = To24k()
-        to24k(RawBlock(3, 0, 44100, old))
-        assert np.array_equal(to24k(cut), To24k()(cut))
+    for rate in EVERY_RATE:
+        old, new = np.split(noise(rate // 20), (rate // 36,))
+        before, after = RawBlock(3, 0, rate, old), RawBlock(4, 0, rate, new)
+        late = after._replace(start=len(old))
+        gap = late._replace(generation=3, start=len(old) + 1)
+        for cut in (after, late, gap, gap._replace(start=0)):
+            for empty in ((), (cut._replace(pcm=new[:0]),)):
+                to24k = To24k()
+                for block in (before, *empty):
+                    to24k(block)
+                assert np.array_equal(to24k(cut), To24k()(cut))
 
 
 def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
@@ -110,3 +128,5 @@ def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
     assert (first, last) == (480, 510)
     shape = voice[first : last + 1].tolist()
     assert shape == shape[::-1]
+    louder = heard(2 * click, 48000)
+    assert np.abs(louder - 2 * voice.astype(np.int32)).max() <= 1
