@@ -27,6 +27,7 @@ param([Parameter(Mandatory)][string]$Build)
 $ErrorActionPreference = 'Stop'
 # Get-Build, Install, the test hook, Get-Listeners, Format-Seconds, Get-Caps, Send-Command and, from crossing_photo.ps1,
 # Invoke-Tool, Read-State, Compare-State, Get-Busy, Get-WebView2, Invoke-Uninstall and the names v0.7.0 left
+# (for the session link, Read-Events and, from crossing_photo.ps1, Get-Values)
 . "$PSScriptRoot\test_build.ps1"
 $info, $setup = Get-Build $Build
 $app = Join-Path $env:ProgramFiles 'Ritmelli-2'
