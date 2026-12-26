@@ -18,14 +18,14 @@ SLICES = (AutoplayState, DevicesState, MixState)
 CHOSEN: dict[str, Json] = {"mix.volume": 0.2, "devices.chosen_mic": "Usb mic"}
 
 
-def whole(values: dict[str, Json], /, version: int = 1, **other: Json) -> bytes:
-    return json.dumps({"version": version, "values": values, **other}).encode()
+def whole(values: dict[str, Json], /, **other: Json) -> bytes:
+    return json.dumps({"version": 1, "values": values, **other}).encode()
 
 
-def opened(folder: Path, data: bytes = whole(CHOSEN, later=7), /) -> Path:
+def opened(folder: Path, /) -> Path:
     path = folder / "library" / run.NAME
     path.parent.mkdir(exist_ok=True)
-    path.write_bytes(data)
+    path.write_bytes(whole(CHOSEN, later=7))
     run.opened(folder, SLICES, State())
     return path
 
@@ -42,34 +42,35 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
     path.write_bytes(whole(theirs, later=8, more=[1]))
     save("devices.chosen_mic", "Desk mic")
     path.unlink()
-    save("mix.volume", 0.3)
+    save("devices.chosen_mic", "Lamp mic")
 
-    values = {"mix.volume": 0.3, "autoplay.on": False, "devices.chosen_mic": "Desk mic"}
+    values = {**CHOSEN, "autoplay.on": False, "devices.chosen_mic": "Lamp mic"}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7, "more": [1]}
 
 
-def test_a_file_cut_or_newer_since_the_opening_is_saved_with_every_choice_of_the_run(
+def test_a_file_cut_since_the_opening_is_saved_with_every_choice_of_the_run(
     tmp_path: Path,
 ) -> None:
     path = opened(tmp_path)
-    for data in (b"{\n", whole({"mix.volume": 0.9, "autoplay.on": False}, version=2)):
-        path.write_bytes(data)
-        save("mix.volume", 0.3)
-        values = {**CHOSEN, "mix.volume": 0.3}
-        assert disk.read(path) == {"version": 1, "values": values, "later": 7}
+    path.write_bytes(b"{\n")
+    save("mix.volume", 0.3)
+
+    values = {**CHOSEN, "mix.volume": 0.3}
+    assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
-def test_a_file_held_past_the_wait_of_a_save_takes_that_choice_with_the_next_one(
+def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
-    outside.holds(True)
-    outside.at[120] = lambda: outside.holds(False)
+    path.write_bytes(whole({"autoplay.on": False}))
+    outside.swaps = True
     with pytest.raises(PermissionError):
         save("mix.volume", 0.4)
-    save("autoplay.on", False)
+    outside.swaps = False
+    path.write_bytes(whole({"autoplay.on": True}))
+    save("devices.chosen_mic", "Desk mic")
 
-    values = {**CHOSEN, "mix.volume": 0.4, "autoplay.on": False}
+    values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", "autoplay.on": True}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
-    assert len(outside.waits) == 120

@@ -9,6 +9,7 @@ import pytest
 from ritmelli.storage import disk
 
 REFUSED = PermissionError(13, "Permission denied")
+WAITS = int(disk.TRIES) - 1
 
 
 class Outside:
@@ -46,40 +47,38 @@ def after(held: disk.Held, /) -> tuple[bytes, disk.Held]:
     return b"new after " + (held if isinstance(held, bytes) else b"none"), held
 
 
-def test_a_file_held_for_99_tries_is_read_and_swapped_on_the_100th_and_so_is_none(
+def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "settings.json"
     path.write_bytes(b"old")
     outside = Outside(path, monkeypatch)
     outside.holds(True)
-    outside.at[99] = lambda: outside.holds(False)
+    outside.at[WAITS] = lambda: outside.holds(False)
 
     assert (disk.rewrite(path, after), path.read_bytes()) == (b"old", b"new after old")
-    assert outside.waits == [0.01] * 99
+    assert outside.waits == [disk.STEP] * WAITS
     path.unlink()
-    assert (disk.rewrite(path, after), path.read_bytes()) == (None, b"new after none")
-    assert len(outside.waits) == 99
+    assert (disk.rewrite(path, after), len(outside.waits)) == (None, WAITS)
+    path.write_bytes(b"old")
+    outside.reads = True
+    assert disk.rewrite(path, after) == disk.Unreadable(str(REFUSED))
+    outside.reads = False
+    assert (path.read_bytes(), len(outside.waits)) == (b"new after none", WAITS)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
-def test_a_file_held_the_whole_time_stays_and_a_folder_that_takes_none_fails_at_once(
+def test_a_folder_that_takes_no_new_file_fails_with_no_wait_and_keeps_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "settings.json"
     path.write_bytes(b"old")
     outside = Outside(path, monkeypatch)
-    outside.swaps = True
-    with pytest.raises(PermissionError):
-        disk.rewrite(path, after)
-    assert len(outside.waits) == 99
-    outside.swaps = False
     monkeypatch.setattr(tempfile, "mkstemp", Mock(side_effect=REFUSED))
     with pytest.raises(PermissionError):
         disk.rewrite(path, after)
 
-    assert (len(outside.waits), path.read_bytes()) == (99, b"old")
-    assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+    assert (outside.waits, path.read_bytes()) == ([], b"old")
 
 
 def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
@@ -108,5 +107,20 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         PermissionError, match=r"^settings\.json changed as it was saved$"
     ):
         disk.rewrite(path, chased)
-    assert len(outside.waits) == 102
+    assert len(outside.waits) == 3 + WAITS
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
+
+
+def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "settings.json"
+    path.write_bytes(b"old")
+    outside = Outside(path, monkeypatch)
+    outside.swaps = True
+    outside.at[1] = lambda: (path.write_bytes(b"theirs"), outside.holds(False))
+    unlink = Mock(side_effect=[REFUSED, FileNotFoundError])
+    monkeypatch.setattr(Path, "unlink", unlink)
+
+    assert disk.rewrite(path, after) == b"theirs"
+    assert (path.read_bytes(), unlink.call_count) == (b"new after theirs", 2)

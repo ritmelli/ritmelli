@@ -111,8 +111,9 @@ def write_bytes(path: Path, data: bytes, /) -> None:
 
 def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
-    came with them. Each try reads path, and swaps only if path still holds what it
-    read, so nothing goes unseen. A folder that takes no new file fails with no wait."""
+    came with them. Each try reads path, and swaps only if a second read gives the same.
+    A file that refuses both reads and takes the swap is written over unread. A folder
+    that takes no new file fails with no wait."""
     temporaries: list[Path] = []
 
     @cache
@@ -134,4 +135,5 @@ def rewrite[T](path: Path, made: Callable[[Held], tuple[bytes, T]], /) -> T:
         return _patiently(swap)
     finally:
         for each in temporaries:
-            each.unlink(missing_ok=True)
+            with suppress(OSError):
+                each.unlink()
