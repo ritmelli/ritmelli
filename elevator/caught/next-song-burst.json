@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/transition/on_next_changed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/on_resolve_failed_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T11:23:48+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "7ca05b9e020510ff5e7f2796600355d6fbd5dfa2e991093125842c7243777ead"
+}
