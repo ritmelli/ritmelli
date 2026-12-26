@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "tools/page.py", "rule": "W505", "time": "2026-12-26T14:12:00+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/transports/hosted.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:36:45+00:00", "tool": "ruff format"}
+    {"file": "src/ritmelli/transports/hosted.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:36:45+00:00", "tool": "ruff format"},
+    {"file": "src/ritmelli/transports/hosted_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:44:24+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "efe5dee5fc0801679ab3b157e18ad66a2f68493c54a9af10a17988dcdd6f5ca3"
+  "fingerprint": "e1a5a309c6e0480ce5b0e97e7c0c5ad56b89070c85c68d2891298e7d30026a14"
 }
