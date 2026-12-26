@@ -22,11 +22,10 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Au
 
 
 def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
-    other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "BTHENUM")
+    pc.plug(SECOND, "USB")
+    mic = pc.plug(FIRST, "BTHENUM")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
-    other.mute(True)
-    assert read() is False
     for times in (1, 2):
         for _ in range(times):
             mic.mute(True)
@@ -34,9 +33,14 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
         assert (read(), read()) == (True, False)
     mic.mute(True)
     mic.mute(False)
+    unread = list[bool | None]()
+    in_a_thread(lambda: unread.append(read()))
     mic.failing = "GetMute"
-    assert read() is None
+    unread.append(read())
     mic.failing = ""
+    assert unread == [None, None]
+    assert (read(), read()) == (True, False)
+    mic.meanwhile = [True, False]
     assert (read(), read()) == (True, False)
 
 
@@ -48,10 +52,8 @@ def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: Pc) -> None:
     in_a_thread(mic.notify)
     assert read() is False
     mic.mute(True)
-    in_a_thread(mic.notify)
     assert read() is True
     mic.mute(False)
-    in_a_thread(mic.notify)
     assert read() is False
 
 
@@ -68,20 +70,20 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     first, second = pc.plug(FIRST, "USB"), pc.plug(SECOND, "USB")
     first.muted = second.muted = True
     mute = run.MicMute()
-    old = [mute.of(target_of(SECOND)), mute.of(target_of(FIRST))]
-    assert [read() for read in old if read] == [None, True]
+    old = [mute.of(target_of(guid)) for guid in (SECOND, FIRST, FIRST)]
+    assert [read() for read in old if read] == [None, None, True]
     in_a_thread(partial(mute.of, target_of(SECOND)))
     assert (len(first.listeners), second.listeners) == (1, [])
     first.unplugged = True
     old.append(mute.of(target_of(SECOND)))
     assert (first.listeners, first.called[-1]) == ([], UNREGISTER)
-    assert [read() for read in old if read] == [None, None, True]
+    assert [read() for read in old if read] == [None, None, None, True]
     monkeypatch.setattr(volume, UNREGISTER, ended_with_an_error)
     assert mute.of(target_of(NOWHERE)) is None
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
     old.append(mute.of(target_of(SECOND)))
     del mute
-    assert [read() for read in old if read] == [None, None, None, True]
+    assert [read() for read in old if read] == [None, None, None, None, True]
     del old[-1]
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
 

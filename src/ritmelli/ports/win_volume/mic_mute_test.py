@@ -49,7 +49,7 @@ class Mic:
         self.guid, self.bus, self.id_failure, self.failing = guid, bus, 0, ""
         self.muted = self.unplugged = False
         self.called, self.threads = list[str](), set[int]()
-        self.listeners = list[tuple[Any, Any]]()
+        self.listeners, self.meanwhile = list[tuple[Any, Any]](), list[bool]()
 
     def reached(self, method: str) -> None:
         from comtypes import ReturnHRESULT
@@ -88,13 +88,17 @@ def in_a_thread(work: Callable[[], object]) -> int | None:
 
 def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
+        mic, listener = endpoint.mic, (endpoint, passed)
         if name == UNREGISTER:
-            endpoint.mic.listeners.remove((endpoint, passed))
-        endpoint.mic.reached(name)
+            mic.listeners = [each for each in mic.listeners if each != listener]
+        mic.reached(name)
         if name == REGISTER:
-            endpoint.mic.listeners.append((endpoint, passed))
+            passed.QueryInterface(passed.__com_interface__)
+            mic.listeners.append(listener)
         if name == "GetMute":
-            passed[0] = endpoint.mic.muted
+            while mic.meanwhile:
+                mic.mute(mic.meanwhile.pop(0))
+            passed[0] = mic.muted
 
     return called
 
@@ -180,6 +184,7 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = False
     assert read() is False
     mic.unplugged = True
+    mic.listeners.clear()
     assert read() is None
     assert other.called == []
 
