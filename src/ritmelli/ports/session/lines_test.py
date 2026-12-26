@@ -86,6 +86,7 @@ def test_more_space_around_or_between_the_words_changes_nothing() -> None:
         lines = [before + line.replace(" ", space) + after for line in TOLD]
         events = [ChildLine.event_of(SESSION, line) for line in lines]
         assert events == list(TOLD.values())
+        assert ChildLine.event_of(SESSION, before + space + after) is None
 
 
 def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None:
@@ -102,6 +103,7 @@ def test_a_word_in_another_case_or_with_another_letter_is_another_word() -> None
         "voice:open",
         "Ended host_left",
         "end host_left",
+        'fault {"type": "OSError"}',
     )
     events = {line: ChildLine.event_of(SESSION, line) for line in unknown}
     assert events == dict.fromkeys(unknown)
