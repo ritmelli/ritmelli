@@ -3,43 +3,62 @@
     uv run python tools/page.py FOLDER --version 1.2.3 --link link/
 
 The page is that of the commit this clone is on, made by its code: a change with no
-commit shows only in the --mock of the app. Attributes in .git/info/attributes, or of
-the system, can change the page. FOLDER must not exist, and its parent must. It appears
-whole, in one move, or not at all: the last of two runs to it fails. A run that is
-killed, or whose cleanup the system refuses, can leave a ritmelli-page-... folder beside
-it, and the next one works. No bytecode is saved: a full disk would cut it. The version
-is the tag of that commit. The link goes from the page to the app, so it ends in /."""
+commit shows only in the --mock of the app. FOLDER must not exist, and its parent must.
+It appears whole, in one move, or not at all: the last of two runs to it fails. A run
+that is killed, or whose cleanup the system refuses, can leave a ritmelli-page-...
+folder beside it, and the next one works. No bytecode is saved: a full disk would cut
+it. The version is the tag of that commit. The link goes from the page to the app, so it
+ends in /."""
 
 import argparse
 import re
 import signal
+import subprocess
 import sys
-import tarfile
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from uuid import uuid4
 
 ROOT = Path(__file__).parents[1]
-ARCHIVE = "git --git-dir=.git -c core.attributesFile= archive HEAD LICENSE src ui"
+GIT = "git --git-dir=.git --no-replace-objects"
 NO_PAGE = "no page written: it comes from the commit that this clone is on, and git"
 
 
-def committed() -> bytes:
-    from check import ran
+def committed(root: Path) -> dict[str, bytes]:
+    from check import GIT_TIMEOUT, ran
 
     try:
-        done = ran(ROOT, [*ARCHIVE.split()])
+        listed = ran(root, [*f"{GIT} ls-tree -r -z HEAD LICENSE src ui".split()])
     except FileNotFoundError:
         sys.exit(f"{NO_PAGE} is not on this PC")
-    if done.returncode:
+    if listed.returncode:
         sys.exit(f"{NO_PAGE} gives none")
-    return done.stdout
+    rows = [row.split("\t") for row in listed.stdout.decode().split("\0")[:-1]]
+    asked = "".join(f"{kept.split()[2]}\n" for kept, _ in rows).encode()
+    batch = [*f"{GIT} cat-file --batch".split()]
+    read = subprocess.run(
+        batch, cwd=root, input=asked, capture_output=True, timeout=GIT_TIMEOUT
+    )
+    rest = BytesIO(read.stdout)
+    files: dict[str, bytes] = {}
+    for _, path in rows:
+        told = rest.readline().split()
+        if read.returncode or told[1] == b"missing":
+            sys.exit(f"{NO_PAGE} does not have every file of it")
+        files[path] = rest.read(int(told[2]) + 1)[:-1]
+    return files
+
+
+def written(folder: Path, files: dict[str, bytes]) -> None:
+    for path, content in files.items():
+        file = folder / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(content)
 
 
 def built(source: Path, version: str, link: str) -> dict[str, bytes]:
-    with tarfile.open(fileobj=BytesIO(committed())) as tar:
-        tar.extractall(source, filter="data")
+    written(source, committed(ROOT))
     sys.path.insert(0, str(source / "src"))
     import ritmelli.features
     from ritmelli.kernel.command import discover
@@ -68,10 +87,7 @@ def main(argv: list[str], /) -> None:
     try:
         try:
             page = built(beside / "source", given.version, given.link)
-            for path, content in page.items():
-                file = beside / "page" / path
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_bytes(content)
+            written(beside / "page", page)
             (beside / "page").rename(folder)
         finally:
             signal.signal(signal.SIGINT, signal.SIG_IGN)

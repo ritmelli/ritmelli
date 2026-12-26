@@ -38,6 +38,7 @@ REFUSED = (
     ("--version", ["new", "--link", "link/"]),
     ("--link", ["new", "--version", "1.2.3"]),
 )
+NEEDS = "no page written: it comes from the commit that this clone is on, and git"
 HOSTED = """\
 import os
 def files(contract, ui, version, link):
@@ -55,6 +56,7 @@ SOURCES = {
     "src/ritmelli/transports/hosted.py": HOSTED,
 }
 ATTRIBUTES = {".gitattributes": "* -text", ".git/of_the_person": "*.js export-ignore"}
+HIDDEN = "main.js export-ignore\nmessages.toml export-ignore\nLICENSE text eol=crlf\n"
 IGNORES = {".gitignore": "__pycache__/\nui/src/contract.d.ts\nui/src/dist/index.html\n"}
 IGNORED = ("ui/src/__pycache__/index.html", "ui/src/dist/index.html")
 STRAY = ("src/queue/draft.toml", "ui/src/dist/texts.toml", *IGNORED)
@@ -109,6 +111,8 @@ def test_the_page_is_the_one_of_the_commit_whatever_happens_to_the_files_of_the_
     listed = git(tree, "ls-files", "-z", "LICENSE", "src", "ui").split("\0")[:-1]
     of_the_commit = {path: (tree / path).read_bytes() for path in listed}
     of_the_commit["index.html"] = b"RITMELLI.FEATURES 12.34.56 A b/"
+    planted(ui.parent, {".git/info/attributes": HIDDEN})
+    git(tree, "replace", "HEAD:ui/src/main.js", "HEAD:LICENSE")
     git(tree, "sparse-checkout", "set", "--no-cone", "/*", "!/ui/src/deck/")
     planted(tree, dict.fromkeys(CHANGED, "changed("))
     for path in ("ui/src/main.js", "src/queue/messages.toml"):
@@ -204,5 +208,21 @@ def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commi
     told.append(refusal(["new", *OPTIONS]))
     git(ui.parent, "init", "-q")
     told.append(refusal(["new", *OPTIONS]))
-    needs = "no page written: it comes from the commit that this clone is on, and git"
-    assert told == [f"{needs} is not on this PC", *[f"{needs} gives none"] * 3]
+    assert told == [f"{NEEDS} is not on this PC", *[f"{NEEDS} gives none"] * 3]
+
+
+def test_a_commit_that_git_cannot_give_whole_or_in_time_is_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(tmp_path, "init", "-q")
+    committed(tmp_path, {"LICENSE": "", "src/a.py": "", "ui/src/main.js": "start();"})
+    last = git(tmp_path, "rev-parse", "HEAD:ui/src/main.js").strip()
+    kept = tmp_path / ".git/objects" / last[:2] / last[2:]
+    kept.chmod(0o600)
+    for harm in (lambda: kept.write_bytes(kept.read_bytes()[:-1]), kept.unlink):
+        harm()
+        with pytest.raises(SystemExit, match=f"^{NEEDS} does not have every file of"):
+            page.committed(tmp_path)
+    monkeypatch.setattr("check.GIT_TIMEOUT", 0.0)
+    with pytest.raises(subprocess.TimeoutExpired, match="cat-file"):
+        page.committed(tmp_path)
