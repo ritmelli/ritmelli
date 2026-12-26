@@ -1,5 +1,9 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/youtube/address.py", "rule": "W505", "time": "2026-12-26T20:02:21+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/sources/youtube/address.py", "rule": "count-read-only-as-flag", "time": "2026-12-26T20:03:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T20:03:06+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/sources/youtube/address_refused_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T20:03:06+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "02d9e4ffadb5d6c4a20733cb1823f112d9d49edc1f5322a2146a2484537de52f"
+  "fingerprint": "b5e60688f67df1b13dd96a09d0e49367ee67b288b4bc61443e312fb015daa896"
 }
