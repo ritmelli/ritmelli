@@ -12,7 +12,7 @@ from ritmelli.storage.effects import FindAudio
 
 def using_save(state: State, track: Track, play: bool, /) -> State:
     jobs = state[LibraryState].downloads
-    if not track.similar or not jobs:
+    if not jobs:
         return state
     marked = tuple(replace(j, play=play) if j.id == track.ref else j for j in jobs)
     return state.put(replace(state[LibraryState], downloads=marked))
