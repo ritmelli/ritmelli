@@ -47,6 +47,7 @@ from ritmelli.audio.messages import (
     StartTransition,
     Starved,
     Tone,
+    ToneTaken,
     TransitionLate,
     Unload,
 )
@@ -299,6 +300,7 @@ class Mixer:
                 self._ducking = (10 ** (-command.db / 20), until)
             case Tone():
                 self._toned = len(self._tone) if self.mute else 0
+                self._outbox.append(ToneTaken(command.token))
             case _:
                 self._apply_transition(command)
 
