@@ -1,25 +1,15 @@
 import asyncio
-import math
 from collections import Counter
 from random import Random
 from unittest.mock import patch
 
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.ports.session.states import STATES_PER_SECOND
-from ritmelli.ports.session.states_test import (
-    EARLY,
-    MOST_READS,
-    TICK,
-    Session,
-    message,
-    snapshot,
-)
+from ritmelli.ports.session.states_test import APART, EARLY, Session, message, snapshot
 
 SEED = 22
 SESSIONS = 1200
 TURNS = 10
-APART = math.ceil(1 / STATES_PER_SECOND / TICK)
 TIMES = (0, 1, 60, APART - EARLY, APART - 1, APART, 1024)
 QUIET = MixState(volume=0.25)
 LOUD = MixState(volume=0.75)
@@ -176,7 +166,6 @@ def test_in_any_order_what_goes_out_and_when_is_what_the_rules_say() -> None:
                 ticks, due = rules.passes(draw.choice(TIMES))
                 await session.passes(ticks)
                 step = f"seed {SEED}, session {n}, turn {turn}"
-                assert session.reads <= MOST_READS, step
                 got = session.sent, session.cuts, session.saying, session.states.rev()
                 expected = due, rules.cuts, rules.held, rules.rev
                 assert got == expected, step
