@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/storage/shelf/run.py"
+function = "save_shelf"
+change = "seen -> True"
+why = "Only the speed tells them apart: with no file waiting, nothing reads the names. The condition spares each save a walk through the whole shelf."

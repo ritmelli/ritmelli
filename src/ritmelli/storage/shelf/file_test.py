@@ -4,7 +4,7 @@ import pytest
 
 from ritmelli.kernel.codec import Json
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf, Waiting
+from ritmelli.storage.shelf.file import Shelf
 
 
 def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
@@ -14,7 +14,8 @@ def test_the_first_open_takes_each_old_record_once_by_id_in_order() -> None:
 
     shelf = file.opened(None, [second, first, again])
 
-    assert shelf == Shelf((second, first), ("fixture0002", "fixture0001"), {}, (), None)
+    known = ("fixture0002", "fixture0001")
+    assert shelf == Shelf((second, first), known, {}, (), None, ())
 
 
 def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> None:
@@ -34,7 +35,7 @@ def test_an_id_imported_or_saved_stays_out_and_a_new_old_one_comes_last() -> Non
     shelf = file.opened(new, old)
 
     assert shelf == Shelf(
-        (saved, added), ("fixture0001", "fixture0002", "fixture0003"), {}, (), None
+        (saved, added), ("fixture0001", "fixture0002", "fixture0003"), {}, (), None, ()
     )
 
 
@@ -48,9 +49,9 @@ def test_a_row_with_no_text_id_goes_aside_and_comes_back_as_it_was() -> None:
     }
 
     shelf = file.opened(new, None)
-    _, data = file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {})
+    data = file.data(file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {}))
 
-    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None)
+    assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None, ())
     assert data["records"] == [record, number, "fixture0002"]
 
 
@@ -70,13 +71,13 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         {"id": "fixture0005", "title": "Five"},
     ]
 
-    after, data = file.written(
+    after = file.written(
         file.opened(new, None),
         fields,
         {"fixture0004": "fixture0004.webm", "fixture0001": "fixture0001.m4a"},
     )
 
-    assert data == {
+    assert file.data(after) == {
         "version": 1,
         "records": [
             {**third, "title": "Three, renamed"},
@@ -87,7 +88,7 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         "imported": ["fixture0001", "fixture0002"],
         "theme": {"dark": True},
     }
-    assert file.written(after, fields, {}) == (after, data)
+    assert file.written(after, fields, {}) == after
 
 
 def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None:
@@ -101,11 +102,10 @@ def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None
         {},
         (),
         "library/shelf.json is version 2, newer than 1",
+        (),
     )
 
 
 def test_a_shelf_is_frozen() -> None:
     with pytest.raises(FrozenInstanceError):
         delattr(file.opened(None, None), "records")
-    with pytest.raises(FrozenInstanceError):
-        delattr(Waiting("a.webm", 1, 1), "size")

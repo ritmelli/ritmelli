@@ -21,7 +21,7 @@ from ritmelli.storage.effects import (
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf, Waiting
+from ritmelli.storage.shelf.file import Shelf, WaitingFile
 
 NAME = "shelf.json"
 OLD = "library.json"
@@ -159,11 +159,11 @@ def _opened() -> Opened:
     return memory[0]
 
 
-def _seen(path: Path, /) -> Waiting | None:
+def _seen(path: Path, /) -> WaitingFile | None:
     if not path.is_file():
         return None
     found = path.stat()
-    return Waiting(path.name, found.st_size, found.st_mtime_ns)
+    return WaitingFile(path.name, found.st_size, found.st_mtime_ns)
 
 
 def _cited(now: Opened, /) -> set[str]:
@@ -207,17 +207,17 @@ def _delete(now: Opened, path: Path, /) -> None:
 
 
 def delete_waiting() -> tuple[str, ...]:
-    """Deletes each file a delete left waiting. It runs as the app opens, while it holds
-    none."""
+    """As the app opens and holds no file, deletes each one a delete left waiting."""
     now = _opened()
     if now.undeletable or not now.shelf.waiting:
         return ()
-    held: list[Waiting] = []
+    cited = _cited(now)
+    held: list[WaitingFile] = []
     notes: list[str] = []
     for each in now.shelf.waiting:
         path = now.here / each.file
         try:
-            if each == _seen(path) and ntpath.normcase(each.file) not in _cited(now):
+            if each == _seen(path) and ntpath.normcase(each.file) not in cited:
                 path.unlink()
         except OSError as error:
             held.append(each)
@@ -243,13 +243,14 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf, _ = file.written(now.shelf, rows, names)
+    now.shelf = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
     left = () if now.undeletable else effect.waiting
     paths = [_audio(now.here, names.get(record)) for record in left]
     found = [*now.shelf.waiting, *(_seen(path) for path in paths if path)]
     seen = [each for each in found if each]
-    kept = [each for each in seen if ntpath.normcase(each.file) not in _cited(now)]
+    cited = _cited(now) if seen else set[str]()
+    kept = [each for each in seen if ntpath.normcase(each.file) not in cited]
     for back in {*now.shelf.waiting} - {*kept}:
         with suppress(OSError):
             os.utime(now.here / back.file)

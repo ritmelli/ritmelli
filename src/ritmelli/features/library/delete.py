@@ -80,10 +80,9 @@ class Delete(Command):
         ordered = order_by_tempo(handed.state)
         left = ordered.state
         deleted = DeleteAudio(self.id, in_use(state, ref))
-        analyzing = library.analyzing == self.id
-        waiting = (self.id,) if analyzing or deleted.in_use else ()
+        waiting = (self.id,) if library.analyzing == self.id or deleted.in_use else ()
         saved = (SaveShelf(shelf, waiting=waiting), *handed.effects)
-        effects = saved if analyzing else (*saved, deleted)
+        effects = saved if library.analyzing == self.id else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
             loudness = loudness_for(left, video, record.lufs)

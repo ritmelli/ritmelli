@@ -9,7 +9,7 @@ KNOWN = ("version", "records", "imported", "waiting")
 
 
 @dataclass(frozen=True)
-class Waiting:
+class WaitingFile:
     """The audio file of a deleted record, still in the folder. Another file that took
     its name since has another size or another time, and is not it."""
 
@@ -25,13 +25,13 @@ class Shelf:
     unknown: dict[str, Json]
     aside: tuple[Json, ...]
     blocked: str | None
-    waiting: tuple[Waiting, ...] = ()
+    waiting: tuple[WaitingFile, ...]
 
 
-def _waiting(rows: Json, /) -> tuple[Waiting, ...]:
+def _waiting(rows: Json, /) -> tuple[WaitingFile, ...]:
     given = rows if isinstance(rows, list) else []
-    read = [decode(Waiting, row) for row in given if isinstance(row, dict)]
-    return tuple(each for each in read if isinstance(each, Waiting))
+    read = [decode(WaitingFile, row) for row in given if isinstance(row, dict)]
+    return tuple(each for each in read if isinstance(each, WaitingFile))
 
 
 def opened(
@@ -72,12 +72,11 @@ def blocked(old: Sequence[Mapping[str, Json]] | None, reason: str, /) -> Shelf:
 
 def written(
     shelf: Shelf, records: Sequence[Mapping[str, Json]], files: Mapping[str, str], /
-) -> tuple[Shelf, dict[str, Json]]:
+) -> Shelf:
     audio = {record_id: {"file": name} for record_id, name in files.items()}
     before = audio | {row["id"]: row for row in shelf.records}
     rows = tuple({**before.get(fields["id"], {}), **fields} for fields in records)
-    after = replace(shelf, records=rows)
-    return after, data(after)
+    return replace(shelf, records=rows)
 
 
 def data(shelf: Shelf, /) -> dict[str, Json]:
