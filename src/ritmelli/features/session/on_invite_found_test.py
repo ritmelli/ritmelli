@@ -1,0 +1,50 @@
+from dataclasses import replace
+
+from ritmelli.features.session.offer_session_test import ON, OVER, SILENT, USED
+from ritmelli.features.session.on_invite_found import invite_found
+from ritmelli.features.session.on_invite_refused import invite_refused
+from ritmelli.features.session.on_invite_unreached import invite_unreached
+from ritmelli.features.session.state import Offer, SessionState
+from ritmelli.kernel import Outcome, Result, State
+from ritmelli.ports.invite.effects import (
+    FindInvite,
+    InviteFound,
+    InviteRefused,
+    InviteUnreached,
+)
+
+INVITE = "saturday-0123456789abcdef"
+FIND = FindInvite(INVITE, lane="session.offer")
+FOUND = InviteFound(FIND, "Saturday crew / General", "Ana")
+LOOKING = SessionState(ready=True, offer=Offer(INVITE))
+JOINED = SessionState(ready=True, voice_ready=True, offer=Offer(INVITE), current=ON)
+ENDED = SessionState(ready=True, offer=Offer(INVITE), ended=OVER)
+
+
+def shown(before: SessionState, offer: Offer) -> Outcome[Result]:
+    return Outcome(State().put(replace(before, offer=offer)))
+
+
+def test_the_place_and_who_made_the_invite_go_to_the_offer_as_they_came() -> None:
+    named = Offer(INVITE, "Saturday crew / General", "Ana")
+    assert invite_found(State().put(LOOKING), FOUND) == shown(LOOKING, named)
+    invisible = InviteFound(FIND, "Turma do sábado", "\u200b")
+    unseen = Offer(INVITE, "Turma do sábado", "\u200b")
+    assert invite_found(State().put(JOINED), invisible) == shown(JOINED, unseen)
+
+
+def test_each_failure_goes_to_the_offer_with_its_own_text() -> None:
+    used = Offer(INVITE, error=USED)
+    asked = State().put(ENDED)
+    assert invite_refused(asked, InviteRefused(FIND)) == shown(ENDED, used)
+    silent = Offer(INVITE, error=SILENT)
+    asked = State().put(JOINED)
+    assert invite_unreached(asked, InviteUnreached(FIND)) == shown(JOINED, silent)
+
+
+def test_an_answer_after_the_person_declined_brings_no_offer_back() -> None:
+    joined = State().put(SessionState(ready=True, current=ON))
+    assert invite_found(joined, FOUND) == Outcome(joined)
+    ended = State().put(SessionState(ready=True, ended=OVER))
+    assert invite_refused(ended, InviteRefused(FIND)) == Outcome(ended)
+    assert invite_unreached(ended, InviteUnreached(FIND)) == Outcome(ended)

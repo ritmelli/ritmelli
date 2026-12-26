@@ -1,0 +1,22 @@
+[seed.session]
+ready = true
+offer = {invite = "saturday-0123456789abcdef", place = "The place before", by = "Bia"}
+
+[[step]]
+role = "remote"
+command = "decline_session"
+args = {}
+reply = {ok = false, status = 403}
+
+[[step]]
+role = "pc"
+command = "decline_session"
+args = {}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "offer_session"
+args = {invite = "saturday-0123456789abcdef"}
+reply = {ok = true}
+state = {"session.offer" = {invite = "saturday-0123456789abcdef", place = "Saturday crew / General", by = "Ana"}}
