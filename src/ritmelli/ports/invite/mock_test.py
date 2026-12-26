@@ -10,9 +10,22 @@ from ritmelli.ports.invite.effects import (
 from ritmelli.ports.invite.mock import find_invite
 
 CODE = "0123456789-abcdefghij"
+LONG_CODE = "0123456789_ABCDEFGHIJ-abcdefghijklm"
 LANE = "session.offer"
-REFUSED = (f"expired-{CODE}", "expired-Zyxwvu-9876543210", "expired")
-UNREACHED = (f"offline-{CODE}", "offline-Zyxwvu-9876543210", "offline")
+REFUSED = (
+    f"expired-{CODE}",
+    "expired-Zyxwvu-9876543210",
+    "expired",
+    f"expired-{LONG_CODE}",
+    f"expired--{CODE}",
+)
+UNREACHED = (
+    f"offline-{CODE}",
+    "offline-Zyxwvu-9876543210",
+    "offline",
+    f"offline-{LONG_CODE}",
+    f"offline--{CODE}",
+)
 FOUND = (
     f"saturday-{CODE}",
     "0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef",
@@ -34,6 +47,7 @@ FOUND = (
     f"-offline-{CODE}",
     "saturday-expired",
     "saturday-offline",
+    f"monday-{CODE}",
 )
 
 
