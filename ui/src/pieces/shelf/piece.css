@@ -314,7 +314,8 @@
    shelf, with the keys of the glass dialogs, Delete in the red of the menu. Renaming a quick sound also gives it the
    short title its pill shows on the phone and its icon, in a row of round keys. Where the window is too short for one
    of them, as a phone on its side, its form scrolls inside the glass and keeps room for the focus ring. The hidden
-   radio of an icon is as tall as the icon, so the focus scrolls the whole icon into view. */
+   radio of an icon is as tall as the icon, so in Chrome and WebKit the focus scrolls the whole icon into view; Firefox
+   can leave up to 6 px of it cut. */
 #shelf dialog[open] { display: flex; flex-direction: column; }
 #shelf form { display: grid; gap: 14px; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px; }
 #shelf dialog h2 { overflow-wrap: anywhere; }
