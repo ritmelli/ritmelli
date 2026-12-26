@@ -107,9 +107,9 @@ def test_a_call_that_mutes_drops_what_waits_though_it_unmutes_at_once(pc: Pc) ->
     pc.run(1)
     assert (pc.heard, pc.mic.blocked) == ([], "call_mute")
     generation = pc.waiting()
-    pc.mic.allow(False)
+    for on in (False, True, False, True):
+        pc.mic.allow(on)
     assert pc.left() == ("call_mute", 0)
-    pc.mic.allow(True)
     muted = pc.written()
     pc.run(1)
     pc.mic.allow(True)
