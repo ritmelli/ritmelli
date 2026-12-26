@@ -15,7 +15,7 @@ def test_no_issue_prints_no_findings_yet(
         command: list[str], timeout: float, **_: object
     ) -> subprocess.CompletedProcess[str]:
         asked.append((command[:2], timeout))
-        return subprocess.CompletedProcess(command, 0, "")
+        return subprocess.CompletedProcess(command, 0, FakeGh()(*command[1:]))
 
     monkeypatch.setattr(subprocess, "run", run)
     assert finding.main(["list"]) == 0
