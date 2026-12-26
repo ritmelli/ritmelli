@@ -16,4 +16,8 @@
   fails, and checks that it is back. Never touch an installed Ritmelli or its data folder: use a copy.
 - Never run `tools/mutation/mutate.py` on your machine over a commit that changes `src/ritmelli/app.py` or
   `src/ritmelli/machine/`: a mutant there can act on the machine (#195). The Mutation check of the PR runs it.
-- Never end a process you did not start. Wait for checks with `gh pr checks`, once a minute, up to 25 minutes.
+- Never end a process you did not start. Wait for checks with `gh pr checks`: the first read 5 minutes after the push,
+  then one every 5 minutes, until each required check is listed for the head and has ended: `Check`, `Budget`,
+  `Windows pytest`, `Windows filter`, `Mutation` and `UI shots`. One that is not listed yet has not ended. Only when
+  one is not listed, read `gh pr view --json mergeable` too: on `CONFLICTING`, stop waiting and say so, because GitHub
+  starts no `pull_request` run for a PR in conflict.

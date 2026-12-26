@@ -33,3 +33,4 @@ class DevicesState:
     mic_setup_for: tuple[str, ...] = ()
     silent_checked: bool = False
     silent_warned: tuple[str, ...] = ()
+    choosing: str | None = None

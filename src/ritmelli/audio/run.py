@@ -1,5 +1,6 @@
 import math
 import sys
+import time
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import replace
@@ -15,6 +16,7 @@ from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
+    AwaitWaveform,
     DeckEnded,
     DeckFailed,
     DeckHandedOver,
@@ -111,7 +113,7 @@ from ritmelli.audio.messages import (
 from ritmelli.audio.transition.planner import Planned
 from ritmelli.audio.tuning import SWAP_BEFORE_END_S
 from ritmelli.audio.waveform import Done
-from ritmelli.kernel import Emit, Event, runs
+from ritmelli.kernel import Effect, Emit, Event, runs
 
 type MeasureFile = Callable[[str, Callable[[float | None], None]], Callable[[], None]]
 
@@ -136,9 +138,7 @@ class Controls(Protocol):
 
     def set_repeat(self, deck: int, on: bool) -> None: ...
 
-    def waveform(
-        self, stream: str, done: Done, kept: bool, lane: str | None
-    ) -> None: ...
+    def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None: ...
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None: ...
 
@@ -187,6 +187,7 @@ class Attached:
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
         self.held: list[Ended | Measured] | None = None
+        self.awaited: dict[int, tuple[Effect, float]] = {}
         self.lock = RLock()
 
     def ask(self, answer: Callable[[int, float], Event]) -> int:
@@ -422,7 +423,9 @@ def load_deck(effect: LoadDeck, _emit: Emit, /) -> None:
     attached.armed, attached.prepared, attached.held = {}, None, None
     attached.goals = {} if effect.lufs is None else {token: gain_db(effect.lufs)}
     attached.sound.feed(attached.deck, feed)
-    attached.sound.send(Load(token, attached.deck, feed.generation, effect.start))
+    attached.sound.send(
+        Load(token, attached.deck, feed.generation, effect.start, effect.paused)
+    )
     attached.sound.send(Loop(effect.repeat))
     if effect.lufs is not None:
         attached.sound.send(DeckGain(attached.deck, gain_db(effect.lufs)))
@@ -518,7 +521,14 @@ def send_voice_preset(effect: SendVoicePreset, _emit: Emit, /) -> None:
     attached.sound.send(Preset(token, effect.data, effect.app))
 
 
-@runs(DrawWaveform, rail="general")
+@runs(AwaitWaveform, rail="sound")
+def await_waveform(effect: AwaitWaveform, _emit: Emit, /) -> None:
+    attached, now = _sound(), time.monotonic()
+    running = {key: each for key, each in attached.awaited.items() if each[1] > now}
+    attached.awaited = running | {id(effect.find): (effect.find, now + effect.wait)}
+
+
+@runs(DrawWaveform, rail="sound")
 def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
     def done(columns: NDArray[np.uint8] | None, reason: str) -> None:
         if columns is None:
@@ -526,7 +536,11 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
         else:
             emit(WaveformDrawn(effect, b64encode(columns).decode()))
 
-    _sound().sound.waveform(effect.stream, done, effect.kept, effect.lane)
+    attached, now = _sound(), time.monotonic()
+    until = now + effect.wait
+    if effect.find is not None:
+        _, until = attached.awaited.pop(id(effect.find), (None, now))
+    attached.sound.waveform(effect.stream, done, effect.kept, until)
 
 
 @runs(MuteVoice, rail="sound")
