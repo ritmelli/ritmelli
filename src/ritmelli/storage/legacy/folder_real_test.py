@@ -1,4 +1,5 @@
 import sys
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -24,21 +25,20 @@ def test_a_folder_is_real_when_it_or_its_library_or_logs_resolve_into_a_real_fol
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     local, resolve = tmp_path / "local", Path.resolve
-    covers = local / "Ritmelli" / "covers"
-    crossed = {"library": "logs", "logs": "library"}
-    pairs = [(name, part) for name in ("Ritmelli", "Vitrola") for part in crossed]
-    junctions = {covers / part: tmp_path / "elsewhere" for part in crossed}
-    for name, part in pairs:
-        away = tmp_path / "away" / name / part
+    parts = ("", "library", "logs")
+    links = [*product(("Ritmelli", "Vitrola"), parts, parts)]
+    drafts = [tmp_path / "-".join(link) for link in links]
+    junctions: dict[Path, Path] = {}
+    for draft, (name, part, given) in zip(drafts, links, strict=True):
+        away = tmp_path / "away" / f"{name}-{part}"
         junctions[local / name / part] = away
-        junctions[tmp_path / name / part / crossed[part]] = away
+        junctions[draft / given] = away
 
     def through_junctions(path: Path) -> Path:
         return junctions.get(path) or resolve(path)
 
     monkeypatch.setattr(Path, "resolve", through_junctions)
-    drafts = [tmp_path / name / part for name, part in pairs]
-    assert [folder.is_real(each, local) for each in (*drafts, covers)] == [True] * 5
+    assert [folder.is_real(each, local) for each in drafts] == [True] * 18
 
 
 def test_the_data_folder_of_a_draft_base_is_not_real(tmp_path: Path) -> None:
