@@ -60,6 +60,8 @@ def test_a_proxy_set_on_the_pc_stays_out_of_the_scenarios(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
     sent, events = posted("/ok")
     assert events == [Posted(sent, 204)]
 
