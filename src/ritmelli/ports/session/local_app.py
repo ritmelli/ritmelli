@@ -28,8 +28,9 @@ RECONNECT_S = Constant(
 SENT_AGAIN_WITHIN = Constant(
     32,
     "commands",
-    why="The app knows a command sent again by its id, and keeps the last 64 ids of"
-    " the remote role. The other half is for the commands this count does not see.",
+    why="The app knows a command sent again by its id, but keeps only the last ids of"
+    " the remote role. This stays well under that, for the commands this count does"
+    " not see.",
 )
 
 
