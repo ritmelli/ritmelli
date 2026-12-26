@@ -1,7 +1,7 @@
 import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
-/** The notice, as the sheets write it too. notice.js checks its box against it. */
+/** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
 export const NOTICE = "#notice";
 /**
  * The notice and a record in flight are popovers on the desk only to show over what is open. The notice takes no key,
