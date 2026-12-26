@@ -1,10 +1,8 @@
-# A whole session in the installed app, with no one at it, as an administrator. It refuses a PC where
-# Ritmelli is. The relay is session_relay.py, on port 443 of this PC: hosts points session.ritmelli.com
-# here and Windows trusts a certificate made for this run, so the exe is the one people get.
-# With no link opened, the app asks the relay nothing in 60 s. One session is offered, linked, given a
-# volume, cut for 5 s, back by its resume and ended by end_session; the window closed ends a second one,
-# and a third offer is declined. No log of the app may hold an invite, a resume, the place or a token.
-# At its end, also when a step fails, it uninstalls Ritmelli and puts back hosts and what Windows trusts.
+# A whole session in the installed app, with no one at it, as an administrator. It refuses a PC where Ritmelli is.
+# The relay is session_relay.py, on port 443 of this PC: hosts points session.ritmelli.com here and Windows trusts a
+# certificate made for this run, so the exe is the one people get. One session is offered, linked, given a volume, cut
+# for 5 s, back by its resume and ended by end_session; the window closed ends a second one, and a third offer is
+# declined. At its end, also when a step fails, it uninstalls Ritmelli and puts back hosts and what Windows trusts.
 # %TEMP%\session-<pid> keeps the logs and the hosts of before, for a run that died.
 # Usage, after uv sync, with openssl.exe in PATH: session.ps1 -Build <the folder with build-info.json and the setup>
 #Requires -RunAsAdministrator
@@ -30,7 +28,7 @@ function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Done) {
 }
 
 function Invoke-Relay([string]$Control, $Body = @{}) {
-  $told = Invoke-RestMethod "https://$name/control/$Control" -Method Post -ContentType 'application/json' -Body ($Body | ConvertTo-Json) -TimeoutSec 10
+  $told = Invoke-RestMethod "https://$name/control/$Control" -Method Post -ContentType 'application/json' -Body ($Body | ConvertTo-Json) -TimeoutSec 3
   if ($told.invite) { $secrets[$told.invite] = 'an invite' }
   if ($told.resume) { $secrets[$told.resume] = 'a resume' }
   $told
@@ -62,7 +60,7 @@ function Send-Offer {
 
 function Join-Session {
   $null = Send-Command $pc 'accept_session' @{ invite = (Send-Offer); voice = $false }
-  $null = Wait-For 'the session is on' 30 { (Get-PcState 1).session.current.status -eq 'on' }
+  $null = Wait-For 'the session is on, at its place' 30 { (Get-PcState 1).session.current | Where-Object { $_.status -eq 'on' -and $_.place -ceq $shown.place } }
   if (@(Get-SessionChild).Count -ne 1) { throw "$(@(Get-SessionChild).Count) session children run, not 1" }
 }
 
@@ -107,15 +105,16 @@ function Test-Session {
   'the relay set the volume to 0.37, in the app and in its next state'
 
   $null = Invoke-Relay 'down'
-  $null = Wait-For 'the session is lost' 15 { (Get-PcState 1).session.current.status -eq 'lost' }
+  $null = Wait-For 'the session is lost, at its place' 15 { (Get-PcState 1).session.current | Where-Object { $_.status -eq 'lost' -and $_.place -ceq $shown.place } }
   Start-Sleep 5
   $null = Invoke-Relay 'up'
-  $null = Wait-For 'the session is on again' 30 { (Get-PcState 1).session.current.status -eq 'on' }
+  $null = Wait-For 'the session is on again, at its place' 30 { (Get-PcState 1).session.current | Where-Object { $_.status -eq 'on' -and $_.place -ceq $shown.place } }
   $hello = (Invoke-Relay 'seen').messages | Where-Object type -eq 'hello' | Select-Object -Last 1
   if ($hello.resume -cne $linked.resume) { throw 'the session came back by something other than the resume the relay gave' }
   'with the link cut for 5 s, the session was lost and came back by its resume'
 
   $null = Send-Command $pc 'end_session'
+  $null = Wait-For 'the app shows no session' 15 { (Get-PcState 1).session | Where-Object { -not $_.current } }
   Wait-End 'host_ended'
   'end_session told the relay host_ended, and the session child ended'
 

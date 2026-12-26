@@ -38,8 +38,9 @@ async def linked(
 async def driven(pc: aiohttp.ClientSession) -> None:
     assert [*(await told(pc, "seen")).values()] == [[], [], "", ""]
     for wrong in ("/control/later", ELSEWHERE):
-        with pytest.raises(aiohttp.ClientResponseError, match="404"):
+        with pytest.raises(aiohttp.ClientResponseError, match=r"^404"):
             await pc.post(wrong)
+    assert [*(await told(pc, "seen")).values()] == [[ELSEWHERE], [], "", ""]
     made = [(await told(pc, "invite"))["invite"] for _ in range(2)]
     assert len({*filter(OFFERED.fullmatch, made), relay_test.HELLO["invite"]}) == 3
 
@@ -59,7 +60,7 @@ async def driven(pc: aiohttp.ClientSession) -> None:
     assert (await link.receive()).type is aiohttp.WSMsgType.CLOSED
     assert await told(pc, "seen") == seen
     for path in (refused := [LINK, INVITE, LINK]):
-        with pytest.raises(aiohttp.ClientResponseError, match="503"):
+        with pytest.raises(aiohttp.ClientResponseError, match=r"^503"):
             await (pc.post(path) if path == INVITE else pc.ws_connect(path))
     await told(pc, "up")
     again = relay_test.AGAIN | {"resume": seen["resume"]}
