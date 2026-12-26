@@ -1,4 +1,5 @@
 import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -32,7 +33,7 @@ from ritmelli.ports.sound_device.rescan import rescan
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
-from ritmelli.ports.win_volume.run import devices, start_volume
+from ritmelli.ports.win_volume.run import Devices, devices, start_volume
 
 
 class SoundSetup(NamedTuple):
@@ -46,6 +47,8 @@ class SoundSetup(NamedTuple):
 
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
+one_mic_setup = threading.Lock()
+_one_open = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
 
@@ -84,6 +87,20 @@ def report_filter(post: Emit, mic: str, target: int) -> None:
     filtered = target != 0
     print(f"microphone {mic!a}: filter ready: {filtered}")
     post(MicChecked(mic, filtered))
+
+
+def _open_headphones_again(listed: Devices) -> None:
+    with _one_open:
+        output = None if _opened is None else _opened.output
+        if output is None or one_mic_setup.locked():
+            return
+        try:
+            output.open_again(listed.outputs)
+        except Exception as error:
+            import sounddevice as sd
+
+            refused = isinstance(error, sd.PortAudioError)
+            diagnostics.fault(error, "watch", expected=refused)
 
 
 def chain_of() -> Callable[[bytes], Chain | str]:
@@ -139,7 +156,11 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     sound.start()
     analysis.use(setup.ffmpeg, setup.downbeat)
     stop_volume = start_volume(_active_mic, post)
-    stop_watch = watch(devices, lambda listed: post(DeviceListChanged(*listed)))
+    stop_watch = watch(
+        devices,
+        lambda listed: post(DeviceListChanged(*listed)),
+        _open_headphones_again,
+    )
 
     def stop() -> None:
         global _opened, _sound
@@ -159,7 +180,7 @@ def started() -> bool:
     return _sound is not None
 
 
-def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
+def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
@@ -174,3 +195,8 @@ def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     _opened = opened
     _sound.use(opened.device, target)
     return opened, target
+
+
+def reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
+    with _one_open:
+        return _reopen(mic, headphones)

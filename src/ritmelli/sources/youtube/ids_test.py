@@ -29,3 +29,19 @@ def test_the_video_id_of_an_id_and_of_a_link() -> None:
     assert [ids.video_id(text) for text in given] == ["abcdefghijk"] * 3
     with pytest.raises(ValueError, match="not a YouTube video id"):
         ids.video_id("https://example.com/a.mp3")
+
+
+def test_a_name_out_of_a_link_adds_a_hash_is_no_video_id_and_a_site_keeps_its() -> None:
+    expected = {
+        "Generic": "aa~561a78dd",
+        "HTML5MediaEmbed": "aa~561a78dd",
+        "WordpressMiniAudioPlayerEmbed": "aa~561a78dd",
+        "WordpressPlaylistEmbed": "aa~561a78dd",
+        "Youtube": "aa",
+        "Soundcloud": "aa",
+    }
+    link = "http://example.com/a.mp3"
+    given = {key: ids.id_of("aa", key, link) for key in expected}
+    assert given == expected
+    with pytest.raises(ValueError, match="not a YouTube video id"):
+        ids.video_id(given["Generic"])

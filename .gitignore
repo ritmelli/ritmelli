@@ -3,6 +3,7 @@ __pycache__/
 dist/
 build/
 filter/apo/saida/
+filter/bench/out/
 ui/node_modules/
 ui/src/contract.d.ts
 installer/vendor/

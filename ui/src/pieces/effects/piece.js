@@ -1,5 +1,5 @@
 import { notice } from "../../notice.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { onEscape, pageKeyActs } from "../overlay.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
@@ -81,7 +81,7 @@ export function mount(root, { send, mirror, t }) {
   voiceStep.setAttribute("aria-live", "polite");
   document.body.append(voiceStep);
   let drawn = "";
-  let warned = JSON.stringify(null);
+  let warned = "";
 
   /** @param {string} id */
   function pick(id) {
@@ -99,17 +99,17 @@ export function mount(root, { send, mirror, t }) {
   /**
    * @param {string} id
    * @param {string} name
-   * @param {string | null | undefined} drawing
+   * @param {string} drawing
    */
   function stompbox(id, name, drawing) {
-    const button = Object.assign(document.createElement("button"), { type: "button", value: id, innerHTML: icon(drawing) });
+    const button = Object.assign(document.createElement("button"), { type: "button", value: id, innerHTML: drawing });
     button.setAttribute("aria-label", name.replaceAll("\u00AD", ""));
     button.append(made("span", "name", name));
     button.addEventListener("click", () => pick(id));
     return button;
   }
 
-  const natural = Object.assign(stompbox(NONE, t("effects.none"), "natural"), { className: "natural" });
+  const natural = Object.assign(stompbox(NONE, t("effects.none"), icon("natural")), { className: "natural" });
   head.append(made("h2", "", t("effects.label")), natural);
   const drawPanel = root.closest(".desk") ? sidePanel() : null;
   const drawChanger = voiceChanger();
@@ -212,7 +212,8 @@ export function mount(root, { send, mirror, t }) {
    * switches to it, and the lit one turns it off. Measure my pitch again shows while the changer runs and measures
    * nothing, and when it hides with the focus, the focus goes to the voice next to it. The bar, as the faders of the
    * mixer, sends at most every EVERY_MS, keeps the hand's value for HOLD_MS before it draws the state again, and on a
-   * touch moves only from its thumb. Returns what draws it, which hides it all with no pedal.
+   * touch moves only from its thumb. The error of the first pedal it draws is from before the page opened, so only one
+   * that comes later shows as a notice. Returns what draws it, which hides it all with no pedal.
    */
   function voiceChanger() {
     const voices = made("div", "voices", "");
@@ -325,8 +326,8 @@ export function mount(root, { send, mirror, t }) {
       if (voiceStep.textContent !== step) voiceStep.textContent = step;
       const error = JSON.stringify(pedal.error);
       if (error !== warned) {
+        if (warned && pedal.error) notice(pedal.error);
         warned = error;
-        if (pedal.error) notice(pedal.error);
       }
       monitor.setAttribute("aria-checked", String(voice.monitor));
       if (!held) fromState();
@@ -336,7 +337,7 @@ export function mount(root, { send, mirror, t }) {
   /** @param {VoiceVoiceEffectOption} each */
   function described(each) {
     const name = t(`effect.${each.id}.name`);
-    const button = stompbox(each.id, name, each.look?.icon);
+    const button = stompbox(each.id, name, iconOf(each.look?.icon));
     const text = t(`effect.${each.id}.desc`);
     const said = Object.assign(document.createElement("span"), { id: `effect-${each.id}`, hidden: true });
     said.textContent = button.title = text;

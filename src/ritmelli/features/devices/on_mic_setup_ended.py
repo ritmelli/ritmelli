@@ -9,9 +9,12 @@ from ritmelli.ports.sound_device.effects import CheckDevices, MicSetupEnded
 
 @on(MicSetupEnded)
 def mic_setup_ended(state: State, event: MicSetupEnded, /) -> Outcome[Result]:
+    devices = state[DevicesState]
+    mics = tuple(dict.fromkeys((*devices.mic_setup_for, event.of.mic)))
+    ended = replace(devices, mic_setup_for=mics)
     if event.error is None:
-        checked = replace(state[DevicesState], silent_checked=True)
+        checked = replace(ended, silent_checked=True)
         every = CheckDevices(only_recorded=False)
         return Outcome(state.put(checked), effects=(wanted(state), every))
     not_ready = message(__name__, "devices.mic_not_ready", name=event.of.mic)
-    return Outcome(errored(state, not_ready))
+    return Outcome(errored(state.put(ended), not_ready))

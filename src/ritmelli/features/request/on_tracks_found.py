@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ritmelli.features.autoplay.ops.ask_album_tracks import ask_album_tracks
 from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
@@ -18,7 +18,8 @@ from ritmelli.features.queue.ops.take import take
 from ritmelli.features.queue.ops.too_long import too_long
 from ritmelli.features.queue.ops.track_video import track_video
 from ritmelli.features.queue.ops.video_of import video_of
-from ritmelli.features.queue.state import DeckAsked, QueueState
+from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
+from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Constant, Outcome, Rejected, Result, State, on
 from ritmelli.sources.effects import Hit, SongsFound, TracksFound
 
@@ -94,16 +95,30 @@ def _asked(state: State, track: Track, title: str, /) -> Outcome[Requested]:
     return Outcome(state, events=(asked,), result=said)
 
 
-def _added(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
+def _placed(state: State, entry: Entry, old: Entry | None, /) -> tuple[State, int]:
+    if old is None:
+        return place(*numbered(state, entry), False)
+    placed, at = place(state, replace(entry, qid=old.qid), False)
+    queue = placed[QueueState]
+    items = tuple(each for each in queue.items if each != old)
+    order = tuple(dict.fromkeys(queue.built_order))
+    return placed.put(replace(queue, items=items, built_order=order)), at
+
+
+def _added(
+    state: State, track: Track, now: bool, old: Entry | None, /
+) -> Outcome[Requested]:
     if too_long(track.duration):
         return Outcome(state, rejected=Rejected("request.too_long"))
     if now or state[PlaybackState].status in ("idle", "ended"):
-        return _asked(state, track, track.title)
-    counted, entry = numbered(state, entry_of(track))
-    placed, at = place(counted, entry, False)
+        taken = take(state, old.qid) if old else None
+        return _asked(taken[0] if taken else state, track, track.title)
+    placed, at = _placed(state, entry_of(track), old)
     ordered = order_by_tempo(placed)
     said = Requested("queued", track.title, at + 1)
-    events = (*next_changed(state, ordered.state), TempoAsked())
+    was_first = state[QueueState].items[:1] == (old,)
+    swapped = (NextChanged(swapped=True),) if was_first else ()
+    events = (*swapped, *next_changed(state, ordered.state), TempoAsked())
     events = (*events, *ask_album_tracks(ordered))
     return Outcome(ordered.state, events=events, result=said)
 
@@ -112,13 +127,15 @@ def _queued(state: State, track: Track, now: bool, /) -> Outcome[Requested]:
     items, video = state[QueueState].items, video_of(state, track.ref)
     held = [video_of(state, each.ref, each.video) for each in items]
     same = [at for at, each in enumerate(held) if each == video]
-    if not same:
-        return _added(state, track, now)
-    taken = take(state, items[same[0]].qid) if now else None
-    if taken is None:
-        said = Requested("already_queued", track.title, same[0] + 1)
+    first = items[same[0]] if same else None
+    taken = take(state, first.qid) if now and first else None
+    if taken is not None:
+        return _asked(*taken, track.title)
+    chosen = [at for at in same if not items[at].similar]
+    if chosen:
+        said = Requested("already_queued", track.title, chosen[0] + 1)
         return Outcome(state, result=said)
-    return _asked(*taken, track.title)
+    return _added(state, track, now, first)
 
 
 def answered(state: State, event: TracksFound | SongsFound, /) -> Outcome[Requested]:

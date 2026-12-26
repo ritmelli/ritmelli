@@ -2,7 +2,7 @@ import { told } from "../../notice.js";
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { picture } from "../cover.js";
-import { clock, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
+import { clock, deckStatus, liveTransition, paceText, pairOf, transitionText } from "../deck/air.js";
 import { carousel } from "../deck/carousel.js";
 import { pageKeys } from "../deck/keys.js";
 import { seekBar } from "../deck/seek.js";
@@ -44,6 +44,9 @@ document.head.append(sheet);
  * start and stop crossing. Only where that room is short, as on a phone turned sideways, names that need more lines
  * than it keeps grow it and move the transport down by what they lack. The one going out is the track that
  * `liveTransition` of deck/air.js follows, as on the ambient.
+ * For a role that may not send seek, the bar only shows the time. For one that may not send toggle, Space and Esc do
+ * nothing, the hint says to ask for a song, and the time hides, in the room it keeps, while the track plays with no
+ * meter: the anchor alone would show a time that stands still.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -126,6 +129,8 @@ export function mount(root, tools) {
   function tick() {
     seeking.tick();
     showLeft();
+    const still = deckStatus(mirror) === "playing" && !mirror.meter;
+    root.toggleAttribute("data-untimed", still && !mirror.caps.includes("toggle"));
   }
 
   function draw() {
@@ -147,7 +152,9 @@ export function mount(root, tools) {
     const kept = track ? null : resumable(mirror.state);
     const held = document.activeElement;
     title.textContent = name?.song ?? t("player.idle");
-    artist.textContent = name?.artist ?? t(library?.shelf.length ? "player.hint" : "player.hint_empty");
+    const hint = !mirror.caps.includes("toggle") ? "player.hint_remote"
+      : library?.shelf.length ? "player.hint" : "player.hint_empty";
+    artist.textContent = name?.artist ?? t(hint);
     artist.hidden = Boolean(problem);
     if (error.textContent !== problem) error.textContent = problem;
     error.hidden = !problem;
@@ -161,7 +168,9 @@ export function mount(root, tools) {
     coverIn(art, track);
     const length = track?.duration ?? 0;
     bar.max = String(length);
-    bar.disabled = !length;
+    const seeks = mirror.caps.includes("seek");
+    bar.disabled = !length || !seeks;
+    bar.toggleAttribute("data-read-only", !seeks);
     buttons.draw();
     if (held && root.contains(held) && (!seen(held) || held.matches(":disabled"))) {
       const near = [onward, part(".toggle"), part(".next"), title];
@@ -189,4 +198,5 @@ export function mount(root, tools) {
   for (const each of root.children) if (each !== over) watch.observe(each);
   document.addEventListener("ritmelli:pane", fit);
   draw();
+  return { crossing: over };
 }

@@ -34,11 +34,14 @@ class Fake(Ring):
         self.hz = 0
         self.seq = 0
         self.answer: tuple[int, int] = (0, 0)
+        self.after: Callable[[str], None] = lambda _call: None
 
     def readers(self) -> tuple[int, ...]:
         if self.broken:
             raise OSError("the view is gone")
-        return self.owners
+        owners = self.owners
+        self.after("readers")
+        return owners
 
     def queued(self) -> int:
         return 0 if self.lost else self.waiting
@@ -70,6 +73,7 @@ class Fake(Ring):
     def write(self, block: NDArray[np.float32]) -> int:
         self.calls.append(("write", float(block[0, 0])))
         self.waiting += len(block)
+        self.after("write")
         return len(block)
 
     def heartbeat(self, mute: bool) -> None:
@@ -107,6 +111,7 @@ class Render(Mixer):
         self.headphones: NDArray[np.float32] | None = np.zeros((480, 2), np.float32)
         self.mute = False
         self.preset = None
+        self.tones_taken = []
         self.broken = False
 
     def render(self) -> Out:

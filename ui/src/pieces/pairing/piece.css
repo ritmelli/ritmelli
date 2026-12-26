@@ -39,12 +39,13 @@
 #pairing ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 #pairing li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #pairing .phone { display: flex; align-items: center; gap: 11px; }
-#pairing .phone svg { flex: none; width: 26px; height: 26px; }
+#pairing .phone svg { width: 26px; height: 26px; }
 #pairing .phone b { display: block; font-size: 15px; font-weight: 500; line-height: 1.25; }
 #pairing .online { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 13px; color: rgb(241 245 255 / 82%); }
 #pairing .online::before {
   content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%;
   background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 75%, transparent);
 }
+@media (forced-colors: active) { #pairing .online::before { background: Highlight; } }
 #pairing li button { flex: none; height: 34px; padding: 0 14px 1px; border-radius: 999px; font-size: 13.5px; }
 #pairing li button[aria-disabled] { cursor: default; opacity: .45; }

@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from ritmelli.reports.crash_event import Module
 from ritmelli.reports.report import Report
 
 NOW = datetime(2025, 6, 15, 14, 20, 30, tzinfo=UTC).timestamp()
@@ -147,10 +148,11 @@ def test_no_report_asks_for_the_address_and_a_file_out_of_shape_reads_as_none() 
     assert report and report.opened and report.opened.fault
     [step, *_], [counted] = report.steps, report.counted.values()
     [frame] = report.opened.fault.frames
-    parts = (report, report.opened, frame, step, counted)
-    for name, each in zip(("id", "kind", "file", "name", "times"), parts, strict=True):
+    parts = (report, report.opened, frame, step, counted, Module("voz.dll"))
+    fields = ("id", "kind", "file", "name", "times", "version")
+    for name, each in zip(fields, parts, strict=True):
         with pytest.raises(FrozenInstanceError):
             setattr(each, name, "")
-    crash: dict[str, Any] = {"opened": CHILD | {"kind": "crash"}}
+    unread: dict[str, Any] = {"opened": CHILD | {"kind": "step"}}
     wrong = [{"format": 2}, {"title": "Nome Secreto"}, {"at": "now"}, {"seen": None}]
-    assert [Report.read(REPORT | each) for each in (crash, *wrong)] == [None] * 5
+    assert [Report.read(REPORT | each) for each in (unread, *wrong)] == [None] * 5

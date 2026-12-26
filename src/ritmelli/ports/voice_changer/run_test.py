@@ -11,7 +11,7 @@ from ritmelli.ports.voice_changer import effects, run
 LAYOUT = Path("ring.layout.json")
 OFF = ("voice_track_off", LAYOUT)
 STOPPED = [("send", "stop"), ("close",), ("wait", 5.0)]
-KILLED = [("kill",), ("wait", 5.0)]
+KILLED = [("kill", "app"), ("wait", 5.0)]
 Heard = Callable[[str | None], None]
 Journal = list[tuple[object, ...]]
 

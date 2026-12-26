@@ -1,0 +1,14 @@
+/* The field and its two keys, in the look the keys of a glass dialog have. The keys sit after the field where both fit
+   in one row, and under it, sharing the row, where they do not, as on a phone. */
+#request form { display: flex; flex-wrap: wrap; gap: 10px; }
+#request :is(input, button) {
+  height: 44px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 999px;
+  background: var(--glass-key-fill);
+  box-shadow: inset 0 1px rgb(255 255 255 / 7%);
+}
+#request input { flex: 100 1 240px; padding: 0 18px; }
+#request input::placeholder { color: var(--text-soft); opacity: 1; }
+#request .keys { flex: 1 0 auto; display: flex; gap: 10px; }
+#request button { flex: 1 0 auto; padding: 0 16px; font-size: 15px; transition: background 140ms ease; }
+#request button[aria-disabled] { opacity: .45; cursor: default; }
+@media (hover: hover) { #request button:hover:not([aria-disabled]) { background: rgb(255 255 255 / 20%); } }

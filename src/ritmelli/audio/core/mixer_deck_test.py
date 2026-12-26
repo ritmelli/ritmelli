@@ -4,6 +4,8 @@ from ritmelli.audio.messages import (
     BLOCK,
     Continue,
     Continued,
+    Ended,
+    Failed,
     Held,
     Hold,
     Jump,
@@ -29,14 +31,46 @@ def test_a_hold_while_loading_keeps_the_first_block_until_continue() -> None:
     parts = Parts(MusicGain(1.0), Load(1, 0, 1, 7.0), Hold(2, 0))
     parts.mixer.render()
     parts.put(0.5)
+    parts.deck.measured(1, -14.0, 0.0, False)
+    assert not parts.mixer.render().game.any()
+    parts.deck.measured(1, -11.0, 0.0, True)
     assert not parts.mixer.render().game.any()
     parts.inbox.append(Continue(3, 0))
     assert float(parts.mixer.render().game[-1, 0]) == 0.5
     assert list(parts.outbox) == [
         Held(2, 0, 7.0),
-        Continued(3, 2 * BLOCK, 7.0),
-        Started(1, 2 * BLOCK, 7.0),
+        Measured(1, -14.0, False),
+        Started(1, BLOCK, 7.0),
+        Measured(1, -11.0, True),
+        Continued(3, 3 * BLOCK, 7.0),
     ]
+
+
+def test_a_load_that_comes_paused_starts_silent_at_its_second() -> None:
+    parts = Parts(MusicGain(1.0), Load(1, 0, 1, 7.0, paused=True))
+    parts.mixer.render()
+    parts.put(0.5)
+    assert not parts.mixer.render().game.any()
+    parts.inbox.append(Continue(3, 0))
+    assert float(parts.mixer.render().game[-1, 0]) == 0.5
+    assert list(parts.outbox) == [
+        Started(1, BLOCK, 7.0),
+        Continued(3, 2 * BLOCK, 7.0),
+    ]
+
+
+def test_a_held_deck_that_fails_or_ends_with_no_block_says_so_once() -> None:
+    parts = Parts(Load(1, 0, 1, 7.0), Hold(2, 0))
+    parts.deck.fail(1, "the stream gave no audio")
+    parts.mixer.render()
+    parts.mixer.render()
+    parts.inbox.append(Load(3, 0, 2, 5.0, paused=True))
+    parts.deck.end(2, 0)
+    parts.mixer.render()
+    parts.mixer.render()
+    failed = Failed(1, "the stream gave no audio")
+    ended = Ended(3, 2 * BLOCK, 5.0)
+    assert list(parts.outbox) == [Held(2, 0, 7.0), failed, ended]
 
 
 def test_a_jump_that_reads_the_whole_measure_again_says_it_once() -> None:

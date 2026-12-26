@@ -49,6 +49,6 @@ class To48k:
         np.subtract(high, low, out=high)
         np.multiply(high, at, out=high)
         np.add(low, high, out=self._out[done : done + count])
-        self._phase += count * step - len(view)
+        self._phase = max(self._phase + (count * step - len(view)), 0.0)
         self._last = float(view[-1])
         return count

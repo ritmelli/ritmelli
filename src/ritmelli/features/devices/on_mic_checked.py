@@ -21,7 +21,7 @@ def mic_checked(state: State, event: MicChecked, /) -> Outcome[Result]:
     if event.mic in devices.mic_setup_for:
         not_ready = message(__name__, "devices.mic_not_ready", name=event.mic)
         return Outcome(errored(state, not_ready))
-    asked = replace(devices, mic_setup_for=(*devices.mic_setup_for, event.mic))
     running = message(__name__, "devices.mic_setup_running", name=event.mic)
-    setup = RunMicSetup(event.mic)
-    return Outcome(errored(state.put(asked), running), effects=(setup,))
+    if error == running:
+        return Outcome(state)
+    return Outcome(errored(state, running), effects=(RunMicSetup(event.mic),))
