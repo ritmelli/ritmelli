@@ -45,7 +45,7 @@ document.head.append(sheet);
  * wherever the hero is, the first middle shows the track coming in, with how far the crossfader went, in a percent and
  * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue.
  * Where there is room, both middles show the planned transition over its countdown, then the tempo beside it for SYNC.
- * During the crossing the countdown goes, and the kind stays while the song has room beside it.
+ * During the crossing the countdown goes, and in a narrow middle of the two-column layout the kind goes too.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
