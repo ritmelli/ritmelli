@@ -3,6 +3,7 @@ import sys
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import pytest
 
@@ -53,6 +54,10 @@ class Stream:
 
     def __exit__(self, *_: object) -> None:
         self.state = "closed"
+        self.end()
+
+    def end(self) -> None:
+        self.settings.get("finished_callback", lambda: None)()
 
 
 class PortAudioError(Exception):
@@ -160,7 +165,7 @@ def test_headphones_that_do_not_open_close_the_mic_and_a_new_try_opens_both(
     assert [stream.state for stream in sd.streams] == ["closed"] * 3
     assert [stream.settings for stream in sd.streams[1:]] == [
         opening(3, 1, opened.device.from_mic),
-        opening(2, 2, opened.device.to_headphones),
+        opening(2, 2, opened.device.to_headphones) | {"finished_callback": mock.ANY},
     ]
 
 
