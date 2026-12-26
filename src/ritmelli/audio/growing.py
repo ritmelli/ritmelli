@@ -41,3 +41,7 @@ class Growing(str):
 
 def streaming(stream: str) -> bool:
     return isinstance(stream, Growing) or stream.startswith("http")
+
+
+def complete(stream: str) -> bool:
+    return stream.finished if isinstance(stream, Growing) else not streaming(stream)

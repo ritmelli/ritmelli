@@ -1,0 +1,8 @@
+{
+  "caught": [
+    {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T03:00:46+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/audio/a_to_b_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:00:46+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/transition/on_resolved_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:00:46+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "f37172bcefa3a52e0570084ca1b3c3a13332e8fa8ee50dabf78b2fec3b215064"
+}
