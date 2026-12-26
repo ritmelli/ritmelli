@@ -91,21 +91,29 @@ def test_a_keep_reads_to_the_end_ahead_of_the_deck_which_gets_the_same_blocks(
 def test_the_list_starts_at_the_next_block_the_deck_plays_with_30_s_of_a_stream(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    polls, deck = Polls(monkeypatch), Deck(int(STREAM_AHEAD))
-    deck.switch(1, 0.0)
-    stalls = Stalls(music(*range(3010)))
-    feeder = Feeder(deck, opener(stalls), int(AHEAD), int(STREAM_AHEAD), {})
-    with feeding(feeder):
-        feeder.ask(Feed(1, "https://a", 0.0, False, False))
-        assert polls.began.wait(1)
-        played = [value(deck) for _ in range(5)]
+    deck, played = Deck(int(STREAM_AHEAD)), list[float | None]()
+    kept = list[tuple[object, ...]]()
+
+    class ReadOut(Stalls):
+        @override
+        def read(self, frames: int) -> NDArray[np.float32] | None:
+            if not self.left:
+                kept.append(plain(feeder.kept()))
+                feeder.halt()
+            return super().read(frames)
+
+    def full(_: float) -> None:
+        played.extend(value(deck) for _ in range(5))
         feeder.keep(1)
-        assert stalls.reading.wait(1)
-        kept = plain(feeder.kept())
-        feeder.halt()
-        assert stalls.closed.wait(1)
+
+    monkeypatch.setattr("ritmelli.audio.feeder.sleep", full)
+    deck.switch(1, 0.0)
+    stalls = ReadOut(music(*range(3010)))
+    feeder = Feeder(deck, opener(stalls), int(AHEAD), int(STREAM_AHEAD), {})
+    feeder.ask(Feed(1, "https://a", 0.0, False, False))
+    feeder.run(lambda: not stalls.closed.is_set())
     assert played == [0.0, 1.0, 2.0, 3.0, 4.0]
-    assert kept == (1, 0.0, 5, list(range(5, 3010)), False, None)
+    assert kept == [(1, 0.0, 5, list(range(5, 3010)), False, None)]
 
 
 def test_a_keep_after_the_end_of_the_file_is_whole_at_once(
