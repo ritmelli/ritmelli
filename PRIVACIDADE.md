@@ -8,11 +8,13 @@ e o seu instalador acessam a internet nas seguintes situações:
 - **YouTube e YouTube Music:** quando você busca, ouve, baixa ou pede músicas parecidas (e, para links colados de outros
   sites, o site do link); quando ele busca a faixa de álbum no YouTube Music para clipes da fila automática e para as
   capas dos discos da prateleira (pelo título, com o nome do canal na frente quando o título não o traz, exceto em
-  envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; ao preparar a conexão com
-  o YouTube (`youtube.com/robots.txt`) e ao abrir um vídeo público do YouTube em uma instância temporária e sem janela
-  do Microsoft Edge para obter um identificador de visitante para a reprodução e para uma nova tentativa quando o
-  YouTube recusa um download; e quando você escolhe **Abrir no YouTube** na prateleira. O YouTube e o YouTube Music são
-  serviços do Google, sujeitos à [política de privacidade do Google](https://policies.google.com/privacy?hl=pt-BR).
+  envios comuns), carregando as capas dos servidores de imagens do YouTube e do YouTube Music; quando ele procura o
+  canal de uma música que está tocando ou na fila, pelo identificador de 11 caracteres guardado com ela; ao preparar a
+  conexão com o YouTube (`youtube.com/robots.txt`) e ao abrir um vídeo público do YouTube em uma instância temporária e
+  sem janela do Microsoft Edge para obter um identificador de visitante para a reprodução e para uma nova tentativa
+  quando o YouTube recusa um download; e quando você escolhe **Abrir no YouTube** na prateleira. O YouTube e o YouTube
+  Music são serviços do Google, sujeitos à
+  [política de privacidade do Google](https://policies.google.com/privacy?hl=pt-BR).
 - **Atualizações no GitHub:** a tarefa de atualização consulta no
   [ritmelli-releases](https://github.com/ritmelli/ritmelli-releases) o manifesto público das versões e a assinatura dele
   e, se houver uma versão nova, baixa o instalador listado no manifesto, sem enviar nenhum dado seu.
@@ -57,10 +59,11 @@ connect to the internet in the following situations:
 - **YouTube and YouTube Music:** when you search for, listen to, download, or request similar songs (and, for pasted
   links from other sites, the site of the link); when it looks up the album track on YouTube Music for music videos in
   autoplay and for record covers on your shelf (by title, with the channel name in front when the title doesn't include
-  it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; to warm up the
-  connection to YouTube (`youtube.com/robots.txt`) and open a public YouTube video in a temporary headless Microsoft
-  Edge instance to obtain a visitor ID for playback and for a second try when YouTube refuses a download; and when you
-  choose **Open on YouTube** on the shelf. YouTube and YouTube Music are Google services, covered by
+  it, except for regular uploads), loading covers from YouTube and YouTube Music image servers; when it looks up the
+  channel of a song that is playing or in the queue, by the 11-character ID saved with it; to warm up the connection to
+  YouTube (`youtube.com/robots.txt`) and open a public YouTube video in a temporary headless Microsoft Edge instance to
+  obtain a visitor ID for playback and for a second try when YouTube refuses a download; and when you choose **Open on
+  YouTube** on the shelf. YouTube and YouTube Music are Google services, covered by
   [Google's privacy policy](https://policies.google.com/privacy).
 - **Updates on GitHub:** the update task checks the public release manifest and its signature in
   [ritmelli-releases](https://github.com/ritmelli/ritmelli-releases) and, if there is a new version, downloads the
