@@ -131,7 +131,7 @@ CUTS = [
         "_guid frees the id with no finally",
         [(GUID, GUID_CUT)],
         TEXT,
-        r"assert \['PropVariantClear'\] == \['PropVariantC.*",
+        r"Right contains one more item: 'CoTaskMemFree'",
     ),
     Cut(
         "_text clears the name with no finally",
