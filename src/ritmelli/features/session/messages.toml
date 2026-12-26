@@ -95,8 +95,8 @@ en = "Ritmelli cannot use this microphone in the session. Your voice does not go
 pt = "O Ritmelli não pode usar este microfone na sessão. A sua voz não vai; use os botões."
 
 ["session.voice_blocked.windows_mute"]
-en = "Your microphone is muted in Windows."
-pt = "O seu microfone está mudo no Windows."
+en = "Check that your microphone is not muted in Windows."
+pt = "Veja se o seu microfone está mudo no Windows."
 
 ["session.voice_blocked.call_mute"]
 en = "Be in the call with your microphone and sound on."
