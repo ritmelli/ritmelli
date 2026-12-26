@@ -81,7 +81,7 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
     waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
     assert (waits, turns) == ([20, 600, 600, 600, 600, 600], [None] * 5)
-    told = [(each["process"], each["where"]) for each in recorded]
+    told = [(e["process"], e["where"]) for e in recorded if e["kind"] == "fault"]
     first = {("app", f"aftermath.{name}") for name in ("broken", "odd", "updater")}
     assert {*told[:3]} == first
     assert told[3:] == [("updater", "round"), ("app", "aftermath.updater")]

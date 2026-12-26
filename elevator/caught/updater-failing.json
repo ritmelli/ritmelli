@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/machine/aftermath/updater_failing_test.py", "rule": "local-hides-module-function", "time": "2026-12-26T14:29:57+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "95d08b44656cbed1d00b837cb9cb818bdbb5e45c232a2fab21d6b58af3eaa8f1"
+}
