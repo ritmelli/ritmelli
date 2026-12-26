@@ -67,6 +67,11 @@ function takeKept(name) {
   }
 }
 
+/** @param {Edit} edit */
+function fresh({ at }) {
+  return Math.abs(Date.now() - at) < KEPT_MS;
+}
+
 /**
  * @param {HTMLElement} root
  * @param {Tools} tools
@@ -158,8 +163,7 @@ export function mount(root, { send, mirror, t }) {
       if (!kept || mirror.rev < 0) return;
       const last = kept;
       kept = edit = null;
-      const fresh = Math.abs(Date.now() - last.at) < KEPT_MS;
-      if (fresh && read() !== last.level && last.known.includes(read())) stay(last);
+      if (fresh(last) && read() !== last.level && last.known.includes(read())) stay(last);
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
@@ -207,7 +211,10 @@ export function mount(root, { send, mirror, t }) {
       keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
     });
     addEventListener("pageshow", ({ persisted }) => {
-      if (persisted && edit?.unanswered && mirror.rev < edit.rev) location.reload();
+      if (!persisted || !edit?.unanswered || mirror.rev >= edit.rev) return;
+      if (fresh(edit)) return location.reload();
+      edit = null;
+      draw();
     });
     kept = takeKept(command);
     if (!kept) return;
