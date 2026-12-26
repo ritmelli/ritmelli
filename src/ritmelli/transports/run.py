@@ -272,7 +272,7 @@ def routed_address() -> str | None:
 
 
 def homes(adapters: Sequence[HomeAdapter], /) -> list[HomeAdapter]:
-    """The ones that can have a site while the default route leaves by something else:
+    """What home_address can choose while the default route leaves by something else:
     a real card with a gateway, and an address that no other adapter has."""
     return [e for e in adapters if e.hardware and e.gateway and not e.shared]
 
