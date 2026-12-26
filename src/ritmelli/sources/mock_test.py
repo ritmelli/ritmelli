@@ -54,17 +54,19 @@ def hit(ref: str, title: str) -> Hit:
     return Hit(ref, title, 180.0, "Mock", None)
 
 
-def test_the_mock_search_finds_titles_holding_the_text_or_fails_as_asked() -> None:
+def test_the_mock_search_finds_titles_or_the_video_of_a_link_or_fails() -> None:
     o, e = SearchTracks("o", 2, 0, tag="queue"), SearchTracks("E", 20, 1)
     our, fail = SearchTracks("our", 5, 0), SearchTracks("mock:fail", 8, 0)
     late, gone = SearchTracks("mock:late", 8, 0), SearchTracks("mock:quit", 8, 0)
+    link = SearchTracks("https://youtu.be/abcdefghijk", 1, 0)
     events: list[Event] = []
-    for effect in (o, e, our, fail, late, gone):
+    for effect in (o, e, our, link, fail, late, gone):
         search_tracks(effect, events.append)
     assert events == [
         TracksFound(o, (hit("mock:one", "One"), hit("mock:two", "Two"))),
         TracksFound(e, (hit("mock:three", "Three"), hit("mock:five", "Five"))),
         TracksFound(our, (hit("mock:four", "Four"),)),
+        TracksFound(link, (hit("mock:abcdefghijk", "Abcdefghijk"),)),
         SearchFailed(fail, "mock failed"),
         SearchFailed(late, "mock timed out", case="late"),
         SearchFailed(gone, "mock quit", case="quit"),
@@ -121,13 +123,15 @@ def test_the_mock_finds_the_others_in_the_window_and_the_album_track() -> None:
     ]
 
 
-def test_the_mock_finds_songs_like_the_search_and_warms_with_no_event() -> None:
+def test_the_mock_finds_songs_or_one_for_a_link_and_warms_with_no_event() -> None:
     now, fail = FindSongs("o", 2, tag="now"), FindSongs("mock:fail", 3)
+    link = FindSongs("remix v=abcdefghijk", 3)
     events: list[Event] = []
-    find_songs(now, events.append)
-    find_songs(fail, events.append)
+    for effect in (now, link, fail):
+        find_songs(effect, events.append)
     warm_sources(WarmSources(), events.append)
     assert events == [
         SongsFound(now, (hit("mock:one", "One"), hit("mock:two", "Two"))),
+        SongsFound(link, (hit("mock:one", "One"),)),
         SongsFailed(fail, "mock failed"),
     ]
