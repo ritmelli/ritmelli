@@ -1,9 +1,11 @@
 import asyncio
 import math
 from collections import Counter
-from contextlib import suppress
 from random import Random
+from unittest.mock import patch
 
+from ritmelli.features.mix.state import MixState
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.ports.session.states import STATES_PER_SECOND
 from ritmelli.ports.session.states_test import (
     EARLY,
@@ -15,11 +17,24 @@ from ritmelli.ports.session.states_test import (
 )
 
 SEED = 22
-SESSIONS = 600
-TURNS = 20
+SESSIONS = 1200
+TURNS = 10
 APART = math.ceil(1 / STATES_PER_SECOND / TICK)
 TIMES = (0, 1, 60, APART - EARLY, APART - 1, APART, 1024)
-SCREENS = ((0.25, 1), (0.75, 1), (0.75, 40))
+QUIET = MixState(volume=0.25)
+LOUD = MixState(volume=0.75)
+ONE = Entry("q1", "mock:one", "One")
+LOWER = Entry("q1", "mock:one", "one")
+LONG = Entry("q1", "mock:one", "x" * 100_000)
+SCREENS = (
+    (),
+    (QUIET,),
+    (LOUD,),
+    (QUIET, QueueState(items=(ONE,) * 40)),
+    (LOUD, QueueState(items=(ONE,) * 40)),
+    (LOUD, QueueState(items=(*(ONE,) * 39, LOWER))),
+    (QueueState(items=(LONG,)),),
+)
 RULES = (
     "different",
     "equal, skipped",
@@ -45,17 +60,20 @@ class Rules:
         self.draw, self.decided = draw, decided
         self.session = Session()
         self.at = self.session.at = draw.choice((0, 2**30))
-        self.next_at = self.rev = self.cuts = 0
+        self.next_at = self.rev = self.cuts = self.breaks = self.broke = 0
         self.raw = ""
-        self.screen = self.last = (0.0, 0)
+        self.screen: tuple[object, ...] = ()
+        self.last: tuple[object, ...] | None = None
         self.awaited: dict[int, str] = {}
         self.caps = self.held = False
         self.linked = True
         self.running = asyncio.create_task(self._runs())
 
     async def _runs(self) -> None:
-        with suppress(ConnectionError):
+        try:
             await self.session.states.run()
+        except ConnectionError:
+            self.broke += 1
 
     def acts(self) -> None:
         often = [self.hears] * 6 + [self.replies] * 4 + [self.links, self.holds] * 3
@@ -107,6 +125,7 @@ class Rules:
         if not self.held:
             self.linked = not self.session.link_breaks
             self.decided["link broken"] += self.session.link_breaks
+            self.breaks += self.session.link_breaks
 
     def _why(self) -> str:
         if not self.raw:
@@ -147,6 +166,8 @@ def test_in_any_order_what_goes_out_and_when_is_what_the_rules_say() -> None:
     draw, decided = Random(SEED), Counter[str]()
 
     async def sessions() -> None:
+        real = AssertionError("a wait on the real clock")
+        patch.object(asyncio.get_running_loop(), "call_at", side_effect=real).start()
         for n in range(SESSIONS):
             rules = Rules(draw, decided)
             session = rules.session
@@ -159,6 +180,7 @@ def test_in_any_order_what_goes_out_and_when_is_what_the_rules_say() -> None:
                 got = session.sent, session.cuts, session.saying, session.states.rev()
                 expected = due, rules.cuts, rules.held, rules.rev
                 assert got == expected, step
+                assert rules.broke == rules.breaks, step
                 session.sent.clear()
             rules.running.cancel()
 
