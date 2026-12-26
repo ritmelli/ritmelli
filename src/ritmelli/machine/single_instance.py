@@ -3,6 +3,7 @@ import ctypes
 import http.client
 import time
 
+INSTANCE = r"Local\Ritmelli-8799"
 ERROR_ALREADY_EXISTS = 183
 ASFW_ANY = -1
 WAIT = 4.0

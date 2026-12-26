@@ -7,7 +7,7 @@ from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.diagnostics.journal_test import lines
 from ritmelli.machine.build import Build
-from ritmelli.transports import run
+from ritmelli.transports import run, run_journal
 from ritmelli.transports.run_test import first as first
 
 
@@ -21,7 +21,7 @@ def test_each_run_says_its_build_or_why_the_files_of_the_build_cannot_be_read(
 ) -> None:
     given = Build("1.2.0", "0" * 40, "production")
     answers = [given, None, FileNotFoundError(), UnicodeError()]
-    monkeypatch.setattr(run, "build", Mock(side_effect=answers))
+    monkeypatch.setattr(run_journal, "build", Mock(side_effect=answers))
     assert [run.main([]) for _ in answers] == [0] * 4
     starts = [each for each in told(tmp_path) if each["kind"] == "start"]
     said = [[each.get(name) for name in Build._fields] for each in starts]
