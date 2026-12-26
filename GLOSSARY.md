@@ -174,7 +174,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - registro de fora = outside record (a journal record that another process made, such as a child, the update task or the page; it enters with only the fields the app knows, and one of them out of its shape refuses it whole)
 - registro do diário = journal record (what the app tells about one thing that happened in it, as data: its kind, such as a fault or a step, a place or a code, and numbers)
 - registro M1 = M1 log (one line per dry-out, with its state, its level and the lap that emptied the ring: the last whole one or, when longer, the current one so far)
-- regra de saúde = health rule (a rule that tells something wrong that raised no error, such as a track that never leaves loading)
+- regra de saúde = health rule (a rule that compares each look with the one before and tells something wrong, with an error behind it or not, such as a track that never leaves loading or one that failed and left the deck empty)
 - relatório = report (what the app writes down to send about one error, or when the person asks: where the error was, the last steps, the outline of the state and the version)
 - relay = relay (the server of the sessions: the app asks it for the place of an invite, and the session child connects to it)
 - reprodução = playback (the feature that holds the deck, its track and its anchor)
