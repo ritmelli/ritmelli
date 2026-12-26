@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import cast
 
 from ritmelli.kernel.codec import Json, decode
 
@@ -81,9 +82,10 @@ def written(
 
 def data(shelf: Shelf, /) -> dict[str, Json]:
     waiting: list[Json] = [asdict(each) for each in shelf.waiting]
+    records = cast(tuple[dict[str, Json], ...], shelf.records)
     return {
         "version": VERSION,
-        "records": [*map(dict, shelf.records), *shelf.aside],
+        "records": [*records, *shelf.aside],
         "imported": list(shelf.imported),
         **({"waiting": waiting} if waiting else {}),
         **shelf.unknown,
