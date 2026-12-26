@@ -2,7 +2,7 @@ import itertools
 from io import BytesIO
 from pathlib import Path
 from threading import Event
-from unittest.mock import Mock, call
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
@@ -108,7 +108,7 @@ def test_an_ffmpeg_that_died_while_the_app_wrote_to_it_is_told_with_its_own_code
     file, closed = tmp_path / "audio.webm", Event()
     file.write_bytes(b"sound")
     opened = dying()
-    opened.stdin.write.side_effect = BrokenPipeError
+    opened.stdin.write.side_effect = OSError
     opened.stdin.close.side_effect = closed.set
     monkeypatch.setattr(process, "terminate", Mock())
     monkeypatch.setattr(run, "spawn", Mock(return_value=process.Child(opened)))
@@ -150,11 +150,17 @@ def test_a_cancel_holds_before_its_measure_starts_and_reaches_no_other_of_the_fi
     monkeypatch.setattr(run, "spawn_below_normal_with_stderr", spawn)
     monkeypatch.setattr(process, "terminate", terminate)
     loudness = run.FileLoudness(FFMPEG)
-    cancels = [loudness.measure("gone.webm", done) for _ in range(3)]
+    cancels = [loudness.measure("gone.webm", done) for _ in range(4)]
     starts = [each.kwargs["target"] for each in thread.call_args_list]
     cancels[0]()
     starts[0]()
-    assert (spawn.mock_calls, done.mock_calls, recorded) == ([], [call(None)], [])
+    turns = itertools.chain([cancels[3]], itertools.repeat(Mock()))
+    lock = MagicMock()
+    lock.__enter__.side_effect = lambda: next(turns)()
+    monkeypatch.setattr(loudness, "_lock", lock)
+    starts[3]()
+    assert lock.__enter__.call_count == 2
+    assert (spawn.mock_calls, done.mock_calls, recorded) == ([], [call(None)] * 2, [])
     opened = [exited(b"", None), exited(b"", None)]
     spawn.side_effect = opened
     starts[1]()

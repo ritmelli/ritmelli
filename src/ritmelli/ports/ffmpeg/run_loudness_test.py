@@ -79,7 +79,7 @@ def test_with_no_ffmpeg_there_is_no_loudness(tmp_path: Path) -> None:
 
 @pytest.mark.timeout(5)
 def test_stop_waits_for_a_measure_that_opens_then_kills_it_and_opens_no_other(
-    monkeypatch: pytest.MonkeyPatch,
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     opened = fake_ffmpeg(monkeypatch, "input()")
     spawn = run.spawn_below_normal_with_stderr
@@ -103,7 +103,7 @@ def test_stop_waits_for_a_measure_that_opens_then_kills_it_and_opens_no_other(
     go.set()
     assert (daemons, waited, done.get(timeout=2)) == ([True], True, None)
     loudness.measure("b.wav", done.put)
-    assert (done.get(timeout=2), len(opened)) == (None, 1)
+    assert (done.get(timeout=2), len(opened), recorded) == (None, 1, [])
 
 
 def test_a_measure_that_failed_is_told_and_one_of_a_quiet_file_is_not(
