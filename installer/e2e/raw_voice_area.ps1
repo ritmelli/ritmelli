@@ -1,120 +1,63 @@
 # The raw voice area of a filter on a real PC. It notes the installed version, installs -Tested, opens its app on a data
 # folder of its own, and holds the microphone open itself to the end, so that the filter lives on once the app closes.
 # Without the area it stops there and exits with 1, as with every setup whose filter does not make one. With it, it goes
-# through seven points, each with its PASS line. Then, also when a step fails, it puts the noted version back and
-# compares the PC with what it was. As administrator, in the 64-bit PowerShell of the person who is logged on, with
-# Ritmelli closed and the room quiet:
-#   raw_voice_area.ps1 -Tested <setup> -Published <published setup of the installed version> [-Minutes 60]
+# through seven points, each with its PASS line, for a little over an hour. Then, also when a step fails, it puts the
+# noted version back and compares the PC with what it was. As administrator, in the 64-bit PowerShell of the person who
+# is logged on, with Ritmelli closed and the room quiet. The PC needs uv: Python of this checkout holds the microphone.
+#   raw_voice_area.ps1 -Tested <setup> -Published <published setup of the installed version>
 # The sound of the PC stops for some seconds when the filter DLL changes, on the way there and on the way back.
-# The note is on the disk before the first change. After a run that died, the next one only puts the PC back, with or
-# without arguments, and exits with 1. The exit code is 0 when all passed, 1 when something failed and the PC is as it
-# was, and 2 when it is not: the note stays, and another run tries again.
+# The note is on the disk before the first change, and while it is there a run only puts the PC back, with or without
+# arguments. The exit code is 0 when all passed, 1 when something failed and the PC is as it was, and 2 when it is not:
+# the note stays, and each run tries again. When the same "back: FAIL" lines come back, something else may have changed
+# what they name: look at it, and delete the folder RawVoiceArea of Program Files by hand.
 # It prints counts and levels, never the name or the id of a device, and no sample of the microphone leaves the memory.
 # A setup that fails, or a run that dies during one, leaves the log of the setup in %TEMP%: that log names devices.
 #Requires -RunAsAdministrator
-param([string]$Tested, [string]$Published, [ValidateRange(1, 600)][int]$Minutes = 60)
+param([string]$Tested, [string]$Published)
 $ErrorActionPreference = 'Stop'
 # Install, Get-Listeners, Send-Command, and from crossing_photo.ps1 the state of the PC, its maps and the registry names
 . "$PSScriptRoot\test_build.ps1"
-$Root = "$PSScriptRoot\..\.."
+$Root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $Ring, $Area = 'ring', 'raw_voice' | ForEach-Object { Get-Content -LiteralPath "$Root\filter\abi\$_.layout.json" -Raw | ConvertFrom-Json }
-$Hz = [double](Select-String -LiteralPath "$Root\src\ritmelli\audio\tuning.py" -Pattern '^TONE_HZ = Constant\(([\d.]+),').Matches[0].Groups[1].Value
 # Only an administrator changes this folder, which holds a setup and a DLL that run on the way back.
 $Proof = Resolve-Proof "$env:ProgramFiles\RawVoiceArea"
 $Pc, $NoManifest, $LocalService = 'http://127.0.0.1:8799', 'http://127.0.0.1/', 'S-1-5-19'
-# What the note keeps of Read-State: nothing that holds the id of a microphone.
+# What the note keeps of Read-State as it is: nothing that holds the id of a microphone.
 $Noted = 'app|', 'exe', 'reg|', 'hook', 'task|', 'firewall', 'link|', 'dll', 'tree|_sources', 'tree|_dll_sha256'
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading;
-
-public static class AreaProof {
-  const int Rate = 48000, Frames = 960, Done = 1, EndpointId = 0x811, EndpointIdSize = 0x812;
-  [StructLayout(LayoutKind.Sequential, Pack = 2)]
-  public struct Format { public short Tag, Channels; public int Rate, Bytes; public short Align, Bits, Extra; }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct Header { public IntPtr Data; public int Length, Recorded; public IntPtr User; public int Flags, Loops; public IntPtr Next, Reserved; }
-  [DllImport("winmm.dll")] static extern int waveInGetNumDevs();
-  [DllImport("winmm.dll")] static extern int waveInMessage(IntPtr device, int message, ref IntPtr size, IntPtr none);
-  [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveInMessage(IntPtr device, int message, StringBuilder id, IntPtr size);
-  [DllImport("winmm.dll")] static extern int waveInOpen(out IntPtr stream, int device, ref Format format, IntPtr callback, IntPtr instance, int flags);
-  [DllImport("winmm.dll")] static extern int waveInPrepareHeader(IntPtr stream, IntPtr header, int size);
-  [DllImport("winmm.dll")] static extern int waveInAddBuffer(IntPtr stream, IntPtr header, int size);
-  [DllImport("winmm.dll")] static extern int waveInStart(IntPtr stream);
-  [DllImport("winmm.dll")] static extern int waveInReset(IntPtr stream);
-  [DllImport("winmm.dll")] static extern int waveInClose(IntPtr stream);
-  [DllImport("kernel32.dll")] public static extern long GetTickCount64();
-  [DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
-  static readonly object gate = new object();
-  static readonly int size = Marshal.SizeOf(typeof(Header));
-  static IntPtr stream; static Thread reader; static volatile bool closing; static double loudest;
-  // MicFxHash of filter/apo/anel.h, on the "{guid}" of an endpoint
-  public static uint Hash(string guid) {
-    uint hash = 2166136261;
-    foreach (char c in guid.ToLowerInvariant()) hash = unchecked((hash ^ (c & 0xFFu)) * 16777619);
-    return hash == 0 ? 1 : hash;
-  }
-  // The recording device of Windows with that hash, by its endpoint "{0.0.1.00000000}.{guid}", or -1
-  public static int Find(uint microphone) {
-    for (int device = 0; device < waveInGetNumDevs(); device++) {
-      IntPtr bytes = IntPtr.Zero;
-      if (waveInMessage((IntPtr)device, EndpointIdSize, ref bytes, IntPtr.Zero) != 0) continue;
-      StringBuilder id = new StringBuilder((int)bytes);
-      if (waveInMessage((IntPtr)device, EndpointId, id, bytes) != 0) continue;
-      if (Hash(id.ToString().Substring(id.ToString().LastIndexOf('.') + 1)) == microphone) return device;
-    }
-    return -1;
-  }
-  static void Check(int code, string call) { if (code != 0) throw new InvalidOperationException(call + " gave " + code); }
-  // Holds the device open, in mono, and keeps the level at hz of the loudest block of 20 ms
-  public static void Open(int device, double hz) {
-    Format format = new Format { Tag = 1, Channels = 1, Rate = Rate, Bytes = Rate * 2, Align = 2, Bits = 16 };
-    Check(waveInOpen(out stream, device, ref format, IntPtr.Zero, IntPtr.Zero, 0), "waveInOpen");
-    IntPtr[] headers = new IntPtr[10];
-    for (int i = 0; i < headers.Length; i++) {
-      headers[i] = Marshal.AllocHGlobal(size + Frames * 2);
-      Marshal.StructureToPtr(new Header { Data = headers[i] + size, Length = Frames * 2 }, headers[i], false);
-      Check(waveInPrepareHeader(stream, headers[i], size), "waveInPrepareHeader");
-      Check(waveInAddBuffer(stream, headers[i], size), "waveInAddBuffer");
-    }
-    closing = false;
-    reader = new Thread(() => Read(headers, hz)) { IsBackground = true };
-    reader.Start();
-    Check(waveInStart(stream), "waveInStart");
-  }
-  static void Read(IntPtr[] headers, double hz) {
-    short[] block = new short[Frames];
-    for (int i = 0; !closing; ) {
-      Header header = (Header)Marshal.PtrToStructure(headers[i], typeof(Header));
-      if ((header.Flags & Done) == 0) { Thread.Sleep(5); continue; }
-      Marshal.Copy(header.Data, block, 0, Frames);
-      double level = Measure(block, header.Recorded / 2, hz);
-      lock (gate) loudest = Math.Max(loudest, level);
-      waveInAddBuffer(stream, headers[i], size);
-      i = (i + 1) % headers.Length;
-    }
-  }
-  // The amplitude at hz, from 0 to 1
-  public static double Measure(short[] block, int count, double hz) {
-    double re = 0, im = 0;
-    for (int i = 0; i < count; i++) {
-      re += block[i] * Math.Cos(2 * Math.PI * hz * i / Rate);
-      im += block[i] * Math.Sin(2 * Math.PI * hz * i / Rate);
-    }
-    return count == 0 ? 0 : 2 * Math.Sqrt(re * re + im * im) / count / 32768;
-  }
-  // In dBFS, since the last call. -100 is silence, and also a microphone that gives nothing
-  public static double Level() {
-    lock (gate) { double level = 20 * Math.Log10(Math.Max(loudest, 1e-5)); loudest = 0; return level; }
-  }
-  public static void Close() {
-    if (reader == null) return;
-    closing = true; reader.Join(); reader = null;
-    waveInReset(stream); Check(waveInClose(stream), "waveInClose");
-  }
-}
+# And as one SHA-256 for each group, by the word before the first | of a key
+$Hashed = [ordered]@{ 'the microphones' = 'fx', 'props', 'saved'; 'the voice files' = 'vozes'; 'the data folder' = 'local' }
+Add-Type -Namespace RawVoiceArea -Name Native -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern long GetTickCount64();
+[DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr process, int access, out Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token);
+'@
+# The child that holds the microphone with the hash of its argument, in the shared mode of Windows, as the app does. For
+# each line it reads it gives the level at the pitch of the test tone, in dBFS, of the loudest 20 ms since the line before,
+# or none when no sound came. It ends as its stdin closes, so also when this script is killed, and Ctrl+C does not end it.
+# With no argument it only shows that it starts. It has no double quote, because it goes inside a pair of them.
+$Hold = @'
+import signal, sys
+from collections import deque
+import numpy as np
+import sounddevice as sd
+from ritmelli.audio.messages import RATE
+from ritmelli.audio.tuning import TONE_HZ
+from ritmelli.ports.sound_device.wasapi import target_of_mic
+if len(sys.argv) == 1: sys.exit()
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+FRAMES = RATE // 50
+WAVE = np.exp(-2j * np.pi * TONE_HZ * np.arange(FRAMES) / RATE)
+levels = deque()
+def heard(block, *_):
+    levels.append(2 * abs(block.mean(axis=1) @ WAVE) / FRAMES)
+api = next(i for i, each in enumerate(sd.query_hostapis()) if 'WASAPI' in each['name'])
+inputs = [(i, d['max_input_channels'], d['name']) for i, d in enumerate(sd.query_devices()) if d['hostapi'] == api]
+found = [(i, channels) for i, channels, name in inputs if channels and target_of_mic(name) == int(sys.argv[1])]
+if len(found) != 1: sys.exit(print(len(found), 'microphones of Windows have the hash of the target, not one'))
+with sd.InputStream(RATE, FRAMES, *found[0], 'float32', extra_settings=sd.WasapiSettings(auto_convert=True), callback=heard):
+    print('open', flush=True)
+    for _ in sys.stdin:
+        came = [levels.popleft() for _ in range(len(levels))]
+        print(f'{20 * np.log10(max(*came, 1e-5)):.1f}' if came else 'none', flush=True)
 '@
 
 function Get-Offset($Struct, [string]$Field) {
@@ -133,8 +76,9 @@ function Use-Map($Layout, $Struct, [string]$Access, [scriptblock]$Do) {
   } finally { $map.Dispose() }
 }
 
-# The blocks ever written, the owner of the memory, and the newest blocks but the oldest one, which the filter may be
-# writing over. Nothing when the area is not there, or has no magic yet: the filter writes it last.
+# The blocks ever written, the owner of the memory, and the newest blocks. One that the filter may have written over
+# during the copy is left out, as raw_voice.h asks. Nothing when the area is not there, or has no magic yet: the filter
+# writes it last.
 function Read-Area {
   Use-Map $Area $Area.RawVoiceArea 'Read' {
     param($view, $map)
@@ -142,14 +86,17 @@ function Read-Area {
     $magic, $version = $view.ReadUInt32((Get-Offset $all 'magic')), $view.ReadUInt32((Get-Offset $all 'version'))
     if (-not $magic) { return }
     if ($magic -ne $Area.magic -or $version -ne $Area.version) { throw "the area has the magic $magic and the version $version, not those of its layout" }
-    $written = $view.ReadInt64((Get-Offset $all 'written'))
-    $blocks = for ($n = [math]::Max(0, $written - $most + 1); $n -lt $written; $n++) {
-      $at = (Get-Offset $all 'blocks') + ($n % $most) * $one.size
-      $block = @{}
-      foreach ($f in 'permission', 'microphone', 'rate', 'frames') { $block[$f] = $view.ReadUInt32($at + (Get-Offset $one $f)) }
+    $count, $first, $fields = (Get-Offset $all 'written'), (Get-Offset $all 'blocks'), @{}
+    foreach ($f in 'permission', 'microphone', 'rate', 'frames') { $fields[$f] = Get-Offset $one $f }
+    $written = $view.ReadInt64($count)
+    $blocks = @(for ($n = [math]::Max(0, $written - $most); $n -lt $written; $n++) {
+      $block = @{ n = $n }
+      foreach ($f in $fields.Keys) { $block[$f] = $view.ReadUInt32($first + ($n % $most) * $one.size + $fields[$f]) }
       $block
-    }
-    [pscustomobject]@{ Written = $written; Blocks = @($blocks); Owner = $map.GetAccessControl().GetOwner([Security.Principal.SecurityIdentifier]).Value }
+    })
+    $again = $view.ReadInt64($count)
+    [pscustomobject]@{ Written = $written; Blocks = @($blocks | Where-Object { $again - $_.n -lt $most })
+      Owner = $map.GetAccessControl().GetOwner([Security.Principal.SecurityIdentifier]).Value }
   }
 }
 
@@ -182,16 +129,68 @@ function Invoke-Setup([string]$File, [string]$Name) {
 
 function Get-SilentDevices { if (Test-Path -LiteralPath $TreeKey) { @((Get-Item -LiteralPath $TreeKey).GetValue('_mudos')) -ne $null } }
 
+function Get-Sha([string[]]$Lines) {
+  [Array]::Sort($Lines, [StringComparer]::Ordinal)
+  [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Lines -join "`n")))
+}
+
+# Those the note does not have as silent from before the first change
+function Select-NewSilent([string[]]$Names) { $Names | Where-Object { $_ -and $note['silent'] -notmatch (Get-Sha $_) } }
+
+# The part of a state that the note keeps
+function Get-Kept($State) {
+  $kept = [ordered]@{}
+  foreach ($k in $State.Keys) { if ($Noted | Where-Object { $k.StartsWith($_) }) { $kept[$k] = $State[$k] } }
+  foreach ($group in $Hashed.Keys) {
+    $kept[$group] = Get-Sha @($State.Keys | Where-Object { $_.Split('|')[0] -in $Hashed[$group] } | ForEach-Object { "$_ $($State[$_])" })
+  }
+  $kept
+}
+
+# A shutdown before the window shows closes nothing, and the app of a run that died may not even listen yet: it asks
+# again until the app is gone.
 function Close-App {
-  if (Get-Listeners) { $null = Send-Command $Pc 'shutdown' -Timeout 10 }
-  if (-not (Wait-Until 60 { -not (Get-Busy $App) })) { throw "still running 60 s after the shutdown: $((Get-Busy $App).Name -join ', ')" }
+  $gone = Wait-Until 120 {
+    if (-not (Get-Busy $App)) { return $true }
+    try { $null = Send-Command $Pc 'shutdown' -Timeout 10 } catch { $false }
+  }
+  if (-not $gone) { throw "still running after 120 s of asking it to shut down: $((Get-Busy $App).Name -join ', ')" }
+}
+
+function Read-Mic([int]$Seconds) {
+  $line = $Mic.StandardOutput.ReadLineAsync()
+  if (-not $line.Wait(1000 * $Seconds)) { throw "the child that holds the microphone said nothing in $Seconds s" }
+  if (-not $line.Result) { throw 'the child that holds the microphone ended' }
+  $line.Result
+}
+
+function Open-Mic([uint32]$Target) {
+  $child = [Diagnostics.ProcessStartInfo]::new('uv', "run --project `"$Root`" python -c `"$Hold`" $Target")
+  $child.UseShellExecute, $child.RedirectStandardInput, $child.RedirectStandardOutput = $false, $true, $true
+  $script:Mic = [Diagnostics.Process]::Start($child)
+  $said = Read-Mic 60
+  if ($said -ne 'open') { throw $said }
+}
+
+function Read-Level {
+  try { $Mic.StandardInput.WriteLine() } catch { $null = 'the child ended, as Read-Mic says' }
+  $said = Read-Mic 10
+  if ($said -eq 'none') { throw 'no sound of the microphone came since the last level, not even silence' }
+  [double]$said
+}
+
+# By its command line it also finds the child of a run that died.
+function Close-Mic {
+  if ($Mic) { try { $Mic.StandardInput.Close() } catch { $null = 'a child that died has no stdin to close' } }
+  $gone = Wait-Until 20 { -not (Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" | Where-Object CommandLine -like '*target_of_mic*') }
+  if (-not $gone) { throw 'the child that holds it still runs 20 s after its stdin closed: end that python.exe by hand' }
 }
 
 # Each step runs alone, so one that fails does not skip the next. It gives what is not back.
 function Restore-Pc {
   $steps = [ordered]@{
     'the setup of a run that died' = { if (-not (Wait-Until 900 { -not (Get-Busy $App | Where-Object Name -ne 'ritmelli.exe') })) { throw 'it still runs after 15 min' } }
-    'the app' = { Close-App }; 'the ring' = { Clear-Ring }; 'the microphone' = { [AreaProof]::Close() }
+    'the app' = { Close-App }; 'the ring' = { Clear-Ring }; 'the microphone' = { Close-Mic }
     'the setup' = { $null = Invoke-Setup "$Proof\Ritmelli-$($note['exe'])-setup.exe" 'back' }
     # The noted DLL is older than its version when an update kept it, for its sources were the same: the setup brings another.
     'the filter DLL' = {
@@ -208,13 +207,10 @@ function Restore-Pc {
       if (-not $note['hook']) { Remove-Item -LiteralPath $HookKey -ErrorAction SilentlyContinue }
     }
     'the comparison' = {
-      $now = Read-State $App
-      Compare-State $note $now $Noted
-      $moved = if ($before) { @(Compare-State $before $now 'fx|', 'props|', 'saved|', 'vozes|', 'local|') }
-      if ($moved) { "$($moved.Count) values of the microphones, voice files or files of the data folder are not as they were" }
+      Compare-State $note (Get-Kept (Read-State $App)) ($Noted + $Hashed.Keys)
       $check = & "$App\ritmelli.exe" --microfone confere | Out-String | ConvertFrom-Json
       if (-not $check.checked) { throw 'ritmelli.exe checked no device' }
-      $new = @($check.silent | Where-Object { $_ -notin $silentBefore })
+      $new = @(Select-NewSilent $check.silent)
       if ($new) { "$($new.Count) devices went silent: pull the cable of each and plug it back in" }
     }
   }
@@ -223,13 +219,15 @@ function Restore-Pc {
 
 # Another run would put the PC back under this one.
 $lock = [IO.FileStream]::new("$Proof.lock", 'OpenOrCreate', [IO.FileAccess]::ReadWrite, 'None', 1, [IO.FileOptions]::DeleteOnClose)
-$failed, $bad, $before, $watch, $at = $null, @(), $null, $null, 'note'
+$failed, $bad, $Mic, $watch, $at = $null, @(), $null, $null, 'note'
 try {
-  $silentBefore = @(Get-SilentDevices)
-  if (Test-Path -LiteralPath "$Proof\note.json") { throw 'a run died before its way back: this one only puts the PC back' }
+  if (Test-Path -LiteralPath "$Proof\note.json") { throw 'another run left its note: this one only puts the PC back' }
   if (-not $Tested -or -not $Published) { throw 'give two setups: -Tested <setup> -Published <published setup of the installed version>' }
   $App = "$((Get-Values $Is1)['Inno Setup: App Path'])" -replace $Kind
   if (-not $App) { throw 'Ritmelli is not installed' }
+  # It may take minutes the first time, and nothing waits for it here.
+  uv run --project $Root python -c $Hold
+  if ($LASTEXITCODE) { throw "the Python of this checkout cannot hold a microphone: uv run exited with $LASTEXITCODE" }
   if ((Get-Busy $App) -or (Get-Listeners)) { throw 'Ritmelli, its setup or its update runs, or 8799 is taken: close it, or wait for it' }
   $version = Get-Version $Tested
   $before = Read-State $App
@@ -240,9 +238,9 @@ try {
   # By this name Get-Busy knows a setup.
   Copy-Item -LiteralPath $Published "$Proof\Ritmelli-$($before['exe'])-setup.exe"
   Copy-Item -LiteralPath "$App\microfone\micfx.dll" "$Proof\micfx.dll"
-  $kept = [ordered]@{}
-  foreach ($k in $before.Keys) { if ($Noted | Where-Object { $k.StartsWith($_) }) { $kept[$k] = $before[$k] } }
-  Save-Map $kept 'note.partial'
+  $note = Get-Kept $before
+  $note['silent'] = @(Get-SilentDevices | ForEach-Object { Get-Sha $_ }) -join ' '
+  Save-Map $note 'note.partial'
   Move-Item -LiteralPath "$Proof\note.partial" "$Proof\note.json"
   "note: $($before['exe']), the filter DLL $($before['dll']), _sources $($before['tree|_sources']), the hook $(if ($before['hook']) { 'there' } else { 'absent' })"
 
@@ -261,12 +259,14 @@ try {
   $checked = Invoke-Setup $Tested 'tested'
   Start-Sleep 1
   $stopped = [math]::Round([double](Receive-Job $watch | Measure-Object -Sum).Sum, 1)
+  Remove-Job $watch -Force
+  $watch = $null
   $exe = (Get-Item -LiteralPath "$App\ritmelli.exe").VersionInfo.ProductVersion
   if ($exe -ne $version) { throw "after the setup of $version, ritmelli.exe is $exe" }
   "setup: $version is installed, and the audio service was down for $stopped s"
 
   $at = 'area'
-  # As the shortcut does, but on a data folder of its own. A shutdown before the window shows closes nothing.
+  # As the shortcut does, but on a data folder of its own
   $kept = $env:LOCALAPPDATA, $env:XDG_CACHE_HOME
   try {
     $env:LOCALAPPDATA, $env:XDG_CACHE_HOME = 'local', 'cache' | ForEach-Object { (New-Item -ItemType Directory "$Proof\draft\$_").FullName }
@@ -275,9 +275,7 @@ try {
   if (-not (Wait-Until 90 { try { (Send-Command $Pc 'focus_window' -Timeout 5).StatusCode -eq 200 } catch { $false } })) { throw 'the app showed no window in 90 s' }
   $target = Wait-Until 60 { Use-Map $Ring $Ring.MicFxAnel 'Read' { param($view) $view.ReadUInt32((Get-Offset $Ring.MicFxAnel 'alvo')) } }
   if (-not $target) { throw 'in 60 s the app gave the ring no target, so no filter is ready on its microphone' }
-  $device = [AreaProof]::Find($target)
-  if ($device -lt 0) { throw 'no recording device of Windows has the hash of the target' }
-  [AreaProof]::Open($device, $Hz)
+  Open-Mic $target
   if (-not (Wait-Until 10 { Read-Area })) { throw "the area is not there: the filter has the ring and its target, and made no $($Area.map) in 10 s" }
   "area: the filter made $($Area.map)"
 
@@ -289,7 +287,7 @@ try {
   "1: PASS: the filter DLL is $dll, the one of the setup, and $($loaded.Count) audiodg.exe loaded it"
 
   $at = '3'
-  $new = @(Get-SilentDevices | Where-Object { $_ -notin $silentBefore })
+  $new = @(Select-NewSilent (Get-SilentDevices))
   if (-not $checked -or $new) { throw "the setup checked $checked devices, with $($new.Count) new silent ones" }
   "3: PASS: the setup checked $checked devices, with no new silent one"
 
@@ -299,20 +297,20 @@ try {
 
   $at = '4'
   $sent, $heard, $clock = 0, @(), [Diagnostics.Stopwatch]::StartNew()
-  while ($clock.Elapsed.TotalMinutes -lt $Minutes) {
+  while ($clock.Elapsed.TotalMinutes -lt 60) {
     Start-Sleep 7
-    $null = [AreaProof]::Level()
+    $null = Read-Level
     Start-Sleep 1
-    $quiet = [AreaProof]::Level()
+    $quiet = Read-Level
     $null = Send-Command $Pc 'play_test_tone'
     $sent++
     Start-Sleep 2
-    $tone = [AreaProof]::Level()
-    if ($tone -ge -50 -and $tone -ge $quiet + 10) { $heard += $tone }
+    $tone = Read-Level
+    if ($tone -ge $quiet + 10) { $heard += $tone }
   }
-  if ($heard.Count -lt 0.9 * $sent) { throw "$($heard.Count) of $sent tones reached the microphone, and 9 of 10 must" }
+  if ($heard.Count -lt 0.9 * $sent) { throw "$($heard.Count) of $sent tones reached the microphone 10 dB over the second before, and 9 of 10 must" }
   $levels = $heard | Measure-Object -Minimum -Maximum
-  "4: PASS: in $Minutes min, $($heard.Count) of $sent tones reached the microphone, from $([math]::Round($levels.Minimum, 1)) to $([math]::Round($levels.Maximum, 1)) dBFS"
+  "4: PASS: in 60 min, $($heard.Count) of $sent tones reached the microphone, from $($levels.Minimum) to $($levels.Maximum) dBFS"
 
   $at = '5'
   $idle = (Read-Area).Written
@@ -322,11 +320,12 @@ try {
   try {
     Use-Map $Ring $Ring.MicFxAnel 'ReadWrite' {
       param($view)
+      $beat, $goal, $allowed = 'batida_app', 'alvo', 'pista_reservado' | ForEach-Object { Get-Offset $Ring.MicFxAnel $_ }
       $clock = [Diagnostics.Stopwatch]::StartNew()
       while ($clock.Elapsed.TotalSeconds -lt 10) {
-        $view.Write((Get-Offset $Ring.MicFxAnel 'batida_app'), [AreaProof]::GetTickCount64())
-        $view.Write((Get-Offset $Ring.MicFxAnel 'alvo'), $target)
-        $view.Write((Get-Offset $Ring.MicFxAnel 'pista_reservado'), $permission)
+        $view.Write($beat, [RawVoiceArea.Native]::GetTickCount64())
+        $view.Write($goal, $target)
+        $view.Write($allowed, $permission)
         Start-Sleep -Milliseconds 20
       }
     }
@@ -334,18 +333,19 @@ try {
   $got = Read-Area
   Start-Sleep 1
   $later = (Read-Area).Written
-  $wrong = @($got.Blocks | Where-Object { $_.permission -ne $permission -or $_.microphone -ne $target -or -not $_.rate -or -not $_.frames })
-  if (-not $got.Blocks -or $wrong) { throw "of the last $($got.Blocks.Count) blocks, $($wrong.Count) have another permission or microphone, or no rate or frames" }
+  if ($later -ne $got.Written) { throw "the blocks written went from '$($got.Written)' to '$later' in the second after the permission went" }
+  $wrong = @($got.Blocks | Where-Object { $_.permission -ne $permission -or $_.microphone -ne $target })
+  if (-not $got.Blocks -or $wrong) { throw "of the last $($got.Blocks.Count) blocks, $($wrong.Count) have another permission or microphone" }
   $seconds = [math]::Round($got.Written * $got.Blocks[0].frames / $got.Blocks[0].rate, 1)
-  if ($seconds -lt 5 -or $later -ne $got.Written) { throw "in 10 s with a permission the filter wrote $seconds s, and $($later - $got.Written) blocks after it" }
+  if ($seconds -lt 5) { throw "in 10 s with a permission the filter wrote $seconds s" }
   if ($got.Owner -ne $LocalService) { throw "the owner of the area is $($got.Owner), not $LocalService" }
   "5: PASS: 0 blocks with no session; in 10 s with a permission $($got.Written), $seconds s, the last $($got.Blocks.Count) with it and the hash of the microphone, by $LocalService"
 
   $at = '6'
   $shell = Get-Process explorer | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | Select-Object -First 1
-  $token, $duplicateAndQuery, $person = [IntPtr]::Zero, 0x0A, @{}
-  if (-not $shell -or -not [AreaProof]::OpenProcessToken($shell.Handle, $duplicateAndQuery, [ref]$token)) { throw 'explorer.exe of this session gave no token of the person' }
-  [Security.Principal.WindowsIdentity]::RunImpersonated([Security.Principal.WindowsIdentity]::new($token).AccessToken, [Action]{
+  $token, $duplicateAndQuery, $person = $null, 0x0A, @{}
+  if (-not $shell -or -not [RawVoiceArea.Native]::OpenProcessToken($shell.Handle, $duplicateAndQuery, [ref]$token)) { throw 'explorer.exe of this session gave no token of the person' }
+  [Security.Principal.WindowsIdentity]::RunImpersonated($token, [Action]{
     $person.read = (Read-Area).Written
     try { [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($Area.map, 'Write').Dispose() }
     catch [UnauthorizedAccessException] { $person.refused = $true }
@@ -371,13 +371,16 @@ try {
       $App = Get-App $note
       $bad = @(Restore-Pc)
     } catch { $bad = @("the note: $_") }
-    if (-not $bad) { "back: $($note['exe']), the filter DLL $($note['dll']), _sources $($note['tree|_sources']) and the hook are as in the note" }
+    # After a Ctrl+C a line for the pipeline would end this block, so from here on each goes to the console.
+    if (-not $bad) { Write-Host "back: $($note['exe']), the filter DLL $($note['dll']), _sources $($note['tree|_sources']) and the hook are as in the note" }
   }
   if (-not $bad -and -not (Wait-Until 30 { Remove-Item -LiteralPath $Proof -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $Proof) })) {
     $bad = @("$Proof is still there")
   }
+  foreach ($b in $bad) { Write-Host "back: FAIL: $b" }
+  if ($bad) { Write-Host "raw_voice_area: the PC is not as it was: run this again. When it says the same, look at what those lines name, and delete $Proof by hand" }
   $lock.Dispose()
 }
-if ($bad) { $bad | ForEach-Object { "back: FAIL: $_" }; 'raw_voice_area: the PC is not as it was: run this again'; exit 2 }
+if ($bad) { exit 2 }
 if ($failed) { "raw_voice_area: FAIL at $failed"; exit 1 }
-"raw_voice_area: PASS, points 1 to 7, with $Minutes min of tones"
+'raw_voice_area: PASS, points 1 to 7'

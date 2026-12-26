@@ -1,6 +1,7 @@
 # The build that clean_machine.ps1, machine_setup.ps1 and run_mode.ps1 install: its setup, checked
 # against build-info.json, its silent install, the hook a test build needs, and helpers to talk to
 # the running app on port 8799. Dot-source it; it dot-sources crossing_photo.ps1.
+# raw_voice_area.ps1 takes from it only the silent install and the helpers of port 8799, for setups that it is given.
 . "$PSScriptRoot\crossing_photo.ps1"
 $Silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 
