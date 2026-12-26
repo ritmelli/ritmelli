@@ -86,9 +86,8 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     plays(ring, host, voice[4], music[4], music=music[4], silent=True)
     plays(ring, host, voice[5], quiet, silent=True, marked=True)
     plays(ring, host, voice[6], music[6], mute=True, music=music[6])
-    ring.heartbeat(False)
     seq = ring.preset(halving(RATE))
-    plays(ring, host, voice[7], halved[7] + music[7], music=music[7])
+    plays(ring, host, voice[7], halved[7] + music[7], mute=False, music=music[7])
     assert ring.preset_state() == (seq, 0)
     plays(ring, host, voice[8], music[8], mute=True, music=music[8])
     dies = layout.constants["MICFX_APP_MS"]
@@ -105,6 +104,7 @@ def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
     host.lock()
     assert len(ring.readers()) == places
     plays(ring, host, voice[9], quiet)
+    plays(ring, host, voice[9], halved[9] + quiet)
     plays(ring, host, voice[9], quiet, mute=True)
     plays(ring, host, voice[9], quiet, track=track)
 
