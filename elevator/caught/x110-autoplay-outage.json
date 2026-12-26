@@ -6,5 +6,5 @@
     {"file": "src/ritmelli/features/window/on_position_read_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:25:57+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/window/shutdown_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:25:57+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "0ab921579072e39243688f16e3b309bd95a70c590dc1a42160f1b418cb085530"
+  "fingerprint": "a89e36664f4aef99372e9bda68bb52023f870c58e8cc3592656820d03535c1b0"
 }
