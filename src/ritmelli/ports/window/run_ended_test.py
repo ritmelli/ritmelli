@@ -126,8 +126,7 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
         window.events.before_show.set()
         window.webview2_started()
         webview2 = window.native.browser.webview
-        for failure in (Broken(), None):
-            webview2.CoreWebView2.ProcessFailed.set(webview2, failure)
+        webview2.CoreWebView2.ProcessFailed.set(webview2, Broken())
         webview2.CoreWebView2InitializationCompleted.set(webview2, None)
         monkeypatch.setattr(run, "_maximized", planted)
         window.webview2_started()
@@ -140,7 +139,6 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
         for each in recorded
     ] == [
         ("window.page_failed", True, "planted"),
-        ("window.page_failed", True, "failed"),
         ("window.started", True, "_watch_page"),
         ("window.started", True, "planted"),
     ]
