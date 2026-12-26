@@ -34,7 +34,7 @@ from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
 from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
-from ritmelli.kernel.command import discover
+from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
@@ -164,10 +164,9 @@ def remote_token(data_folder: Path, /) -> str:
     return token
 
 
-def served(port: int, invite: str | None = None, /) -> Served:
-    registry = discover(ritmelli.features)
-    data_folder = folder.found(folder.base())
-    token = remote_token(data_folder)
+def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
+    """Starts the sources, and gives the keeper with the state the app opens with and
+    the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
     loaded = loaded.put(
         consent.started(
@@ -187,6 +186,14 @@ def served(port: int, invite: str | None = None, /) -> Served:
     keeper = Keeper(
         boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
     )
+    return keeper, setup
+
+
+def served(port: int, invite: str | None = None, /) -> Served:
+    registry = discover(ritmelli.features)
+    data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
+    keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
@@ -202,7 +209,11 @@ def served(port: int, invite: str | None = None, /) -> Served:
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
     keeper.post(VoiceSoundStarted())
-    print("sound started at music level", loaded[MixState].volume, flush=True)
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
     keeper.start()
     gc.freeze()
     stop_health = health.start(keeper.snapshot, meter, data_folder)
