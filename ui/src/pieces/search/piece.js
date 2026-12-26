@@ -9,7 +9,7 @@ import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
@@ -403,8 +403,7 @@ export function mount(root, { send, mirror, t }) {
    * @param {string} video
    */
   function broughtBy(video) {
-    const download = mirror.state.library?.downloads.find((each) => each.id === `youtube:${video}`);
-    return download?.record_id ?? video;
+    return downloadOf(mirror.state, video)?.record_id ?? video;
   }
 
   /**
