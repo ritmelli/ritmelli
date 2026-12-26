@@ -31,8 +31,6 @@ const FEWEST = 3;
 const PAGE = 20;
 const LAST = 200;
 const DRY = 2;
-/** The next page is asked for this far before the end of the list shows, in the window and in the box that scrolls. */
-const AHEAD = "0px 0px 600px 0px";
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
 const LINK =
   /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
@@ -120,12 +118,14 @@ export function mount(root, { send, mirror, t }) {
     : `<span class="get">${icon("download")}</span>${gauge}<span class="kept">${icon("check")}</span>`;
   const count = made("span", "count");
   const retry = made("button", "retry", t("search.retry"));
-  const watcher = new IntersectionObserver(
+  const watcher = (/** @type {string} */ scrollMargin) => new IntersectionObserver(
     (seen) => {
       if (seen.some((each) => each.isIntersecting)) next();
     },
-    { rootMargin: AHEAD, scrollMargin: AHEAD },
+    { scrollMargin },
   );
+  const ahead = watcher("0px 0px 600px 0px");
+  const atEnd = watcher("0px");
   /** @type {Looked | null} */
   let looked = null;
   /** @type {readonly Hit[]} */
@@ -227,9 +227,14 @@ export function mount(root, { send, mirror, t }) {
     if (!now.stuck) again();
   }
 
+  /**
+   * Waits for the end of the YouTube rows to come within 600 px, or to show while the desk has records of the shelf
+   * under it: a page that came earlier would push them away before a person could click one.
+   */
   function again() {
-    watcher.disconnect();
-    watcher.observe(tail);
+    ahead.disconnect();
+    atEnd.disconnect();
+    (lit && !shelf.hidden ? atEnd : ahead).observe(tail);
   }
 
   function hide() {
