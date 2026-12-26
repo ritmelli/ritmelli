@@ -5,20 +5,17 @@ from typing import override
 import pytest
 
 from ritmelli.audio.device import Nothing
-from ritmelli.audio.feeder_test import opener
-from ritmelli.audio.lap_test import no_dll
-from ritmelli.audio.sound import Sound
-from ritmelli.audio.sound_test import Heard, Realtime, drawer
+from ritmelli.audio.quick_sound_cache_test import idle
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine.watch import parts
 from ritmelli.machine.watch.parts import Part
 from ritmelli.reports.allowlist_test import SECRETS
 
 
-def scripted(seconds: str, /) -> Part:
+def scripted(seconds: str, began: float = 0.0, /) -> Part:
     """At a dot it went on, at an x it stands still, and after the last it goes on."""
     asked = iter(seconds)
-    return Part("stall.sound", 3.0, lambda: (next(asked, ".") == ".", None), 0.0)
+    return Part("stall.sound", 3.0, lambda: (next(asked, ".") == ".", None), began)
 
 
 def told_at(recorded: Told, seconds: str, /) -> list[int]:
@@ -59,9 +56,7 @@ def test_a_sound_stuck_in_a_driver_is_told_from_its_first_block_with_its_line(
         def voice(self) -> None:
             held(*SECRETS)
 
-    sound = Sound(
-        lambda: None, no_dll, opener(), drawer(), 1, Realtime(), Heard(), None, None
-    )
+    sound = idle()
     monkeypatch.setattr(parts.audio, "meter", sound.meter)
     sound.use(Driver(), 0)
     sound.start()
