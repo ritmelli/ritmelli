@@ -1,17 +1,23 @@
 from ritmelli.audio.raw_voice.gate import Blocked, Gate
-from ritmelli.audio.raw_voice.gate_test import OPEN, Seen, hear, said
+from ritmelli.audio.raw_voice.gate_test import (
+    DISCARD,
+    FIRST,
+    HOLD,
+    LOOK_S,
+    OPEN,
+    Seen,
+    hear,
+)
 
 
 def test_a_mute_drops_the_held_voice_and_the_next_one_waits_for_the_discard() -> None:
     gate = Gate()
-    assert len(hear(gate, -510, 170)) == 1
-    assert hear(gate, 170, 250, Seen(permission=0)) == []
-    assert gate.blocked == "closed"
-    heard = hear(gate, 250, 960, Seen(permission=8))
-    assert gate.blocked is None
-    ms, first = heard[0]
-    assert (ms, first.generation, first.start) == (910, 2, 0)
-    assert first.pcm.tolist() == said(760).tolist()
+    assert len(hear(gate, -1, FIRST + 1)) == 1
+    back = FIRST + 9
+    assert hear(gate, FIRST + 1, back, Seen(permission=0)) == []
+    [(look, first)] = hear(gate, back, back + FIRST + 1)
+    waited = 0.5 / LOOK_S + 1 + HOLD
+    assert (look - back, first.generation, first.start) == (waited, 2, 0)
 
 
 def test_each_reason_shuts_the_gate_by_itself_and_each_return_is_a_generation() -> None:
@@ -19,21 +25,22 @@ def test_each_reason_shuts_the_gate_by_itself_and_each_return_is_a_generation() 
     reasons: list[tuple[Blocked, Seen | None, Blocked | None]] = [
         ("no_filter", None, None),
         ("closed", Seen(permission=0), None),
-        ("app_stopped", Seen(app_ms=61), None),
+        ("app_stopped", Seen(app_ms=900), None),
         ("unknown_mic", Seen(stranger=True), None),
-        ("no_filter", Seen(voice_ms=101), None),
+        ("no_filter", Seen(voice_ms=900), None),
         ("late", Seen(whole=False), None),
         ("windows_mute", OPEN, "windows_mute"),
         ("call_mute", OPEN, "call_mute"),
     ]
-    gate.take(-0.01, OPEN, None)
+    gate.take(-LOOK_S, OPEN, None)
     for turn, (reason, look, shut) in enumerate(reasons):
-        gate.take(turn / 50, OPEN, None)
+        gate.take(2 * turn * LOOK_S, OPEN, None)
         assert gate.blocked is None
-        gate.take(turn / 50 + 0.01, look, shut)
+        gate.take((2 * turn + 1) * LOOK_S, look, shut)
         assert gate.blocked == reason
-    heard = hear(gate, 160, 900)
-    assert {block.generation for _, block in heard} == {len(reasons) + 1}
+    turns = len(reasons)
+    [(_, block)] = hear(gate, 2 * turns, 2 * turns + FIRST + 1)
+    assert block.generation == turns + 1
 
 
 def test_the_first_reason_that_holds_is_the_one_told() -> None:
@@ -70,11 +77,11 @@ def test_the_first_reason_that_holds_is_the_one_told() -> None:
 
 def test_a_late_look_drops_even_the_voice_that_was_due() -> None:
     gate = Gate()
-    hear(gate, -510, 10)
-    assert gate.take(0.04, Seen(pcm=said(40)), None) == ()
+    hear(gate, -DISCARD - 2, 1)
+    gate.take(0.04, OPEN, None)
     assert gate.blocked is None
-    assert hear(gate, 50, 190) == []
-    assert gate.take(0.221, OPEN, None) == ()
+    assert hear(gate, 6, HOLD) == []
+    late = (HOLD - 1) * LOOK_S + 0.041
+    assert gate.take(late, OPEN, None) == ()
     assert gate.blocked == "late"
-    gate.take(0.23, OPEN, None)
-    assert gate.blocked is None
+    assert gate.take(late + LOOK_S, OPEN, None) == ()

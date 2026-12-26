@@ -69,7 +69,6 @@ class Look(Protocol):
 
 @dataclass
 class Opening:
-    generation: int
     origin: tuple[object, ...]
     since: float
     frames: int = 0
@@ -105,9 +104,9 @@ class Gate:
         opening = self._opening
         if opening is None or opening.origin != origin:
             self._generation += 1
-            opening = self._opening = Opening(self._generation, origin, now)
+            opening = self._opening = Opening(origin, now)
         if before - opening.since >= RAW_DISCARD_S and len(look.pcm):
-            block = RawBlock(opening.generation, opening.frames, look.rate, look.pcm)
+            block = RawBlock(self._generation, opening.frames, look.rate, look.pcm)
             opening.held.append((now, block))
             opening.frames += len(look.pcm)
         out: list[RawBlock] = []

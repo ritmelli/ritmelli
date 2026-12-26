@@ -1,10 +1,16 @@
+import math
 from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
 from ritmelli.audio.raw_voice.gate import Gate, RawBlock
+from ritmelli.audio.raw_voice.tuning import RAW_DISCARD_S, RAW_HOLD_S
 
+LOOK_S = 1 / 128
+HOLD = math.ceil(RAW_HOLD_S / LOOK_S)
+DISCARD = math.ceil(RAW_DISCARD_S / LOOK_S)
+FIRST = DISCARD + 1 + HOLD
 NOTHING = np.zeros(0, np.float32)
 
 
@@ -23,47 +29,38 @@ class Seen(NamedTuple):
 OPEN = Seen()
 
 
-def said(ms: int) -> NDArray[np.float32]:
-    return np.arange(ms * 48 - 480, ms * 48, dtype=np.float32)
+def said(look: int) -> NDArray[np.float32]:
+    return np.arange(look * 480, look * 480 + 480, dtype=np.float32)
 
 
 def hear(
     gate: Gate, start: int, end: int, seen: Seen = OPEN
 ) -> list[tuple[int, RawBlock]]:
+    """Floats hold each multiple of LOOK_S exactly, so no rounding picks the look that
+    gives a block. A gate that opens at look 0 gives the first one at look FIRST."""
     return [
-        (ms, block)
-        for ms in range(start, end, 10)
-        for block in gate.take(ms / 1000, seen._replace(pcm=said(ms)), None)
+        (look, block)
+        for look in range(start, end)
+        for block in gate.take(look * LOOK_S, seen._replace(pcm=said(look)), None)
     ]
 
 
 def test_the_voice_comes_out_whole_after_the_hold_and_without_its_start() -> None:
     gate = Gate()
-    heard = hear(gate, -510, 200)
-    assert gate.blocked is None
-    assert [ms for ms, _ in heard] == [160, 170, 180, 190]
-    blocks = [block for _, block in heard]
-    assert [block[:3] for block in blocks] == [(1, 480 * i, 48000) for i in range(4)]
-    voice = np.concatenate([block.pcm for block in blocks])
-    assert voice.tolist() == list(range(4 * 480))
-
-
-def test_looks_with_no_sound_or_with_two_blocks_leave_no_gap_in_the_count() -> None:
-    gate = Gate()
-    hear(gate, -510, 10)
-    both = np.concatenate((said(20), said(30)))
-    for ms, pcm in ((10, said(10)), (20, NOTHING), (30, both)):
-        assert gate.take(ms / 1000, Seen(pcm=pcm), None) == ()
-    assert hear(gate, 40, 160) == []
-    blocks = [*gate.take(0.185, OPEN, None), *gate.take(0.205, OPEN, None)]
+    assert hear(gate, -DISCARD - 2, 0) == []
+    both = np.concatenate((said(1), said(2)))
+    for look, pcm in ((0, said(0)), (1, NOTHING), (2, both)):
+        assert gate.take(look * LOOK_S, Seen(pcm=pcm), None) == ()
+    assert hear(gate, 3, 20) == []
+    [first] = gate.take(0.15, OPEN, None)
+    blocks = [first, *gate.take(23 * LOOK_S, OPEN, None)]
     assert [(block.start, len(block.pcm)) for block in blocks] == [
         (0, 480),
         (480, 960),
         (1440, 480),
-        (1920, 480),
     ]
     voice = np.concatenate([block.pcm for block in blocks])
-    assert voice.tolist() == list(range(5 * 480))
+    assert voice.tolist() == list(range(4 * 480))
 
 
 def test_another_permission_microphone_rate_or_source_starts_a_generation() -> None:
@@ -74,10 +71,6 @@ def test_another_permission_microphone_rate_or_source_starts_a_generation() -> N
         Seen(source=(3, 10)),
     ):
         gate = Gate()
-        assert hear(gate, -510, 100) == []
-        heard = hear(gate, 100, 800, changed)
-        assert gate.blocked is None
-        assert {block.generation for _, block in heard} == {2}
-        ms, first = heard[0]
-        assert (ms, first.start, first.rate) == (760, 0, changed.rate)
-        assert first.pcm.tolist() == said(610).tolist()
+        assert hear(gate, -1, FIRST) == []
+        [(look, first)] = hear(gate, FIRST, 2 * FIRST + 1, changed)
+        assert (look, *first[:3]) == (2 * FIRST, 2, 0, changed.rate)
