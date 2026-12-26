@@ -1,5 +1,5 @@
 import { told } from "../../notice.js";
-import { playKey, turnKey } from "../play.js";
+import { playKey, toldStart, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 
 /** @import { Tools } from "../../main.js" */
@@ -10,8 +10,8 @@ const ACTIONS = {
 };
 
 /**
- * The transport buttons in `root`: previous, play or pause and next, and repeat when `root` has it. Each
- * sends its command and shows a refusal in the notice, and each one in `.buttons` goes down under a finger. `draw`
+ * The transport buttons in `root`: previous, play or pause and next, and repeat when `root` has it. Each sends its
+ * command and shows a refusal in the notice, next by `toldStart`. Each in `.buttons` goes down under a finger. `draw`
  * writes from the state what play or pause does, which buttons are off and which are pressed, and when it turns off the
  * button that has the focus, as Next when the queue empties, it gives the focus to play or pause, or to repeat where
  * `root` has it while play is off too. `toggle` sends what play or pause sends, by `playKey`, and nothing while play or
@@ -59,7 +59,7 @@ export function transport(root, { send, mirror, t }, start = () => null) {
     if (each) each.title = t(`deck.${name}`);
   }
   previous.addEventListener("click", () => told(send("previous", {})));
-  next.addEventListener("click", () => told(send("skip", {})));
+  next.addEventListener("click", () => toldStart(send("skip", {})));
   toggler.addEventListener("click", toggle);
   pressUnderFinger(/** @type {HTMLElement} */ (root.querySelector(".buttons")), "button");
   return { draw, toggle };

@@ -1,3 +1,5 @@
+import { notice } from "../notice.js";
+
 /** @import { State } from "../contract.js" */
 /** @import { Tools } from "../main.js" */
 /** @import { Reply } from "../send.js" */
@@ -30,4 +32,14 @@ export function turnKey(key, name, { send, mirror }, told) {
   const on = () => TURNED[name](mirror.state);
   key.addEventListener("click", () => told(send(name, { on: !on() })));
   return () => key.setAttribute("aria-pressed", String(on()));
+}
+
+/**
+ * Waits for the reply of a command that answers once its track starts, and shows its refusal. It says nothing when
+ * something newer took the deck before that: the deck already shows what came of it, a track, an error or nothing.
+ * @param {Promise<Reply>} sent
+ */
+export async function toldStart(sent) {
+  const reply = await sent;
+  if (!reply.ok && reply.error.key !== "kernel.superseded") notice(reply.error);
 }
