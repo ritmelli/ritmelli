@@ -37,6 +37,9 @@ def test_the_next_song_whose_file_is_gone_is_prepared_from_its_stream(
 
 
 def test_a_missing_file_of_a_song_that_is_no_longer_next_changes_nothing() -> None:
+    again = PLAYING.put(QueueState(items=(replace(HEAD, qid="q6"), OTHER)))
+    again = again.put(FINDING)
+    assert audio_missing(again, MISSING) == Outcome(again)
     moved = PLAYING.put(QueueState(items=(OTHER, HEAD))).put(FINDING)
     assert audio_missing(moved, MISSING) == Outcome(moved)
     waiting = PLAYING.put(QueueState(items=(HEAD,)))

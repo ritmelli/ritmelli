@@ -1,7 +1,7 @@
 from dataclasses import replace
 
+from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.queue.ops.same_refs import refs_of
 from ritmelli.kernel import State
 from ritmelli.storage.effects import SaveShelf
 
@@ -9,9 +9,9 @@ from ritmelli.storage.effects import SaveShelf
 def stopped_at(
     state: State, ref: str, seconds: float, /
 ) -> tuple[State, tuple[SaveShelf, ...]]:
-    library, kept = state[LibraryState], round(seconds, 1)
+    library, kept, record = state[LibraryState], round(seconds, 1), played(state, ref)
     shelf = tuple(
-        replace(each, last_position=kept) if ref in refs_of(state, each) else each
+        replace(each, last_position=kept) if each is record else each
         for each in library.shelf
     )
     if shelf == library.shelf:

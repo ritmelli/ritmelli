@@ -13,20 +13,28 @@ from ritmelli.storage.effects import AudioMissing, FindAudio
 
 MISSING = AudioMissing(FindAudio("R2", lane="deck.load"))
 TWO = Record("R2", "Two", 180.0, "AbcdefghijK", None, None, "2026-01-01")
-LINK = "https://example.com/Two"
-OTHER = Download(
-    "youtube:other000001", "download", "", "done", 1.0, None, "r1", False, 0
+LINKED = replace(TWO, youtube_id="two.mp3~ea8baab0")
+LINK = "youtube:https://example.com/two.mp3"
+BROUGHT = Download(LINK, "download", "", "done", 1.0, None, "R2", False, 0.0)
+
+
+@pytest.mark.parametrize(
+    "library",
+    [
+        LibraryState(shelf=(replace(TWO, youtube_id=None),)),
+        LibraryState(shelf=(LINKED,)),
+        LibraryState(shelf=(LINKED,), downloads=(BROUGHT,)),
+    ],
 )
-BROUGHT = replace(OTHER, id=f"youtube:{LINK}", record_id="R2")
-
-
-def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do() -> None:
-    deck = State().put(PlaybackState(Track("shelf:mock:missing", "Gone")))
-    event = AudioMissing(FindAudio("mock:missing"))
+def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do(
+    library: LibraryState,
+) -> None:
+    start = State().put(library)
+    deck = start.put(PlaybackState(Track("shelf:R2", "Gone")))
     why = {"title": "Gone"}
     text = 'Couldn\'t play "Gone" (no audio file). Delete the record and download it again.'
-    assert audio_missing(deck, event) == Outcome(
-        State().put(PlaybackState(error=Message("queue.audio_missing", why, text))),
+    assert audio_missing(deck, MISSING) == Outcome(
+        start.put(PlaybackState(error=Message("queue.audio_missing", why, text))),
         effects=STOPPED,
         events=(DeckChanged(moved=True),),
         rejected=Rejected("queue.audio_missing", **why),
@@ -34,20 +42,12 @@ def test_a_record_with_no_audio_file_leaves_the_deck_and_says_what_to_do() -> No
 
 
 @pytest.mark.parametrize("similar", [False, True])
-@pytest.mark.parametrize(
-    ("record", "job", "video"),
-    [
-        (TWO, OTHER, "AbcdefghijK"),
-        (replace(TWO, youtube_id=None), BROUGHT, LINK),
-    ],
-)
 def test_a_record_of_a_video_whose_file_is_gone_plays_from_its_stream(
-    record: Record, job: Download, video: str, similar: bool
+    similar: bool,
 ) -> None:
     track = Track("shelf:R2", "Mine", 181.0, "Channel", similar=similar)
     deck = PlaybackState(track, "loading", anchor=Anchor(0, 42.0), starting=True)
-    library = LibraryState(shelf=(record,), downloads=(OTHER, job))
-    start, ref = State().put(library), f"youtube:{video}"
+    start, ref = State().put(LibraryState(shelf=(TWO,))), "youtube:AbcdefghijK"
     streamed = replace(deck, track=replace(track, ref=ref))
     assert audio_missing(start.put(deck), MISSING) == Outcome(
         start.put(streamed), reply_on=Resolve(ref, lane="deck.load", similar=similar)
