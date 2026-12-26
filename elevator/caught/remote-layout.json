@@ -2,5 +2,5 @@
   "caught": [
     {"file": "", "rule": "uv run python tools/ui.py", "time": "2026-12-26T15:21:42+00:00", "tool": "python tools/ui.py"}
   ],
-  "fingerprint": "c10c2ee13965857fa5459d09f291c9b6b9c3b5939a52973ee42fc67e6547f3cf"
+  "fingerprint": "6428c3c3b2ec37a977e98bf10be6ef1de512dfa3d651e38f564dacc444bd7b57"
 }
