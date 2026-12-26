@@ -84,11 +84,8 @@ function toned(src) {
  * @param {string | null} src
  */
 function show(layer, src) {
-  if (layer.src !== src) {
-    const address = src === null ? null : pictured(src);
-    layer.element.style.backgroundImage = address === null ? "" : `url(${JSON.stringify(address)})`;
-    layer.src = src;
-  }
+  if (layer.src !== src) layer.element.style.backgroundImage = src === null ? "" : `url(${JSON.stringify(pictured(src))})`;
+  layer.src = src;
   const luma = src === null ? 0 : toned(src).luma;
   if (mirror.role === "phone") {
     const dark = (LIGHT_FROM - (luma ?? LIGHT_FROM)) / (LIGHT_FROM - DARK_UNTIL);

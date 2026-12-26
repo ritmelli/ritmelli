@@ -16,7 +16,7 @@ LEFT_OUT = ("contract.d.ts", "texts.toml")
 def _index(ui: Path, version: str, link: str, pictures: Sequence[str] | None, /) -> str:
     page = (ui / "index.html").read_bytes().decode()
     mark = f'<meta name="ritmelli-link" content="{escape(link)}">'
-    if pictures is not None:
+    if pictures:
         pairs = escape(" ".join(pictures))
         mark += f'\n<meta name="ritmelli-pictures" content="{pairs}">'
     for old, new in (("src/", f"{version}/src/"), ("<head>", f"<head>\n{mark}")):
