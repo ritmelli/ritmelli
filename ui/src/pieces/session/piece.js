@@ -21,9 +21,10 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * leaves the reason, for the roles that see it, until the person closes it or the state drops it.
  *
  * A click of a mouse, a pen or a finger counts only when its press began on the same part: a key of the alert, the rest
- * of it, or none of it. One that does not count gives the focus back to what had it before the press. The second click
- * of a double click on End or on the close button acts on nothing that moved up there. When the key with the focus
- * leaves, the focus goes to the key in its place, or with the alert gone to what `near` finds.
+ * of it, or none of it. One that does not count, or the press of a key by another button of the mouse, gives the focus
+ * back to what had it before. The second click of a double click on End or on the close button acts on nothing that
+ * moved up there. When the key with the focus leaves, the focus goes to the key in its place, or with the alert gone to
+ * what `near` finds.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => HTMLElement | undefined} near

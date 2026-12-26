@@ -26,8 +26,7 @@ LOST = replace(READY, reader_lost=True, reader_reopens=3)
 
 
 def see(check: Check, *looks: tuple[float, State, Meter]) -> None:
-    [found] = [each for each in rules if each.check is check]
-    episode = Episode(found)
+    [episode] = [Episode(each, []) for each in rules if each.check is check]
     for at, state, heard in looks:
         now = look(at, state)._replace(meter=heard)
         episode.see(now, now)
