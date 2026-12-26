@@ -16,6 +16,7 @@ from typing import NamedTuple
 from aiohttp import web
 
 import ritmelli.features
+from ritmelli import diagnostics
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.features.devices.state import DevicesState
@@ -43,6 +44,7 @@ from ritmelli.ports.voice_changer import voice_manifest
 from ritmelli.ports.voice_changer.voice_manifest import VoiceManifest
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
+from ritmelli.reports.installation import Installation
 from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
@@ -50,7 +52,7 @@ from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.run_log import logged
-from ritmelli.transports.screen import PAGE
+from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 PORT = 8799
@@ -110,8 +112,10 @@ def voices_folder() -> Path:
 def pedal_of(manifest: VoiceManifest, voices: Path, /) -> Pedal | None:
     blocker = None
     if not graphics.cards():
+        diagnostics.reason("voice.pedal_off_no_card")
         blocker = "no graphics card for DirectML"
     elif lacking := voice_manifest.missing(manifest, voices):
+        diagnostics.reason("voice.pedal_off_files", missing=len(lacking))
         blocker = (
             f"{len(lacking)} of the voice files missing or of another size"
             f" in {voices}, the first {lacking[0]}"
@@ -161,7 +165,14 @@ def served(port: int, /) -> Served:
     data_folder = folder.found(folder.base())
     token = remote_token(data_folder)
     loaded, notes = start.load(registry.slices, data_folder)
-    loaded = loaded.put(consent.started(loaded[TelemetryState], setup_choice.refusal()))
+    loaded = loaded.put(
+        consent.started(
+            loaded[TelemetryState],
+            setup_choice.refusal(),
+            consent.text(ui_folder()),
+            Installation(data_folder / "reports").since,
+        )
+    )
     for note in notes:
         print(note, file=sys.stderr)
     download_into(data_folder / folder.LIBRARY)

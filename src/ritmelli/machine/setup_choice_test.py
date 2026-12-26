@@ -4,10 +4,11 @@ import contextlib
 import os
 import sys
 from collections.abc import Iterator
+from datetime import datetime
 
 import pytest
 
-from ritmelli.machine.setup_choice import refusal
+from ritmelli.machine.setup_choice import Refusal, refusal
 
 if sys.platform == "win32":
     import winreg
@@ -34,14 +35,14 @@ def hklm(
 @pytest.mark.parametrize(
     ("kind", "choice", "refused"),
     [
-        ("REG_DWORD", 0, "1"),
+        ("REG_DWORD", 0, Refusal("1", None)),
         ("REG_DWORD", 1, None),
         ("REG_SZ", "0", None),
         ("REG_DWORD", 7, None),
     ],
 )
 def test_only_the_dword_0_is_a_refusal_and_with_no_version_it_is_of_the_first_text(
-    kind: str, choice: int | str, refused: str | None, hklm: winreg.HKEYType
+    kind: str, choice: int | str, refused: Refusal | None, hklm: winreg.HKEYType
 ) -> None:
     with winreg.CreateKey(hklm, KEY) as key:
         winreg.SetValueEx(key, "Metricas", 0, getattr(winreg, kind), choice)
@@ -54,12 +55,18 @@ def test_a_setup_that_never_asked_left_no_refusal(hklm: winreg.HKEYType) -> None
     assert refusal() is None
 
 
-def test_the_v070_refusal_brings_its_text_version_and_only_windows_has_one(
+def test_a_refusal_brings_the_version_of_its_text_and_when_and_only_windows_has_one(
     hklm: winreg.HKEYType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    at = "2026-04-03 10:20:30"
     with winreg.CreateKey(hklm, KEY) as key:
         winreg.SetValueEx(key, "Metricas", 0, winreg.REG_DWORD, 0)
         winreg.SetValueEx(key, "MetricasVersao", 0, winreg.REG_DWORD, 2)
-    assert refusal() == "2"
+        assert refusal() == Refusal("2", None)
+        winreg.SetValueEx(key, "MetricasVersao", 0, winreg.REG_DWORD, 3)
+        winreg.SetValueEx(key, "MetricasQuando", 0, winreg.REG_SZ, at)
+        assert refusal() == Refusal("3", datetime.fromisoformat(at).astimezone())
+        winreg.SetValueEx(key, "MetricasQuando", 0, winreg.REG_DWORD, 3)
+        assert refusal() == Refusal("3", None)
     monkeypatch.setattr(sys, "platform", "linux")
     assert refusal() is None
