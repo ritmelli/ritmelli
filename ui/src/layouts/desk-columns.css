@@ -72,7 +72,8 @@
    with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
    takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
    the warning too. Over the open queue the notice can lie on the records, so one with no key lets the press through,
-   and the next record can be taken from under it. */
+   and the next record can be taken from under it. Over the dialog of a session, which opens again when the app refuses
+   its answer, the notice goes to the top, off the keys. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
@@ -84,6 +85,7 @@
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
 :root:has(#queue:popover-open) #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
 #notice[popover] { top: auto; overflow: visible; }
+:root:has(#offer dialog:modal) #notice { top: 12px; }
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype. */

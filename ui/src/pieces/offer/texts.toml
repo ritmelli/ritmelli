@@ -1,0 +1,39 @@
+["offer.title"]
+en = "{by}'s session at {place}"
+pt = "Sessão de {by} em {place}"
+
+["offer.looking"]
+en = "Looking for the session…"
+pt = "Procurando a sessão…"
+
+["offer.failed"]
+en = "The session did not open"
+pt = "A sessão não abriu"
+
+["offer.what"]
+en = "People there see the song that is playing, the queue and the volume, and can change them until you end it. They go through our server. Our service is in the call: your voice reaches it mixed with the music, and is not turned into text."
+pt = "Quem está lá vê a música que toca, a fila e o volume, e pode mudá-los até você encerrar. Eles passam pelo nosso servidor. O nosso serviço está na chamada: a sua voz chega a ele junto com a música, e não vira texto."
+
+["offer.leaves"]
+en = "The session in {place} ends."
+pt = "A sessão em {place} acaba."
+
+["offer.voice"]
+en = "Send my microphone too, without the music"
+pt = "Enviar também o meu microfone, sem a música"
+
+["offer.voice_text"]
+en = "The sound of your microphone goes to our server in Brazil and to companies we hire outside Brazil, which turn it into text and generate the answers. It goes without effects and without the voice changer."
+pt = "O som do seu microfone vai para o nosso servidor, no Brasil, e para empresas contratadas fora do Brasil, que o transformam em texto e geram as respostas. Vai sem efeito e sem a troca de voz."
+
+["offer.join"]
+en = "Join"
+pt = "Entrar"
+
+["offer.not_now"]
+en = "Not now"
+pt = "Agora não"
+
+["offer.close"]
+en = "Close"
+pt = "Fechar"

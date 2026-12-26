@@ -1,0 +1,140 @@
+import { notice } from "../../notice.js";
+import { said } from "../../texts.js";
+import { openModal } from "../overlay.js";
+import { refract } from "../refraction.js";
+
+/** @import { Tools } from "../../main.js" */
+
+const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
+document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
+
+/**
+ * A name that other people wrote, set apart so its writing direction does not reach the words around it. The marks of
+ * direction inside it go, since one of them can end that.
+ * @param {string} name
+ */
+function apart(name) {
+  return `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`;
+}
+
+/**
+ * The dialog that asks whether to join the session of a link: who invites and to which place, what the people there can
+ * do, and Join, off until the place is known. Only Join accepts, with the invite the dialog shows. Not now, Escape, the
+ * back button and a click on the veil decline: the link still opens until it expires. A click of a mouse, a pen or a
+ * finger counts only when its press began on the same part of the dialog, with the same invite in it and, for Join,
+ * with Join on: an offer can come or change between the two, and the click of a finger lands on what is under it by
+ * then. So does its mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the
+ * focus. A press on the dialog does nothing under it once it is gone. The click of a key or of a screen reader has no
+ * press, and always counts. The focus starts on the title, since the window can come forward while the person types. It
+ * goes back there when another link takes the dialog, and when a click does not count: a press of the mouse on Join
+ * leaves it on that key, where a Space would join. The microphone is offered only where it can go without the music,
+ * and comes unmarked for each link. Its box is outside the form, where Enter would answer with the first key.
+ * The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is open, such as
+ * the place, never puts the box where a key was. When the link fails, the box and Join leave their room empty, so a
+ * click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
+ *
+ * `ask` is the last invite the dialog showed, a new object for each one and each time a refusal opens the dialog again,
+ * so a press from before that is old. Its `until` is the revision of the state from which that invite asks again: -1
+ * until the person answers, no revision while the app has not replied, and then the one of the reply, since a state
+ * from before it still holds the offer. A dialog closed with `until` at -1 waits for its close event, which the browser
+ * sends a frame later, or only once the page is seen again: by then another offer can have opened the dialog.
+ * @param {HTMLElement} root
+ * @param {Tools} tools
+ */
+export function mount(root, { send, mirror, t }) {
+  root.innerHTML = `<dialog class="glass-floating compact" aria-labelledby="offer-title"><div class="roll">
+<h2 id="offer-title" tabindex="-1" autofocus></h2><p></p><p></p>
+<label><input type="checkbox"><span></span><small></small></label></div>
+<form method="dialog" class="choices"><button class="no glass-key"></button><button class="yes glass-key" value="yes"></button></form></dialog>`;
+  const dialog = /** @type {HTMLDialogElement} */ (root.querySelector("dialog"));
+  const title = /** @type {HTMLElement} */ (root.querySelector("h2"));
+  const [what, leaves] = root.querySelectorAll("p");
+  const label = /** @type {HTMLElement} */ (root.querySelector("label"));
+  const [voice, voiceName, voiceText] = /** @type {[HTMLInputElement, HTMLElement, HTMLElement]} */ ([...label.children]);
+  const [no, yes] = root.querySelectorAll("button");
+  voiceName.textContent = t("offer.voice");
+  voiceText.textContent = t("offer.voice_text");
+  yes.textContent = t("offer.join");
+  refract(dialog, "floating");
+  let ask = { invite: "", until: -1 };
+  let press = { part: /** @type {Element | null} */ (null), ask };
+
+  /**
+   * The part of the dialog a pointer is on: a key that is on, the microphone box with its text, or the dialog itself
+   * for all the rest, such as the veil and Join while it is off. Out of the dialog there is none.
+   * @param {EventTarget | null} target
+   */
+  function partAt(target) {
+    if (!(target instanceof Element && dialog.contains(target))) return null;
+    return target.closest("button:enabled, label, dialog");
+  }
+
+  function open() {
+    dialog.returnValue = "";
+    openModal(dialog, null);
+  }
+
+  function draw() {
+    const { offer, current, voice_ready: voiceReady } = mirror.state.session ?? {};
+    if (!offer) {
+      ask = { invite: "", until: -1 };
+      dialog.close();
+      return;
+    }
+    const { invite, by, place, error } = offer;
+    const same = invite === ask.invite;
+    if (same && mirror.rev < ask.until) return;
+    const asked = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
+    title.textContent = error ? t("offer.failed") : asked;
+    what.textContent = error ? said(error) : t("offer.what");
+    leaves.hidden = !current || Boolean(error);
+    leaves.textContent = t("offer.leaves", { place: apart(current?.place ?? "") });
+    const held = document.activeElement;
+    if (error && (held === voice || held === yes)) title.focus();
+    label.hidden = !voiceReady;
+    label.style.visibility = yes.style.visibility = error ? "hidden" : "";
+    yes.disabled = !place;
+    no.textContent = t(error ? "offer.close" : "offer.not_now");
+    if (same && ask.until < 0) return;
+    ask = { invite, until: -1 };
+    voice.checked = false;
+    if (dialog.open) {
+      title.focus();
+      return;
+    }
+    dialog.style.removeProperty("--below");
+    open();
+    dialog.style.setProperty("--below", `max(19px, 50dvh - ${dialog.offsetHeight / 2}px)`);
+  }
+
+  dialog.addEventListener("close", async () => {
+    if (!ask.invite || dialog.open) return;
+    const mine = ask;
+    mine.until = Infinity;
+    const reply = dialog.returnValue
+      ? await send("accept_session", { invite: mine.invite, voice: voice.checked })
+      : await send("decline_session", {});
+    mine.until = reply.ok ? reply.rev : -1;
+    if (!reply.ok) notice(reply.error);
+    if (!reply.ok && ask === mine) {
+      ask = { ...mine };
+      open();
+    }
+    draw();
+  });
+  addEventListener("pointerdown", (event) => {
+    press = { part: partAt(event.target), ask };
+  }, true);
+  for (const type of /** @type {const} */ (["mousedown", "click"])) {
+    addEventListener(type, (event) => {
+      const part = partAt(event.target);
+      const typed = event instanceof PointerEvent && !event.pointerType;
+      if (typed || (part === press.part && (!part || ask === press.ask))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (dialog.open) title.focus({ preventScroll: true });
+    }, true);
+  }
+  mirror.subscribe(draw);
+  draw();
+}

@@ -69,8 +69,8 @@ function choices(select, options, chosen, used) {
  * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
  * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
  * the music of the open microphone. The row of the usage data skips the second click of a double click, whose first one
- * can be the answer to the question over it. The switch alone would miss it: a browser can pass a click on the caption
- * on to it without its count.
+ * turned the switch off: it would ask the question again. The switch alone would miss it: a browser can pass a click on
+ * the caption on to it without its count.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
