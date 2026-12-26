@@ -1,0 +1,56 @@
+"""The stall watch: a thread that asks each part of the app, once a second, whether it
+goes on, and records one that does not. It only reads, and restarts nothing."""
+
+import time
+from collections.abc import Callable, Sequence
+from threading import Event, Thread
+
+from ritmelli import diagnostics
+from ritmelli.machine.watch.parts import Part, parts
+from ritmelli.machine.watch.tuning import LAST_TURN_S, LONG_TURN_S, TURN_S
+
+NAME = "stall-watch"
+
+
+class Watch:
+    """A turn of LONG_TURN_S or more held the watch too, as when the PC slept or Windows
+    suspended the app. It says nothing of a part, so the wait of each starts over."""
+
+    def __init__(self, watched: Sequence[Part], now: float, /) -> None:
+        self._parts, self._before = watched, now
+
+    def turn(self, now: float, /) -> None:
+        turn, self._before = now - self._before, now
+        for part in self._parts:
+            if turn >= LONG_TURN_S:
+                part.skip(now, turn)
+            else:
+                part.see(now)
+
+
+def start() -> Callable[[], None]:
+    """Gives what stops it. A watch that breaks, or that cannot start, leaves a fault,
+    and the app goes on without it."""
+    stopped = Event()
+
+    def watch() -> None:
+        now = time.monotonic()
+        watching = Watch(parts(now), now)
+        while not stopped.wait(TURN_S):
+            try:
+                watching.turn(time.monotonic())
+            except Exception as error:
+                diagnostics.fault(error, NAME)
+
+    thread = Thread(target=watch, name=NAME, daemon=True)
+    try:
+        thread.start()
+    except Exception as error:
+        diagnostics.fault(error, NAME)
+
+    def stop() -> None:
+        stopped.set()
+        if thread.is_alive():
+            thread.join(LAST_TURN_S)
+
+    return stop

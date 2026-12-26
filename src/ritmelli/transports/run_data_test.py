@@ -2,7 +2,7 @@ import json
 import logging
 import shutil
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from pathlib import Path
@@ -20,6 +20,7 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.setup_choice import Refusal
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
@@ -176,6 +177,10 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def watched() -> Callable[[], None]:
+        happened.append("watch started")
+        return lambda: happened.append("watch stopped")
+
     monkeypatch.setattr(folder, "base", lambda: tmp_path)
     monkeypatch.setattr(run, "download_into", happened.append)
     monkeypatch.setattr(children, "warm", happened.append)
@@ -184,6 +189,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(stall_watch, "start", watched)
     run.served(0).close()
     library = tmp_path / "Ritmelli" / "library"
     assert happened == [
@@ -193,8 +199,10 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         SoundStarted(),
         VoiceSoundStarted(),
         "keeper started",
+        "watch started",
         CoversDue(),
         "keeper stopped",
+        "watch stopped",
         "sound stopped",
         "closed",
     ]

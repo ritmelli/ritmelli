@@ -40,6 +40,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
@@ -181,11 +182,13 @@ def served(port: int, /) -> Served:
         print(note, file=sys.stderr)
     download_into(data_folder / folder.LIBRARY)
     children.warm("youtube")
-    seeded = replace(loaded[QueueState], seed=secrets.randbits(63))
     setup = sound_setup(loaded[DevicesState], data_folder)
-    voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+        boxed(registry),
+        railed(mixed_executors()),
+        loaded.put(replace(loaded[QueueState], seed=secrets.randbits(63))).put(
+            offered(loaded[VoiceState], setup.layout)
+        ),
     )
     hosts: set[str] = set()
     role_of = by_address(keeper, token)
@@ -205,6 +208,7 @@ def served(port: int, /) -> Served:
     print("sound started at music level", loaded[MixState].volume, flush=True)
     keeper.start()
     gc.freeze()
+    stop_stall_watch = stall_watch.start()
     keeper.post(CoversDue())
     thread.start()
 
@@ -215,6 +219,7 @@ def served(port: int, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
         voice_changer.stop()
         stop_sound()
         children.close()
