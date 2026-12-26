@@ -74,6 +74,7 @@ let layer = [];
 Object.assign(globalThis, { innerWidth: 390, innerHeight: 844 });
 globalThis.document = {
   documentElement: { scrollWidth: 390, scrollHeight: 844 },
+  getAnimations: () => [],
   querySelector: (selector) => found[selector] ?? null,
   querySelectorAll: (selector) => ({ "body, body *": [], "dialog[open], :popover-open": layer.map(dialog) })[selector],
 };
@@ -168,7 +169,7 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
     center = shot.called(shot.CENTER, "#deck .bar")
     answers = dict.fromkeys([READY, typed, *seen], True) | {center: [100.5, 20.0]}
     flat = {
-        FITS: {"width": 1367, "height": 769, "past": "", "top": ""},
+        FITS: {"width": 1367, "height": 769, "past": "", "top": "", "cut": ""},
         MISSING: NO_MISSING,
     }
     expects = ["--expect", "#deck .title=Three", "--expect", "body[data-role=pc]"]
@@ -189,8 +190,9 @@ def test_each_step_runs_in_its_order_and_a_page_that_fits_is_shot(
         evaluated(typed),
         ("Input.insertText", {"text": "a=b"}, "s"),
         evaluated("new Promise((done) => setTimeout(done, 1500))"),
-        *map(evaluated, [*seen, FITS, MISSING]),
+        *map(evaluated, seen),
         ("Page.captureScreenshot", {"format": "png"}, "s"),
+        *map(evaluated, [FITS, MISSING]),
     ]
     (mock, first), (browser, _) = made
     flags = "--headless=new --remote-debugging-port=0 --lang=en-US --hide-scrollbars"
@@ -207,7 +209,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     clock = iter([0.0, 0.0, 0.0, 4.9, 5.0])
     monkeypatch.setattr(shot, "time", SimpleNamespace(monotonic=clock.__next__))
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="cp1252")
-    page = {"width": 3000, "height": 844, "past": "body", "top": ""}
+    page = {"width": 3000, "height": 844, "past": "body", "top": "", "cut": ""}
     wide = {READY: True, FITS: page, MISSING: NO_MISSING}
     steps = ["--click", "#gone", "--type", "#gone=曲", "--expect", "#gone"]
     argv = options(tmp_path, "390x844") + steps
@@ -217,6 +219,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     assert capsys.readouterr().out == f"PASS browser\nPASS ready\n{said}{fits}"
     sent = [method for method, _, _ in asked if method.startswith("Input.")]
     assert (code, [c[0] for c, _ in made], sent) == (1, [sys.executable, "chrome"], [])
+    assert (tmp_path / "shot.png").exists()
 
 
 @pytest.mark.timeout(10)
@@ -243,11 +246,32 @@ def test_a_browser_that_exits_before_its_address_ends_the_mock_and_exits_with_1(
     assert (made[0][1].returncode, (tmp_path / "shot.png").exists()) == (0, False)
 
 
-def test_a_page_that_scrolls_down_fits_only_below_the_desk_width() -> None:
-    page = {"width": 900, "height": 602, "past": "main", "top": ""}
-    wide = page | {"width": 901, "height": 600}
-    ok = [shot.fit(page, 900, 600), shot.fit(page, 899, 600), shot.fit(wide, 899, 600)]
-    assert ok == [False, True, False]
+@pytest.mark.timeout(10)
+def test_only_a_public_page_below_the_desk_width_fits_when_it_scrolls_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    page = {"width": 900, "height": 602, "past": "main", "top": "", "cut": "a"}
+    whole = page | {"cut": ""}
+    wide = whole | {"width": 901, "height": 600}
+    under = page | {"top": "dialog"}
+    cut = page | {"height": 600}
+    cases = [
+        (whole, "public", 899, ""),
+        (whole, "public", 900, ": main goes past the screen"),
+        (wide, "public", 899, ": main goes past the screen"),
+        (cut, "pc", 900, ": a"),
+        (page, "pc", 899, ": main goes past the screen"),
+        (under, "pc", 899, ": dialog goes past the screen"),
+        (under, "public", 899, ": dialog goes past the screen"),
+    ]
+    for seen, role, width, wrong in cases:
+        ok = shot.fit(seen, role, width, 600)
+        said = f"{'FAIL' if wrong else 'PASS'} fits {width}x600{wrong}\n"
+        assert (ok, capsys.readouterr().out) == (not wrong, said)
+    answers = {READY: True, FITS: whole, MISSING: NO_MISSING}
+    code, _, _ = shoot(monkeypatch, answers, options(tmp_path, "900x600"), None)
+    said = "PASS ready\nFAIL fits 900x600: main goes past the screen\nPASS texts\n"
+    assert (code, capsys.readouterr().out) == (1, f"PASS browser\n{said}")
 
 
 @pytest.mark.timeout(5)
@@ -275,10 +299,11 @@ def test_a_text_on_a_hidden_element_and_an_open_dialog_past_the_screen_fail(
     node = ["node", "-e", DOM, *codes]
     ran = subprocess.run(node, capture_output=True, encoding="utf-8", check=True)
     *found, bottom = [json.loads(line) for line in ran.stdout.splitlines()]
-    page = {"width": 390, "height": 844, "past": ""}
+    page = {"width": 390, "height": 844, "past": "", "cut": ""}
     tops = ["", "dialog#left", "dialog#top", "dialog"]
     shown = [False, True, False, False, True, False, True]
     assert found == [*shown, *(page | {"top": top} for top in tops)]
-    assert [shot.fit(bottom, 390, 844), shot.fit(bottom, 1366, 900)] == [False, False]
+    sizes = [("phone", 390, 844), ("pc", 1366, 900)]
+    assert [shot.fit(bottom, *each) for each in sizes] == [False, False]
     said = "FAIL fits {}: dialog#bottom goes past the screen\n"
     assert capsys.readouterr().out == said.format("390x844") + said.format("1366x900")
