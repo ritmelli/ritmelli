@@ -21,6 +21,7 @@ class Session:
         self.inputs = tuple(each.name for each in opened.get_inputs())
 
     def run(self, inputs: Mapping[str, NDArray[Any]]) -> list[NDArray[Any]]:
+        onnxruntime.disable_telemetry_events()
         return self._opened.run(None, dict(inputs))
 
 
