@@ -12,10 +12,8 @@ from ritmelli.kernel import Outcome, Result, State, on
 @on(NextChanged)
 def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     transition = state[TransitionState]
-    if transition.stage == "waiting":
-        return once_per_burst(state, upcoming(state))
     if transition.stage not in ("due", "finding", "planning", "armed"):
-        return Outcome(state)
+        return Outcome(state, effects=upcoming(state))
     found = find_next(state.put(replace(transition, coming=None, qid=None)))
     if found.state[TransitionState].qid == transition.qid and not event.swapped:
         return Outcome(state)

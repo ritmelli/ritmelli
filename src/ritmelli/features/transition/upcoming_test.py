@@ -12,7 +12,6 @@ from ritmelli.features.transition.on_deck_handed_over_test import (
 )
 from ritmelli.features.transition.on_deck_marked_test import MARKED, WAITING
 from ritmelli.features.transition.on_next_changed import next_changed
-from ritmelli.features.transition.on_next_changed_test import WAIT
 from ritmelli.features.transition.on_transition_ended import transition_ended
 from ritmelli.features.transition.on_transition_ended_test import ENDED, MARK
 from ritmelli.features.transition.state import Armed, NextChanged, TransitionState
@@ -22,7 +21,6 @@ from ritmelli.sources.effects import PrepareAudio
 FIRST = State().put(QueueState(items=(SIMILAR,)))
 PLAYING = FIRST.put(PlaybackState(ONE, "playing"))
 EARLY = PrepareAudio(SIMILAR.ref, ONE.ref)
-LONGER = PLAYING.put(QueueState(items=(SIMILAR, TWO)))
 SHELF = PLAYING.put(QueueState(items=(replace(TWO, qid="q20", ref="shelf:r5"), TWO)))
 
 
@@ -30,8 +28,7 @@ def test_the_recommendation_can_arrive_before_or_after_playback_starts() -> None
     started = deck_changed(PLAYING, MOVED)
     assert started.effects == (MARKED.of, EARLY)
     assert started.state[TransitionState] == WAITING
-    changed = next_changed(PLAYING.put(WAITING), NextChanged())
-    assert changed.effects == (EARLY, WAIT)
+    assert next_changed(PLAYING.put(WAITING), NextChanged()).effects == (EARLY,)
 
 
 def test_the_end_of_an_overlap_prepares_the_following_recommendation() -> None:

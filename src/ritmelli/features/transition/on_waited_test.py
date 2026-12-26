@@ -1,7 +1,5 @@
 from dataclasses import replace
 
-import pytest
-
 from ritmelli.audio.effects import DropTransition
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.state import QueueState
@@ -11,8 +9,8 @@ from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import LOOKUP, NOW_FIRST, WAIT
 from ritmelli.features.transition.on_waited import waited
 from ritmelli.features.transition.state import NextChanged, TransitionState
-from ritmelli.features.transition.upcoming_test import EARLY, PLAYING, SHELF, WAITING
-from ritmelli.kernel import Effect, Outcome, State
+from ritmelli.features.transition.upcoming_test import EARLY, PLAYING, SHELF
+from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Waited
 from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import FindAudio
@@ -27,20 +25,12 @@ NEXT = Resolve(EARLY.ref, lane="transition.next", similar=True, on_air=ONE.ref)
 FILE = FindAudio("r5", lane="transition.next")
 
 
-@pytest.mark.parametrize(
-    ("state", "after", "asked"),
-    [
-        (NOW_FIRST.put(CHANGED), TransitionState(stage="finding", qid="q3"), LOOKUP),
-        (PLAYING.put(replace(WAITING, burst="changed")), WAITING, EARLY),
-    ],
-)
-def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now(
-    state: State, after: TransitionState, asked: Effect
-) -> None:
+def test_the_end_of_a_burst_asks_once_for_the_first_entry_of_now() -> None:
     for deck in (ON_AIR, PAUSED, STARVED):
-        state = state.put(deck)
+        state = NOW_FIRST.put(CHANGED).put(deck)
         ended = waited(state, WAITED)
-        assert ended == Outcome(state.put(after), effects=(asked,))
+        after = TransitionState(stage="finding", qid="q3")
+        assert ended == Outcome(state.put(after), effects=(LOOKUP,))
         assert waited(ended.state, WAITED) == Outcome(ended.state)
 
 
@@ -51,20 +41,17 @@ def test_a_queue_emptied_in_a_burst_asks_nothing_at_its_end() -> None:
 
 
 def test_the_end_of_a_wait_with_nothing_left_to_ask_asks_nothing() -> None:
-    waiting = replace(WAITING, burst="changed")
     asked = [
         queue.put(deck).put(TransitionState(stage=stage, qid="q3", burst="asked"))
         for queue in (NOW_FIRST, PLAYING, SHELF, State())
         for deck in (PlaybackState(), ON_AIR, PAUSED, STARVED, LOADING, REPEATED)
-        for stage in ("waiting", "finding", "planning", "armed", "idle")
+        for stage in ("finding", "planning", "armed", "idle")
     ]
     for state in (
         *asked,
         NOW_FIRST.put(CHANGED),
         NOW_FIRST.put(LOADING).put(CHANGED),
-        PLAYING.put(REPEATED).put(waiting),
-        PLAYING.put(QueueState()).put(waiting),
-        SHELF.put(waiting),
+        NOW_FIRST.put(REPEATED).put(CHANGED),
         State().put(ON_AIR).put(TransitionState(stage="due", burst="changed")),
     ):
         ended = replace(state[TransitionState], burst=None)

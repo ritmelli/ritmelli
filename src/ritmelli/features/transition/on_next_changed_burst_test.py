@@ -7,13 +7,10 @@ from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import NOW_FIRST, WAIT
 from ritmelli.features.transition.state import NextChanged, TransitionState
-from ritmelli.features.transition.upcoming_test import PLAYING, SHELF, WAITING
 from ritmelli.kernel import Effect, Outcome, State
 
 PLANNING = TransitionState(stage="planning", qid="q2", burst="asked")
 DUE = TransitionState(stage="due", burst="changed")
-ASKED = replace(WAITING, burst="asked")
-LATER = replace(WAITING, burst="changed")
 
 
 @pytest.mark.parametrize(
@@ -32,9 +29,6 @@ LATER = replace(WAITING, burst="changed")
             (WAIT,),
         ),
         (State().put(PLANNING), DUE, (DropTransition(), WAIT)),
-        (PLAYING.put(ASKED), LATER, (WAIT,)),
-        (SHELF.put(ASKED), LATER, (WAIT,)),
-        (PLAYING.put(QueueState()).put(LATER), LATER, (WAIT,)),
     ],
 )
 def test_a_change_during_the_wait_asks_nothing_and_starts_the_wait_again(

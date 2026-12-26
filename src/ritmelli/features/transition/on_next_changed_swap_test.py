@@ -6,10 +6,7 @@ from ritmelli.features.transition.on_deck_changed_test import PLAN
 from ritmelli.features.transition.on_next_changed import next_changed
 from ritmelli.features.transition.on_next_changed_test import FINDING, WAIT
 from ritmelli.features.transition.on_resolved import resolved
-from ritmelli.features.transition.on_waited import waited
-from ritmelli.features.transition.on_waited_test import WAITED
 from ritmelli.features.transition.state import NextChanged, TransitionState
-from ritmelli.features.transition.upcoming_test import EARLY, LONGER, WAITING
 from ritmelli.kernel import Outcome, State
 from ritmelli.sources.effects import Resolve, Resolved
 
@@ -42,8 +39,3 @@ def test_the_album_track_of_the_first_entry_counts_as_a_change_of_the_burst() ->
     for state in (SWAPPED.put(FINDING), changed):
         assert next_changed(state, NextChanged()) == Outcome(state)
         assert next_changed(state, swap) == Outcome(changed, (WAIT,))
-    waiting = LONGER.put(WAITING)
-    asked = waiting.put(replace(WAITING, burst="asked"))
-    assert next_changed(waiting, swap) == Outcome(asked, (EARLY, WAIT))
-    later = waiting.put(replace(WAITING, burst="changed"))
-    assert waited(later, WAITED) == Outcome(waiting, (EARLY,))
