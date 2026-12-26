@@ -22,7 +22,7 @@ def framed(*texts: str) -> bytes:
     return b"".join(bytes([0x81, len(each)]) + each.encode() for each in texts)
 
 
-def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
+def test_each_way_a_link_ends_gives_its_reason_or_is_a_drop_and_the_next_link(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     says, takes = Link.say, Commands.take
@@ -46,10 +46,10 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
 
         async def say(link: Link, message: Mapping[str, object] | str) -> None:
             if isinstance(message, str):
-                assert bench.said == ["linked"]
+                assert bench.said[-1:] == ["linked"]
                 await failed.wait()
             elif message["type"] != "reply":
-                assert bench.said == []
+                assert bench.said[-1:] != ["linked"]
                 return await says(link, message)
             failed.set()
             raise ConnectionResetError
@@ -62,8 +62,12 @@ def test_each_way_a_link_ends_gives_its_reason_and_is_not_tried_again(
         wire.write(frames)
         if lets_go:
             wire.close()
-        assert (await bench.ended, bench.said) == (reason, ["linked"])
-        assert len(bench.relay.requests) == 1
+        await until(lambda: bench.relay.requests[1:] or bench.ended.done())
+        if reason is None:
+            assert (bench.said, len(bench.relay.requests)) == (["linked", "lost"], 2)
+        else:
+            assert (await bench.ended, bench.said) == (reason, ["linked"])
+            assert len(bench.relay.requests) == 1
         await until(lambda: socket.closed)
         assert lets_go or socket.close_code == (4400 if reason == "refused" else 1000)
         assert {each.path for each in bench.sent} == {"/api/events"}
@@ -101,8 +105,8 @@ def test_a_redirect_to_the_app_and_a_stop_before_the_link_leave_nothing_open(
 ) -> None:
     async def redirected(bench: Bench) -> None:
         bench.relay.redirect = f"http://127.0.0.1:{bench.port}/api/events"
-        assert (await bench.ended, bench.said) == (None, [])
-        assert len(bench.relay.requests) == 1
+        assert (await bench.ended, bench.said) == ("unreachable", [])
+        assert len(bench.relay.requests) > 1
         assert {each.headers.get(REMOTE) for each in bench.sent} == {TOKEN}
 
     async def stopped(bench: Bench) -> None:

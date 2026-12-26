@@ -1,10 +1,11 @@
 """One session: it follows the app on this PC as the `remote` role, and only then links
-to the relay."""
+to the relay, again after each drop."""
 
 import asyncio
 import json
 from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
+from functools import partial
 from typing import Any, NamedTuple
 
 from aiohttp import ClientSession
@@ -14,7 +15,7 @@ from ritmelli.ports.session.cut import Cut
 from ritmelli.ports.session.link import Link, Refused
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.pace import Pace
-from ritmelli.ports.session.relink import Clock
+from ritmelli.ports.session.relink import Clock, Relink
 from ritmelli.ports.session.states import States
 
 
@@ -39,24 +40,29 @@ async def first[T](*works: Coroutine[Any, Any, T]) -> T:
 
 
 class Child:
+    """The resume, the caps, the commands and the snapshots outlive a dropped link."""
+
     def __init__(
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
-        self._link = Link(asked.relay, asked.app, out)
-        self._invite, self._say = asked.invite, say
+        self._made = partial(Link, asked.relay, asked.app, out)
+        self._link = self._made()
+        self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
         rev, allows = self._states.rev, Pace(clock.now).allows
         self._commands = Commands(self._app.post, self._reply, rev, allows)
-        self._caps = asyncio.Queue[dict[str, Any]]()
+        self._relink = Relink(self._once, say, clock)
+        self._caps, self._offered = asyncio.Queue[dict[str, Any]](), dict[str, Any]()
         self._goodbye = ""
 
     async def run(self, left: asyncio.Queue[str]) -> str | None:
-        """The reason put in left, or the one of the link, which has none after a drop.
+        """The reason put in left, or the one of the link, which is back after a drop.
         An app that cannot be followed raises, as one that gives another role."""
         try:
             return await first(self._leave(left), self._linked(), self._app.follow())
         finally:
+            await self._commands.close()
             await self._app.close()
 
     async def _leave(self, left: asyncio.Queue[str]) -> str:
@@ -72,51 +78,61 @@ class Child:
         self._caps.put_nowait(caps)
         self._states.again()
 
-    async def _linked(self) -> str | None:
+    async def _linked(self) -> str:
+        self._offered = await self._caps.get()
+        return await self._relink.run()
+
+    async def _once(self, up: Callable[[], None]) -> str | None:
         """What came before a failure is still read: an `end` in it is the reason."""
-        caps = await self._caps.get()
-        code = 1000
+        link, code = self._made(), 1000
         try:
             with suppress(OSError):
-                await self._link.open(invite=self._invite, resume=None)
+                welcome = await link.open(invite=self._invite, resume=self._resume)
+                self._resume = welcome.resume
                 try:
-                    works = self._ended(self._commands.take), self._tell(caps)
+                    works = self._ended(link, self._commands.take), self._tell(link, up)
                     return await first(*works)
                 except OSError:
                     async with asyncio.timeout(0):
-                        return await self._ended(lambda _: None)
+                        return await self._ended(link, lambda _: None)
         except Refused as refused:
             return refused.reason
         except Broken:
             code = 4400
             return "refused"
         finally:
-            await self._commands.close()
             if self._goodbye:
-                await self._link.end(self._goodbye)
+                await self._commands.close()
+                await link.end(self._goodbye)
             else:
-                await self._link.close(code)
+                await link.close(code)
 
-    async def _ended(self, take: Callable[[Mapping[str, object]], None]) -> str:
+    async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
         """The reason in the `end` of the relay, after each command before it."""
-        messages = self._link.messages()
+        messages = link.messages()
         while (message := await anext(messages))["type"] != "end":
             if message["type"] == "command":
                 take(message)
         return str(message["reason"])
 
-    async def _tell(self, caps: Mapping[str, object]) -> None:
-        await self._link.say(caps)
-        self._say("linked")
+    async def _tell(self, link: Link, up: Callable[[], None]) -> None:
+        """The replies go to this link only from here on: one before its caps would
+        break the protocol."""
+        self._link = link
+        await link.say(self._offered)
+        self._states.again()
+        up()
         await self._states.run()
 
     async def _show(self, snapshot: str) -> None:
         """The app gives its caps again when the child is back to it after a drop."""
         while not self._caps.empty():
-            await self._link.say(self._caps.get_nowait())
+            self._offered = self._caps.get_nowait()
+            await self._link.say(self._offered)
         await self._link.say(snapshot)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
+        """One that its link does not take is lost: the relay asks again on the next."""
         with suppress(OSError):
             await self._link.say(reply)
             self._states.replied(reply["rev"])
