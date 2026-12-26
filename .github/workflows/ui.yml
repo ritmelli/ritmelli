@@ -34,12 +34,13 @@ jobs:
           enable-cache: false
       - run: uv sync --locked
         if: steps.paths.outputs.run == 'true'
-      - name: The desk at the sizes of the pc window, and the phone at its own
+      - name: The desk at the sizes of the page in the pc window, and the phone at its own
         if: steps.paths.outputs.run == 'true'
         run: |
           mkdir shots
           failed=0
-          smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; print('%dx%d' % SMALLEST)")
+          # the pc window has no title bar, but keeps its left, right and bottom borders: 8 px each at 96 dpi
+          smallest=$(uv run python -c "from ritmelli.ports.window.run import SMALLEST; width, height = SMALLEST; border = 8; print(f'{width - 2 * border}x{height - border}')")
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             uv run python tools/shot.py --seed ui/shots/desk.json --role pc --size "$size" --out "shots/desk-$size.png" || failed=1
           done
