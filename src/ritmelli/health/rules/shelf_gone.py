@@ -9,6 +9,8 @@ from ritmelli.storage import disk
 from ritmelli.storage.legacy.folder import LIBRARY, NEW, OLD
 from ritmelli.storage.shelf import file, run
 
+SHELF = f"{LIBRARY}/{run.NAME}"
+
 
 class Kept(NamedTuple):
     """What the two shelf files of a data folder hold, also what the app refuses to
@@ -31,7 +33,7 @@ def kept(data_folder: Path, /) -> Kept:
             texts: list[Json] = [each for each in ids if isinstance(each, str)]
             new = {"records": rows, "imported": texts}
         case _:
-            unread.add(f"{LIBRARY}/{run.NAME}")
+            unread.add(SHELF)
     match disk.read(here / run.OLD):
         case None:
             pass
@@ -48,14 +50,17 @@ def kept(data_folder: Path, /) -> Kept:
 
 @rule("library.shelf_gone", after=0.0)
 def shelf_gone(now: Look, before: Look, /) -> Wrong | None:
-    """The first look has itself as the look before. Only that one reads the files."""
+    """The first look has itself as the look before. Only that one reads the files.
+    Only `shelf.json` says which records of the old file were deleted. When it opened
+    for the app and is held now, no record counts as missing."""
     if now is not before:
         return None
     library, old_folder = now.state[LibraryState], now.data_folder.name == OLD
     here = kept(now.data_folder)
     other = kept(now.data_folder.with_name(NEW if old_folder else OLD))
     shown = {each.id for each in library.shelf}
-    missing = here.records - shown
+    held = SHELF in here.unread - {*library.unread}
+    missing = set[object]() if held else here.records - shown
     fields = {
         "shown": len(shown),
         "here": len(here.records),

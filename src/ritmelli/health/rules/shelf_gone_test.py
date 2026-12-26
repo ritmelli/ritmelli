@@ -77,13 +77,13 @@ def test_a_file_that_did_not_open_is_told_with_what_the_other_file_shows(
     recorded: Told, tmp_path: Path
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    old_file(folder, records(2))
+    old_file(folder, [*records(2), {"id": "a", "title": 7}])
     cut(path := new_file(folder, records(5)))
     watch(folder)
-    assert told(recorded) == gone(shown=2, here=2, unread=1)
+    assert told(recorded) == gone(shown=2, here=3, missing=1, unread=1)
     disk.write(path, {"version": 1, "records": records(5), "imported": [[]]})
     watch(folder)
-    assert told(recorded) == gone(shown=2, here=5, missing=3, unread=1)
+    assert told(recorded) == gone(shown=2, here=6, missing=4, unread=1)
     new_file(folder, records(5))
     cut(old_file(folder, records(2)))
     watch(folder)
@@ -98,6 +98,11 @@ def test_a_record_the_app_refuses_to_show_is_missing(
     new_file(folder, [*records(7), *refused])
     watch(folder)
     assert told(recorded) == gone(shown=7, here=10, missing=3)
+    path = old_file(folder, records(7))
+    state, _ = run.opened(folder, State())
+    cut(path)
+    watch(folder, state)
+    assert told(recorded) == gone(shown=7, here=10, missing=3, unread=1)
     new_file(folder, records(7))
     old_file(folder, [*records(8), *refused])
     watch(folder)
@@ -137,8 +142,13 @@ def test_a_file_that_opened_for_the_app_and_is_held_now_is_only_counted(
 ) -> None:
     folder = tmp_path / "Ritmelli"
     new_file(tmp_path / "Vitrola", records(4))
-    path = new_file(folder, [], imported=36)
+    old, new = old_file(folder, records(36)), new_file(folder, [], imported=36)
     state, _ = run.opened(folder, State())
-    cut(path)
+    cut(new)
     watch(folder, state)
-    assert told(recorded) == [opened(other=4, unread=1)]
+    cut(old)
+    watch(folder, state)
+    assert told(recorded) == [
+        opened(here=36, other=4, unread=1),
+        opened(other=4, unread=2),
+    ]
