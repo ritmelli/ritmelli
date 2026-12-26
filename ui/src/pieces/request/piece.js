@@ -8,17 +8,17 @@ import { LINK } from "../link.js";
  */
 
 const LONGEST = 200;
-const ADDRESS = /^https?:\/\//i;
+const ADDRESS = /^https?:\/\//;
 const YOUTUBE = /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\//;
 const TOUCH = matchMedia("(pointer: coarse)");
 
 /**
  * A field that asks for a song, by its name or by the link of a YouTube video, and two keys, Add to queue and Play now.
- * Enter is Add to queue, so the easiest gesture does not cut the music other people hear. An address the app would not
- * read as a YouTube video is refused here and never reaches it. The keys are off until send gives a reply, and keep the
- * focus; send says how long that can take. A notice says what the app did. The text leaves the field once the app takes
- * the request, unless the person changed it meanwhile, and stays when the app refuses it or finds no song. On a touch
- * screen the field lets the focus go, which puts away the keyboard that would cover the notice.
+ * Enter is Add to queue, so the easiest gesture does not cut the music other people hear. A text that starts with
+ * http:// or https:// goes to the app only when YOUTUBE and LINK both match it, and is refused here otherwise. The keys
+ * are off until send gives a reply, and keep the focus. A notice says what the app did. The text leaves the field once
+ * the app takes the request, unless the person changed it meanwhile, and stays when the app refuses it or finds no
+ * song. On a touch screen the field lets the focus go, which puts away the keyboard that would cover the notice.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */

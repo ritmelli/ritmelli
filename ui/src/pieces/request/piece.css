@@ -10,5 +10,5 @@
 #request input::placeholder { color: var(--text-soft); opacity: 1; }
 #request .keys { flex: 1 0 auto; display: flex; gap: 10px; }
 #request button { flex: 1 0 auto; padding: 0 16px; font-size: 15px; transition: background 140ms ease; }
-#request button[aria-disabled] { opacity: .45; pointer-events: none; }
-@media (hover: hover) { #request button:hover { background: rgb(255 255 255 / 20%); } }
+#request button[aria-disabled] { opacity: .45; cursor: default; }
+@media (hover: hover) { #request button:hover:not([aria-disabled]) { background: rgb(255 255 255 / 20%); } }
