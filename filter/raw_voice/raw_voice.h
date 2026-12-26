@@ -13,6 +13,10 @@
 #pragma once
 #include <stdint.h>
 
+#include <atomic>
+#include <cmath>
+#include <type_traits>
+
 #define RAW_VOICE_MAP L"Global\\RitmelliRawVoice1"
 #define RAW_VOICE_MAGIC 0x57415252u  // "RRAW"
 #define RAW_VOICE_VERSION 1u
@@ -39,3 +43,107 @@ struct RawVoiceArea {
     float samples[RAW_VOICE_SAMPLES];
     volatile int64_t written;  // blocks ever written to the area, by any owner
 };
+
+// The core: what an instance of the filter does with the area in real time. It has no Windows, and runs on any memory.
+
+// A field that two instances, or the filter and the app, use at the same time
+template <typename T>
+static inline volatile std::atomic<std::remove_volatile_t<T>>& RawVoiceShared(T& field) {
+    using Shared = std::atomic<std::remove_volatile_t<T>>;
+    static_assert(sizeof(Shared) == sizeof(T) && Shared::is_always_lock_free, "a plain field of the layout");
+    return reinterpret_cast<volatile Shared&>(field);
+}
+
+// Writes one block of the microphone, `frames` x `channels` interleaved, as mono. It never allocates, locks, waits or
+// logs. It writes nothing with no area open, for a block of no frames or of more than the area holds, or while another
+// instance owns the area. The oldest block and the samples under the new one are gone before `written` says so.
+static inline void RawVoiceWrite(RawVoiceArea* area, uint32_t owner, int64_t now, uint32_t permission,
+                                 uint32_t microphone, uint32_t rate, const float* voice, uint32_t frames,
+                                 uint32_t channels) {
+    if (!area || frames == 0 || frames > RAW_VOICE_SAMPLES) {
+        return;
+    }
+    uint32_t holder = RawVoiceShared(area->owner).load();
+    if (holder != owner && holder != 0 && area->owner_beat >= now - RAW_VOICE_BEAT_MS) {
+        return;
+    }
+    area->owner_beat = now;  // before the swap: whoever finds the new owner must not find the old beat
+    if (holder != owner && !RawVoiceShared(area->owner).compare_exchange_strong(holder, owner)) {
+        return;
+    }
+    const uint64_t written = RawVoiceShared(area->written).load();
+    const RawVoiceBlock& last = area->blocks[(written - 1) % RAW_VOICE_BLOCKS];
+    const uint64_t start = (uint64_t)last.start + last.frames;
+    area->blocks[written % RAW_VOICE_BLOCKS] = {(int64_t)start, now, permission, microphone, rate, frames};
+    for (uint32_t i = 0; i < frames; i++) {
+        float sum = 0.0f;
+        for (uint32_t c = 0; c < channels; c++) {
+            sum += voice[i * channels + c];
+        }
+        const float mean = sum / (float)channels;
+        area->samples[(start + i) % RAW_VOICE_SAMPLES] = std::isfinite(mean) ? mean : 0.0f;
+    }
+    RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: up to it, each block is whole
+}
+
+#ifdef _WIN32
+// The shell: the area as a map of Windows
+#include <windows.h>
+#include <sddl.h>
+
+// Only the system and the local service, which runs audiodg.exe, write. The person logged on reads. Nobody else has a
+// right here, not even an administrator
+static const wchar_t RAW_VOICE_ACCESS[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GR;;;IU)";
+
+// The area as one instance holds it: `area` is null while it is closed
+struct RawVoiceMapped {
+    RawVoiceArea* area = nullptr;
+    HANDLE map = nullptr;
+
+    // Never in real time, and only while closed. On any failure the area stays closed, and the sound goes on
+    void Open(const wchar_t* name = RAW_VOICE_MAP, const wchar_t* access = RAW_VOICE_ACCESS) {
+        SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, FALSE};
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(access, SDDL_REVISION_1,
+                                                                  &security.lpSecurityDescriptor, nullptr)) {
+            return;
+        }
+        map = CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(RawVoiceArea), name);
+        const bool found = GetLastError() == ERROR_ALREADY_EXISTS;
+        LocalFree(security.lpSecurityDescriptor);
+        if (map && (!found || MadeByAService(map))) {
+            area = static_cast<RawVoiceArea*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(RawVoiceArea)));
+        }
+        if (area) {
+            area->version = RAW_VOICE_VERSION;
+            RawVoiceShared(area->magic).store(RAW_VOICE_MAGIC);  // last, and with a barrier
+        } else {
+            Close(0);
+        }
+    }
+
+    // Never in real time. An area that this instance owns as `owner` goes to the next one to write. A second close does
+    // nothing
+    void Close(uint32_t owner) {
+        if (area) {
+            RawVoiceShared(area->owner).compare_exchange_strong(owner, 0);
+            UnmapViewOfFile(area);
+        }
+        if (map) {
+            CloseHandle(map);
+        }
+        area = nullptr;
+        map = nullptr;
+    }
+
+    // Another program may have made a map of this name first, with an access of its own
+    static bool MadeByAService(HANDLE map) {
+        alignas(SECURITY_DESCRIPTOR) BYTE security[SECURITY_DESCRIPTOR_MIN_LENGTH + SECURITY_MAX_SID_SIZE];
+        DWORD size = 0;
+        PSID owner = nullptr;
+        BOOL defaulted = FALSE;
+        return GetKernelObjectSecurity(map, OWNER_SECURITY_INFORMATION, security, sizeof(security), &size) &&
+               GetSecurityDescriptorOwner(security, &owner, &defaulted) && owner &&
+               (IsWellKnownSid(owner, WinLocalSystemSid) || IsWellKnownSid(owner, WinLocalServiceSid));
+    }
+};
+#endif

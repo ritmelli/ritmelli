@@ -121,3 +121,33 @@ extern "C" __declspec(dllexport) LONG bench_alive() {
 extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
 }
+
+#include "../raw_voice/raw_voice.h"
+
+// Who may write and who may read the raw voice area, as an instance makes it
+extern "C" __declspec(dllexport) const wchar_t* bench_raw_access() {
+    return RAW_VOICE_ACCESS;
+}
+
+// Opens the raw voice area of this name, as an instance does. Leaves in `area` where it is, null when the area stays
+// closed. `made` is for bench_raw_close, also then
+extern "C" __declspec(dllexport) void bench_raw_open(const wchar_t* name, const wchar_t* access, RawVoiceArea** area,
+                                                     RawVoiceMapped** made) {
+    *made = new RawVoiceMapped;
+    (*made)->Open(name, access);
+    *area = (*made)->area;
+}
+
+// One block of the microphone to an area, which bench_raw_open gave or which is plain memory of the test
+extern "C" __declspec(dllexport) void bench_raw_write(RawVoiceArea* area, const float* voice, unsigned frames,
+                                                      unsigned channels, unsigned owner, LONGLONG now,
+                                                      unsigned permission, unsigned microphone, unsigned rate) {
+    RawVoiceWrite(area, owner, now, permission, microphone, rate, voice, frames, channels);
+}
+
+// Closes it as bench_free closes the ring: once to leave it, and once more before the memory goes
+extern "C" __declspec(dllexport) void bench_raw_close(RawVoiceMapped* made, unsigned owner) {
+    made->Close(owner);
+    made->Close(owner);
+    delete made;
+}
