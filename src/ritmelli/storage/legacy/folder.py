@@ -29,11 +29,7 @@ def found(base: Path, /) -> Path:
 
 
 def is_real(folder: Path, base: Path, /) -> bool:
-    reals = [
-        (base / name / part).resolve() for name in (NEW, OLD) for part in ("", LIBRARY)
-    ]
-    return any(
-        path.resolve().is_relative_to(real)
-        for path in (folder, folder / LIBRARY)
-        for real in reals
-    )
+    parts = ("", LIBRARY, "logs")
+    reals = [(base / name / part).resolve() for name in (NEW, OLD) for part in parts]
+    paths = [(folder / part).resolve() for part in parts]
+    return any(path.is_relative_to(real) for path in paths for real in reals)

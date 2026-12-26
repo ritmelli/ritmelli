@@ -46,11 +46,11 @@ class NotRequested(SourceFailed): ...
 class SourceQuit(ChildProcessError): ...
 
 
-def how(error: SourceFailed) -> LiteralString:
+def how(error: SourceFailed | SourceQuit) -> LiteralString:
     match error:
         case SourceLate():
             return "late"
-        case SourceGone():
+        case SourceGone() | SourceQuit():
             return "quit"
         case _:
             return "offline" if offline(str(error)) else "refused"
@@ -120,7 +120,11 @@ def _kept(place: Place, name: str, now: float, life: float) -> LiveChild | None:
 def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     number = next(numbers)
     live.used = now
-    live.child.send(json.dumps({"id": number, **request}))
+    try:
+        live.child.send(json.dumps({"id": number, **request}))
+    except OSError as error:
+        error.add_note("the child quit")
+        raise
     return number
 
 
@@ -142,7 +146,7 @@ def _asked(
     except queue.Empty:
         live.missed += 1
         if live.missed >= MISSES:
-            place.pop(name).child.kill()
+            place.pop(name).child.kill("late")
         raise SourceLate(f"the {name} source didn't answer in {timeout:g} s") from None
     except ChildProcessError:
         place.pop(name).child.kill()
@@ -187,7 +191,7 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
         return _asked(place, name, request, timeout, math.inf)
     finally:
         for live in place.values():
-            live.child.kill()
+            live.child.kill("late" if live.missed else "app")
 
 
 def once(
