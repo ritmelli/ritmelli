@@ -41,8 +41,13 @@ def ask_both(address: str, /) -> None:
 PLACES = ["volume", "SearchTracks"]
 
 
+def defects(recorded: list[Any], /) -> list[str]:
+    steps = [told() for told in recorded if not isinstance(told, dict)]
+    return [step["name"] for step in steps if step["result"] == "defect"]
+
+
 def test_the_mock_records_a_command_and_an_effect_that_fail(
-    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+    monkeypatch: pytest.MonkeyPatch, recorded: list[Any]
 ) -> None:
     pipe = io.BytesIO()
 
@@ -55,11 +60,12 @@ def test_the_mock_records_a_command_and_an_effect_that_fail(
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(pipe, "utf-8"))
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=talk))
     assert mock.main([]) == 0
-    assert [told["where"] for told in recorded] == PLACES
+    assert [told["where"] for told in recorded if not callable(told)] == PLACES
+    assert defects(recorded) == PLACES
 
 
 def test_the_run_mode_records_a_command_and_an_effect_that_fail(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[Any]
 ) -> None:
     monkeypatch.setattr(Volume, "apply", broken)
     monkeypatch.setattr(run, "mixed_executors", breaking(run.mixed_executors))
@@ -71,4 +77,5 @@ def test_the_run_mode_records_a_command_and_an_effect_that_fail(
         ask_both(f"127.0.0.1:{running.port}")
     finally:
         running.close()
-    assert [told["where"] for told in recorded] == PLACES
+    assert [told["where"] for told in recorded if not callable(told)] == PLACES
+    assert defects(recorded) == PLACES

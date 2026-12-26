@@ -1,5 +1,6 @@
 import sys
 import threading
+from collections import Counter
 from dataclasses import dataclass
 from queue import SimpleQueue
 from typing import Any
@@ -25,7 +26,7 @@ class Asked(Event):
     of: Ask
 
 
-@command(roles={Role.PC}, example={"fails": "nothing"})
+@command(roles={Role.PC, Role.PHONE, Role.REMOTE}, example={"fails": "nothing"})
 @dataclass(frozen=True)
 class Try(Command):
     fails: str
@@ -73,19 +74,49 @@ def replies(
 
 
 def test_what_keeps_failing_answers_as_before_and_leaves_its_lines_and_its_stack_once(
-    recorded: list[Record], capsys: pytest.CaptureFixture[str]
+    recorded: list[Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
     wrapped = box.boxed(REGISTRY)
     said = replies(wrapped, box.railed(EXECUTORS))
     stacks = capsys.readouterr().err.count("Traceback (most recent call last)")
+    faults: list[Record] = [each for each in recorded if not callable(each)]
     told = {
         each["where"]: [frame["function"] for frame in each["fault"]["frames"]]
-        for each in recorded
+        for each in faults
     }
     assert told == {"try": ["apply"], "Asked": ["reacts"], "Ask": ["runs"]}
-    assert (len(recorded), stacks) == (3, 3)
+    assert (len(faults), stacks) == (3, 3)
     assert said == replies(REGISTRY, EXECUTORS)
     assert wrapped.reactions["box_test", Asked].__module__ == reacts.__module__
+
+
+def test_each_step_says_who_asked_or_which_feature_reacted_and_how_it_ended(
+    recorded: list[Any],
+) -> None:
+    wrapped = box.boxed(REGISTRY)
+    outside_the_keeper: Any = getattr(wrapped.commands["try"], "apply", None)
+    outside_the_keeper(Try("nothing"), State())
+    keeper = Keeper(wrapped, box.railed(EXECUTORS), State())
+    keeper.start()
+    asked = [*zip((Role.PHONE, Role.PC, Role.REMOTE, Role.PC), FAILS, strict=True)]
+    for role, fails in [*asked, (Role.PUBLIC, "nothing")]:
+        keeper.submit("try", {"fails": fails}, role, "").result(1)
+    keeper.stop()
+    told = [each() for each in recorded if not isinstance(each, dict)]
+    ended = [(e["name"], e.get("role") or e.get("of"), e["result"]) for e in told]
+    assert [each for each in ended if each[0] == "try"] == [
+        ("try", None, "ok"),
+        ("try", "phone", "ok"),
+        ("try", "pc", "defect"),
+        ("try", "remote", "ok"),
+        ("try", "pc", "ok"),
+    ]
+    assert Counter(each for each in ended if each[0] != "try") == {
+        ("Ask", None, "ok"): 2,
+        ("Ask", None, "defect"): 1,
+        ("Asked", "box_test", "ok"): 1,
+        ("Asked", "box_test", "defect"): 1,
+    }
 
 
 def test_with_stderr_on_a_full_disk_each_failure_still_gets_the_same_answer(
@@ -107,7 +138,7 @@ def test_a_job_that_does_not_end_stays_in_running_with_a_number_of_its_own() -> 
         began.put(threading.get_ident())
         leave.get(timeout=1)
 
-    kind = type("Hold", (Command,), {"apply": holds})
+    kind = type("Hold", (Command,), {"apply": holds, "ROLES": frozenset[Role]()})
     made = box.boxed(Registry({"hold": kind}, (), {("box_test", Asked): holds}))
     apply = getattr(made.commands["hold"], "apply", None)
     run = box.railed({Ask: Executor(Ask, "devices", holds)})[Ask].run

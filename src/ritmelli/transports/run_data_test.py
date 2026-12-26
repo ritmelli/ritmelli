@@ -208,4 +208,5 @@ def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    assert [each["where"] for each in told(tmp_path)[1:-1]] == ["aiohttp.server"]
+    faults = [each for each in told(tmp_path) if each["kind"] == "fault"]
+    assert [each["where"] for each in faults] == ["aiohttp.server"]
