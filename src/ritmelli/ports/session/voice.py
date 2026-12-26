@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Literal
+from typing import Literal, cast
 
 from ritmelli.kernel import Constant
 from ritmelli.ports.session.microphone import Microphone, RawVoice
@@ -82,9 +82,8 @@ class Voice:
                 self._mic.allow(self._call is True)
 
     async def run(self) -> None:
-        """Goes on until it is cancelled, or until the server closed the voice for good.
-        Once the person turned the voice on, says `voice open` at once, and a reason
-        only when it lasted."""
+        """Until cancelled, or the server closed the voice for good. Once the voice is
+        turned on, says `voice open` at once, and a reason only when it lasted."""
         try:
             await self._asked.wait()
             said, why, since = "", self._why(), self._clock.now()
@@ -139,7 +138,7 @@ class Voice:
             finally:
                 self._heard = None
                 wait = self._waits.after_drop()
-            if after != "again" or self._tries is None or self._tries.cancelling():
+            if after != "again" or cast(asyncio.Task[None], self._tries).cancelling():
                 break
             await self._clock.sleep(wait)
         if after == "next_link" and self._resume == resume:
