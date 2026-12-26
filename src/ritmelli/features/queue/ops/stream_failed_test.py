@@ -2,10 +2,10 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import StopDeck
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.ops.advance_test import Q1
 from ritmelli.features.queue.ops.stream_failed import stream_failed
 from ritmelli.features.queue.state import Entry, QueueState
@@ -66,7 +66,7 @@ def test_a_failed_recommendation_stays_quiet_on_pause(retrying: str | None) -> N
     assert failed.state[PlaybackState].status == "idle"
     assert failed.state[PlaybackState].anchor is None
     assert failed.rejected is not None and failed.rejected.key == "queue.play_failed"
-    assert failed.effects == (StopDeck(lane="deck.load"),) and failed.reply_on is None
+    assert failed.effects == STOPPED and failed.reply_on is None
 
 
 def test_the_last_retried_recommendation_is_retired() -> None:
