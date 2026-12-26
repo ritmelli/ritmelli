@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import AdoptDeck, RepeatDeck
 from ritmelli.features.library.state import DeckHeard
+from ritmelli.features.playback.ops.plays import plays
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.no_retries import no_retries
@@ -14,9 +15,11 @@ def handed(
     before = state[PlaybackState]
     anchor = Anchor(frame, seconds)
     deck = replace(before, track=track, error=None, repeat=False, anchor=anchor)
+    playing = plays(before)
+    if playing:
+        deck = replace(deck, status="playing")
     unrepeat = (RepeatDeck(False),) if before.repeat else ()
     adopted = AdoptDeck(tag, lane="deck.load")
-    playing = before.status == "playing"
     heard = (DeckHeard(track.ref, seconds, True),) if playing else ()
     now = NowPlaying(track.ref, track.title)
     return Outcome(
