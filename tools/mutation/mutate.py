@@ -1,3 +1,6 @@
+import runpy
+
+runpy.run_path("proof/windows.py", run_name="__main__")
 import ast
 import configparser
 import copy
