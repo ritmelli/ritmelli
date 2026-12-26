@@ -31,6 +31,7 @@ def load(
         gain_db=None,
         starting=True,
         load_sent=False,
+        backup=(),
     )
     found = find_stream(track.ref, "deck.load", track.similar)
     return using_save(no_retries(state.put(deck)), track, False), found

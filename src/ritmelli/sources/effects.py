@@ -24,6 +24,10 @@ class Resolve(Effect):
     on_air: str | None = None
     stream_error: str | None = None
 
+    @property
+    def takes_file(self) -> bool:
+        return self.similar or self.stream_error is not None
+
 
 @dataclass(frozen=True)
 class Resolved(Event):

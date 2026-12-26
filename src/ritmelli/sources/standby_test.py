@@ -19,6 +19,7 @@ DECK = Resolve(REF, similar=True, lane="deck.load")
 def empty_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(standby, "kept", OrderedDict[str, standby.Pending]())
     monkeypatch.setattr(standby, "evicted", {})
+    monkeypatch.setattr(standby, "until_exit", [])
 
 
 def plant_download(monkeypatch: pytest.MonkeyPatch, data: bytes | None) -> list[Path]:

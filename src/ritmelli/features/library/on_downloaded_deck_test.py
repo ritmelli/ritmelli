@@ -7,7 +7,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit
+from ritmelli.sources.effects import DownloadAudio, Downloaded, Hit, Resolve
 from ritmelli.storage.effects import AudioFile, SaveShelf
 
 ADDED = "2000-01-01T00:00:00"
@@ -30,7 +30,8 @@ def test_a_deck_paused_while_it_waits_for_the_file_asks_for_its_record_paused() 
     deck = PlaybackState(track, "paused", anchor=Anchor(0, 30.0), starting=True)
     start = State().put(deck)
     record = Track("shelf:two", "Two", 180.0, "Mock")
-    assert downloaded(start, TWO) == Outcome(
+    left = start.put(replace(deck, backup=(Resolve(track.ref),)))
+    assert downloaded(left, TWO) == Outcome(
         start.put(LibraryState(shelf=(RECORD,))),
         effects=(SaveShelf((RECORD,), (AudioFile("two", "two.mock"),)),),
         events=(DeckAsked(record, 30.0, False, paused=True),),

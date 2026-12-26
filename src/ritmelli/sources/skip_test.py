@@ -13,6 +13,7 @@ from ritmelli.sources.run_test import STREAM, plant_ask
 from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache
 
 BACKUP = replace(DECK, stream_error="403")
+CHOSEN = replace(BACKUP, similar=False)
 
 
 def delayed(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:

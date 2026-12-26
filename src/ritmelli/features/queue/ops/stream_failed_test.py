@@ -33,7 +33,7 @@ def test_a_new_stream_that_plays_nothing_moves_the_queue_on() -> None:
 
 def test_a_retried_track_that_waits_for_its_download_stays_out_of_history() -> None:
     queue = QueueState(retrying=VIDEO, retries=1)
-    sent = replace(LOADING, load_sent=True)
+    sent = replace(LOADING, load_sent=True, backup=(Resolve(VIDEO),))
     start = State().put(LibraryState(downloads=(RUNNING,))).put(queue).put(sent)
     assert stream_failed(start, "403", None) == Outcome(
         start.put(LOADING), result=NowPlaying(VIDEO, "Dropped")

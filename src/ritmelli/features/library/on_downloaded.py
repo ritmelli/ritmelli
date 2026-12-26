@@ -56,6 +56,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
             repeat=repeat,
             anchor=Anchor(seconds=at),
         ) if ref == event.of.ref:
+            state = state.put(replace(state[PlaybackState], backup=()))
             asked = DeckAsked(
                 replace(track, similar=similar, seed_title=seed_title),
                 at,

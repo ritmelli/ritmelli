@@ -13,6 +13,7 @@ from typing import Any, LiteralString
 from ritmelli import diagnostics
 from ritmelli.features.autoplay.ops.ask_album_tracks import wanted_lookups
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.stream_failed import saving
 from ritmelli.features.queue.state import QueueState
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import TransitionState
@@ -99,9 +100,9 @@ def prepare_audio(effect: PrepareAudio, emit: Emit, /) -> None:
         standby.prepare(effect, lambda: effect in upcoming(owner.snapshot().state))
 
 
-def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> None:
+def _wanted(effect: Resolve, emit: Emit, start: bool = False) -> None:
     owner = getattr(emit, "__self__", None)
-    if not effect.similar or not isinstance(owner, Keeper):
+    if not effect.takes_file or not isinstance(owner, Keeper):
         return
     state = owner.snapshot().state
     if effect.lane == "transition.next":
@@ -112,8 +113,10 @@ def _wanted(effect: Resolve, emit: Emit, why: str = "no longer requested") -> No
     else:
         track = state[PlaybackState].track
         if track is not None and track.ref == effect.ref:
-            return
-    raise children.NotRequested(why)
+            counts = any(each is effect for each in state[PlaybackState].backup)
+            if effect.similar or (counts and not (start and saving(state, effect.ref))):
+                return
+    raise children.NotRequested(effect.stream_error or "no longer requested")
 
 
 def _retrying(effect: Resolve, emit: Emit) -> bool:
@@ -151,17 +154,17 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
         name, target = children.split(effect.ref)
         ask = partial(_stream, effect, name, target, refused)
         prepared = None
-        if effect.similar and effect.attempt == 1 and name == "youtube":
-            _wanted(effect, emit)
+        if effect.takes_file and effect.attempt == 1 and name == "youtube":
             stream = None
             if effect.lane == "deck.load":
                 stream = partial(ask, end - standby.WAIT)
             wanted = partial(_wanted, effect, emit)
+            start = partial(wanted, start=True)
             prepared = standby.audio(
-                effect, target, wanted, stream, retrying=_retrying(effect, emit)
+                effect, target, wanted, stream, start, retrying=_retrying(effect, emit)
             )
             if prepared is None and effect.stream_error is not None:
-                wanted(effect.stream_error)
+                start()
                 raise NoStandby(effect.stream_error)
             if effect.lane == "transition.next":
                 end = children.clock() + RESOLVE_TIMEOUT

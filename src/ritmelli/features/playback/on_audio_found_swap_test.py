@@ -9,6 +9,7 @@ from ritmelli.features.playback.on_audio_found import audio_found
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.transition.state import DeckChanged, TransitionState
 from ritmelli.kernel import Outcome, State
+from ritmelli.sources.effects import Resolve
 from ritmelli.storage.effects import AudioFound, FindAudio
 
 ONE = Record("one", "One", 180.0, None, None, "Mock", "2000-01-01T00:00:00")
@@ -37,7 +38,8 @@ def test_the_deck_on_the_stream_goes_on_from_the_file_with_its_anchor(
     status: Literal["playing", "loading"], similar: bool, seed: str | None
 ) -> None:
     stream = replace(STREAM, similar=similar, seed_title=seed)
-    start = _start(PlaybackState(stream, status, anchor=AT))
+    backup = (Resolve(stream.ref),)
+    start = _start(PlaybackState(stream, status, anchor=AT, backup=backup))
     track = Track(
         "shelf:two",
         "Two",

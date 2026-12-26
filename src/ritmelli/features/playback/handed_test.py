@@ -5,6 +5,7 @@ from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Message, Outcome, State
+from ritmelli.sources.effects import Resolve
 
 ONE = Track("mock:one", "One", 240.0)
 TWO = Track("mock:two", "Two", 200.0)
@@ -28,7 +29,8 @@ def test_the_next_track_plays_with_no_load_and_no_error_and_is_heard() -> None:
 
 
 def test_a_starved_track_going_out_lets_the_next_play_with_its_repeat_off() -> None:
-    repeating = State().put(PlaybackState(ONE, "loading", repeat=True))
+    starved = PlaybackState(ONE, "loading", repeat=True, backup=(Resolve(ONE.ref),))
+    repeating = State().put(starved)
     assert handed(repeating, TWO, 9, 0.5) == Outcome(
         State().put(ON_AIR),
         effects=(RepeatDeck(False), ADOPTED),

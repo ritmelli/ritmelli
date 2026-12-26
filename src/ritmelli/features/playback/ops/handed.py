@@ -12,7 +12,7 @@ from ritmelli.kernel import Outcome, State
 def handed(
     state: State, track: Track, frame: int, seconds: float, tag: str | None = None, /
 ) -> Outcome[NowPlaying]:
-    before = state[PlaybackState]
+    before = replace(state[PlaybackState], backup=())
     anchor = Anchor(frame, seconds)
     deck = replace(before, track=track, error=None, repeat=False, anchor=anchor)
     playing = plays(before)

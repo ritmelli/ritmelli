@@ -57,3 +57,4 @@ def test_failed_transfer_raises(monkeypatch: pytest.MonkeyPatch, end: str) -> No
         call[-1]({"file": name, "hit": SENT | {"ref": ref}})
     with pytest.raises(OSError, match="download failed"):
         next(blocks)
+    assert prepared(DECK) is None and len(calls) == 1

@@ -10,7 +10,7 @@ from ritmelli.health.rules.stuck_loading import stuck_loading
 from ritmelli.kernel import State
 from ritmelli.ports.ffmpeg.tuning import FREEZE_S
 from ritmelli.sources.run import RESOLVE_TIMEOUT
-from ritmelli.sources.standby import WAIT
+from ritmelli.sources.standby import BACKUP_WAIT
 
 TRACK = Track("youtube:dQw4w9WgXcQ", "Nome Secreto", 158.0, "fulano", similar=True)
 OTHER = replace(TRACK, ref="youtube:aaaaaaaaaaa")
@@ -53,7 +53,7 @@ def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
 
 def test_a_slow_load_that_still_plays_is_not_stuck(recorded: Told) -> None:
     ahead = address = RESOLVE_TIMEOUT
-    slow = ahead + address + FREEZE_S + WAIT + FREEZE_S
+    slow = ahead + address + FREEZE_S + BACKUP_WAIT + FREEZE_S
     watch((0.0, loading(TRACK)), (slow, loading(TRACK)))
     assert recorded == []
 
