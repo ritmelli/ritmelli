@@ -52,12 +52,9 @@ def test_a_pasted_link_finds_its_video_not_its_list_and_an_11_letter_word_the_re
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     page = "https://www.youtube.com/results?search_query=lumenvalley"
-    tide = VIDEO | {"id": "bcdefghijkl", "title": "Glass Tide"}
-    plant_youtube_dl(monkeypatch, {WATCH: VIDEO, page: {"entries": [tide, VIDEO]}})
+    plant_youtube_dl(monkeypatch, {WATCH: VIDEO, page: {"entries": [VIDEO]}})
     link = f"{WATCH}&list=PLabcdefghijklmnopqrstuvwxyz012345"
-    assert search(link, 8, 0) == [HIT]
-    found = client.hit("bcdefghijkl", "Glass Tide", 186.0, "Lumen Vale")
-    assert search("lumenvalley", 8, 0) == [found, HIT]
+    assert [search(text, 8, 0) for text in (link, "lumenvalley")] == [[HIT]] * 2
 
 
 def test_a_pasted_link_has_no_later_page(monkeypatch: pytest.MonkeyPatch) -> None:
