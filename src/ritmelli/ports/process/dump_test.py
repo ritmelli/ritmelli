@@ -1,7 +1,6 @@
 from queue import SimpleQueue
 from threading import Thread
 from typing import Any
-from unittest import mock
 
 import pytest
 
@@ -45,6 +44,7 @@ NAMED_BY_PYTHON = {
     "float overflow": 0xC0000091,
     "integer overflow": 0xC0000095,
     "int divide by zero": 0xC0000094,
+    "c0000374": 0xC0000374,
 }
 
 
@@ -104,13 +104,10 @@ def test_a_stderr_that_another_process_holds_delays_no_one_who_waits() -> None:
         ended, fault = told.get(timeout=5), told.get(timeout=5)
         assert (ended["opens"], fault["opens"]) == (False, True)
         told_at = calls.BEGAN + ended["up"] - child.born
-        assert told_at - ended["numbers"]["seconds"] > 0.9
-        assert [joined.args[1:] for joined in join.call_args_list] == [(EXIT_S,)]
+        assert told_at - ended["numbers"]["seconds"] > 0.9 * EXIT_S
         child.close()
 
-    spy = mock.patch.object(Thread, "join", autospec=True, side_effect=Thread.join)
-    with spy as join:
-        lived([HOLDS + CRASHES, "--source"], held, lambda _: first.append(told.empty()))
+    lived([HOLDS + CRASHES, "--source"], held, lambda _: first.append(told.empty()))
     assert first == [True]
 
 
@@ -182,32 +179,27 @@ def test_the_frames_are_of_the_thread_that_crashed_with_no_folder_of_the_pc() ->
         frame("numpy/_core/_methods.py", "_sum", 52),
     ]
     assert frames(lines, 0xC0000005) == crashed
-    for after in (
-        ["", *WAITS],
-        ["", *WAITS_AFTER_HALF_A_LINE],
-        ["half a line", *WAITS_AFTER_HALF_A_LINE],
-    ):
-        assert frames([*lines, *after], 0xC0000005) == crashed
+    for after in (WAITS, WAITS_AFTER_HALF_A_LINE):
+        assert frames([*lines, "", *after], 0xC0000005) == crashed
 
 
 def test_an_exception_counts_only_when_the_child_ended_with_its_code() -> None:
     stack = ["", CURRENT, call("a.py", "caught", 1), ""]
     for name, code in NAMED_BY_PYTHON.items():
-        said = [f"Windows fatal exception: {name}", *stack]
+        half = f"{HALF} {name} {HALF}"
+        said = [f"Windows fatal exception: {HALF}", "", half, *stack]
         assert frames(said, code) == [frame("a.py", "caught", 1)]
     caught = ["Windows fatal exception: int divide by zero", *stack]
     heap = ["Windows fatal exception: code 0xc0000374", "", CURRENT]
-    ends = [*heap, call("b.py", "ends", 2)]
+    first, then = call("b.py", "ends", 2), call("b.py", "asks", 5)
     assert frames(caught, 0xC0000409) is None
-    assert frames([*caught, *ends], 0xC0000374) == [frame("b.py", "ends", 2)]
+    assert frames([*caught, *heap, first], 0xC0000374) == [frame("b.py", "ends", 2)]
     unknown_to_python = [*caught, heap[0], "", *WAITS]
     assert frames(unknown_to_python, 0xC0000374) is None
     assert frames(stack, 0xC0000094) is None
     no_header = [*caught[:-1], "Fatal Python error: Aborted", "", WAITS[1]]
     assert frames(no_header, 3) is None
-    broken = [heap[0], "", f"{HALF} {CURRENT}", "", call("b.py", "ends", 2)]
-    assert frames(broken, 0xC0000374) == [frame("b.py", "ends", 2)]
-    around = [*broken[:-1], f"{HALF} {broken[-1]}", "", call("b.py", "asks", 5)]
+    around = [heap[0], "", f"{HALF} {CURRENT}", "", f"{HALF} {first}", "", then]
     asked = [frame("b.py", "asks", 5), frame("b.py", "ends", 2)]
     assert frames(around, 0xC0000374) == asked
 

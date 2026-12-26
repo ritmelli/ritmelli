@@ -44,13 +44,14 @@ def _frame(file: str, line: str, function: str) -> dict[str, Json]:
 
 
 class Dump:
-    """It keeps only the thread that crashed, which can come after hundreds of lines of
-    the others, and of it the calls nearest to the crash. Others write on the same
-    stderr too, so a header can come after half a line, and an empty line in the middle
-    of a stack."""
+    """It keeps nothing until a crash begins, and then only the thread that crashed,
+    which can come after hundreds of lines of the others, and of it the calls nearest to
+    the crash. Others write on the same stderr too, so a header can come after half a
+    line, the name of an exception anywhere before the first header, and an empty line
+    in the middle of a stack."""
 
     def __init__(self) -> None:
-        self._head = self._thread = ""
+        self._head, self._thread = "", ANOTHER
         self._frames: list[dict[str, Json]] = []
 
     def read(self, line: str) -> None:
@@ -58,6 +59,8 @@ class Dump:
             self._head, self._thread, self._frames = line, "", []
         elif CRASHED in line or ANOTHER in line:
             self._thread = line
+        elif not self._thread:
+            self._head += line
         elif CRASHED in self._thread and len(self._frames) < MOST_FRAMES:
             if call := CALL.search(line):
                 self._frames.append(_frame(*call.groups()))
@@ -65,8 +68,8 @@ class Dump:
     def fault(self, code: int) -> Record | None:
         """The fault of a child that ended with code, None with no stack of its
         crash."""
-        named = (f"code 0x{code:08x}", NAMED.get(code))
-        crash = FATAL in self._head or self._head.partition(EXCEPTION)[2] in named
+        name = NAMED.get(code, f"{code:08x}")
+        crash = FATAL in self._head or name in self._head
         if not (crash and self._frames):
             return None
         stack = {"type": "NativeCrash", "frames": self._frames[::-1], "causes": []}
