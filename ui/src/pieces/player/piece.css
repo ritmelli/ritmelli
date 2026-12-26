@@ -145,3 +145,28 @@
   #player .sub { margin-bottom: calc(6px + var(--player-gap)); }
   #player .time { margin-bottom: var(--player-gap); }
 }
+/* A layout names the column of the player fitted-player too when the title and the transport have to stay in view.
+   In a low one, or one narrower than on a phone 320 px wide, the song and the artist clip at two lines, the song at one
+   where two leave no room for the cover, and the cover may shrink past its small square. In a lower one the artist and
+   the time leave. In a narrow one the tempo leaves its room to the artist, the bar no longer keeps the width a browser
+   gives a range, and the transport takes the margins at its sides. The lines of the song are taller here, since what
+   clips them would cut the descenders of the last one. */
+@container fitted-player (height < 350px) or (width < 288px) {
+  #player .art { min-height: 0; }
+  #player > .title, #player .sub > :first-child {
+    display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+  #player > .title { flex-shrink: 0; line-height: 1.3; }
+}
+@container fitted-player (height < 250px) or ((height < 300px) and (width >= 288px)) {
+  #player > .title { -webkit-line-clamp: 1; }
+}
+@container fitted-player (height < 200px) {
+  #player :is(.sub, .time) { display: none; }
+}
+@container fitted-player (width < 288px) {
+  #player .bpm { display: none; }
+  #player .bar { min-width: 0; }
+  #player .buttons { justify-content: space-evenly; gap: 0; margin-inline: 0; }
+}

@@ -16,10 +16,11 @@
 /* A notice lies over the cover, so it covers no key of a page that is not scrolled. */
 [data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); }
 /* The parts of the player stack in the column of the pane, as wide as the column of the phone at most. The cover
-   shrinks down to its small square, then the pane scrolls. */
+   shrinks down to its small square, then the pane scrolls. Under the name fitted-player, a low or narrow pane makes the
+   player give up more before that. */
 #pane-player {
   display: flex; flex-direction: column; width: 100%; max-width: 480px; margin-inline: auto; overflow-y: auto;
-  container: player / size; --player-gap: 4px;
+  container: player fitted-player / size; --player-gap: 4px;
 }
 #pane-player > #player { display: contents; }
 #pane-player > #mix { margin-inline: 16px; }
@@ -35,4 +36,20 @@
   [data-role="remote"] #notice { right: var(--right); }
   #pane-player { height: min(100dvh - var(--top), 460px); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
+}
+/* A small window, too low or too narrow for more, holds the player alone, in all of its height. A notice has small
+   letters there, and a press goes through one with no key of its own, since the longest ones reach the transport. The
+   keyboard of a phone on its side may make the window this low too, so while a finger types a request or presses one of
+   its keys, the field and the queue take the place of the player: a field that hides loses the focus and the keyboard
+   closes, and a key that hides under the finger sends nothing. */
+@media (max-height: 259.98px), (max-width: 319.98px) {
+  [data-role="remote"] #app { display: block; }
+  [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
+  [data-role="remote"] #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
+  #pane-player { height: 100%; margin-bottom: 0; }
+  :is(#pane-player > #mix, #pane-queue) { display: none; }
+  @media (pointer: coarse) {
+    #app:has(#request :is(input:focus, button:active)) > #pane-player { display: none; }
+    #app:has(#request :is(input:focus, button:active)) > #pane-queue { display: flex; height: 100%; }
+  }
 }
