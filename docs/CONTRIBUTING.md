@@ -18,6 +18,19 @@ uv sync --locked
 
 `docs/recovery.md` says why the clone turns `core.longpaths` on.
 
+On Windows, some tests load a DLL built from `filter/` and fail without it, so run both builds once in each clone or
+worktree, from its root:
+
+```sh
+cmd //c 'filter\apo\compila.bat 0.900.0'
+powershell -ExecutionPolicy Bypass -File filter/bench/build.ps1
+```
+
+After a change in `filter/apo/`, run both again; after one in `filter/bench/`, only the second. `0.900.0` can be any
+version `X.Y.Z`, and the builds need Visual Studio 2022 or newer, or its Build Tools, with C++ and ATL, and the Windows
+SDK that the first lines of `filter/apo/compila.bat` name. Outside Windows, these tests are skipped and nothing has to
+be built.
+
 Before each push, run the Check in one command, from the root of the clone:
 
 ```sh

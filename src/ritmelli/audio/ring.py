@@ -401,6 +401,10 @@ class Lap:
     def ring(self) -> bool:
         return self._opened is not None
 
+    @property
+    def began(self) -> float:
+        return -math.inf if self._top is None else self._top
+
     def close(self) -> None:
         live, self._live = self._live, None
         if live is not None:
