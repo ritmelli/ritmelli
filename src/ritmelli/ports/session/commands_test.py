@@ -1,192 +1,174 @@
 import asyncio
-from collections.abc import Iterator, Mapping
-from itertools import count
 from typing import Any
-from weakref import WeakSet
+from unittest.mock import AsyncMock, Mock
 
 import pytest
-from aiohttp import ServerDisconnectedError
+from aiohttp import ClientConnectionResetError, ServerDisconnectedError
 
-from ritmelli.ports.session.commands import Broken, Commands
+from ritmelli.features.conformance_test import REGISTRY, sent
+from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.kernel import Role, State
+from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
+from ritmelli.kernel.keeper import Keeper
+from ritmelli.kernel.keeper_test import started
+from ritmelli.ports.session.commands import Clogged, Commands
 
-REMOTE = "duck pause previous request skip volume".split()
-DONE = {"ok": True, "rev": 11, "data": None}
-SECRET = "OSError: C:\\Users\\alguem\\Music"
-
-
-def command(id_: object, name: object, args: object, /) -> dict[str, object]:
-    return {"type": "command", "id": id_, "name": name, "args": args}
-
-
-def reply(id_: str, said: Mapping[str, Any], /) -> dict[str, Any]:
-    return {"type": "reply", "id": id_, **said}
-
-
-def refused(key: str, rev: int, **params: str) -> dict[str, Any]:
-    return {"ok": False, "rev": rev, "error": {"key": key, "params": params}}
+ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+DONE: dict[str, Any] = {"ok": True, "rev": 9000, "data": {}, "later": 1}
+FOLDER = "C:\\Users\\someone\\Music"
+FAILED: Any = (OSError(FOLDER), ServerDisconnectedError(FOLDER), Exception(FOLDER), {})
+TEXTS = ("", "now", " três É ", "três É\n" * 144)
+VALUES: Any = (None, False, True, 0, 0.43, 9000, -2 / 3, *TEXTS, [{}, 1], {"a": []})
+FOUND = {"outcome": "playing_now", "title": "Three", "position": None}
 
 
-class Child:
-    """What the commands get: a link, a rev, a pace and an app slow to cancel."""
+def error(key: str, **params: str) -> dict[str, Any]:
+    return {"error": {"key": key, "params": params}}
 
-    def __init__(self, runner: asyncio.Runner) -> None:
-        self.run, self.loop = runner.run, runner.get_loop()
-        self.rev, self.linked, self.allowed = 7, True, True
-        self.answers: dict[str, Mapping[str, object] | Exception] = {}
-        self.held: set[str] = set()
-        self.released, self.drains = asyncio.Event(), asyncio.Event()
-        self.drains.set()
-        self.asked: list[tuple[str, Mapping[str, object], str]] = []
-        self.paced: list[str] = []
-        self.tasks = WeakSet[asyncio.Task[Any] | None]()
-        self.said: list[Mapping[str, Any]] = []
-        self.ids = count(1)
-        self.commands = Commands(self.post, self.say, lambda: self.rev, self.allows)
-        self.commands.allow(REMOTE)
 
-    def allows(self, name: str) -> bool:
-        self.paced.append(name)
-        return self.allowed
-
-    async def post(
-        self, name: str, args: Mapping[str, object], id_: str
-    ) -> Mapping[str, object]:
-        self.asked.append((name, args, id_))
-        self.tasks.add(asyncio.current_task())
-        if name in self.held:
-            await asyncio.gather(self.released.wait())
-        answer = self.answers.get(name, DONE)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    async def say(self, message: Mapping[str, object]) -> None:
-        self.tasks.add(asyncio.current_task())
-        await self.drains.wait()
-        if not self.linked:
-            raise ConnectionResetError
-        self.said.append(message)
-
-    def set(self, event: asyncio.Event) -> None:
-        event.set()
-        self.together()
-
-    def together(self, *messages: Mapping[str, object]) -> None:
-        """Takes them in one turn of the loop, as when they come in one packet."""
-
-        async def taken() -> None:
-            for message in messages:
-                self.commands.take(message)
-            for _ in range(4):
-                await asyncio.sleep(0)
-
-        self.run(taken())
-
-    def take(self, id_: str, name: str, **args: object) -> None:
-        self.together(command(id_, name, args))
-
-    def each(self, *names: str) -> list[str]:
-        """Sends one command after the other, and gives how each one was answered."""
-        before = len(self.said)
-        for name in names:
-            self.take(f"n{next(self.ids)}", name)
-        since = self.said[before:]
-        return ["ok" if said["ok"] else said["error"]["key"] for said in since]
-
-    def ran(self) -> list[str]:
-        return [name for name, _, _ in self.asked]
+AWAY = error("session.app_away")
+ASKED: Any = (
+    ("request", {"text": "three"}, {"data": FOUND}),
+    ("skip", {}, error("kernel.effect_failed")),
+    ("skip", {}, error("queue.play_failed", title=" Two\nÉ ")),
+    ("skip", {}, error("queue.play_failed", title="")),
+    ("skip", {}, error("queue.audio_missing", title="goNe" * 251)),
+    ("skip", {}, error("queue.empty")),
+    ("request", {}, error("kernel.bad_argument")),
+    ("volume", {"level": 1 / 3}, {"data": {"level": 1 / 3}}),
+    ("pause", {}, {"data": None}),
+    ("duck", {"db": 6.0, "ms": 2000}, {"data": {"duck": {"db": 6.0, "ms": 2000}}}),
+    ("volume", {}, error("volume.needs_level_or_step")),
+)
 
 
 @pytest.fixture
-def child() -> Iterator[Child]:
-    with asyncio.Runner() as runner:
-        yield Child(runner)
+def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """What can come from the app, next to the part of it that may go out."""
+    monkeypatch.setattr("ritmelli.sources.mock.Resolved", Mock(side_effect=FAILED[0]))
+    refs = ("mock:one", "mock:refuse", "mock:refuse", "shelf:mock:missing")
+    titles = ("One", " Two\nÉ ", "", "goNe" * 251)
+    queue = QueueState(tuple(map(Entry, "abcd", refs, titles)))
+    run = executors("mock", EFFECT_PACKAGES)
+    keeper = started(request, Keeper(REGISTRY, run, State().put(queue)))
+    real: list[Any] = []
+    for name, args, part in ASKED:
+        monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
+        answer = sent(keeper, name, [(Role.REMOTE, "")])[0][1]
+        real.append((answer | {"rev": 9 * answer["rev"]}, part))
+    own = [(DONE | {"data": d}, {"data": d}) for d in ({}, {str(v): v for v in VALUES})]
+    return [*real, *own, *((e, AWAY) for e in (*FAILED, Exception(), TimeoutError()))]
 
 
-def test_a_reply_takes_only_the_key_and_the_title_of_an_error(child: Child) -> None:
-    data = {"outcome": "playing_now", "title": "Three", "position": None}
-    done = {"ok": True, "rev": 11, "data": data}
-    failed = refused("queue.play_failed", 12, title="Four", detail=SECRET)
-    broken = refused("kernel.effect_failed", 13, detail=SECRET)
-    failed["error"]["text"] = broken["error"]["text"] = SECRET
-    child.answers = {"request": done, "skip": failed, "pause": broken}
-    child.take("a1", "request", text="three", mode="now")
-    child.take("a2", "skip")
-    child.take("a3", "pause")
-    assert child.asked[0] == ("request", {"text": "three", "mode": "now"}, "a1")
-    assert child.said == [
-        reply("a1", {"ok": True, "rev": 11, "data": data}),
-        reply("a2", refused("queue.play_failed", 12, title="Four")),
-        reply("a3", refused("kernel.effect_failed", 13)),
-    ]
+def reply(id_: str, rev: int, part: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "reply", "id": id_, "ok": "data" in part, "rev": rev, **part}
 
 
-def test_a_name_the_app_does_not_offer_now_is_refused(child: Child) -> None:
-    child.take("a1", "stop")
-    child.rev = 8
-    child.take("a2", "../events")
-    child.commands.allow(iter(["stop"]))
-    child.together(*[command("a1", "stop", {})] * 2)
-    assert child.each("skip", "stop") == ["session.not_offered", "ok"]
-    child.commands = Commands(child.post, child.say, lambda: 0, child.allows)
-    assert child.each("stop") == ["session.not_offered"]
-    first = reply("a1", refused("session.not_offered", 7))
-    other = reply("a2", refused("session.not_offered", 8))
-    assert child.said[:4] == [first, other, first, first]
-    assert child.ran() == ["stop"]
+async def taken(post: Mock, say: AsyncMock, *commands: tuple[str, str]) -> None:
+    child = Commands(post, say, lambda: 7, lambda _: True)
+    child.allow({name for _, name in commands if name != "stop"})
+    for id_, name in commands:
+        child.take({"id": id_, "name": name, "args": {}})
 
 
-def test_a_command_of_another_form_breaks_the_protocol(child: Child) -> None:
-    ids = ("", "../a1", "a?", "aé", "a1\n", "a" * 65, 1)
-    bad = [command("a1", None, {}), command("a1", "skip", [])]
-    for each in [*bad, *(command(id_, "skip", {}) for id_ in ids)]:
-        with pytest.raises(Broken):
-            child.commands.take(each)
-    longest = "Mm5_-".ljust(64, "z")
-    child.take(longest, "skip")
-    assert child.said == [reply(longest, DONE)]
-
-
-def test_a_command_sent_again_runs_once_and_gets_its_reply(child: Child) -> None:
-    child.held = {"skip"}
-    child.take("a1", "skip")
-    assert child.each(*["pause"] * 64) == ["ok"] * 64
-    child.take("a1", "skip")
-    child.set(child.released)
-    assert child.said[64:] == [reply("a1", DONE)]
-    child.answers["previous"] = refused("kernel.not_implemented", 12, name="previous")
-    child.linked = False
-    child.take("a2", "previous")
-    child.linked, child.allowed = True, False
-    child.together(*[command("a2", "previous", {})] * 2)
-    assert child.said[65:] == [reply("a2", refused("kernel.not_implemented", 12))] * 2
-    assert child.paced == child.ran() == ["skip", *["pause"] * 64, "previous"]
-
-
-def test_a_command_the_app_did_not_answer_is_said_and_told(
-    child: Child, recorded: list[dict[str, Any]]
+def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded(
+    heard: list[Any], recorded: list[dict[str, Any]]
 ) -> None:
-    child.answers = {
-        "pause": ServerDisconnectedError(SECRET),
-        "volume": OSError(SECRET),
-        "duck": {},
-    }
-    for name in child.answers:
-        child.take(f"{name}-1", name)
-    away = refused("session.app_away", 7)
-    assert child.said == [reply(f"{name}-1", away) for name in child.answers]
-    told = [(each["where"], each["opens"]) for each in recorded]
-    assert told == [("pause", False), ("volume", False), ("duck", True)]
+    assert str(heard).count("someone") == 5
+    post, say = AsyncMock(side_effect=[answer for answer, _ in heard]), AsyncMock()
+    names = ("duck pause volume request skip".split() * 4)[: len(heard)]
+    commands = [(f"a{n}", name) for n, name in enumerate(names)]
+    asyncio.run(taken(post, say, *commands))
+    assert [call.args[0] for call in say.call_args_list] == [
+        reply(f"a{n}", 7 if part == AWAY else answer["rev"], part)
+        for n, (answer, part) in enumerate(heard)
+    ]
+    assert [each["where"] for each in recorded] == names[-6:]
+    assert [each["opens"] for each in recorded] == [*[False] * 2, *[True] * 3, False]
 
 
-def test_a_close_leaves_no_task_and_nothing_runs_from_then_on(child: Child) -> None:
-    child.held = {"skip"}
-    child.take("a1", "skip")
-    child.drains.clear()
-    child.take("a2", "pause")
-    closing = child.loop.create_task(child.commands.close())
-    child.loop.call_soon(child.commands.take, command("a3", "skip", {}))
-    child.loop.run_until_complete(closing)
-    assert len(child.tasks) == 0
-    child.together({}, command("a4", "skip", {}))
-    assert (child.ran(), child.said) == (["skip", "pause"], [])
+def test_an_id_has_1_to_64_letters_digits_underscores_and_hyphens() -> None:
+    post, say = AsyncMock(return_value=DONE), AsyncMock()
+    bad = [each for each in map(chr, range(256)) if each not in ALLOWED]
+    for id_ in ("", "a" * 65, "../a1", *(a + b for a in ("", "a", "a1") for b in bad)):
+        with pytest.raises(ValueError):
+            asyncio.run(taken(post, say, (id_, "skip")))
+    ids = [*ALLOWED, ALLOWED]
+    asyncio.run(taken(post, say, *((id_, "skip") for id_ in ids)))
+    assert [call.args[2] for call in post.call_args_list] == ids
+    assert [call.args[0]["id"] for call in say.call_args_list] == ids
+
+
+def test_4_requests_and_8_other_commands_run_at_once() -> None:
+    post = Mock(side_effect=[asyncio.Event().wait() for _ in range(12)])
+    commands = [(f"a{n}", "request" if n < 5 else "skip") for n in range(14)]
+    asyncio.run(taken(post, AsyncMock(), *commands))
+    ran = [call.args[0] for call in post.call_args_list]
+    assert ran == [*["request"] * 4, *["skip"] * 8]
+
+
+def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
+    done = AsyncMock(return_value=DONE)
+    post = Mock(side_effect=[asyncio.sleep(9), *(done() for _ in range(503))])
+    ran = [("held", "skip"), *((f"ran{n}", "skip") for n in range(501))]
+    refused = [(f"no{n}", "stop") for n in range(501)]
+    again = [(id_, "skip") for id_ in ("held", "ran1", "no1", "ran0", "no0")]
+    asyncio.run(taken(post, AsyncMock(), *ran, *again[:2], *refused, *again))
+    assert [call.args[2] for call in post.call_args_list[502:]] == ["ran0", "no0"]
+
+
+def test_only_a_link_that_takes_nothing_stops_the_next_command(
+    recorded: list[dict[str, Any]],
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    ends, takes, down = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    ran, said, pace = list[str](), list[Any](), Mock(return_value=True)
+    many = [(f"b{n}", ("volume", "stop")[n % 2]) for n in range(100)]
+
+    async def post(name: str, _args: object, _id: str) -> dict[str, Any]:
+        ran.append(name)
+        if name == "request":
+            await ends.wait()
+        return DONE
+
+    async def say(message: object) -> None:
+        await takes.wait()
+        if down.is_set():
+            raise ClientConnectionResetError
+        said.append(message)
+
+    async def scenario() -> None:
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, _told: None)
+        child = Commands(post, say, lambda: 7, pace)
+        child.allow(["request", "volume", "skip"])
+
+        async def together(*commands: tuple[str, str]) -> None:
+            for id_, name in commands:
+                child.take({"id": id_, "name": name, "args": {}})
+            for _ in range(4):
+                await asyncio.sleep(0)
+
+        takes.set()
+        await together(("a1", "request"), *many[:50] * 9)
+        takes.clear()
+        await together(*many, ("a1", "request"))
+        for id_, name in (("a2", "skip"), ("a2", "stop"), ("b0", "volume")):
+            with pytest.raises(ConnectionError) as raised:
+                await together((id_, name))
+            assert (raised.type, raised.value.args) == (Clogged, ())
+            ends.set()
+            await together()
+        assert len(asyncio.all_tasks()) == 102
+        assert "skip" not in str(pace.mock_calls)
+        takes.set()
+        await together()
+        down.set()
+        await together(*many)
+        down.clear()
+        await together(("a2", "skip"), ("a1", "request"))
+
+    asyncio.run(scenario())
+    assert (recorded, caplog.text, *capfd.readouterr()) == ([], "", "", "")
+    assert said[550:] == [reply(id_, 9000, {"data": {}}) for id_ in ("a1", "a2", "a1")]
+    assert ran == ["request", *["volume"] * 50, "skip"]
