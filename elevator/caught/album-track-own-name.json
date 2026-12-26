@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/features/autoplay/ops/swap_test.py", "rule": "reportConstantRedefinition", "time": "2026-12-26T14:46:21+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "da18758d042236041b4538701f31694c871771a4364f078fa352d53bee541c34"
+  "fingerprint": "ed908f42cfe76c30ba488d71d70118b7a0ddc906e0c64255b7d7acbcabaf9b47"
 }
