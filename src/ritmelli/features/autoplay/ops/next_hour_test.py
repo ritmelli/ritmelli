@@ -1,7 +1,11 @@
+from dataclasses import replace
+
 from ritmelli.features.autoplay.ops.next_hour import left_to_add
-from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
+from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
-from ritmelli.sources.effects import Hit, Similar
+from ritmelli.sources.effects import AlbumTrack, Hit, Similar
 
 CAND = Similar(Hit("youtube:cand0000001", "Cand", 200.0, "Artist", None), "song")
 
@@ -13,3 +17,30 @@ def test_a_similar_entry_gets_the_seed_title_from_autoplay_state() -> None:
         "Song A",
         None,
     ]
+
+
+def test_the_album_track_known_of_a_clip_held_played_or_refused_stays_out() -> None:
+    clip, album, start = "youtube:aBcD234-x_Y", "youtube:eFgH567-z_W", State()
+    played = ("youtube:bbbbbbbbbbb", clip, "youtube:AAAAAAAAAAA")
+    refs = (album, album.lower(), "youtube:eFgH567-z_V")
+    found = tuple(
+        Similar(Hit(ref, f"Song {n}", 200.0, None, None), "song")
+        for n, ref in enumerate(refs)
+    )
+    track = AlbumTrack(album, "Song", None, None, None)
+    rows = (
+        VideoAlbumTrack("youtube:bbbbbbbbbbb", None),
+        VideoAlbumTrack(clip.lower(), replace(track, ref=album.lower())),
+        VideoAlbumTrack(clip, track),
+    )
+    listed = AutoplayState(found=found, looked_up=rows)
+    moved = Entry("q1", clip, "Clip", similar=True, pinned=True)
+    for state in (
+        start.put(listed).put(QueueState(items=(moved,))),
+        start.put(listed).put(QueueState(items=(Entry("q1", clip, "Clip"),))),
+        start.put(listed).put(PlaybackState(Track(clip, "Clip"), "playing")),
+        start.put(listed).put(QueueState(played=played)),
+        start.put(replace(listed, refused=(clip,))),
+    ):
+        assert [each.ref for each in left_to_add(state)] == [*refs[1:]]
+    assert [each.ref for each in left_to_add(start.put(listed))] == [*refs]

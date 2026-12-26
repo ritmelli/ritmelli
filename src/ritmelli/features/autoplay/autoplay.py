@@ -5,12 +5,12 @@ radio of that video, a record of the shelf by its video, answers. One a person m
 stays where it was put, named only as similar, unless it is that same video, or the
 lookups so far give both the same album track. Previous keeps them all.
 The room fills from the list while it has a track left to add: none a person took out,
-none that played, none on the deck or in the queue, and no video an album track replaced
-in this session. With none left, the radio of the last similar track that started
-becomes the list, unless the list is that radio already. One radio is asked at a time,
-and after a failed one the queue can run out. On fills the room the same way; off takes
-the similar entries out, the moved ones too. It is saved, and a new install starts with
-it on.
+none that played, none on the deck or in the queue, no album track that the lookups so
+far give one of those, and no video an album track replaced in this session. With none
+left, the radio of the last similar track that started becomes the list, unless the list
+is that radio already. One radio is asked at a time, and after a failed one the queue
+can run out. On fills the room the same way; off takes the similar entries out, the
+moved ones too. It is saved, and a new install starts with it on.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

@@ -1,0 +1,60 @@
+[seed.queue]
+next_qid = 4
+items = [
+    {qid = "q1", ref = "youtube:aaaaaaaaaaa", title = "First"},
+    {qid = "q2", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q3", ref = "youtube:aBcD234-x_Y", title = "Clip of two", similar = true},
+]
+
+[seed.autoplay]
+looked_up = [{ref = "youtube:aBcD234-x_Y", track = {ref = "mock:two", title = "Two", artist = "Mock", cover = "", duration = 180.0}}]
+
+[[step]]
+role = "phone"
+command = "move"
+args = {qid = "q3", to = 1}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "First"}}
+state = {"queue.items" = [{qid = "q3", pinned = true}, {ref = "mock:one"}, {ref = "mock:three"}, {ref = "mock:four"}, {ref = "mock:five"}]}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "Clip of two"}}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "One"}}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "Three"}}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "Four"}}
+
+[[step]]
+role = "remote"
+command = "skip"
+args = {}
+reply = {ok = true, data = {title = "Five"}}
+
+[[step]]
+role = "phone"
+command = "skip"
+args = {}
+reply = {ok = true, data = {stopped = true}}
+state = {"queue.items" = []}

@@ -1,11 +1,13 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import ReadPosition
-from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
-from ritmelli.sources.effects import Hit, Resolve, Similar
+from ritmelli.sources.effects import AlbumTrack, Hit, Resolve, Similar
 
 ZERO = Track("mock:zero", "Zero")
 Q1 = Entry("q1", "mock:one", "One")
@@ -86,3 +88,18 @@ def test_a_chosen_record_takes_its_moved_video_out_and_leaves_another_one() -> N
     other = Entry("q3", "youtube:bbbbbbbbbbb", "Two", similar=True, pinned=True)
     taken = advance(shelf.put(QueueState(items=(chosen, same, other))))
     assert taken and taken[0][QueueState].items == (other,)
+
+
+def test_a_chosen_clip_takes_only_its_own_video_and_album_track_out_of_the_moved() -> (
+    None
+):
+    clip, album = "youtube:aBcD234-x_Y", "youtube:eFgH567-z_W"
+    track = AlbumTrack(album, "One", None, None, None)
+    known = State().put(AutoplayState(looked_up=(VideoAlbumTrack(clip, track),)))
+    chosen = Entry("q1", clip, "One")
+    same = Entry("q2", clip, "One", similar=True, pinned=True)
+    near = (replace(same, ref=clip.lower()), replace(same, ref=album.lower()))
+    stay = tuple(replace(each, qid=f"q{n}") for n, each in enumerate(near, 4))
+    items = (chosen, same, *stay, replace(same, qid="q3", ref=album))
+    taken = advance(known.put(QueueState(items=items)))
+    assert taken and taken[0][QueueState].items == stay

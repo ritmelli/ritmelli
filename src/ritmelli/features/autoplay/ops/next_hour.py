@@ -2,6 +2,7 @@ from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.songs import held_songs, songs
 from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
+from ritmelli.features.autoplay.ops.with_album_tracks import with_album_tracks
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import NEXT_HOUR
 from ritmelli.features.queue.state import Entry
@@ -36,7 +37,8 @@ def places(state: State, /) -> dict[str, int]:
 
 
 def left_to_add(state: State, /) -> list[Entry]:
-    out, held, free = left_out(state), held_songs(state), list[Entry]()
+    out = with_album_tracks(state, left_out(state))
+    held, free = held_songs(state), list[Entry]()
     for video, entry in _listed(state):
         keys = songs(entry)
         if not {video, entry.ref} & out and held.isdisjoint(keys):
