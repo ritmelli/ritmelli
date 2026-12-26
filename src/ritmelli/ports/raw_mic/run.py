@@ -59,6 +59,7 @@ class RawMic:
 
     def take(self) -> tuple[RawBlock, ...]:
         with self._lock:
+            self._drop_late(perf_counter())
             ready = tuple(block for _, block in self._ready)
             self._ready.clear()
         return ready
@@ -95,14 +96,18 @@ class RawMic:
             return
         seen = self._opened[0].raw_voice()
         origin = seen.permission, seen.rate, seen.source
-        if self._ready and now - self._ready[0][0] > RAW_KEEP_S:
-            self._unseen = "late"
+        self._drop_late(now)
         shut, self._unseen = self._unseen or self._windows.shut(seen.target), None
         given = self._gate.take(now, seen, shut if self._allowed else "call_mute")
         if origin != self._origin or self._gate.blocked is not None:
             self._ready.clear()
         self._origin = origin
         self._ready.extend((now, block) for block in given)
+
+    def _drop_late(self, now: float) -> None:
+        if self._ready and now - self._ready[0][0] > RAW_KEEP_S:
+            self._unseen = "late"
+            self._ready.clear()
 
     def _let_go(self) -> None:
         opened, self._opened = self._opened, None

@@ -3,11 +3,14 @@ import sys
 import threading
 from collections.abc import Callable, Iterator
 from ctypes import POINTER, Structure, c_float, c_int, c_ubyte, c_uint, c_void_p
+from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
 import pytest
 
+import ritmelli
 from ritmelli.audio.ring import target_of
+from ritmelli.ports.process.run import run as run_process
 from ritmelli.ports.win_volume import com, run
 from ritmelli.ports.win_volume.run_test import fake_device, fake_enumerator, give_text
 from ritmelli.ports.win_volume.volume_test import SDK_ORDER, UNPLUGGED, VOLUME
@@ -32,6 +35,24 @@ NOWHERE = "{9E3C-B2}"
 E_UNEXPECTED = 0x8000FFFF - (1 << 32)
 E_OUTOFMEMORY = 0x8007000E - (1 << 32)
 REGDB_E_CLASSNOTREG = 0x80040154 - (1 << 32)
+ENDS_WITH_TWO_REGISTRATIONS = """
+import threading
+import pytest
+from ritmelli.audio.ring import target_of
+from ritmelli.ports.win_volume import run
+from ritmelli.ports.win_volume.mic_mute_test import FIRST, fake_pc
+class Printed(list):
+    append = staticmethod(print)
+def look_up():
+    mute.of(target_of(FIRST))
+    looked_up.set()
+    threading.Event().wait()
+mute, looked_up = run.MicMute(), threading.Event()
+fake_pc(pytest.MonkeyPatch()).plug(FIRST, "USB").called = Printed()
+threading.Thread(target=look_up, daemon=True).start()
+looked_up.wait()
+mute.of(target_of(FIRST))
+"""
 
 
 class Notification(Structure):
@@ -95,9 +116,9 @@ def slot(name: str) -> Callable[..., None]:
         if name == REGISTER:
             passed.QueryInterface(passed.__com_interface__)
             mic.listeners.append(listener)
+        while mic.meanwhile:
+            mic.mute(mic.meanwhile.pop(0))
         if name == "GetMute":
-            while mic.meanwhile:
-                mic.mute(mic.meanwhile.pop(0))
             passed[0] = mic.muted
 
     return called
@@ -125,8 +146,7 @@ def sdk_volume() -> type[Any]:
     return interface(VOLUME, takes | {"GetMute": POINTER(c_int)})
 
 
-@pytest.fixture
-def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
+def fake_pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
     com.enter_com()
     import comtypes
 
@@ -170,8 +190,14 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
         return Plugged().QueryInterface(asked)
 
     monkeypatch.setattr(comtypes, "CoCreateInstance", created)
-    yield Pc(mics, Plugged.alive)
-    assert Plugged.alive() == 0
+    return Pc(mics, Plugged.alive)
+
+
+@pytest.fixture
+def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
+    made = fake_pc(monkeypatch)
+    yield made
+    assert made.alive() == 0
 
 
 def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> None:
@@ -260,3 +286,12 @@ def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
     monkeypatch.setattr(comtypes, "CoCreateInstance", always(None))
     with pytest.raises(AttributeError):
         run.MicMute().of(target_of(FIRST))
+
+
+@pytest.mark.timeout(40)
+def test_the_end_of_the_program_asks_windows_nothing_of_a_registration_still_held(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTHONPATH", str(Path(ritmelli.__file__).parents[1]))
+    ended = run_process([sys.executable, "-c", ENDS_WITH_TWO_REGISTRATIONS], 30)
+    assert ended == (0, f"Activate\n{REGISTER}\n" * 2)

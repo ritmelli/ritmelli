@@ -1,3 +1,4 @@
+import gc
 import sys
 import threading
 from functools import partial
@@ -42,6 +43,10 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
     assert (read(), read()) == (True, False)
     mic.meanwhile = [True, False]
     assert (read(), read()) == (True, False)
+    mic.meanwhile = [True, False]
+    told = run.MicMute().of(target_of(FIRST))
+    assert told is not None
+    assert (told(), told()) == (True, False)
 
 
 def test_a_change_of_volume_leaves_the_read_as_the_mute_is(pc: Pc) -> None:
@@ -64,7 +69,9 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     end = volume.UnregisterControlChangeNotify
 
     def ended_with_an_error(endpoint: Any, listener: Any) -> None:
-        end(endpoint, listener)
+        both_pointers_held = pc.alive() == 2
+        if both_pointers_held:
+            end(endpoint, listener)
         raise OSError
 
     first, second = pc.plug(FIRST, "USB"), pc.plug(SECOND, "USB")
@@ -85,6 +92,11 @@ def test_a_new_lookup_ends_the_last_one_of_its_thread_also_when_windows_fails(
     del mute
     assert [read() for read in old if read] == [None, None, None, None, True]
     del old[-1]
+    assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
+    cycle: list[Any] = [run.MicMute().of(target_of(SECOND))]
+    cycle.append(cycle)
+    del cycle
+    gc.collect()
     assert (second.called[-1], pc.alive()) == (UNREGISTER, 0)
 
 

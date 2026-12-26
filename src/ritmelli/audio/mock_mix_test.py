@@ -23,6 +23,7 @@ def test_the_mock_keeps_each_mix_and_voice_effect_and_emits_nothing() -> None:
         SetAutoLevel(False),
         MuteVoice(True),
         ShareRawVoice(True),
+        ShareRawVoice(False),
         SetVoiceMonitor(True),
         SetVoiceMonitorGain(0.3),
     ]
