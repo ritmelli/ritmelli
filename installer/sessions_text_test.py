@@ -2,10 +2,8 @@ import re
 import shlex
 from pathlib import Path
 
-import pytest
-
 from ritmelli import app
-from ritmelli.transports import run
+from ritmelli.transports.link_test import opened as opened
 
 ISS = Path(__file__).with_name("ritmelli.iss")
 SCHEME = r"Software\Classes\ritmelli"
@@ -33,28 +31,16 @@ def test_each_setup_registers_the_session_link_and_the_uninstaller_removes_it() 
     in_icon = {"Subkey": rf"{SCHEME}\DefaultIcon"}
     assert icon == {**kept, **in_icon, "ValueData": r"{app}\ritmelli.exe,0"}
     in_command = {"Subkey": rf"{SCHEME}\shell\open\command"}
-    assert command == {**kept, **in_command, "ValueData": command["ValueData"]}
+    opens = r'"{app}\ritmelli.exe" --link "%1"'
+    assert command == {**kept, **in_command, "ValueData": opens}
 
 
-@pytest.mark.parametrize(
-    ("folder", "invite"),
-    [
-        (r"C:\Program Files\Ritmelli", "saturday-0123456789abcdef"),
-        (r"D:\Ritmelli-2", "AZaz09_-" * 8),
-    ],
-)
 def test_a_click_on_the_session_link_reaches_the_app_with_its_invite(
-    folder: str, invite: str, monkeypatch: pytest.MonkeyPatch
+    opened: list[str | None],
 ) -> None:
-    offered: list[str | None] = []
-
-    def opened(given: str | None, /) -> int:
-        offered.append(given)
-        return 0
-
-    monkeypatch.setattr(run, "opened", opened)
+    folder, invite = r"D:\My Programs\Ritmelli", "AZaz09_- with a space"
     command = registry()[-1]["ValueData"].replace("{app}", folder)
     clicked = command.replace("%1", f"ritmelli://session/{invite}")
     program, *args = shlex.split(clicked)
     assert program == rf"{folder}\ritmelli.exe"
-    assert (app.main(args), offered) == (0, [invite])
+    assert (app.main(args), opened) == (0, [invite])

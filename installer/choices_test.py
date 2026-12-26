@@ -23,11 +23,12 @@ def on_the_page(language: str) -> list[str]:
 
 
 def in_the_policy(language: str) -> list[str]:
-    """The same of the policy, without the Markdown, each link as its address, and the
+    """The same of the policy, without Markdown, each web link as its address, and the
     link to the policy in place of the e-mail of the contact."""
     text = POLICY.replace("[English below](#ritmelli-privacy-policy)", "")
     text = dict(zip(CONTACT, text.split("\n---\n"), strict=True))[language]
     text = re.sub(r"\[[^]]+\]\(mailto:[^)]+\)", CONTACT[language], text)
+    text = re.sub(r"\[([^]]+)\]\(#[^)]+\)", r"\1", text)
     text = re.sub(r"\[([^]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
     text = re.sub(r"\*\*|`", "", text)
     text = re.sub(r"^#+", "#", text, flags=re.MULTILINE)

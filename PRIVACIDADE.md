@@ -23,9 +23,9 @@ e o seu instalador acessam a internet nas seguintes situações:
 - **Sessões do Discord:** só quando você abre um convite e durante uma sessão que você aceitou. Veja
   [Sessões do Discord](#sessões-do-discord).
 
-A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo, e a voz convertida só
-vai para onde o seu microfone já vai (o jogo ou a chamada).
-O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
+A troca de voz é feita no seu computador: a sua voz é convertida ali mesmo, pela placa de vídeo,
+e a voz convertida só vai para onde o
+seu microfone já vai (o jogo ou a chamada). O ONNX Runtime, a biblioteca da Microsoft que executa os modelos, vem com a
 telemetria da Microsoft ligada no Windows, e o Ritmelli a desliga. A DirectML, o componente da Microsoft que leva essa
 conta para a placa de vídeo, segue os termos de licença da Microsoft (no arquivo `TERCEIROS.txt`, na pasta do Ritmelli),
 que preveem a coleta de dados de uso pela Microsoft.
@@ -116,9 +116,9 @@ connect to the internet in the following situations:
 - **Discord sessions:** only when you open an invite and during a session you accepted. See
   [Discord sessions](#discord-sessions).
 
-The voice changer works on your computer: your voice is converted right there, on the graphics card, and the converted
-voice only goes where your microphone already goes (the game or the call).
-ONNX Runtime, the Microsoft library that runs the models,
+The voice changer works on your computer: your voice is converted right there, on the graphics card,
+and the converted voice only goes
+where your microphone already goes (the game or the call). ONNX Runtime, the Microsoft library that runs the models,
 comes with Microsoft telemetry turned on in Windows, and Ritmelli turns it off. DirectML, the Microsoft component that
 runs those calculations on the graphics card, follows Microsoft's license terms (in the `TERCEIROS.txt` file, in the
 Ritmelli folder), which provide for Microsoft collecting usage data.

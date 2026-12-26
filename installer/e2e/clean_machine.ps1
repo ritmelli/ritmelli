@@ -305,19 +305,19 @@ try {
     # the finally below puts hosts back
     [IO.File]::AppendAllText($hostsFile, "`r`n127.0.0.1 session.ritmelli.com`r`n")
     Clear-DnsClientCache
-    $invite = 'clean-machine-0123456789'
+    $invite = 'Clean-Machine-0123456789'
     Start-Process "ritmelli://session/$invite"
     $offer = Wait-Deadline 30 {
       $state = Read-Events $pc -Seconds 2 | Where-Object Name -eq 'state' | Select-Object -Last 1
       if ($state.Data.state.session.offer.error) { $state.Data.state.session.offer }
     }
-    if ($offer.invite -ne $invite -or $offer.place -or $offer.error.key -ne 'session.invite_unreached') {
+    if ($offer.invite -cne $invite -or $offer.place -or $offer.error.key -ne 'session.invite_unreached') {
       throw "a click on a session link, with its server cut, left the offer '$($offer | ConvertTo-Json -Compress)'"
     }
     $accepted = try { (Send-Command $pc 'accept_session' @{ invite = $invite; voice = $false } -Timeout 10).StatusCode }
                 catch { [int]$_.Exception.Response.StatusCode }
     $sessions = @(Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'" | Where-Object CommandLine -like '* --session*')
-    if ($accepted -ne 409 -or $sessions) { throw "accept_session with no place answered $accepted, not 409, or left $($sessions.Count) ritmelli.exe --session" }
+    if ($accepted -ne 409 -or $sessions) { throw "accept_session with no place answered $accepted (409 expected) and left $($sessions.Count) ritmelli.exe --session (0 expected)" }
     "a click on a session link, with its server cut, showed the offer with $($offer.error.key), accept_session answered $accepted, and no ritmelli.exe --session ran"
 
     $null = Send-Command $pc 'shutdown' -Timeout 10
