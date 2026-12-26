@@ -3,7 +3,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from ritmelli.kernel import Constant
-from ritmelli.sources.youtube import client, errors, words
+from ritmelli.sources.youtube import client, errors, failures, words
 
 SUGGESTED_UP_TO = Constant(
     3,
@@ -40,6 +40,7 @@ def _suggestions(
             f"songs: no suggestion ({errors.message(error)}), so the search alone",
             file=sys.stderr,
         )
+        failures.record(error, "songs")
         return [], []
 
 

@@ -34,6 +34,7 @@ MICS = [
 FILTERED = {"{5D2A-A1}", "{0ACT-CD}", "{11NE-EF}"}
 NOT_FOUND = "Couldn't find the device \"IN 9\". Check that it's connected."
 NO_MIC = "Windows has no microphone that is not a virtual cable."
+REFUSED = "Error opening OutputStream: Invalid device"
 ENHANCEMENTS_OFF = {
     CAPTURE_KEY + r"\{0ACT-CD}\Properties": 0,
     CAPTURE_KEY + r"\{11NE-EF}\Properties": 1,
@@ -50,6 +51,10 @@ class Stream:
 
     def __exit__(self, *_: object) -> None:
         self.state = "closed"
+
+
+class PortAudioError(Exception):
+    pass
 
 
 @dataclass
@@ -79,8 +84,11 @@ class Sd:
     def OutputStream(self, **settings: Any) -> Stream:
         if self.refused:
             self.refused -= 1
-            raise OSError("Error opening OutputStream: Invalid device")
+            raise PortAudioError(REFUSED)
         return self.InputStream(**settings)
+
+
+ONLY_A_CABLE = Sd(-1, -1, DEVICES[1:2])
 
 
 def no_com(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -123,7 +131,7 @@ def test_default_is_the_windows_default_and_never_a_virtual_cable(
 
 @pytest.mark.parametrize(
     ("sd", "mic", "error"),
-    [(Sd(1, 2), "IN 9", NOT_FOUND), (Sd(-1, -1, DEVICES[1:2]), "default", NO_MIC)],
+    [(Sd(1, 2), "IN 9", NOT_FOUND), (ONLY_A_CABLE, "default", NO_MIC)],
 )
 def test_a_mic_that_is_not_there_is_refused_before_anything_opens(
     monkeypatch: pytest.MonkeyPatch, sd: Sd, mic: str, error: str
@@ -139,7 +147,7 @@ def test_headphones_that_do_not_open_close_the_mic_and_a_new_try_opens_both(
 ) -> None:
     no_com(monkeypatch)
     sd = Sd(1, 2, refused=1)
-    with pytest.raises(OSError, match="Invalid device"):
+    with pytest.raises(PortAudioError, match="Invalid device"):
         wasapi.open_devices(sd, HEADSET, HEADSET, 8)
     opened = wasapi.open_devices(sd, HEADSET, HEADSET, 8)
     states = [stream.state for stream in sd.streams]

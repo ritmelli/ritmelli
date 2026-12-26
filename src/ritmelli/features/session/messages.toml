@@ -5,3 +5,83 @@ pt = "Mande db de 0 a 40 e ms de 0 a 30000. Zero em qualquer um dos dois acaba o
 ["session.voice_muted"]
 en = "The voice is muted: the test beep did not play."
 pt = "A voz está cortada: o bipe de teste não tocou."
+
+["session.not_ready"]
+en = "This version of Ritmelli does not open sessions yet."
+pt = "Esta versão do Ritmelli ainda não abre sessões."
+
+["session.bad_invite"]
+en = "This is not a session link. Ask for a new one."
+pt = "Este não é um link de sessão. Peça um novo."
+
+["session.invite_refused"]
+en = "This link was already used or has expired. Ask for a new one."
+pt = "Este link já foi usado ou venceu. Peça um novo."
+
+["session.invite_unreached"]
+en = "The session did not answer. Check your internet connection and open the link again."
+pt = "A sessão não respondeu. Confira a sua conexão com a internet e abra o link de novo."
+
+["session.offer_changed"]
+en = "Another link took this place on the screen. Read it and answer again."
+pt = "Outro link tomou este lugar na tela. Leia e responda de novo."
+
+["session.ended.host_left"]
+en = "The session in {name} ended because you left the call."
+pt = "A sessão em {name} acabou porque você saiu da chamada."
+
+["session.ended.call_ended"]
+en = "The session in {name} ended with the call."
+pt = "A sessão em {name} acabou com a chamada."
+
+["session.ended.replaced"]
+en = "The session in {name} moved to another computer."
+pt = "A sessão em {name} passou para outro computador."
+
+["session.ended.expired"]
+en = "The link to {name} expired. Ask for a new one."
+pt = "O link de {name} venceu. Peça um novo."
+
+["session.ended.refused"]
+en = "The session in {name} could not go on. Ask for a new link."
+pt = "A sessão em {name} não pôde continuar. Peça um novo link."
+
+["session.ended.stopped"]
+en = "Someone in {name} stopped the session."
+pt = "Alguém em {name} parou a sessão."
+
+["session.ended.limit"]
+en = "The session in {name} reached its limit."
+pt = "A sessão em {name} chegou ao limite dela."
+
+["session.ended.idle"]
+en = "The session in {name} ended because nobody was using it."
+pt = "A sessão em {name} acabou porque ninguém a usava."
+
+["session.ended.restart"]
+en = "The session service restarted. Ask for a new link to {name}."
+pt = "O serviço das sessões reiniciou. Peça um novo link de {name}."
+
+["session.ended.failed"]
+en = "The session in {name} stopped because of an error. Ask for a new link."
+pt = "A sessão em {name} parou por causa de um erro. Peça um novo link."
+
+["session.ended.outdated"]
+en = "This version of Ritmelli is too old for {name}. Update it and open the link again."
+pt = "Esta versão do Ritmelli é antiga demais para {name}. Atualize e abra o link de novo."
+
+["session.ended.unreachable"]
+en = "Could not connect to {name}. Check your internet connection and open the link again."
+pt = "Não foi possível conectar a {name}. Confira a sua conexão com a internet e abra o link de novo."
+
+["session.ended.lost"]
+en = "The connection to {name} dropped and did not come back. Ask for a new link."
+pt = "A conexão com {name} caiu e não voltou. Peça um novo link."
+
+["session.not_on"]
+en = "No session is on."
+pt = "Nenhuma sessão está ligada."
+
+["session.no_voice"]
+en = "On this computer, the microphone does not go to a session without the music yet."
+pt = "Neste computador, o microfone ainda não vai para uma sessão sem a música."

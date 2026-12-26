@@ -5,8 +5,10 @@ from types import CodeType
 from typing import Any
 
 import pytest
+from aiohttp import ClientConnectionResetError
+from aiohttp.http_exceptions import InvalidHeader
 
-from ritmelli.diagnostics.trace import placed, traced
+from ritmelli.diagnostics.trace import by_the_other_side, placed, traced
 
 
 def plays(title: str, play: Callable[[str], object], left: int, /) -> None:
@@ -77,3 +79,22 @@ def test_a_file_loses_the_folder_of_the_person() -> None:
         "C:/fulano/play.py": ("other", False),
     }
     assert {file: placed(file) for file in files} == files
+
+
+def test_the_other_side_broke_it_only_with_no_line_of_ours_on_the_way() -> None:
+    def raised(error: Exception, file: str) -> Exception:
+        code = compile("raise error", file, "exec")
+        with pytest.raises(type(error)) as caught:
+            exec(code, {"error": error.with_traceback(None)})
+        return error.with_traceback(caught.tb.tb_next)
+
+    library, ours = "asyncio/proactor_events.py", "ritmelli/transports/http_local.py"
+    given = [
+        ClientConnectionResetError(),
+        ConnectionAbortedError(),
+        BrokenPipeError(),
+        InvalidHeader("Host"),
+    ]
+    assert all(by_the_other_side(raised(each, library)) for each in given)
+    assert not any(by_the_other_side(raised(each, ours)) for each in given)
+    assert not by_the_other_side(raised(ValueError(), library))
