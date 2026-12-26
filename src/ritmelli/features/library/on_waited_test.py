@@ -8,7 +8,7 @@ from ritmelli.features.library.tuning import CHANNEL_STEP
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.sources.effects import FindAlbumTrack, Hit
+from ritmelli.sources.effects import FindAlbumTrack, FindChannel, Hit
 from ritmelli.storage.effects import SaveShelf
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
@@ -99,3 +99,10 @@ def test_the_covers_wait_with_no_record_due_waits_one_more_step() -> None:
     )
     channels = Wait(CHANNEL_STEP, lane="library.channels")
     assert waited(start, _ended(channels)) == Outcome(start, effects=(channels,))
+    ref = "youtube:ccccccccccc"
+    one = State().put(LibraryState(NOT_DUE[:1]))
+    playing = one.put(PlaybackState(Track("shelf:r3", "Five"), "playing"))
+    asked = playing.put(LibraryState(NOT_DUE[:1], channels_asked=(ref,)))
+    assert waited(playing, _ended(channels)) == Outcome(
+        asked, effects=(FindChannel(ref), channels)
+    )

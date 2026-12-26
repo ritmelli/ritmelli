@@ -18,35 +18,40 @@ DECK = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, "Tide", "2000-01-01T00:00
 NEXT = replace(DECK, id="r2", youtube_id="bbbbbbbbbbb")
 SAME_VIDEO = replace(NEXT, id="r3", title="Two again")
 LAST = replace(DECK, id="r4", youtube_id="ccccccccccc")
+CAPITAL = replace(DECK, id="aaaaaaaaaaA", youtube_id="aaaaaaaaaaA")
+HEARD = replace(CAPITAL, duration=None, quick=True, cover_looked_up=True)
 SURE = replace(DECK, id="r5", youtube_id="ddddddddddd", from_youtube=True)
 PRIVATE = replace(DECK, id="r6", youtube_id="private-keY", channel="nas")
 OFF_QUEUE = replace(DECK, id="r7", youtube_id="eeeeeeeeeee")
+LATER = replace(DECK, id="r8", youtube_id="fffffffffff")
 SHELF = LibraryState(
-    (OFF_QUEUE, LAST, PRIVATE, SURE, SAME_VIDEO, NEXT, DECK),
+    (LATER, HEARD, OFF_QUEUE, LAST, PRIVATE, SURE, SAME_VIDEO, NEXT, DECK),
     downloads=(RUNNING,),
     unread=("library/loudness.json",),
     analyzing="r4",
 )
 REFS = ("youtube:eeeeeeeeeee", "shelf:gone", "shelf:r6", "shelf:r5", "shelf:r2")
-AGAIN = ("shelf:r3", "shelf:r2", "mock:one")
+AGAIN = ("shelf:r3", "shelf:r2", "mock:one", "shelf:aaaaaaaaaaA")
 ITEMS = (
     *(Entry(ref, ref, "") for ref in (*REFS, *AGAIN)),
     Entry("q9", "shelf:r4", "", similar=True),
 )
 QUEUE = QueueState(items=ITEMS, history=(Track("shelf:r7", "Off"),))
 PLAYING = PlaybackState(Track("shelf:r1", "One"), "playing")
+ARMED = TransitionState(stage="armed")
 HOLDS_NOTHING = (
     (PLAYING, TransitionState(stage="waiting")),
     (replace(PLAYING, status="paused", repeat=True), TransitionState(stage="due")),
     (replace(PLAYING, status="ended"), TransitionState(stage="overlap")),
+    (PlaybackState(Track("shelf:r8", "Later"), "paused"), ARMED),
+    (replace(PLAYING, repeat=True), TransitionState()),
 )
-ARMED = TransitionState(stage="armed")
 START = State().put(SHELF).put(PLAYING).put(QUEUE).put(ARMED)
 
 
 def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> None:
     state, asked = START, ()
-    videos = ("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc")
+    videos = ("aaaaaaaaaaa", "bbbbbbbbbbb", "aaaaaaaaaaA", "fffffffffff", "ccccccccccc")
     for video, (deck, transition) in zip(videos, HOLDS_NOTHING, strict=True):
         state = state.put(deck).put(transition)
         done = ask_channel(state)
@@ -55,8 +60,14 @@ def test_the_deck_then_the_queue_ask_one_video_a_step_and_each_video_once() -> N
         assert done == Outcome(told, effects=(FindChannel(asked[-1]), STEP))
         state = done.state
     assert ask_channel(state) == Outcome(state, effects=(STEP,))
-    empty_deck = START.put(PlaybackState()).put(QueueState(items=ITEMS[-1:]))
-    assert ask_channel(empty_deck).effects == (FindChannel("youtube:ccccccccccc"), STEP)
+    assert ask_channel(State()) == Outcome(State(), effects=(STEP,))
+    loading = replace(PLAYING, status="loading", starting=True, load_sent=True)
+    assert ask_channel(START.put(loading)).effects == (STEP,)
+    empty_deck = START.put(PlaybackState())
+    assert ask_channel(empty_deck).effects == (FindChannel("youtube:bbbbbbbbbbb"), STEP)
+    alone = [empty_deck.put(QueueState(items=(each,))) for each in ITEMS[-2:]]
+    found = map(FindChannel, ("youtube:aaaaaaaaaaA", "youtube:ccccccccccc"))
+    assert [ask_channel(each).effects[0] for each in alone] == [*found]
 
 
 @pytest.mark.parametrize(

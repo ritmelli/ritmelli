@@ -60,17 +60,11 @@ def test_the_right_channel_makes_the_record_and_each_copy_of_it_sure() -> None:
 
 def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() -> None:
     same = (("TIDE", "Tide "), (" Tide - Topic ", "tide"), ("Tide", "Tide  - topic"))
-    other = (
-        ("Tide", "Tide Band"),
-        ("Tide", "Ti de"),
-        ("Tide Topic", "Tide"),
-        ("Tide- Topic", "Tide"),
-        ("Topic - Tide", "Tide"),
-        ("Tide - Topic - Topic", "Tide"),
-        ("Straße", "STRASSE"),
-        ("Tide", None),
-        (" - Topic", " - Topic"),
-    )
+    names = (("Tide", "Tide Band"), ("Straße", "STRASSE"), ("Émile", "Emile"))
+    marks = (("Tide", "Ti de"), ("Tide Topic", "Tide"), ("Tide- Topic", "Tide"))
+    topics = (("Topic - Tide", "Tide"), ("Tide - Topic - Topic", "Tide"))
+    blank = ((" - Topic", " - Topic"), (" - Topic", ""), (" - Topic", None))
+    other = (*names, *marks, *topics, *blank, ("Tide", ""), ("Tide", None))
     told = [
         _answered(State().put(LibraryState((replace(OLD, channel=mine),))), found)
         for mine, found in (*same, *other)
@@ -80,14 +74,33 @@ def test_only_capitals_spaces_at_the_ends_and_a_topic_at_the_end_are_left_out() 
 
 
 def test_a_record_deleted_or_replaced_since_the_question_stays_as_it_is() -> None:
-    for shelf in (OTHERS, (SURE,)):
+    since = ((), OTHERS, (replace(OLD, youtube_id=f"{VIDEO}~9af717e1"),), (SURE,))
+    for shelf in since:
         start = _playing(shelf, TRACK, ENTRY)
         assert _answered(start, "Tide") == Outcome(start)
 
 
 def test_a_deck_that_still_plays_a_deleted_file_is_not_sure_by_the_new_record() -> None:
-    private = replace(TRACK, channel="nas", video=VIDEO)
-    start = EMPTY.put(LibraryState((OLD,))).put(PlaybackState(private, "playing"))
-    done = _answered(start, "Tide")
-    assert done.effects == (SaveShelf((SURE,)),)
-    assert done.state[PlaybackState] == start[PlaybackState]
+    for channel, busy in (("nas", False), (None, True)):
+        private = replace(TRACK, channel=channel, video=VIDEO)
+        library = LibraryState((OLD,), youtube_down=busy)
+        deck = PlaybackState(private, "loading" if busy else "playing", starting=busy)
+        start = EMPTY.put(library).put(deck)
+        done = _answered(start, "Tide")
+        assert done.effects == (SaveShelf((SURE,)),)
+        assert done.state[PlaybackState] == start[PlaybackState]
+
+
+def test_a_private_file_whose_id_starts_as_the_one_of_the_video_is_not_sure() -> None:
+    video, longer, channel = "aBcDeFgHiJk", "aBcDeFgHiJk~9af717e1", "Tide - Topic"
+    plain = replace(OLD, channel=channel, cover_looked_up=False)
+    old = replace(plain, id=video, youtube_id=video)
+    private = replace(old, id=longer, youtube_id=longer)
+    track = replace(TRACK, ref=f"shelf:{video}", channel=channel, similar=True)
+    entry = replace(ENTRY, ref=f"shelf:{longer}", channel=channel)
+    shelf = (private, replace(old, from_youtube=True))
+    sure = replace(track, video=video, from_youtube=True)
+    answer = ChannelFound(FindChannel(f"youtube:{video}"), "Tide")
+    assert channel_found(_playing((private, old), track, entry), answer) == Outcome(
+        _playing(shelf, sure, entry), effects=(SaveShelf(shelf),)
+    )
