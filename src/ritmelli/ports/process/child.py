@@ -22,6 +22,7 @@ PROCESS_OF: dict[str, LiteralString] = {
     "--source": "source",
     "--analyze": "analysis",
     "--voice-changer": "voice_changer",
+    "--session": "session",
 }
 Cause = Literal["app", "late", "frozen", "gone"]
 
