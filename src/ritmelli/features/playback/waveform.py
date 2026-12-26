@@ -9,7 +9,7 @@ from any page: requests of one track that wait at the same time share one drawin
 from dataclasses import dataclass
 from typing import Literal
 
-from ritmelli.audio.effects import DrawWaveform
+from ritmelli.audio.effects import AwaitWaveform, DrawWaveform
 from ritmelli.features.playback.on_waveform_drawn import Columns
 from ritmelli.features.playback.ops.waveform_key import waveform_key
 from ritmelli.kernel import Command, Outcome, Role, State, command
@@ -29,7 +29,9 @@ class Waveform(Command):
     def apply(self, state: State, /) -> Outcome[Columns]:
         record = self.ref.removeprefix("shelf:")
         if record != self.ref:
-            return Outcome(state, reply_on=FindAudio(record))
+            find = FindAudio(record)
+            wait = AwaitWaveform(find, self.TIMEOUT)
+            return Outcome(state, effects=(wait,), reply_on=find)
         key = waveform_key(state, self.ref)
         drawing = DrawWaveform(key, kept=True, wait=self.TIMEOUT)
         return Outcome(state, reply_on=drawing)

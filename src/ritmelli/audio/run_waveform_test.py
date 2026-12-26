@@ -2,6 +2,7 @@ import threading
 import time
 from base64 import b64encode
 from collections.abc import Callable
+from dataclasses import replace
 from queue import SimpleQueue
 
 import numpy as np
@@ -163,7 +164,8 @@ def test_asks_of_different_files_are_drawn_in_order_but_one_past_its_own_wait(
     drawn = drawer(*(Tape(audio, None) for audio in files))
     sound = attached(request, opener(), drawn, list[Event]().append)
     events = SimpleQueue[Event]()
-    for ask in (again, late, long):
+    brief = replace(long, wait=again.wait)
+    for ask in (again, late, long, brief):
         run.draw_waveform(ask, events.put)
     now[0] = late.wait
     for ask in (again, C):
@@ -174,8 +176,8 @@ def test_asks_of_different_files_are_drawn_in_order_but_one_past_its_own_wait(
         for ask, audio in zip((again, long, C), files, strict=True)
     )
     failed = WaveformFailed(late, "timeout")
-    answers = [events.get(timeout=1) for _ in range(5)]
-    assert answers == [first, first, failed, second, third]
+    answers = [events.get(timeout=1) for _ in range(6)]
+    assert answers == [first, first, failed, second, replace(second, of=brief), third]
 
 
 def test_the_file_of_a_waveform_is_released_once_its_decoder_closed(

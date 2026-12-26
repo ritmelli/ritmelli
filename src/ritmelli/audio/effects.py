@@ -242,15 +242,26 @@ class FilterReaderBack(Event, feature="devices"):
 
 
 @dataclass(frozen=True)
+class AwaitWaveform(Effect):
+    """The command that asks for a waveform waits `wait` seconds from now, while `find`
+    looks for its file. The DrawWaveform of that file names the same `find`."""
+
+    find: Effect
+    wait: float
+
+
+@dataclass(frozen=True)
 class DrawWaveform(Effect):
     """The waveform worker decodes the file unless `kept` names a cached waveform.
     For a recommendation it can complete the cached columns from the finished
-    file on the deck. `wait` is how many seconds the command that asks waits: a file
-    whose turn comes later is not opened."""
+    file on the deck. `wait` is how many seconds from now the command that asks waits.
+    With `find`, the effect that found the file, the wait is the one its AwaitWaveform
+    started. A file whose turn comes later than that is not opened."""
 
     stream: str
     kept: bool = False
     wait: float = math.inf
+    find: Effect | None = None
 
 
 @dataclass(frozen=True)

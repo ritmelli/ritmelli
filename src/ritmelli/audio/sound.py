@@ -291,10 +291,10 @@ class Sound:
     def meter(self) -> Meter | None:
         return self._meter
 
-    def waveform(self, stream: str, done: Done, kept: bool, wait: float) -> None:
+    def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None:
         with self._asking:
             asks = self._asked.setdefault((stream, kept), [])
-            asks.append((time.monotonic() + wait, done))
+            asks.append((until, done))
             self._asking.notify()
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None:
@@ -367,8 +367,8 @@ class Sound:
 
     def _draw(self) -> None:
         for (stream, kept), asks in iter(self._oldest, None):
-            until, dones = asks[-1][0], [done for _, done in asks]
-            if time.monotonic() < until:
+            dones = [done for _, done in asks]
+            if any(time.monotonic() < until for until, _ in asks):
                 self._answer(stream, kept, dones)
             else:
                 for done in dones:
