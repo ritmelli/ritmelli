@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/sources/children_life_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:04:21+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "cde49eb894ed07ab07e968b68a8c52aa07b3e2910aa9a20abf7e53334571a9d9"
+}

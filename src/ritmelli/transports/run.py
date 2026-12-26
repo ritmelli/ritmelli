@@ -34,7 +34,7 @@ from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
 from ritmelli.health import shelf_gone
 from ritmelli.health import watch as health
-from ritmelli.kernel import Effect, Event, Role
+from ritmelli.kernel import Constant, Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
@@ -66,6 +66,12 @@ HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
 HOME_EVERY = 3.0
+REPLY_WAIT = Constant(
+    0.1,
+    "s",
+    why="A reply that is ready is written within it as the app closes. aiohttp waits it"
+    " twice for a request that still waits for its answer, and then cuts it.",
+)
 
 
 class Served(NamedTuple):
@@ -206,7 +212,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
     )
-    runner = web.AppRunner(made, shutdown_timeout=2.0)
+    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -240,7 +246,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_health()
         voice_changer.stop()
         stop_sound()
-        children.close()
+        children.stop()
 
     return Served(given, hosts, runner, loop, close, keeper.post)
 

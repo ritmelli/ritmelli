@@ -1,4 +1,5 @@
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -39,6 +40,18 @@ class Set(Command):
     def apply(self, state: State, /) -> Outcome[Done]:
         effects = (Resolve("first"), Resolve("second"))
         return Outcome(state.put(Count(self.n)), effects, result=Done(self.n))
+
+
+@dataclass(frozen=True)
+class Search(Effect):
+    pass
+
+
+@command(roles={Role.PC}, example={})
+@dataclass(frozen=True)
+class Find(Command):
+    def apply(self, state: State, /) -> Outcome[Done]:
+        return Outcome(state, effects=(Search(),))
 
 
 @command(roles={Role.PC}, example=None)
@@ -146,6 +159,40 @@ def test_a_keeper_starts_from_its_state_and_stop_ends_its_daemon_threads(
     started(request, keeper)
     ours = set(threading.enumerate()) - before
     keeper.stop()
+    for thread in ours:
+        thread.join(1)
     assert first == Snapshot(0, State({Count: Count(5), Heard: Heard()}))
     assert len(ours) == 1 + sum(THREADS.values())
     assert all(thread.daemon and not thread.is_alive() for thread in ours)
+
+
+def test_stop_ends_each_write_of_a_command_still_in_the_inbox_and_waits_for_no_source(
+    request: pytest.FixtureRequest,
+) -> None:
+    asking, released = threading.Event(), threading.Event()
+    request.addfinalizer(released.set)
+    saved: list[str] = []
+
+    def search(_effect: Search, _emit: Emit, /) -> None:
+        asking.set()
+        released.wait(5)
+
+    def save(effect: Resolve, _emit: Emit, /) -> None:
+        time.sleep(0.05)
+        saved.append(effect.ref)
+
+    executors: dict[type[Effect], Executor] = {
+        Search: Executor(Search, "sources", search),
+        Resolve: Executor(Resolve, "storage", save),
+    }
+    registry = Registry({"find": Find, "set": Set}, (), {})
+    keeper = started(request, Keeper(registry, executors, State()))
+    keeper.subscribe(lambda _: time.sleep(0.05))
+    keeper.submit("find", {}, Role.PC, "")
+    assert asking.wait(1)
+    for n in (1, 2):
+        keeper.submit("set", {"n": n}, Role.PC, "")
+    began = time.monotonic()
+    keeper.stop()
+    assert time.monotonic() - began < 2
+    assert saved == ["first", "second"] * 2

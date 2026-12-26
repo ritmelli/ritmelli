@@ -80,6 +80,7 @@ def quiet(monkeypatch: pytest.MonkeyPatch, happened: list[object], /) -> Quiet:
         return partial(happened.append, "sound stopped")
 
     monkeypatch.setattr(audio, "_attached", None)
+    monkeypatch.setattr(children, "stopped", threading.Event())
     monkeypatch.setattr(sound, "start", started)
     monkeypatch.setattr(run, "pedal_of", no_pedal)
     return fake
@@ -225,7 +226,7 @@ def test_a_shutdown_reply_is_written_whole_before_the_keeper_stops(
     assert reply == (200, {"ok": True, "rev": 1, "data": None})
     assert (happened, waited, first) == (
         ["replied", "stopped"],
-        [2.0],
+        [run.REPLY_WAIT],
         [("/t/ritmelli/", "Ritmelli", tmp_path / "Ritmelli", RUN_LOG, Keeper.post)],
     )
 

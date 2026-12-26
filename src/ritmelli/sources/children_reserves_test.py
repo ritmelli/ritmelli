@@ -1,5 +1,6 @@
 import contextlib
 import queue
+import sys
 import threading
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
@@ -9,10 +10,11 @@ import pytest
 
 from ritmelli.ports.process.child import Child, open_child
 from ritmelli.sources import children
-from ritmelli.sources.children_test import plant_child
+from ritmelli.sources.children_test import plant_child, plant_end
 
 Kept = queue.SimpleQueue[children.LiveChild]
 ECHO = {"op": "echo"}
+HANG = {"op": "hang"}
 
 
 @pytest.fixture(autouse=True)
@@ -148,3 +150,55 @@ def test_a_lookup_during_a_refill_takes_the_live_reserve_and_the_count_still_fil
     [(pid, _, seen)] = looked
     told = (opened[2].pid, ["warm", "echo"], children.RESERVES)
     assert (pid, seen, kept.qsize()) == told
+
+
+@pytest.mark.timeout(5)
+def test_stop_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_open_none(
+    kept: Kept, opened: list[Child], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    over = threading.Semaphore(0)
+    plant_end(monkeypatch, over.release)
+    children.warm("fake")
+    hangs = threading.Semaphore(0)
+    told = list[Any]()
+
+    def write(text: str) -> None:
+        if "hangs" in text:
+            hangs.release()
+
+    def ask() -> None:
+        with contextlib.suppress(children.SourceLate):
+            told.append(children.ask("fake", HANG, 9.0))
+
+    monkeypatch.setattr(sys, "stderr", SimpleNamespace(write=write))
+    children.once("fake", HANG, None, told.append, told.append)
+    threading.Thread(target=ask, daemon=True).start()
+    assert all(hangs.acquire(timeout=1.0) for _ in ("once", "ask"))
+    children.stop()
+    assert kept.empty()
+    assert all(over.acquire(timeout=1.0) for _ in opened)
+    assert None not in [each.wait(1.0) for each in opened]
+    with pytest.raises(SystemExit):
+        children.ask_reserve("fake", ECHO, 1.0)
+    assert (len(opened), told) == (4, [])
+
+
+@pytest.mark.timeout(5)
+def test_a_request_whose_child_stop_ends_before_it_is_sent_is_told_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def cut(*given: Any) -> Child:
+        child = open_child(*given)
+        children.stopped.set()
+        child.kill()
+        child.wait(1.0)
+        return child
+
+    monkeypatch.setattr(children, "open_child", cut)
+    told = list[Any]()
+    with pytest.raises(SystemExit):
+        children.ask("fake", ECHO, 1.0)
+    children.stopped.clear()
+    with pytest.raises(SystemExit):
+        children.once("fake", ECHO, None, told.append, told.append)
+    assert told == []

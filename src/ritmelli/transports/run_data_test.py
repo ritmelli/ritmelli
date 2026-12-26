@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from http.client import HTTPConnection
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
@@ -36,10 +37,14 @@ from ritmelli.transports.run_test import first as first
 V070 = Path(__file__).parents[1] / "storage" / "legacy" / "fixtures" / "v0.7.0"
 
 
-def posted(address: str, name: str, args: dict[str, str]) -> None:
+def sent(address: str, name: str, args: dict[str, Any]) -> HTTPConnection:
     connection = HTTPConnection(address, timeout=1)
     connection.request("POST", f"/api/command/{name}", json.dumps(args))
-    connection.getresponse().read()
+    return connection
+
+
+def posted(address: str, name: str, args: dict[str, Any]) -> None:
+    sent(address, name, args).getresponse().read()
 
 
 def test_a_setting_of_the_data_folder_joins_the_voice_effects_and_a_note_goes_to_errors(
@@ -195,7 +200,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(shelf_gone, "check", counted)
     monkeypatch.setattr(run, "download_into", happened.append)
     monkeypatch.setattr(children, "warm", happened.append)
-    monkeypatch.setattr(children, "close", lambda: happened.append("closed"))
+    monkeypatch.setattr(children, "stop", lambda: happened.append("children stopped"))
     quiet(monkeypatch, happened)
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
@@ -216,7 +221,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "keeper stopped",
         "watch stopped",
         "sound stopped",
-        "closed",
+        "children stopped",
     ]
 
 

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from ritmelli.ports.process.child import Child, open_child
+from ritmelli.ports.process.child import Child
 from ritmelli.sources import children
 from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 
@@ -27,6 +27,7 @@ for line in sys.stdin:
     if op == "say":
         print("said", os.getpid(), file=sys.stderr)
     if op == "hang":
+        print("hangs", file=sys.stderr)
         time.sleep(9)
     if op == "fetch":
         print(json.dumps({"id": request["id"], "progress": 0.5}), flush=True)
@@ -54,6 +55,7 @@ def plant_child(monkeypatch: pytest.MonkeyPatch) -> children.Place:
     one.put(empty)
     monkeypatch.setattr(children, "places", one)
     monkeypatch.setattr(children, "argv", fake_argv)
+    monkeypatch.setattr(children, "stopped", threading.Event())
     return empty
 
 
@@ -138,9 +140,8 @@ def test_what_a_child_writes_to_stderr_reaches_the_app_after_its_name(
     assert told.get(timeout=1.0) == f"fake: said {pid}"
 
 
-@pytest.fixture
-def ended(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
-    end = threading.Event()
+def plant_end(monkeypatch: pytest.MonkeyPatch, over: Callable[[], None]) -> None:
+    opens = children.open_child
 
     def spied(
         argv: Sequence[str], heard: Callable[[str | None], None], *rest: Any
@@ -148,11 +149,17 @@ def ended(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
         def each(line: str | None) -> None:
             heard(line)
             if line is None:
-                end.set()
+                over()
 
-        return open_child(argv, each, *rest)
+        return opens(argv, each, *rest)
 
     monkeypatch.setattr(children, "open_child", spied)
+
+
+@pytest.fixture
+def ended(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+    end = threading.Event()
+    plant_end(monkeypatch, end.set)
     return end
 
 
