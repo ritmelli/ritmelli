@@ -127,7 +127,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - nome curto = short title (the name the pill of a quick sound shows on the phone, such as Horn for General Lee Horn; with none, the pill shows the title)
 - nome do PC = pc name (the name the computer has on the home network, that the pairing page of a phone shows)
 - oferta = offer (an invite that waits for the answer of the person on the screen)
-- olhada = look (the state, the meter and the time at one instant, with at most one deck end that no look before had: a health rule compares the look of now with the one before)
+- olhada = look (the state, the meter and the time at one instant, with at most one deck end or handover that no look before had: a health rule compares the look of now with the one before)
 - onda = waveform (the energy of the low, mid and high bands of a track, 30 columns a second)
 - ordem da prateleira = shelf order (All, Most played or Recent: how the shelf sorts its records on the screen)
 - ouvir no fone = monitor (hearing a sound in the headphones: the music, in mix, or one's own voice, in voice)
@@ -138,7 +138,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
 - passagem de volume = volume transition (only the volumes cross)
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
-- passo = step (one command, event or effect that the keeper ran, as a journal record: its name, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
+- passo = step (one command, event or effect that the keeper ran, or a command it refused before it ran or stopped waiting for, as a journal record: its name, or `?` for a command the app does not have, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)

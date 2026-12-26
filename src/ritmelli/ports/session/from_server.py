@@ -32,8 +32,8 @@ class FromServer:
     @staticmethod
     def read(text: str) -> Welcome | dict[str, Any] | int:
         """A number is the code to close with. An error of json can keep the text,
-        secret and all, so none comes from here, nor the RecursionError it raises on
-        Windows at brackets 3,000 deep. int refuses NaN and Infinity: JSON has none."""
+        secret and all, so none comes from here, nor its RecursionError: each Python has
+        its own limit of open brackets. int refuses NaN and Infinity: JSON has none."""
         if len(text.encode()) > SERVER_MESSAGE_BYTES:
             return 1009
         message: Any = None

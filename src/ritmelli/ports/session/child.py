@@ -109,11 +109,11 @@ class Child:
                 welcome = await link.open(invite=self._invite, resume=self._resume)
                 self._resume = welcome.resume
                 try:
-                    works = self._ended(link, self._commands.take), self._tell(link, up)
+                    works = self._ended(link, up=True), self._tell(link, up)
                     return await first(*works)
                 except OSError:
                     async with asyncio.timeout(0):
-                        return await self._ended(link, lambda _: None)
+                        return await self._ended(link, up=False)
         except Refused as refused:
             return refused.reason
         except Broken:
@@ -123,12 +123,13 @@ class Child:
             await link.close(code)
             self._dropped.set()
 
-    async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
-        """The reason in the `end` of the relay, after each command before it."""
+    async def _ended(self, link: Link, *, up: bool) -> str:
+        """The reason in the `end` of the relay. Replies go out between the commands."""
         messages = link.messages()
         while (message := await anext(messages))["type"] != "end":
-            if message["type"] == "command":
-                take(message)
+            if up and message["type"] == "command":
+                self._commands.take(message)
+                await asyncio.sleep(0)
         return str(message["reason"])
 
     async def _tell(self, link: Link, up: Callable[[], None]) -> None:
@@ -147,11 +148,14 @@ class Child:
                 await link.end(self._goodbye)
 
     async def _show(self, snapshot: str) -> None:
-        """The app gives its caps again when the child is back to it after a drop."""
+        """The app gives its caps again when the child is back to it after a drop. A
+        long snapshot is still packed after its cancel: a failure there is read here."""
         while not self._caps.empty():
             self._offered = self._caps.get_nowait()
             await self._link.say(self._offered)
-        await self._link.say(snapshot)
+        sent = asyncio.gather(self._link.say(snapshot), return_exceptions=True)
+        if failed := (await asyncio.shield(sent))[0]:
+            raise failed
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         """One that does not go out before the drop is lost: the relay asks again."""
