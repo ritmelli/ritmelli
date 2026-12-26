@@ -1,4 +1,5 @@
 import { told } from "../../notice.js";
+import { counted } from "../counted.js";
 import { clock } from "../deck/air.js";
 import { icon } from "../icons.js";
 import { pageKeyActs } from "../overlay.js";
@@ -148,7 +149,7 @@ export function mount(root, { send, mirror, t }) {
         part(slot, "play").setAttribute("aria-label", t("quick.play", { title: each.title }));
         part(slot, "more").setAttribute("aria-label", t("quick.more", { title: each.title }));
       });
-      hint.textContent = t("quick.hint", { n: shown.length });
+      hint.textContent = counted(t, shown.length, "quick.hint_one", "quick.hint");
       list.hidden = !shown.length;
     }
     empty.hidden = mirror.rev < 0 || shown.length > 0;
