@@ -11,7 +11,7 @@ import aiohttp
 
 from ritmelli.kernel import Constant
 from ritmelli.ports.session import from_server
-from ritmelli.ports.session.from_server import CLOSED_AS, Refused, Welcome, read
+from ritmelli.ports.session.from_server import CLOSED_AS, FromServer, Refused, Welcome
 
 HEARTBEAT_S = Constant(10.0, "s", why="Only an unanswered ping shows a dead network.")
 OPEN_S = Constant(10.0, "s", why="Past this, a new try does more than to wait.")
@@ -96,7 +96,7 @@ class Link:
             with suppress(OSError):
                 data: Any = (await socket.receive()).data
                 break
-        told = read(data) if isinstance(data, str) else 4400
+        told = FromServer.read(data) if isinstance(data, str) else 4400
         if not isinstance(told, int):
             return told
         code = told if isinstance(data, str | bytes) else getattr(data, "code", data)
