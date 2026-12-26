@@ -7,9 +7,8 @@ from ritmelli.health.episode_test import look
 from ritmelli.health.rules.ended_early_test import TWO, told
 from ritmelli.health.rules.gave_up import gave_up, queue_stopped
 from ritmelli.kernel import Message, State
-from ritmelli.sources.standby_told_test import BOT
+from ritmelli.sources.standby_told_test import BOT, OFFLINE
 
-NO_INTERNET = "<urlopen error [Errno 11001] getaddrinfo failed>"
 TIMED_OUT = Track("youtube:dQw4w9WgXcQ", "Nome Secreto timed out")
 ALONE = State().put(PlaybackState(TIMED_OUT, "loading"))
 QUEUED = ALONE.put(QueueState(TWO))
@@ -31,9 +30,9 @@ def test_a_track_that_fails_says_if_the_queue_stopped_and_if_the_internet_was_ou
     missing = play_failed(ALONE, "queue.audio_missing").state
     for state, code, queued, offline in (
         (failed(ALONE, BOT), "playback.gave_up", 0, False),
-        (failed(ALONE, NO_INTERNET), "playback.gave_up", 0, True),
+        (failed(ALONE, OFFLINE[0]), "playback.gave_up", 0, True),
         (missing, "playback.gave_up", 0, False),
-        (failed(QUEUED, NO_INTERNET), "queue.stopped", 2, True),
+        (failed(QUEUED, OFFLINE[0]), "queue.stopped", 2, True),
     ):
         numbers = {"queued": queued, "offline": offline}
         assert failures(recorded, state) == [(code, numbers)]
