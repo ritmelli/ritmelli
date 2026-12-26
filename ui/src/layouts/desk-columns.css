@@ -71,7 +71,8 @@
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
    with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
    takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
-   the warning too. */
+   the warning too. Over the open queue the notice can lie on the records, so one with no key lets the press through,
+   and the next record can be taken from under it. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
   width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
@@ -81,6 +82,7 @@
 .desk #queue:not(:popover-open) { display: none; }
 #notice { bottom: calc(var(--dock-height, 0px) + var(--dock-gap) + 12px); }
 :root:has(#queue:popover-open) #notice { bottom: calc(var(--queue-bottom) + var(--queue-height, 0px) + var(--notice-gap)); }
+:root:has(#queue:popover-open) #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
 #notice[popover] { top: auto; overflow: visible; }
 /* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
