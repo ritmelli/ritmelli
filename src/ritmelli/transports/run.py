@@ -260,8 +260,9 @@ def routed_address() -> str | None:
 
 
 def home_address() -> str | None:
-    """The address the default route leaves by, or while something else has that route,
-    such as a VPN, the one of the first adapter with a gateway of a home network."""
+    """The address the default route leaves by. While some adapter has a gateway of a
+    home network and that route leaves by none of them, such as with a VPN on, the one
+    of the lowest metric among them."""
     routed = routed_address()
     homes = [each for each in home_adapters() if each.gateway]
     if not homes or routed in [each.address for each in homes]:

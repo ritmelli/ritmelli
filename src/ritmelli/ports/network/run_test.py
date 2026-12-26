@@ -12,8 +12,11 @@ from ritmelli.ports.network.run import Adapter, Address, HomeAdapter, home_adapt
 ETHERNET = 6
 WIFI = 71
 VPN = 53
+PPP = 23
+MOBILE = 243
 UP = 1
 DOWN = 2
+LOWER_LAYER_DOWN = 7
 OVERFLOW = 111
 ERROR_NO_DATA = 232
 ROUTER = ["192.168.0.1"]
@@ -58,9 +61,10 @@ class Windows:
         return ctypes.addressof(made[0]) if made else None
 
     def GetAdaptersAddresses(self, *asked: Any) -> int:
-        family, flags, _, table, size = asked
+        family, flags, reserved, table, size = asked
         self.asked.append((family, flags, len(table)))
         given = ctypes.cast(size, ctypes.POINTER(ctypes.c_uint32)).contents
+        assert (reserved, given.value) == (None, len(table))
         if self.needed:
             given.value = self.needed.pop(0)
             return OVERFLOW
@@ -76,6 +80,9 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
         (ETHERNET, UP, ROUTER, ["26.1.2.3", "192.168.0.10", "169.254.7.7"]),
         (WIFI, UP, [], ["10.0.0.9", "172.16.0.1", "172.32.0.1"]),
         (WIFI, DOWN, ROUTER, ["192.168.0.12"]),
+        (ETHERNET, LOWER_LAYER_DOWN, ROUTER, ["192.168.0.13"]),
+        (PPP, UP, ROUTER, ["10.0.0.7"]),
+        (MOBILE, UP, ROUTER, ["10.0.0.6"]),
         (ETHERNET, UP, ROUTER, ["100.64.0.5", "172.31.255.254"]),
         (ETHERNET, UP, ZEROTIER, ["10.255.255.254", "9.255.255.254", "11.0.0.1"]),
         (WIFI, UP, [*ZEROTIER, *ROUTER], ["192.168.255.254", "192.169.0.1"]),
@@ -86,10 +93,10 @@ def test_only_the_home_addresses_of_ethernet_and_wifi_adapters_that_are_up_are_l
         HomeAdapter("192.168.0.10", gateway=True, metric=1),
         HomeAdapter("10.0.0.9", gateway=False, metric=2),
         HomeAdapter("172.16.0.1", gateway=False, metric=2),
-        HomeAdapter("172.31.255.254", gateway=True, metric=4),
-        HomeAdapter("10.255.255.254", gateway=False, metric=5),
-        HomeAdapter("192.168.255.254", gateway=True, metric=6),
-        HomeAdapter("10.0.0.8", gateway=False, metric=7),
+        HomeAdapter("172.31.255.254", gateway=True, metric=7),
+        HomeAdapter("10.255.255.254", gateway=False, metric=8),
+        HomeAdapter("192.168.255.254", gateway=True, metric=9),
+        HomeAdapter("10.0.0.8", gateway=False, metric=10),
     ]
     sizes = [0, 8, ctypes.sizeof(Adapter)]
     assert windows.asked == [(2, 0x80, size) for size in sizes]
