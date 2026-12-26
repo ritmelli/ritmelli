@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from ritmelli.machine.installed import SAVED_KEY, system32
+from ritmelli.machine.installed import FILTER_DLL, SAVED_KEY, system32
 from ritmelli.ports.process.run import run
 
 if sys.platform == "win32":
@@ -90,7 +90,7 @@ def place(dll: str, folder: str, key: str = SAVED_KEY) -> bool:
     code, out = run(grant, TIMEOUT_S)
     if code:
         raise OSError(f"icacls on the log folder failed ({code}): {out.strip()}")
-    target = os.path.join(folder, "micfx.dll")
+    target = os.path.join(folder, os.path.basename(FILTER_DLL))
     sources = Path(dll).with_name("micfx.sources").read_text(encoding="ascii").strip()
     new = _sha256(dll)
     installed = _sha256(target) if os.path.exists(target) else None
