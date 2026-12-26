@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -13,6 +14,14 @@ from ritmelli.storage import disk
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 DAY = timedelta(days=1)
 MINUTE = timedelta(minutes=1)
+
+
+@pytest.fixture(autouse=True)
+def no_wait_for_the_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    def returned_at_once(_descriptor: int) -> None:
+        pass
+
+    monkeypatch.setattr(os, "fsync", returned_at_once)
 
 
 def test_an_error_leaves_once_a_utc_day_and_the_next_report_says_how_often_it_came(

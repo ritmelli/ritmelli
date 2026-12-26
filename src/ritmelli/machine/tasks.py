@@ -10,6 +10,7 @@ import tempfile
 import time
 from xml.sax.saxutils import escape
 
+from ritmelli import diagnostics
 from ritmelli.machine.filter_dll import POWERSHELL
 from ritmelli.machine.installed import MIC_TASK, UPDATE_TASK, system32
 from ritmelli.ports.process.run import run
@@ -17,10 +18,11 @@ from ritmelli.ports.process.run import run
 TIMEOUT_S = 30.0
 RUN_S = 92.0
 POLL_S = 0.5
+STILL_RUNNING = 267009
 STATUS = (
     "$task = Get-ScheduledTask -TaskPath '{folder}\\' -TaskName '{leaf}'"
-    " -ErrorAction Stop; $info = $task | Get-ScheduledTaskInfo;"
-    ' "$($task.State)|$($info.LastRunTime.Ticks)"'
+    " -ErrorAction Stop; $info = $task | Get-ScheduledTaskInfo -ErrorAction Stop;"
+    ' "$($task.State)|$($info.LastRunTime.Ticks)|$($info.LastTaskResult)"'
 )
 
 UPDATE_XML = """<?xml version="1.0" encoding="UTF-16"?>
@@ -122,16 +124,19 @@ def _status(name: str, timeout: float) -> list[str]:
 def run_to_end(name: str) -> str | None:
     end = time.monotonic() + RUN_S
     try:
-        _, before = _status(name, TIMEOUT_S)
+        _, before, _ = _status(name, TIMEOUT_S)
         code, out = run([system32("schtasks.exe"), "/run", "/tn", name], TIMEOUT_S)
         if code:
             return f"schtasks /run failed ({code}): {out.strip()}"
         while (left := end - time.monotonic()) > 0:
             try:
-                state, last = _status(name, left)
+                state, last, result = _status(name, left)
             except TimeoutError:
                 break
-            if last != before and state != "Running":
+            last_result = int(result)
+            if last != before and state != "Running" and last_result != STILL_RUNNING:
+                if last_result:
+                    diagnostics.reason("mic_setup.task_failed", exit=last_result)
                 return None
             time.sleep(min(POLL_S, max(end - time.monotonic(), 0)))
     except OSError as error:

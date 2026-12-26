@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/send_report.py", "rule": "reportUnknownArgumentType", "time": "2026-12-25T21:48:40+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "604fde21a5a77a669a020e2bea58aaaed8a0bdd643e16a149817b35027cee590"
+}

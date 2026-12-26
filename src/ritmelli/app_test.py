@@ -64,21 +64,24 @@ def test_the_round_logs_in_the_app_folder_and_keeps_the_log_before(
     frozen: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "atualizacao"
-    folder.mkdir()
-    log = folder / "atualizador.log"
-    log.write_bytes(b"x" * (app.LOG_MAX + 1))
+    log, before = folder / "atualizador.log", folder / "atualizador.anterior.log"
     monkeypatch.setattr(app, "version", lambda: "0.900.1")
     monkeypatch.setattr(update_hook, "read", lambda: HOOK)
 
     def run_round(config: client.Config, machine: object) -> None:
         frozen.append((config, machine))
-        print("no new version")
+        print("no new version…")
 
     monkeypatch.setattr(client, "run_round", run_round)
     assert app.main(["--atualizador"]) == 0
-    assert frozen == [(client.Config("0.900.1", folder, *HOOK), processes)]
-    assert log.read_text(encoding="utf-8") == "no new version\n"
-    assert (folder / "atualizador.anterior.log").stat().st_size == app.LOG_MAX + 1
+    assert log.read_text(encoding="utf-8") == "no new version…\n"
+    log.write_bytes(b"x" * app.LOG_MAX)
+    assert app.main(["--atualizador"]) == 0
+    assert log.stat().st_size > app.LOG_MAX and not before.exists()
+    assert app.main(["--atualizador"]) == 0
+    assert log.read_text(encoding="utf-8") == "no new version…\n"
+    assert before.stat().st_size > app.LOG_MAX
+    assert frozen == [(client.Config("0.900.1", folder, *HOOK), processes)] * 3
 
 
 def test_the_setup_makes_the_task_run_this_exe_and_the_uninstaller_ends_it(
