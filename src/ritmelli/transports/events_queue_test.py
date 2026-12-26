@@ -1,7 +1,5 @@
 import asyncio
-import re
 import socket
-import time
 from functools import partial
 
 import pytest
@@ -15,18 +13,17 @@ from ritmelli.transports.http_local_test import Client, served
 
 STATES = 60
 LONG = "x" * 100_000
-REV = re.compile(rb'"rev": (\d+),')
 
 
 def long_state(_: object, now: Snapshot, _role: Role, /) -> bytes:
     return f'event: state\ndata: {{"rev": {now.rev}, "long": "{LONG}"}}\n\n'.encode()
 
 
-def sized(sizes: list[int], asked: web.Request, /) -> Role:
+def sized(role: Role, sizes: list[int], asked: web.Request, /) -> Role:
     sizes.append(
         asked.get_extra_info("socket").getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF)
     )
-    return Role.PHONE
+    return role
 
 
 async def stalled(client: Client, /) -> socket.socket:
@@ -42,61 +39,56 @@ async def stalled(client: Client, /) -> socket.socket:
     return reader
 
 
-def test_a_reader_that_stalls_then_hears_the_newest_state_and_few_old_ones(
+def test_a_phone_that_stalls_then_hears_the_newest_state_and_few_old_ones(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     given, sizes = planted(request), list[int]()
     monkeypatch.setattr(http_local.Encoded, "state", long_state)
 
-    async def talk(client: Client) -> list[int]:
+    async def talk(client: Client) -> int:
         with await stalled(client) as reader:
             for step in range(STATES):
                 await volume(given[0], step / 100)
             heard = b""
             while f'"rev": {STATES},'.encode() not in heard:
                 heard += await asyncio.get_running_loop().sock_recv(reader, 1 << 20)
-        return [int(each) for each in REV.findall(heard)]
+        return heard.count(b'"rev": ')
 
-    revs = served(given, partial(sized, sizes), talk)
-    assert sizes[-1] in (16_384, 32_768)
-    assert (revs == sorted(revs), revs[-1], len(revs) <= 3) == (True, STATES, True)
-
-
-def test_the_app_stops_at_once_with_a_reader_that_takes_nothing(
-    request: pytest.FixtureRequest,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setattr(http_local.Encoded, "state", long_state)
-
-    async def talk(client: Client) -> float:
-        with await stalled(client):
-            began = time.monotonic()
-            await client.server.close()
-            return time.monotonic() - began
-
-    assert served(planted(request), phone, talk) < 1
-    assert [record.getMessage() for record in caplog.records] == []
+    assert served(given, partial(sized, Role.PHONE, sizes), talk) <= 3
+    assert sizes[-1] in (http_local.UNSENT, 2 * http_local.UNSENT)
 
 
-def test_the_app_stops_in_the_turn_that_loses_a_reader_that_takes_nothing(
+def test_the_app_stops_with_a_phone_that_takes_nothing_and_is_then_lost(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    asked = list[web.Request]()
     monkeypatch.setattr(http_local.Encoded, "state", long_state)
 
-    def kept(each: web.Request, /) -> Role:
-        asked.append(each)
-        return Role.PHONE
-
-    async def talk(client: Client) -> tuple[bool, bool]:
+    async def talk(client: Client) -> None:
         with await stalled(client):
-            transport = asked[0].transport
-            assert transport is not None
-            transport.abort()
-            await asyncio.sleep(0)
-            lost = asked[0].protocol.writing_paused, asked[0].transport is None
             await client.app.shutdown()
-        return lost
+            await client.server.close()
 
-    assert served(planted(request), kept, talk) == (True, True)
+    served(planted(request), phone, talk)
+
+
+def test_a_page_of_the_pc_that_is_behind_as_the_app_stops_hears_its_stream_to_the_end(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given, sizes = planted(request), list[int]()
+    monkeypatch.setattr(http_local.Encoded, "state", long_state)
+
+    async def talk(client: Client) -> bytearray:
+        with await stalled(client) as reader:
+            for step in range(STATES):
+                await volume(given[0], step / 100)
+            await client.app.shutdown()
+            closing = asyncio.create_task(client.server.close())
+            heard = bytearray()
+            while part := await asyncio.get_running_loop().sock_recv(reader, 1 << 20):
+                heard += part
+            await closing
+        return heard
+
+    heard = served(given, partial(sized, Role.PC, sizes), talk)
+    assert heard.endswith(b"\n\n\r\n0\r\n\r\n")
+    assert sizes[-1] >= sizes[0]

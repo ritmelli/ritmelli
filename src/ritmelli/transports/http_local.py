@@ -31,10 +31,10 @@ COOKIE = "ritmelli_celular"
 CHROME_KEEPS_A_COOKIE = 400 * 86400
 TICK = 1 / 15
 UNSENT = Constant(
-    16 * 1024,
+    16_384,
     "bytes",
-    why="Left alone, the system queues megabytes of old states for a slow network, and"
-    " the files of the page wait behind them.",
+    why="Left alone, the system queues megabytes of old states for a phone on a slow"
+    " network, and the files of the page wait behind them.",
 )
 METERED = (Role.PC, Role.PHONE)
 READS = ("GET", "HEAD", "OPTIONS")
@@ -199,8 +199,10 @@ async def _stream(
 ) -> None:
     role = request[ROLE]
     written: Snapshot | None = None
-    queue = request.get_extra_info("socket")
-    queue.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, int(UNSENT))
+    if role is Role.PHONE:
+        request.get_extra_info("socket").setsockopt(
+            socket.SOL_SOCKET, socket.SO_SNDBUF, int(UNSENT)
+        )
     while now := await newest.take():
         if role_of(request) is not role:
             await response.write(_event("disconnected", encode({})))
@@ -215,7 +217,8 @@ async def _stream(
 def _end(newest: Newest, request: web.Request, /) -> None:
     newest.end()
     transport = request.transport
-    if request.protocol.writing_paused and transport is not None:
+    slow_phone = request[ROLE] is Role.PHONE and request.protocol.writing_paused
+    if slow_phone and transport is not None:
         transport.abort()
 
 
