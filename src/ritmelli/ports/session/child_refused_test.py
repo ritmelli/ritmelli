@@ -70,11 +70,11 @@ def test_each_way_a_link_ends_gives_its_reason_or_is_a_drop_and_the_next_link(
             wire.close()
             failed.set()
         await until(lambda: bench.relay.requests[1:] or bench.ended.done())
-        if reason is None:
-            assert (bench.said, len(bench.relay.requests)) == (["linked", "lost"], 2)
-        else:
-            assert (await bench.ended, bench.said) == (reason, ["linked"])
-            assert len(bench.relay.requests) == 1
+        assert (
+            bench.ended.done() and bench.ended.result(),
+            bench.said,
+            len(bench.relay.requests),
+        ) == ((reason, ["linked"], 1) if reason else (False, ["linked", "lost"], 2))
         await until(lambda: socket.closed)
         assert lets_go or socket.close_code == (4400 if reason == "refused" else 1000)
         assert {each.path for each in bench.sent} == {"/api/events"}
