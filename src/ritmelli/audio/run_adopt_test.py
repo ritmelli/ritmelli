@@ -61,7 +61,7 @@ def test_a_plan_asked_before_the_adopt_takes_the_measure_of_the_deck_on_air() ->
     run.prepare_transition(PrepareTransition(B), posted.append)
     sound.asked[0][1](-20.0)
     sound.asked[1][1](-14.0)
-    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
     run.arm_transition(ArmTransition("q1"), posted.append)
     run.on_event(HandedOver(token=2, frame=48000, seconds=7.0, out_seconds=58.5))
     following = LoadDeck("c.webm", 0.0, False, -12.0)

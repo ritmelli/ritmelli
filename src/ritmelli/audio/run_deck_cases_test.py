@@ -77,7 +77,7 @@ class HandsOverAtOnce(Sound):
         lufs: tuple[float | None, float | None],
         done: Callable[[Planned | Plan], None],
     ) -> None:
-        done(Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+        done(Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
 
     def arm(self, start: StartTransition) -> None:
         run.on_event(HandedOver(start.token, 0, 0.0, 0.0))

@@ -125,6 +125,7 @@ class Armed(NamedTuple):
     arm: ArmTransition
     load: LoadDeck
     feed: Feed
+    file_end: float
 
 
 class Controls(Protocol):
@@ -321,12 +322,14 @@ def _ending(attached: Attached, token: int) -> ArmTransition | None:
 
 
 def _handed_over(attached: Attached, event: HandedOver, armed: Armed) -> None:
-    start, arm, load, feed = armed
+    start, arm, load, feed, file_end = armed
     attached.deck, attached.fed, attached.lufs = start.in_deck, feed, load.lufs
     attached.loads, attached.held = {start.in_token: load}, []
     attached.splicing = {event.token: arm}
     attached.started_token = start.in_token
-    attached.post(DeckHandedOver(arm, event.frame, event.seconds, event.out_seconds))
+    attached.post(
+        DeckHandedOver(arm, event.frame, event.seconds, event.out_seconds, file_end)
+    )
     attached.post(GainAimed(load, start.in_db))
     if load.lufs is None and (lufs := attached.measured.get(feed.stream)) is not None:
         _aim(attached, lufs)
@@ -665,7 +668,8 @@ def arm_transition(effect: ArmTransition, _emit: Emit, /) -> None:
                 latest_block=planned.latest_block,
                 splice_generation=feed.generation,
             )
-            attached.armed[start.token] = Armed(start, effect, load, feed)
+            armed = Armed(start, effect, load, feed, planned.file_end)
+            attached.armed[start.token] = armed
             attached.sound.arm(start)
         case None:
             pass

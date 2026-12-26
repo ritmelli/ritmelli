@@ -73,7 +73,7 @@ def test_the_next_record_is_planned_and_handed_over_at_its_own_loudness(
     run.prepare_transition(PrepareTransition(following), posted.append)
     waited = len(sound.dones)
     sound.asked[1][1](-20.0)
-    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
     run.arm_transition(arm := ArmTransition("q1", "youtube:c"), posted.append)
     lufs, in_db = (-14.0, 3.0) if kept is None else (kept, 5.0)
     planned = (Feed(3, "c.wav", 0.0, False, False), (-20.0, lufs))
@@ -83,7 +83,7 @@ def test_the_next_record_is_planned_and_handed_over_at_its_own_loudness(
     run.on_event(HandedOver(token=3, frame=48000, seconds=7.0, out_seconds=58.5))
     run.adopt_deck(adopt := AdoptDeck("youtube:c"), posted.append)
     measured = [LoudnessMeasured(adopt, -14.0), GainAimed(adopt, 3.0)]
-    handed = [DeckHandedOver(arm, 48000, 7.0, 58.5), GainAimed(following, in_db)]
+    handed = [DeckHandedOver(arm, 48000, 7.0, 58.5, 60.0), GainAimed(following, in_db)]
     aimed = ([DeckGain(1, 3.0)], [*handed, *measured])
     assert (sound.calls, posted) == (aimed if kept is None else ([], handed))
 

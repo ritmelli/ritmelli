@@ -41,7 +41,7 @@ A = LoadDeck("a.webm", 0.0, False, -14.0)
 B = LoadDeck("https://b", 0.0, False, None)
 SHELF_B = LoadDeck("b.webm", 0.0, False, -17.0)
 C = LoadDeck("c.webm", 0.0, False, None)
-PLANNED = Planned(900, 850, 700, 7.0, -3.0, VOLUME)
+PLANNED = Planned(900, 850, 700, 7.0, -3.0, VOLUME, 59.9)
 HANDED = HandedOver(token=2, frame=48000, seconds=7.0, out_seconds=58.5)
 
 
@@ -108,7 +108,7 @@ def test_a_drop_keeps_the_armed_transition_for_the_answer_of_the_sound(
     run.drop_transition(DropTransition(), posted.append)
     run.on_event(answer)
     ended = [TransitionEnded(arm, 48000, 7.0, False)]
-    on_air = [DeckHandedOver(arm, 48000, 7.0, 58.5), GainAimed(B, -3.0)]
+    on_air = [DeckHandedOver(arm, 48000, 7.0, 58.5, 59.9), GainAimed(B, -3.0)]
     assert (sound.calls, posted) == (["drop"], on_air if handed else ended)
 
 
@@ -121,7 +121,7 @@ def test_the_handover_puts_the_next_track_on_air_for_the_owner() -> None:
     run.mark_deck(MarkDeck(120.0), posted.append)
     run.seek_deck(SeekDeck(30.0), posted.append)
     assert posted == [
-        DeckHandedOver(arm, 48000, 7.0, 58.5),
+        DeckHandedOver(arm, 48000, 7.0, 58.5, 59.9),
         GainAimed(B, -3.0),
         GainAimed(adopt, gain_db(-11.0)),
     ]
@@ -160,7 +160,7 @@ def test_the_shelf_track_on_air_is_aimed_and_planned_at_its_lufs() -> None:
         ),
     ]
     assert posted == [
-        DeckHandedOver(arm, 48000, 7.0, 58.5),
+        DeckHandedOver(arm, 48000, 7.0, 58.5, 59.9),
         GainAimed(SHELF_B, gain_db(-17.0)),
         TransitionEnded(arm, 96000, 15.0, True),
         TransitionPlanned(prepare, VOLUME),

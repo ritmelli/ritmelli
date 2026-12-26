@@ -11,11 +11,11 @@ from ritmelli.kernel import State
 
 
 def leaves(
-    recorded: Told, track: Track, read: float, out_seconds: float, /
+    recorded: Told, track: Track, file_end: float, out_seconds: float, /
 ) -> list[tuple[str, dict[str, float]]]:
     """The track goes out in a handover, after a new stream and with two waiting."""
     state = State().put(PlaybackState(track)).put(QueueState(TWO, retries=1))
-    handed = DeckHandover(state, out_seconds, read)
+    handed = DeckHandover(state, out_seconds, file_end)
     return told(recorded, EARLY, look(0.0, State())._replace(end=handed))
 
 

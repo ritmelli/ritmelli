@@ -8,13 +8,13 @@ from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.health.wrong_on_deck import far_second
 
 
-def _early(at: float, left: DeckEnd | DeckHandover, read: float, /) -> Wrong | None:
-    """How a track left the deck in the look of `at`, when it was read only to its
-    second `read` and had more to play. It leaves in one look alone, so the time of the
-    look tells two of them apart."""
+def _early(at: float, left: DeckEnd | DeckHandover, file_end: float, /) -> Wrong | None:
+    """How a track left the deck in the look of `at`, when its audio was read only to
+    its second `file_end` and it had more to play. It leaves in one look alone, so the
+    time of the look tells two of them apart."""
     state, seconds = left.state, left.seconds
     track, queue = state[PlaybackState].track, state[QueueState]
-    if track is None or not track.duration or near_end(read, track.duration):
+    if track is None or not track.duration or near_end(file_end, track.duration):
         return None
     fields = {
         **origin_fields(track),
@@ -51,4 +51,6 @@ def handed_over_early(now: Look, _before: Look, /) -> Wrong | None:
     notes and its silence ask. So what counts is the second the track was read to, and
     not the one it left at."""
     left = now.end
-    return _early(now.at, left, left.read) if isinstance(left, DeckHandover) else None
+    if not isinstance(left, DeckHandover):
+        return None
+    return _early(now.at, left, left.file_end)

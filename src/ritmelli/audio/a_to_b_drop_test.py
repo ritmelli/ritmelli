@@ -174,8 +174,9 @@ def test_a_prepare_asked_with_the_transition_armed_waits_for_the_splice_and_plan
         advance(planned.in_from_block)
         [_, following] = told.plans(2)
     assert told.index(told.of(messages.SpliceDone)[0]) < told.index(following)
-    crossed = hard(12.75, 0, "short_start", 13.0)
-    assert following == Planned(1275, 1245, 25, 0.25, 0, crossed)
+    assert following == Planned(
+        1275, 1245, 25, 0.25, 0, hard(12.75, 0, "short_start"), 13.0
+    )
 
 
 def test_a_drop_as_the_planner_wakes_leaves_it_waiting_for_the_next_prepare(

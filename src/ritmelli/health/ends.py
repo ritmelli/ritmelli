@@ -7,10 +7,10 @@ from functools import wraps
 from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
-from ritmelli.audio.effects import DeckEnded, DeckHandedOver, Plan
+from ritmelli.audio.effects import DeckEnded, DeckHandedOver
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.queue.ops.near_end import near_end
-from ritmelli.features.transition.state import Armed, TransitionState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Constant, Outcome, State
 from ritmelli.kernel.command import Registry
 
@@ -34,7 +34,7 @@ class DeckHandover(NamedTuple):
 
     state: State
     seconds: float
-    read: float
+    file_end: float
 
 
 _unseen = deque[DeckEnd | DeckHandover](maxlen=int(UNSEEN))
@@ -44,7 +44,7 @@ def heard(registry: Registry, /) -> Registry:
     """The same registry, which also keeps each end and each handover that counts. The
     kernel drops an end that comes after a skip or a stop, and the reaction to a
     handover that comes after one gives the state back as it was: neither is kept. Nor
-    is a handover whose plan does not say what was read."""
+    is a handover that does not say what was read."""
     end, handover = ("queue", DeckEnded), ("transition", DeckHandedOver)
     on_end, on_handover = registry.reactions[end], registry.reactions[handover]
 
@@ -56,13 +56,8 @@ def heard(registry: Registry, /) -> Registry:
     @wraps(on_handover)
     def handed_over(state: State, event: DeckHandedOver, /) -> Outcome[Any]:
         outcome = on_handover(state, event)
-        match state[TransitionState].armed:
-            case Armed(plan=Plan(file_end=float() as read)) if (
-                outcome.state is not state
-            ):
-                _unseen.append(DeckHandover(state, event.out_seconds, read))
-            case _:
-                pass
+        if event.file_end is not None and outcome.state is not state:
+            _unseen.append(DeckHandover(state, event.out_seconds, event.file_end))
         return outcome
 
     kept = {end: ended, handover: handed_over}

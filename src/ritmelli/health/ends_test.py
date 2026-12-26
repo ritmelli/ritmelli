@@ -91,14 +91,14 @@ def test_a_track_that_ends_before_the_app_finds_the_next_one_leaves_a_reason(
 def test_a_handover_counts_only_when_the_deck_takes_it_and_never_as_a_late_next_track(
     recorded: Told,
 ) -> None:
-    silent = TransitionState(stage="finding", armed=Armed(TWO, PLAN))
-    says = replace(silent, armed=Armed(TWO, replace(PLAN, file_end=239.9)))
-    playing = State().put(PlaybackState(ONE, "playing")).put(says)
+    finding = TransitionState(stage="finding", armed=Armed(TWO, PLAN))
+    playing = State().put(PlaybackState(ONE, "playing")).put(finding)
     loading = playing.put(PlaybackState(ONE, "loading", starting=True))
+    read = replace(HANDED, file_end=239.9)
     heard, asked = HEARD.reactions[HANDOVER], FEATURES.reactions[HANDOVER]
     left()
-    for state in (loading, playing.put(silent), playing):
-        assert heard(state, HANDED) == asked(state, HANDED)
+    for state, event in ((loading, read), (playing, HANDED), (playing, read)):
+        assert heard(state, event) == asked(state, event)
     [kept] = left()
     assert kept == DeckHandover(playing, HANDED.out_seconds, 239.9)
     assert (heard.__module__, recorded) == (asked.__module__, [])

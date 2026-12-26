@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/health/rules/ended_early_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:08:08+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/health/ends_test.py", "rule": "uv run pytest", "time": "2026-12-26T15:09:56+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "6b960a294a3e75825663b226082abe7ac987468b250b8ef7de4705f449c138ba"
+  "fingerprint": "c850c2f9ab81cf8cd22cbcbdfcce691a48ba3e556190d3c13b383d7dd924bf41"
 }

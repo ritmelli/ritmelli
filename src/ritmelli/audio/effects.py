@@ -432,9 +432,7 @@ class Plan:
     full for `hold_out` and is silent at `fade_out`; the next one rises in `fade_in` to
     `in_level`, and is full at `full_at`. `bass` holds the start and the end of the
     bass swap. The one going out plays the overlap at `speed_out`: from its second
-    `ramp_out_at`, it goes from 1 to `speed_out` on a half cosine of `ramp_out`. Its
-    audio was read to its second `file_end`, which is before its length when the
-    stream was given up; None when the plan does not say it."""
+    `ramp_out_at`, it goes from 1 to `speed_out` on a half cosine of `ramp_out`."""
 
     beat: bool
     at: float
@@ -468,7 +466,6 @@ class Plan:
     speed_out: float = 1.0
     ramp_out: float = 0.0
     ramp_out_at: float = 0.0
-    file_end: float | None = None
 
 
 @dataclass(frozen=True)
@@ -510,13 +507,16 @@ class ArmTransition(Effect):
 class DeckHandedOver(Event, feature="transition"):
     """The next track went on air at `frame` of the sound, at its second `seconds`, with
     the track going out at second `out_seconds`. The one going out plays on under it
-    to the end of the transition, and gives no DeckEnded. It comes also after a
-    DropTransition that reached the sound too late."""
+    to the end of the transition, and gives no DeckEnded. Its audio was read to its
+    second `file_end`, which is before its length when the stream was given up; None
+    when nothing says it. It comes also after a DropTransition that reached the sound
+    too late."""
 
     of: ArmTransition
     frame: int
     seconds: float
     out_seconds: float
+    file_end: float | None = None
 
 
 @dataclass(frozen=True)

@@ -107,7 +107,7 @@ def test_with_deck_1_on_air_each_executor_reaches_deck_1_and_its_feeder() -> Non
     sound, posted = attached()
     following = LoadDeck("c.webm", 0.0, False, -14.0)
     run.prepare_transition(PrepareTransition(following), posted.append)
-    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME))
+    sound.dones[0](Planned(900, 850, 700, 7.0, 3.0, VOLUME, 60.0))
     run.arm_transition(ArmTransition("q1"), posted.append)
     run.on_event(HandedOver(token=1, frame=0, seconds=0.0, out_seconds=0.0))
     run.load_deck(LoadDeck("a.webm", 0.0, False, -20.0), posted.append)

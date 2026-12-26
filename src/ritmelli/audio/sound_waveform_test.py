@@ -56,7 +56,7 @@ class Rig:
         self._bring(deck, feed, tape, load)
 
     def hand_over(self, feed: Feed, tape: Tape) -> None:
-        at_once = Planned(0, 1, 0, feed.seconds, 0.0, VOLUME)
+        at_once = Planned(0, 1, 0, feed.seconds, 0.0, VOLUME, 0.0)
         start = started(at_once, feed.generation)
         self._bring(1, feed, tape, Continue(9, 0), start)
 

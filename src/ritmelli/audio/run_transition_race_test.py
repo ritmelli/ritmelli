@@ -91,11 +91,15 @@ def test_a_load_while_the_tick_takes_the_handover_waits_and_goes_to_the_deck_on_
         lock.step("loaded")
 
     def meanwhile(
-        arm: ArmTransition, frame: int, seconds: float, out_seconds: float
+        arm: ArmTransition,
+        frame: int,
+        seconds: float,
+        out_seconds: float,
+        file_end: float,
     ) -> DeckHandedOver:
         threading.Thread(target=person).start()
         assert lock.until("waits")
-        return DeckHandedOver(arm, frame, seconds, out_seconds)
+        return DeckHandedOver(arm, frame, seconds, out_seconds, file_end)
 
     monkeypatch.setattr("ritmelli.audio.run.DeckHandedOver", meanwhile)
     run.on_event(HANDED)
