@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "", "rule": "Only ritmelli.ports.process imports subprocess", "time": "2026-12-26T14:06:03+00:00", "tool": "lint-imports"}
+  ],
+  "fingerprint": "423682785d6a142e42909474673ca05df16255e1b34115afdc76cbaf528e7927"
+}
