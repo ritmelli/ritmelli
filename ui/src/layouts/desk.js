@@ -291,7 +291,6 @@ export function mount(root, tools) {
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
   const records = /** @type {HTMLElement} */ (places.shelf.querySelector(".records"));
   column.prepend(unread);
-  const held = [places.hero];
   /** @type {Map<HTMLElement, number>} */
   let depths = new Map();
   const lay = () => {
@@ -301,7 +300,7 @@ export function mount(root, tools) {
     const from = noted === undefined ? (place) => below(place, column) : (place) => (depths.get(place) ?? 0) - scrolled;
     noted = inside = undefined;
     const shelfShows = from(tabs) < below(bottom, column);
-    const seen = scrolled ? (shelfShows ? tabs : (held.find((place) => from(place) >= 0) ?? tabs)) : undefined;
+    const seen = scrolled ? (shelfShows ? tabs : (from(places.hero) >= 0 ? places.hero : tabs)) : undefined;
     const was = seen ? from(seen) : 0;
     const taken = alertWithHeroText();
     unread.toggleAttribute("data-over-hero", !taken);
@@ -309,7 +308,7 @@ export function mount(root, tools) {
     unread.toggleAttribute("data-over-hero", over);
     places.hero.toggleAttribute("data-alert", over && !unread.hidden);
     if (seen) column.scrollTop += below(seen, column) - was + (seen === tabs ? sunk : 0);
-    depths = new Map([tabs, ...held].map((place) => [place, below(place, column) + column.scrollTop]));
+    depths = new Map([tabs, places.hero].map((place) => [place, below(place, column) + column.scrollTop]));
     root.style.setProperty("--alert-bottom", `${Math.max(...[alert, unread].map((place) => place.offsetTop + place.offsetHeight))}px`);
   };
   const resized = new ResizeObserver(lay);
