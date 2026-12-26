@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 
 from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
-from ritmelli.audio.feeder import Decoder, Kept, OpenDecoder
+from ritmelli.audio.feeder import Decoder, Kept, NoAudio, OpenDecoder
 from ritmelli.audio.loudness.meter import Loudness
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.transition.beat_plan import firmed, long_grid
@@ -47,6 +47,8 @@ def heard(source: Decoder, loudness: Loudness) -> Iterator[NDArray[np.float32]]:
 
 
 def kept(blocks: Sequence[NDArray[np.float32]]) -> Kept:
+    if sum(map(len, blocks)) <= BLOCK / 2:
+        raise NoAudio("ffmpeg gave no audio to measure")
     return Kept(0, 0.0, 0, blocks, True, None)
 
 

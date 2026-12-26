@@ -18,17 +18,19 @@ class Outside:
     def __init__(self, path: Path, patch: pytest.MonkeyPatch, /) -> None:
         self.reads = self.swaps = False
         self.waits: list[float] = []
+        self.now, self.fsync = 0.0, Mock()
         self.at: dict[int, Callable[[], object]] = {}
         self._path, self._read, self._replace = path, Path.read_bytes, os.replace
 
         def held(each: Path) -> bytes:
-            if self.reads and each == path:
+            if self.reads and each == path and path.exists():
                 raise REFUSED
             return self._read(each)
 
         patch.setattr(Path, "read_bytes", held)
         patch.setattr(os, "replace", self._swapped)
-        patch.setattr(os, "fsync", Mock())
+        patch.setattr(os, "fsync", self.fsync)
+        patch.setattr(disk.time, "monotonic", lambda: self.now)
         patch.setattr(disk.time, "sleep", self._slept)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
@@ -38,6 +40,7 @@ class Outside:
 
     def _slept(self, seconds: float, /) -> None:
         self.waits.append(seconds)
+        self.now += seconds
         self.at.get(len(self.waits), int)()
 
     def holds(self, on: bool, /) -> None:
@@ -70,6 +73,29 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     assert disk.rewrite(path, after, nothing) == disk.Unreadable(str(REFUSED))
     outside.reads = False
     assert (path.read_bytes(), len(outside.waits)) == (b"new after none", WAITS)
+    outside.now = 0.0
+    outside.holds(True)
+    with pytest.raises(PermissionError, match="Permission denied"):
+        disk.rewrite(path, after, nothing)
+    assert (len(outside.waits), outside.now) == (WAITS + 100, 1.0)
+
+    def slow(_: int) -> None:
+        outside.now += 0.6
+        outside.holds(True)
+
+    outside.holds(False)
+    outside.now, outside.fsync.side_effect = 0.0, slow
+    outside.at[len(outside.waits) + 5] = lambda: outside.holds(False)
+    assert disk.rewrite(path, after, nothing) == b"new after none"
+    assert (path.read_bytes(), outside.now) == (b"new after new after none", 0.65)
+
+    def deleted(_: int) -> None:
+        outside.now += 1.2
+        path.unlink()
+
+    outside.now, outside.fsync.side_effect = 0.0, deleted
+    disk.rewrite(path, after, nothing)
+    assert (path.exists(), outside.now) == (True, 1.2)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -104,18 +130,22 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     assert path.read_bytes() == b"new after last"
     assert seen == [b"old", b"old", b"theirs", b"last"]
 
-    def chased(held: disk.Held, /) -> tuple[bytes, None]:
-        path.write_bytes(f"after {held!r}"[:200].encode() + bytes(len(outside.waits)))
-        return b"new", None
+    temporaries: list[int] = []
 
-    monkeypatch.setattr(disk, "TRIES", 3)
+    def changed(_: int) -> None:
+        temporaries.append(len([*tmp_path.glob("*.tmp")]))
+        path.write_bytes(bytes(len(temporaries)))
+        outside.now += 0.3
+
+    outside.now, outside.fsync.side_effect = 0.0, changed
     gone = Mock(side_effect=FileNotFoundError)
-    for make, keep in ((chased, nothing), (after, gone)):
+    for keep, end in ((nothing, 1.23), (gone, 1.0)):
         with pytest.raises(
             PermissionError, match=r"^settings\.json changed as it was saved$"
         ):
-            disk.rewrite(path, make, keep)
-    assert len(outside.waits) == 3 + 2 + 2
+            disk.rewrite(path, after, keep)
+        assert (temporaries, outside.now) == ([1] * 4, pytest.approx(end))
+        outside.now, outside.fsync.side_effect = 0.0, None
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -130,8 +160,10 @@ def test_a_file_held_only_while_the_new_one_is_written_is_kept_as_it_was_read(
         outside.holds(held == b"old")
         return after(held)
 
+    outside.at[1] = lambda: outside.holds(False)
     assert disk.rewrite(path, made, seen.append) == b"old"
-    assert (path.read_bytes(), seen) == (b"new after old", [b"old"])
+    refused = disk.Unreadable(str(REFUSED))
+    assert (path.read_bytes(), seen) == (b"new after old", [refused, b"old"])
 
 
 def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(
