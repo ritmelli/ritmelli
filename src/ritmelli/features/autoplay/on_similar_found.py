@@ -7,6 +7,7 @@ from ritmelli.features.autoplay.ops.order_by_tempo import order_by_tempo
 from ritmelli.features.autoplay.ops.unanswered import unanswered
 from ritmelli.features.autoplay.ops.unmeasured import unmeasured
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.sources.effects import SimilarFound
@@ -20,7 +21,8 @@ def similar_found(state: State, event: SimilarFound, /) -> Outcome[Result]:
     if not autoplay.on or other_base:
         return ask_similar(answered)
     place = places(state)
-    held = {place.get(each.ref) for each in state[QueueState].items}
+    items = state[QueueState].items
+    held = {place.get(video_of(state, each.ref)) for each in items}
     kept = [each for at, each in enumerate(autoplay.found) if at in held]
     refs = {each.hit.ref for each in kept}
     new = (each for each in event.tracks if each.hit.ref not in refs)

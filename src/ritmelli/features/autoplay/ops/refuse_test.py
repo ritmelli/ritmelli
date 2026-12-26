@@ -1,4 +1,5 @@
 from ritmelli.features.autoplay.ops.refuse import refuse, refuse_with_songs
+from ritmelli.features.autoplay.ops.swap_test import CLIP, HEAD, QUEUED, SAVED
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
@@ -23,3 +24,8 @@ def test_a_person_refusing_leaves_out_the_song_of_a_similar_entry_only() -> None
     similar = Entry("q5", "mock:five", "Cc - Dd", similar=True)
     refused = AutoplayState(refused=("mock:five",), left_out_songs=("cc dd",))
     assert refuse_with_songs(State(), (common, similar)) == State().put(refused)
+
+
+def test_a_saved_song_taken_out_or_deleted_stays_out_by_its_video() -> None:
+    for state in (SAVED, QUEUED):
+        assert refuse(state, (HEAD,))[AutoplayState].refused == (CLIP,)

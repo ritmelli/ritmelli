@@ -1,5 +1,6 @@
 from ritmelli.features.autoplay.ops.unmeasured import hour_ahead
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.kernel import State
 
 
@@ -10,5 +11,5 @@ def unanswered(state: State, /) -> set[str]:
     return {
         each.ref
         for each in hour_ahead(state)
-        if each.kind != "song" and each.ref not in answered
+        if each.kind != "song" and video_of(state, each.ref) not in answered
     }

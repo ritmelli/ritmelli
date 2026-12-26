@@ -4,6 +4,7 @@ from ritmelli.features.autoplay.ops.swap import swapped
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
 from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.autoplay.tuning import NEXT_HOUR
+from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
 
@@ -48,7 +49,8 @@ def left_to_add(state: State, /) -> list[Entry]:
 
 def next_hour(state: State, block: tuple[Entry, ...], room: int, /) -> list[Entry]:
     place, free = places(state), left_to_add(state)
-    pool = sorted([*block, *free], key=lambda each: place.get(each.ref, -1))
+    pool = [*block, *free]
+    pool.sort(key=lambda each: place.get(video_of(state, each.ref), -1))
     taken, total = list[Entry](), 0.0
     for each in pool:
         if len(taken) >= room and total >= NEXT_HOUR:
