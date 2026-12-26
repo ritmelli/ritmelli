@@ -45,7 +45,7 @@ DECKS = (
     (replace(OTHER, status="loading"), ()),
     (PlaybackState(), ()),
     (SAME, (SwapAsked,)),
-    (replace(SAME, status="loading"), (DeckAsked,)),
+    (replace(SAME, status="loading", starting=True), (DeckAsked,)),
     (replace(SAME, status="paused", starting=True), (DeckAsked,)),
 )
 MIXES = (
