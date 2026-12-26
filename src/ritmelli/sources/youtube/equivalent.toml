@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/sources/youtube/download.py"
+function = "<module>"
+change = "60 -> 61"
+why = "WAIT is the time limit of a lock of SQLite: a scenario that tells 61 s from 60 s would hold the turn for a minute, or compare the number with a copy of it."

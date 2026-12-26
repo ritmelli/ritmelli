@@ -40,8 +40,7 @@ class Sounds(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/embeds/"):
             page = f'<iframe src="https://www.youtube.com{self.path[7:]}"></iframe>'
         body = (page or self.path.removesuffix("/sound.mp3")).encode()
-        asked = self.headers["Range"] or "bytes=0-"
-        first = int(asked.removeprefix("bytes=").partition("-")[0])
+        first = int((self.headers["Range"] or "bytes=0-")[6:].partition("-")[0])
         self.send_response(206 if first else 200)
         self.send_header("Content-Range", f"bytes {first}-{len(body) - 1}/{len(body)}")
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
@@ -71,8 +70,6 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
     sounds = [(tmp_path / str(each["file"])).read_bytes() for each in saved]
     assert sounds == [f"/{place}".encode() for place in places]
 
-
-type Files = dict[str, bytes]
 
 ID = "UGlrF9o9b-Q"
 WHOLE = {name: f"/{name}/{ID[:9] * 300}".encode() for name in ("Youtube", "BitChute")}
@@ -108,7 +105,7 @@ def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
         monkeypatch.setattr(f"yt_dlp.extractor.{extractor}._real_extract", answer)
 
 
-def kept(folder: Path) -> Files:
+def kept(folder: Path) -> dict[str, bytes]:
     return {each.name: each.read_bytes() for each in folder.iterdir() if each.suffix}
 
 
@@ -116,7 +113,7 @@ def kept(folder: Path) -> Files:
 def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     one_id: None, site: str, tmp_path: Path
 ) -> None:
-    left: list[tuple[str, Files]] = [
+    left: list[tuple[str, dict[str, bytes]]] = [
         (f"{ID}.webm", {}),
         (f"{ID}.webm", {f"{ID[:10]}{end}.webm": TUBE for end in ("q~2", "Q~20938475")}),
         (f"{ID}~2.webm", {f"{ID}.webm": OLD, f"{ID}~Vimeo.webm": TUBE}),
@@ -139,9 +136,8 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     ]
     for number, (name, files) in enumerate(left):
         folder, video, seen = tmp_path / str(number) / "library", name[:11], set[int]()
-        if files:
-            folder.mkdir(parents=True)
         for old, data in files.items():
+            folder.mkdir(parents=True, exist_ok=True)
             (folder / old).write_bytes(data)
             os.utime(folder / old, (1, 1))
         pages = (f"https://www.youtube.com/live/{video}", f"{site}embeds/embed/{video}")
@@ -198,7 +194,7 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
     link, ended = f"https://www.bitchute.com/video/{ID}/", list[Any]()
     old, start = {f"{ID}.webm": OLD}, WHOLE["Youtube"][:1024]
     others = {f"{ID}~BitChute.webm.part": OLD[:9], f"{ID}~3.taken": b""}
-    cases: list[tuple[str, str, bool, Files, Files]] = [
+    cases: list[tuple[str, str, bool, dict[str, bytes], dict[str, bytes]]] = [
         (ID, "Youtube", False, old, old),
         (ID, "Youtube", False, others, others),
         (ID, "Youtube", True, {}, {f"{ID}.webm": start}),
@@ -327,5 +323,4 @@ def test_two_downloads_of_one_video_at_once_leave_one_whole_file_also_if_one_fai
 
     with ThreadPoolExecutor() as pool:
         two = [pool.submit(download, ID, tmp_path / "both", meets) for _ in range(2)]
-    [name] = kept(tmp_path / "both")
-    assert [each.result()["file"] for each in two] == [name] * 2
+    assert [each.result()["file"] for each in two] == [*kept(tmp_path / "both")] * 2
