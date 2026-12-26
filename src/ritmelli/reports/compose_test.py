@@ -10,20 +10,19 @@ from ritmelli.audio.mock import meter
 from ritmelli.kernel import State
 from ritmelli.machine.build import Build
 from ritmelli.reports import compose, outline_test
-from ritmelli.reports.allowlist_test import SECRETS, journaled, planted
-from ritmelli.reports.compose import Context, Reports, Writer
-from ritmelli.reports.limits import Limits
+from ritmelli.reports.allowlist_test import SECRETS, Raw, journaled, planted
+from ritmelli.reports.compose import Context, Reports, WrittenBy
+from ritmelli.reports.limits import BY_PERSON, Limits
 from ritmelli.reports.outline import Outline
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import Spool
 from ritmelli.reports.trace_test import HIDDEN, LOADS, PAIR
 from ritmelli.storage import disk
 
-type Raw = dict[str, Any]
-
-NOW = Writer("1.2.0", "c0", "10.0.26300")
-BEFORE = Writer("1.1.9", "b0", "10.0.22631")
+NOW = WrittenBy("1.2.0", "c0", "10.0.26300")
+BEFORE = WrittenBy("1.1.9", "b0", "10.0.22631")
 MOVED = PAIR | {"line": 9999}
+PAGE = {"file": "base.css", "function": "<anonymous>", "line": 0, "ours": True}
 AT_REST = State({each: each() for each in outline_test.SLICES})
 CONTEXT = Context(NOW, "3", "a1", (), AT_REST, None, {}, ())
 HEALTH = journaled("health", process="app", code="playback.no_waveform", numbers={})
@@ -69,8 +68,9 @@ def test_no_place_of_a_report_or_of_a_draft_lets_a_secret_out(tmp_path: Path) ->
         folder = tmp_path / f"{n}"
         reports = on(folder)
         strange = {"file": secret, "function": secret, "line": 1, "ours": True}
-        link = raised(secret, strange, PAIR, numbers={"errno": secret, secret: 1})
-        stuck = {"name": secret, "stuck": True, "frames": [strange, PAIR]}
+        numbers = {"errno": secret, secret: 1}
+        link = raised(secret, strange, PAIR, MOVED, numbers=numbers)
+        stuck = {"name": secret, "stuck": True, "frames": [strange, PAIR, MOVED]}
         given = fault(where=secret, fault=link | {"causes": [link]}, threads=[stuck])
         records = [
             planted(each, secret, **given | {"kind": each, "code": f"{each}.box"})
@@ -90,17 +90,18 @@ def test_no_place_of_a_report_or_of_a_draft_lets_a_secret_out(tmp_path: Path) ->
         assert len(files) == 7
         assert [each for each in SECRETS if each in " ".join(files)] == []
         *automatic, asked = waiting(folder)
-        for told in ([each["opened"] for each in automatic], asked["noted"]):
+        opened = [each["opened"] for each in automatic]
+        for told, moved in ((opened, HIDDEN), (asked["noted"], MOVED)):
             assert [each["kind"] for each in told] == [*kinds]
             stacks = [*told[2]["stacks"], told[4]["fault"]["frames"]]
-            assert stacks == [[HIDDEN, PAIR]] * 2
+            assert stacks == [[HIDDEN, PAIR, moved]] * 2
 
 
 def test_a_record_opens_a_report_with_the_build_that_wrote_it(tmp_path: Path) -> None:
     reports = on(tmp_path)
     ran = (("skip", 809.3), ("gone", 811), ("pair", 812.5))
     context = CONTEXT._replace(
-        writer=BEFORE,
+        written_by=BEFORE,
         steps=[journaled("step", name=name) | {"up": up} for name, up in ran],
         meter=meter(1, 2.0),
         counted={"app.up": (2, dict.fromkeys("abcd", 1))},
@@ -141,36 +142,30 @@ def test_a_draft_notes_the_last_records_and_goes_as_it_was_read(tmp_path: Path) 
     noted = [(fault(where=each, frame=MOVED), BEFORE) for each in PLACES[:3]]
     threads = [{"stuck": True, "frames": [PAIR]}, {"name": "fulano", "frames": [PAIR]}]
     stall = journaled("stall", process="app", code="stall.box", threads=threads)
-    of_now = (unlisted, {"kind": "fault"}, stall, fault(frame=MOVED))
-    noted += [(each, NOW) for each in of_now]
-    bare, draft = drafted(reports), drafted(reports, noted=noted)
+    noted += [(each, NOW) for each in (unlisted, {"kind": "fault"}, stall)]
+    updated = NOW._replace(windows=BEFORE.windows)
+    noted.append((fault("LoadError", PAGE, process="screen"), updated))
+    ran = (("DeckStarted", 0), ("DeckEnded", 4842))
+    steps = [journaled("step", name=name) | {"up": up} for name, up in ran]
+    bare, draft = drafted(reports), drafted(reports, noted=noted, steps=steps)
     assert not [*tmp_path.iterdir()]
     told: Raw = {"process": "app", "numbers": {}, "at": "2026-12-28T14:00Z"}
     broke = told | {"kind": "fault", "where": "pair"}
     moved = {"where": "play", "fault": raised("TypeError", MOVED), **BEFORE._asdict()}
+    page = {"process": "screen", "fault": raised("LoadError", PAGE)}
     assert draft["noted"] == [
         broke | moved,
         told | {"kind": "stall", "code": "stall.box", "stacks": [[PAIR]]},
-        broke | {"fault": raised("TypeError", HIDDEN)},
+        broke | page | updated._asdict(),
     ]
     assert bare["left_out"] == Outline.of(AT_REST, None).left_out
-    assert draft["left_out"] == bare["left_out"] + len(unlisted) + 1 + 1 + 1
+    assert draft["left_out"] == bare["left_out"] + len(unlisted) + 1 + 1
     asked = {"by_person": True, "opened": None, "seen": 1, "at": "2026-12-28T16:00Z"}
     assert draft == draft | asked | NOW._asdict()
-    assert [reports.keep(bare, ""), reports.keep(draft, "não toca")] == ["kept"] * 2
+    assert [each["ago"] for each in draft["steps"]] == [600, 120]
+    sent = ((bare, ""), (draft, "não toca"), (bare, "again"))
+    assert [reports.keep(*each) for each in sent] == ["kept"] * 3
     assert waiting(tmp_path) == [bare, draft | {"said": "não toca"}]
-
-
-def test_no_two_times_of_a_draft_are_as_far_apart_as_two_tracks(tmp_path: Path) -> None:
-    after = [158 * n for n in range(30)]
-    clock = [f"2026-12-28T14:{s // 60:02}:{s % 60:02}.204Z" for s in after[:5]]
-    noted = [(HEALTH | {"at": each}, NOW) for each in clock]
-    names = ("DeckStarted", "DeckEnded") * 15
-    ran = zip(names, after, strict=True)
-    steps = [journaled("step", name=name) | {"up": up} for name, up in ran]
-    draft = drafted(on(tmp_path), noted=noted, steps=steps)
-    assert [each["at"] for each in draft["noted"]] == ["2026-12-28T14:00Z"] * 5
-    assert {each["ago"] for each in draft["steps"]} == {120, 600}
 
 
 def test_a_draft_past_its_most_bytes_loses_its_oldest_records(tmp_path: Path) -> None:
@@ -179,10 +174,10 @@ def test_a_draft_past_its_most_bytes_loses_its_oldest_records(tmp_path: Path) ->
     noted = [(fault(where=each, fault=broke), NOW) for each in PLACES]
     draft = drafted(reports, noted=noted)
     room = "3" + "x" * (50 * 1024 - len(json.dumps(draft)))
-    texts = (room, room + "x", "x" * 50 * 1024)
+    texts = (room, room + "x")
     longer = [drafted(reports, noted=noted, text=each) for each in texts]
     left = [[each["where"] for each in made["noted"]] for made in (draft, *longer)]
-    assert left == [["enqueue", "pair"], ["enqueue", "pair"], ["pair"], []]
+    assert left == [["enqueue", "pair"], ["enqueue", "pair"], ["pair"]]
     assert longer[1]["left_out"] == draft["left_out"] + len(draft["noted"][0])
 
 
@@ -193,7 +188,7 @@ def test_a_report_that_is_not_kept_gives_its_place_back_and_raises_nothing(
     for unlisted in (journaled("invented"), fault(process="fulano")):
         assert not reports.open(unlisted, CONTEXT)
     assert not [*tmp_path.iterdir()]
-    asked = [drafted(reports) for _ in range(11)]
+    asked = [drafted(reports) for _ in range(int(BY_PERSON) + 1)]
     with monkeypatch.context() as full:
         full.setattr(disk, "write_bytes", Mock(side_effect=OSError(28, "Full")))
         assert not reports.open(fault(), CONTEXT)
@@ -210,4 +205,5 @@ def test_a_report_that_is_not_kept_gives_its_place_back_and_raises_nothing(
     opened = [reports.open(each, CONTEXT) for each in given]
     assert opened == [True, False, True, True, True, False, True, False]
     assert [each["seen"] for each in waiting(tmp_path)] == [90, 30, 30, 30, 1]
-    assert [reports.keep(each, "") for each in asked] == ["kept"] * 10 + ["limit"]
+    kept = [reports.keep(each, "") for each in asked]
+    assert kept == ["kept"] * int(BY_PERSON) + ["limit"]

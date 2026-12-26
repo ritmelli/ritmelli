@@ -32,26 +32,26 @@ MOST_DRAFT = Constant(
 DEVICES = ("phone.", "public.")
 
 
-class Writer(NamedTuple):
+class WrittenBy(NamedTuple):
     version: str
     commit: str
     windows: str
 
 
 class Context(NamedTuple):
-    """What the app knows when it makes a report. The writer is the one of the record,
-    or the app of now for a draft, and the steps are of the same run. `text` is the
-    version of the usage text the app shows. Only a draft takes the records of `noted`,
-    the newest last."""
+    """What the app knows when it makes a report. `written_by` is the run that wrote the
+    record, or the one of now for a draft, and the steps are of the same run. `text` is
+    the version of the usage text the app shows. Only a draft takes the records of
+    `noted`, the newest last."""
 
-    writer: Writer
+    written_by: WrittenBy
     text: str
     installation: str | None
     steps: Sequence[Raw]
     state: State
     meter: Meter | None
     counted: Mapping[str, tuple[int, Raw]]
-    noted: Sequence[tuple[Raw, Writer]]
+    noted: Sequence[tuple[Raw, WrittenBy]]
 
 
 @contextmanager
@@ -78,11 +78,12 @@ class Reports:
         self._spool = spool
         self._limits = limits
         self._build = build
+        self._kept: set[str] = set()
 
     def open(self, record: Raw, context: Context, /) -> bool:
         """Whether the record is now a report in the spool."""
         with _quietly():
-            fields, left_out, grouping = self._told(record, context.writer)
+            fields, left_out, grouping = self._told(record, context.written_by)
             if not fields:
                 return False
             key, at = " ".join(grouping), datetime.fromisoformat(record["at"])
@@ -97,28 +98,32 @@ class Reports:
         """The report a person asked for, as it would leave, or None when it failed."""
         noted: list[Raw] = []
         left_out = 0
-        for record, writer in context.noted[-int(MOST_NOTED) :]:
+        for record, by in context.noted[-int(MOST_NOTED) :]:
             stay = len(record)
             with _quietly():
                 at = {"at": Kept.hour(record["at"])}
-                fields, stay, _ = self._told(record, writer)
-                other = {} if writer == context.writer else writer._asdict()
+                fields, stay, _ = self._told(record, by)
+                other = {} if by == context.written_by else by._asdict()
                 noted += [fields | at | other] if fields else []
             left_out += stay
         with _quietly():
             own = {"by_person": True, "noted": noted}
             draft = self._report(stamped({}), context, left_out, own)
-            while noted and len(json.dumps(draft)) > MOST_DRAFT:
+            while len(json.dumps(draft)) > MOST_DRAFT:
                 draft["left_out"] += len(noted.pop(0))
             return draft
 
     def keep(self, draft: Raw, said: str, /) -> Literal["kept"] | RefusedReason:
-        """The draft goes as the person read it, with what they wrote, if anything."""
+        """The draft goes as the person read it, with what they wrote, if anything. A
+        draft it kept before gives the same answer, and what they wrote first stays."""
         with _quietly():
             key, now = draft["id"], datetime.fromisoformat(stamped({})["at"])
+            if key in self._kept:
+                return "kept"
             if self._limits.take(key, now, "person", draft["seen"]) is None:
                 return "limit"
             if self._put(key, lambda: {**draft, "said": said or None}):
+                self._kept.add(key)
                 return "kept"
         return "unsaved"
 
@@ -131,14 +136,14 @@ class Reports:
                 self._limits.give_back(key)
         return kept
 
-    def _told(self, record: Raw, writer: Writer, /) -> tuple[Raw, int, list[str]]:
+    def _told(self, record: Raw, by: WrittenBy, /) -> tuple[Raw, int, list[str]]:
         """The fields that may leave, how many stay and what groups the record. None
         leaves when the allowlist does not take its kind or its process."""
         fields, left_out = Kept.of_record(record)
         opened = decode(Opened, fields)
         if not isinstance(opened, Opened):
             return {}, len(record), []
-        same_build = writer.commit == self._build.commit
+        same_build = by.commit == self._build.commit
         if record["kind"] == "fault":
             fault, changed = Trace.of(record["fault"], record["process"], same_build)
             frames = tuple(Frame(**each) for each in fault["frames"])
@@ -163,7 +168,7 @@ class Reports:
             "by_person": False,
             "said": None,
             "text": context.text,
-            **context.writer._asdict(),
+            **context.written_by._asdict(),
             "channel": self._build.channel,
             "installation": context.installation,
             "seen": 1,
@@ -171,7 +176,7 @@ class Reports:
             "opened": None,
             "noted": [],
             "steps": steps.fields,
-            "outline": {**outline.fields},
-            "sound": {**outline.sound},
+            "outline": outline.fields,
+            "sound": outline.sound,
             "counted": counted.fields,
         } | own
