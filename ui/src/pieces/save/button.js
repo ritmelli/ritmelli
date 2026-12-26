@@ -10,7 +10,8 @@
  * one edit gives its record what the removed one had and it lacks: the title, the place in Quick sounds, the icon and
  * the short title. The app looks up the album track of a new record by its title, so an edit that gives a title to a
  * record that had an album waits for that lookup: before it, the cover and the artist of the album would not come. What
- * the person changes in the new record during that wait stays. With no Undo, the ⊕ saves a new record.
+ * the person changes in the new record during that wait stays. A record with an album that still had the title of its
+ * video gets no title: the edit would put it in the place of the album title. With no Undo, the ⊕ saves a new record.
  * The hero and the queue show the button off the shelf. On the shelf, the queue shows it for a similar entry,
  * the hero for a track the deck plays from YouTube, and all for a video the page showed off it. The page
  * keeps one memory of the videos it showed off the shelf, filled by all.
@@ -40,9 +41,9 @@ const offShelf = new Set();
 /** @type {Map<string, string>} */
 const onDeck = new Map();
 /**
- * The removed records that Undo brings back, by the video of the click, each until its edit goes or its new record is
- * removed too. rev is the revision of the delete: a mirror behind it still shows the removed record. came is the new
- * record as it first came.
+ * The removed records that Undo brings back, by the video of the click, each until its edit goes or its new record
+ * leaves the shelf, by any button or device. rev is the revision of the delete: a mirror behind it still shows the
+ * removed record. came is the new record as it first came.
  * @type {Map<string, {kept: LibraryRecord, came?: LibraryRecord, rev: number, send: Tools["send"],
  *   mirror: Tools["mirror"]}>}
  */
@@ -135,6 +136,15 @@ export function paintTrackSave(button, state, t) {
 }
 
 /**
+ * Whether a record with an album still has the title of its video. That title holds the one of the album track, or the
+ * app would not have matched them. A new name takes the place of both titles, and in older versions only of the first.
+ * @param {LibraryRecord} record
+ */
+function titledByVideo({ title, album_title }) {
+  return album_title ? title !== album_title && title.toLowerCase().includes(album_title.toLowerCase()) : false;
+}
+
+/**
  * Sends the edit of each Undo whose video is on the shelf again, once its title has no lookup to wait for. One function
  * serves them all: the mirror keeps a listener once, however many times it subscribes, and never lets it go.
  */
@@ -142,13 +152,17 @@ function giveBack() {
   for (const [video, owed] of undone) {
     const { kept, rev, send, mirror } = owed;
     const back = mirror.rev < rev ? undefined : saveLook(mirror.state, video).kept;
-    if (!back) continue;
+    if (!back) {
+      if (owed.came) undone.delete(video);
+      continue;
+    }
     const { title, icon, short_title } = (owed.came ??= back);
-    if (kept.album_title && kept.title !== back.title && !back.cover_looked_up) continue;
+    const renamed = kept.title !== back.title && !titledByVideo(kept);
+    if (renamed && kept.album_title && !back.cover_looked_up) continue;
     undone.delete(video);
     /** @type {Commands["edit"]["args"]} */
     const args = { id: back.id };
-    if (kept.title !== title && back.title === title) args.title = kept.title;
+    if (renamed && back.title === title) args.title = kept.title;
     if (kept.quick && !back.quick) args.quick = true;
     if (kept.icon && kept.icon !== icon && back.icon === icon) args.icon = kept.icon;
     if (kept.short_title && kept.short_title !== short_title && back.short_title === short_title) {
