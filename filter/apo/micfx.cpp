@@ -844,6 +844,7 @@ private:
     bool Soma(float* destino, UINT32 quadros) {
         MicFxAnel* a = m_anel;
         if (!a || a->magia != MICFX_MAGIA) {
+            m_area.Free((int64_t)GetTickCount64());
             return false;
         }
         // one voice permission for the whole block, read before the target because the app writes it after the target

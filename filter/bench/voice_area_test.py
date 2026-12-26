@@ -21,13 +21,13 @@ from numpy.typing import NDArray
 from raw_voice_open_test import ANYONE, read_only
 from raw_voice_open_test import access as access
 from raw_voice_open_test import any_maker as any_maker
-from raw_voice_test import FIRST, LONGEST
+from raw_voice_test import BEAT, FIRST, LONGEST
 from raw_voice_test import fresh as fresh
 
 from ritmelli.audio.messages import BLOCK, RATE
-from ritmelli.audio.ring import Ring, target_of
+from ritmelli.audio.ring import Layout, Ring, target_of
 from ritmelli.ports.raw_mic.run import RawMic
-from ritmelli.ports.shared_memory.run import tick_ms
+from ritmelli.ports.shared_memory.run import open_existing, tick_ms
 
 PICKED, ELSEWHERE = target_of(MICROPHONE), target_of(ANOTHER)
 SMALL = np.float32(2**-24)
@@ -70,7 +70,7 @@ def says(area: NDArray[np.void], at: int, *order: Bench) -> list[tuple[int, int]
     for each in order:
         count = int(area["written"][0])
         each.block(ONE)
-        block = area["blocks"][0, count % 64][["permission", "microphone"]]
+        block = area["blocks"][0, count][["permission", "microphone"]]
         got.append(block.item() if area["written"] > count else (0, 0))
     return got
 
@@ -79,8 +79,7 @@ def says(area: NDArray[np.void], at: int, *order: Bench) -> list[tuple[int, int]
 def shared(
     opened: Open, access: str, any_maker: None, fresh: NDArray[np.void]
 ) -> Iterator[Shared]:
-    """Two copies on the picked microphone and one on another, with one area for all, as
-    the system makes it."""
+    """Two copies on the picked microphone, one on another. The system owns the area."""
     microphones = MICROPHONE, MICROPHONE, ANOTHER
     ring, *copies = opened(*microphones, access=f"O:SY{access}{ANYONE}")
     with closing(read_only(copies[0].area, fresh.nbytes)) as read:
@@ -186,24 +185,25 @@ def test_after_a_pause_the_first_copy_to_come_gives_the_voice_in_its_first_block
 
 
 def test_a_copy_in_its_wait_beats_and_frees_the_area_once_the_wait_is_over(
-    shared: Shared,
+    shared: Shared, layout: Layout
 ) -> None:
     ring, (first, second, _), area = shared
     nothing, at = [(0, 0)] * 2, NOW
+    old = max(BEAT, layout.constants["MICFX_BATIDA_MS"]) + 1
     for n, pause in enumerate(PAUSES, 1):
         ring.target(PICKED)
         ring.session_voice(n)
         assert says(area, at, first) == [(n, PICKED)]
-        clock(at + 501)
+        clock(at + old)
         meanwhile(lambda: second.block(ONE), lambda late=at + 800: clock(late))
-        assert area["owner_beat"] == at + 501
+        assert area["owner_beat"] == at + old
         second.unlock()
         assert area["owner_beat"] == at + 800
         second.lock()
         assert says(area, at + 800, first, second) == nothing
-        assert says(area, at + 1300, second, first) == nothing
-        assert says(area, at + 1301, second, first) == [(n, PICKED), (0, 0)]
-        at += 1802
+        assert says(area, at + 800 + BEAT, second, first) == nothing
+        assert says(area, at + 801 + BEAT, second, first) == [(n, PICKED), (0, 0)]
+        at += 801 + BEAT + old
         assert says(area, at, first) == [(0, 0)]
         ring.session_voice(pause[0])
         ring.target(pause[1])
@@ -221,7 +221,10 @@ def test_a_copy_in_its_wait_beats_and_frees_the_area_once_the_wait_is_over(
         assert area["blocks"]["permission"].max() == n + 20
         assert says(area, at, first, second) == nothing
     ring.session_voice(1)
-    assert says(area, at, first) + says(area, at + 501, second) == [(1, PICKED), (0, 0)]
+    assert says(area, at, first) + says(area, at + old, second) == [(1, PICKED), (0, 0)]
+    with closing(open_existing(first.ring, 4) or read_only(first.ring, 4)) as magic:
+        magic.memory[:] = 0
+    assert says(area, at + 700, second) == [(0, 0)] and area["owner_beat"] == at + 700
     clock(at + 800)
     second.drop()
     assert area["owner_beat"] == at + 800
