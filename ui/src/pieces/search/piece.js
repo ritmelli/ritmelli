@@ -118,14 +118,18 @@ export function mount(root, { send, mirror, t }) {
     : `<span class="get">${icon("download")}</span>${gauge}<span class="kept">${icon("check")}</span>`;
   const count = made("span", "count");
   const retry = made("button", "retry", t("search.retry"));
-  const watcher = (/** @type {string} */ scrollMargin) => new IntersectionObserver(
+  /**
+   * One asks for the next page when the end of the YouTube rows shows, the other 600 px before. The early one holds
+   * while the desk has records of the shelf under those rows: its page would push them away before a person could
+   * click one.
+   */
+  const watchers = [false, true].map((early) => new IntersectionObserver(
     (seen) => {
+      if (early && lit && !shelf.hidden) return;
       if (seen.some((each) => each.isIntersecting)) next();
     },
-    { scrollMargin },
-  );
-  const ahead = watcher("0px 0px 600px 0px");
-  const atEnd = watcher("0px");
+    { scrollMargin: early ? "0px 0px 600px 0px" : "0px" },
+  ));
   /** @type {Looked | null} */
   let looked = null;
   /** @type {readonly Hit[]} */
@@ -227,14 +231,11 @@ export function mount(root, { send, mirror, t }) {
     if (!now.stuck) again();
   }
 
-  /**
-   * Waits for the end of the YouTube rows to come within 600 px, or to show while the desk has records of the shelf
-   * under it: a page that came earlier would push them away before a person could click one.
-   */
   function again() {
-    ahead.disconnect();
-    atEnd.disconnect();
-    (lit && !shelf.hidden ? atEnd : ahead).observe(tail);
+    for (const watcher of watchers) {
+      watcher.disconnect();
+      watcher.observe(tail);
+    }
   }
 
   function hide() {
