@@ -69,8 +69,12 @@ def test_a_real_skip_to_a_huge_title_replies_with_its_first_letters(
     request: pytest.FixtureRequest,
 ) -> None:
     long, longest = LETTER * 150_000, LETTER * (FILLS - 25)
-    songs = {"mock:one": LETTER * 175_000, "mock:refuse": LETTER * FILLS}
-    songs |= {"mock:two": long, "youtube:three:broken": longest}
+    songs = {
+        "mock:one": LETTER * 175_000,
+        "mock:refuse": LETTER * FILLS,
+        "mock:two": long,
+        "youtube:three:broken": longest,
+    }
     items = tuple(Entry(ref, ref, title) for ref, title in songs.items())
     state = State().put(QueueState(items=items))
     registry = discover(ritmelli.features)
