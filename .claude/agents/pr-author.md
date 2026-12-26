@@ -22,7 +22,7 @@ follow its kind, files, lines, cuts and proof card.
   reproduce". It has no command: turn it down. It reproduces: make the smallest fix.
 - Record each finding that reproduced. Check the names first, with
   `gh api --paginate 'repos/{owner}/{repo}/issues?labels=finding&state=all&per_page=100' --jq '.[].title'`, because
-  `tools/finding.py list` reads every issue and takes minutes, and `gh issue list` stops at its `--limit`. Reuse the
+  `tools/finding.py list` also reads each body and comment, and `gh issue list` stops at its `--limit`. Reuse the
   name of the same problem. Then run `tools/finding.py record` with the `--found-in` the workflow names: `round-<n>`,
   or `proof` for a failed card item that a fix spec gives as a defect of the code.
 - When `tools/finding.py record` fails because your account cannot write to the repository, go on. The `Round <n>`
