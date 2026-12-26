@@ -20,6 +20,9 @@ PLACES = (
     "lint/scenarios_past_the_file_limit.py",
     "lint/test_compares_a_constant_with_its_copy.py",
     "lint/line_copied_between_scripts.py",
+    "lint/action_no_caller_runs.py",
+    "lint/child_process_with_no_time_limit.py",
+    "lint/command_scenarios_across_files.py",
 )
 LAYOUT = "check_layout.py"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -28,6 +31,9 @@ READS = "isinstance(node, ast.Assign)\n"
 SIZE = "def size(n=1):\n    return n\n"
 NAMED = 'TASK = "Planted task"\n'
 FOUR_COPIES = "def test_it():\n    assert X == 1\n" * 4
+WAITS = "subprocess.run([])\n"
+PLAY = "class Play(Command): ...\n"
+FOUR_PLAYS = "def test_it():\n    run(Play())\n" * 4
 COPIED = (
     "def test_the_copy_holds_the_same_scenario():\n"
     "    assert sorted({'third': 3, 'first': 1}) == ['first', 'third']\n"
@@ -46,6 +52,8 @@ PLANTED = {
     "src/b/size_check.py": "from size import size\n\n\ndef test_size():\n    size(2)\n",
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
+    "src/ritmelli/features/deck/play.py": PLAY,
+    "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS,
     "src/ritmelli/machine/installed.py": NAMED,
     "src/ritmelli/storage/legacy/folder.py": "",
     "tools/lint/reads_check.py": READS,
@@ -58,6 +66,7 @@ FOUND = {
         "src/b/size.py",
         "src/c/one_test.py",
         "src/d/two_test.py",
+        "src/ritmelli/features/deck/play.py",
         "src/ritmelli/machine/installed.py",
     ],
     "mutate.survivors": [
@@ -78,6 +87,13 @@ FOUND = {
             "src/c/one_test.py:1-2 repeats src/d/two_test.py:1-2."
             " Keep one copy, in a place both files use."
         )
+    ],
+    "action_no_caller_runs": [
+        (1, "only tests read size. Delete it, or add the code that calls it.")
+    ],
+    "child_process_with_no_time_limit": ["src/a/same_test.py"],
+    "command_scenarios_across_files": [
+        (1, "4 scenarios of Play across 1 test files, over 3. Cut a repeated one.")
     ],
     "check_layout": [
         f"src/{p}: pytest skips {name}."
@@ -117,9 +133,20 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
         (tmp_path / where).write_text(text, "utf-8")
     for git in (["init", "-q"], ["add", "-A"]):
         subprocess.run(["git", *git], cwd=tmp_path, capture_output=True, check=True)
-    mutate, run, skips, unread, params, installed, scenarios, copies, copied = (
-        runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES
-    )
+    (
+        mutate,
+        run,
+        skips,
+        unread,
+        params,
+        installed,
+        scenarios,
+        copies,
+        copied,
+        uncalled,
+        waiting,
+        commands,
+    ) = (runpy.run_path(str(tmp_path / "tools" / p)) for p in PLACES)
     with pytest.raises(SystemExit):
         runpy.run_path(str(tmp_path / "tools" / LAYOUT))
     laid_out = capsys.readouterr().out.splitlines()
@@ -149,8 +176,26 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
             p for p in tests if copies["check"](Path(p), ast.parse(FOUR_COPIES), "")
         ],
         "line_copied_between_scripts": copied["FOUND"],
+        "action_no_caller_runs": uncalled["check"](
+            Path("src/b/size.py"), ast.parse(SIZE), ""
+        ),
+        "child_process_with_no_time_limit": [
+            p for p in tests if waiting["check"](Path(p), ast.parse(WAITS), "")
+        ],
+        "command_scenarios_across_files": commands["check"](
+            Path("src/ritmelli/features/deck/play.py"), ast.parse(PLAY), ""
+        ),
         "check_layout": laid_out,
     } == FOUND
+
+
+def test_places_holds_each_tool_that_reads_python_files() -> None:
+    pytest_ini = (TOOLS.parent / "pytest.ini").read_text("utf-8")
+    tests = re.findall("python_files = (.+)", pytest_ini)[0].split()
+    tools = [p for p in TOOLS.rglob("*.py") if not any(map(p.match, tests))]
+    readers = [p for p in tools if "python_files" in p.read_text("utf-8")]
+    found = sorted(p.relative_to(TOOLS).as_posix() for p in readers)
+    assert found == sorted((*PLACES, LAYOUT))
 
 
 def test_ruff_exempts_as_tests_the_files_pytest_collects() -> None:

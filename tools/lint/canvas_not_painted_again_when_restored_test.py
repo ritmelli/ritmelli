@@ -35,9 +35,9 @@ STOMPBOX = """\
   canvas.addEventListener("contextrestored", () => painted && pen.putImageData(painted[1], 0, 0));
       else if (canvas.parentElement !== button) art.after(canvas);
 """
-TODAY = {
-    "ui/src/pieces/mix/vu.js": (152, METERS, [153]),
-    "ui/src/pixel/sheets/stompboxes.js": (1343, STOMPBOX, [1343]),
+FORMS = {
+    "two canvases in one append": (METERS, [2]),
+    "a canvas put after a drawing": (STOMPBOX, [1]),
 }
 LISTENER = '.addEventListener("contextrestored"'
 WAYS = """\
@@ -74,14 +74,14 @@ def test_it_flags_each_occurrence_where_it_makes_the_canvas(pr: str) -> None:
     assert flagged(first, f"{source}{name}{LISTENER}, draw);\n") == []
 
 
-def test_the_canvases_of_today_pass_with_their_listener_and_fail_without() -> None:
-    heard = {path: flagged(first, source) for path, (first, source, _) in TODAY.items()}
+def test_a_canvas_passes_with_its_listener_and_fails_without() -> None:
+    heard = {form: flagged(1, source) for form, (source, _) in FORMS.items()}
     deaf = {
-        path: flagged(first, source.replace(LISTENER, "", 1))
-        for path, (first, source, _) in TODAY.items()
+        form: flagged(1, source.replace(LISTENER, "", 1))
+        for form, (source, _) in FORMS.items()
     }
-    assert heard == {path: [] for path in TODAY}
-    assert deaf == {path: lines for path, (_, _, lines) in TODAY.items()}
+    assert heard == {form: [] for form in FORMS}
+    assert deaf == {form: lines for form, (_, lines) in FORMS.items()}
 
 
 def test_a_canvas_put_on_the_page_another_way_is_flagged_unless_it_listens() -> None:
@@ -93,5 +93,5 @@ def test_a_canvas_kept_off_the_page_passes() -> None:
 
 
 def test_it_reads_each_script_of_src_and_none_outside(tmp_path: Path) -> None:
-    wanted = sorted([*SCRIPTS, *TODAY, *(path for path, *_ in CASES.values())])
+    wanted = sorted([*SCRIPTS, *(path for path, *_ in CASES.values())])
     assert read(rule.FILES, tmp_path, (*wanted, "ui/eslint.config.js")) == wanted
