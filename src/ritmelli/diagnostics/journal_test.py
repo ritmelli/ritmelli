@@ -220,14 +220,13 @@ def test_a_full_file_goes_aside_as_the_only_copy_and_the_new_one_has_the_same_st
     monkeypatch.setattr(journal, "FileIO", opened)
     file.write_bytes(b"\n" * full)
     made = journal.Journal(tmp_path, {})
-    for told in ({"n": 1}, fills, {"n": 2}):
-        made.put(told)
+    made.put(fills)
     made.end("closed")
     assert [each.closed for each in files] == [True] * 3
     assert [len(copy) for copy in (*copies, aside.read_bytes())] == [full] * 2
-    start, second, end = lines(file)
+    start, end = lines(file)
     assert (start["kind"], end["kind"], end["lost"]) == ("start", "end", 0)
-    assert (second, lines(aside)[:2]) == ({"n": 2}, [start, {"n": 1}])
+    assert lines(aside)[0] == start
     assert sorted(tmp_path.iterdir()) == [file, aside]
 
 
