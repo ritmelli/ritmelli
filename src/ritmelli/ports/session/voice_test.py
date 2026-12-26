@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from itertools import count, groupby
 from selectors import SelectorKey, SelectSelector
 from socket import SOCK_DGRAM, socket
-from typing import get_args, override
+from typing import get_args
 
 import numpy as np
 import pytest
@@ -14,7 +14,7 @@ from aiohttp.test_utils import TestClient
 
 from ritmelli.audio.raw_voice.gate import Blocked, RawBlock
 from ritmelli.ports.session.audio_link import After, AudioLink
-from ritmelli.ports.session.microphone import Microphone, RawVoice
+from ritmelli.ports.session.microphone import Microphone
 from ritmelli.ports.session.relay_test import LIMITS, Relay, linked, sounds
 from ritmelli.ports.session.voice import Voice
 
@@ -44,7 +44,7 @@ class Jump(SelectSelector):
         return ready
 
 
-class Raw(RawVoice):
+class Raw:
     """The raw microphone, with no wait. Its voice changes sign at each generation."""
 
     shut: Blocked | None = None
@@ -52,11 +52,9 @@ class Raw(RawVoice):
     generation = start = 0
 
     @property
-    @override
     def blocked(self) -> Blocked | None:
         return self.shut or (None if self.allowed else "call_mute")
 
-    @override
     def allow(self, on: bool) -> None:
         self.allowed = on
         if not on:
@@ -66,19 +64,16 @@ class Raw(RawVoice):
         self.shut = reason
         self.generation, self.start = self.generation + 1, 0
 
-    @override
     def take(self) -> tuple[RawBlock, ...]:
-        assert not self.closed
         if self.blocked:
             return ()
         pcm = np.full(960, 0.5 - self.generation % 2, "f4")
         self.start += 960
         return (RawBlock(self.generation, self.start - 960, 48000, pcm),)
 
-    @override
     def close(self) -> None:
         assert not self.closed
-        self.closed = True
+        self.closed, self.shut = True, "no_filter"
 
 
 class Session:
@@ -88,7 +83,7 @@ class Session:
     resume: str | None = None
     call: bool | None = None
     on = reads = answered = slow = last = spoke = no_mic = spent = False
-    owes = at = 0
+    owes = at = failed = 0
     began = asked = since = 0.0
 
     def __init__(self, relay: Relay, audio_link: AudioLink) -> None:
@@ -172,7 +167,13 @@ class Session:
         return self.microphone.part()
 
     def due(self) -> bytes:
-        now, raw = self.now(), self.raws[-1]
+        """An ask counts as failed until it holds: a cancelled one raises unread."""
+        now, raw, self.failed = self.now(), self.raws[-1], self.failed + 1
+        if self.audio == "over":
+            self.seen["late ask"] += 1
+            self.audio, message = "closing", self.microphone.due()
+            self.failed -= b"PCM " not in message or (self.reads and self.call is True)
+            return message
         if self.audio == "opening":
             self.audio, self.began = "up", now
         elif now - self.asked > 1:
@@ -191,7 +192,7 @@ class Session:
         self.seen[f"mic {self.call}, open {not raw.shut}, cut {parts > self.owes}"] += 1
         self.seen["receipt" if self.spoke else "receipt with nothing said"] += self.owes
         self.spoke = speaks or (self.spoke and not parts)
-        self.asked, self.owes = now, 0
+        self.asked, self.owes, self.failed = now, 0, self.failed - 1
         return message
 
     async def wait(self, seconds: float) -> None:
@@ -215,14 +216,15 @@ def lived(scenario: Callable[[Session], Awaitable[None]]) -> Callable[[], None]:
             session = Session(relay, AudioLink(address, pc.session))
             run = group.create_task(session.voice.run())
             await scenario(session)
-            session.end_audio()
             run.cancel()
             await asyncio.sleep(0)
+            session.end_audio()
+            assert all(raw.closed for raw in session.raws)
             session.voice.turn(session.audio != "down")
             await asyncio.wait([run])
             assert {session.audio, *(r.closed for r in session.raws)} <= {"down", True}
             await asyncio.sleep(15)
-            assert relay.audio is None
+            assert (relay.audio, session.failed) == (None, 0)
 
     return lambda: asyncio.run(whole(), loop_factory=lambda: SelectorEventLoop(Jump()))
 
@@ -247,7 +249,7 @@ async def test_any_order_of_steps_keeps_each_rule(session: Session) -> None:
         await session.wait(draw.choice([0.02, 0.03, 0.1] * 8 + [2.5] * 4 + [6]))
     if relay.audio:
         relay.audio[1].resume_reading()
-    assert (len(session.seen), min(session.seen.values()) >= 5) == (25, True)
+    assert (len(session.seen), min(session.seen.values()) >= 5) == (26, True)
 
 
 @lived
