@@ -11,7 +11,8 @@ R3 = Record("r3", "Siren", 200.0, None, None, None, "", quick=True)
 
 
 def found(record: str, /) -> AudioFound:
-    return AudioFound(FindAudio(record), f"memory:shelf:{record}")
+    find = FindAudio(record, lane="quick.find")
+    return AudioFound(find, f"memory:shelf:{record}")
 
 
 def test_a_quick_sound_by_hand_plays_up_to_120_s_unless_the_app_closes() -> None:
@@ -51,8 +52,7 @@ def test_each_play_of_one_sound_is_a_new_entry_on_top_also_past_the_most() -> No
     assert tops[-1] == horn[1:]
 
 
-def test_a_file_found_for_the_waveform_is_drawn_in_the_lane_it_was_found_in() -> None:
-    for lane in ("playback.waveform.desk", "playback.waveform.phone"):
-        wanted = AudioFound(FindAudio("r2", lane=lane), "memory:shelf:r2")
-        draw = DrawWaveform("memory:shelf:r2", lane=lane)
-        assert audio_found(State(), wanted) == Outcome(State(), reply_on=draw), lane
+def test_a_file_found_in_no_lane_is_drawn_in_no_lane() -> None:
+    wanted = AudioFound(FindAudio("r2"), "memory:shelf:r2")
+    draw = DrawWaveform("memory:shelf:r2", find=FindAudio("r2"))
+    assert audio_found(State(), wanted) == Outcome(State(), reply_on=draw)
