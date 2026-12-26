@@ -127,11 +127,14 @@ def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
         sent, event = answer(200, body, *fields)
         assert event == InviteFound(sent, "Here", "Ana")
     joined, spaced = "Content-Length: 30, 128", "Content-Length : 128"
-    sizes = [(31,), (-30,), (30, 128), (128, 30), (30, 30, 128), (30, 128, 30)]
+    sizes = [(31,), (-30,), (30, 128), (30, 30, 128), (30, 128, 30), (128, 30, 30)]
     bad: list[tuple[bytes, *tuple[int | str, ...]]] = [(said, *each) for each in sizes]
-    bad += [(said, 128, 30, 30), (said, joined), (said, 30, spaced), (over, 30, 4097)]
+    bad += [(said, joined), (said, 30, spaced), (over, 30, 4097)]
     bad += [(chunks[:cut], coded) for cut in range(-5, 0)]
     bad += [(trailed[:-5], coded), (chunks[:-2] + b"\n", coded), (chunks, coded, 128)]
+    below, huge = b"-1\r\n\r\n", b"-8000000000000001\r\n\r\n"
+    bad += [(each + chunks, coded) for each in (below, huge)]
+    bad += [(chunks.replace(b"1d", below + b"1d"), coded)]
     bad += [(b"0" * 99_999, coded), (over,), (full + b" ",), (said[:-1],), (said * 2,)]
     bad += [(b"\f" + said,)]
     bad += [(said.replace(b"er", each),) for each in (b"\n", b"\xff")]

@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/win_volume/mic_mute_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T07:10:18+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/win_volume/mic_mute_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T07:10:18+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "d6b267188e855eae8151723c974f76ee4dab968e05eae9a10c2ca21ba0ffe465"
+}

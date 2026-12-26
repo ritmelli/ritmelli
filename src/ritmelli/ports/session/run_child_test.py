@@ -17,7 +17,7 @@ from ritmelli import diagnostics
 diagnostics.to_stderr()
 given = sys.stdin.readline()
 print(given, end="")
-sys.stderr.write(given)
+sys.stderr.write(given * 2)
 diagnostics.fault(ValueError(given), "link")
 """
 pytestmark = pytest.mark.timeout(20)
@@ -82,11 +82,12 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
     assert opened.heard() == SessionEnded(ASKED, "crashed")
 
     def refused(*_: object) -> None:
-        raise PermissionError
+        raise OSError
 
     monkeypatch.setattr(run, "open_child", refused)
-    with pytest.raises(PermissionError):
+    with pytest.raises(OSError):
         run.open_session(ASKED, opened.events.put)
+    run.set_session_voice(SetSessionVoice(True), opened.events.put)
     assert opened.heard() == SessionEnded(ASKED, "crashed")
     assert opened.events.empty()
 
@@ -110,6 +111,6 @@ def test_a_child_that_quits_crashes_once_and_what_it_spills_stays_out_of_the_log
         each.join(10)
     assert all(each.daemon for each in started)
     assert (closed, opened.events.empty()) == ([True], True)
-    assert capsys.readouterr().err == "session: unknown line\n" * 2
+    assert capsys.readouterr().err == "session: unknown line\n" * 3
     [fault] = recorded
     assert (fault["process"], fault["where"]) == ("session", "link")
