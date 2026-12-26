@@ -15,6 +15,7 @@ from functools import cache
 from threading import Event, Thread, local
 from types import SimpleNamespace
 from typing import Any, ClassVar, NamedTuple
+from weakref import finalize
 
 from ritmelli.audio.ring import target_of
 from ritmelli.kernel import Emit, runs
@@ -246,18 +247,18 @@ def _timed_endpoint(target: int) -> Any:
 
 class _Registration:
     def __init__(self, endpoint: Any, mutes: Any, listener: Any) -> None:
-        self._endpoint, self._mutes, self._listener = endpoint, mutes, listener
-        self._seen = 0
+        self._endpoint, self._mutes, self._seen = endpoint, mutes, 0
+        end = finalize(
+            self,
+            _unless_windows_fails,
+            lambda: endpoint.UnregisterControlChangeNotify(listener),
+        )
+        end.atexit = False
 
     def muted(self) -> bool:
         now = bool(self._endpoint.GetMute())
         last, self._seen = self._seen, self._mutes.count
         return now or self._seen != last
-
-    def __del__(self) -> None:
-        _unless_windows_fails(
-            lambda: self._endpoint.UnregisterControlChangeNotify(self._listener)
-        )
 
 
 def _registered(target: int) -> _Registration | None:
