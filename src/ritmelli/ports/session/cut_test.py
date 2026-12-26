@@ -1,6 +1,6 @@
 import json
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import fields, replace
 from unittest.mock import Mock
 
 import pytest
@@ -9,7 +9,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.keeper import Snapshot
-from ritmelli.ports.session.cut import UNOPENED_BYTES, Cut
+from ritmelli.ports.session.cut import Cut
 from ritmelli.transports.http_local import Encoded
 
 MIB = 1024 * 1024
@@ -42,6 +42,11 @@ def filled(size: int, track: Track, count: int) -> list[Entry]:
     return queued("x" * (letters + (n < rest)) for n in range(count))
 
 
+def all_huge[Song: (Track, Entry)](song: Song) -> Song:
+    texts = [each.name for each in fields(song) if each.type in (str, str | None)]
+    return replace(song, **dict.fromkeys(texts, HUGE))
+
+
 def cut[Song: (Track, Entry)](song: Song) -> Song:
     texts = {k: v[:1000] for k, v in vars(song).items() if isinstance(v, str)}
     return replace(song, **texts)
@@ -71,8 +76,8 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
         "the title of the track, with no entry": (huge, []),
         "the title of the track, with 100 entries": (huge, SHORT[:100]),
         "the title of the track, with an entry too many": (huge, SHORT),
-        "the channel of the track": (replace(NOW, channel=HUGE), SHORT[:2]),
-        "the album of an entry": (NOW, [replace(SHORT[0], album_title=HUGE)]),
+        "each text of the track": (all_huge(NOW), SHORT[:2]),
+        "each text of an entry": (NOW, [all_huge(SHORT[0])]),
     }
     assert broken(snapshots) == []
 
@@ -113,10 +118,10 @@ def test_at_the_limit_the_texts_are_cut_and_then_the_last_entry_goes() -> None:
     assert broken(snapshots) == []
 
 
-@pytest.mark.parametrize("size", [99_000, int(UNOPENED_BYTES)])
-def test_a_message_up_to_unopened_bytes_is_not_opened_and_no_byte_changes(
+@pytest.mark.parametrize("size", [100_000, 100_001])
+def test_only_a_message_past_100_000_bytes_is_opened_and_no_byte_changes(
     monkeypatch: pytest.MonkeyPatch, size: int
 ) -> None:
     raw, loads = message(NOW, filled(size, NOW, 1)), Mock(wraps=json.loads)
     monkeypatch.setattr(json, "loads", loads)
-    assert (Cut.shortened(raw), loads.called) == (raw, False)
+    assert (Cut.shortened(raw), loads.called) == (raw, size > 100_000)
