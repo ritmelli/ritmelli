@@ -78,12 +78,12 @@ function made(tag, name, text = "") {
 }
 
 /**
- * What lies at the point of a press: the ref of the result and the button. A row drawn again in its place gives the same.
- * @param {PointerEvent} press
+ * The name of the button an element is in, with its result, or "" for none. A row drawn again keeps the names.
+ * @param {EventTarget | null} target
  */
-function under({ clientX, clientY }) {
-  const at = document.elementFromPoint(clientX, clientY);
-  return `${at?.closest("li")?.dataset.ref} ${at?.closest("button")?.classList[0]}`;
+function buttonName(target) {
+  const button = target instanceof Element ? target.closest("button") : null;
+  return button ? `${button.closest("li")?.dataset.ref} ${button.classList[0]}` : "";
 }
 
 /**
@@ -685,15 +685,17 @@ export function mount(root, { send, mirror, t }) {
     if (pressed && event.target === overlay) shut();
   });
   // A finger clicks what lies under it as it lifts, where a mouse needs the same button at both ends. When the results
-  // changed in between and brought something else to the point where it landed, the click does nothing, as with a mouse.
+  // changed in between, the click does nothing, as with a mouse: it acts only on the button the finger pressed. iOS
+  // clicks the button nearest to a finger that pressed none, and that acts while no button came to where it landed.
+  // During a view transition the root of the page takes each press, whatever lies there, and its click acts.
   document.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary) return;
-    touch = event.pointerType === "mouse" ? null : event;
-    touched = under(event);
+    touch = event.pointerType === "mouse" || event.target === document.documentElement ? null : event;
+    if (touch) touched = buttonName(event.target);
   }, true);
   roll.addEventListener("click", (event) => {
-    if (touch && event.detail && under(touch) !== touched) event.stopPropagation();
-    touch = null;
+    if (!touch || !event.detail) return;
+    const at = touched ? event.target : document.elementFromPoint(touch.clientX, touch.clientY);
+    if (buttonName(at) !== touched) event.stopPropagation();
   }, true);
   document.addEventListener("keydown", (event) => {
     const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
