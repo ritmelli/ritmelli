@@ -220,9 +220,17 @@ def _recorded(where: LiteralString, /) -> Generator[None]:
         diagnostics.fault(error, where)
 
 
-def _watch_page(page: "webview.WebView2Core", /) -> None:
-    """Tells how each process of the page fails. WebView2 repeats the event for as long
-    as a page does not answer, so the same failure is told once in AGAIN_S."""
+def _watch_page(
+    webview2: "webview.WebView2",
+    done: "webview.CoreWebView2InitializationCompletedEventArgs",
+    /,
+) -> None:
+    """Tells why the page did not start or, once it did, how each process of it fails.
+    WebView2 repeats the event for as long as a page does not answer, so the same
+    failure is told once in AGAIN_S."""
+    if done.InitializationException is not None:
+        diagnostics.fault(done.InitializationException, "window.started")
+        return
     opened_at = time.monotonic()
     told_at: dict[tuple[str, int], float] = {}
 
@@ -240,7 +248,7 @@ def _watch_page(page: "webview.WebView2Core", /) -> None:
             "page", opens=code >= NATIVE, seconds=now - opened_at, exit=code, **which
         )
 
-    page.ProcessFailed += failed
+    webview2.CoreWebView2.ProcessFailed += failed
 
 
 @_recorded("window.closed")
@@ -308,7 +316,11 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
                 told = maximized
 
     @_recorded("window.started")
-    def started(_sender: object, _done: object, /) -> None:
+    def started(
+        _sender: object,
+        done: "webview.CoreWebView2InitializationCompletedEventArgs",
+        /,
+    ) -> None:
         webview2 = window.native.browser.webview
         try:
             webview2.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
@@ -316,7 +328,7 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
             while undos:
                 undos.pop()()
         tell(bool(undos))
-        _watch_page(webview2.CoreWebView2)
+        _watch_page(webview2, done)
 
     def before_show() -> None:
         window.native.browser.webview.CoreWebView2InitializationCompleted += started

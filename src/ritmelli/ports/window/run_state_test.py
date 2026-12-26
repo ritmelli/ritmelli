@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from ritmelli.diagnostics.calls import Record
 from ritmelli.kernel import Event
 from ritmelli.ports.window import run
 from ritmelli.ports.window.effects import (
@@ -72,19 +73,21 @@ def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
     ]
 
 
-def test_a_webview2_that_takes_no_drag_region_gets_the_title_bar_back(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_webview2_that_failed_to_start_gets_the_title_bar_back_and_tells_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[Record]
 ) -> None:
     def life(window: Window) -> None:
         window.native.browser.webview.CoreWebView2 = None
         window.events.before_show.set()
-        window.webview2_started()
+        window.webview2_started(FileNotFoundError(2, "no runtime"))
 
     assert since_start(lived(monkeypatch, tmp_path, life)) == [
         ("title bar off", HWND),
         "title bar back",
         WindowShown(False, False),
     ]
+    told = [(each["where"], each["opens"], each["fault"]["type"]) for each in recorded]
+    assert told == [("window.started", True, "FileNotFoundError")]
 
 
 def test_a_resize_tells_only_a_change_of_what_windows_reads_and_so_saves_it(

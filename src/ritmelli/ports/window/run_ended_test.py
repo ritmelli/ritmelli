@@ -11,8 +11,7 @@ from ritmelli.diagnostics.journal import FILE, journal
 from ritmelli.diagnostics.journal_test import lines
 from ritmelli.diagnostics.trace_test import SECRETS
 from ritmelli.ports.window import run
-from ritmelli.ports.window.effects import WindowShown
-from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
+from ritmelli.ports.window.run_test import Window, lived
 
 
 class DotNetEnum(Enum):
@@ -70,7 +69,7 @@ def test_a_process_of_the_page_that_fails_is_told_by_its_kind_and_its_exit_code(
         fail(window, Kind.GpuProcessExited, -0x40000000)
         fail(window, Kind.GpuProcessExited, -0x40000001)
         fail(window, Kind.RenderProcessUnresponsive, 259)
-        fail(window, Kind.BrowserProcessExited, -1)
+        fail(window, Kind.BrowserProcessExited, 1)
 
     lived(monkeypatch, tmp_path, life)
     lived_for = {"seconds": 312.5}
@@ -81,7 +80,7 @@ def test_a_process_of_the_page_that_fails_is_told_by_its_kind_and_its_exit_code(
         (True, {"gpu": 1, "exit": 0xC0000000, **lived_for}),
         (False, {"gpu": 1, "exit": 0xBFFFFFFF, **lived_for}),
         (False, {"unresponsive": 1, "exit": 259, **lived_for}),
-        (True, {"exit": 0xFFFFFFFF, **lived_for}),
+        (False, {"exit": 1, **lived_for}),
     ]
     assert not [each for each in SECRETS if each in json.dumps(recorded)]
 
@@ -115,20 +114,15 @@ def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
         webview2 = window.native.browser.webview
         webview2.CoreWebView2.ProcessFailed.set(webview2, Broken())
         window.native.FormClosed.set(window.native, Broken())
-        webview2.CoreWebView2 = None
+        monkeypatch.setattr(run, "_maximized", planted)
         window.webview2_started()
 
-    assert since_start(lived(monkeypatch, tmp_path, life)) == [
-        ("title bar off", HWND),
-        WindowShown(True, False),
-        "title bar back",
-        WindowShown(False, False),
-    ]
+    lived(monkeypatch, tmp_path, life)
     last = [each["fault"]["frames"][-1]["function"] for each in recorded]
     assert [*zip((each["where"] for each in recorded), last, strict=True)] == [
         ("window.page_failed", "planted"),
         ("window.closed", "planted"),
-        ("window.started", "_watch_page"),
+        ("window.started", "planted"),
     ]
     assert not caplog.records
     assert not [each for each in SECRETS if each in json.dumps(recorded)]

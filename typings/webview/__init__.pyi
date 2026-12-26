@@ -27,6 +27,9 @@ class Rectangle:
 class CoreWebView2Settings:
     IsNonClientRegionSupportEnabled: bool
 
+class CoreWebView2InitializationCompletedEventArgs:
+    InitializationException: Exception | None
+
 class CoreWebView2ProcessFailedEventArgs:
     ProcessFailedKind: object
     ExitCode: int
@@ -38,7 +41,9 @@ class WebView2Core:
 class WebView2:
     Handle: IntPtr
     CoreWebView2: WebView2Core
-    CoreWebView2InitializationCompleted: DotNetEvent[object]
+    CoreWebView2InitializationCompleted: DotNetEvent[
+        CoreWebView2InitializationCompletedEventArgs
+    ]
 
 class Browser:
     webview: WebView2
