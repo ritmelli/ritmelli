@@ -37,7 +37,7 @@ def test_the_first_entry_loads_with_repeat_off_and_the_track_goes_to_history() -
 
 def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> None:
     zero = Track("mock:zero", "Zero")
-    stop = run(PlaybackState(zero, "loading", repeat=True), Skip())
+    stop = run(PlaybackState(zero, "loading", starting=True), Skip())
     assert stop == Outcome(
         State()
         .put(QueueState(history=(zero,)))

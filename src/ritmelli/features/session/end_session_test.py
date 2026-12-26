@@ -6,14 +6,15 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.session.effects import CloseSession
 from ritmelli.testing import run, sent
 
-STOPPED = CloseSession(lane="session.link"), DuckMusic(0.0, 0)
+STOPPED = DuckMusic(0.0, 0), CloseSession(lane="session.link")
 
 
 def test_the_session_closes_and_the_music_comes_back_to_its_volume() -> None:
     on = SessionState(ready=True, current=Current("Here", "on", voice=True))
-    talking = State().put(on).put(MixState(ducked=Duck(12.0, 5000)))
-    assert run(talking, sent(EndSession)) == Outcome(
-        State().put(SessionState(ready=True)).put(MixState()), effects=STOPPED
+    talking = MixState(volume=0.25, ducked=Duck(12.0, 5000))
+    assert run(State().put(on).put(talking), sent(EndSession)) == Outcome(
+        State().put(SessionState(ready=True)).put(MixState(volume=0.25)),
+        effects=STOPPED,
     )
 
 
