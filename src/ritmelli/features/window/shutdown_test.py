@@ -1,4 +1,8 @@
+from dataclasses import replace
+
 from ritmelli.audio.effects import ReadPosition
+from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.window.shutdown import Shutdown
 from ritmelli.features.window.state import WindowState
@@ -6,14 +10,18 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.window.effects import CloseWindow
 from ritmelli.testing import run
 
+SILENT = State().put(PlaybackState()).put(AutoplayState())
+LAST = (*STOP, CloseWindow())
 
-def test_the_shutdown_marks_the_app_closing_and_closes_the_window() -> None:
-    assert run(WindowState(welcome_seen=True), Shutdown()) == Outcome(
-        State().put(WindowState(welcome_seen=True, closing=True)),
-        effects=(CloseWindow(),),
-    )
-    ended = PlaybackState(Track("shelf:r1", "One"), "ended")
-    assert run(ended, Shutdown()).effects == (CloseWindow(),)
+
+def test_with_no_second_to_read_the_sound_stops_and_then_the_window_closes() -> None:
+    window, one = WindowState(welcome_seen=True), Track("shelf:r1", "One")
+    closed = SILENT.put(replace(window, closing=True))
+    assert run(window, Shutdown()) == Outcome(closed, effects=LAST)
+    ended = State().put(window).put(PlaybackState(one, "ended"))
+    assert run(ended, Shutdown()) == Outcome(closed, effects=LAST)
+    loading = State().put(window).put(PlaybackState(one, "loading"))
+    assert run(loading, Shutdown()) == Outcome(closed, effects=LAST)
 
 
 def test_a_record_that_plays_has_its_second_read_before_the_window_closes() -> None:
