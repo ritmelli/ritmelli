@@ -2,6 +2,7 @@ import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
+import { partOf } from "../part.js";
 import { refract } from "../refraction.js";
 import { switchButton } from "../switch.js";
 
@@ -213,4 +214,5 @@ export function mount(root, { send, mirror, t }) {
   mirror.subscribe(draw);
   mirror.hear(heard);
   draw();
+  return { open, name: partOf(root, ".open > [data-text]") };
 }
