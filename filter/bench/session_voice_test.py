@@ -41,7 +41,7 @@ class Program:
     is worth n, or -n with a `sign` of -1. A block gets to the filter `late` seconds
     after its end. With a `stall`, the next one waits at least that many seconds."""
 
-    def __init__(self, bench: Bench, sign: int, began: float, late: float) -> None:
+    def __init__(self, bench: Bench, sign: float, began: float, late: float) -> None:
         self.stall = 0.0
         self._bench, self._sign, self._began, self._late = bench, sign, began, late
         self._closed = Event()
@@ -93,10 +93,10 @@ class Session:
         return self._programs[-1]
 
     def share(self) -> None:
+        self.choose(MICROPHONE)
         self._sound.start()
         self.raw.allow(True)
         self._sound.send(ShareVoice(True))
-        self.choose(MICROPHONE)
 
     def choose(self, microphone: str) -> None:
         self._sound.use(self.headphones, target_of(microphone))
@@ -120,11 +120,18 @@ class Session:
             time.sleep(0.002)
 
     def until(self, done: Callable[[], bool]) -> None:
-        """Hear until it is so. A busy PC shuts the gate more often, so it gets 20 s."""
+        """Hear until it is so. A busy PC shuts the gate more often, so it gets 20 s. One
+        that stalls as a permission begins leaves the raw voice area until the next, and
+        with it, a ring that a microphone with no id shuts: a mute gives the next."""
         late = time.perf_counter() + 20
         while not done():
             assert time.perf_counter() < late, (self.raw.blocked, self.heard())
             self.hear(0.02)
+            if self.raw.blocked == "unknown_mic":
+                self.hear(0.2)
+                if self.raw.blocked == "unknown_mic":
+                    self.forbid(CutVoice(True))
+                    self.permit(CutVoice(False))
 
     def talk(self) -> None:
         """Hear until something said since the last change comes out, and a drawn time
@@ -157,8 +164,15 @@ class Session:
 
 
 @pytest.fixture
+def opens(opened: Open) -> Open:
+    """Opens the programs of a session. Their voice comes out through the ring here, and
+    through the raw voice area in session_voice_area_test.py."""
+    return opened
+
+
+@pytest.fixture
 def session(
-    opened: Open, layout: Layout, name: str, text: str, tmp_path: Path
+    opens: Open, layout: Layout, name: str, text: str, tmp_path: Path
 ) -> Iterator[Session]:
     named = json.dumps(json.loads(text) | {"map": name})
     (tmp_path / "ring.layout.json").write_text(named, "utf-8")
@@ -166,7 +180,7 @@ def session(
     parts = open_ring, no_dll, opener(), drawer(), RATE, sound_thread
     sound = Sound(*parts, lambda _event: None, None, None)
     raw = RawMic.open(tmp_path, lambda _target: lambda: False)
-    made = Session(opened, sound, raw)
+    made = Session(opens, sound, raw)
     clock(-1)
     yield made
     made.close()
