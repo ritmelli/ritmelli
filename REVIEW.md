@@ -89,7 +89,7 @@ Every code file: `*.py`, `*.spec`, `*.ps1`, `*.iss`, `*.bat`, `*.cpp`, `*.h` and
 
 ### Checks
 
-Lint rules, CI steps, check scripts and the root files that hold a rule or an exemption of a check: `tools/**`, `.github/**`, `ruff.toml`, `.importlinter`, `pyrightconfig.json`, `pytest.ini`, `kinds.toml`, `conftest.py`, `pyproject.toml`, `.gitignore`, `.gitattributes`, `review.toml`, which holds the number of review rounds, and `.claude/**`, where the workflows hold the rules the checks cannot see.
+Lint rules, CI steps, check scripts and the root files that hold a rule or an exemption of a check: `tools/**`, `.github/**`, `ruff.toml`, `ui/eslint.config.js`, `.importlinter`, `pyrightconfig.json`, `pytest.ini`, `kinds.toml`, `conftest.py`, `pyproject.toml`, `.gitignore`, `.gitattributes`, `review.toml`, which holds the number of review rounds, and `.claude/**`, where the workflows hold the rules the checks cannot see.
 
 - `check-matches-a-common-word`: a check that keys on a common word, such as `remove` or `start`, so code that means something else fails it or passes it (#109).
 - `exemption-wider-than-its-reason`: an exemption that lets through more than the case it was made for, such as every function named `test*` in any file (#123).
@@ -99,7 +99,7 @@ Lint rules, CI steps, check scripts and the root files that hold a rule or an ex
 - `output-held-until-the-end`: a check or a tool that prints what it found only when it ends, so a run stopped by a time limit shows none of it (#196).
 - `walk-wider-than-the-part-it-reads`: a walk that reaches more than the part it means to read, such as an `ast.walk` of a whole assignment when the rule reads only its targets, or a loop over `vars()` of a module that also takes the names it imports (#307).
 - `request-repeats-its-agent-type`: a request of a workflow that says again a rule its agent type already loads, from `.claude/agents/` or `.claude/rules.md`, such as the stop past 400 lines of `.claude/agents/pr-author.md` (#428).
-- `check-change-the-request-does-not-name`: a core PR that changes a file of this group that neither its request nor the section of the plan it points to names, with nothing in the body that says which check changes and who asked, such as a path added to a kind of `kinds.toml` in a PR about transitions, or a `[[mutant]]` put in `tools/mutation/equivalent.toml` for a file outside `tools/`, whose place is the `equivalent.toml` of its own folder (#1237).
+- `check-change-the-request-does-not-name`: a core PR that changes a file of this group against what "Core" of `docs/CONTRIBUTING.md` asks, such as a path added to a kind of `kinds.toml` in a PR about transitions, or a `[[mutant]]` put in `tools/mutation/equivalent.toml` for a file outside `tools/`, whose place is the `equivalent.toml` of its own folder (#1237).
 
 ### Tests
 
