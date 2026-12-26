@@ -1,6 +1,6 @@
 /* The reports sent, in a dialog of floating glass with the head of the dialog of the audio devices. The head stays in
    view, and the list scrolls in a box of its own. */
-#sent-reports { width: min(520px, 100vw - 32px); }
+#sent-reports { width: 520px; }
 #sent-reports header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 #sent-reports .close { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; }
 #sent-reports :is(p, small) { font-size: 14px; color: var(--text-soft); }
