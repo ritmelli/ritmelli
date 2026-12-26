@@ -158,7 +158,13 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
 
 def remote_token(data_folder: Path, /) -> str:
     token = secrets.token_urlsafe(32)
-    disk.write_bytes(data_folder / "remote-token", token.encode())
+    try:
+        disk.write_bytes(data_folder / "remote-token", token.encode())
+    except OSError as error:
+        print(
+            f"remote token not saved, no remote gets in until the next start: {error}",
+            file=sys.stderr,
+        )
     return token
 
 
