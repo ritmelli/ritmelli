@@ -190,8 +190,6 @@ def test_drop_closes_every_page_and_a_new_one_hears_each_beat_in_time(
         assert (await heard(page))[0]["state"]["mix"] == {"volume": 0.9}
         for seconds, kinds in ((15, ["reply"]), (5.5, ["beat", "reply"])) * 2:
             hop(monkeypatch, seconds)
-            for _ in range(5):
-                await asyncio.sleep(0)
             await ask(page, "play", "1")
             assert [each["type"] for each in await heard(page, len(kinds))] == kinds
 
