@@ -3,7 +3,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Buffer, Callable
 from io import FileIO
 from pathlib import Path
 from queue import SimpleQueue
@@ -23,6 +23,27 @@ def lines(file: Path, /) -> list[Record]:
 
 def sized(size: int, /) -> Record:
     return {"pad": "x" * (size - len('{"pad": ""}\n'))}
+
+
+class Door:
+    """The lock of the journal. The late rival stands at it until the end is done."""
+
+    def __init__(self) -> None:
+        self.rivals = dict[str, threading.Thread]()
+        self._lock = threading.RLock()
+
+    def __enter__(self) -> None:
+        if threading.current_thread() is self.rivals.get("late"):
+            self.rivals["end"].join()
+        self._lock.acquire()
+
+    def __exit__(self, *_: object) -> None:
+        self._lock.release()
+
+    def rival(self, name: str, call: Callable[[], None], /) -> None:
+        self.rivals[name] = threading.Thread(target=call, daemon=True)
+        self.rivals[name].start()
+        self.rivals[name].join(0.2)
 
 
 def test_each_run_says_which_build_it_is_and_how_the_one_before_it_ended(
@@ -59,10 +80,13 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     slept, waited = list[float](), list[tuple[float | None, bool]]()
     join = threading.Thread.join
 
-    def stuck() -> Record:
-        inside.set()
-        leave.wait()
-        return {}
+    class Stuck(FileIO):
+        @override
+        def write(self, line: Buffer, /) -> int:
+            if line == b"{}\n":
+                inside.set()
+                leave.wait()
+            return super().write(line)
 
     def joined(_thread: threading.Thread, timeout: float | None = None) -> None:
         late = threading.Thread(target=made.put, args=({},), daemon=True)
@@ -72,9 +96,10 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
 
     monkeypatch.setattr(journal.time, "sleep", slept.append)
     monkeypatch.setattr(threading.Thread, "join", joined)
+    monkeypatch.setattr(journal, "FileIO", Stuck)
     made = journal.Journal(tmp_path, {})
     [writer] = [each for each in threading.enumerate() if each.name == "journal"]
-    made.put(stuck)
+    made.put({})
     inside.wait()
     for _ in range(journal.MOST_WAITING + 2):
         made.put({})
@@ -91,7 +116,7 @@ def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
 ) -> None:
     inside, leave = threading.Event(), threading.Event()
     before_it_enters = list[Callable[[], object]]()
-    rivals = list[threading.Thread]()
+    door = Door()
 
     class Crossed(SimpleQueue[journal.Told | None]):
         @override
@@ -99,7 +124,7 @@ def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
             if before_it_enters:
                 before_it_enters.pop()()
             super().put(item)
-            if item is None:
+            if callable(item) and item is not stuck:
                 collected("during the end")
 
     def stuck() -> Record:
@@ -111,12 +136,12 @@ def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
         """As sys.unraisablehook tells a fault, on a thread that is telling another."""
         made.put({"n": n})
 
-    def rival(call: Callable[[], None], /) -> None:
-        rivals.append(threading.Thread(target=call, daemon=True))
-        rivals[-1].start()
-        rivals[-1].join(0.2)
+    def crossed_by_the_end() -> None:
+        door.rival("end", lambda: made.end("closed"))
+        door.rival("late", lambda: made.put({"n": "late"}))
 
     monkeypatch.setattr(journal, "SimpleQueue", Crossed)
+    monkeypatch.setattr(threading, "RLock", lambda: door)
     monkeypatch.setattr(journal, "LAST_WORDS_S", 0)
     monkeypatch.setattr(journal, "MOST_WAITING", 3)
     made = journal.Journal(tmp_path, {})
@@ -128,14 +153,13 @@ def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
     outer.start()
     outer.join(1)
     assert not outer.is_alive()
-    before_it_enters.append(lambda: rival(lambda: made.put({"n": "past the last"})))
+    before_it_enters.append(lambda: door.rival("full", lambda: made.put({"n": 5})))
     made.put({"n": 3})
-    rivals[0].join()
+    door.rivals["full"].join()
     monkeypatch.setattr(journal, "MOST_WAITING", 9)
-    before_it_enters.append(lambda: rival(lambda: made.end("closed")))
+    before_it_enters.append(crossed_by_the_end)
     made.put({"n": 4})
-    rivals[1].join()
-    made.put({"n": "after the end"})
+    door.rivals["late"].join()
     leave.set()
     writer.join()
     [_, *told, end] = lines(tmp_path / journal.FILE)
