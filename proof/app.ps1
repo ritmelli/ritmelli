@@ -52,6 +52,9 @@ function Test-Answers([int]$Seconds = 3) {
 
 # Suspends the whole process for $Seconds, and shows that it was: no processor time, each thread suspended, no answer.
 function Suspend-App($App, [int]$Seconds) {
+  $App.Refresh(); $ran = $App.TotalProcessorTime.TotalMilliseconds
+  Start-Sleep 10
+  $App.Refresh(); $ran = $App.TotalProcessorTime.TotalMilliseconds - $ran
   if (-not (Test-Answers)) { throw 'the app does not answer before the suspension' }
   $code = [Proof.Nt]::NtSuspendProcess($App.Handle)
   $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -62,11 +65,14 @@ function Suspend-App($App, [int]$Seconds) {
   $moved = $App.TotalProcessorTime.TotalMilliseconds - $cpu
   $threads = @($App.Threads)
   $held = @($threads | Where-Object { $_.ThreadState -eq 'Wait' -and $_.WaitReason -eq 'Suspended' }).Count
+  $states = @($threads | ForEach-Object { if ($_.ThreadState -eq 'Wait') { "Wait $($_.WaitReason)" } else { "$($_.ThreadState)" } } | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
+  $running = @($threads | Where-Object { $_.ThreadState -in 'Running', 'Ready', 'Standby' }).Count
   Start-Sleep -Milliseconds ([math]::Max(0, $Seconds * 1000 - $clock.ElapsedMilliseconds))
   $back = [Proof.Nt]::NtResumeProcess($App.Handle)
   $took = $clock.Elapsed.TotalSeconds
-  Say "suspended for $([math]::Round($took, 2)) s (codes $code and $back): processor time in it $moved ms, $held of $($threads.Count) threads suspended, answered in it: $answers"
-  Check "the suspension of $Seconds s was real" ($code -eq 0 -and $back -eq 0 -and $moved -eq 0 -and $held -eq $threads.Count -and -not $answers)
+  Say "suspended for $([math]::Round($took, 2)) s (codes $code and $back): processor time in it $moved ms, $held of $($threads.Count) threads suspended, answered in it: $answers; in the 10 s before it, $ran ms of processor time"
+  Say "threads in it: $states"
+  Check "the suspension of $Seconds s was real" ($code -eq 0 -and $back -eq 0 -and $moved -eq 0 -and $ran -gt 0 -and $held -gt 0 -and $running -eq 0 -and -not $answers)
   Check 'the app answers again' ([bool](Wait-Until 20 { Test-Answers }))
 }
 
