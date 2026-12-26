@@ -12,7 +12,7 @@ export default [
     rules: {
       "no-restricted-syntax": ["error", {
         selector: "CallExpression[callee.property.name=/^(querySelector(All)?|closest)$/][arguments.0.value=/[.#[]/]",
-        message: "Take the part from what the mount of its piece returns: see ui/src/mirror.js.",
+        message: "Take the part from what the mount of its piece returns, or ask a function the piece exports.",
       }],
     },
   },
