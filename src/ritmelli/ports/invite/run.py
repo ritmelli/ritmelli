@@ -2,11 +2,11 @@ import http.client
 import io
 import json
 import threading
-import urllib.request
+import urllib.request as web
+from typing import Any
 from unicodedata import category
-from urllib.error import HTTPError
 
-from ritmelli.kernel import Constant, Emit, runs
+from ritmelli.kernel import Constant, Emit, Event, runs
 from ritmelli.ports.http.run import tls
 from ritmelli.ports.invite.effects import (
     FindInvite,
@@ -18,30 +18,21 @@ from ritmelli.ports.invite.effects import (
 RELAY = "https://session.ritmelli.com"
 MOST_BYTES = 4096
 MOST_LETTERS = 100
+MOST_INTERIM = 10
 TIMEOUT = Constant(
     10.0, "s", why="Past this the person is better told that the relay did not answer."
 )
 
-type Answer = InviteFound | InviteRefused | InviteUnreached
-
-
-class Unmoved(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *_moved: object, **_named: object) -> None:
-        """No request follows a redirect, which stays the error status it is: the place
-        of an invite never comes from another address."""
-
 
 class Lines(io.BufferedReader):
-    """Keeps the last line read, which is empty at the end of the head of a reply and at
-    the end of its chunks. It takes a buffer of 1: a longer one waits for bytes past the
-    reply, for as long as the relay keeps the connection open."""
+    """Keeps the last line read, an empty one at the end of a head and of the chunks. A
+    buffer over 1 would wait for bytes past the reply, on a connection left open."""
 
     last = b"\r\n"
 
     def read(self, size: int, /) -> bytes:
-        """A chunk can give a negative size, and a read of -1 goes on until the relay
-        hangs up."""
-        if size < 0:
+        """A chunk can give a negative size. A read of -1 ends with the connection."""
+        if size != abs(size):
             raise ValueError
         return super().read(size)
 
@@ -56,40 +47,49 @@ def _line(text: str, /) -> str:
     return shown.strip()[:MOST_LETTERS].rstrip()
 
 
-def _asked(effect: FindInvite, /) -> Answer:
-    request = urllib.request.Request(
-        f"{RELAY}/session/v1/invite",
-        data=json.dumps({"invite": effect.invite}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
+def _to_final(reply: Any, /) -> None:
+    """http.client stops at an interim reply that is no 100, and sees no chunks when a
+    space follows the word that announces them. A 101 is no interim reply."""
+    for _ in range(MOST_INTERIM):
+        if 101 < reply.status < 200:
+            reply.headers = None
+            reply.begin()
+    if reply.getheader("Transfer-Encoding", "").strip(" \t").lower() == "chunked":
+        reply.chunked, reply.chunk_left, reply.length = True, None, None
+
+
+def _asked(effect: FindInvite, /) -> Event:
+    """No handler follows a redirect: a place never comes from another address."""
+    data, form = {"invite": effect.invite}, {"Content-Type": "application/json"}
+    address, sent = f"{RELAY}/session/v1/invite", json.dumps(data).encode()
+    request = web.Request(address, sent, form)
+    opener = web.OpenerDirector()
     try:
-        https = urllib.request.HTTPSHandler(context=tls())
-        opener = urllib.request.build_opener(Unmoved, https)
+        for each in (web.ProxyHandler(), web.UnknownHandler(), web.HTTPHandler()):
+            opener.add_handler(each)
+        opener.add_handler(web.HTTPSHandler(context=tls()))
         with opener.open(request, timeout=TIMEOUT) as reply:
+            _to_final(reply)
+            if reply.status != 200:
+                gone = reply.status == 404
+                return InviteRefused(effect) if gone else InviteUnreached(effect)
             reply.fp = lines = Lines(reply.fp, 1)
             body, head = reply.read(MOST_BYTES + 1), reply.headers
-            sizes = head.get_all("Content-Length", [])
-            ended = lines.last == b"\r\n" and not head.defects
-            whole = ended and all(int(size) == len(body) for size in sizes)
-            if len(body) > MOST_BYTES or not whole:
-                return InviteUnreached(effect)
-            status, said = reply.status, json.loads(body)
-    except HTTPError as answer:
-        gone = answer.code == 404
-        return InviteRefused(effect) if gone else InviteUnreached(effect)
+            sizes = {len(body), *map(int, head.get_all("Content-Length", []))}
+            whole = len(sizes) == 1 and lines.last == b"\r\n" and not head.defects
+            match whole and len(body) <= MOST_BYTES and json.loads(body):
+                case {"place": str(place), "by": str(by)} if _line(place) and _line(by):
+                    return InviteFound(effect, _line(place), _line(by))
+                case _:
+                    return InviteUnreached(effect)
     except (OSError, http.client.HTTPException, ValueError, RecursionError):
         return InviteUnreached(effect)
-    match status, said:
-        case 200, {"place": str(place), "by": str(by)} if _line(place) and _line(by):
-            return InviteFound(effect, _line(place), _line(by))
-        case _:
-            return InviteUnreached(effect)
 
 
 def _tell(effect: FindInvite, emit: Emit, /) -> None:
     """The timeout of a request holds for each step of its socket, so a relay that sends
     a letter at a time outlasts it. This one holds for the whole answer."""
-    said: list[Answer] = []
+    said: list[Event] = []
     asker = threading.Thread(target=lambda: said.append(_asked(effect)))
     asker.start()
     asker.join(TIMEOUT)
