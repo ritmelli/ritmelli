@@ -20,8 +20,9 @@ class Found(NamedTuple):
 
 class WindowsMute:
     """Whether Windows lets the voice of a microphone leave. `mute_of` gives the read
-    of its mute, or None for one whose voice never leaves. Only the thread of `keep`
-    calls them, since a read can hang, and only another thread calls `shut`."""
+    of its mute, or None for one that has none now: no voice leaves, and the next turn
+    asks again. Only the thread of `keep` calls them, since a read can hang, and only
+    another thread calls `shut`."""
 
     _target = 0
 
