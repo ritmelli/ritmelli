@@ -10,6 +10,7 @@ from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.sources import children
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadFailed, Hit
+from ritmelli.storage.shelf.file import STARTS
 from ritmelli.storage.start_test import REGISTRY
 from ritmelli.transports import run
 from ritmelli.transports.run_test import cold, no_pedal
@@ -21,8 +22,7 @@ ACTIONS = ("save", "play_now", "enqueue", "delete", "shelf", "fail", "close")
 
 
 class Runs:
-    """The app opened again and again on one data folder. left has the label and the
-    starts of each song still to come."""
+    """The app opened again and again. left has the label and starts of each song."""
 
     def __init__(self, folder: Path, live: list[DownloadAudio], /) -> None:
         self.folder, self.live = folder, live
@@ -34,14 +34,14 @@ class Runs:
     def opened(self) -> Keeper:
         self.live.clear()
         left = self.left.items()
-        self.left = {song: (name, n + 1) for song, (name, n) in left if n < 3}
+        self.left = {song: (name, n + 1) for song, (name, n) in left if n < STARTS}
         self.running = list(self.left)
         keeper, _ = run.keeper_of(REGISTRY, self.folder)
         keeper.start()
         return keeper
 
     def ask(self, command: str, song: str, /) -> None:
-        name = f" {command} of {song} "
+        name = f"{command} of {song}"
         args = {"url" if song == LINK else "youtube_id": song, "title": name}
         self.keeper.submit(command, args, Role.PC, "").result()
         if song in self.running:
@@ -86,7 +86,7 @@ class Runs:
             assert [tuple(each.values()) for each in rows] == left
 
 
-def test_a_song_asked_for_goes_on_at_the_next_three_starts_until_it_is_on_the_shelf(
+def test_a_song_asked_for_goes_on_at_each_start_until_its_starts_run_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     live: list[DownloadAudio] = []

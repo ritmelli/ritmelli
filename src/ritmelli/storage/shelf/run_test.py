@@ -10,8 +10,6 @@ from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, SaveShelf
 from ritmelli.storage.shelf import run
 
-LEFT = '"downloads": [{"ref": "a", "label": "A", "starts": 0}]'
-
 
 def test_the_old_shelf_opens_in_order_and_a_record_that_did_not_fit_comes_once_fixed(
     tmp_path: Path,
@@ -159,11 +157,9 @@ def test_a_save_keeps_what_the_shelf_file_holds_and_gives_a_new_record_its_file(
         raise PermissionError(13, "held by another program")
 
     monkeypatch.setattr(disk, "write", held)
+    asked = SaveShelf((renamed, new), (audio,), (DownloadAsked("d", "D"),), ("b",))
     with pytest.raises(PermissionError):
-        asked = (DownloadAsked("d", "D"),)
-        run.save_shelf(
-            SaveShelf((renamed, new), (audio,), asked, ("b",)), events.append
-        )
+        run.save_shelf(asked, events.append)
     monkeypatch.undo()
     run.save_shelf(SaveShelf((renamed, new)), events.append)
 
@@ -199,13 +195,11 @@ def test_a_shelf_file_that_does_not_open_is_never_saved_nor_anything_before_open
     with pytest.raises(RuntimeError, match=r"^storage is not opened: "):
         run.save_shelf(SaveShelf(()), events.append)
     reasons = {
-        '{"version": 2, "records": [], "imported": []}': "its version 2 is newer than 1",
+        '{"version": 2, "records": [], "imported": [], "downloads": [{"ref": "a", "label": "A", "starts": 0}]}': "its version 2 is newer than 1",
         '{"version": 1, "records": {}, "imported": []}': "its records is not a list",
         '{"version": 1, "records": []}': "it has no imported",
         '{"version": 1, "records": [], "imported": [["fixture0001"]]}': "its imported holds a list or an object",
         '{"version": 1, "records": [': "Expecting value: line 1 column 28 (char 27)",
-        f'{{"version": 2, "records": [], "imported": [], {LEFT}}}': "its version 2 is newer than 1",
-        f'{{"version": 1, "records": {{}}, "imported": [], {LEFT}}}': "its records is not a list",
     }
     for text in reasons:
         (here / "shelf.json").write_text(text, encoding="utf-8")

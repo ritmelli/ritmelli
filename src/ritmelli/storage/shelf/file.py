@@ -21,21 +21,19 @@ class Shelf:
     unknown: dict[str, Json]
     aside: tuple[Json, ...]
     blocked: str | None
-    downloads: tuple[Mapping[str, Json], ...] = ()
+    downloads: tuple[Mapping[str, Json], ...]
 
 
 def _left(rows: Json, /) -> tuple[Mapping[str, Json], ...]:
     """The downloads that this start asks for again, with this start counted."""
-    left: dict[str, Mapping[str, Json]] = {}
+    left: list[Mapping[str, Json]] = []
     for row in rows if isinstance(rows, list) else ():
         match row:
-            case {"ref": str(ref), "label": str(), "starts": int(starts)} if (
-                starts < STARTS
-            ):
-                left[ref] = {**row, "starts": starts + 1}
+            case {"ref": str(), "label": str(), "starts": int(n)} if n < STARTS:
+                left.append({**row, "starts": n + 1})
             case _:
                 pass
-    return tuple(left.values())
+    return tuple(left)
 
 
 def opened(
@@ -78,8 +76,8 @@ def written(
     shelf: Shelf,
     records: Sequence[Mapping[str, Json]],
     files: Mapping[str, str],
-    asked: Sequence[Mapping[str, Json]] = (),
-    ended: Sequence[str] = (),
+    asked: Sequence[Mapping[str, Json]],
+    ended: Sequence[str],
     /,
 ) -> tuple[Shelf, dict[str, Json]]:
     audio = {record_id: {"file": name} for record_id, name in files.items()}

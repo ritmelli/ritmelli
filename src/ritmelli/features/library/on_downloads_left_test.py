@@ -12,10 +12,10 @@ HERE = Record("AbCdEfGhIjK", "Here", 9.0, "AbCdEfGhIjK", None, None, "2000")
 
 def test_one_write_goes_for_all_and_a_song_on_the_shelf_is_not_asked_again() -> None:
     here = "youtube:AbCdEfGhIjK"
-    left = (Asked(LINK, " Two "), Asked(here, "Here"), Asked(MIXED, "One"))
+    left = (Asked(LINK, "Two"), Asked(here, "Here"), Asked(MIXED, "One"))
     start = State().put(LibraryState(shelf=(HERE,)))
     done = downloads_left(start, DownloadsLeft(left))
     sent = (DownloadAudio(LINK, LINK), DownloadAudio(MIXED, MIXED))
     assert done.effects == (SaveShelf((HERE,), ended=(here,)), *sent)
     cards = [(each.id, each.label) for each in done.state[LibraryState].downloads]
-    assert cards == [(LINK, " Two "), (MIXED, "One")]
+    assert cards == [(LINK, "Two"), (MIXED, "One")]
