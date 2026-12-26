@@ -1,0 +1,68 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PROVED: af3c36e6a09770726f68179d3db2e62b03e98ef2
+  BASE: 7b6551b28ac611008179b0a2ff2517a13a73f74c
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  devices:
+    name: Proof of items 3 and 4
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - run: uv sync --locked
+      - name: The tree is the head of the PR plus the proof
+        run: |
+          git diff --stat "$PROVED" HEAD
+          git diff --quiet "$PROVED" HEAD -- src filter pyproject.toml uv.lock
+          echo "merge base with main: $(git merge-base origin/main "$PROVED")"
+          git diff --stat "$BASE" "$PROVED" -- src filter pyproject.toml uv.lock
+          mkdir "$RUNNER_TEMP/out"
+      - name: The audio service on, as in windows.yml
+        shell: pwsh
+        run: |
+          Set-Service audiosrv -StartupType Manual
+          Start-Service audiosrv
+          Get-Service audiosrv, AudioEndpointBuilder | Format-Table Name, Status
+      - name: The code of the base
+        run: |
+          git checkout -q "$BASE" -- src
+          git diff --stat "$BASE" -- src
+          uv run python proof/same_text.py > "$RUNNER_TEMP/out/base.out" 2> "$RUNNER_TEMP/out/base.err"
+          uv run python proof/real_start.py > "$RUNNER_TEMP/out/real_base.out" 2> "$RUNNER_TEMP/out/real_base.err"
+      - name: The code of the head
+        run: |
+          git checkout -q HEAD -- src
+          git diff --quiet "$PROVED" -- src
+          uv run python proof/same_text.py > "$RUNNER_TEMP/out/head.out" 2> "$RUNNER_TEMP/out/head.err"
+          uv run python proof/same_text.py told > "$RUNNER_TEMP/out/told.out" 2> "$RUNNER_TEMP/out/told.err"
+          uv run python proof/real_start.py > "$RUNNER_TEMP/out/real_head.out" 2> "$RUNNER_TEMP/out/real_head.err"
+          uv run python proof/real_start.py again > "$RUNNER_TEMP/out/again.out" 2> "$RUNNER_TEMP/out/again.err"
+      - name: What was written, when a script failed
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/out/*
+      - name: Item 3, the same text on the base and on the head
+        if: ${{ !cancelled() }}
+        run: uv run python proof/judge.py same "$RUNNER_TEMP/out"
+      - name: Item 4, the real sounddevice
+        if: ${{ !cancelled() }}
+        run: uv run python proof/judge.py real "$RUNNER_TEMP/out"
