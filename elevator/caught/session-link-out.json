@@ -1,5 +1,7 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T19:35:38+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "uv run pytest", "time": "2026-12-26T19:38:47+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "87d9223a928292d1551c60651fee930f80970951719e3db50f6c317b598b427a"
+  "fingerprint": "1fbe1edd84cbf83c1431255e50fe0d9e872967cc7e7d8fcab9d35b2f8970324c"
 }
