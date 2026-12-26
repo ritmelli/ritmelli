@@ -84,10 +84,11 @@ def visitor() -> str | None:
 
 
 def _sweep() -> None:
-    for left in place.parent.glob(f"{FOLDER_PREFIX}*"):
-        with contextlib.suppress(OSError):
-            if clock() - left.stat().st_mtime > TIMEOUT:
-                shutil.rmtree(left)
+    with contextlib.suppress(OSError):
+        for left in place.parent.glob(f"{FOLDER_PREFIX}*"):
+            with contextlib.suppress(OSError):
+                if clock() - left.stat().st_mtime > TIMEOUT:
+                    shutil.rmtree(left)
 
 
 def _play(program: Path, folder: str) -> tuple[str | None, LiteralString]:
@@ -118,10 +119,12 @@ def _play(program: Path, folder: str) -> tuple[str | None, LiteralString]:
 def attest(program: Path) -> None:
     _sweep()
     began = time.monotonic()
-    with tempfile.TemporaryDirectory(
-        prefix=FOLDER_PREFIX, dir=place.parent, ignore_cleanup_errors=True
-    ) as folder:
+    with contextlib.ExitStack() as folders:
         try:
+            made = tempfile.TemporaryDirectory(
+                prefix=FOLDER_PREFIX, dir=place.parent, ignore_cleanup_errors=True
+            )
+            folder = folders.enter_context(made)
             found, code = _play(program, folder)
         except TimeoutError:
             found, code = None, "youtube.attest_late"

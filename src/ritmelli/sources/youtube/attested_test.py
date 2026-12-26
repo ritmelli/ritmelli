@@ -62,6 +62,10 @@ def refused(*_: object) -> NoReturn:
     raise PermissionError(13, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
 
 
+def disk_failed(*_: object, **__: object) -> NoReturn:
+    raise OSError(28, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
+
+
 def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
     monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
 ) -> None:
@@ -236,7 +240,9 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
 
 
 def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
-    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: list[dict[str, Any]],
+    attested_apart: Begun,
 ) -> None:
     now = [50.0]
     page = PAGE.replace("attested-1", "tok_segredo")
@@ -257,9 +263,22 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
     attest(late)
     attest(refused)
     attest(lambda argv, _: (0, SHOWN if argv[-1] == PROBE else page))
+    plant(None, 0.0)
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    attested.refresh()
+    assert kept()["running"]
+    with monkeypatch.context() as disk:
+        disk.setattr(attested.os, "mkdir", disk_failed)
+        attested_apart.pop()()
+    assert not kept()["running"]
     monkeypatch.setattr(attested.disk, "TRIES", 1)
     monkeypatch.setattr(attested.os, "replace", refused)
     attest(edge_run([], page, PLAYED))
+    with monkeypatch.context() as disk:
+        disk.setattr(attested.os, "stat", disk_failed)
+        attest(edge_run([], page, PLAYED))
+        disk.setattr(attested.os, "mkdir", disk_failed)
+        attest(edge_run([], page, PLAYED))
     for each in recorded:
         del each["at"], each["up"]
     ended = [
@@ -270,7 +289,10 @@ def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
         ("youtube.attest_late", 3.0),
         ("youtube.attest_not_run", 3.0),
         ("youtube.attest_not_run", 6.0),
+        ("youtube.attest_not_run", 0.0),
         ("youtube.attest_file_held", 6.0),
+        ("youtube.attest_file_held", 6.0),
+        ("youtube.attest_not_run", 0.0),
     ]
     shared = {"process": "app", "kind": "reason", "opens": False}
     assert recorded == [
