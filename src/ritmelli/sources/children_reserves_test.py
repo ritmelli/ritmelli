@@ -80,7 +80,7 @@ def test_a_lookup_takes_a_warmed_reserve_that_ends_after_its_answer_and_is_repla
     children.close()
     assert (warmed, pid, seen, alone) == (2, opened[1].pid, ["warm", "echo"], ["echo"])
     assert opened[1].wait(1.0) is not None
-    assert [live.child.wait(1.0) for live in rest] == [0, 0]
+    assert None not in [live.child.wait(1.0) for live in rest]
 
 
 @pytest.mark.timeout(5)
@@ -153,8 +153,8 @@ def test_a_lookup_during_a_refill_takes_the_live_reserve_and_the_count_still_fil
 
 
 @pytest.mark.timeout(5)
-def test_stop_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_open_none(
-    kept: Kept, opened: list[Child], monkeypatch: pytest.MonkeyPatch
+def test_close_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_open_none(
+    opened: list[Child], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     over = threading.Semaphore(0)
     plant_end(monkeypatch, over.release)
@@ -168,23 +168,23 @@ def test_stop_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_ope
 
     def ask() -> None:
         with contextlib.suppress(children.SourceLate):
-            told.append(children.ask("fake", HANG, 9.0))
+            told.append(children.ask("fake", HANG, 1.5))
 
     monkeypatch.setattr(sys, "stderr", SimpleNamespace(write=write))
     children.once("fake", HANG, None, told.append, told.append)
-    threading.Thread(target=ask, daemon=True).start()
+    asking = threading.Thread(target=ask, daemon=True)
+    asking.start()
     assert all(hangs.acquire(timeout=1.0) for _ in ("once", "ask"))
-    children.stop()
-    assert kept.empty()
+    children.close()
     assert all(over.acquire(timeout=1.0) for _ in opened)
-    assert None not in [each.wait(1.0) for each in opened]
     with pytest.raises(SystemExit):
         children.ask_reserve("fake", ECHO, 1.0)
+    asking.join()
     assert (len(opened), told) == (4, [])
 
 
 @pytest.mark.timeout(5)
-def test_a_request_whose_child_stop_ends_before_it_is_sent_is_told_nothing(
+def test_a_request_whose_child_close_ends_before_it_is_sent_is_told_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def cut(*given: Any) -> Child:
@@ -195,10 +195,13 @@ def test_a_request_whose_child_stop_ends_before_it_is_sent_is_told_nothing(
         return child
 
     monkeypatch.setattr(children, "open_child", cut)
+    over = threading.Semaphore(0)
+    plant_end(monkeypatch, over.release)
     told = list[Any]()
     with pytest.raises(SystemExit):
         children.ask("fake", ECHO, 1.0)
     children.stopped.clear()
     with pytest.raises(SystemExit):
         children.once("fake", ECHO, None, told.append, told.append)
+    assert all(over.acquire(timeout=3.0) for _ in ("ask", "once"))
     assert told == []

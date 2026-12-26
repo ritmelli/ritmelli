@@ -272,18 +272,6 @@ def warm(name: str) -> None:
 
 
 def close() -> None:
-    for place in _free():
-        for live in place.values():
-            live.child.close()
-        place.clear()
-        places.put(place)
-    for kept in reserves.values():
-        with contextlib.suppress(queue.Empty):
-            while True:
-                kept.get_nowait().child.close()
-
-
-def stop() -> None:
     """Ends every child as the app closes, one that still answers too. A request it cuts
     is told nothing, and a later one opens no child: SystemExit ends its thread in
     silence."""
@@ -291,4 +279,3 @@ def stop() -> None:
     with opening:
         for child in living:
             child.kill()
-    close()

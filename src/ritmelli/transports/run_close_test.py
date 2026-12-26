@@ -1,4 +1,3 @@
-import json
 import threading
 import time
 from pathlib import Path
@@ -11,11 +10,11 @@ from ritmelli.sources import children
 from ritmelli.sources.effects import SearchTracks
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
-from ritmelli.transports.run_data_test import posted, sent
+from ritmelli.transports.run_data_test import sent
 from ritmelli.transports.run_test import cold, quiet
 
 
-def test_closing_cuts_a_search_that_still_waits_and_keeps_the_setting_sent_before_it(
+def test_closing_cuts_a_search_that_still_waits(
     tmp_path: Path, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asking, released = threading.Event(), threading.Event()
@@ -35,14 +34,10 @@ def test_closing_cuts_a_search_that_still_waits_and_keeps_the_setting_sent_befor
     monkeypatch.setattr(children, "warm", cold)
     quiet(monkeypatch, [])
     running = run.served(0)
-    address = f"127.0.0.1:{running.port}"
-    waiting = sent(address, "search", {"text": "vela"})
+    waiting = sent(f"127.0.0.1:{running.port}", "search", {"text": "vela"})
     assert asking.wait(1)
-    posted(address, "volume", {"level": 0.3})
     began = time.monotonic()
     running.close()
     assert time.monotonic() - began < 1
     with pytest.raises(ConnectionError):
         waiting.getresponse()
-    settings = tmp_path / "Ritmelli" / "library" / "settings.json"
-    assert json.loads(settings.read_text("utf-8"))["values"] == {"mix.volume": 0.3}

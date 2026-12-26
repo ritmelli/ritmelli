@@ -1,6 +1,7 @@
 {
   "caught": [
-    {"file": "src/ritmelli/sources/children_life_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:04:21+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/sources/children_life_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:04:21+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/transports/run_data_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T15:28:09+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "cde49eb894ed07ab07e968b68a8c52aa07b3e2910aa9a20abf7e53334571a9d9"
+  "fingerprint": "42c4ecbc941aaa5dda71163728edeb8a3dfee1f7d7caed5e8276071ed5c11a56"
 }

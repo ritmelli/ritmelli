@@ -246,7 +246,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_health()
         voice_changer.stop()
         stop_sound()
-        children.stop()
+        children.close()
 
     return Served(given, hosts, runner, loop, close, keeper.post)
 

@@ -74,7 +74,7 @@ def test_warm_swaps_a_child_59_s_from_its_end_and_not_one_60_s_from_it(
 
 
 @pytest.mark.timeout(5)
-def test_stop_waits_for_a_child_that_is_being_opened_and_ends_it_too(
+def test_close_waits_for_a_child_that_is_being_opened_and_ends_it_too(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     plant_child(monkeypatch)
@@ -94,6 +94,6 @@ def test_stop_waits_for_a_child_that_is_being_opened_and_ends_it_too(
     warming = threading.Thread(target=warm)
     warming.start()
     assert coming.wait(1.0)
-    children.stop()
+    children.close()
     warming.join()
     assert [each.wait(1.0) is None for each in opened] == [False]

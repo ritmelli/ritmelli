@@ -119,15 +119,15 @@ def test_an_error_keeps_the_child_unless_it_says_not_to_and_a_gone_child_is_kill
 
 
 @pytest.mark.timeout(5)
-def test_close_ends_each_live_child_and_gives_its_place_back(
+def test_close_ends_each_live_child_and_a_later_request_opens_none(
     place: children.Place,
 ) -> None:
-    pid = asked("echo")[0]
+    asked("echo")
     first = place["fake"].child
     children.close()
-    assert first.wait(1.0) == 0
-    assert place == {}
-    assert asked("echo")[0] != pid
+    assert first.wait(1.0) is not None
+    with pytest.raises(SystemExit):
+        asked("echo")
 
 
 @pytest.mark.timeout(5)

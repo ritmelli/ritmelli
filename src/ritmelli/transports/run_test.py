@@ -139,6 +139,8 @@ def test_the_assembly_on_port_0_serves_127_0_0_1_only_and_ends_its_streams_and_t
     assert len(now["state"]["voice"]["effects"]) == 12
     closed = heard(events)["state"]["window"]["closing"]
     assert (closed, events.read(), running.loop.is_closed()) == (True, b"", True)
+    for thread in ours:
+        thread.join(1)
     assert {(thread.daemon, thread.is_alive()) for thread in ours} == {(True, False)}
 
 
