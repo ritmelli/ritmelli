@@ -4,14 +4,16 @@ from types import SimpleNamespace
 
 import pytest
 
+from ritmelli.diagnostics import uncaught
+from ritmelli.diagnostics.calls import Record
 from ritmelli.kernel import Event
 from ritmelli.ports.window import run
 from ritmelli.ports.window.effects import CloseWindow, WindowResized, WindowShown
 from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 
 
-def test_a_browser_control_with_no_webview2_start_keeps_the_title_bar_and_tells_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_control_with_no_start_keeps_the_title_bar_tells_nothing_and_leaves_one_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: list[Record]
 ) -> None:
     (tmp_path / "janela.json").write_bytes(b'{"maximizada": false}')
     events: list[Event] = []
@@ -23,7 +25,9 @@ def test_a_browser_control_with_no_webview2_start_keeps_the_title_bar_and_tells_
         window.events.maximized.set()
         run.close_window(CloseWindow(), events.append)
 
-    assert since_start(lived(monkeypatch, tmp_path, life)) == ["destroy"]
+    with uncaught.heard():
+        assert since_start(lived(monkeypatch, tmp_path, life)) == ["destroy"]
+    assert len(recorded) == 1
 
 
 def test_a_restore_that_comes_while_a_maximize_reads_windows_is_told_after_it(
