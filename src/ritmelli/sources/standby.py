@@ -48,9 +48,9 @@ evicted: dict[str, Pending] = {}
 lock = Lock()
 
 
-def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
+def _release(cache: dict[str, Pending], ref: str, old: Pending | None) -> None:
     with lock:
-        if cache.get(ref) is old:
+        if old and cache.get(ref) is old:
             cache.pop(ref).folder.cleanup()
 
 
@@ -184,7 +184,7 @@ def _wait(
     progressive: bool,
     timeout: float,
     wanted: Callable[[], None],
-) -> None:
+) -> float:
     deadline = download.deck_deadline or children.clock() + timeout
     left = deadline - children.clock()
     waiting: Future[Any] = download.ready if progressive else download.answer
@@ -194,6 +194,7 @@ def _wait(
         if left <= 0:
             raise TimeoutError
     wanted()
+    return deadline
 
 
 def audio(
@@ -203,9 +204,11 @@ def audio(
     stream: Callable[[], Resolved] | None = None,
     *,
     retrying: bool = False,
+    left: float = BACKUP_WAIT,
 ) -> Resolved | None:
     recommended = PREPARE if effect.lane == "transition.next" else WAIT
-    timeout = recommended if effect.similar else BACKUP_WAIT
+    timeout = recommended if effect.similar else left
+    before = None if effect.similar else kept.get(effect.ref)
     pending = None
     refused = None
     found = None
@@ -221,7 +224,8 @@ def audio(
         found, refused = _start(download, None if retrying or failed else stream)
         if found is not None and not download.answer.done():
             return found
-        _wait(download, effect.lane == "deck.load" and not retrying, timeout, wanted)
+        first = effect.lane == "deck.load" and not retrying
+        end = _wait(download, first, timeout, wanted)
         pending = download
         if (
             not pending.answer.done()
@@ -231,6 +235,9 @@ def audio(
             return Resolved(effect, growing, target)
         answer = pending.answer.result()
         if isinstance(answer, children.SourceFailed):
+            if before and before.answer is pending.answer:
+                left = end - children.clock()
+                return audio(effect, target, wanted, retrying=retrying, left=left)
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
@@ -240,8 +247,7 @@ def audio(
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
-        if pending:
-            _release(kept, effect.ref, pending)
+        _release(kept, effect.ref, pending)
         _report(target, error, "autoplay" if effect.similar else "backup")
         return _fallback(found, refused)
     pending.served = True

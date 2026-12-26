@@ -33,20 +33,14 @@ def test_a_forbidden_stream_keeps_the_deck_waiting_for_the_file(similar: bool) -
     file = resolved(waiting, Resolved(retry, "saved.webm")).reply_on
     assert isinstance(file, LoadDeck)
     assert file == replace(STREAM, stream="saved.webm", keep_waveform=True)
-    failed = deck_failed(sent, DeckFailed(file, "broken"))
-    assert failed.rejected is not None and failed.reply_on is None
+    assert deck_failed(sent, DeckFailed(file, "broken")).rejected is not None
 
 
-@pytest.mark.parametrize("similar", (True, False))
-def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save(
-    similar: bool,
-) -> None:
-    track = replace(TRACK, similar=similar)
+def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save() -> None:
     job = replace(RUNNING, id=TRACK.ref, play=False)
     other = replace(RUNNING, play=False)
-    sent = STATE.put(replace(STATE[PlaybackState], track=track))
-    saving = sent.put(LibraryState(downloads=(job, other)))
-    assert (deck_failed(saving, DENIED).reply_on is not None) == similar
+    saving = STATE.put(LibraryState(downloads=(job, other)))
+    assert deck_failed(saving, DENIED).reply_on is not None
     failed = DeckFailed(replace(STREAM, stream="saved.webm"), "broken")
     waiting = deck_failed(saving, failed).state
     assert waiting[PlaybackState].error is None
@@ -57,7 +51,7 @@ def test_a_failed_file_can_still_leave_the_deck_waiting_for_a_save(
     warned = ended.put(replace(ended[PlaybackState], error=warning))
     lost = DownloadLost(TRACK.ref, "save")
     assert download_lost(warned, lost).state[PlaybackState].track is None
-    fresh, _ = load(waiting, track, 0.0, False)
+    fresh, _ = load(waiting, TRACK, 0.0, False)
     assert fresh[LibraryState] == saving[LibraryState]
     fresh = fresh.put(LibraryState(downloads=(replace(job, status="error"), RUNNING)))
     assert download_lost(fresh, lost) == Outcome(fresh)

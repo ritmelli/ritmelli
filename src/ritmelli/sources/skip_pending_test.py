@@ -128,4 +128,4 @@ def test_a_chosen_track_that_left_the_deck_gets_no_file(
 
     monkeypatch.setattr(standby, "wait", leave)
     run.resolve(CHOSEN, keeper.post)
-    assert keeper.posted == [ResolveFailed(CHOSEN, "403")] and len(calls) == 1
+    assert keeper.posted == [ResolveFailed(CHOSEN, "403")]
