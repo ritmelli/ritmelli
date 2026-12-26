@@ -59,7 +59,7 @@ class Dump:
         elif CRASHED in line or ANOTHER in line:
             self._thread = line
         elif CRASHED in self._thread and len(self._frames) < MOST_FRAMES:
-            if call := CALL.fullmatch(line):
+            if call := CALL.search(line):
                 self._frames.append(_frame(*call.groups()))
 
     def fault(self, code: int) -> Record | None:

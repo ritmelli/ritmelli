@@ -207,6 +207,9 @@ def test_an_exception_counts_only_when_the_child_ended_with_its_code() -> None:
     assert frames(no_header, 3) is None
     broken = [heap[0], "", f"{HALF} {CURRENT}", "", call("b.py", "ends", 2)]
     assert frames(broken, 0xC0000374) == [frame("b.py", "ends", 2)]
+    around = [*broken[:-1], f"{HALF} {broken[-1]}", "", call("b.py", "asks", 5)]
+    asked = [frame("b.py", "asks", 5), frame("b.py", "ends", 2)]
+    assert frames(around, 0xC0000374) == asked
 
 
 def test_a_deep_stack_keeps_the_calls_nearest_to_the_crash() -> None:
