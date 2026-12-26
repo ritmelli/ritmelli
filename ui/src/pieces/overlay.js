@@ -15,9 +15,10 @@ const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
 ].join(", ");
-/** The double click of Windows as it comes. */
+/** The double click of Windows as it comes, and how far apart Chrome still counts two taps of a finger as one. */
 const DOUBLE_MS = 500;
 const DOUBLE_PX = 4;
+const DOUBLE_TAP_PX = 20;
 const MENU_LEFT = 12;
 const MENU_RIGHT = 16;
 const MENU_TOP = 60;
@@ -42,8 +43,8 @@ let openings = 0;
  */
 let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
 /**
- * Whether a dialog opened or closed, or an alert left, between the last press and the one before it, or that one was
- * stray and the last one follows it as fast and as near: each later click of a fast run is dropped too.
+ * Whether a dialog opened or closed, or a click took an alert away, between the last press and the one before it, or
+ * that one was stray and the last one follows it as fast and as near: each later click of a fast run is dropped too.
  */
 let changed = false;
 let touchTimer = 0;
@@ -95,8 +96,8 @@ export function browserKeeps(target) {
 }
 
 /**
- * Counts what leaves the page with no dialog, such as an alert, as a dialog that closed: the second click of a double
- * click on it lands on what moved there, and acts on nothing either.
+ * Counts what a click takes off the page with no dialog, such as an alert, as a dialog that closed: the second click of
+ * a double click lands on what moved there, and acts on nothing either.
  */
 export function leaves() {
   openings += 1;
@@ -224,7 +225,8 @@ document.addEventListener("pointerdown", (event) => {
   const { clientX: x, clientY: y, timeStamp: at } = event;
   const open = document.querySelectorAll(MODAL).length;
   const dialogs = `${openings} ${open}`;
-  const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= DOUBLE_PX;
+  const near = event.pointerType === "touch" ? DOUBLE_TAP_PX : DOUBLE_PX;
+  const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= near;
   changed = dialogs !== last.dialogs || (second && last.stray);
   last = { x, y, at, dialogs, stray: second && changed };
   if (last.stray) event.stopImmediatePropagation();

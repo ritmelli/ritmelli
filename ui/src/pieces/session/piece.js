@@ -3,6 +3,7 @@ import { said } from "../../texts.js";
 import { apart } from "../apart.js";
 import { icon } from "../icons.js";
 import { leaves } from "../overlay.js";
+import { countOwnPresses } from "../press.js";
 import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
 
@@ -19,17 +20,15 @@ document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.me
  * music where this version can, and the key that stops it shows as long as it goes. A session that ended by itself
  * leaves the reason, for the roles that see it, until the person closes it or the state drops it.
  *
- * A click of a mouse, a pen or a finger counts only when its press began on the same key: the alert can come, change or
- * leave between the two, and the click of a finger lands on what is under it by then. One that does not count gives the
- * focus back to what had it before the press, since the browser moves it to what the finger left. The second click of a
- * double click on End or on the close button acts on nothing that moved up there. When the key with the focus leaves,
- * the focus goes to the other key of the alert, or with the alert gone to the search pill, or on the phone to the first
- * button under it. It leaves the alert too when another session takes the place of the one it was on, as after Join in
- * the dialog of an offer, so a key typed next answers nothing for the new one.
+ * A click of a mouse, a pen or a finger counts only when its press began on the same part: a key of the alert, the rest
+ * of it, or none of it. One that does not count gives the focus back to what had it before the press. The second click
+ * of a double click on End or on the close button acts on nothing that moved up there. When the key with the focus
+ * leaves, the focus goes to the key in its place, or with the alert gone to what `near` finds.
  * @param {HTMLElement} root
  * @param {Tools} tools
+ * @param {() => HTMLElement | undefined} near
  */
-export function mount(root, { send, mirror, t }) {
+export function mount(root, { send, mirror, t }, near) {
   root.className = "glass-floating";
   root.innerHTML = `<p role="status"><strong></strong><span></span></p><div class="keys">
 <button class="mic" type="button"></button><button class="end" type="button"></button>
@@ -41,12 +40,6 @@ export function mount(root, { send, mirror, t }) {
   refract(root, "floating");
   const phone = mirror.role === "phone";
   let closed = false;
-  /** @type {SessionCurrent | null | undefined} */
-  let last;
-  let press = { key: /** @type {Element | null} */ (null), focus: /** @type {Element | null} */ (null) };
-
-  /** @param {EventTarget | null} target */
-  const keyAt = (target) => (target instanceof Element && root.contains(target) ? target.closest("button") : null);
 
   /**
    * @param {HTMLElement} element
@@ -64,16 +57,23 @@ export function mount(root, { send, mirror, t }) {
     return phone ? voice : `${t("session.music")} ${voice}`;
   }
 
+  /**
+   * Moves the focus on from `held`, which has it or had it before a dialog, when that is a key of the alert that left,
+   * or any key of it after Join in the dialog of an offer: a key typed next then answers nothing for the new session.
+   * @param {Element | null} held
+   * @param {boolean} [joined]
+   */
+  function refocus(held, joined = false) {
+    if (!held || !root.contains(held) || (seen(held) && !joined)) return;
+    const next = root.hidden || joined ? near() : end.hidden ? close : end;
+    next?.focus({ preventScroll: true });
+  }
+
   function draw() {
     const { current, ended, voice_ready: voiceReady } = mirror.state.session ?? {};
-    if (!ended) closed = false;
-    const connects = current?.status === "connecting" && last?.status !== "connecting";
-    const begins = Boolean(current) && (connects || current?.place !== last?.place);
-    last = current;
     const held = document.activeElement;
-    const showed = !root.hidden;
+    if (!ended) closed = false;
     root.hidden = !current && (!ended || closed);
-    if (showed && root.hidden) leaves();
     mic.hidden = !current || !mirror.caps.includes("session_voice") || !(voiceReady || current.voice);
     end.hidden = !current;
     close.hidden = Boolean(current);
@@ -85,27 +85,24 @@ export function mount(root, { send, mirror, t }) {
       write(title, t("session.over"));
       write(line, said({ ...ended, params: { ...ended.params, name: apart(`${ended.params.name}`) } }));
     }
-    if (!held || !root.contains(held) || (seen(held) && !begins)) return;
-    const near = [...document.querySelectorAll("#search .pill, #session ~ * button")].find(seen);
-    const next = root.hidden || begins ? near : current ? end : close;
-    /** @type {HTMLElement | undefined} */ (next)?.focus({ preventScroll: true });
+    refocus(held);
   }
 
-  addEventListener("pointerdown", (event) => {
-    press = { key: keyAt(event.target), focus: document.activeElement };
-  }, true);
-  addEventListener("click", (event) => {
-    if (!event.pointerType || keyAt(event.target) === press.key) return;
-    event.stopImmediatePropagation();
-    if (press.focus === document.body) /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
-    else /** @type {HTMLElement | null} */ (press.focus)?.focus({ preventScroll: true });
-  }, true);
+  countOwnPresses((target) => [target instanceof Element && root.contains(target) && target.closest("button")], (focus) => {
+    if (focus === document.body) /** @type {HTMLElement | null} */ (document.activeElement)?.blur();
+    else /** @type {HTMLElement | null} */ (focus)?.focus({ preventScroll: true });
+  });
   mic.addEventListener("click", () => told(send("session_voice", { on: !mirror.state.session?.current?.voice })));
-  end.addEventListener("click", () => told(send("end_session", {})));
+  end.addEventListener("click", () => {
+    leaves();
+    told(send("end_session", {}));
+  });
   close.addEventListener("click", () => {
+    leaves();
     closed = true;
     draw();
   });
   mirror.subscribe(draw);
   draw();
+  return { refocus };
 }
