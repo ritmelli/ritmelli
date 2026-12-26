@@ -1,0 +1,13 @@
+{
+  "caught": [
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T17:40:30+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/audio/a_to_b_drop_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:44:33+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:44:33+00:00", "tool": "pytest"},
+    {"file": "zz_plants.py", "rule": "E401", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "I001", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "E702", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "E741", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff check"},
+    {"file": "zz_plants.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:49:46+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "a9d062a1633f748137c71718b2acfd48d4a4bdddfe7f5f9ab174ada8cd550b18"
+}
