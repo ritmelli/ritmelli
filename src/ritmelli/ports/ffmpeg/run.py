@@ -224,14 +224,19 @@ class FileLoudness:
     def __init__(self, ffmpeg: Path) -> None:
         self._ffmpeg = ffmpeg
         self._lock = threading.Lock()
-        self._children = WeakValueDictionary[str, Child]()
+        self._children = WeakValueDictionary[threading.Event, Child]()
         self._stopped = False
 
     def measure(
         self, stream: str, done: Callable[[float | None], None]
     ) -> Callable[[], None]:
-        threading.Thread(target=lambda: done(self._lufs(stream)), daemon=True).start()
-        return lambda: self._kill(stream)
+        """What it returns cancels this measure, and no other, from now on: also before
+        its ffmpeg opens."""
+        cancelled = threading.Event()
+        threading.Thread(
+            target=lambda: done(self._lufs(stream, cancelled)), daemon=True
+        ).start()
+        return lambda: self._cancel(cancelled)
 
     def stop(self) -> None:
         with self._lock:
@@ -239,23 +244,24 @@ class FileLoudness:
             for child in self._children.values():
                 child.kill()
 
-    def _kill(self, stream: str) -> None:
+    def _cancel(self, cancelled: threading.Event) -> None:
         with self._lock:
-            if (child := self._children.get(stream)) is not None:
+            cancelled.set()
+            if (child := self._children.get(cancelled)) is not None:
                 child.kill()
 
-    def _lufs(self, stream: str) -> float | None:
+    def _lufs(self, stream: str, cancelled: threading.Event) -> float | None:
         head = [str(self._ffmpeg), "-nostdin", "-nostats", "-hide_banner", "-i", stream]
         tail = ["-vn", "-ac", str(CHANNELS), "-ar", str(RATE), "-af"]
         argv = [*head, *tail, "ebur128=framelog=quiet", "-f", "null", "-"]
         with self._lock:
-            if self._stopped:
+            if self._stopped or cancelled.is_set():
                 return None
             try:
                 child = spawn_below_normal_with_stderr(argv, MEASURE_S)
             except OSError:
                 return None
-            self._children[stream] = child
+            self._children[cancelled] = child
         found = INTEGRATED.findall(child.stdout.read())
         good = (0,) if found else ()
         exit_of(child, good, streaming=False, measures_loudness=1)

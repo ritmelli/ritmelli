@@ -1,26 +1,29 @@
-import contextlib
 import itertools
 from io import BytesIO
 from pathlib import Path
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
 from ritmelli import diagnostics
 from ritmelli.audio.growing import Growing
-from ritmelli.audio.messages import RATE
+from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.ffmpeg.run import FfmpegFailed
 from ritmelli.ports.ffmpeg.run_test import FFMPEG, FORBIDDEN, exited, of_ffmpeg, told
+from ritmelli.ports.ffmpeg.tuning import EXIT_S
 from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child_exit_test import KILLED, PYTHON, WORKS_ON
 from ritmelli.reports.allowlist_test import SECRETS
 
 STREAM = f"https://127.0.0.1/{SECRETS}"
 NOT_A_SOUND = 0xBEBBB1B7
+TOO_MANY_REQUESTS = 3335375624
+UNAVAILABLE = 2812791304
+GONE = 2812791560
 
 
 def dying() -> Mock:
@@ -34,24 +37,40 @@ def test_a_decoder_that_failed_or_gave_no_sound_is_told_with_the_http_code_it_go
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def ended(
-        code: int | None, frames: int = 0, cause: process.Cause | None = None
-    ) -> list[Record]:
+        code: int | None,
+        frames: int = 0,
+        cause: process.Cause | None = None,
+        block: int = RATE,
+    ) -> tuple[list[int | None], list[Record]]:
+        """The exit code in the error of the last read, if any, and what was told."""
         child = exited(bytes(frames * run.FRAME_BYTES), code, cause)
         monkeypatch.setattr(run, "spawn", Mock(return_value=child))
         decoder = run.decoder(FFMPEG)(STREAM, 0.0)
-        with contextlib.suppress(FfmpegFailed):
-            while decoder.read(RATE) is not None:
+        try:
+            while decoder.read(block) is not None:
                 pass
-        return told(recorded)
+        except FfmpegFailed as error:
+            return [error.returncode], told(recorded)
+        return [], told(recorded)
 
-    refused = of_ffmpeg(exit=FORBIDDEN, http=403, frames=0, streaming=True)
-    assert ended(FORBIDDEN) == [refused]
-    broken = of_ffmpeg(exit=0xFFFFFFFB, frames=RATE, streaming=True)
-    assert ended(0xFFFFFFFB, 3 * RATE) == [broken]
-    assert ended(1, 1) == [of_ffmpeg(exit=1, frames=1, streaming=True)]
-    assert ended(None, 1) == [of_ffmpeg(late=1, frames=1, streaming=True)]
-    assert ended(0) == [of_ffmpeg(exit=0, frames=0, streaming=True)]
-    assert ended(0, 1) == ended(1, cause="app") == ended(None, cause="app") == []
+    def failed(code: int, **numbers: float) -> tuple[list[int], list[Record]]:
+        return [code], [of_ffmpeg(exit=code, streaming=True, **numbers)]
+
+    assert ended(FORBIDDEN) == failed(FORBIDDEN, http=403, frames=0)
+    assert ended(TOO_MANY_REQUESTS) == failed(TOO_MANY_REQUESTS, http=429, frames=0)
+    assert ended(UNAVAILABLE) == failed(UNAVAILABLE, frames=0)
+    assert ended(GONE) == failed(GONE, frames=0)
+    assert ended(0xFFFFFFFB, 3 * RATE) == failed(0xFFFFFFFB, frames=RATE)
+    assert ended(1, 1) == failed(1, frames=1)
+    assert ended(1, 3 * BLOCK, block=BLOCK) == failed(1, frames=3 * BLOCK)
+    assert ended(1, RATE + BLOCK, block=BLOCK) == failed(1, frames=RATE)
+    assert ended(1, RATE + 1, block=RATE + 1) == failed(1, frames=RATE)
+    late = of_ffmpeg(late=1, frames=1, streaming=True)
+    assert ended(None, 1) == ([None], [late])
+    assert ended(0) == ([], [of_ffmpeg(exit=0, frames=0, streaming=True)])
+    assert ended(0, 1) == ([], [])
+    assert ended(1, cause="app") == ([1], [])
+    assert ended(None, cause="app") == ([None], [])
 
 
 def test_the_error_of_a_waveform_is_a_known_failure_with_the_exit_code(
@@ -101,13 +120,17 @@ def test_an_ffmpeg_that_died_while_the_app_wrote_to_it_is_told_with_its_own_code
     assert told(recorded) == [of_ffmpeg(exit=183, frames=0, streaming=True)]
 
 
-def test_a_skip_that_comes_once_the_sound_ended_does_not_hide_why_it_ended(
+def test_a_skip_that_comes_once_the_sound_ended_does_not_hide_why_or_when_it_ended(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    clock, waits = Mock(return_value=10.0), list[float]()
+    monkeypatch.setattr(run.time, "monotonic", clock)
     opened = dying()
     child = process.Child(opened)
 
-    def skipped(_timeout: float) -> None:
+    def skipped(timeout: float) -> None:
+        waits.append(timeout)
+        clock.return_value = 12.5
         child.kill()
 
     opened.wait.side_effect = skipped
@@ -115,4 +138,26 @@ def test_a_skip_that_comes_once_the_sound_ended_does_not_hide_why_it_ended(
     monkeypatch.setattr(run, "spawn", Mock(return_value=child))
     with pytest.raises(FfmpegFailed):
         run.decoder(FFMPEG)(STREAM, 0.0).read(1)
+    assert (waits, recorded[0]["numbers"]["seconds"]) == ([EXIT_S], 2.5)
     assert told(recorded) == [of_ffmpeg(exit=183, frames=0, streaming=True)]
+
+
+def test_a_cancel_holds_before_its_measure_starts_and_reaches_no_other_of_the_file(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    thread, spawn, terminate, done = Mock(), Mock(), Mock(), Mock()
+    monkeypatch.setattr(run.threading, "Thread", thread)
+    monkeypatch.setattr(run, "spawn_below_normal_with_stderr", spawn)
+    monkeypatch.setattr(process, "terminate", terminate)
+    loudness = run.FileLoudness(FFMPEG)
+    cancels = [loudness.measure("gone.webm", done) for _ in range(3)]
+    starts = [each.kwargs["target"] for each in thread.call_args_list]
+    cancels[0]()
+    starts[0]()
+    assert (spawn.mock_calls, done.mock_calls, recorded) == ([], [call(None)], [])
+    opened = [exited(b"", None), exited(b"", None)]
+    spawn.side_effect = opened
+    starts[1]()
+    starts[2]()
+    cancels[1]()
+    assert terminate.mock_calls == [call(opened[0].pid)]

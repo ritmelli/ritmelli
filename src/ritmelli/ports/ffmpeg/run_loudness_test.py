@@ -74,6 +74,7 @@ def test_with_no_ffmpeg_there_is_no_loudness(tmp_path: Path) -> None:
     done = queue.SimpleQueue[float | None]()
     run.FileLoudness(tmp_path / "ffmpeg.exe").measure("a.wav", done.put)()
     assert done.get(timeout=4) is None
+    assert measured(tmp_path / "ffmpeg.exe", "a.wav") is None
 
 
 @pytest.mark.timeout(5)

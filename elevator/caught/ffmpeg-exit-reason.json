@@ -1,7 +1,8 @@
 {
   "caught": [
     {"file": "src/ritmelli/ports/ffmpeg/progressive_test.py", "rule": "PLR0915", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"},
-    {"file": "src/ritmelli/ports/ffmpeg/run.py", "rule": "W505", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"}
+    {"file": "src/ritmelli/ports/ffmpeg/run.py", "rule": "W505", "time": "2026-12-26T06:55:34+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/ffmpeg/run_exit_test.py", "rule": "W505", "time": "2026-12-26T15:49:38+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "e5c9a79bad72fd088a84a8f371cdffe565d8912e06ef97c8af1372be0ded568a"
+  "fingerprint": "5a70f8bb95ac1109c8c279550e244697384acc67ac40ec0cd6a519fb14941cba"
 }
