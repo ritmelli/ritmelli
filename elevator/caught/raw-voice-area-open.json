@@ -3,5 +3,5 @@
     {"file": "filter/bench/raw_voice_open_test.py", "rule": "I001", "time": "2026-12-26T17:33:03+00:00", "tool": "ruff check"},
     {"file": "filter/bench/raw_voice_open_test.py", "rule": "PLR0915", "time": "2026-12-26T18:28:01+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "d374980416f96cc76a0bb3508ab24d911a17f9eed686bf0fb1d000342eb9db0d"
+  "fingerprint": "8ac54e5d4db97848951bbe7bd5687573b4632ab084ee21e01fa15c1c558ef895"
 }
