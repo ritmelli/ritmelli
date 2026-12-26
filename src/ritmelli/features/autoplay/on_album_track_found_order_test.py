@@ -13,6 +13,7 @@ from ritmelli.features.autoplay.on_album_track_found_test import (
 )
 from ritmelli.features.autoplay.on_similar_found_test import RECORD
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, VideoTempo
+from ritmelli.features.library.on_analysis_failed_test import PLAYING
 from ritmelli.features.library.ops.rows_to_keep_test import FULL, LISTED
 from ritmelli.features.library.state import AnalysisAsked, LibraryState, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -79,8 +80,7 @@ def test_past_the_limit_a_clip_whose_album_track_is_left_out_keeps_its_row(
 
 
 def test_the_transition_is_told_before_the_record_on_the_deck_is_asked() -> None:
-    deck = PlaybackState(Track("shelf:r1", "One"), "playing")
-    start = State().put(deck).put(LibraryState(shelf=(RECORD,)))
+    start = PLAYING.put(LibraryState(shelf=(RECORD,)))
     start = start.put(QueueState(items=(VIDEO,))).put(AutoplayState(settled=True))
     events = (NextChanged(swapped=True), AnalysisAsked(RECORD))
     assert swap_for_album_track(start, found(COVER)).events == events

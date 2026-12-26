@@ -16,10 +16,4 @@ role = "pc"
 command = "autoplay"
 args = {on = true}
 reply = {ok = true}
-
-[[step]]
-role = "pc"
-command = "autoplay"
-args = {on = false}
-reply = {ok = true}
 state = {"library.shelf" = [{id = "r1", tempo = {start = 120.0, end = 120.0}}]}

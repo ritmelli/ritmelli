@@ -49,7 +49,7 @@ def test_the_chain_skips_a_similar_clip_whose_album_lookup_has_not_answered(
     assert ask_tempo(start) == Outcome(after, effects=(resolve,))
 
 
-def test_while_the_transition_is_planned_it_only_looks_again_in_1_s() -> None:
+def test_while_the_transition_is_planned_it_only_looks_again() -> None:
     start = State().put(DECK).put(QUEUE).put(AutoplayState(settled=True))
     planning = start.put(TransitionState(stage="planning"))
     again = Wait(1.0, lane="autoplay.tempo")
