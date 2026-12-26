@@ -11,10 +11,10 @@ from ritmelli.kernel import Constant
 
 FRAME = 480
 CUTOFF = Constant(
-    0.4375,
-    "of 24 kHz",
-    why="This is 10.5 kHz, above nearly all of speech, and the low-pass is halfway down"
-    " there. What is still loud past 12 kHz folds back into the voice as a hiss.",
+    10500,
+    "Hz",
+    why="Above nearly all of speech, and the low-pass is halfway down there. What is"
+    " still loud past 12 kHz folds back into the voice as a hiss.",
 )
 TAPS = Constant(
     61,
@@ -26,7 +26,7 @@ TAPS = Constant(
 
 def low_pass() -> NDArray[np.float64]:
     at = np.arange(TAPS) - (TAPS - 1) / 2
-    weights = np.sinc(CUTOFF * at) * np.hamming(int(TAPS))
+    weights = np.sinc(2 * CUTOFF / RATE * at) * np.hamming(TAPS)
     return weights / weights.sum()
 
 
@@ -42,12 +42,9 @@ class To24k:
         self._to48k = To48k(RATE)
         self._left = np.zeros(len(LOW_PASS) - 2)
 
-    def follows(self, block: RawBlock) -> bool:
-        return self._next == (block.generation, block.start)
-
     def __call__(self, block: RawBlock) -> NDArray[np.int16]:
         """One row for each frame. A block has at most one second, and may be empty."""
-        if not self.follows(block):
+        if self._next != (block.generation, block.start):
             self.__init__()
         self._next = block.generation, block.start + len(block.pcm)
         at48k = self._to48k((block.pcm,), block.rate) if len(block.pcm) else block.pcm
