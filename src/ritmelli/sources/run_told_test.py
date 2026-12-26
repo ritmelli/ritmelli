@@ -209,8 +209,8 @@ def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(
     child = Mock()
     opened = Mock(return_value=child)
     monkeypatch.setattr(children, "open_child", opened)
-    late = 5.0 + run.FIND_TIMEOUT - children.EARLY
-    for name, at in (("similar", late - 0.1), ("similar", late), ("download", 9e9)):
+    early, late = 4.0 + run.FIND_TIMEOUT, 5.0 + run.FIND_TIMEOUT - children.LATE_MARGIN
+    for name, at in (("similar", early), ("similar", late), ("download", 9e9)):
         now[0] = 5.0
         ASKED[name](lambda _: None)
         now[0] = at

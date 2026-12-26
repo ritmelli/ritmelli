@@ -25,7 +25,7 @@ IDLE = Constant(180, "s", why="YouTube drops a connection idle for 240 s.")
 NEAR_END = Constant(60, "s", why="The request after a warm comes seconds later.")
 MISSES = Constant(2, "timeouts", why="One late answer keeps a warm child.")
 RESERVES = Constant(2, "children", why="The deck and the next ask side by side.")
-EARLY = Constant(0.1, "s", why="Windows can end a wait up to two clock ticks early.")
+LATE_MARGIN = Constant(0.1, "s", why="Windows can end a wait two clock ticks early.")
 
 clock = time.monotonic
 numbers = itertools.count()
@@ -198,7 +198,7 @@ def once(
     done: Callable[[Any], None],
 ) -> None:
     answering = Lock()
-    late = math.inf if timeout is None else clock() + timeout - EARLY
+    late = math.inf if timeout is None else clock() + timeout - LATE_MARGIN
 
     def finish(outcome: Any) -> None:
         if answering.acquire(blocking=False):
