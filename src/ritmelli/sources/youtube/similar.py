@@ -2,7 +2,7 @@ import sys
 from collections.abc import Iterable
 from typing import Any
 
-from ritmelli.sources.youtube import client, errors, ids
+from ritmelli.sources.youtube import client, errors, failures, ids
 
 KINDS = {
     "MUSIC_VIDEO_TYPE_ATV": "song",
@@ -17,17 +17,22 @@ def find(
     target: str, count: int, shortest: float, longest: float
 ) -> list[dict[str, Any]]:
     seed = ids.video_id(target)
+    failed: Exception | None = None
     try:
         found = _fitting(_radio(seed, count), seed, shortest, longest)
         reason = "gave no track that fits"
     except Exception as error:
-        found, reason = [], f"failed ({errors.message(error)})"
+        found, reason, failed = [], f"failed ({errors.message(error)})", error
     if not found:
         print(
             f"similar: the YouTube Music radio of {seed} {reason}; using the YouTube Mix",
             file=sys.stderr,
         )
-        found = _fitting(_mix(seed, count), seed, shortest, longest)
+        try:
+            found = _fitting(_mix(seed, count), seed, shortest, longest)
+        finally:
+            if failed is not None:
+                failures.record(failed, "similar", recovered=bool(found))
     return found[:count]
 
 
