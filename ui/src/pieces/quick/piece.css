@@ -52,7 +52,7 @@
   line-height: 19px; color: rgb(243 248 255 / 94%);
 }
 #quick:not(.desk *) .sounds {
-  display: flex; gap: 9px; overflow-x: auto; margin-inline: calc(-1 * var(--bleed)); padding: 5px var(--bleed);
+  display: flex; gap: 9px; overflow: auto hidden; margin-inline: calc(-1 * var(--bleed)); padding: 5px var(--bleed);
   scrollbar-width: none;
 }
 #quick:not(.desk *) .sound {
