@@ -1,0 +1,51 @@
+["session.title"]
+en = "Session in {place}"
+pt = "Sessão em {place}"
+
+["session.over"]
+en = "The session ended"
+pt = "A sessão acabou"
+
+["session.connecting"]
+en = "Connecting…"
+pt = "Conectando…"
+
+["session.lost"]
+en = "The connection dropped. Trying again…"
+pt = "A conexão caiu. Tentando de novo…"
+
+["session.music"]
+en = "The people there choose the music."
+pt = "Quem está lá escolhe a música."
+
+["session.muted"]
+en = "Your voice is muted."
+pt = "A sua voz está cortada."
+
+["session.voice"]
+en = "Your microphone goes along."
+pt = "O seu microfone vai junto."
+
+["session.call_voice"]
+en = "Your voice reaches them only through the call, with the music."
+pt = "A sua voz chega só pela chamada, junto com a música."
+
+["session.call_voice_short"]
+en = "Your voice goes only in the call."
+pt = "A sua voz vai só na chamada."
+
+["session.send_voice"]
+en = "Send microphone"
+pt = "Enviar microfone"
+
+["session.stop_voice"]
+en = "Stop microphone"
+pt = "Parar microfone"
+
+["session.end"]
+en = "End"
+pt = "Encerrar"
+
+["session.close"]
+en = "Close alert"
+pt = "Fechar aviso"

@@ -14,6 +14,7 @@ import { mount as queue, playsRow } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { mount as search } from "../pieces/search/piece.js";
+import { mount as session } from "../pieces/session/piece.js";
 import { mount as shelf } from "../pieces/shelf/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 
@@ -24,7 +25,7 @@ const PANES = {
   player: ["player", "next_line", "mix", "quick"], effects: ["effects", "devices"], queue: ["queue"], shelf: ["search", "shelf"],
   search: [],
 };
-const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "visor"];
+const PLACES = [...Object.values(PANES).flat(), "mini_header", "offline", "session", "visor"];
 /** @type {Record<string, Parameters<typeof icon>[0]>} */
 const ICONS = { effects: "waves-filled", queue: "queue-filled", shelf: "layers-filled" };
 const YOUTUBE = /^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//;
@@ -56,8 +57,9 @@ await new Promise((done) => {
  * on a record opens its menu and leaves the Shelf open, and the Cancel of the search empties it and takes the focus to
  * the Shelf, which puts the keyboard of the phone away.
  * Paste a YouTube link takes a link of YouTube from the clipboard where the browser lets the page read it; over the
- * http of the home network, where it does not, it tells the person to paste in the field. The visor of the transition
- * sits in the player, under the two covers it shows while two tracks cross.
+ * http of the home network, where it does not, it tells the person to paste in the field. The alert of a session stays
+ * over the open pane, on each of them, and the top of the player under it goes to --player-top, for the notice. The
+ * visor of the transition sits in the player, under the two covers it shows while two tracks cross.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -104,7 +106,7 @@ export function mount(root, tools) {
     return open;
   });
   row.append(mute, ...opens);
-  root.append(places.mini_header, ...Object.values(panes), row, places.offline);
+  root.append(places.mini_header, places.session, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
   miniHeader(places.mini_header, tools);
   devices(places.devices, tools);
@@ -116,9 +118,12 @@ export function mount(root, tools) {
   queue(places.queue, tools);
   quick(places.quick, tools);
   search(places.search, tools);
+  session(places.session, tools);
   shelf(places.shelf, tools);
   /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);
   visor(places.visor, tools);
+  const { player: under } = panes;
+  new ResizeObserver(() => document.body.style.setProperty("--player-top", `${under.offsetTop}px`)).observe(under);
   pressUnderFinger(places.devices, "#devices > button");
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");

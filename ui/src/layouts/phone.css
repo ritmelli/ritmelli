@@ -2,9 +2,9 @@
 @import url(phone-search.css);
 @import url(phone-effects.css);
 @import url(phone-queue.css);
-/* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header over
-   the panes, the open pane that scrolls, and the button row under it in the same place on every pane but the search,
-   which takes the whole column with no mini header and no row. */
+/* One column of at most 480 px, also on a wide screen, kept clear of the notch and the home bar: the mini header and
+   the alert of a session over the panes, the open pane that scrolls, and the button row under it in the same place on
+   every pane but the search, which takes the column with no mini header and no row, under the alert alone. */
 [data-role="phone"] { --row-height: 94px; }
 [data-role="phone"] #app {
   display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin-inline: auto;
@@ -19,6 +19,7 @@
 ::view-transition-group(hero-cover) { animation-duration: 220ms; animation-timing-function: var(--spring); }
 .pane { flex: 1; overflow-y: auto; padding: 8px; }
 .pane:focus { outline: none; }
+[data-role="phone"] #session { margin: 8px 8px 0; }
 /* The top of the player: the name of the app, and the magnifier at its right end. */
 #pane-player > header { display: flex; align-items: center; justify-content: space-between; margin: 4px 6px 10px; }
 #pane-player > header > .brand { margin-left: 4px; font-size: 27px; font-weight: 500; letter-spacing: -.024em; color: var(--text); }
@@ -89,8 +90,9 @@
   }
 }
 #notice { bottom: calc(var(--row-height) + 14px + env(safe-area-inset-bottom)); }
-/* On a short screen the quick sounds end right above the row, so on the player the notice sits below the magnifier. */
-[data-pane="player"] #notice { top: calc(60px + env(safe-area-inset-top)); bottom: auto; }
+/* On a short screen the quick sounds end right above the row, so on the player the notice sits below the magnifier,
+   at the same distance from the top of the pane, which layouts/phone.js measures, with the alert of a session or not. */
+[data-pane="player"] #notice { top: calc(60px + var(--player-top, 0px)); bottom: auto; }
 #mix .sliders > .mic-volume { display: none; }
 /* As in v0.7.0, the effects stop growing at 358 px (the inner width of a 390 px phone), centered. The line of the
    audio devices under them, new on the phone, stops with them. */

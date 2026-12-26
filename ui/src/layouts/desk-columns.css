@@ -52,8 +52,8 @@
    its hero: past the padding of the column, level with the top of the cover, from the left of the text to the right of
    the column, which the hero gives in --hero-cover-top and --hero-text-left, and no taller than the room the hero keeps
    above its text, less a gap that keeps it off that text. There it takes no room in the column, and the hero keeps its
-   place. layouts/desk.js lays it there while its whole text fits and the alert of YouTube down does not lie there,
-   and else at the top of the column. */
+   place. layouts/desk.js lays it there while its whole text fits, the alert of YouTube down does not lie there and
+   no alert of a session shows, and else at the top of the column. */
 .desk > .column:has(.hero-normal:not([hidden])) > #shelf-unread[data-over-hero] {
   position: absolute; top: calc(var(--room) + var(--hero-cover-top));
   left: calc(var(--room) + var(--hero-text-left)); right: var(--room);
@@ -70,13 +70,17 @@
    no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
    with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
-   takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue keeps that room under
-   the warning too. Over the open queue the notice can lie on the records, so one with no key lets the press through,
+   or of the alert of a session takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the
+   queue keeps that room under them too. In a window too low for all of it, the queue keeps its top, its heading and
+   one song, and lies over the alerts until it shuts.
+   Over the open queue the notice can lie on the records, so one with no key lets the press through,
    and the next record can be taken from under it. Over the dialog of a session, which opens again when the app refuses
    its answer, the notice goes to the top, off the keys. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
+  width: 390px;
+  max-height: max(156px, 100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room)
+    - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }
@@ -86,10 +90,12 @@
 :root:has(#queue:popover-open) #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
 #notice[popover] { top: auto; overflow: visible; }
 :root:has(#offer dialog:modal) #notice { top: 12px; }
-/* The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
+/* The alert of a session sits centered at the top of the left column and scrolls with it.
+   The alert of YouTube down scrolls with the hero in the left column, under the search. In a wide window it lies over
    the text of the hero when that text shows, at the position and width measured by the layout. In the compact window
    or with that text hidden, the alert sits centered above the hero, as in the approved prototype. */
 .desk > .column { position: relative; }
+.desk #session { justify-self: center; width: min(100%, 620px); }
 .desk #youtube_down:not([data-over]) { justify-self: center; width: min(100%, 498px); }
 .desk #youtube_down[data-over] { position: absolute; top: var(--alert-top); left: var(--alert-left); width: var(--alert-width); }
 

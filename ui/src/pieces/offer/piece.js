@@ -1,5 +1,6 @@
 import { notice } from "../../notice.js";
 import { said } from "../../texts.js";
+import { apart } from "../apart.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 
@@ -7,15 +8,6 @@ import { refract } from "../refraction.js";
 
 const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet" });
 document.head.append(Object.assign(sheet, { href: new URL("piece.css", import.meta.url).href }));
-
-/**
- * A name that other people wrote, set apart so its writing direction does not reach the words around it. The marks of
- * direction inside it go, since one of them can end that.
- * @param {string} name
- */
-function apart(name) {
-  return `\u2068${name.replace(/\p{Bidi_Control}/gu, "")}\u2069`;
-}
 
 /**
  * The dialog that asks whether to join the session of a link: who invites and to which place, what the people there can

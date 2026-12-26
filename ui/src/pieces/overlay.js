@@ -40,8 +40,8 @@ let openings = 0;
  */
 let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
 /**
- * Whether a dialog opened or closed between the last press and the one before it, or that one was stray and the last
- * one follows it as fast and as near: each later click of a fast run is dropped too.
+ * Whether a dialog opened or closed, or an alert left, between the last press and the one before it, or that one was
+ * stray and the last one follows it as fast and as near: each later click of a fast run is dropped too.
  */
 let changed = false;
 let touchTimer = 0;
@@ -90,6 +90,14 @@ export function pageKeyActs(event) {
  */
 export function browserKeeps(target) {
   return Boolean(document.querySelector(COVERS)) || typed(target);
+}
+
+/**
+ * Counts what leaves the page with no dialog, such as an alert, as a dialog that closed: the second click of a double
+ * click on it lands on what moved there, and acts on nothing either.
+ */
+export function leaves() {
+  openings += 1;
 }
 
 /** @param {EventTarget | null} target */
