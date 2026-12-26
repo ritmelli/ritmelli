@@ -12,6 +12,15 @@
   `uv run python <scratch>/own_change.py origin/<base>`, give one id each, and the pushes are the distinct ids minus
   one. Read the runs with `gh api` on the runs of `budget.yml`, as the step does. Never trust a count another agent
   handed you.
+- After the third push, and never before it, a finding that needs a change in the diff may stay open when it is one of
+  these two. Any other closes the PR.
+  - Its fix changes neither what the app does nor the result of a test, such as a repeated line or value in a test, a
+    name, or a text that only people who write code read. A test that passes with the code broken is not one of these.
+  - `main` already has it, and the PR does not make it worse.
+
+  The author records it, and its `Round <n>` line names the issue and says "left open after the third push". When no
+  other finding is open, `No open findings, besides #<n>, ...` takes the place of `No open findings.`. The final
+  reviewer decides whether it holds the PR.
 - A proof or a test that changes the machine writes down first what it will change, undoes it at the end, also when it
   fails, and checks that it is back. Never touch an installed Ritmelli or its data folder: use a copy.
 - Never run `tools/mutation/mutate.py` on your machine over a commit that changes `src/ritmelli/app.py` or

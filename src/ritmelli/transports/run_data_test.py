@@ -12,7 +12,6 @@ import pytest
 
 from ritmelli.audio.effects import PositionRead, ReadPosition
 from ritmelli.audio.run import meter
-from ritmelli.diagnostics.calls import Record
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import SoundStarted
 from ritmelli.features.voice.state import VoiceSoundStarted
@@ -23,6 +22,7 @@ from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.setup_choice import Refusal
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.window import run as window
 from ritmelli.reports import consent
 from ritmelli.reports.installation import Installation
@@ -30,6 +30,7 @@ from ritmelli.sources import children, mock
 from ritmelli.sources.effects import FindSimilar
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run
+from ritmelli.transports.run_journal_test import told
 from ritmelli.transports.run_test import asked, cold, heard, quiet
 from ritmelli.transports.run_test import first as first
 
@@ -178,6 +179,11 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         happened.append(event)
         real_post(keeper, event)
 
+    def stall_watched() -> Callable[[], None]:
+        threads = str(threading.enumerate())
+        happened.append(("stall watch started", "run_until_complete" in threads))
+        return lambda: happened.append("stall watch stopped")
+
     def watched(
         snapshot: object, read: object, data_folder: Path, /
     ) -> Callable[[], None]:
@@ -200,6 +206,7 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
     monkeypatch.setattr(Keeper, "start", start)
     monkeypatch.setattr(Keeper, "stop", stop)
     monkeypatch.setattr(Keeper, "post", post)
+    monkeypatch.setattr(stall_watch, "start", stall_watched)
     monkeypatch.setattr(watch, "start", watched)
     run.served(0).close()
     shown = LibraryState(unread=("library/library.json",))
@@ -213,7 +220,9 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
         "keeper started",
         ("watch started", Keeper.snapshot, meter, tmp_path / "Ritmelli"),
         CoversDue(),
+        ("stall watch started", True),
         "keeper stopped",
+        "stall watch stopped",
         "watch stopped",
         "sound stopped",
         "closed",
@@ -221,12 +230,12 @@ def test_the_sources_and_the_sound_start_before_the_keeper_and_stop_after_it(
 
 
 def test_an_error_nobody_caught_while_the_app_runs_is_a_fault(
-    first: list[object], recorded: list[Record], monkeypatch: pytest.MonkeyPatch
+    first: list[object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def show(*_: object) -> None:
         logging.getLogger("aiohttp.server").error("x", exc_info=LookupError())
 
     monkeypatch.setattr(window, "show", show)
     assert run.main([]) == 0
-    faults = [told["where"] for told in recorded if told["kind"] == "fault"]
+    faults = [each["where"] for each in told(tmp_path) if each["kind"] == "fault"]
     assert faults == ["aiohttp.server"]

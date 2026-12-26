@@ -7,7 +7,9 @@ from ritmelli.ports.win_volume.run import Devices
 
 
 def watch(
-    read: Callable[[], Devices], on_change: Callable[[Devices], None]
+    read: Callable[[], Devices],
+    on_change: Callable[[Devices], None],
+    on_same: Callable[[Devices], None],
 ) -> Callable[[], None]:
     stopped = Event()
 
@@ -16,7 +18,9 @@ def watch(
         while not stopped.wait(WATCH_S):
             try:
                 devices = read()
-                if devices != seen:
+                if devices == seen:
+                    on_same(devices)
+                else:
                     seen = devices
                     on_change(devices)
             except Exception as error:

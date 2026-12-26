@@ -141,4 +141,5 @@ def test_a_browser_that_writes_more_than_its_pipe_holds_after_its_address_is_rea
     answers = {READY: spoke.exists} | FLAT
     code, _, _ = shoot(monkeypatch, answers, options(tmp_path, "1366x768"), None)
     said = "PASS browser\nPASS ready\nPASS fits 1366x768\nPASS texts\n"
+    assert (tmp_path / "shot.png").exists()
     assert (code, capsys.readouterr().out) == (0, said)

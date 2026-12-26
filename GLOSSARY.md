@@ -79,6 +79,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)
 - fatia = slice
 - ficha = kind (a kind of change, in kinds.toml)
+- fila em disco = spool (the folder where a report waits until it leaves the PC, with the last ones that left)
 - fileira dos botões = button row (the four round buttons at the bottom of the phone: Mute voice and the panes Effects, Queue and Shelf; they never move from one pane to another)
 - filho = child (the same exe in a process of its own, running the code of one source in `--source` or the voice changer in `--voice-changer`, so the app never imports it)
 - filho vivo = live child (a child that answers many requests with its libraries already loaded)
@@ -137,6 +138,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - passagem = transition (the track on air gives way to the first of the queue with no gap, both sounding together for a while)
 - passagem de volume = volume transition (only the volumes cross)
 - passagem no tempo = beat transition (the next one's first beat falls on a beat of the outgoing one)
+- passo = step (one command, event or effect that the keeper ran, as a journal record: its name, the role that asked or the feature that reacted, how it ended, how long it took, how many that only repeat came before it, and the fields that can hold only yes, no or a word of the source; nothing else it held, such as a title or a duration)
 - pasta de dados = data folder (where the data of a person lives: %LOCALAPPDATA%\Ritmelli, or %LOCALAPPDATA%\Vitrola when only Vitrola is there, or when the `library.json` of Ritmelli has no records and the one of Vitrola has)
 - pasta protegida = protected folder
 - peça = piece (a part of the page, in `ui/src/pieces/<piece>/`, with its piece.js, its piece.css, and its texts.toml when it shows text)
@@ -165,9 +167,11 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - quadro da pilha = stack frame (one place of the stack of an error or of a thread: its file, function and line; the last frame of a record is where the error broke or where the thread stands; not a frame of the sound)
 - queda = outage (why a hosted page is not live now)
 - queda nativa = native crash (a process that died inside a DLL or an exe, with no error of Python: the number Windows gave it, such as `0xC0000005`, and the module it died in, with its version and the address, or only `other`)
+- quem gravou = written by (the run of the app that wrote a journal record, as its version, its commit and its Windows; after an update it is not the app of now)
 - raia = lane (an effect label: an event older than the newest effect of its lane is dropped)
 - rampa da que sai = outgoing ramp (the slow way of the track on air from its own speed to the one it plays the overlap at, at most 2%, before the next one comes in)
 - rampa de volta = return ramp (the slow way back of the next track to its own tempo)
+- rascunho = draft (a report a person asked for, as they read it before it is kept)
 - reação = reaction
 - realce = sheen (the soft light that follows the pointer over a glass control)
 - rede do compasso = downbeat model (the model that finds the beats and the downbeats; without it the transition goes on without them)
@@ -216,6 +220,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - véu = veil (the dark layer behind an open dialog or the open search)
 - vidro = glass (a surface that blurs and saturates the page behind it, in one of the three tiers)
 - vigia = watch (the thread that looks at the app at a steady pace and runs the health rules; it changes nothing)
+- vigia das travas = stall watch (the thread that asks the sound again and again whether it goes on, and records one that does not)
 - vista = pane (what the middle of the phone shows, one at a time: the player, the effects, the queue, the shelf or the search)
 - volta = lap (the time between two tops of the loop of the sound thread)
 - voz crua = raw voice (the microphone before the music, the effect and the mute)
