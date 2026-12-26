@@ -129,7 +129,7 @@ try {
   Close-App $opened
 
   # The host of the runner puts the clock right again within seconds.
-  Stop-Service w32time -Force; "  w32time $((Get-Service w32time).Status), vmictimesync $((Get-Service vmictimesync -ErrorAction SilentlyContinue).Status)"
+  Stop-Service vmictimesync, w32time -Force; "  w32time $((Get-Service w32time).Status), vmictimesync $((Get-Service vmictimesync -ErrorAction SilentlyContinue).Status)"
   foreach ($when in 'during', 'after') {
     "`n======== a new data folder: the clock goes 10 minutes back $when the run that crashes before its first read"
     Use-NewData "clock-$when"
@@ -172,7 +172,7 @@ try {
   if ($opened -and -not $opened.HasExited) { Stop-Process -Id $opened.Id -Force -ErrorAction SilentlyContinue }
   Clear-Left
   Remove-TestHook
-  Start-Service w32time -ErrorAction SilentlyContinue
+  Start-Service vmictimesync, w32time -ErrorAction SilentlyContinue
   if (Test-Path $logs) { '--- run.err'; Get-Content -LiteralPath "$logs\run.err" -Tail 25 -ErrorAction SilentlyContinue }
 }
 if ($script:bad) { $script:bad | ForEach-Object { "WRONG $_" }; throw 'THE CRASH: WRONG' }
