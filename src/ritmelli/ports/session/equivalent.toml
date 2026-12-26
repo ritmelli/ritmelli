@@ -21,3 +21,9 @@ file = "src/ritmelli/ports/session/audio_link.py"
 function = "<module>"
 change = "('again', 'next_link', 'never') -> ('again', 'next_link')"
 why = "Only pyright reads the values of After: no code checks an answer against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/lines.py"
+function = "ChildLine.event_of"
+change = "return None -> pass"
+why = "The last case ends the function, which then gives None by itself. pyright asks for that case, and RET503 of ruff for its return."
