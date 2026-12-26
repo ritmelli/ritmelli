@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from ritmelli.audio.core.mixer import Decoded
@@ -41,17 +43,34 @@ def test_a_quick_sound_plays_over_the_music_once_ready_then_is_done() -> None:
 def test_a_duck_ramps_down_in_a_block_and_back_at_its_frame_with_no_event() -> None:
     parts = Parts(Load(1, 0, 1, 0.0))
     parts.mixer.render()
-    parts.put(1.0, 1.0, 1.0, 1.0)
-    parts.mixer.render()
-    parts.put(1.0)
+    parts.play(1.0)
     parts.inbox.extend([MusicGain(1.0), DuckGame(20.0, 2 * BLOCK)])
     heard = list[tuple[float, float, float]]()
-    for _ in range(4):
+    for _ in range(103):
+        parts.put(1.0)
         game = parts.mixer.render().game
         heard.append((float(game[0, 0]), float(game[-1, 0]), parts.levels.now["track"]))
-    ducked = [(1.0, 0.1, 0.1), (0.1, 0.1, 0.1), (0.1, 1.0, 1.0), (1.0, 1.0, 1.0)]
-    assert np.allclose(heard, ducked)
+    back = [10 ** ((0.2 * block - 20) / 20) for block in range(101)]
+    ends = [0.1, *back, 1.0]
+    starts = [1.0, *ends[:-1]]
+    assert np.allclose(heard, list(zip(starts, ends, ends, strict=True)))
+    assert heard[-1] == (1.0, 1.0, 1.0)
     assert list(parts.outbox) == [Started(1, BLOCK, 0.0)]
+
+
+def test_a_stronger_duck_goes_down_at_once_and_a_weaker_or_a_zero_one_softly() -> None:
+    parts = Parts(MusicGain(0.5), Load(1, 0, 1, 0.0))
+    parts.mixer.render()
+    parts.play(0.5)
+
+    def db(blocks: int, duck: DuckGame) -> list[float]:
+        parts.inbox.append(duck)
+        return [20 * math.log10(4 * parts.play(0.5)[0]) for _ in range(blocks)]
+
+    assert np.allclose(db(3, DuckGame(6.0, BLOCK)), [-6.0, -5.8, -5.6])
+    assert np.allclose(db(2, DuckGame(12.0, 9 * BLOCK)), [-12.0, -12.0])
+    assert np.allclose(db(3, DuckGame(11.5, 9 * BLOCK)), [-11.8, -11.6, -11.5])
+    assert np.allclose(db(2, DuckGame(0.0, 0)), [-11.3, -11.1])
 
 
 def test_quiet_stops_every_quick_sound_and_one_not_ready_never_plays() -> None:

@@ -338,9 +338,10 @@ class SilenceQuickSounds(Effect):
 
 @dataclass(frozen=True)
 class DuckMusic(Effect):
-    """The music in the game goes down `db` decibels for `ms` milliseconds, then back
-    by itself, on a ramp of one block each way; the headphones stay as they are. A new
-    one replaces the one before, and zero in either ends it."""
+    """The music goes down `db` decibels for `ms` milliseconds, in the game and in the
+    headphones, then back by itself: down in one block, back at 20 dB a second. One's
+    own voice in the headphones stays as it is. A new one replaces the one before, and
+    zero in either ends it."""
 
     db: float
     ms: int
