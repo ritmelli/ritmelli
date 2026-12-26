@@ -26,10 +26,6 @@ def _index(ui: Path, version: str, link: str, pictures: Sequence[str] | None, /)
     return page
 
 
-def source_files(root: Path, /) -> list[Path]:
-    return [path for path in (root / "src").rglob("*") if path.is_file()]
-
-
 def files(
     contract: dict[str, Any],
     ui: Path,
@@ -38,7 +34,8 @@ def files(
     pictures: Sequence[str] | None = None,
     /,
 ) -> dict[str, bytes]:
-    kept = [path for path in source_files(ui) if path.name not in LEFT_OUT]
+    found = [path for path in (ui / "src").rglob("*") if path.is_file()]
+    kept = [path for path in found if path.name not in LEFT_OUT]
     versioned = {path.relative_to(ui).as_posix(): path.read_bytes() for path in kept}
     for lang in ("en", "pt"):
         worded = json.dumps(texts(contract, ui, lang))

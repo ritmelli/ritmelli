@@ -27,7 +27,7 @@ def planted(root: Path) -> Path:
         "ui/index.html": INDEX.encode(),
         "ui/src/contract.d.ts": b"export interface State {}\n",
         "ui/src/main.js": b"start();\n",
-        "ui/src/deck/face.woff2": b"\xff\x00",
+        "ui/src/deck/face.woff2": b"\xff\x00\r\n",
         "ui/src/deck/texts.toml": '["deck.next"]\nen = "Next"\npt = "Próxima"\n'.encode(),
     }
     for path, content in tree.items():
@@ -44,7 +44,7 @@ def test_the_page_has_its_link_and_a_folder_of_its_version_with_the_sources_and_
     assert files(contract, planted(tmp_path), "1.2.3", 'src/"&/') == {
         "index.html": MARKED.encode(),
         "1.2.3/src/main.js": b"start();\n",
-        "1.2.3/src/deck/face.woff2": b"\xff\x00",
+        "1.2.3/src/deck/face.woff2": b"\xff\x00\r\n",
         "1.2.3/texts/en.json": b'{"queue.empty": "Empty", "deck.next": "Next"}',
         "1.2.3/texts/pt.json": b'{"queue.empty": "Vazia", "deck.next": "Pr\\u00f3xima"}',
         "LICENSE": b"the license\n",
