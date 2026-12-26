@@ -166,6 +166,13 @@ def _seen(path: Path, /) -> WaitingFile | None:
     return WaitingFile(path.name, found.st_size, found.st_mtime_ns)
 
 
+def _listed(path: Path, /) -> WaitingFile | None:
+    """With the time of now, so a copy put back from a backup is not the one listed."""
+    with suppress(OSError):
+        os.utime(path)
+    return _seen(path)
+
+
 def _cited(now: Opened, /) -> set[str]:
     aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
     return now.cited | _names(now.shelf.records) | aside
@@ -190,10 +197,10 @@ def _delete(now: Opened, path: Path, /) -> None:
     """The list has a file only while it waits: one put back later is the person's."""
     listed = [each for each in now.shelf.waiting if each.file == path.name]
     others = tuple(each for each in now.shelf.waiting if each.file != path.name)
-    seen, behind = _seen(path), now.saved != now.shelf
-    same = not listed or seen in listed
-    if seen and same and ntpath.normcase(path.name) not in _cited(now):
-        now.shelf = replace(now.shelf, waiting=(*others, seen))
+    same, behind = not listed or _seen(path) in listed, now.saved != now.shelf
+    cited = ntpath.normcase(path.name) in _cited(now)
+    if same and not cited and (left := _listed(path)):
+        now.shelf = replace(now.shelf, waiting=(*others, left))
         if behind:
             _catch_up(now)
         try:
@@ -247,10 +254,8 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     now.files |= _files(now.shelf.records)
     left = () if now.undeletable else effect.waiting
     paths = [_audio(now.here, names.get(record)) for record in left]
-    found = [*now.shelf.waiting, *(_seen(path) for path in paths if path)]
-    seen = [each for each in found if each]
-    cited = _cited(now) if seen else set[str]()
-    kept = [each for each in seen if ntpath.normcase(each.file) not in cited]
+    found = [*now.shelf.waiting, *filter(None, map(_listed, filter(None, paths)))]
+    kept = [each for each in found if ntpath.normcase(each.file) not in _cited(now)]
     for back in {*now.shelf.waiting} - {*kept}:
         with suppress(OSError):
             os.utime(now.here / back.file)

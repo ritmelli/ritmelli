@@ -14,7 +14,6 @@ from ritmelli.storage.shelf import run
 
 IDS = ("fixture0001", "fixture0002", "fixture0003")
 ONE = IDS[0]
-SECOND = 1_000_000_000
 events: list[Event] = []
 
 
@@ -64,17 +63,17 @@ def shelf_file_of(folder: Path, /) -> dict[str, Json]:
 
 def test_only_the_deleted_file_goes_and_the_others_stay(tmp_path: Path) -> None:
     here = tmp_path / "library"
-    names = ("gone", "saved_again", "in_v070", "set_aside", "longer", "newer")
+    names = ("gone", "saved_again", "in_v070", "set_aside", "longer", "newer", "backup")
     saved(tmp_path, *names, "loose")
     (here / "loose.webm").rename(tmp_path / "loose.webm")
     run.save_shelf(SaveShelf((), waiting=(*names, "loose", "no file")), events.append)
     shelf_file = shelf_file_of(tmp_path)
-    waiting: list[Json] = [
-        {"file": f"{name}.webm", "size": len(name), "modified": SECOND}
-        for name in names
-    ]
-    assert shelf_file["waiting"] == waiting
-    loose: Json = {"file": "../loose.webm", "size": 5, "modified": SECOND}
+    at = {name: (here / f"{name}.webm").stat().st_mtime_ns for name in names}
+    rows = [{"file": f"{n}.webm", "size": len(n), "modified": at[n]} for n in names]
+    waiting = shelf_file["waiting"]
+    assert isinstance(waiting, list)
+    assert waiting == rows
+    loose: Json = {"file": "../loose.webm", "size": 5, "modified": 1_000_000_000}
     twice: Json = {"file": "newer.webm", "size": 5, "modified": 1}
     damaged: list[Json] = ["newer.webm", {"file": "newer.webm"}, loose, twice, twice]
     again: Json = {"id": "s", "title": "S", "added": "2000", "file": "Saved_Again.webm"}
@@ -84,8 +83,9 @@ def test_only_the_deleted_file_goes_and_the_others_stay(tmp_path: Path) -> None:
     old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "IN_V070.webm"}]
     disk.write(here / "library.json", old)
     (here / "longer.webm").write_text("another file", "utf-8")
-    os.utime(here / "longer.webm", (1, 1))
-    os.utime(here / "newer.webm", ns=(SECOND, SECOND + 100))
+    os.utime(here / "longer.webm", ns=(0, at["longer"]))
+    os.utime(here / "newer.webm", ns=(0, at["newer"] + 100))
+    os.utime(here / "backup.webm", (1, 1))
     before = {*tmp_path.rglob("*")}
     run.opened(tmp_path, State())
 
@@ -152,6 +152,8 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         with pytest.raises(PermissionError):
             run.delete_audio(DeleteAudio(IDS[n - 1], in_use=False), events.append)
         assert waiting_of(tmp_path) == [ONE]
+    audio, back = tmp_path / "library" / f"{ONE}.webm", SaveShelf((record(ONE),))
+    assert audio.stat().st_mtime > 1
     hold(monkeypatch)
     run.save_shelf(SaveShelf((), waiting=IDS[2:]), events.append)
     assert waiting_of(tmp_path) == [*IDS]
@@ -168,11 +170,23 @@ def test_a_file_that_is_held_waits_and_the_others_go(
         run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
         hold(monkeypatch, "shelf.json", code=code)
         _, notes = run.opened(tmp_path, State())
-        assert not (tmp_path / "library" / f"{ONE}.webm").exists()
+        assert not audio.exists()
         assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
+    hold(monkeypatch)
+    saved(tmp_path, ONE)
+    run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
+    audio.unlink()
+    run.save_shelf(back, events.append)
+    audio.write_text(ONE, "utf-8")
+    run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
+    hold(monkeypatch, "shelf.json")
+    with pytest.raises(PermissionError):
+        run.save_shelf(back, events.append)
+    run.opened(tmp_path, State())
+    assert audio.exists()
 
 
-def test_a_file_put_back_or_replaced_and_one_v070_lists_stay(tmp_path: Path) -> None:
+def test_a_file_replaced_and_one_v070_lists_stay(tmp_path: Path) -> None:
     here, names = tmp_path / "library", (*IDS, "replaced")
     old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "fixture0003.webm"}]
     disk.write(here / "library.json", old)
@@ -186,10 +200,8 @@ def test_a_file_put_back_or_replaced_and_one_v070_lists_stay(tmp_path: Path) -> 
     for name in (IDS[1], "replaced"):
         run.audio_released(AudioReleased(str(here / f"{name}.webm")), events.append)
     assert {path.stem for path in here.glob("*.webm")} == {IDS[2], "replaced"}
-    for name in IDS[:2]:
-        (here / f"{name}.webm").write_text(name, "utf-8")
-        os.utime(here / f"{name}.webm", (1, 1))
+    assert "waiting" not in shelf_file_of(tmp_path)
     (here / "library.json").unlink()
     run.opened(tmp_path, State())
 
-    assert {path.stem for path in here.glob("*.webm")} == {*names}
+    assert {path.stem for path in here.glob("*.webm")} == {IDS[2], "replaced"}

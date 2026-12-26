@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/run.py", "rule": "W505", "time": "2026-12-26T20:26:28+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "7994c2e164a461f051a67242c4b8b7d5e7f3dd862054bf589d7354e742b634e5"
+  "fingerprint": "9fc55c99cbfbd9309dff99e62055d303717ed631cee8ac2b6563fdc33424f237"
 }
