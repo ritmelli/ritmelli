@@ -21,11 +21,12 @@ from ritmelli.ports.analysis import child as analysis_child
 from ritmelli.ports.process.child import open_child
 from ritmelli.ports.voice_changer import child as voice_changer_child
 from ritmelli.sources import child as source_child
-from ritmelli.transports import contract, mock, run
+from ritmelli.transports import contract, link, mock, run
 from ritmelli.update import keys, manifest, run_state
 
 MODULES = {
     "--contract": contract,
+    "--link": link,
     "--mock": mock,
     "--run": run,
     "--source": source_child,
