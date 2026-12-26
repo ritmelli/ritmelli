@@ -1,3 +1,4 @@
+from ritmelli.audio.effects import StopDeck
 from ritmelli.features.playback.ops.failed import failed
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState
@@ -11,5 +12,6 @@ def play_failed(state: State, key: str, /, **params: str) -> Outcome[NowPlaying]
         return Outcome(state)
     refused = Rejected(key, title=track.title, **params)
     said = message(__name__, refused.key, **refused.params)
+    stop = (StopDeck(lane="deck.load"),)
     changed = (DeckChanged(moved=True),)
-    return Outcome(failed(state, said), events=changed, rejected=refused)
+    return Outcome(failed(state, said), effects=stop, events=changed, rejected=refused)

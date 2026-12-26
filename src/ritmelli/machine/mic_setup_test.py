@@ -89,7 +89,7 @@ def test_the_task_comes_first_each_device_is_named_once_and_a_rerun_restarts_not
     dll = str(tmp_path / "_internal" / "microfone" / "micfx.dll")
     place = ("place", dll, str(tmp_path / "microfone"))
     create = ("create", MIC_TASK, tasks.MIC_XML, exe)
-    assert pc.calls == [create, place, ("restart", False), ("check",)]
+    assert pc.calls == [create, place, ("restart", False), ("check", [])]
     pc.calls.clear()
     assert mic_setup.main(["instala-todos"]) == 0
     assert pc.calls == [place]
@@ -144,7 +144,11 @@ def test_a_check_stuck_in_a_driver_ends_the_process_after_the_result(
     pc: PC, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held = threading.Event()
-    monkeypatch.setattr(mic_check, "run", held.wait)
+
+    def hang(**_: object) -> None:
+        held.wait()
+
+    monkeypatch.setattr(mic_check, "run", hang)
     monkeypatch.setattr(mic_check, "SETTLE_S", 0)
     monkeypatch.setattr(mic_check, "CHECK_MAX_S", 0.05)
     pc.mic({EFX: LAPTOP_EFX})

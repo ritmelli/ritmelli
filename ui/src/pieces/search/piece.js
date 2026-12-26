@@ -132,12 +132,13 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
-   * its place.
+   * its place. The text it still holds is selected, so typing or pasting replaces it.
    */
   function open() {
     opened = lit;
     show();
     input.focus();
+    input.select();
   }
 
   /** Closes the search over the desk, and gives the focus back to its pill when it was in the search or fell. */

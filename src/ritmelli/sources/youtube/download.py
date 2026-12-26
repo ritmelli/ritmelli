@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from ritmelli.sources.youtube import address, attested, client, ids
+from ritmelli.sources.youtube import address, attested, client, failures, ids
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
 
@@ -12,7 +12,7 @@ Saved = tuple[Path, dict[str, Any]]
 
 
 def _refused(error: Exception) -> bool:
-    return "not a bot" in str(error)
+    return failures.kind(error) == "bot"
 
 
 def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
