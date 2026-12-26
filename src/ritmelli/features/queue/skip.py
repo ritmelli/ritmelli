@@ -2,7 +2,7 @@
 deck goes to the end of the history. The reply waits for the deck to start and gives
 the track that plays. Two skips in a row skip two entries. With an empty queue, the deck
 stops as with stop, and the reply says it stopped. With an empty queue and nothing on
-the deck, skip refuses.
+the deck, or once the app is closing, skip refuses.
 """
 
 from dataclasses import dataclass

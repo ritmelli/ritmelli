@@ -16,6 +16,7 @@ import ritmelli.features
 from ritmelli.audio import mock as audio_mock
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.voice_changer.latency import latency_ms
+from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
@@ -85,6 +86,10 @@ def _phone(_: web.Request, /) -> Role:
     return Role.PHONE
 
 
+def _remote(_: web.Request, /) -> Role:
+    return Role.REMOTE
+
+
 def _meter(keeper: Keeper, /) -> Meter:
     anchor = keeper.snapshot().state[PlaybackState].anchor
     frame, seconds = (0, 0.0) if anchor is None else (anchor.frame, anchor.seconds)
@@ -97,10 +102,11 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     ports: dict[str, str] = {}
     runners: list[web.AppRunner] = []
     sampled = partial(_meter, keeper)
-    for role, role_of in (
-        (Role.PC, partial(_pc_or_remote, token)),
-        (Role.PHONE, _phone),
-        (Role.PUBLIC, by_cookie(keeper)),
+    for name, role_of in (
+        (Role.PC.value, partial(_pc_or_remote, token)),
+        (Role.PHONE.value, _phone),
+        (Role.PUBLIC.value, by_cookie(keeper)),
+        ("hosted", _remote),
     ):
         made = app(keeper, built, role_of, hosts, online(keeper), sampled)
         runner = web.AppRunner(made)
@@ -108,7 +114,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
         site = web.TCPSite(runner, HOST, 0)
         await site.start()
         hosts.add(f"{HOST}:{site.port}")
-        ports[role.value] = f"http://{HOST}:{site.port}"
+        ports[name] = f"http://{HOST}:{site.port}"
         runners.append(runner)
     print(json.dumps({**ports, "remote": token}), flush=True)
     await asyncio.to_thread(sys.stdin.read)
@@ -141,7 +147,9 @@ def main(args: Sequence[str]) -> int:
     begun = State({**state.slices, **seeded.slices})
     voice = begun[VoiceState]
     listed = options() if voice.pedal is None else with_pedal(latency_ms)
-    keeper = Keeper(registry, run, begun.put(replace(voice, effects=listed)))
+    keeper = Keeper(
+        boxed(registry), railed(run), begun.put(replace(voice, effects=listed))
+    )
     keeper.start()
     gc.freeze()
     asyncio.run(_serve(keeper, contract(registry)))

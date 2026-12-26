@@ -4,16 +4,17 @@ import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
-import { turnKey } from "../play.js";
+import { toldStart, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
+import { seen } from "../seen.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
 import { tempoOf } from "../tempo.js";
 import { splitTitle } from "../title.js";
 
-/** @import { QueueEntry, State } from "../../contract.js" */
+/** @import { QueueEntry } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
 
@@ -66,7 +67,7 @@ function line(className, text) {
  * download; the check of a video on the shelf with Saved under it, which takes no press, as a record leaves the shelf
  * from its menu, and whose label says it is on the shelf, in place of the label of the save key that removes it.
  * Remove holds the trash can of the desk and the × of the phone, for the sheet of the queue to show the one of the
- * pointer. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says that it is
+ * pointer. SYNC ready shows while a beat transition is armed on the entry. In Up next, a similar entry says that it is
  * one, as the title over it does not.
  * @param {QueueEntry} entry
  * @param {boolean} upNext
@@ -91,17 +92,17 @@ function row(entry, upNext, t) {
   remove.append(line("name", t("queue.remove_short")));
   play.append(cover(entry, true), line("title", song), about);
   li.append(play, ready, save, remove, button("handle", t("queue.move", { title }), icon("grip")));
-  /** @param {State} state */
-  const paint = (state) => {
+  /** @param {Pick<Tools["mirror"], "state" | "caps">} mirror */
+  const paint = ({ state, caps }) => {
     const video = videoOn(state, entry.ref, entry.video);
     save.dataset.video = video;
     const { look, percent } = saveLook(state, video);
     showsSave(state, entry.video ?? "", false);
-    save.hidden = !showsSave(state, video, entry.similar);
+    save.hidden = !showsSave(state, video, entry.similar) || !caps.includes("save");
     if (!save.hidden) paintSave(save, state, look === "saved" ? () => t("queue.saved_label", { title }) : t, looks);
     save.ariaDisabled = look === "saved" ? "true" : null;
-    const { stage, qid } = state.transition ?? {};
-    ready.hidden = stage !== "armed" || qid !== entry.qid;
+    const { qid, coming } = state.transition ?? {};
+    ready.hidden = qid !== entry.qid || !coming?.beat;
     const bpm = tempoOf(entry);
     const usual = [upNext && entry.similar && t("queue.similar"), artist, bpm && t("queue.bpm", { bpm: Math.round(bpm) }), length];
     const text = look === "downloading" ? t("queue.downloading", { percent })
@@ -124,13 +125,18 @@ export function playsRow(target) {
 /**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
- * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
+ * click on a row plays it, outside its other buttons. The second click of a double click plays nothing: the first one
+ * may have put another row under the pointer. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
  * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
  * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
  * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
  * key that opens the search.
+ * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
+ * entry is still in the queue.
+ * Shuffle, Clear and Save show only to a role that may send them. When the last entry leaves with the focus in it, the
+ * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
  * chose says that a person chose them, with Clear.
@@ -151,7 +157,8 @@ export function mount(root, { send, mirror, t }) {
   const [shuffle, first, search] = [found(".shuffle"), found(".first"), found(".first button")];
   const desk = Boolean(root.closest(".desk"));
   const phone = mirror.role === "phone";
-  found("h2").textContent = t(phone ? "queue.title" : "queue.heading");
+  const heading = found("h2");
+  heading.textContent = t(phone ? "queue.title" : "queue.heading");
   const repeat = phone ? Object.assign(document.createElement("button"), {
     type: "button", className: "repeat", title: t("queue.repeat"), innerHTML: icon("repeat"),
   }) : null;
@@ -192,7 +199,8 @@ export function mount(root, { send, mirror, t }) {
     upHead.hidden = !chosen;
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
-    shuffle.hidden = items.filter((entry) => !entry.similar).length < 2;
+    clear.hidden = !mirror.caps.includes("clear");
+    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < 2;
     drawShuffle();
     drawRepeat?.();
     off.hidden = on !== false || fresh;
@@ -204,7 +212,7 @@ export function mount(root, { send, mirror, t }) {
     const seen = JSON.stringify(items);
     const built = seen !== last && !dragging;
     if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
-    for (const { paint } of rows) paint(mirror.state);
+    for (const { paint } of rows) paint(mirror);
     if (!built) return;
     last = seen;
     const focused = document.activeElement;
@@ -219,7 +227,8 @@ export function mount(root, { send, mirror, t }) {
     const now = entries();
     const back = list.querySelector(`[data-qid="${held.getAttribute("data-qid")}"]`) ?? now[Math.min(at, now.length - 1)];
     back?.querySelector("button")?.focus();
-    const again = back?.querySelector(control) ?? back?.querySelector("button") ?? autoplay;
+    const again = back?.querySelector(control) ?? back?.querySelector("button")
+      ?? (autoplayLabel.hidden ? Object.assign(heading, { tabIndex: -1 }) : autoplay);
     if (again instanceof HTMLElement) again.focus();
   };
   const redraw = () => {
@@ -233,7 +242,7 @@ export function mount(root, { send, mirror, t }) {
     return reply.ok;
   };
   const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent | null} */ at) => {
-    const drawn = [...pressed.querySelectorAll("svg")].find((each) => each.checkVisibility()) ?? pressed;
+    const drawn = [...pressed.querySelectorAll("svg")].find((each) => seen(each)) ?? pressed;
     const { left, top, width, height } = drawn.getBoundingClientRect();
     const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
     return at?.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
@@ -247,7 +256,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (playsRow(at)) told(send("play_queued", { qid }));
+    if (event.detail < 2 && playsRow(at)) toldStart(send("play_queued", { qid }), mirror);
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
@@ -289,9 +298,15 @@ export function mount(root, { send, mirror, t }) {
       dragging = false;
       li.style.transform = "";
       li.classList.remove("dragged");
-      const to = entries().indexOf(li);
-      if (to === from) redraw();
-      else move(li, to);
+      const shown = entries().map((each) => each.getAttribute("data-qid") ?? "");
+      const qid = String(li.dataset.qid);
+      const at = shown.indexOf(qid);
+      const queued = (mirror.state.queue?.items ?? []).map((entry) => entry.qid);
+      const others = queued.filter((each) => each !== qid);
+      const above = shown.slice(0, at).filter((each) => others.includes(each)).at(-1);
+      const to = others.indexOf(above ?? "") + 1;
+      if (at !== from) move(li, to);
+      if (at === from || to === queued.indexOf(qid)) redraw();
     };
     handle.addEventListener("pointerup", dropped, { signal: done.signal });
     handle.addEventListener("pointercancel", dropped, { signal: done.signal });

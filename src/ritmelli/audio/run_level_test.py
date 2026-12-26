@@ -134,9 +134,9 @@ def test_a_measure_before_the_start_comes_after_it_and_one_after_it_at_once() ->
         DeckStarted(QUIET, BLOCK, 0.0),
         GainAimed(QUIET, 9.0),
         DeckPaused(paused, 2 * BLOCK, 0.0),
-        DeckResumed(resumed, 4 * BLOCK, 0.0),
-        DeckStarted(NEW, 4 * BLOCK, 0.0),
+        DeckStarted(NEW, 3 * BLOCK, 0.0),
         GainAimed(NEW, 3.0),
+        DeckResumed(resumed, 4 * BLOCK, 0.0),
         GainAimed(NEW, 1.0),
     ]
 
