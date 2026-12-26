@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/machine/watch/start.py", "rule": "W505", "time": "2026-12-26T06:20:58+00:00", "tool": "ruff check"},
     {"file": "", "rule": "Only ritmelli.transports imports ritmelli.health", "time": "2026-12-26T15:56:38+00:00", "tool": "lint-imports"}
   ],
-  "fingerprint": "8c4104495c40dd7f622098c8229b91c5fa7405b04c5c8acbf0a1ed885a5a64fd"
+  "fingerprint": "d542e548c5340af44f9a3fa8276478a74ac0c8025c68fea3738057337152dfee"
 }
