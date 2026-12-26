@@ -15,7 +15,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - andamento = tempo (the beats per minute of the start or of the end of a track)
 - anel = ring
 - anel de teste = test ring (a ring with a name of its own, `Local\RitmelliTest...`, that a test or a proof creates in place of the filter's; never the filter's ring)
-- anfitrião = session host (the person who made the invite of a session; the host of a reason such as `host_left`)
+- anfitrião = session host (the person who made the invite of a session; the host of the reason `host_left`)
 - anotado = noted (one of the last errors the app saw, kept so that a report the person asks for can take it along)
 - aparelho mudo = silent device (one that opens with no error and gives no frame, until its cable is pulled)
 - aquecer = warm (making a source child ready before a request: its libraries imported and its connections fresh)
