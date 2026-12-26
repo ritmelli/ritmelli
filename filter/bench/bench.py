@@ -13,16 +13,12 @@ from numpy.typing import NDArray
 from ritmelli.audio.messages import RATE
 
 BUILT = ContextVar("BUILT", default=Path(__file__).parent / "out" / "bench.dll")
+loaded = cache(ctypes.CDLL)
 
 
 def dll() -> ctypes.CDLL:
     """The build that `BUILT` names, one per context, so that two can take turns."""
-    return loaded(BUILT.get())
-
-
-@cache
-def loaded(path: Path) -> ctypes.CDLL:
-    built = ctypes.CDLL(str(path))
+    built = loaded(str(BUILT.get()))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
     return built
