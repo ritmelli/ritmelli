@@ -1,3 +1,4 @@
+import json
 import os
 import random
 from contextlib import nullcontext
@@ -99,10 +100,9 @@ def test_a_file_refused_as_the_app_opens_is_waited_for_once_and_goes_only_once_r
     outside.reads = False
 
     values = {**CHOSEN, "mix.volume": 0.3, "devices.chosen_headphones": "default"}
-    first, second = beside(path).values()
-    assert WHOLE in (first, second) and disk.encoded(
-        {"version": 1, "values": values, "later": 7}
-    ) in (first, second)
+    written: Json = {"version": 1, "values": values, "later": 7}
+    second = {"settings.unopened-2.json": disk.encoded(written)}
+    assert beside(path) == {FIRST: WHOLE, **second}
 
 
 def test_no_order_of_damage_restarts_and_failed_saves_loses_a_file_or_a_choice(
@@ -138,6 +138,4 @@ def test_no_order_of_damage_restarts_and_failed_saves_loses_a_file_or_a_choice(
                         save("mix.volume", volume)
                     if not full[0]:
                         known[:] = [path.read_bytes()]
-                        found = run._settings(known[0])
-                        assert not isinstance(found, disk.Unreadable)
-                        assert found[0]["mix.volume"] == volume
+                        assert json.loads(known[0])["values"]["mix.volume"] == volume
