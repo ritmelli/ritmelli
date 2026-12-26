@@ -5,19 +5,21 @@
 //
 // Block n is blocks[n % RAW_VOICE_BLOCKS], and its frame i is samples[(start + i) % RAW_VOICE_SAMPLES]. No block is
 // longer than RAW_VOICE_SAMPLES / 4 frames. The filter writes the samples and the block, then a barrier, then written,
-// and only then starts the next block. It waits for no reader, and may be in the middle of the next block, whose size
+// and only then starts the next block. It waits for nobody, and may be in the middle of the next block, whose size
 // nobody can know yet. So who copied block n reads written again, and only after that reads the newest block, which is
 // written - 1 by this second reading, from the area and not from a copy made before. The copy of n is kept only if
 // written - n < RAW_VOICE_BLOCKS and the newest block ends at most RAW_VOICE_SAMPLES / 2 frames after the start of n.
 //
 // One instance of the filter writes at a time, the owner, by the rule of voz_dono in ../apo/anel.h: another one takes
-// the place when it is free, or when the owner has not beaten for longer than RAW_VOICE_BEAT_MS. An owner never frees
-// the place inside a block, so who takes a free place writes at once. An owner that stopped beating may still be inside
-// a block, so who takes the place from it waits: it reads GetTickCount64 again after the take, and until more than
-// RAW_VOICE_BEAT_MS have passed since that reading it only beats. In this wait it writes no block and does not free the
-// place, not even to close. An old owner that stays stopped inside a block for longer than the wait can still write
-// over a block of the new one, and the test above can keep that copy: no rule here prevents it. An instance that does
-// not know its microphone never writes here.
+// the place when it is free, or when the owner has not beaten for longer than RAW_VOICE_BEAT_MS. An owner frees the
+// place when the voice permission is 0 or the app picks another microphone, so that nobody takes an owner that is only
+// muted for one that stopped. It frees it between two blocks, never inside one, so who takes a free place writes at
+// once, and by a compare and swap that wins only while the place is still its own. An owner that stopped beating may
+// still be inside a block, so who takes the place from it waits: it reads GetTickCount64 again after the take, and
+// until more than RAW_VOICE_BEAT_MS have passed since that reading it only beats. In this wait it writes no block and
+// does not free the place, not even to close. An old owner that stays stopped inside a block for longer than the wait
+// can still write over a block of the new one, and the test above can keep that copy: no rule here prevents it. An
+// instance that does not know its microphone never writes here.
 #pragma once
 #include <stdint.h>
 
