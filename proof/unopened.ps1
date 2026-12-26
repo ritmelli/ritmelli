@@ -148,12 +148,22 @@ try {
 
   "`n======== beyond the card: the file renamed again, and a start while that app is open"
   try {
+    $before = @(Read-Raw $draft).Count
+    Start-Sleep 20
+    "BEYOND: lines the open app added in 20 s alone, with every file in place: $(@(Read-Raw $draft).Count - $before)"
+    Show-Raw @(Read-Raw $draft | Select-Object -Skip $before)
+    $before = @(Read-Raw $draft).Count
     Rename-Item -LiteralPath $native (Split-Path $away -Leaf)
-    $lines = @(Read-Raw $draft | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.kind -in 'start', 'fault', 'end' }).Count
+    Start-Sleep 20
+    "BEYOND: lines it added in 20 s alone, with the file renamed: $(@(Read-Raw $draft).Count - $before)"
+    Show-Raw @(Read-Raw $draft | Select-Object -Skip $before)
+    $before = @(Read-Raw $draft).Count
     $third = Start-InDraft $draft
     $other = Get-Dialog $third
-    $now = @(Read-Raw $draft | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.kind -in 'start', 'fault', 'end' }).Count
-    "BEYOND: the third start shows '$(if ($other) { [Shown]::Title($other) })'; start, fault and end lines before and after it: $lines and $now"
+    Start-Sleep 5
+    "BEYOND: the third start is pid $($third.Id), $([math]::Round(((Get-Date) - $third.StartTime).TotalSeconds, 1)) s old, and the open app is $([math]::Round(((Get-Date) - $second.StartTime).TotalSeconds, 1)) s old"
+    "BEYOND: the third start shows '$(if ($other) { [Shown]::Title($other) })'; lines added since it began: $(@(Read-Raw $draft).Count - $before)"
+    Show-Raw @(Read-Raw $draft | Select-Object -Skip $before)
     if ($other) { "BEYOND: exit code of the third start once its dialog closes: $(Close-Dialog $third $other)" }
   } catch { "BEYOND: not measured: $_" }
   if (Test-Path -LiteralPath $away) { Rename-Item -LiteralPath $away (Split-Path $native -Leaf) }
@@ -162,6 +172,8 @@ try {
   $code = Close-App $second
   Check "the app closes with exit code $code" ($code -eq 0)
   "BEYOND: exit code of the first try once its dialog closes: $(Close-Dialog $first $dialog)"
+  "--- the whole journal"
+  Show-Raw @(Read-Raw $draft)
   "--- the kinds of all the lines: $(@(Read-Raw $draft | ForEach-Object { ($_ | ConvertFrom-Json).kind }) -join ' ')"
 } finally {
   $script:started | Where-Object { -not $_.HasExited } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
