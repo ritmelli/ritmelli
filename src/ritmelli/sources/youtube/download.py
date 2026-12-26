@@ -63,14 +63,13 @@ class IdOfLinkPP(PostProcessor):
         return [], information | {"id": named}
 
 
-def _clear(fresh: Path | None) -> None:
+def _clear(fresh: Path) -> None:
     """The mark goes last: a file with no mark is one that stays."""
-    if fresh:
-        mark = _mark(fresh)
-        left = {*fresh.parent.glob(f"{fresh.name}.*")} - {mark}
-        for each in (*left, mark):
-            with contextlib.suppress(OSError):
-                each.unlink()
+    mark = _mark(fresh)
+    left = {*fresh.parent.glob(f"{fresh.name}.*")} - {mark}
+    for each in (*left, mark):
+        with contextlib.suppress(OSError):
+            each.unlink()
 
 
 def _ended(file: Path, video: str) -> Path:
@@ -82,8 +81,8 @@ def _ended(file: Path, video: str) -> Path:
     own = re.compile(rf"{video}(~\d{{1,7}})?")
     with contextlib.suppress(OSError, sqlite3.Error), turn(file.parent):
         _mark(file).unlink()
-        named = [each for each in file.parent.iterdir() if own.fullmatch(each.stem)]
-        whole = [each for each in named if each != file and not _mark(each).exists()]
+        there = {*file.parent.iterdir()} - {file}
+        whole = [e for e in there if own.fullmatch(e.stem) and _mark(e) not in there]
         if same := [each for each in whole if filecmp.cmp(each, file, shallow=False)]:
             file.unlink()
             return min(same)
@@ -94,7 +93,17 @@ def _refused(error: Exception) -> bool:
     return failures.kind(error) == "bot"
 
 
-def _ask(naming: IdOfLinkPP, chosen: dict[str, Any], **more: object) -> Saved:
+def _ask(url: str, chosen: dict[str, Any], **more: object) -> Saved:
+    naming = IdOfLinkPP(url)
+    try:
+        return _asked(naming, chosen, **more)
+    except Exception:
+        if naming.fresh:
+            _clear(naming.fresh)
+        raise
+
+
+def _asked(naming: IdOfLinkPP, chosen: dict[str, Any], **more: object) -> Saved:
     ydl = client.YoutubeDL(cast(Any, chosen | more))
     ydl.add_post_processor(naming, when="pre_process")
     info: Any = ydl.extract_info(naming.link, download=True)
@@ -112,11 +121,9 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
         fast = address.stream_options(True, visitor)["extractor_args"]
     except Exception:
         raise refusal from None
-    naming = IdOfLinkPP(url)
     try:
-        file, kept = _ask(naming, chosen, extractor_args=fast)
+        file, kept = _ask(url, chosen, extractor_args=fast)
     except Exception as error:
-        _clear(naming.fresh)
         failures.reason(error, "download", fast=True, attested=trusted, recovered=False)
         if _refused(error):
             attested.forget(visitor)
@@ -125,11 +132,9 @@ def _ask_again(url: str, chosen: dict[str, Any], refusal: Exception) -> Saved:
 
 
 def _save(url: str, chosen: dict[str, Any], temporary: bool) -> Saved:
-    naming = IdOfLinkPP(url)
     try:
-        return _ask(naming, chosen)
+        return _ask(url, chosen)
     except Exception as error:
-        _clear(naming.fresh)
         saved: Saved | None = None
         try:
             if temporary or not _refused(error):
