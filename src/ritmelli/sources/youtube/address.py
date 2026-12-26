@@ -96,6 +96,7 @@ def _attempt(
             found = _stream(target, stream_options(True))
         except Exception as error:
             failed.append((path, error))
+            failures.unexplained(error, "resolve")
             fast = str(error)
             if failures.kind(error) == "bot":
                 breaker = int(TRIP)
@@ -126,8 +127,6 @@ def _tell(failed: list[Failure], recovered: bool) -> None:
             recovered=recovered,
             yt_dlp=failures.VERSION,
         )
-    for _, error in failed:
-        failures.unexplained(error, "resolve")
 
 
 def resolve(text: str) -> dict[str, str | float | None]:
@@ -144,6 +143,7 @@ def resolve(text: str) -> dict[str, str | float | None]:
             path, found = _attempt(target, audio, failed)
         except Exception as error:
             failed.append((USUAL, error))
+            failures.unexplained(error, "resolve")
             if errors.video_error(str(error)):
                 break
             client.forget()

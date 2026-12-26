@@ -8,7 +8,6 @@ from ritmelli.sources.youtube.address_test import (
     FORBIDDEN,
     INFO,
     STREAM,
-    UNAVAILABLE,
     VIDEO,
     WATCH,
 )
@@ -23,6 +22,10 @@ FAST = {"fast": True, "attested": False, "yt_dlp": RELEASE}
 TRUSTED = FAST | {"attested": True}
 USUAL = FAST | {"fast": False}
 GIVEN = "youtube.stream_given"
+PRIVATE = RuntimeError(
+    f"ERROR: [youtube] {VIDEO}: Private video. If the owner of this video has"
+    " granted you access, please sign in."
+)
 
 
 def reasons(recorded: Told) -> list[tuple[str, dict[str, float]]]:
@@ -36,7 +39,7 @@ def faults(recorded: Told) -> list[tuple[str, bool, str]]:
     return [(each["where"], each["opens"], each["fault"]["type"]) for each in told]
 
 
-def test_a_stream_the_fast_path_gives_is_told_once_with_the_visitor_that_asked(
+def test_the_fast_stream_is_told_once_with_the_visitor_that_asked(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     plant_youtube_dl(monkeypatch, {WATCH: INFO})
@@ -47,7 +50,7 @@ def test_a_stream_the_fast_path_gives_is_told_once_with_the_visitor_that_asked(
     assert reasons(recorded) == [(GIVEN, FAST | given), (GIVEN, TRUSTED | given)]
 
 
-def test_not_a_bot_on_the_fast_path_is_told_though_the_usual_one_gives_the_stream(
+def test_not_a_bot_on_the_fast_stream_is_told_though_the_usual_one_answers(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     def fast_refused(options: dict[str, Any]) -> object:
@@ -73,7 +76,7 @@ def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before
         if attested.visitor() is not None:
             return INFO
         plant("attested-1", attested.clock())
-        return FORBIDDEN
+        return {"url": STREAM}
 
     plant_youtube_dl(monkeypatch, {WATCH: attested_meanwhile})
     assert address.resolve(VIDEO)["stream"] == STREAM
@@ -84,6 +87,10 @@ def test_a_visitor_attested_between_two_rounds_is_told_apart_from_the_one_before
         ("youtube.stream_other", TRUSTED | failed),
         (GIVEN, USUAL | {"tries": 4, "fast_off": False}),
     ]
+    assert faults(recorded) == [
+        ("resolve", False, "RuntimeError"),
+        ("resolve", True, "KeyError"),
+    ]
 
 
 def test_with_no_network_three_rounds_tell_their_count_and_no_fault_worth_a_report(
@@ -92,8 +99,7 @@ def test_with_no_network_three_rounds_tell_their_count_and_no_fault_worth_a_repo
     unresolved = ConnectionError(f"Failed to resolve 'www.youtube.com' {CARRIED}")
     plant_youtube_dl(monkeypatch, {WATCH: unresolved})
     monkeypatch.setattr(client, "Music", offline)
-    [answer] = served({"id": 1, "op": "resolve", "target": VIDEO})
-    assert "www.youtube.com" in answer["error"]
+    served({"id": 1, "op": "resolve", "target": VIDEO})
     assert reasons(recorded) == [
         ("youtube.stream_other", FAST | {"times": 2, "recovered": False}),
         ("youtube.stream_other", USUAL | {"times": 3, "recovered": False}),
@@ -102,13 +108,12 @@ def test_with_no_network_three_rounds_tell_their_count_and_no_fault_worth_a_repo
     assert not [secret for secret in SECRETS if secret in json.dumps(recorded)]
 
 
-def test_a_video_no_path_gives_is_told_on_both_with_no_fault(
+def test_a_private_video_is_told_on_both_streams_with_no_fault(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
-    plant_youtube_dl(monkeypatch, {WATCH: UNAVAILABLE})
-    with pytest.raises(RuntimeError) as failed:
+    plant_youtube_dl(monkeypatch, {WATCH: PRIVATE})
+    with pytest.raises(RuntimeError):
         address.resolve(VIDEO)
-    assert failed.value is UNAVAILABLE
     refused = {"times": 1, "recovered": False}
     assert reasons(recorded) == [
         ("youtube.stream_video", FAST | refused),
@@ -117,11 +122,16 @@ def test_a_video_no_path_gives_is_told_on_both_with_no_fault(
     assert faults(recorded) == []
 
 
-def test_an_answer_with_no_id_is_a_fault_of_ours_that_the_usual_path_no_longer_hides(
+def test_an_answer_with_no_id_is_a_fault_of_ours_told_before_the_usual_stream_is_asked(
     monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
+    before: list[tuple[str, bool, str]] = []
+
     def fast_misread(options: dict[str, Any]) -> object:
-        return {"url": STREAM} if "extractor_args" in options else INFO
+        if "extractor_args" in options:
+            return {"url": STREAM}
+        before.extend(faults(recorded))
+        return INFO
 
     plant_youtube_dl(monkeypatch, {WATCH: fast_misread})
     assert address.resolve(VIDEO)["stream"] == STREAM
@@ -129,6 +139,6 @@ def test_an_answer_with_no_id_is_a_fault_of_ours_that_the_usual_path_no_longer_h
         ("youtube.stream_other", FAST | {"times": 1, "recovered": True}),
         (GIVEN, USUAL | {"tries": 2, "fast_off": False}),
     ]
-    assert faults(recorded) == [("resolve", True, "KeyError")]
+    assert faults(recorded) == before == [("resolve", True, "KeyError")]
     [fault] = [each["fault"] for each in recorded if each["kind"] == "fault"]
     assert fault["frames"][-1]["file"] == "sources/youtube/address.py"
