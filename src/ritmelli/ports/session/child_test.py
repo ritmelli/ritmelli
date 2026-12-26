@@ -44,9 +44,8 @@ class Bench:
 
     async def _run(self) -> str | None:
         port, relay = self.port, str(self.relay.make_url("/").origin())
-        app, invite = HELLO["app"], HELLO["invite"]
         assert port is not None
-        asked = Asked(relay=relay, app=app, port=port, remote=TOKEN, invite=invite)
+        asked = Asked(relay, HELLO["app"], port, TOKEN, HELLO["invite"])
         async with Outbound(TLS).opened() as out:
             made = Child(asked, out, self.said.append, Time().clock)
             return await made.run(self.left)
@@ -118,6 +117,9 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         ids = {"b0", "b1", "b2", "b4"}
         await until(lambda: ids <= {each.get("id") for each in messages})
         await until(lambda: messages[-1] == state | {"rev": 4})
+        assert messages[-1] == state | {"rev": 4}
+        await bench.ask(*[STOP] * 101)
+        await bench.heard(len(messages) + 101)
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
         assert messages[6] == FROM_PC["too many commands"] | {"id": "b4", "rev": 1}
