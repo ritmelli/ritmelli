@@ -156,4 +156,6 @@
 [data-role="phone"] #queue :is(.save, .remove, .handle) { min-width: 40px; padding: 0; }
 [data-role="phone"] #queue :is(.remove.down, .clear:is(:active, .down)) { opacity: .6; }
 [data-role="phone"] #queue .off { padding-inline: 0; }
-[data-role="phone"] #queue .empty { margin: auto; font-size: 16px; color: var(--text-soft); }
+[data-role="phone"] #queue .empty { margin: auto; }
+/* In the remote role too the queue lies on the cover, with no glass under it, so its empty line is as large and as light. */
+:is([data-role="phone"], [data-role="remote"]) #queue .empty { font-size: 16px; color: var(--text-soft); }
