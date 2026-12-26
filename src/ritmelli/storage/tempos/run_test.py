@@ -23,16 +23,16 @@ def record(video: str, tempo: Tempo | None, /) -> Record:
 def test_the_old_and_the_new_file_open_together_and_a_record_takes_its_video_tempo(
     tmp_path: Path,
 ) -> None:
-    rows = [{"ref": "youtube:fixture0012", "tempo": {"start": 96.0, "end": 96.5}}]
+    rows = [{"ref": "youtube:fixture0010", "tempo": {"start": 96.0, "end": 96.5}}]
     new = json.dumps({"version": 1, "analyzed": rows})
     written(tmp_path, {"andamentos.json": OLD, "tempos.json": new})
-    shelf = (record("fixture0012", None),)
+    shelf = (record("fixture0010", None),)
     state, notes = run.opened(tmp_path, State().put(LibraryState(shelf=shelf)))
     found = (
-        VideoTempo("youtube:fixture0010", Tempo(120.47, None)),
-        VideoTempo("youtube:fixture0012", Tempo(96.0, 96.5)),
+        VideoTempo("youtube:fixture0012", Tempo(None, 95.96)),
+        VideoTempo("youtube:fixture0010", Tempo(96.0, 96.5)),
     )
-    measured = (record("fixture0012", Tempo(96.0, 96.5)),)
+    measured = (record("fixture0010", Tempo(96.0, 96.5)),)
     opened = (state[AutoplayState].analyzed, state[LibraryState].shelf, notes)
     assert opened == (found, measured, ())
 
