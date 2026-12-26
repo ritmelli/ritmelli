@@ -13,8 +13,9 @@ GET link/live is a WebSocket with one JSON object in each message. The page says
 The state holds only playback.track, playback.status, playback.anchor, queue.items and
 mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
 similar, and an item of the queue also qid, album_title and album_artist. The server of
-a hosted page hides a track that may not be from YouTube under the title Link, and puts
-a digest in place of a ref with an address. This link does neither.
+a hosted page sends a track that may not be from YouTube with the title Link, a digest
+for its ref and no channel, thumb, video or album, and puts a digest in place of any
+other ref with an address. This link does neither.
 
 The socket closes with 4400 on a hello that is not valid, on a message over 4 KiB and on
 any message after the hello, with 4401 on a pass that is wrong or used or when no hello
@@ -100,9 +101,8 @@ class PageLink:
 
     def _hear(self, now: Snapshot, /) -> None:
         self._now = now
-        text = _state(now)
         for outbox in self._outboxes:
-            outbox.put_nowait(text)
+            outbox.put_nowait(_state(now))
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -113,8 +113,7 @@ class PageLink:
         socket = web.WebSocketResponse(max_msg_size=0)
         await socket.prepare(request)
         self._sockets.add(socket)
-        with suppress(ConnectionError):
-            await socket.close(code=await self._greeted(socket))
+        await socket.close(code=await self._greeted(socket))
         return socket
 
     async def _greeted(self, socket: web.WebSocketResponse, /) -> int:
@@ -152,4 +151,4 @@ class PageLink:
     async def _end(self, _: web.Application, /) -> None:
         self._listening.close()
         for socket in [*self._sockets]:
-            await socket.close(code=WSCloseCode.GOING_AWAY, drain=False)
+            await socket.close(code=WSCloseCode.GOING_AWAY)

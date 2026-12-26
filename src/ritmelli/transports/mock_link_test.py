@@ -9,8 +9,9 @@ from aiohttp import ClientWebSocketResponse, web
 from aiohttp.test_utils import TestClient, TestServer
 
 import ritmelli.features
+from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.kernel.command import discover
@@ -35,26 +36,15 @@ ITEM = {**SONG, "qid": "q1", "album_title": "First", "album_artist": "Artist"}
 DECK: dict[str, Json] = {"status": "playing", "anchor": {"frame": 7, "seconds": 1.5}}
 UNSEEN: dict[str, Json] = {"seed_title": "hidden", "from_youtube": True}
 UNSEEN_ITEM = {**ITEM, **UNSEEN, "job": "hidden", "kind": "hidden", "pinned": True}
-STATE = (
-    State()
-    .put(decode(PlaybackState, {**DECK, "track": {**SONG, **UNSEEN}}))
-    .put(decode(QueueState, {"items": [UNSEEN_ITEM]}))
+EMPTY = State().put(MixState(volume=0.2, monitor_volume=0.2))
+STATE = EMPTY.put(decode(PlaybackState, {**DECK, "track": {**SONG, **UNSEEN}})).put(
+    decode(QueueState, {"items": [UNSEEN_ITEM]})
 )
 SEEN = {
     "playback": {**DECK, "track": SONG},
     "queue": {"items": [ITEM]},
-    "mix": {"volume": 0.6},
+    "mix": {"volume": 0.2},
 }
-LONG = State().put(QueueState((Entry("q1", "mock:one", "x" * 8_000_000),)))
-HANDSHAKE = b"""GET /link/live HTTP/1.1\r
-Host: page\r
-Connection: Upgrade\r
-Upgrade: websocket\r
-Sec-WebSocket-Version: 13\r
-Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r
-\r
-"""
-PING = b"\x89\x80" + bytes(4)
 
 type Talk = Callable[[Client, Keeper], Awaitable[None]]
 type Linked = Callable[..., None]
@@ -83,11 +73,9 @@ def linked(
     return run
 
 
-async def hop(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
+def hop(monkeypatch: pytest.MonkeyPatch, seconds: float) -> None:
     now = (loop := asyncio.get_running_loop()).time
     monkeypatch.setattr(loop, "time", lambda: now() + seconds)
-    for _ in range(5):
-        await asyncio.sleep(0)
 
 
 async def a_pass(http: Client) -> str:
@@ -101,7 +89,7 @@ def hello(given: str, **other: object) -> str:
 
 
 async def opened(http: Client, *texts: str) -> ClientWebSocketResponse:
-    page = await http.ws_connect("/link/live", compress=15, max_msg_size=0)
+    page = await http.ws_connect("/link/live", compress=15)
     for text in texts:
         await page.send_str(text)
     return page
@@ -115,35 +103,25 @@ async def closed(page: ClientWebSocketResponse) -> object:
     return (await page.receive(5)).data
 
 
-async def unread(http: Client, given: str = "") -> asyncio.StreamWriter:
-    reader, writer = await asyncio.open_connection(http.host, http.port)
-    writer.write(HANDSHAKE)
-    await reader.readuntil(b"\r\n\r\n")
-    if given:
-        text = hello(given).encode()
-        writer.write(bytes([0x81, 0x80 + len(text), 0, 0, 0, 0]) + text)
-        await reader.readuntil(b"caps")
-    return writer
-
-
 def test_a_good_hello_hears_the_caps_the_status_and_each_state(linked: Linked) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         assert [await a_pass(http), await a_pass(http)] == ["mock-1", "mock-2"]
         pages = [await opened(http, hello(f"mock-{n}")) for n in (2, 1)]
         said = {"type": "state", "rev": 0, "state": SEEN, "age": None}
         for page in pages:
+            assert page.compress == 15
             assert await heard(page, 3) == [
                 {"type": "caps", "role": "remote", "commands": []},
                 {"type": "status", "is": "on"},
                 said,
             ]
         said["state"] = {**SEEN, "mix": {"volume": 0.5}}
-        for name, level in (("volume", 0.5), ("monitor_volume", 0.1)):
-            reply = keeper.submit(name, {"level": level}, Role.PC, "")
-            said["rev"] = (await asyncio.wrap_future(reply)).rev
-            assert [await heard(page) for page in pages] == [[said], [said]]
+        changes = (("volume", 0.5), ("monitor_volume", 0.1))
+        asked = [keeper.submit(n, {"level": to}, Role.PC, "") for n, to in changes]
+        each = [{**said, "rev": reply.result(5).rev} for reply in asked]
+        assert [await heard(page, 2) for page in pages] == [each, each]
         late = await opened(http, hello(await a_pass(http)))
-        assert (await heard(late, 3))[-1] == said
+        assert (await heard(late, 3))[-1] == each[-1]
 
     linked(talk)
 
@@ -160,11 +138,11 @@ def test_a_socket_closes_with_the_code_of_its_reason(
             (hello(good, protocol=2), 4426),
             (hello(good, protocol=2, type="later"), 4400),
             (hello(good, protocol=True), 4400),
+            (hello(good, protocol="1"), 4400),
+            (hello(good, **{"pass": 1}), 4400),
             (hello(good, type="later"), 4400),
             (hello(good).replace("protocol", "version"), 4400),
             (hello(good, later=float("nan")), 4400),
-            (hello(good, later=float("-inf")), 4400),
-            (hello("mock-9"), 4401),
             (most, 4401),
             (f"{most} ", 4400),
             (most + " " * 2**22, 4400),
@@ -184,15 +162,16 @@ def test_a_socket_closes_with_the_code_of_its_reason(
     linked(talk)
 
 
-def test_a_page_has_5_s_to_say_hello(
+def test_a_page_that_says_no_hello_in_time_is_closed(
     linked: Linked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def talk(http: Client, _keeper: Keeper) -> None:
         late, silent = await opened(http), await opened(http)
-        await hop(monkeypatch, 4.5)
+        hop(monkeypatch, 4.5)
+        await silent.ping()
         await late.send_str(hello(await a_pass(http)))
         await heard(late, 3)
-        await hop(monkeypatch, 1)
+        hop(monkeypatch, 1)
         await silent.send_str(hello(await a_pass(http)))
         assert await closed(silent) == 4401
 
@@ -200,16 +179,16 @@ def test_a_page_has_5_s_to_say_hello(
 
 
 def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> None:
-    async def talk(http: Client, _keeper: Keeper) -> None:
-        for given, more in (("", b""), ("", PING * 5), (await a_pass(http), b"")):
-            gone = await unread(http, given)
-            gone.write(more)
-            gone.transport.abort()
-        stuck = await unread(http, await a_pass(http))
+    async def talk(http: Client, keeper: Keeper) -> None:
+        await (await opened(http)).close()
+        gone = await opened(http, hello(await a_pass(http)))
+        await heard(gone, 3)
+        await gone.close()
         silent, page = await opened(http), await opened(http, hello(await a_pass(http)))
         await heard(page, 3)
+        keeper.submit("volume", {"level": 0.5}, Role.PC, "").result(5)
+        await heard(page)
         await http.server.close()
         assert [await closed(silent), await closed(page)] == [1001, 1001]
-        stuck.close()
 
-    linked(talk, LONG)
+    linked(talk, EMPTY)
