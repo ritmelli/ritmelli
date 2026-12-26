@@ -12,7 +12,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, LiteralString
 
-from ritmelli.diagnostics.trace import traced
+from ritmelli.diagnostics.trace import by_the_other_side, traced
 
 type Record = dict[str, Any]
 
@@ -52,8 +52,8 @@ def tell(record: Record, /) -> None:
 
 def described(error: BaseException, where: str, /) -> Record:
     """The record of a fault, not told yet."""
-    opens = getattr(error, "expected", False) is not True
-    return {"kind": "fault", "opens": opens, "where": where, "fault": traced(error)}
+    known = getattr(error, "expected", False) is True or by_the_other_side(error)
+    return {"kind": "fault", "opens": not known, "where": where, "fault": traced(error)}
 
 
 def kept(record: Record, /) -> bool:

@@ -6,6 +6,7 @@ from typing import Any, NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio import live_input
 from ritmelli.audio.device import Nothing
 from ritmelli.audio.live_input import LiveInput
@@ -125,6 +126,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     try:
         opened, target = _open(sd, setup.mic, setup.headphones)
     except Exception as error:
+        diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
         _opened = opened
