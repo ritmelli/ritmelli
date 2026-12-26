@@ -198,7 +198,7 @@ def _delete(now: Opened, path: Path, /) -> None:
     others = tuple(each for each in now.shelf.waiting if each.file != path.name)
     same, behind = not listed or _seen(path) in listed, now.saved != now.shelf
     cited = ntpath.normcase(path.name) in _cited(now)
-    if same and not cited and (left := _listed(path)):
+    if same and not cited and (left := (_seen if listed else _listed)(path)):
         now.shelf = replace(now.shelf, waiting=(*others, left))
         if behind:
             _catch_up(now)
