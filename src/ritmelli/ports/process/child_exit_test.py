@@ -5,17 +5,16 @@ import sys
 import threading
 from collections.abc import Callable
 from queue import SimpleQueue
-from typing import Any
 from unittest import mock
 
 import pytest
 
-from ritmelli.diagnostics.outside_test import PAGE_FAULT
+from ritmelli.diagnostics.calls_test import Told
+from ritmelli.diagnostics.outside_test import OF_FFMPEG, PAGE_FAULT
 from ritmelli.ports.process import child as process
 from ritmelli.ports.process.child import Cause, Child, broke, open_child
 from ritmelli.reports.allowlist_test import SECRETS
 
-Told = list[dict[str, Any]]
 WINDOWS = sys.platform == "win32"
 CRASH = 0xC0000005 if WINDOWS else signal.SIGSEGV
 CRASHED = 0xC0000005 if WINDOWS else -11
@@ -25,12 +24,6 @@ EXITS = "import sys; sys.exit(int(sys.stdin.readline() or 0))"
 WORKS_ON = "import sys, time; sys.stdin.read(); time.sleep(9)"
 SHUTS = "import os, time; os.close(1); time.sleep(9)"
 SAYS = "import sys; sys.stderr.write(sys.argv[2])"
-OF_FFMPEG = {
-    "kind": "child",
-    "opens": False,
-    "process": "ffmpeg",
-    "numbers": {"exit": 1, "measures_duration": 1},
-}
 
 
 def lived(

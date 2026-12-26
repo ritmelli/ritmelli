@@ -4,10 +4,10 @@ import threading
 from collections.abc import Sequence
 from itertools import count
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel import Event
 from ritmelli.machine.installed import MIC_MODE
 from ritmelli.ports.sound_device import run
@@ -57,7 +57,7 @@ def checked(apart: Apart, effect: CheckDevices) -> list[Event]:
     return told
 
 
-def ends(recorded: list[dict[str, Any]]) -> list[tuple[bool, dict[str, float]]]:
+def ends(recorded: Told) -> list[tuple[bool, dict[str, float]]]:
     """The opens of each check since the last call, and its numbers but seconds."""
     found: list[tuple[bool, dict[str, float]]] = []
     for each in recorded:
@@ -109,7 +109,7 @@ def test_after_the_mic_setup_the_exe_checks_every_device(
 def test_a_check_that_fails_warns_nothing_and_says_why(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    recorded: list[dict[str, Any]],
+    recorded: Told,
 ) -> None:
     told = checked(Apart(monkeypatch, None), AFTER_SETUP)
     said = "devices: not checked (TimeoutError('ran past 30.0 s'))\n"
@@ -121,13 +121,16 @@ def test_a_check_that_fails_warns_nothing_and_says_why(
     ]
 
 
-def test_a_check_whose_process_ends_badly_is_told_by_its_exit_code_alone(
-    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+def test_a_check_whose_process_ends_badly_tells_its_exit_code_and_opens_one_report(
+    monkeypatch: pytest.MonkeyPatch, recorded: Told
 ) -> None:
     monkeypatch.setattr(run, "recorded", lambda: SECRETS)
-    for code, opens in ((70, True), (0xC0000005, True), (1, False)):
-        assert checked(Apart(monkeypatch, "\n".join(SECRETS), code), START) == []
-        assert ends(recorded) == [(opens, {"exit": code})]
+    assert checked(Apart(monkeypatch, "\n".join(SECRETS), 70), START) == []
+    assert ends(recorded) == [(True, {"exit": 70})]
+    assert checked(Apart(monkeypatch, "\n".join(SECRETS), 1), START) == []
+    line = recorded.pop()
+    assert (line["where"], line["opens"]) == ("check_devices", True)
+    assert ends(recorded) == [(False, {"exit": 1})]
     told = checked(Apart(monkeypatch, '{"silent": []}', 0xC0000005), START)
     assert told == [DevicesChecked(START, ())]
     assert ends(recorded) == [(True, {"exit": 0xC0000005})]

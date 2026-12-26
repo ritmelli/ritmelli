@@ -51,10 +51,10 @@ def run_mic_setup(effect: RunMicSetup, emit: Emit, /) -> None:
 
 
 def _check_apart(effect: CheckDevices, names: list[str], emit: Emit) -> None:
-    """A check that failed is told once: by how its process ended or, when that went
-    well, by the line that failed."""
+    """A check that failed asks for one report at most: by how its process ended, when
+    it broke, or else by the line that failed. One past its time limit asks for none."""
     named = [f"--aparelho={name}" for name in names]
-    began, code = time.monotonic(), 0
+    began, broken = time.monotonic(), False
 
     def tell_end(opens: bool, **numbers: int) -> None:
         seconds = time.monotonic() - began
@@ -62,14 +62,15 @@ def _check_apart(effect: CheckDevices, names: list[str], emit: Emit) -> None:
 
     try:
         code, out = run(app_argv(MIC_MODE, "confere", *named), CHECK_MAX_S)
+        broken = broke(code)
         if code:
-            tell_end(broke(code), exit=code)
+            tell_end(broken, exit=code)
         found = json.loads(out.splitlines()[-1])["silent"]
         silent = tuple(devices_of(found))
     except Exception as error:
         if isinstance(error, TimeoutError):
             tell_end(False, late=1)
-        elif not code:
+        elif not broken:
             diagnostics.fault(error, "check_devices")
         print(f"devices: not checked ({error!a})")
     else:

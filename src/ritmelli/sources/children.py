@@ -169,7 +169,7 @@ def ask_reserve(name: str, request: Mapping[str, Any], timeout: float) -> Any:
         return _asked(place, name, request, timeout, math.inf)
     finally:
         for live in place.values():
-            live.child.kill()
+            live.child.kill("late" if live.missed else "app")
 
 
 def once(

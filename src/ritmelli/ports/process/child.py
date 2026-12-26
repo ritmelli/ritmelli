@@ -39,14 +39,15 @@ def terminate(pid: int) -> None:
 
 def broke(code: int) -> bool:
     """Whether a process that exited with code broke: a crash in native code, which
-    Linux gives as a negative number, or an error that none of its code caught."""
+    Linux gives as a negative number, or RAISED, the code kept for an error that none of
+    its code caught."""
     return code < 0 or code >= NATIVE or code == RAISED
 
 
 class Child:
     """A process that the app opened. Its cause is why the app ended it: app, on
     purpose; late, past its time limit; frozen, with no output for too long; or gone,
-    when it seemed to have ended already. A child that ended by itself has none."""
+    when it seemed to have ended already."""
 
     def __init__(self, process: subprocess.Popen[bytes]) -> None:
         self.born = time.monotonic()
@@ -68,7 +69,8 @@ class Child:
             self._input.close()
 
     def kill(self, cause: Cause = "app") -> None:
-        """The first cause stays. A child that already ended takes none."""
+        """The first cause stays. A child that ended by itself still takes one until
+        its exit code is known, so only a cause read before its output ends counts."""
         if self._process.poll() is None:
             self.cause = self.cause or cause
             terminate(self.pid)

@@ -55,17 +55,18 @@ STALL: dict[str, Json] = {
         {"frames": []},
     ],
 }
+OF_FFMPEG: dict[str, Json] = {
+    "kind": "child",
+    "opens": False,
+    "process": "ffmpeg",
+    "numbers": {"exit": -11, "late": True},
+}
 CODED = {name: STALL[name] for name in ("opens", "code", "numbers")}
 RECORDS: list[dict[str, Json]] = [
     FAULT,
     PAGE_FAULT,
     STALL,
-    {
-        "kind": "child",
-        "opens": False,
-        "process": "ffmpeg",
-        "numbers": {"exit": -11, "late": True},
-    },
+    OF_FFMPEG,
     {"kind": "reason", **CODED, "code": "mic_setup.did_not_end"},
     {"kind": "health", **CODED},
 ]
