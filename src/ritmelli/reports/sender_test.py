@@ -112,7 +112,7 @@ def test_the_wait_the_server_asks_for_holds_up_to_a_limit_whatever_wakes_the_sen
     run.put("a")
     run.sender.start()
     first, second, *_ = sender.RETRIES
-    of_a = [*accumulate((0, 0.5, 86400, first, second, 2700))]
+    of_a = [*accumulate((0, 0.5, sender.LONGEST_ASKED, first, second, 2700))]
     assert run.posted == [*[(at, "a") for at in of_a], (of_a[-1] + 3600, "b")]
 
 
@@ -130,7 +130,7 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
         gone.clear()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers, may=may)
-        run.meanwhile = [nothing, partial(gone.append, "d"), run.sender.wake]
+        run.meanwhile = [partial(gone.append, "d"), *[nothing] * 13]
         run.put("a", "b", "c", "d")
         run.sender.start()
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
