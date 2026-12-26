@@ -124,13 +124,16 @@ export function playsRow(target) {
 /**
  * The queue in the order it plays, in two parts: Up next, each entry through the last one a person chose, a similar
  * entry among them too, and then the similar entries after it, under the title of the track they are similar to. A
- * click on a row plays it, outside its other buttons. A move and a drag count the place of an entry in the whole queue,
+ * click on a row plays it, outside its other buttons. The second click of a double click plays nothing: the first one
+ * may have put another row under the pointer. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
  * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
  * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
  * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
  * key that opens the search.
+ * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
+ * entry is still in the queue.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
  * chose says that a person chose them, with Clear.
@@ -247,7 +250,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (playsRow(at)) told(send("play_queued", { qid }));
+    if (event.detail < 2 && playsRow(at)) told(send("play_queued", { qid }));
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
@@ -289,9 +292,15 @@ export function mount(root, { send, mirror, t }) {
       dragging = false;
       li.style.transform = "";
       li.classList.remove("dragged");
-      const to = entries().indexOf(li);
-      if (to === from) redraw();
-      else move(li, to);
+      const shown = entries().map((each) => each.getAttribute("data-qid") ?? "");
+      const qid = String(li.dataset.qid);
+      const at = shown.indexOf(qid);
+      const queued = (mirror.state.queue?.items ?? []).map((entry) => entry.qid);
+      const others = queued.filter((each) => each !== qid);
+      const above = shown.slice(0, at).filter((each) => others.includes(each)).at(-1);
+      const to = others.indexOf(above ?? "") + 1;
+      if (at !== from) move(li, to);
+      if (at === from || to === queued.indexOf(qid)) redraw();
     };
     handle.addEventListener("pointerup", dropped, { signal: done.signal });
     handle.addEventListener("pointercancel", dropped, { signal: done.signal });
