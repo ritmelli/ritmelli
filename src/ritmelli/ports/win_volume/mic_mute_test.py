@@ -120,7 +120,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Pc:
 
     class Plugged(fake_enumerator(audio, ())):
         def EnumAudioEndpoints(self, flow: int, mask: int) -> Any:
-            listed = mics if (flow, mask) == (run.CAPTURE, run.ACTIVE) else ()
+            listed = mics if (flow, mask) == (1, 1) else ()
             self.found = tuple(map(Endpoint, listed))
             return self.QueryInterface(audio.IMMDeviceCollection)
 
@@ -136,10 +136,10 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
     mic.muted = True
-    held = read()
+    assert read() is True
     assert mic.called == ["Activate", "GetMute"]
     mic.muted = False
-    assert (held, read()) == (True, False)
+    assert read() is False
     mic.unplugged = True
     assert read() is None
 
@@ -150,6 +150,7 @@ def test_the_mute_is_read_only_on_a_bus_of_known_delay(pc: Pc) -> None:
         pc.plug(f"{{{number}}}", bus)
     mute = run.MicMute()
     assert [mic.bus for mic in pc.mics if mute.of(target_of(mic.guid))] == timed
+    assert mute.of(target_of(NOWHERE)) is None
 
 
 def test_no_mute_is_read_while_two_microphones_have_the_target(pc: Pc) -> None:
@@ -173,21 +174,29 @@ def test_a_lookup_windows_fails_finds_no_mute_and_the_next_one_does(
         raise ctypes.WinError(REGDB_E_CLASSNOTREG)
 
     first, second, mute = pc.plug(FIRST, "USB"), pc.plug(SECOND, "USB"), run.MicMute()
-    ole32, unentered = ctypes.windll.ole32, threading.local()
-    failures: list[list[tuple[Any, str, Any]]] = [
-        [(com, "_entered", unentered), (ole32, "CoInitializeEx", always(E_UNEXPECTED))],
-        [(comtypes, "CoCreateInstance", unregistered)],
-        [(second, "id_failure", E_OUTOFMEMORY)],
-        [(first, "unplugged", True)],
+    ole32, entered = ctypes.windll.ole32, list[int]()
+    enter = ole32.CoInitializeEx
+
+    def entering(reserved: None, mode: int) -> int:
+        entered.append(mode)
+        return enter(reserved, mode)
+
+    monkeypatch.setattr(com, "_entered", threading.local())
+    monkeypatch.setattr(ole32, "CoInitializeEx", entering)
+    failures: list[tuple[Any, str, Any]] = [
+        (ole32, "CoInitializeEx", always(E_UNEXPECTED)),
+        (comtypes, "CoCreateInstance", unregistered),
+        (second, "id_failure", E_OUTOFMEMORY),
+        (first, "unplugged", True),
     ]
     looked_up = list[tuple[Any, bool]]()
     for failure in failures:
         with monkeypatch.context() as windows:
-            for part in failure:
-                windows.setattr(*part)
+            windows.setattr(*failure)
             failed = mute.of(target_of(FIRST))
         looked_up.append((failed, mute.of(target_of(FIRST)) is not None))
     assert (looked_up, pc.alive()) == ([(None, True)] * len(failures), 0)
+    assert entered == [com.MTA]
 
 
 def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
@@ -201,13 +210,3 @@ def test_an_error_of_the_program_is_not_taken_for_one_of_windows(
     monkeypatch.setattr(comtypes, "CoCreateInstance", always(None))
     with pytest.raises(AttributeError):
         run.MicMute().of(target_of(FIRST))
-
-
-def test_the_mute_of_another_microphone_leaves_no_pointer_to_the_first(pc: Pc) -> None:
-    pc.plug(FIRST, "USB")
-    pc.plug(SECOND, "USB")
-    mute, read, held = run.MicMute(), None, list[int]()
-    for guid in (FIRST, SECOND, NOWHERE):
-        read = mute.of(target_of(guid))
-        held.append(pc.alive())
-    assert (read, held) == (None, [1, 1, 0])

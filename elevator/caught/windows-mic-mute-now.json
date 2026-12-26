@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/ports/win_volume/mic_mute_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T07:10:18+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/win_volume/mic_mute_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T07:10:18+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "58846c265275e645d2bd28b975bdd9d15fc8f0fdd0f123cbf33e8e245d91a8c1"
+  "fingerprint": "52e53fd9f17088d8a80ee5e5ab7a8ce09144d5192a49305c06dc0d6867e5d121"
 }
