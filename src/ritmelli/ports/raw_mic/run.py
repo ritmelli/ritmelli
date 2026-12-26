@@ -135,10 +135,10 @@ def trusted(name: str, size: int) -> Mapped | None:
         _winapi.CloseHandle(_winapi.OpenFileMapping(access, False, name))
     except OSError as error:
         denied = error.winerror == _winapi.ERROR_ACCESS_DENIED
-    if denied and made_by_windows(mapped.handle):
-        return mapped
-    mapped.close()
-    return None
+    if not (denied and made_by_windows(mapped.handle)):
+        mapped.close()
+        return None
+    return mapped
 
 
 def area_layout(abi: Path) -> AreaLayout | None:
