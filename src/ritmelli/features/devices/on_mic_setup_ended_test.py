@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from ritmelli.features.devices.on_mic_checked import mic_checked
@@ -31,20 +29,15 @@ def test_a_mic_setup_that_ended_opens_the_devices_then_checks_every_device() -> 
     assert (first, again) == (Outcome(checked, effects=(reopen, every)),) * 2
 
 
-def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_unless_it_left() -> None:
+def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -> None:
     ended = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
-    known = ((USB,), None), (("Headset",), USB), (("Headset",), "Headset")
-    errors = list[tuple[str, object] | None]()
-    for inputs, default in known:
-        listed = DevicesState(inputs=inputs, default_input=default)
-        another = State().put(replace(listed, mic_setup_for=("Headset",)))
-        done = mic_setup_ended(another, ended)
-        error = done.state[PlaybackState].error
-        assert done.effects == ()
-        assert done.state[DevicesState].mic_setup_for == ("Headset", USB)
-        errors.append(None if error is None else (error.key, error.params))
-    not_ready = ("devices.mic_not_ready", {"name": USB})
-    assert errors == [not_ready, not_ready, None]
+    devices = DevicesState(inputs=("Headset",), mic_setup_for=("Headset",))
+    another = State().put(devices)
+    done = mic_setup_ended(another, ended)
+    error = done.state[PlaybackState].error
+    assert error is not None and done.effects == ()
+    assert done.state[DevicesState].mic_setup_for == ("Headset", USB)
+    assert (error.key, error.params) == ("devices.mic_not_ready", {"name": USB})
 
 
 @pytest.mark.parametrize(("inputs", "other"), [((), None), (("CABLE",), PLAY_FAILED)])
@@ -69,11 +62,15 @@ def test_the_last_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_
 
 
 def test_a_mic_is_prepared_when_the_list_may_have_it_or_another_can_open() -> None:
+    speakers = ("Speakers",)
     lists = (
-        DevicesState(),
-        DevicesState(inputs=("",)),
-        DevicesState(inputs=("Headset",)),
-        DevicesState("CABLE", inputs=("CABLE",)),
+        (USB, DevicesState()),
+        (USB, DevicesState(inputs=("",))),
+        (USB, DevicesState(outputs=speakers, default_input="")),
+        (USB, DevicesState(inputs=("Headset",))),
+        (USB, DevicesState("CABLE", inputs=("CABLE",))),
+        ("CABLE", DevicesState(inputs=("CABLE",))),
     )
-    checks = [mic_checked(State().put(each), MicChecked(USB, False)) for each in lists]
-    assert [each.effects for each in checks] == [(RunMicSetup(USB),)] * 4
+    for mic, listed in lists:
+        checked = mic_checked(State().put(listed), MicChecked(mic, False))
+        assert checked.effects == (RunMicSetup(mic),)
