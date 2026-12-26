@@ -42,6 +42,8 @@ class Ring:
 
     @property
     def blocked(self) -> Blocked | None:
+        if self.closed:
+            return "closed"
         return self.shut or (None if self.allowed else "call_mute")
 
     def allow(self, on: bool) -> None:
@@ -79,20 +81,25 @@ class Link:
     resume: str
     frames: Microphone
     opened: Callable[[], None]
+    at: float
     ends: asyncio.Future[After]
     held: asyncio.Event = field(default_factory=asyncio.Event)
     live: bool = True
     last: bytes = b""
+    up: float | None = None
+    out: float = 0.0
 
 
 class Session:
     def __init__(self) -> None:
         self.has_mic = True
+        self.busy = False
         self.rings: list[Ring] = []
         self.links: list[Link] = []
-        now = asyncio.get_running_loop().time
-        clock = Clock(now, asyncio.sleep, lambda: 1.0)
-        self.voice = Voice(self.open_mic, Framed, self.link, clock)
+        self.lines: list[tuple[float, str]] = []
+        self.now = asyncio.get_running_loop().time
+        clock = Clock(self.now, asyncio.sleep, lambda: 1.0)
+        self.voice = Voice(self.open_mic, Framed, self.link, self.say, clock)
 
     @property
     def live(self) -> list[Link]:
@@ -102,20 +109,27 @@ class Session:
         self.rings += [Ring()] * self.has_mic
         return self.rings[-1] if self.has_mic else None
 
+    def say(self, line: str) -> None:
+        self.lines.append((self.now(), line))
+
     async def link(
         self, resume: str, frames: Microphone, opened: Callable[[], None]
     ) -> After:
+        def up() -> None:
+            link.up = self.now()
+            opened()
+
         ends = asyncio.get_running_loop().create_future()
-        self.links.append(link := Link(resume, frames, opened, ends))
+        self.links.append(link := Link(resume, frames, up, self.now(), ends))
         link.held.set()
         try:
-            return await ends
+            return "again" if self.busy else await ends
         except asyncio.CancelledError:
             await link.held.wait()
             link.last = frames.part()
             raise
         finally:
-            link.live = False
+            link.live, link.out = False, self.now()
 
     async def started(self, resume: str = "one", *, on: bool = True) -> Link:
         self.voice.turn(True)
@@ -131,7 +145,11 @@ def lived(scenario: Callable[[Session], Awaitable[None]]) -> Callable[[], None]:
     async def whole() -> None:
         session = Session()
         run = asyncio.create_task(session.voice.run())
-        await scenario(session)
+        try:
+            await scenario(session)
+        finally:
+            for link in session.links:
+                link.held.set()
         run.cancel()
         await asyncio.wait({run})
         assert (run.cancelled(), session.live) == (True, [])
@@ -194,7 +212,7 @@ async def test_each_mute_of_the_call_gives_its_receipt(session: Session) -> None
 
 
 @lived
-async def test_any_end_of_the_audio_link_waits_for_the_next_text_link(
+async def test_a_refused_resume_waits_and_a_4400_ends_the_voice(
     session: Session,
 ) -> None:
     voice = session.voice
@@ -202,16 +220,22 @@ async def test_any_end_of_the_audio_link_waits_for_the_next_text_link(
     voice.dropped()
     await asyncio.sleep(0.1)
     assert (first.live, first.last, session.rings[0].allowed) == (False, PART, False)
-    ends: list[After] = ["again", "next_link", "never"]
+    [ring] = session.rings
+    ends: list[After] = ["next_link", "never"]
     for after in ends:
+        assert not ring.closed
         link = await session.started(after)
         link.ends.set_result(after)
         await asyncio.sleep(60)
         assert session.links[-1] is link
         voice.dropped()
+    assert ring.closed
+    voice.turn(True)
+    voice.turn(False)
+    await session.started("four")
+    await asyncio.sleep(60)
     assert [link.resume for link in session.links] == ["one", *ends]
-    [ring] = session.rings
-    assert not ring.closed
+    assert session.rings == [ring]
 
 
 @lived
