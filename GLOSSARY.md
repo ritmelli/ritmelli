@@ -198,6 +198,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - token do remoto = remote token (the secret the app writes to `remote-token` in the data folder each time it starts)
 - tom da voz = voice pitch (the pitch at which a voice sounds right, `tom_hz` in the `voz.json` of its release)
 - tom de quem fala = speaker pitch (the 20th percentile of the pitched frames of the pitch measure)
+- trabalho em curso = job (one apply, reaction or effect that runs now)
 - trava = stall (a part of the app that is alive and does not go on, such as a window that answers no click: the lines each thread stands at, with the stuck thread marked when it is known)
 - travessia = crossing (a PC going from v0.7.0 to the new line, and from each version to the next)
 - triagem = triage (the owner's call on a PR past 400 lines, or on where a promoted finding goes: a lint rule, `no-lint` and a line in REVIEW.md, or archived)
