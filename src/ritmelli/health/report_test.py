@@ -96,7 +96,7 @@ def test_any_other_failure_counts_once_for_each_song(recorded: Told) -> None:
 def test_a_video_is_the_same_by_any_link_and_not_by_its_title(recorded: Told) -> None:
     links = (ALONE, SECOND, THIRD, ALONE, ALONE)
     videos = [*["dQw4w9WgXcQ"] * 2, *["b-4290c1429"] * 2, "aaaaaaaaaaa"]
-    for said in (PRIVATE, MEMBERS, BROKEN):
+    for said in (PRIVATE, MEMBERS, BROKEN, "HTTP Error 403: Forbidden"):
         states = map(failed, links, [f"{each}: {said}" for each in videos])
         assert opened(recorded, *states) == [*[False] * 4, True]
     close = ("dQw4w9WgXcQ", "DQw4w9WgXcQ", "dQw4w9WgXcq", "dQw4w9WgXcQ")
