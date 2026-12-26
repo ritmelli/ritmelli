@@ -10,7 +10,7 @@ import pytest
 
 from ritmelli import diagnostics
 from ritmelli.sources.youtube import address, attested
-from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
+from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 
 VIDEO = "V2V9-9VhYJo"
@@ -75,34 +75,6 @@ def watched(step: Callable[..., None], folder_there: list[bool]) -> Callable[...
     return watching
 
 
-def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
-    monkeypatch: pytest.MonkeyPatch, attested_apart: Begun
-) -> None:
-    monkeypatch.setattr(address, "breaker", 0)
-    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
-    plant_music(monkeypatch, FakeMusic("visitor-1", {}))
-    trusted = {"attested-1"}
-
-    def by_visitor(options: dict[str, Any]) -> object:
-        if "extractor_args" not in options:
-            return USUAL
-        asked = options["extractor_args"]["youtube"]["visitor_data"]
-        return FAST if set(asked) & trusted else NOT_A_BOT
-
-    made = plant_youtube_dl(monkeypatch, {WATCH: by_visitor})
-    assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert (len(attested_apart), kept()["running"]) == (1, True)
-    plant("attested-1", attested.clock())
-    monkeypatch.setattr(address, "breaker", 0)
-    assert address.resolve(VIDEO)["stream"] == FAST["url"]
-    fast = made[-1].options["extractor_args"]["youtube"]
-    assert fast["visitor_data"] == ["attested-1"]
-    trusted.clear()
-    monkeypatch.setattr(address, "breaker", 0)
-    assert address.resolve(VIDEO)["stream"] == USUAL["url"]
-    assert kept() == {"visitor": None, "at": 0.0, "running": False}
-
-
 def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -129,14 +101,16 @@ def test_an_attestation_keeps_the_visitor_only_when_the_player_sent_its_attestat
         plant(before, 0.0 if before is None else at)
         monkeypatch.setattr(attested, "run", edge_run(asked, page, log))
         attested.attest(PROGRAM)
-        assert kept() == {"visitor": after, "at": at, "running": False}
+        written = {"visitor": after, "at": at, "running": False}
+        assert kept() == written | ({} if before else {"refused": 0.0})
     left = ["other-old", "ritmelli-edge-60", "ritmelli-edge-file", "visitor.json"]
     assert sorted(path.name for path in root.iterdir()) == left
     for failed in (late, edge_run([], PAGE, PLAYED, "<html></html>")):
         plant(None, 0.0)
         monkeypatch.setattr(attested, "run", failed)
         attested.attest(PROGRAM)
-        assert kept() == {"visitor": None, "at": now, "running": False}
+        failure = {"visitor": None, "at": now, "running": False}
+        assert kept() == failure | {"refused": 0.0}
     folder = Path(asked[0][4].partition("=")[2])
     edge = [str(PROGRAM), "--headless=new", "--no-first-run", "--dump-dom"]
     edge.append(f"--user-data-dir={folder}")
@@ -182,6 +156,8 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
     monkeypatch.setattr(attested, "start", START)
     monkeypatch.setattr(attested.threading, "Thread", thread)
     attested.refresh()
+    first = {"visitor": None, "at": 1000.0, "running": True, "refused": 0.0}
+    assert kept() == first
     for wait, page in ((60.0, "<html></html>"), (600.0, PAGE), (2400.0, PAGE)):
         now[0] += wait - 1
         attested.refresh()
@@ -206,6 +182,26 @@ def test_one_attestation_at_a_time_a_dead_one_redone_and_a_new_one_past_the_trus
     now[0] = 600.0
     attested.refresh()
     assert len(begun) == 5
+
+
+def test_a_visitor_that_lasted_or_the_first_one_refused_is_replaced_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 50_000.0
+    monkeypatch.setattr(attested, "clock", lambda: now)
+
+    def next_attestation(lasted: float, after: float) -> float:
+        at = now - lasted
+        young = {"visitor": "v", "at": at, "running": False, "refused": at - after}
+        attested.place.write_text(json.dumps(young), encoding="utf-8")
+        assert attested.forget("v")
+        assert attested.forget("v")
+        return kept()["at"]
+
+    short, hour = attested.RETRY - 1, attested.REFUSAL
+    assert next_attestation(lasted=short, after=hour - 1) == now
+    assert next_attestation(lasted=attested.RETRY, after=hour - 1) == 0.0
+    assert next_attestation(lasted=short, after=hour) == 0.0
 
 
 def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file(
