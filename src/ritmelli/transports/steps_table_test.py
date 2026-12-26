@@ -1,10 +1,8 @@
 import json
-from collections.abc import Iterator
 from contextlib import suppress
-from dataclasses import fields, is_dataclass
+from dataclasses import fields
 from pathlib import Path
-from types import NoneType, UnionType
-from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
+from typing import Any, get_type_hints
 
 import pytest
 
@@ -18,6 +16,7 @@ from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.reports.allowlist import STEP_FIELDS
+from ritmelli.reports.outline_test import planted
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadProgressed, Hit
 
 SECRET = "Nome Secreto"
@@ -27,30 +26,11 @@ REGISTRY = discover(ritmelli.features)
 EXECUTORS = executors("mock", EFFECT_PACKAGES)
 
 
-def planted(hint: Any, /) -> Iterator[Any]:
-    """A value of each kind the type takes: SECRET for a text, NUMBER for a number."""
-    origin, args = get_origin(hint), get_args(hint)
-    if origin in (Union, UnionType):
-        for each in args:
-            yield from planted(each)
-    elif origin is Literal:
-        yield from args
-    elif origin is tuple:
-        yield tuple(next(planted(each)) for each in args if each is not ...)
-    elif is_dataclass(hint):
-        yield from filled(hint)
-    elif hint in (int, float):
-        yield hint(NUMBER)
-    else:
-        yield {NoneType: None, bool: True}.get(hint, SECRET)
-
-
-def filled(kind: Any, /) -> Iterator[Any]:
-    """Enough of kind for each field to hold each of its values at least once."""
+def filled(kind: Any, /) -> Any:
+    """kind with SECRET in each text and NUMBER in each number."""
     hints = get_type_hints(kind)
-    values = {each.name: [*planted(hints[each.name])] for each in fields(kind)}
-    for n in range(max(map(len, values.values()), default=1)):
-        yield kind(**{name: each[n % len(each)] for name, each in values.items()})
+    names = [each.name for each in fields(kind)]
+    return kind(**{name: planted(hints[name], SECRET, NUMBER) for name in names})
 
 
 def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
@@ -64,17 +44,15 @@ def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
     for name, kind in wrapped.commands.items():
         if apply := getattr(kind, "apply", None):
             ran.add(name)
-            for given in filled(kind):
-                apply(given, State())
+            apply(filled(kind), State())
     for (_, event), react in wrapped.reactions.items():
         ran.add(event.__name__)
-        for given in filled(event):
-            with suppress(Exception):
-                react(State(), given)
+        given = filled(event)
+        with suppress(Exception):
+            react(State(), given)
     for effect, each in EXECUTORS.items():
         ran.add(effect.__name__)
-        for given in filled(effect):
-            railed({effect: each._replace(run=idle)})[effect].run(given, print)
+        railed({effect: each._replace(run=idle)})[effect].run(filled(effect), print)
     told = [each() for each in recorded if not isinstance(each, dict)]
     for step in told:
         del step["at"], step["up"], step["ms"]
