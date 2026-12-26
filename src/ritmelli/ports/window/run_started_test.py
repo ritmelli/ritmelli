@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import override
 
@@ -10,7 +11,14 @@ from ritmelli.ports.window.effects import WindowShown
 from ritmelli.ports.window.run_ended_test import Kind, fail
 from ritmelli.ports.window.run_test import HWND, Window, lived, since_start
 
-NO_RUNTIME = FileNotFoundError(2, "no runtime")
+
+class COMError(Exception):
+    HResult = property(lambda self: self.args[0])
+
+
+NO_RUNTIME = COMError(-0x7FF8FFFE)
+ABORTED = COMError(-0x7FFFBFFC)
+FAILED = {"opens": True, "where": "window.started", "fault": traced(NO_RUNTIME)}
 
 
 class TooOld:
@@ -19,10 +27,10 @@ class TooOld:
         raise NotImplementedError(name)
 
 
-def failed_to_start(window: Window) -> None:
+def failed_to_start(error: Exception, window: Window, /) -> None:
     window.native.browser.webview.CoreWebView2 = None
     window.events.before_show.set()
-    window.webview2_started(NO_RUNTIME)
+    window.webview2_started(error)
 
 
 def too_old_for_the_drag_region(window: Window) -> None:
@@ -36,11 +44,9 @@ def too_old_for_the_drag_region(window: Window) -> None:
 @pytest.mark.parametrize(
     ("life", "told"),
     [
-        (
-            failed_to_start,
-            {"opens": True, "where": "window.started", "fault": traced(NO_RUNTIME)},
-        ),
-        (too_old_for_the_drag_region, {"kind": "child", "process": "page"}),
+        (partial(failed_to_start, NO_RUNTIME), [FAILED]),
+        (partial(failed_to_start, ABORTED), []),
+        (too_old_for_the_drag_region, [{"kind": "child", "process": "page"}]),
     ],
 )
 def test_a_webview2_with_no_drag_region_gets_the_title_bar_back_and_tells_what_fails(
@@ -48,12 +54,11 @@ def test_a_webview2_with_no_drag_region_gets_the_title_bar_back_and_tells_what_f
     monkeypatch: pytest.MonkeyPatch,
     recorded: list[Record],
     life: Callable[[Window], None],
-    told: Record,
+    told: list[Record],
 ) -> None:
     assert since_start(lived(monkeypatch, tmp_path, life)) == [
         ("title bar off", HWND),
         "title bar back",
         WindowShown(False, False),
     ]
-    [record] = recorded
-    assert record | told == record
+    assert [a | b for a, b in zip(recorded, told, strict=True)] == recorded

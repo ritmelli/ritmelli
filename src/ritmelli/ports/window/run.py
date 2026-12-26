@@ -50,6 +50,7 @@ USER_DEFAULT_SCREEN_DPI = 96
 WPF_RESTORETOMAXIMIZED = 2
 DWORD_MAX = 0xFFFFFFFF
 NATIVE = 0xC0000000
+E_ABORT = 0x80004004
 FAILURES = {
     "RenderProcessExited": "renderer",
     "RenderProcessUnresponsive": "unresponsive",
@@ -226,10 +227,12 @@ def _watch_page(
     /,
 ) -> None:
     """Tells why the page did not start or, once it did, how each process of it fails.
+    A window that closes first ends the start with E_ABORT, which is no failure.
     WebView2 repeats the event for as long as a page does not answer, so the same
     failure is told once in AGAIN_S."""
-    if done.InitializationException is not None:
-        diagnostics.fault(done.InitializationException, "window.started")
+    if (error := done.InitializationException) is not None:
+        if error.HResult & DWORD_MAX != E_ABORT:
+            diagnostics.fault(error, "window.started")
         return
     opened_at = time.monotonic()
     told_at: dict[tuple[str, int], float] = {}

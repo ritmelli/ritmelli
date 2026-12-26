@@ -27,8 +27,11 @@ class Rectangle:
 class CoreWebView2Settings:
     IsNonClientRegionSupportEnabled: bool
 
+class DotNetException(Exception):
+    HResult: int
+
 class CoreWebView2InitializationCompletedEventArgs:
-    InitializationException: Exception | None
+    InitializationException: DotNetException | None
 
 class CoreWebView2ProcessFailedEventArgs:
     ProcessFailedKind: object
