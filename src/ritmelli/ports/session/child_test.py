@@ -99,8 +99,8 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
 
     async def end(link: Link, reason: str) -> None:
         goodbye.set()
-        await until(lambda: False, 1000)
         await ends(link, reason)
+        await until(lambda: False, 1000)
 
     async def said(bench: Bench) -> None:
         messages = await bench.heard(3)

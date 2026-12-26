@@ -4,7 +4,6 @@ import asyncio
 import json
 from collections.abc import Callable, Coroutine, Mapping
 from contextlib import suppress
-from functools import partial
 from typing import Any, NamedTuple
 
 from aiohttp import ClientSession
@@ -40,13 +39,11 @@ async def first[T](*works: Coroutine[Any, Any, T]) -> T:
 
 
 class Child:
-    """The resume, the caps, the commands and the snapshots outlive a dropped link."""
-
     def __init__(
         self, asked: Asked, out: ClientSession, say: Callable[[str], None], clock: Clock
     ) -> None:
-        self._made = partial(Link, asked.relay, asked.app, out)
-        self._link, self._dropped = self._made(), asyncio.Event()
+        self._made = lambda: Link(asked.relay, asked.app, out)
+        self._link, self._sends = self._made(), set[asyncio.Future[None]]()
         self._invite, self._resume = asked.invite, None
         self._app = LocalApp(asked.port, asked.remote, self._heard)
         self._states = States(self._show, Cut.shortened, clock.now, clock.sleep)
@@ -83,7 +80,10 @@ class Child:
         return await self._relink.run()
 
     async def _once(self, up: Callable[[], None]) -> str | None:
-        """What came before a failure is still read: an `end` in it is the reason."""
+        """What came before a failure is still read: an `end` in it is the reason. What
+        still waits on the last link had the time between two links to fail alone."""
+        for sent in self._sends:
+            sent.cancel()
         link, code = self._made(), 1000
         try:
             with suppress(OSError):
@@ -102,11 +102,9 @@ class Child:
             return "refused"
         finally:
             if self._goodbye:
-                await self._commands.close()
                 await link.end(self._goodbye)
             else:
                 await link.close(code)
-                self._dropped.set()
 
     async def _ended(self, link: Link, take: Callable[[Any], None]) -> str:
         """The reason in the `end` of the relay, after each command before it."""
@@ -117,9 +115,8 @@ class Child:
         return str(message["reason"])
 
     async def _tell(self, link: Link, up: Callable[[], None]) -> None:
-        """The replies go to this link only from here on: one before its caps would
-        break the protocol."""
-        self._link, self._dropped = link, asyncio.Event()
+        """The replies go to this link from here on, so none goes before its caps."""
+        self._link = link
         await link.say(self._offered)
         self._states.again()
         up()
@@ -130,10 +127,18 @@ class Child:
         while not self._caps.empty():
             self._offered = self._caps.get_nowait()
             await self._link.say(self._offered)
-        await self._link.say(snapshot)
+        await self._say(snapshot)
 
     async def _reply(self, reply: Mapping[str, Any]) -> None:
         """One that does not go out before the drop is lost: the relay asks again."""
         with suppress(OSError):
-            if not await first(self._link.say(reply), self._dropped.wait()):
-                self._states.replied(reply["rev"])
+            await self._say(reply)
+            self._states.replied(reply["rev"])
+
+    async def _say(self, message: Mapping[str, Any] | str) -> None:
+        """Goes on when cancelled, or a long one that fails late is logged as unread."""
+        sent = asyncio.ensure_future(self._link.say(message))
+        self._sends.add(sent)
+        sent.add_done_callback(self._sends.discard)
+        sent.add_done_callback(lambda done: done.cancelled() or done.exception())
+        await asyncio.shield(sent)

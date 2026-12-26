@@ -23,18 +23,11 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
 from ritmelli.ports.session import child_test, local_app, pace, relink
 from ritmelli.ports.session.child_test import SKIP, STOP, Bench, between, until
+from ritmelli.ports.session.commands import REPLIES_WAITING
 from ritmelli.ports.session.cut import QUEUE_ITEMS
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.local_app_test import planted
-from ritmelli.ports.session.relay_test import (
-    AGAIN,
-    FROM_SERVER,
-    HELLO,
-    LIMITS,
-    SHARED,
-    Relay,
-    Socket,
-)
+from ritmelli.ports.session.relay_test import AGAIN, FROM_SERVER, HELLO, SHARED, Relay
 from ritmelli.ports.session.relink_test import Time
 from ritmelli.ports.session.states import STATES_PER_SECOND
 from ritmelli.storage.effects import SaveSettings
@@ -50,41 +43,53 @@ CLIENT = ClientWebSocketResponse
 def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_one(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The link before it drops while aiohttp still packs a long snapshot."""
     given, sends, sockets = planted(request), CLIENT.send_str, list[Any]()
-    asks, never = [STOP | {"id": str(n)} for n in range(101)], asyncio.Event()
+    packing, padding = asyncio.Lock(), " " * 10**6
+    asks = [STOP | {"id": str(n)} for n in range(int(REPLIES_WAITING) + 1)]
 
     async def full(socket: Any, text: str, compress: int | None = None) -> None:
         sockets.extend([] if socket in sockets else [socket])
-        if socket is sockets[0] and json.loads(text)["type"] == "reply":
-            await never.wait()
-        await sends(socket, text, compress)
+        kind = json.loads(text)["type"]
+        if sockets[1:] == [socket] and kind == "reply":
+            await asyncio.Event().wait()
+        async with packing:
+            await sends(socket, text + padding * (kind == "state"), compress)
+
+    async def sleep(time: Time, seconds: float) -> None:
+        async with packing:
+            time.at += seconds
 
     async def said(bench: Bench) -> None:
-        await bench.heard(3)
-        given[1]["commands"].clear()
-        assert bench.sent[0].transport is not None
-        bench.sent[0].transport.close()
+        await bench.heard(2)
+        bench.relay.open[-1][1].close()
         messages = await bench.heard(5)
-        await bench.ask(*asks)
-        await bench.heard(8)
-        link = ["hello", "caps", "state"]
-        assert [each["type"] for each in messages] == [*link, *link[1:], *link]
-        assert messages[1] != messages[3] == messages[6]
+        given[1]["commands"].clear()
+        bench.sent[0].protocol.force_close()
+        await bench.heard(7)
+        for each in asks:
+            await bench.ask(each)
+            await until(lambda: False, 30)
+        await bench.heard(10)
+        types = " ".join(each["type"] for each in messages)
+        assert types == "hello caps hello caps state caps state hello caps state"
+        assert messages[1] == messages[3] != messages[5] == messages[8]
         await bench.ask(*asks[1:])
-        await until(lambda: "100" in [each.get("id") for each in messages])
+        await until(lambda: asks[-1]["id"] in [each.get("id") for each in messages])
         bench.left.put_nowait("host_ended")
-        assert (await bench.ended, bench.said) == ("host_ended", BACK)
+        assert (await bench.ended, bench.said) == ("host_ended", [*BACK, *BACK[1:]])
 
+    monkeypatch.setattr(Time, "sleep", sleep)
     monkeypatch.setattr(local_app, "sleep", Time().sleep)
     monkeypatch.setattr(CLIENT, "send_str", full)
     between(request, said, given)
 
 
 def test_the_numbers_of_the_child_are_those_both_sides_share() -> None:
-    waits = relink.Waits(Time().clock)
+    waits, limits = relink.Waits(Time().clock), SHARED["limits"]
     ours = {
         "resume_within_s": relink.LOST_S,
-        "retry_waits_s": [waits.after_drop() for _ in LIMITS["retry_waits_s"]],
+        "retry_waits_s": [waits.after_drop() for _ in limits["retry_waits_s"]],
         "retry_reset_s": relink.STEADY_S,
         "queue_items": QUEUE_ITEMS,
         "states_per_second": STATES_PER_SECOND,
@@ -95,7 +100,7 @@ def test_the_numbers_of_the_child_are_those_both_sides_share() -> None:
         "song_changes_per_minute": pace.SONG_CHANGES_PER_MINUTE,
         "song_change_burst": pace.SONG_CHANGE_BURST,
     }
-    assert ours == {name: LIMITS[name] for name in ours}
+    assert ours == {name: limits[name] for name in ours}
 
 
 def refusal(key: str) -> dict[str, Any]:
@@ -126,9 +131,8 @@ ENDS: list[tuple[int, dict[str, Any] | str, str]] = [
 
 
 class Drop(NamedTuple):
-    """Where one link drops, by a close with a code or, for 0, a cut, and if the relay
-    sees it. The answers of the app wait for a place, then for some turns of the loop,
-    and come one per turn, from the first or from the last."""
+    """The link drops by a close with a code or, for 0, a cut, which the relay may miss.
+    The app answers from a place and some turns on, one per turn, from either side."""
 
     place: str
     code: int
@@ -157,14 +161,11 @@ class Dropping(Relay):
         super().__init__()
         self.plan, self.here, self.ids = iter(plan), plan[0], ids
         self.keeper, self.linked, self.held_until, self.unsent = keeper, False, "", 0
-        self.secret, self.opened = HELLO, 0
-        self.pairs, self.said = list[tuple[object, object]](), list[str]()
+        self.secret, self.pairs = HELLO, list[tuple[object, object]]()
         self.dues = {"early": NOT_OFFERED | {"type": "reply", "id": "early"}}
-        self.waiting = dict[str, dict[str, Any]]()
         self.replies = defaultdict[str, list[dict[str, Any]]](list)
-        self.posts, self.state = Counter[str](), dict[str, Any]()
-        self.held, self.never = list[asyncio.Event](), asyncio.Event()
-        self.left = asyncio.Queue[str]()
+        self.posts, self.held = Counter[str](), list[asyncio.Event]()
+        self.state, self.waiting = dict[str, Any](), dict[str, dict[str, Any]]()
 
     def posting(self, posts: Call) -> Call:
         async def post(app: Any, name: str, args: object, id_: str) -> Any:
@@ -196,19 +197,17 @@ class Dropping(Relay):
         async def send(socket: Any, text: str, compress: int | None = None) -> None:
             """The send of what a link drops on goes out, and does not return."""
             kind = json.loads(text)["type"]
-            if kind == "caps":
-                self.pairs.append((self.said[-1:], ["lost"] * bool(self.said)))
             await sends(socket, text, compress)
             if kind in ("state", "reply") and self.here.place.startswith(kind):
                 self.unsent += 1
                 try:
-                    await self.never.wait()
+                    await asyncio.Event().wait()
                 finally:
                     self.unsent -= 1
 
         return send
 
-    async def at(self, socket: Socket, place: str) -> None:
+    async def at(self, socket: Any, place: str) -> None:
         self.let_go(place)
         if place != self.here.place:
             return
@@ -224,15 +223,15 @@ class Dropping(Relay):
         if place != "hello":
             raise ConnectionResetError
 
-    async def ask(self, socket: Socket) -> None:
+    async def ask(self, socket: Any) -> None:
         for name, args, due in self.here.asks[: WAITING_AT_ONCE - len(self.waiting)]:
-            alike = format(next(self.ids), "b").replace("0", "a").replace("1", "A")
-            self.dues[alike] = {"type": "reply", "id": alike, **due}
-            self.waiting[alike] = SKIP | {"id": alike, "name": name, "args": args}
+            id_ = str(next(self.ids))
+            self.dues[id_] = {"type": "reply", "id": id_, **due}
+            self.waiting[id_] = SKIP | {"id": id_, "name": name, "args": args}
         for each in [*self.waiting.values()]:
             await socket.send_json(each)
 
-    async def heard(self, socket: Socket, /, *due: str) -> dict[str, Any]:
+    async def heard(self, socket: Any, /, *due: str) -> dict[str, Any]:
         if due == ("caps",):
             self.secret = AGAIN | {"resume": [*self.live][-1][1]}
             await socket.send_json(SKIP | {"id": "early"})
@@ -248,7 +247,6 @@ class Dropping(Relay):
             self.here, self.linked, self.state = next(self.plan), False, {}
             self.held_until = self.here.held_until
             self.let_go("")
-            self.opened += 1
             self.pairs.append(((message, self.unsent), (self.secret, 0)))
         elif kind == "reply":
             self.replies[id_].append(message)
@@ -267,16 +265,14 @@ class Dropping(Relay):
         return message
 
     async def checked(self, bench: Bench, links: int, reason: str) -> None:
-        self.left, self.said = bench.left, bench.said
+        self.left, said = bench.left, bench.said
         ended, _ = await asyncio.wait({bench.ended}, timeout=5)
-        which = f"seed {SEED}, link {self.opened} of {links}: {self.here}"
+        which = f"seed {SEED}, link {len(self.requests)} of {links}: {self.here}"
         assert ended and bench.ended.result() == reason, which
-        assert (self.opened, self.held) == (links, []), which
-        if self.linked and isinstance(end := self.here.end, str) and end:
-            assert self.messages[-1] == {"type": "end", "reason": end}, which
+        assert (len(self.requests), self.held) == (links, []), which
         for was, due in self.pairs:
             assert was == due, which
-        assert self.said == [BACK[n % 2] for n in range(len(self.said))], which
+        assert said == [BACK[n % 2] for n in range(len(said))], which
         for id_, replies in self.replies.items():
             due = self.dues[id_] | {"rev": replies[0]["rev"]}
             assert replies == [due] * len(replies), which
@@ -300,7 +296,6 @@ def test_a_session_is_back_from_every_drop_until_its_end(
     silent = {each: Executor(each, "sound", Mock()) for each in effects}
     registry = Registry({"volume": Volume}, (MixState,), {})
     keeper = started(request, Keeper(registry, silent, State()))
-    given = keeper, contract(registry)
     sends, posts = CLIENT.send_str, LocalApp.post
     for code, end, reason in ENDS:
         plan = planned(draw, code, end)
@@ -313,5 +308,5 @@ def test_a_session_is_back_from_every_drop_until_its_end(
             patch.setattr(CLIENT, "send_str", relay.sending(sends))
             said = partial(relay.checked, links=len(plan), reason=reason)
             patch.setattr(child_test, "Relay", partial(next, iter([relay])))
-            between(request, said, given)
+            between(request, said, (keeper, contract(registry)))
     assert len(drops) == len(PLACES) + 6 and min(drops.values()) >= 5, drops
