@@ -3,12 +3,14 @@ from dataclasses import dataclass
 from ritmelli.features.playback.ops.load import load
 from ritmelli.features.playback.ops.rewound import rewound
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.advance import CLOSING
 from ritmelli.features.queue.ops.back import back
 from ritmelli.features.queue.ops.deleted import deleted
 from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.ops.numbered import numbered
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Result, State
 
 
@@ -18,6 +20,8 @@ class WentBack(Result):
 
 
 def went_back(state: State, restart: bool, /) -> Outcome[WentBack]:
+    if state[WindowState].closing:
+        return Outcome(state, rejected=CLOSING)
     last = None if restart else back(state)
     if last is None:
         state, seek = rewound(state)

@@ -15,7 +15,7 @@
   --coral: #F2735E;
 }
 
-* { box-sizing: border-box; }
+*, ::before, ::after { box-sizing: border-box; }
 html { background: var(--graphite); -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
@@ -42,7 +42,7 @@ button:disabled { cursor: default; }
 }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-svg { display: block; }
+svg { display: block; flex: none; }
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
 kbd { font: inherit; }

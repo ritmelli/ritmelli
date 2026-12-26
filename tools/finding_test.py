@@ -1,7 +1,10 @@
 import json
+import re
+from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from subprocess import CalledProcessError
+from typing import Any, cast
 
 import finding
 import pytest
@@ -9,21 +12,103 @@ import pytest
 ISSUES = "https://github.com/ritmelli/ritmelli/issues"
 
 
+def asked(words: Iterator[tuple[str, str]]) -> dict[str, Any]:
+    """The fields of one level of a query, each with its arguments and its fields."""
+    fields: dict[str, Any] = {}
+    name = ""
+    for word, arguments in words:
+        if word == "}":
+            break
+        if word == "{":
+            fields[name] |= asked(words)
+        else:
+            name = word
+            fields[name] = {"": arguments}
+    return fields
+
+
+def answered(value: Any, part: dict[str, Any]) -> Any:
+    """Only the fields that part of a query asks for, and its page of each list."""
+    if isinstance(value, dict):
+        whole = cast(dict[str, Any], value)
+        return {key: answered(whole[key], part[key]) for key in whole if key in part}
+    if not isinstance(value, list):
+        return value
+    nodes, fields = cast(list[Any], value), part["nodes"]
+    [start] = re.findall(r"after: (\w+)", part[""]) or ["0"]
+    [first] = re.findall(r"first: (\d+)", part[""])
+    end = int(start) + int(first)
+    more = {"hasNextPage": len(nodes) > end, "endCursor": str(end)}
+    shown = [answered(n, fields.get("Issue", fields)) for n in nodes[int(start) : end]]
+    return answered({"pageInfo": more}, part) | {"nodes": shown}
+
+
+def node(issue: dict[str, Any]) -> dict[str, Any]:
+    return issue | {
+        "state": issue["state"].upper(),
+        "stateReason": issue["reason"] and issue["reason"].upper(),
+        "labels": [{"name": label} for label in issue["labels"]],
+    }
+
+
+def sent(flag: str, field: str) -> tuple[str, str]:
+    """The name and the value of a field as gh sends them. Only in a field of -F does it
+    fill in the repository and read null, which here is no value."""
+    name, value = field.split("=", 1)
+    if flag == "-F":
+        value = value.replace("{owner}", "an-owner").replace("{repo}", "a-repo")
+        value = "" if value == "null" else value
+    return name, value
+
+
 class FakeGh:
     def __init__(self) -> None:
         self.issue: dict[str, Any] = {}
         self.issues: list[dict[str, Any]] = []
+        self.unsearched: set[int] = set()
+        self.permission: str | None = "WRITE"
+        self.refuses_writes = False
+        self.renamed = False
+        self.calls: list[str] = []
+
+    def graphql(self, query: str, **variables: str) -> dict[str, Any]:
+        """The search still gives an issue whose label left, as GitHub does for a while,
+        and not yet the ones in unsearched. GitHub refuses a variable no field uses."""
+        for name, value in variables.items():
+            assert query.count(f"${name}") > 1
+            query = query.replace(f"${name}", value)
+        words = re.findall(r"(\w+|[{}])(\([^)]*\))?", query)
+        fields = asked(iter(words))["query"]
+        where, page = fields["repository"][""], fields["repository"]["issues"][""]
+        assert where.startswith("(owner: an-owner, name: a-repo")
+        if self.renamed and "followRenames: false" in where:
+            raise CalledProcessError(1, "gh")
+        newest = [node(issue) for issue in reversed(self.issues)]
+        listed = newest[:: 1 if "field: CREATED_AT, direction: DESC" in page else -1]
+        if 'labels: ["finding"]' in page:
+            listed = [i for i in listed if {"name": "finding"} in i["labels"]]
+        repository = {"viewerPermission": self.permission, "issues": listed}
+        if "search" not in fields:
+            return answered({"repository": repository}, fields)
+        terms, title, _ = variables["search"].split('"')
+        assert terms == "repo:an-owner/a-repo is:issue label:finding in:title "
+        assert "type: ISSUE" in fields["search"][""]
+        seen = [i for i in newest if i["number"] not in self.unsearched]
+        hits = [i for i in seen if i["title"].startswith(title)]
+        return answered({"repository": repository, "search": hits}, fields)
 
     def __call__(self, *args: str) -> str:
+        self.calls.append(" ".join(args[:2]))
         verb, issues = args[:2], self.issues
         issue = issues[int(args[2]) - 1] if args[2].isdigit() else {}
         arg = dict(pairwise(args[2:]))
-        if verb[0] == "api":
-            keys = ("number", "title", "state", "reason", "url", "labels")
-            newest = reversed(issues)
-            return "\n".join(json.dumps({key: i[key] for key in keys}) for i in newest)
+        if verb == ("api", "graphql"):
+            variables = dict(map(sent, args[2::2], args[3::2]))
+            return json.dumps({"data": self.graphql(**variables)})
         if verb == ("issue", "view"):
-            return json.dumps(issue)
+            return json.dumps({key: issue[key] for key in arg["--json"].split(",")})
+        if self.refuses_writes:
+            raise CalledProcessError(1, "gh")
         if verb == ("issue", "create"):
             number = len(issues) + 1
             self.issue = {
@@ -49,7 +134,7 @@ class FakeGh:
         return ""
 
 
-def record(gh: FakeGh, tmp_path: Path, **fields: str | None) -> int:
+def record(gh: FakeGh, tmp_path: Path, *flags: str, **fields: str | None) -> int:
     output = tmp_path / "ruff.txt"
     output.write_text("src/a.py:3:89: E501 Line too long (91 > 88)\n", "utf-16")
     given = {
@@ -62,7 +147,7 @@ def record(gh: FakeGh, tmp_path: Path, **fields: str | None) -> int:
         **fields,
     }
     argv = [part for key, v in given.items() if v for part in (f"--{key}", v)]
-    return finding.main(["record", *argv, "--output-file", str(output)], gh)
+    return finding.main(["record", *argv, *flags, "--output-file", str(output)], gh)
 
 
 def test_a_new_name_creates_the_issue(tmp_path: Path) -> None:
@@ -110,6 +195,7 @@ def test_twin_issues_count_as_one_and_fold_into_the_lowest_number(
     capsys.readouterr()
     finding.main(["list"], gh)
     assert capsys.readouterr().out == f"long-line  2 PRs  {ISSUES}/1\n"
+    record(gh, tmp_path, pr="7")
     record(gh, tmp_path, pr="7")
     first, twin = gh.issues
     bodies = [comment["body"] for comment in first["comments"]]

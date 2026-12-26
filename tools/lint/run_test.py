@@ -24,6 +24,7 @@ SOURCES = (
     "tools/a.py",
     "typings/sounddevice.pyi",
 )
+SCRIPTS = ("ui/src/layouts/phone.js", "ui/src/main.js")
 
 
 def lines(text: str, count: int) -> str:
@@ -40,6 +41,13 @@ def plant(root: Path, rule: str, test: str | None) -> Path:
         (root / where).parent.mkdir(exist_ok=True)
         (root / where).write_text("x = 1\nplant()\n", "utf-8")
     return root
+
+
+def read(files: str, root: Path, paths: tuple[str, ...]) -> list[str]:
+    for path in paths:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).touch()
+    return sorted(p.relative_to(root).as_posix() for p in root.glob(files))
 
 
 def test_a_rule_flags_the_planted_occurrence_and_not_a_ruff_case(

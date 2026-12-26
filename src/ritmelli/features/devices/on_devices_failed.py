@@ -15,6 +15,8 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     if event.of.lane == "devices.reader_reopen":
         return Outcome(errored(unopened(state).state, said))
     devices = replace(state[DevicesState], reader_lost=False, reader_reopens=0)
+    if event.of.lane == devices.choosing:
+        devices = replace(devices, choosing=None)
     closed = unopened(state.put(devices))
     match event.of.lane:
         case "devices.choose" | "devices.choose_mic" | "devices.choose_headphones":

@@ -12,6 +12,7 @@ const LAYOUTS = {
   pc: () => import("./layouts/desk.js"),
   phone: () => import("./layouts/phone.js"),
   public: () => import("./layouts/public.js"),
+  remote: () => import("./layouts/remote.js"),
 };
 const app = /** @type {HTMLElement} */ (document.getElementById("app"));
 let mounted = false;

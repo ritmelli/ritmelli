@@ -31,7 +31,7 @@ def test_a_recommendation_prepares_audio_before_loading() -> None:
     fresh, effect = load(busy, track, 0.0, False)
     assert fresh[LibraryState].downloads == (replace(job, play=False), other)
     manual, _ = load(busy, replace(track, similar=False), 0.0, False)
-    assert manual[LibraryState] == busy[LibraryState]
+    assert manual[LibraryState] == fresh[LibraryState]
     assert effect == Resolve(track.ref, lane="deck.load", similar=True)
     assert find_stream(track.ref, "transition.next", True, "mock:a") == Resolve(
         track.ref, lane="transition.next", similar=True, on_air="mock:a"

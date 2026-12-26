@@ -35,5 +35,5 @@ class Save(Command):
         if video is None and not target.startswith(("http://", "https://")):
             return Outcome(state, reply_on=SearchTracks(target, 1, 0, tag="save"))
         ref = f"youtube:{video or target}"
-        state, effects = download(state, ref, self.title or target, False)
+        state, effects = download(state, ref, self.title or target)
         return Outcome(state, effects=effects)
