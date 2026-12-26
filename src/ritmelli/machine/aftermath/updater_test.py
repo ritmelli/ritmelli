@@ -23,8 +23,11 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
     opened(tmp_path, second, well, first, first, None, first, later)
     opened(tmp_path, later)
-    told = [(each["process"], each["where"], each["opens"]) for each in recorded]
+    faults, failing = recorded[::2], recorded[1::2]
+    told = [(each["process"], each["where"], each["opens"]) for each in faults]
     assert told == [("updater", each, True) for each in ("check", "round", "round")]
+    told = [(each["process"], each.get("code"), each["opens"]) for each in failing]
+    assert told == [("app", "updater.failing", False)] * 3
     kept = (tmp_path / "logs" / "aftermath.json").read_text("utf-8")
     assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
 
@@ -37,7 +40,7 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     offline += [("OSError", each) for each in dropped]
     others = [("URLError", "SSLCertVerificationError"), ("OSError", "HTTPError")]
     opened(tmp_path, *(caused(*types) for types in (*offline, *others)))
-    opens = [each["opens"] for each in recorded]
+    opens = [each["opens"] for each in recorded if each["kind"] == "fault"]
     assert opens == [False] * len(offline) + [True] * len(others)
 
 
@@ -50,7 +53,8 @@ def test_a_damaged_or_huge_state_is_an_error_of_the_read_and_tells_nothing_of_it
     for damaged in (whole[:-9], full + b" ", torn):
         opened(tmp_path, damaged)
     opened(tmp_path, full)
-    told = [(each["where"], each["fault"]["type"]) for each in recorded]
+    faults = [each for each in recorded if each["kind"] == "fault"]
+    told = [(each["where"], each["fault"]["type"]) for each in faults]
     errors = ("JSONDecodeError", "ValueError", "ValueError")
     unread = [("aftermath.updater", each) for each in errors]
     assert told == [*unread, ("check", "LookupError")]
