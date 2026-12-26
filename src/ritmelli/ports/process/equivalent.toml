@@ -1,0 +1,29 @@
+[[mutant]]
+file = "src/ritmelli/ports/process/child.py"
+function = "<module>"
+change = "('app', 'late', 'frozen', 'gone') -> ('late', 'frozen', 'gone')"
+why = "Only pyright reads the values of Cause: no code checks a cause against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/process/child.py"
+function = "<module>"
+change = "('app', 'late', 'frozen', 'gone') -> ('app', 'frozen', 'gone')"
+why = "Only pyright reads the values of Cause: no code checks a cause against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/process/child.py"
+function = "<module>"
+change = "('app', 'late', 'frozen', 'gone') -> ('app', 'late', 'gone')"
+why = "Only pyright reads the values of Cause: no code checks a cause against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/process/child.py"
+function = "<module>"
+change = "('app', 'late', 'frozen', 'gone') -> ('app', 'late', 'frozen')"
+why = "Only pyright reads the values of Cause: no code checks a cause against them at run time."
+
+[[mutant]]
+file = "src/ritmelli/ports/process/child.py"
+function = "<module>"
+change = "1.0 -> 2.0"
+why = "EXIT_S only bounds how long the thread of a child waits for its exit code once its output ended. The code comes in milliseconds, since no child of the app closes its output and goes on running."

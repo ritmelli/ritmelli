@@ -3,6 +3,7 @@ import sys
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import pytest
 
@@ -24,6 +25,8 @@ DEVICES = [
     (UMC, 1, 4, 0),
     ("CABLE Input (VB-Audio Virtual Cable)", 1, 0, 2),
 ]
+MONITOR = "LG ULTRAWIDE (NVIDIA High Definition Audio)"
+EQUAL_NAMES = [*DEVICES, (MONITOR, 1, 0, 2), (MONITOR, 1, 0, 2), (HEADSET_MIC, 1, 1, 0)]
 MICS = [
     ("{5D2A-A1}", "IN 2", "BEHRINGER UMC 404HD 192k", True),
     ("{0DIS-AB}", "Microphone", "Headset", False),
@@ -45,12 +48,22 @@ ENHANCEMENTS_OFF = {
 class Stream:
     settings: dict[str, Any]
     state: str = "made"
+    failure: Exception | None = None
+
+    def start(self) -> None:
+        if self.failure is not None:
+            raise self.failure
+        self.state = "open"
 
     def __enter__(self) -> None:
-        self.state = "open"
+        self.start()
 
     def __exit__(self, *_: object) -> None:
         self.state = "closed"
+        self.end()
+
+    def end(self) -> None:
+        self.settings.get("finished_callback", lambda: None)()
 
 
 class PortAudioError(Exception):
@@ -65,6 +78,7 @@ class Sd:
     refused: int = 0
     streams: list[Stream] = field(default_factory=list[Stream])
     WasapiSettings: type = SimpleNamespace
+    PortAudioError: type[Exception] = PortAudioError
 
     def query_hostapis(self) -> list[dict[str, Any]]:
         defaults = {
@@ -123,10 +137,12 @@ def test_default_is_the_windows_default_and_never_a_virtual_cable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     no_com(monkeypatch)
-    both = (Sd(1, 2), Sd(4, 5))
-    opened = [wasapi.open_devices(sd, "default", "default", 8) for sd in both]
+    pcs = (Sd(1, 2), Sd(4, 5), Sd(8, 7, EQUAL_NAMES))
+    opened = [wasapi.open_devices(sd, "default", "default", 8) for sd in pcs]
     found = [(each.mic, each.headphones) for each in opened]
-    assert found == [(HEADSET_MIC, HEADSET_OUT), (UMC, None)]
+    assert found == [(HEADSET_MIC, HEADSET_OUT), (UMC, None), (HEADSET_MIC, MONITOR)]
+    indexes = [[each.settings["device"] for each in sd.streams] for sd in pcs]
+    assert indexes == [[3, 2], [4], [3, 7]]
 
 
 @pytest.mark.parametrize(
@@ -156,7 +172,7 @@ def test_headphones_that_do_not_open_close_the_mic_and_a_new_try_opens_both(
     assert [stream.state for stream in sd.streams] == ["closed"] * 3
     assert [stream.settings for stream in sd.streams[1:]] == [
         opening(3, 1, opened.device.from_mic),
-        opening(2, 2, opened.device.to_headphones),
+        opening(2, 2, opened.device.to_headphones) | {"finished_callback": mock.ANY},
     ]
 
 

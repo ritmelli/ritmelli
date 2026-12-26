@@ -14,4 +14,5 @@ def entry_of(track: Track, /) -> Entry:
         tempo=track.tempo,
         video=track.video,
         seed_title=track.seed_title,
+        from_youtube=track.from_youtube,
     )

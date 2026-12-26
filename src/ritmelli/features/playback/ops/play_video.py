@@ -21,4 +21,4 @@ def play_video(state: State, video: Track, /) -> tuple[Event, ...]:
     asked = DeckAsked(track, 0.0, False)
     if read_only(state):
         return (asked,)
-    return asked, DownloadAsked(video.ref, video.title, True)
+    return asked, DownloadAsked(video.ref, video.title)

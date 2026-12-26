@@ -29,6 +29,9 @@ class FakeYoutubeDL:
         self.opened: list[str] = []
         options["compat_opts"] = set[str]()
 
+    def add_post_processor(self, pp: object, when: str) -> None:
+        pass
+
     def extract_info(self, url: str, download: bool) -> Any:
         self.downloads.append(download)
         self.asked.append(url)

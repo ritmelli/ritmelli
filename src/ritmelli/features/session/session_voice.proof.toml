@@ -1,0 +1,18 @@
+[seed.session]
+ready = true
+voice_ready = true
+current = {place = "Saturday crew / General", status = "on", voice = false}
+
+[[step]]
+role = "pc"
+command = "session_voice"
+args = {on = true}
+reply = {ok = true}
+state = {"session.current" = {status = "on", voice = true}}
+
+[[step]]
+role = "pc"
+command = "session_voice"
+args = {on = false}
+reply = {ok = true}
+state = {"session.current" = {status = "on", voice = false}}
