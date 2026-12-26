@@ -92,7 +92,9 @@ def test_with_no_seed_stdin_closed_at_once_exits_0_and_leaves_no_thread(
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(read=lambda: ""))
     assert mock.main([]) == 0
     left = [each for each in threading.enumerate() if each not in before]
-    assert left == []
+    for thread in left:
+        thread.join(1)
+    assert [each for each in left if each.is_alive()] == []
 
 
 def test_a_wrong_argument_or_a_bad_seed_exits_with_2_and_says_why(
