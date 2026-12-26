@@ -10,4 +10,4 @@ role = "pc"
 command = "shutdown"
 args = {}
 reply = {ok = true}
-state = {"window.closing" = true, "library.shelf" = [{id = "r1", last_position = 0.0}]}
+state = {"window.closing" = true, "playback.status" = "idle", "library.shelf" = [{id = "r1", last_position = 0.0}]}

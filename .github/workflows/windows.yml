@@ -46,8 +46,9 @@ jobs:
           path: filter/apo/saida/voz.dll
           retention-days: 7
           if-no-files-found: error
-      - run: uv run pytest src/ritmelli/machine src/ritmelli/ports src/ritmelli/update src/ritmelli/sources src/ritmelli/reports src/ritmelli/app_test.py
+      - run: uv run pytest src/ritmelli/machine src/ritmelli/ports src/ritmelli/update src/ritmelli/sources src/ritmelli/reports src/ritmelli/app*_test.py
         if: steps.paths.outputs.run == 'true'
+        shell: bash
       - name: The two SYSTEM tasks, --atualizador remove and the hook
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
         run: ./installer/e2e/tasks.ps1

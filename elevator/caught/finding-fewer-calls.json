@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "tools/finding_calls_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T04:45:10+00:00", "tool": "ruff format"}
+  ],
+  "fingerprint": "690bb797b8f244073b77c99c8aa76901a9f15e74eae33937a9388fb8f367f00f"
+}
