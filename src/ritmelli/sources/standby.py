@@ -54,7 +54,7 @@ def _said(target: str, error: Exception) -> None:
     print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
 
 
-def _report(target: str, error: Exception, *, started: bool) -> None:
+def _report(target: str, error: Exception) -> None:
     _said(target, error)
     match error:
         case children.NotRequested():
@@ -64,7 +64,7 @@ def _report(target: str, error: Exception, *, started: bool) -> None:
         case TimeoutError():
             how = "late"
         case OSError():
-            how = "disk" if started else "not_started"
+            how = "not_started" if hasattr(error, "__notes__") else "disk"
         case _:
             how = "malformed"
     diagnostics.reason(f"standby.{how}")
@@ -105,8 +105,9 @@ def _download(target: str, timeout: float) -> Pending:
 
     try:
         children.once("youtube", request, timeout, progress, finish)
-    except OSError:
+    except OSError as error:
         folder.cleanup()
+        error.add_note("the child did not start")
         raise
     return pending
 
@@ -147,7 +148,7 @@ def prepare(effect: PrepareAudio, wanted: Callable[[], bool]) -> None:
     try:
         pending = _pending(request, target, PREPARE, False, wanted)
     except OSError as error:
-        _report(target, error, started=False)
+        _report(target, error)
         return
     if pending is None:
         return
@@ -218,7 +219,6 @@ def audio(
     retrying: bool = False,
 ) -> Resolved | None:
     timeout = PREPARE if effect.lane == "transition.next" else WAIT
-    download = None
     pending = None
     refused = None
     found = None
@@ -253,7 +253,7 @@ def audio(
     except HANDLED as error:
         if pending:
             _release(kept, effect.ref, pending)
-        _report(target, error, started=download is not None)
+        _report(target, error)
         return _fallback(found, refused)
     pending.served = True
     return Resolved(

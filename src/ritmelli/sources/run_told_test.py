@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -11,7 +12,7 @@ from ritmelli.features.queue.on_deck_stream_test import DENIED
 from ritmelli.kernel import Emit, Event, State
 from ritmelli.kernel.command import discover
 from ritmelli.sources import children, effects, run, standby
-from ritmelli.sources.children import SourceFailed, SourceGone, SourceLate, SourceQuit
+from ritmelli.sources.children import SourceFailed, SourceLate, SourceQuit
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.prepare_test import EARLY
 from ritmelli.sources.run_download_test import Recording
@@ -32,8 +33,9 @@ SIMILAR = effects.FindSimilar(LINK, 5, 60.0, 600.0)
 SEARCH = effects.SearchTracks("busca secreta", 2, 0)
 SONGS = effects.FindSongs("busca secreta", 3)
 ASKED: dict[str, Callable[[Emit], None]] = {
-    "stream": lambda emit: run.resolve(Resolve(LINK), emit),
+    "stream": lambda emit: run.resolve(Resolve(LINK, lane="deck.load"), emit),
     "next": lambda emit: run.resolve(SECOND, emit),
+    "analysis": lambda emit: run.resolve(Resolve(LINK, lane="library.analyze"), emit),
     "similar": lambda emit: run.find_similar(SIMILAR, emit),
     "album": lambda emit: run.find_album_track(effects.FindAlbumTrack(HIT, ""), emit),
     "channel": lambda emit: run.find_channel(effects.FindChannel(LINK), emit),
@@ -44,7 +46,6 @@ ASKED: dict[str, Callable[[Emit], None]] = {
 HOW = {
     SourceLate(TEXT): "late",
     SourceQuit(TEXT): "quit",
-    SourceGone(TEXT): "quit",
     SourceFailed(TEXT): "refused",
     SourceFailed(f"{TEXT} <urlopen error [Errno 11001] getaddrinfo failed>"): "offline",
     OSError(TEXT): "not_started",
@@ -101,7 +102,7 @@ def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a
     told, faults = recorded[: len(HOW) * len(ASKED)], recorded[len(HOW) * len(ASKED) :]
     assert codes(told) == [f"source.{n}_{how}" for how in HOW.values() for n in ASKED]
     first = {"attempt": 1, "recommended": 0}
-    numbers = [first, first | {"attempt": 2}, *[{}] * (len(ASKED) - 2)]
+    numbers = [first, first | {"attempt": 2}, {"attempt": 1}, *[{}] * (len(ASKED) - 3)]
     assert [each["numbers"] for each in told] == numbers * len(HOW)
     places = "resolve similar album_track channel search songs download".split()
     assert [(each["where"], each["opens"]) for each in faults] == [
@@ -157,14 +158,18 @@ def test_an_address_the_standby_makes_up_for_is_told_apart_from_a_stream_with_no
     calls[-1][-2](0.3)
     run.resolve(DECK, events.append)
     capsys.readouterr()
-    run.resolve(BACKUP, events.append)
-    said = "autoplay: SourceFailed preparing abcdefghijk\n"
-    assert capsys.readouterr().err.startswith(said)
-    saved, down, growing, again = events
+    for error in (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT)):
+        plant_ask(monkeypatch, error)
+        standby.kept[DECK.ref].can_stream = True
+        run.resolve(BACKUP, events.append)
+        said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"
+        assert capsys.readouterr().err.startswith(said)
+    saved, down, growing, *again = events
     assert isinstance(saved, Resolved) and isinstance(growing, Resolved)
-    assert down == again == ResolveFailed(BACKUP, "403")
+    assert [down, *again] == [ResolveFailed(BACKUP, "403")] * 5
+    assert not [told for told in recorded if told.get("code", "").startswith("standby")]
     asked = {"attempt": 1, "recommended": 1}
-    assert [(told["code"], told["numbers"]) for told in recorded] == [
+    assert [(told["code"], told["numbers"]) for told in recorded[:4]] == [
         ("source.stream_refused", asked | {"recovered": 1}),
         ("source.stream_no_standby", asked),
         ("source.stream_refused", asked),
@@ -181,15 +186,10 @@ def test_a_standby_that_fails_too_tells_how_before_the_address(
         plant(monkeypatch, error)
         plant_ask(monkeypatch, SourceFailed(BOT))
         run.resolve(DECK, lambda _: None)
-    now = [0.0]
-
-    def waited(*_: Any, **__: Any) -> SimpleNamespace:
-        now[0] = standby.WAIT
-        return SimpleNamespace(done=False)
-
     delayed(monkeypatch)
-    monkeypatch.setattr(children, "clock", lambda: now[0])
-    monkeypatch.setattr(standby, "wait", waited)
+    pause = Mock(return_value=SimpleNamespace(done=False))
+    monkeypatch.setattr(children, "clock", count(0.0, standby.WAIT).__next__)
+    monkeypatch.setattr(standby, "wait", pause)
     run.resolve(DECK, lambda _: None)
     standbys = [f"standby.{how}" for how in (*hows, "late")]
     assert codes(recorded)[::2] == standbys

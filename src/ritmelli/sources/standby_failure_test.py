@@ -62,4 +62,8 @@ def test_launch_failure_cleans_up(
     assert standby.audio(DECK, REF[8:], lambda: None) is None
     assert not Path(folder.name).exists()
     standby.prepare(EARLY, lambda: True)
-    assert [told["code"] for told in recorded] == ["standby.not_started"] * 2
+    full = Mock(side_effect=OSError(28, "No space left on device"))
+    monkeypatch.setattr(standby, "TemporaryDirectory", full)
+    assert standby.audio(DECK, REF[8:], lambda: None) is None
+    codes = [told["code"] for told in recorded]
+    assert codes == ["standby.not_started", "standby.not_started", "standby.disk"]

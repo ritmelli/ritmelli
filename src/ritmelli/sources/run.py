@@ -68,7 +68,7 @@ FIND_TIMEOUT = Constant(
 CHANNEL_TIMEOUT = Constant(
     10, "s", why="The channel only shows on the screen: nobody waits on it."
 )
-OPS = {"stream": "resolve", "next": "resolve", "album": "album_track"}
+OPS = {"album": "album_track"}
 
 
 class NoStandby(SourceFailed): ...
@@ -86,7 +86,8 @@ def _tell(request: LiteralString, *errors: Exception, **numbers: float) -> None:
             case OSError():
                 how = "not_started"
             case _:
-                diagnostics.fault(error, OPS.get(request, request))
+                place = "resolve" if "attempt" in numbers else OPS.get(request, request)
+                diagnostics.fault(error, place)
                 continue
         diagnostics.reason(f"source.{request}_{how}", **numbers)
 
@@ -141,8 +142,10 @@ def resolve(effect: Resolve, emit: Emit, /) -> None:
     end = effect.until
     if end is None:
         end = children.clock() + RESOLVE_TIMEOUT
-    request = "next" if effect.lane == "transition.next" else "stream"
-    numbers = {"attempt": effect.attempt, "recommended": effect.similar}
+    plays = {"recommended": effect.similar}
+    request = "stream" if effect.lane == "deck.load" else "analysis"
+    request = "next" if effect.lane == "transition.next" else request
+    numbers = {"attempt": effect.attempt, **({} if request == "analysis" else plays)}
     refused: list[Exception] = []
     try:
         name, target = children.split(effect.ref)
