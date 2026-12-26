@@ -29,6 +29,9 @@ class FakeYoutubeDL:
         self.opened: list[str] = []
         options["compat_opts"] = set[str]()
 
+    def add_post_processor(self, pp: object, when: str) -> None:
+        pass
+
     def extract_info(self, url: str, download: bool) -> Any:
         self.downloads.append(download)
         self.asked.append(url)
@@ -106,6 +109,7 @@ def attested_apart(
     monkeypatch.setattr(attested, "place", tmp_path / "visitor.json")
     monkeypatch.setattr(attested, "start", started.append)
     monkeypatch.setattr(attested, "run", no_edge)
+    monkeypatch.setattr(attested, "told", set[str]())
     return started
 
 
