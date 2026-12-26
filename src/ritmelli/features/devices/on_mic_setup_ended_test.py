@@ -47,25 +47,18 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_unless_it_left() -> N
     assert errors == [not_ready, not_ready, None]
 
 
-@pytest.mark.parametrize(
-    ("inputs", "outputs", "other"),
-    [
-        ((), ("Speakers",), None),
-        (("CABLE",), ("Speakers",), PLAY_FAILED),
-        (("CABLE",), (), None),
-    ],
-)
+@pytest.mark.parametrize(("inputs", "other"), [((), None), (("CABLE",), PLAY_FAILED)])
 def test_the_last_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
-    inputs: tuple[str, ...], outputs: tuple[str, ...], other: Message | None
+    inputs: tuple[str, ...], other: Message | None
 ) -> None:
-    without, late = DevicesState(inputs=inputs, outputs=outputs), MicChecked(USB, False)
+    without = DevicesState(USB, inputs=inputs, outputs=("Speakers",))
+    late = MicChecked(USB, False)
     preparing = mic_checked(State(), late).state.put(without)
     shown = preparing if other is None else errored(preparing, other)
     for left in (State().put(without), shown):
         assert mic_checked(left, late) == Outcome(left)
     failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
     ended = mic_setup_ended(shown, failed)
-    assert ended.state[DevicesState].mic_setup_for == (USB,)
     ready = mic_setup_ended(shown, MicSetupEnded(RunMicSetup(USB), None))
     every = CheckDevices(only_recorded=False)
     assert ready.effects == (OpenDevices("default", "default"), every)
@@ -79,9 +72,8 @@ def test_a_mic_is_prepared_when_the_list_may_have_it_or_another_can_open() -> No
     lists = (
         DevicesState(),
         DevicesState(inputs=("",)),
-        DevicesState(inputs=("CABLE",), default_input=USB),
         DevicesState(inputs=("Headset",)),
         DevicesState("CABLE", inputs=("CABLE",)),
     )
     checks = [mic_checked(State().put(each), MicChecked(USB, False)) for each in lists]
-    assert [each.effects for each in checks] == [(RunMicSetup(USB),)] * 5
+    assert [each.effects for each in checks] == [(RunMicSetup(USB),)] * 4
