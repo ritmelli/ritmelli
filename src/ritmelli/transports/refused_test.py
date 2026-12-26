@@ -236,7 +236,7 @@ def test_a_late_command_sent_again_is_told_once_with_its_own_name_and_its_own_wa
             await ended
             held.gone.clear()
             now[0] += 60
-            asked += [ask("set"), ask("slow")]
+            asked += [ask(name) for name in ("set", "slow")[: early + 1]]
             await asyncio.wait(asked)
         return {json.loads((await each)[1])["error"]["key"] for each in asked}
 
@@ -255,7 +255,8 @@ def test_a_late_command_sent_again_is_told_once_with_its_own_name_and_its_own_wa
 def test_a_request_with_an_id_the_keeper_no_longer_keeps_or_with_none_is_a_new_one(
     request: pytest.FixtureRequest, recorded: list[Any]
 ) -> None:
-    others = [(SECRET, f"one id {n} of many") for n in range(1, int(KEPT))]
+    names = [SECRET, "Set", " set", "set ", "se"] * int(KEPT)
+    others = [(names[n], f"one id {n} of many") for n in range(1, int(KEPT))]
     asked = [(SECRET, "a"), *others, ("set", "a"), (SECRET, "A"), ("set", "a")]
 
     async def talk(client: Client) -> None:
