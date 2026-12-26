@@ -155,6 +155,7 @@ export function mount(root, { send, mirror, t }) {
       });
     };
     const settleKept = () => {
+      if (!alone()) kept = edit = null;
       if (!kept || mirror.rev < 0) return;
       const last = kept;
       kept = edit = null;
@@ -200,14 +201,14 @@ export function mount(root, { send, mirror, t }) {
       if (edit && !edit.unanswered && mirror.rev >= edit.rev) edit = null;
       if (!held) fromState();
     });
-    if (!alone()) return;
     addEventListener("pagehide", () => {
+      if (!alone()) return;
       clearTimeout(later[command]);
       const waiting = edit?.unanswered ? edit : null;
       keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
     });
     addEventListener("pageshow", ({ persisted }) => {
-      if (persisted && edit?.unanswered) location.reload();
+      if (persisted && edit?.unanswered && mirror.rev < edit.rev) location.reload();
     });
     kept = takeKept(command);
     if (!kept) return;
