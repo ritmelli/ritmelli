@@ -143,9 +143,9 @@ def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
     full = left(RAN) + b" " * (MOST_BYTES - len(left(RAN)))
     assert told(four, full + b" ") == ["aftermath.updater"]
     assert told(four, full) == [3]
-    opens, asked = Path.open, list[object]()
+    opens, loads, asked = Path.open, json.loads, list[object]()
 
-    class Bigger(io.BytesIO):
+    class Swapped(io.BytesIO):
         """What the update task swaps the state for right before the file opens."""
 
         @override
@@ -156,13 +156,21 @@ def test_a_state_with_no_time_or_a_wrong_one_tells_no_stop_and_breaks_no_read(
     def swapped(path: Path, mode: str = "r", *rest: Any, **options: Any) -> IO[Any]:
         if path.name == run_state.NAME and "r" in mode:
             asked.append(mode)
-            return Bigger(full + b" ")
+            files.append(Swapped(full + b" " * (len(files) < 4)))
+            return files[-1]
         return opens(path, mode, *rest, **options)
 
+    def decoded(text: str | bytes) -> object:
+        assert all(file.closed for file in files)
+        return loads(text)
+
+    files = list[Swapped]()
     monkeypatch.delitem(start.readers, "updater")
     monkeypatch.setattr(Path, "open", swapped)
-    assert told(turns(THIRD_DAY + DAY, 4), left(RAN)) == []
-    assert asked == ["rb", MOST_BYTES + 1] * 4
+    monkeypatch.setattr(json, "loads", decoded)
+    for days in ([], [4]):
+        assert told(turns(THIRD_DAY + DAY, 4), left(RAN)) == days
+    assert asked == ["rb", MOST_BYTES + 1] * 8
 
 
 def test_only_the_days_leave_the_state_that_a_round_wrote(
