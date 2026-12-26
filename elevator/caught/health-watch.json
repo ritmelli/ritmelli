@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/health/watch_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T03:36:11+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/transports/failed_step_test.py", "rule": "uv run pytest", "time": "2026-12-26T04:14:13+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "5daa3e6ff4ebf4aaac626b38ea4fab35d1e8e54e2747b226a02ddc1b8157f7f6"
+  "fingerprint": "eb9b15759e6d6c35836697e885ff5ccdb051baf6301c3dd3493a8233058fb8a8"
 }

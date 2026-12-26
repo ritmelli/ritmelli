@@ -1,3 +1,4 @@
+import math
 from itertools import pairwise
 from pathlib import Path
 
@@ -66,11 +67,14 @@ def test_a_wait_that_comes_and_goes_is_told_once_in_a_while(recorded: Told) -> N
     assert all(third - first >= 60 for first, third in thirds)
 
 
-def always(recorded: Told, after: float, *ats: float) -> list[Record]:
-    """The same thing is wrong at each look. Gives the numbers of each line told."""
+def always(
+    recorded: Told, after: float, *ats: float, until: float = math.inf
+) -> list[Record]:
+    """The same thing is wrong at each look before `until`, and nothing from then on.
+    Gives the numbers of each line told."""
 
-    def check(now: Look, _before: Look, /) -> Wrong:
-        return Wrong("a", {"now": now.at})
+    def check(now: Look, _before: Look, /) -> Wrong | None:
+        return Wrong("a", {"now": now.at}) if now.at < until else None
 
     recorded.clear()
     episode = Episode(Rule("deck.odd", after, check))
@@ -81,12 +85,12 @@ def always(recorded: Told, after: float, *ats: float) -> list[Record]:
 
 
 def test_a_night_asleep_is_no_part_of_a_wait_and_starts_it_over(recorded: Told) -> None:
-    night, late = 8 * 3600.0, LOOK_S + LATE_S
-    assert always(recorded, LATE_S, 0.0, LATE_S, night, night + LATE_S) == [
-        {"over": False, "now": LATE_S},
-        {"over": True, "lasted_seconds": LATE_S},
-        {"over": False, "now": night + LATE_S},
-    ]
+    night, late, froze = 8 * 3600.0, LOOK_S + LATE_S, 3 * LATE_S
+    told = [{"over": False, "now": LATE_S}, {"over": True, "lasted_seconds": LATE_S}]
+    last = {"over": False, "now": night + LATE_S}
+    assert always(recorded, LATE_S, 0.0, LATE_S, night, night + LATE_S) == [*told, last]
+    assert always(recorded, LATE_S, 0.0, LATE_S, night, until=night) == told
+    assert always(recorded, LATE_S, 0.0, LATE_S, froze, froze + LATE_S) == told
     assert always(recorded, late, 0.0, late) == [{"over": False, "now": late}]
     assert always(recorded, 7.0, 0.0, 7.0, night) == []
 
