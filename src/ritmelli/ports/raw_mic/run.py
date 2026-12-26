@@ -25,6 +25,9 @@ FROM_AREA = -1
 
 
 class OpenedArea(NamedTuple):
+    """The raw voice area, open. The `voice_ms` of its look is the age of its newest
+    block, and past `stopped_ms` it has stopped."""
+
     look: Callable[[], RawLook]
     stopped_ms: int
     close: Callable[[], None]
@@ -40,10 +43,10 @@ class Trial:
 class AreaOrRing:
     """The raw voice from the area while it serves, and from the ring otherwise.
 
-    The filter writes to the area only under a permission, so each new one tries it, and
-    only a block within AREA_WAIT_S shows that it serves. When no new one comes for
-    `stopped_ms`, or when the area raises, the ring stays until the next permission.
-    FROM_AREA, no owner the ring can have, makes the gate start over at each change.
+    The filter writes to the area only under a permission, so a still one may be alive.
+    Each new permission tries it: a block within AREA_WAIT_S makes it the source until
+    it stops or raises, and then the ring answers until the next permission. FROM_AREA,
+    no owner the ring can have, makes the gate start over at each change of source.
     """
 
     def __init__(

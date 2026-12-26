@@ -36,7 +36,10 @@ class Mic(Filter):
         self.gate, self.out, self.calls = Gate(), list[int](), mock.Mock()
         self.calls.open.side_effect = self.opens
         self.voice = AreaOrRing(
-            self.of_ring, self.calls.close_ring, self.calls.open, lambda: self.now
+            ring=self.of_ring,
+            close_ring=self.calls.close_ring,
+            open_area=self.calls.open,
+            now=lambda: self.now,
         )
 
     def ms(self) -> int:
@@ -44,8 +47,13 @@ class Mic(Filter):
 
     def opens(self) -> OpenedArea | None:
         self.unread.clear()
-        area = OpenedArea(self.of_area, self.stopped_ms, self.calls.close_area)
-        return area if self.there else None
+        if not self.there:
+            return None
+        return OpenedArea(
+            look=self.of_area,
+            stopped_ms=self.stopped_ms,
+            close=self.calls.close_area,
+        )
 
     def permit(self, permission: int) -> None:
         self.ring.session_voice(permission)
