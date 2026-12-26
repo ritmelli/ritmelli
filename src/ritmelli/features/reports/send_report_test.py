@@ -12,6 +12,6 @@ def test_the_reply_waits_for_that_report_to_be_kept_with_the_text_as_written() -
 
 
 def test_a_text_past_the_longest_is_refused_with_no_copy_of_it() -> None:
-    assert run(State(), SendReport("a1b2", "é" * (int(LONGEST) + 1))) == Outcome(
+    assert run(State(), SendReport("a1b2", "é" * 1001)) == Outcome(
         State(), rejected=Rejected("send_report.too_long")
     )
