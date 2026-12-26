@@ -5,5 +5,5 @@
     {"file": "tools/lint/line_copied_between_scripts.py", "rule": "line-copied-between-scripts", "time": "2026-12-26T20:03:06+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/youtube/address_refused_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T20:03:06+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "b5e60688f67df1b13dd96a09d0e49367ee67b288b4bc61443e312fb015daa896"
+  "fingerprint": "ed6d30635ad604683cf2928d5a0bdc1ad78a1a27ef8edf2aef3dd6e18c7c51c4"
 }
