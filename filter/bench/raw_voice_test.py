@@ -104,7 +104,7 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
 ) -> None:
     opened = RawArea(name, access)
     read = read_only(name, fresh.nbytes)
-    assert read.memory.tobytes() == fresh.tobytes()
+    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
     usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
     edges = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2), (160, 2)]
     start = count = 0
@@ -121,11 +121,11 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
             start, count = start + frames, count + 1
             fresh["owner"], fresh["owner_beat"] = FIRST, about[0]
             fresh["written"] = count
-        assert read.memory.tobytes() == fresh.tobytes()
+        np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
     opened.close(FIRST)
     assert not ctypes.WinDLL("kernel32").UnmapViewOfFile(ctypes.c_void_p(opened.at))
     fresh["owner"] = 0
-    assert read.memory.tobytes() == fresh.tobytes()
+    np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
     read.close()
 
 
@@ -145,7 +145,7 @@ def test_of_two_instances_one_writes_and_the_other_only_500_ms_after_its_last_bl
         if writes:
             said += voice[:, 0].tolist()
             assert (area["owner"], area["owner_beat"]) == (owner, NOW + ms)
-    assert area["samples"][0, : len(said)].tolist() == said
+    np.testing.assert_array_equal(area["samples"][0, : len(said)], said)
     assert area["written"] == 5
 
 
@@ -160,7 +160,7 @@ def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_i
     refused = RawArea(name, access + ANYONE)
     assert refused.at is None
     write_raw(refused.at, noise(1, 480, 1), SECOND, NOW, *ABOUT)
-    assert mapped.memory.tobytes() == theirs.tobytes()
+    np.testing.assert_array_equal(mapped.memory, theirs)
     mapped.close()
     squatter.close(FIRST)
     with pytest.raises(FileNotFoundError):
@@ -177,7 +177,7 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
     size = ctypes.byref(ctypes.c_uint32())
     for token in (nullcontext(), no_administrator()):
         with token, closing(read_only(name, fresh.nbytes)) as read:
-            assert read.memory.tobytes() == fresh.tobytes()
+            np.testing.assert_array_equal(read.memory, fresh.view(np.uint8))
             assert open_existing(name, fresh.nbytes) is None
             handle = ctypes.c_void_p(read.handle)
             assert advapi.GetKernelObjectSecurity(handle, 4, security, 1024, size)
