@@ -1,7 +1,7 @@
 /* The alert of YouTube down, as the approved prototype of the glass desk draws it: a capsule of floating glass tinted
    amber, the wifi crossed out, the title over its line, Try again and the close button. Its line wraps where the
    capsule is narrow, and its buttons go under its text where the capsule is too narrow for both. Then piece.js marks
-   it data-wrapped, and its corners round as those of a dialog of floating glass, by --radius-dialog: the round ends of
+   it data-wrapped, and its corners round as those of a compact dialog of glass, by --radius-dialog: the round ends of
    one row would curve its edge across the rows, past its title and its buttons. Try again grows where its words take
    two lines. */
 #youtube_down {
