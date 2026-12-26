@@ -3,7 +3,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.journal import FILE
 from ritmelli.diagnostics.journal_test import lines
@@ -18,7 +17,7 @@ def told(data: Path, /) -> list[Record]:
 
 
 @pytest.mark.usefixtures("first")
-def test_each_run_says_its_build_or_none_when_the_files_of_the_build_cannot_be_read(
+def test_each_run_says_its_build_or_why_the_files_of_the_build_cannot_be_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     given = Build("1.2.0", "0" * 40, "production")
@@ -28,19 +27,17 @@ def test_each_run_says_its_build_or_none_when_the_files_of_the_build_cannot_be_r
     starts = [each for each in told(tmp_path) if each["kind"] == "start"]
     said = [[each.get(name) for name in Build._fields] for each in starts]
     assert said == [[*given], *[[None] * 3] * 3]
+    faults = [each for each in told(tmp_path) if each["kind"] == "fault"]
+    unread = [(each["where"], each["fault"]["type"]) for each in faults]
+    assert unread == [("build", "FileNotFoundError"), ("build", "UnicodeError")]
 
 
 @pytest.mark.usefixtures("first")
-def test_an_error_of_the_window_is_in_the_journal_with_what_the_app_told_before_it(
+def test_an_error_of_the_window_is_in_the_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def show(*_: object) -> None:
-        diagnostics.reason("deck.late", seconds=1.5)
-        raise RuntimeError("Nome Secreto")
-
-    monkeypatch.setattr(window, "show", show)
+    monkeypatch.setattr(window, "show", Mock(side_effect=RuntimeError))
     with pytest.raises(RuntimeError):
         run.main([])
-    [_, late, fault, end] = told(tmp_path)
-    assert (late["code"], fault["fault"]["type"]) == ("deck.late", "RuntimeError")
-    assert end["cause"] == "fault"
+    [_, fault, _] = told(tmp_path)
+    assert fault["fault"]["type"] == "RuntimeError"

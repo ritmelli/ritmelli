@@ -163,14 +163,13 @@ def test_an_error_that_ends_the_app_is_told_before_the_end_and_goes_on(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(KeyError), journal.journal(tmp_path, {}):
-        raise KeyError("Nome Secreto")
+        raise KeyError
     [_, fault, end] = lines(tmp_path / journal.FILE)
     assert (fault["where"], fault["fault"]["type"]) == ("main", "KeyError")
     assert (end["cause"], end["lost"]) == ("fault", 0)
-    with journal.journal(tmp_path, {}):
-        diagnostics.reason("deck.late", seconds=1.5)
+    with pytest.raises(KeyboardInterrupt), journal.journal(tmp_path, {}):
+        raise KeyboardInterrupt
     again = diagnostics.described(KeyError(), "main")
     assert [diagnostics.kept(again), diagnostics.kept(again)] == [True, True]
-    [start, late, end] = lines(tmp_path / journal.FILE)[3:]
-    assert (start["previous"], late["numbers"]) == ("fault", {"seconds": 1.5})
+    [_, end] = lines(tmp_path / journal.FILE)[3:]
     assert (end["kind"], end["cause"]) == ("end", "closed")

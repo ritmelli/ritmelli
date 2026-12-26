@@ -286,18 +286,21 @@ def main(args: Sequence[str]) -> int:
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
-    with journal(data_folder / "logs", _built()):
+    built, unread = _built()
+    with journal(data_folder / "logs", built):
+        if unread:
+            diagnostics.fault(unread, "build")
         _shown_until_closed(data_folder)
     return 0
 
 
-def _built() -> dict[str, str]:
-    """Nothing from the source, or when a file of the build cannot be read."""
+def _built() -> tuple[dict[str, str], Exception | None]:
+    """Nothing from the source. The error, when a file of the build cannot be read."""
     try:
         made = build()
-    except (OSError, ValueError):
-        made = None
-    return made._asdict() if made else {}
+    except (OSError, ValueError) as error:
+        return {}, error
+    return made._asdict() if made else {}, None
 
 
 def _shown_until_closed(data_folder: Path, /) -> None:

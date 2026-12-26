@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from io import FileIO
 from pathlib import Path
 from typing import Any, override
+from unittest.mock import Mock
 
 import pytest
 
@@ -31,7 +32,7 @@ def held(file: Path, aside: Path, /) -> Generator[None]:
 def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ceiling, clock = (2 << 20) + (256 << 10), [0.0]
+    ceiling, clock, sizes = (2 << 20) + (256 << 10), [0.0], list[int]()
     monkeypatch.setattr(journal.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(sys, "stderr", closed := io.StringIO())
     closed.close()
@@ -42,6 +43,7 @@ def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_g
         return sized(ceiling - file.stat().st_size)
 
     def minute() -> Record:
+        sizes.append(file.stat().st_size)
         clock[0] += 60
         return {}
 
@@ -59,17 +61,33 @@ def test_a_full_file_that_is_held_stops_at_its_ceiling_and_goes_aside_once_let_g
     made = journal.Journal(tmp_path, {})
     settled()
     with held(file, aside):
-        settled(fills, *[minute] * 5)
+        settled(fills, {}, *[minute] * 5)
+        assert [*sizes, file.stat().st_size] == [ceiling] * 6
+        with pytest.raises((IsADirectoryError, PermissionError)) as kept:
+            file.replace(aside)
+        monkeypatch.setattr(sys, "stderr", said := io.StringIO())
         journal.Journal(tmp_path, {}).end("closed")
-        assert file.stat().st_size == ceiling
     made.put({"n": 1})
     made.end("closed")
-    assert aside.stat().st_size == ceiling
+    assert aside.stat().st_size == ceiling - 1
     [start, back, end] = lines(file)
-    assert (start, back, end["lost"]) == (lines(aside)[0], {"n": 1}, 7)
+    assert (start, back, end["lost"]) == (lines(aside)[0], {"n": 1}, 8)
+    text = f"the journal leaves lines out: {kept.value.strerror}\n"
+    assert said.getvalue() == text
 
 
-def test_a_disk_that_refuses_is_told_once_and_gets_another_try_each_minute(
+def test_a_run_that_left_no_line_is_not_told_as_the_one_before_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = type("Full", (FileIO,), {"write": Mock(return_value=0)})
+    for disk in (FileIO, full, FileIO):
+        monkeypatch.setattr(journal, "FileIO", disk)
+        journal.Journal(tmp_path, {}).end("closed")
+    [_, end, start, _] = lines(tmp_path / journal.FILE)
+    assert (end["cause"], start["previous"]) == ("closed", None)
+
+
+def test_a_disk_that_refuses_is_told_once_and_gets_another_try_later(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     clock, room, files = [0.0], [0], list[FileIO]()
@@ -79,7 +97,7 @@ def test_a_disk_that_refuses_is_told_once_and_gets_another_try_each_minute(
     class Filling(FileIO):
         @override
         def write(self, line: Any, /) -> int:
-            if not room[0]:
+            if line and not room[0]:
                 raise OSError(errno.ENOSPC, "No space left on device")
             written = super().write(line[: room[0]])
             room[0] -= written
@@ -108,15 +126,15 @@ def test_a_disk_that_refuses_is_told_once_and_gets_another_try_each_minute(
     monkeypatch.setattr(journal.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(journal, "FileIO", opened)
     made = journal.Journal(logs, {})
-    never_begun = (at(60, 9000), a_folder_again, at(120, 20), at(180, 9000))
+    never_begun = (at(60, 9000), a_folder_again, at(120, 9000))
     begun = ({"n": 1}, sized(9000), {"n": 2}, at(240, 0), {"n": 3}, at(300, 9000))
     for told in (*never_begun, *begun, {"n": 4}, at(300, 0), at(300, 9000)):
         made.put(told)
     made.end("closed")
     [start, *told, end] = lines(logs / journal.FILE)
     assert (start["kind"], told, end["kind"]) == ("start", [{"n": 1}, {"n": 4}], "end")
-    assert end["lost"] == 11
-    assert [each.closed for each in files] == [True] * 5
+    assert end["lost"] == 10
+    assert [each.closed for each in files] == [True] * 4
     [_, *said] = capsys.readouterr().err.splitlines()
     assert said == [
         "the journal leaves lines out: no room for a whole line",

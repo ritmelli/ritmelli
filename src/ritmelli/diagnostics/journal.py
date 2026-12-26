@@ -32,9 +32,9 @@ type Told = Record | Callable[[], Record]
 
 
 def cause_of(file: Path, /) -> str | None:
-    """How the last run of the file ended. None when it did not say, as one that was
-    killed, or when the file cannot be read."""
-    edges = rb'{"kind": "(?:start"|end".*"cause": "(\w+)")'
+    """How the run before this one ended. None when it did not say, as one that was
+    killed or that left no line, or when the file cannot be read."""
+    edges = rb'{"kind": "(?:start"|end".*"cause": "(\w+)".*\n)'
     try:
         causes: list[bytes] = [b"", *re.findall(edges, file.read_bytes())]
     except OSError:
@@ -122,6 +122,7 @@ class Journal:
             except OSError as error:
                 self._refused = True
                 self._close()
+                self._mark_refused()
                 if not self._said:
                     text = f"the journal leaves lines out: {error.strerror}"
                     with contextlib.suppress(Exception):
@@ -130,19 +131,29 @@ class Journal:
         if line and self._refused:
             next(self._lost)
 
+    def _mark_refused(self) -> None:
+        """While no line of this run is in the file, the last one there is of an older
+        run. It loses its line end, which takes no room, so cause_of leaves it out."""
+        with contextlib.suppress(OSError):
+            if self._first and (told := self._path.read_bytes()).endswith(b"\n"):
+                os.truncate(self._path, len(told) - 1)
+
     def _append(self, line: bytes, /) -> None:
         """A line the disk takes only in part is taken back whole."""
         file = self._file or self._opened()
-        if file.tell() + len(self._first + line) > MOST_BYTES:
+        size = file.tell() + len(self._first + line)
+        if size > MOST_BYTES:
             self._close()
-            with contextlib.suppress(OSError):
+            try:
                 self._path.replace(f"{self._path}.previous")
+            except OSError:
+                if size > MOST_BYTES + SLACK_BYTES:
+                    raise
             file = self._opened()
         if whole := self._first + line:
-            size = file.tell()
-            room = MOST_BYTES + SLACK_BYTES - size
-            if len(whole) > room or file.write(whole) < len(whole):
-                file.truncate(size)
+            begun_at = file.tell()
+            if file.write(whole) < len(whole):
+                file.truncate(begun_at)
                 raise OSError(errno.ENOSPC, "no room for a whole line")
             self._first, self._said = b"", False
 
@@ -170,11 +181,11 @@ def journal(logs: Path, build: Mapping[str, str], /) -> Generator[None]:
     """While it is open, every record of this process goes to the journal in logs."""
     made = Journal(logs, build)
     calls.record_with(made.put)
-    cause = "fault"
+    cause = "closed"
     try:
         yield
-        cause = "closed"
     except Exception as error:
+        cause = "fault"
         calls.fault(error, "main")
         raise
     finally:
