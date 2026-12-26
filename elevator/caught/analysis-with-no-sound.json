@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/analysis/child_no_audio_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T18:22:06+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/analysis/child_no_audio_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T18:22:06+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "ff6f777324f7effdf5cef4be73b87fc2587bdce8896a5d05b6c64de3021bd6b4"
+}
