@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/machine/watch/parts_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T19:42:20+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "3b912e0fa6bd8fb6fdb507f72b1ea8d36a4da2c459f1734627071da702547493"
+  "fingerprint": "982248f6e4cd59fc41605fe103756996412405ebcf358e466a2dcaa7faa18772"
 }
