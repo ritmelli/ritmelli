@@ -145,27 +145,34 @@
   #player .sub { margin-bottom: calc(6px + var(--player-gap)); }
   #player .time { margin-bottom: var(--player-gap); }
 }
-/* A layout names the column of the player fitted-player too when the title and the transport have to stay in view.
-   In a low one, or one narrower than on a phone 320 px wide, the song and the artist clip at two lines, the song at one
-   where two leave no room for the cover, and the cover may shrink past its small square. In a lower one the artist and
-   the time leave. In a narrow one the tempo leaves its room to the artist, the bar no longer keeps the width a browser
-   gives a range, and the transport takes the margins at its sides. The lines of the song are taller here, since what
-   clips them would cut the descenders of the last one. */
-@container fitted-player (height < 350px) or (width < 288px) {
-  #player .art { min-height: 0; }
+/* A layout names the column of the player fitted-player too when the title and the transport have to stay in view. In a
+   low one, or one narrower than on a phone 320 px wide, the title ends after as many lines as always fit between the
+   small square of the cover and the transport, the artist after two, and the cover may shrink past that square, to
+   leave room for the second line of the artist and the focus ring of the transport. The pixel under the title shows the
+   descenders of its last line. Under 200 px the artist and the time leave their room to the title. In a column too
+   narrow for the transport, it takes the margins at its sides, the tempo leaves its room to the artist, and the bar no
+   longer keeps the width a browser gives a range. */
+@container fitted-player (height < 348px) or (width < 288px) {
+  #player { --title-lines: 11; }
+  #player .art { min-height: min(49px, 100cqh - 166px - 27px * var(--title-lines)); }
   #player > .title, #player .sub > :first-child {
     display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
   }
-  #player > .title { flex-shrink: 0; line-height: 1.3; }
+  #player > .title { flex-shrink: 0; margin-bottom: -1px; padding-bottom: 1px; -webkit-line-clamp: var(--title-lines); }
 }
-@container fitted-player (height < 250px) or ((height < 300px) and (width >= 288px)) {
-  #player > .title { -webkit-line-clamp: 1; }
-}
+@container fitted-player (height < 500px) { #player { --title-lines: 6; } }
+@container fitted-player (height < 348px) { #player { --title-lines: 5; } }
+@container fitted-player (height < 321px) { #player { --title-lines: 4; } }
+@container fitted-player (height < 295px) { #player { --title-lines: 3; } }
+@container fitted-player (height < 268px) { #player { --title-lines: 2; } }
+@container fitted-player (height < 241px) { #player { --title-lines: 1; } }
 @container fitted-player (height < 200px) {
+  #player { --title-lines: 2; }
   #player :is(.sub, .time) { display: none; }
 }
-@container fitted-player (width < 288px) {
+@container fitted-player (height < 168px) { #player { --title-lines: 1; } }
+@container fitted-player (width < 250px) {
   #player .bpm { display: none; }
   #player .bar { min-width: 0; }
   #player .buttons { justify-content: space-evenly; gap: 0; margin-inline: 0; }

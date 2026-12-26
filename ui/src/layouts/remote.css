@@ -13,7 +13,7 @@
   display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); column-gap: 16px; height: 100dvh;
   padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
-/* A notice lies over the cover, so it covers no key of a page that is not scrolled. */
+/* Outside the small window below, a notice lies over the cover, so it covers no key of a page that is not scrolled. */
 [data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); }
 /* The parts of the player stack in the column of the pane, as wide as the column of the phone at most. The cover
    shrinks down to its small square, then the pane scrolls. Under the name fitted-player, a low or narrow pane makes the
@@ -31,25 +31,29 @@
 }
 /* The player takes the height of the window, up to the one its parts need with the whole cover. #app scrolls, and not
    the document, so a song held at an edge of the window scrolls it, as the queue scrolls the box around it. */
-@media (max-width: 699.98px) {
+@media (min-width: 320px) and (max-width: 699.98px) and (min-height: 260px) {
   [data-role="remote"] #app { display: block; overflow-y: auto; scroll-padding-block: 6px; }
   [data-role="remote"] #notice { right: var(--right); }
   #pane-player { height: min(100dvh - var(--top), 460px); margin-bottom: 16px; }
   #pane-queue > #queue { overflow-y: visible; }
 }
-/* A small window, too low or too narrow for more, holds the player alone, in all of its height. A notice has small
-   letters there, and a press goes through one with no key of its own, since the longest ones reach the transport. The
-   keyboard of a phone on its side may make the window this low too, so while a finger types a request or presses one of
-   its keys, the field and the queue take the place of the player: a field that hides loses the focus and the keyboard
-   closes, and a key that hides under the finger sends nothing. */
+/* A small window, too low or too narrow for more, holds the player alone. Its pane clips nothing, so the focus ring of
+   the transport, at its edge there, shows whole. A notice has small letters and lets a press through to the key under
+   it, since a long one reaches the transport. The keyboard of a phone on its side may make the window this low too, so
+   while a finger types a request, or presses anything beside the field, the field and the queue take the place of the
+   player, and a notice goes to their foot, off the field: a field that hides loses the focus and the keyboard closes,
+   and a key that hides under the finger sends nothing. The focus a press leaves on a key does not keep them there: it
+   would hold the queue in place of the player in a window made small later. */
 @media (max-height: 259.98px), (max-width: 319.98px) {
-  [data-role="remote"] #app { display: block; }
-  [data-role="remote"] #notice { right: var(--right); font-size: 12px; }
-  [data-role="remote"] #notice:not(:has(button:not([hidden]))) { pointer-events: none; }
-  #pane-player { height: 100%; margin-bottom: 0; }
-  :is(#pane-player > #mix, #pane-queue) { display: none; }
+  [data-role="remote"] #app { grid-template-columns: minmax(0, 1fr); }
+  [data-role="remote"] #notice { right: var(--right); font-size: 12px; pointer-events: none; }
+  #pane-player { overflow-y: visible; }
+  #mix, #pane-queue { display: none; }
   @media (pointer: coarse) {
-    #app:has(#request :is(input:focus, button:active)) > #pane-player { display: none; }
-    #app:has(#request :is(input:focus, button:active)) > #pane-queue { display: flex; height: 100%; }
+    #app:has(#pane-queue :is(input:focus, :active)) {
+      & > #pane-player { display: none; }
+      & > #pane-queue { display: flex; }
+      & ~ #notice { top: auto; bottom: var(--bottom); }
+    }
   }
 }
