@@ -171,6 +171,7 @@ export function mount(root, { send, mirror, t }) {
   sheet.href = new URL("piece.css", import.meta.url).href;
   document.head.append(sheet);
   root.innerHTML = SKELETON;
+  root.setAttribute("data-takes-records", "");
   const found = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   for (const [selector, key] of WORDS) found(selector).textContent = t(key);
   const [list, clear, off, empty, autoplayLabel] = [found("ol"), found(".clear"), found(".off"), found(".empty"), found(".autoplay")];

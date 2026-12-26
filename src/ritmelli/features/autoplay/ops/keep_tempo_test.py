@@ -4,11 +4,13 @@ import pytest
 
 from ritmelli.features.autoplay.ops.keep_tempo import keep_tempo
 from ritmelli.features.autoplay.state import AutoplayState, VideoTempo
+from ritmelli.features.library.ops.rows_to_keep_test import FULL
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import SaveShelf, SaveTempos
 
 OLD = VideoTempo("youtube:video000001", Tempo(90.0, None))
+SAVED = tuple(VideoTempo(ref, OLD.tempo) for ref in FULL)
 FAILED = VideoTempo("youtube:failed00001", None)
 NOW = VideoTempo(OLD.ref, Tempo(98.0, 100.0))
 RECORD = Record("video000001", "One", 200.0, "video000001", None, None, "2000-01-01")
