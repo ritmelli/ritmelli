@@ -3,7 +3,9 @@ import ssl
 import threading
 import urllib.request
 from queue import SimpleQueue
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -33,7 +35,6 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
             return connect(relay.getsockname(), timeout)
 
         monkeypatch.setattr(run, "tls", lambda: given)
-        monkeypatch.setattr(urllib.request, "getproxies", dict)
         monkeypatch.setattr(socket, "create_connection", connected)
         run.find_invite(
             sent, lambda event: told.put((event, threading.current_thread().daemon))
@@ -53,18 +54,19 @@ def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
 ) -> None:
     coming = threading.Event()
     waited: list[tuple[threading.Thread, threading.Thread, float | None]] = []
-    opened, join = urllib.request.OpenerDirector.open, threading.Thread.join
+    opened = urllib.request.OpenerDirector.open
 
     def late(opener: urllib.request.OpenerDirector, request: Any, **_: object) -> Any:
         coming.wait(5)
         return opened(opener, request)
 
-    def joined(asker: threading.Thread, limit: float | None = None) -> None:
-        waited.append((threading.current_thread(), asker, limit))
-        join(asker, limit)
+    class Joined(threading.Thread):
+        def join(self, timeout: float | None = None) -> None:
+            waited.append((threading.current_thread(), self, timeout))
+            super().join(timeout)
 
     monkeypatch.setattr(run, "TIMEOUT", 0.2)
-    monkeypatch.setattr(threading.Thread, "join", joined)
+    monkeypatch.setattr(run, "threading", SimpleNamespace(Thread=Joined))
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", late)
     Relay.status, Relay.body, Relay.fields = 200, GOOD, ()
     sent = FindInvite(INVITE)
@@ -73,8 +75,8 @@ def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
     event = told.get()
     coming.set()
     [(teller, asker, limit)] = waited
-    join(asker)
-    join(teller)
+    asker.join()
+    teller.join()
     assert (event, limit) == (InviteUnreached(sent), run.TIMEOUT)
     assert len(Relay.asked) == 1
     assert told.empty()
@@ -88,6 +90,11 @@ def test_a_redirect_is_no_answer_and_the_address_it_names_is_never_asked() -> No
 
 
 @pytest.mark.usefixtures("local_relay")
-def test_a_reply_cut_in_its_status_line_is_no_answer() -> None:
+def test_a_reply_cut_in_its_status_line_or_reset_in_its_body_is_no_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     sent, event = answer(CUT, b"")
+    assert event == InviteUnreached(sent)
+    monkeypatch.setattr(run.Lines, "read", Mock(side_effect=ConnectionResetError))
+    sent, event = answer(200, GOOD)
     assert event == InviteUnreached(sent)
