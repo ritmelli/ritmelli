@@ -504,7 +504,7 @@ class Lap:
 
     def _share(self, ring: Ring, target: int) -> None:
         on, muted, closings = self.sharing
-        shared = (0, target) if on and not muted and target else None
+        shared = (closings, target) if on and not muted and target else None
         if shared not in (None, self._shared):
             self._permission = self._permission % 0xFFFFFFFF + 1
         self._shared = shared
