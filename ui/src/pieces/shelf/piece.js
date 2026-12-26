@@ -356,7 +356,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
       const id = kept?.getAttribute("data-id") ?? "";
-      const moved = document.activeElement !== opener && order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
+      const moved = !(inMenu && document.activeElement === opener) && order === "all" && kept?.hasAttribute("data-on-deck") !== onDeck(id);
       const onCard = records.contains(opener);
       records.replaceChildren(...shelf.map(record), ...downloadItems);
       if (inMenu && opener) {
