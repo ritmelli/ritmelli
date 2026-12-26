@@ -47,5 +47,7 @@ def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_nex
     assert [path.name for path in library.glob("*.webm")] == ["one.webm"]
     assert capsys.readouterr().err == note
     held = False
-    run.served(0).close()
-    assert not [*library.glob("*.webm")]
+    again = run.served(0)
+    left = [*library.glob("*.webm")]
+    again.close()
+    assert not left
