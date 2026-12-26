@@ -25,6 +25,14 @@ class Entry:
     from_youtube: bool = False
 
 
+@dataclass(frozen=True)
+class Waiting:
+    track: Track
+    seconds: float
+    tries: int = 0
+    entry: Entry | None = None
+
+
 @slice_
 @dataclass(frozen=True)
 class QueueState:
@@ -38,6 +46,7 @@ class QueueState:
     seed: int = 0
     retrying: str | None = None
     retries: int = 0
+    waiting: Waiting | None = None
 
 
 @dataclass(frozen=True)
