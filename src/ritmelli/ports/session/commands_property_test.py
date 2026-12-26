@@ -28,8 +28,7 @@ HOURS = iter(range(0, 10**12, 3600)).__next__
 
 
 class Session:
-    """A fake app, a fake link, and what the rules say that each one gets. All that ran
-    and all that was refused stay in two lists, and a command reads the end of both."""
+    """A fake app, a fake link, and what the rules say that each one gets."""
 
     def __init__(self, seed: int, kept: int, answers: list[Any]) -> None:
         self.draw, self.kept, self.answers = random.Random(seed), kept, answers
@@ -55,6 +54,7 @@ class Session:
 
     async def post(self, name: str, args: object, id_: str) -> Any:
         self.got.asked(name, args, id_)
+        self.running[id_] = name
         await self.until(lambda: id_ in self.ending)
         answer, part = self.ending.pop(id_)
         rev = self.now["rev"] if part == AWAY else answer["rev"]
@@ -62,7 +62,7 @@ class Session:
         self.expected.append(call.said(self.ran[-1]))
         del self.running[id_]
         if isinstance(answer, Exception):
-            raise answer
+            raise deepcopy(answer)
         return answer
 
     async def say(self, reply: object) -> None:
@@ -98,7 +98,7 @@ class Session:
         if torn:
             field = draw.choice(("id", "name", "args"))
             del message[field]
-            message |= draw.choice(({}, {field: None}, {field: 7}, {field: [id_]}))
+            message |= draw.choice([{}, *({field: v} for v in (None, 0, 7, [], [id_]))])
         requests = [*self.running.values()].count("request")
         others = len(self.running) - requests
         full = requests >= 2 if name == "request" else others >= 3
@@ -119,8 +119,6 @@ class Session:
         self.expected += calls
         if rule in ("not offered", "too many", "pace"):
             self.refused.append(calls[-1].args[0])
-        if rule == "runs":
-            self.running[id_] = name
         given = deepcopy(message)
         try:
             self.commands.take(given)
@@ -146,11 +144,12 @@ async def sequence(seed: int, kept: int, answers: list[Any]) -> list[str]:
         assert len(session.ended) < 60, where
         session.got.reset_mock()
         session.expected.clear()
+    session.ending |= dict.fromkeys(session.running, answers[0])
     closing = asyncio.Task(session.commands.close(), loop=loop, eager_start=True)
     session.commands.take({"id": "late", "name": "skip", "args": {}})
-    await asyncio.wait_for(closing, 10**7)
+    await asyncio.wait_for(asyncio.gather(closing, asyncio.sleep(0)), 10**7)
     session.commands.take({})
-    left = [*session.got.mock_calls, *asyncio.all_tasks()]
+    left = [*session.got.mock_calls, *session.ended, *asyncio.all_tasks()]
     assert (left, len(broke)) == ([asyncio.current_task()], 1), f"seed {seed}, {broke}"
     return [kind for kind, _ in steps]
 
