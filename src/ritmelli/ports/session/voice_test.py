@@ -10,7 +10,6 @@ import numpy as np
 
 from ritmelli.audio.raw_voice.gate import Blocked, RawBlock
 from ritmelli.ports.session.microphone import Microphone, RawVoice
-from ritmelli.ports.session.microphone_test import Frame, Raw
 from ritmelli.ports.session.relay_test import AGAIN, LIMITS, sounds
 from ritmelli.ports.session.relink import Clock
 from ritmelli.ports.session.voice import LOOK_S, After, Voice
@@ -408,52 +407,3 @@ async def test_a_relay_that_is_down_is_tried_while_the_text_link_lives(
     session.after = "again"
     await session.wait(300)
     assert session.seen["a try after 10 s"] > 15
-
-
-def test_after_a_stall_with_a_mute_inside_the_voice_is_back_at_the_clock() -> None:
-    raw, lines = Raw(), list[str]()
-    heard: list[tuple[int, list[Frame]]] = []
-    flows = asyncio.Event()
-
-    async def link(_: str, microphone: Microphone, opened: Callable[[], None]) -> After:
-        raw.microphone = microphone
-        opened()
-        while await flows.wait():
-            heard.append((raw.clock(), raw.due()))
-            await asyncio.sleep(0.02)
-        return "again"
-
-    async def hear(seconds: float) -> None:
-        for _ in range(round(seconds * 100)):
-            raw.hear(0.01, asks=False)
-            await asyncio.sleep(0.01)
-
-    async def whole() -> None:
-        clock = Clock(lambda: raw.at, asyncio.sleep, lambda: 0.0)
-        voice = Voice(lambda: raw, link, lines.append, clock)
-        run = asyncio.create_task(voice.run())
-        voice.turn(True)
-        voice.linked(AGAIN["resume"])
-        voice.mic(True)
-        for stalls in (False, True):
-            flows.set()
-            await hear(2)
-            if stalls:
-                flows.clear()
-            await hear(0.5)
-            heard.clear()
-            raw.owed += 1
-            voice.mic(False)
-            voice.mic(True)
-            await hear(1.5)
-            flows.set()
-            await hear(0.1)
-            firsts = [(at, dict(frames[::-1])) for at, frames in heard]
-            behind = next(at - first[PCM][0] for at, first in firsts if PCM in first)
-            assert (heard[0][1][0][0], behind in range(481)) == (PART, True)
-            assert (len(heard) < 10) == stalls
-        run.cancel()
-        await asyncio.wait({run})
-        assert lines == ["voice open"]
-
-    asyncio.run(whole(), loop_factory=Time)

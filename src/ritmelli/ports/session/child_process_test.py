@@ -149,16 +149,16 @@ def test_a_child_that_something_holds_says_the_same_reason_and_is_gone(
     monkeypatch.setattr(os, "_exit", gone)
     for say in (did.append, say_to_an_app_that_died):
         monkeypatch.setattr(child, "say", say)
-        for lines, reason in (
-            (["voice on\n", "voice off\n", "stop\n", "late\n"], "host_ended"),
+        for lines, *turns, reason in (
+            (["voice on\n", "stop\n", "voice off\n"], "voice on", "host_ended"),
             (["stop"], "host_ended"),
-            (["voice off\n", "unstoppable\n"], "host_left"),
+            (["voice off\n", "unstoppable\n"], "voice off", "host_left"),
             ([], "host_left"),
         ):
             did.clear()
             with pytest.raises(SystemExit):
                 child.listen(lines, did.append)
-            assert did == [reason, child.LEAVE_S, f"ended {reason}", 0]
+            assert did == [*turns, reason, child.LEAVE_S, f"ended {reason}", 0]
     assert child.LEAVE_S < 2
 
 
@@ -177,7 +177,7 @@ def test_the_process_says_why_the_session_ended_and_an_expected_end_opens_no_rep
 
         async def ended(how: How) -> tuple[object, ...]:
             async with (relay := Relay()):
-                started = Started(asked_of(client, relay), voice=how is stop)
+                started = Started(asked_of(client, relay))
                 await until(lambda: relay.messages[2:])
                 await all_linked.wait()
                 await how(started, relay)
