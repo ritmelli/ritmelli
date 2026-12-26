@@ -58,8 +58,10 @@ def test_a_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_of(
     failed = MicSetupEnded(RunMicSetup(USB), "the task ran past 92 s")
     ended = mic_setup_ended(shown, failed)
     assert ended.state[DevicesState].mic_setup_for == (USB,)
-    ready = mic_setup_ended(shown, MicSetupEnded(RunMicSetup(USB), None)).state
-    for done in (ended, mic_checked(ready, late)):
+    ready = mic_setup_ended(shown, MicSetupEnded(RunMicSetup(USB), None))
+    every = CheckDevices(only_recorded=False)
+    assert ready.effects == (OpenDevices("default", "default"), every)
+    for done in (ended, mic_checked(ready.state, late)):
         assert (done.effects, done.state[PlaybackState].error) == ((), other)
 
 

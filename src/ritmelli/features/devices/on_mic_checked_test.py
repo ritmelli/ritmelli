@@ -16,7 +16,7 @@ USB = "Mic (Usb)"
 HEADSET = "Headset (Bluetooth)"
 NOT_READY = Message("devices.mic_not_ready", {"name": USB}, "Couldn't prepare")
 PLAY_FAILED = Message("queue.play_failed", {"title": "One"}, "Couldn't play")
-CHECKED = DevicesState(silent_checked=True)
+CHECKED = DevicesState(inputs=(HEADSET,), silent_checked=True)
 
 
 @pytest.mark.parametrize(

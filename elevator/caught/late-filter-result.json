@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/devices/on_mic_setup_ended_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T18:42:01+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/features/devices/ops/left.py", "rule": "W505", "time": "2026-12-26T19:05:22+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "305412b348a48edcf2298731b6a0f64fd8feb8476f85e5dd98dfd36823d9b90d"
+  "fingerprint": "723020de8b5f2735dcfc1b2e6588514af9df763d89cc76296e2dd3f32ef15a0b"
 }
