@@ -44,6 +44,7 @@ from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
 from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.session import run as session
@@ -116,7 +117,9 @@ def sound_setup(devices: DevicesState, data_folder: Path, /) -> SoundSetup:
 def session_setup(port: int, token: str, layout: Path, /) -> session.Setup:
     built, _ = _built()
     version = built.get("version", "source")
-    return session.Setup(RELAY, version, port, token, str(layout.parent))
+    return session.Setup(
+        relay=RELAY, app=version, port=port, remote=token, abi=str(layout.parent)
+    )
 
 
 def voices_folder() -> Path:
@@ -243,6 +246,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         session.stop()
@@ -252,6 +256,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
         stop_health()
         voice_changer.stop()
         stop_sound()

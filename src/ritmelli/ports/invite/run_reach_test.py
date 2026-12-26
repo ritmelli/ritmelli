@@ -12,6 +12,7 @@ import pytest
 from ritmelli.kernel import Event
 from ritmelli.ports.invite import run
 from ritmelli.ports.invite.effects import FindInvite, InviteUnreached
+from ritmelli.ports.invite.run import RELAY
 from ritmelli.ports.invite.run_test import CUT, GOOD, INVITE, Relay, answer
 from ritmelli.ports.invite.run_test import local_relay as local_relay
 
@@ -34,6 +35,7 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
             asked.append((address, timeout, threading.current_thread().daemon))
             return connect(relay.getsockname(), timeout)
 
+        monkeypatch.setattr(run, "RELAY", RELAY)
         monkeypatch.setattr(run, "tls", lambda: given)
         monkeypatch.setattr(socket, "create_connection", connected)
         run.find_invite(
@@ -43,12 +45,15 @@ def test_a_relay_that_hangs_up_leaves_the_rail_free_and_is_no_answer(
         with caller:
             assert b"the-given-tls" in caller.recv(65536)
             assert told.empty()
-    assert told.get() == (InviteUnreached(sent), True)
+    event, daemon = told.get()
+    assert (event, daemon) == (InviteUnreached(sent), True)
+    assert isinstance(event, InviteUnreached) and event.of is sent
+    assert (sent.invite, sent.lane) == (INVITE, None)
+    assert given.check_hostname and given.verify_mode is ssl.CERT_REQUIRED
     host = run.RELAY.removeprefix("https://")
     assert asked == [((host, 443), 10.0, True)]
 
 
-@pytest.mark.usefixtures("local_relay")
 def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -78,18 +83,18 @@ def test_an_answer_still_coming_at_the_limit_is_no_answer_and_is_dropped(
     asker.join()
     teller.join()
     assert (event, limit) == (InviteUnreached(sent), run.TIMEOUT)
+    assert isinstance(event, InviteUnreached) and event.of is sent
+    assert (sent.invite, sent.lane) == (INVITE, None)
     assert len(Relay.asked) == 1
     assert told.empty()
 
 
-@pytest.mark.usefixtures("local_relay")
 def test_a_redirect_is_no_answer_and_the_address_it_names_is_never_asked() -> None:
     sent, event = answer(302, b"", "Location: /elsewhere")
     assert event == InviteUnreached(sent)
     assert [path for path, *_ in Relay.asked] == ["/session/v1/invite"]
 
 
-@pytest.mark.usefixtures("local_relay")
 def test_a_reply_cut_in_its_status_line_or_reset_in_its_body_is_no_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

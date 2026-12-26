@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/run_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T16:24:56+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "800bd4a2ecfdc5705304bff4c43ac23ebd299a3a6444550d0f98b45483721b73"
+}
