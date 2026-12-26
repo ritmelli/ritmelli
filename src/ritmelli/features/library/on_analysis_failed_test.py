@@ -11,7 +11,7 @@ from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Effect, Outcome, State
 from ritmelli.ports.analysis.effects import AnalysisFailed, AnalyzeTrack
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.storage.effects import DeleteAudio, FindAudio
+from ritmelli.storage.effects import DeleteAudio, FindAudio, SaveShelf
 
 ONE = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
 TWO = Record("r2", "Two", 180.0, None, None, None, "2000-01-01T00:00:00")
@@ -58,7 +58,7 @@ def test_the_file_of_a_deleted_record_goes_after_ffmpeg_or_when_the_deck_lets_go
     deleted = waited(ended.state, Waited(held("r1"), EXITED.at))
     assert deleted == Outcome(
         start.put(LibraryState(analyzed=("r1",))),
-        effects=(DeleteAudio("r1", in_use=in_use),),
+        effects=(SaveShelf((), waiting=("r1",)), DeleteAudio("r1", in_use=in_use)),
     )
 
 

@@ -12,7 +12,7 @@ RAIL_OF = {
     effects.FindSongs: "sources",
     effects.FindSimilar: "sources",
     effects.FindAlbumTrack: "sources",
-    effects.DownloadAudio: "sources",
+    effects.DownloadAudio: "storage",
     effects.WarmSources: "sources",
 }
 FEATURE_OF = {

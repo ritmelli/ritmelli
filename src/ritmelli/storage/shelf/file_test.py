@@ -48,7 +48,7 @@ def test_a_row_with_no_text_id_goes_aside_and_comes_back_as_it_was() -> None:
     }
 
     shelf = file.opened(new, None)
-    _, data = file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {})
+    data = file.data(file.written(shelf, [{"id": "fixture0001", "title": "Kept"}], {}))
 
     assert shelf == Shelf((record,), (), {}, (number, "fixture0002"), None)
     assert data["records"] == [record, number, "fixture0002"]
@@ -70,13 +70,13 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         {"id": "fixture0005", "title": "Five"},
     ]
 
-    after, data = file.written(
+    after = file.written(
         file.opened(new, None),
         fields,
         {"fixture0004": "fixture0004.webm", "fixture0001": "fixture0001.m4a"},
     )
 
-    assert data == {
+    assert file.data(after) == {
         "version": 1,
         "records": [
             {**third, "title": "Three, renamed"},
@@ -87,7 +87,7 @@ def test_written_keeps_the_order_and_every_key_it_does_not_know() -> None:
         "imported": ["fixture0001", "fixture0002"],
         "theme": {"dark": True},
     }
-    assert file.written(after, fields, {}) == (after, data)
+    assert file.written(after, fields, {}) == after
 
 
 def test_blocked_gives_the_shelf_of_the_old_file_alone_with_the_reason() -> None:

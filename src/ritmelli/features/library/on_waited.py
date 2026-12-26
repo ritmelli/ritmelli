@@ -71,7 +71,8 @@ def _file_goes(state: State, gone: Removed, wait: Wait, /) -> Outcome[Result]:
     left, ref = state.put(replace(library, removed=removed)), f"shelf:{record}"
     if played(left, ref):
         return Outcome(left)
-    return Outcome(left, effects=(DeleteAudio(record, in_use(left, ref)),))
+    listed = SaveShelf(library.shelf, waiting=(record,))
+    return Outcome(left, effects=(listed, DeleteAudio(record, in_use(left, ref))))
 
 
 def _look_again(state: State, record: str, /) -> Outcome[Result]:

@@ -1,8 +1,10 @@
 import math
+import os
 import sys
 import threading
 import weakref
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -348,12 +350,21 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
     )
 
 
-@runs(DownloadAudio, rail="sources")
+def _keep(folder: Path, name: str, /) -> None:
+    """After the delete, on its rail. A link names no file, so all of them stay."""
+    with suppress(OSError):
+        for each in folder.iterdir():
+            if each.stem == name or "/" in name:
+                os.utime(each)
+
+
+@runs(DownloadAudio, rail="storage")
 def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     if downloads is None:
         emit(DownloadFailed(effect, "no download folder"))
         return
     folder = str(downloads)
+    _keep(downloads, effect.ref.partition(":")[2])
 
     def found(answer: Mapping[str, Any]) -> Event:
         now = datetime.now(UTC).astimezone().replace(tzinfo=None)

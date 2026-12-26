@@ -38,6 +38,6 @@ def test_the_record_of_an_armed_transition_waits_and_one_looked_up_does_not() ->
 def test_the_file_of_the_record_the_analysis_reads_waits_for_its_end() -> None:
     analyzing = START.put(replace(START[LibraryState], analyzing="r3"))
     left = run(analyzing, Delete("r3"))
-    assert left.effects == (SaveShelf((ONE, TWO)), held("r3"))
+    assert left.effects == (SaveShelf((ONE, TWO), waiting=("r3",)), held("r3"))
     ended = Waited(held("r3"), AT)
     assert waited(left.state, ended) == Outcome(left.state, effects=(held("r3"),))

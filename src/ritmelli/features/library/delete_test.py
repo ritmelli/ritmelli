@@ -36,7 +36,7 @@ def held(record: str) -> Wait:
 
 
 def _file_goes(left: State, record: str) -> tuple[Effect, ...]:
-    return waited(left, Waited(held(record), AT)).effects
+    return waited(left, Waited(held(record), AT)).effects[1:]
 
 
 def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> None:
@@ -53,12 +53,12 @@ def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> N
     on_deck, off_deck = run(START, Delete("r1")), run(idle, Delete("r1"))
     assert on_deck == Outcome(
         START.put(library).put(played),
-        effects=(SaveShelf(shelf), held("r1")),
+        effects=(SaveShelf(shelf, waiting=("r1",)), held("r1")),
         events=(TempoAsked(),),
     )
     assert off_deck == Outcome(
         idle.put(library).put(left),
-        effects=(SaveShelf(shelf), held("r1")),
+        effects=(SaveShelf(shelf, waiting=("r1",)), held("r1")),
         events=(TempoAsked(),),
     )
     assert _file_goes(on_deck.state, "r1") == (DeleteAudio("r1", in_use=True),)
@@ -74,12 +74,12 @@ def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> 
     second, third = run(START, Delete("r2")), run(START, Delete("r3"))
     assert second == Outcome(
         START.put(on_top),
-        effects=(SaveShelf((ONE, THREE)), held("r2")),
+        effects=(SaveShelf((ONE, THREE), waiting=("r2",)), held("r2")),
         events=(TempoAsked(),),
     )
     assert third == Outcome(
         START.put(off_both).put(left),
-        effects=(SaveShelf((ONE, TWO)), held("r3")),
+        effects=(SaveShelf((ONE, TWO), waiting=("r3",)), held("r3")),
         events=(NextChanged(), TempoAsked()),
     )
     again = replace(LIBRARY, removed=(Removed(replace(TWO, title="Old"), ()),))

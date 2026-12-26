@@ -1,6 +1,9 @@
 import ntpath
+import os
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
+from errno import ENOSPC
 from pathlib import Path, PureWindowsPath
 
 from ritmelli.features.library.state import LibraryState, Record
@@ -18,7 +21,7 @@ from ritmelli.storage.effects import (
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf
+from ritmelli.storage.shelf.file import Shelf, WaitingFile
 
 NAME = "shelf.json"
 OLD = "library.json"
@@ -34,6 +37,7 @@ class Opened:
     cited: set[str]
     undeletable: str | None
     pending: dict[str, Path]
+    saved: Shelf
 
 
 memory: list[Opened] = []
@@ -144,9 +148,9 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
+    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {}, shelf)]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
-    return state.put(shown), tuple(notes)
+    return state.put(shown), (*notes, *delete_waiting())
 
 
 def _opened() -> Opened:
@@ -155,9 +159,81 @@ def _opened() -> Opened:
     return memory[0]
 
 
+def _seen(path: Path, /) -> WaitingFile | None:
+    if not path.is_file():
+        return None
+    found = path.stat()
+    return WaitingFile(path.name, found.st_size, found.st_mtime_ns)
+
+
+def _listed(path: Path, /) -> WaitingFile | None:
+    """With the time of now, so a copy put back from a backup is not the one listed."""
+    with suppress(OSError):
+        os.utime(path)
+    return _seen(path)
+
+
+def _cited(now: Opened, /) -> set[str]:
+    aside = _names(row for row in now.shelf.aside if isinstance(row, dict))
+    return now.cited | _names(now.shelf.records) | aside
+
+
+def _save(now: Opened, /) -> None:
+    disk.write(now.here / NAME, file.data(now.shelf))
+    now.saved = now.shelf
+
+
+def _catch_up(now: Opened, /) -> None:
+    """A record may come back, so its file goes after this, or first on a full disk."""
+    try:
+        _save(now)
+    except OSError as error:
+        if error.errno != ENOSPC:
+            raise
+
+
 def _delete(now: Opened, path: Path, /) -> None:
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
-        path.unlink(missing_ok=True)
+    """The list has a file only while it waits: one put back later is the person's."""
+    listed = [each for each in now.shelf.waiting if each.file == path.name]
+    others = tuple(each for each in now.shelf.waiting if each.file != path.name)
+    same, behind = not listed or _seen(path) in listed, now.saved != now.shelf
+    cited = ntpath.normcase(path.name) in _cited(now)
+    if same and not cited and (left := _listed(path)):
+        now.shelf = replace(now.shelf, waiting=(*others, left))
+        if behind:
+            _catch_up(now)
+        try:
+            path.unlink()
+        except OSError:
+            _save(now)
+            raise
+    now.shelf = replace(now.shelf, waiting=others)
+    if now.saved != now.shelf:
+        _save(now)
+
+
+def delete_waiting() -> tuple[str, ...]:
+    """As the app opens and holds no file, deletes each one a delete left waiting."""
+    now = _opened()
+    if now.undeletable or not now.shelf.waiting:
+        return ()
+    cited = _cited(now)
+    held: list[WaitingFile] = []
+    notes: list[str] = []
+    for each in now.shelf.waiting:
+        path = now.here / each.file
+        try:
+            if each == _seen(path) and ntpath.normcase(each.file) not in cited:
+                path.unlink()
+        except OSError as error:
+            held.append(each)
+            notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
+    now.shelf = replace(now.shelf, waiting=tuple(held))
+    try:
+        _save(now)
+    except OSError as error:
+        notes.append(f"{LIBRARY}/{NAME} is not saved. {error}")
+    return tuple(notes)
 
 
 @runs(SaveShelf, rail="storage")
@@ -173,9 +249,17 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf, data = file.written(now.shelf, rows, names)
+    now.shelf = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
-    disk.write(now.here / NAME, data)
+    left = () if now.undeletable else effect.waiting
+    paths = [_audio(now.here, names.get(record)) for record in left]
+    found = [*now.shelf.waiting, *filter(None, map(_listed, filter(None, paths)))]
+    kept = [each for each in found if ntpath.normcase(each.file) not in _cited(now)]
+    for back in {*now.shelf.waiting} - {*kept}:
+        with suppress(OSError):
+            os.utime(now.here / back.file)
+    now.shelf = replace(now.shelf, waiting=tuple(kept))
+    _save(now)
 
 
 @runs(FindAudio, rail="storage")
