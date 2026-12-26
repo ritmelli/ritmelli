@@ -107,7 +107,9 @@ class Window:
         settings = SimpleNamespace(IsNonClientRegionSupportEnabled=False)
         webview2 = SimpleNamespace(
             Handle=SimpleNamespace(ToInt64=lambda: HWND + 1),
-            CoreWebView2=SimpleNamespace(Settings=settings),
+            CoreWebView2=SimpleNamespace(
+                Settings=settings, ProcessFailed=Fired(self, True)
+            ),
             CoreWebView2InitializationCompleted=Fired(self, True),
         )
         self.native = SimpleNamespace(
@@ -130,8 +132,10 @@ class Window:
         assert self.native.WindowState is maximized
         return self.native.Bounds
 
-    def webview2_started(self) -> None:
-        self.native.browser.webview.CoreWebView2InitializationCompleted.set(None, None)
+    def webview2_started(self, error: Exception | None = None) -> None:
+        webview2 = self.native.browser.webview
+        done = SimpleNamespace(InitializationException=error)
+        webview2.CoreWebView2InitializationCompleted.set(webview2, done)
 
     def take_off_title_bar(self, handle: int, view: int, /) -> Callable[[], None]:
         assert view == HWND + 1

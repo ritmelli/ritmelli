@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/diagnostics/outside.py", "rule": "W505", "time": "2026-12-26T09:58:43+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/window/run_state_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T09:59:37+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/diagnostics/journal_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T11:50:43+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/diagnostics/journal_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T11:50:43+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/window/run_started_test.py", "rule": "packed-module-constants", "time": "2026-12-26T11:51:04+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "6f8d5db0f7d5cc2f44eee93836ad740bc71f6c35736bdc5c4f611ef028624c13"
+}

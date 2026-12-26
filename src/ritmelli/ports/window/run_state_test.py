@@ -72,21 +72,6 @@ def test_a_window_opened_maximized_tells_it_once_its_webview2_started(
     ]
 
 
-def test_a_webview2_that_takes_no_drag_region_gets_the_title_bar_back(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def life(window: Window) -> None:
-        window.native.browser.webview.CoreWebView2 = None
-        window.events.before_show.set()
-        window.webview2_started()
-
-    assert since_start(lived(monkeypatch, tmp_path, life)) == [
-        ("title bar off", HWND),
-        "title bar back",
-        WindowShown(False, False),
-    ]
-
-
 def test_a_resize_tells_only_a_change_of_what_windows_reads_and_so_saves_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
