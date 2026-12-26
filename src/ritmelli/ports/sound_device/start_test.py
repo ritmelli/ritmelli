@@ -89,7 +89,7 @@ def layout(pytestconfig: pytest.Config) -> Path:
 def voiced(close: Callable[[], None]) -> Opened:
     device = Wasapi(8)
     device.from_mic(np.ones((BLOCK, 1), np.float32))
-    return Opened(device, UMC, None, close)
+    return Opened(device, UMC, close, None)
 
 
 def until(done: Callable[[], bool]) -> bool:
