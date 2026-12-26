@@ -41,8 +41,8 @@ def cause_of(file: Path, /) -> str | None:
 
 class Journal:
     """A line past MOST_BYTES goes to a new file, and the full one stays as the only
-    copy. A record that cannot be written, or that finds MOST_WAITING before it, is lost
-    and counted."""
+    copy. A record that cannot be made into a line of JSON, or that finds MOST_WAITING
+    before it, is lost and counted."""
 
     def __init__(self, logs: Path, build: Mapping[str, str], /) -> None:
         self._path = logs / FILE

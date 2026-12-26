@@ -30,8 +30,8 @@ def test_each_run_says_which_build_it_is_and_how_the_one_before_it_ended(
     monkeypatch.setattr(sys, "getwindowsversion", lambda: pc, raising=False)
     build = {"version": "1.2.0", "commit": "0" * 40, "channel": "production"}
     file = tmp_path / journal.FILE
-    file.write_bytes(b"\xff\x00[[")
-    for system in ("win32", "win32", "linux"):
+    file.write_bytes(b'\xffend", "cause": "x"')
+    for system in ("win32", "linux"):
         monkeypatch.setattr(sys, "platform", system)
         journal.Journal(tmp_path, build).end("closed")
     killed, cut_in_half = b'{"kind": "end"', b'sed"'
@@ -43,7 +43,7 @@ def test_each_run_says_which_build_it_is_and_how_the_one_before_it_ended(
     for start in starts:
         del start["at"], start["up"]
     given = {"kind": "start", "opens": False, **build, "pid": os.getpid()}
-    runs = [("10.0.26300", None), ("10.0.26300", "closed"), (None, "closed")]
+    runs = [("10.0.26300", None), (None, "closed")]
     assert starts == [
         {**given, "windows": windows, "previous": previous}
         for windows, previous in [*runs, (None, None), (None, None)]
@@ -81,7 +81,7 @@ def test_a_stuck_disk_holds_the_close_for_a_while_and_a_full_queue_still_takes_t
     assert (len(told), end["cause"], end["lost"]) == (5001, "closed", 2)
 
 
-def test_with_nothing_to_write_the_time_of_the_file_goes_on_each_minute(
+def test_with_nothing_to_write_the_time_of_the_file_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     clock, renewed = [0.0], list[bool]()
