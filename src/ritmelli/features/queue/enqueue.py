@@ -71,7 +71,7 @@ class Enqueue(Command):
         before, tempo = state, tempo_of(state, found.ref)
         state, entry = numbered(state, replace(found, tempo=tempo))
         state, at = place(state, entry, self.next)
-        asked = (DownloadAsked(entry.ref, entry.title, False),) if entry.job else ()
+        asked = (DownloadAsked(entry.ref, entry.title),) if entry.job else ()
         idle = state[PlaybackState].status in ("idle", "ended")
         played = advance(state, qid=entry.qid) if idle else None
         ordered = order_by_tempo(state if played is None else played[0])
