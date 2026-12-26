@@ -77,7 +77,7 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     outside.holds(True)
     with pytest.raises(PermissionError, match="Permission denied"):
         disk.rewrite(path, after, nothing)
-    assert (len(outside.waits), outside.now) == (WAITS + 100, 1.0)
+    assert outside.waits == [disk.STEP] * 2 * WAITS
 
     def slow(_: int) -> None:
         outside.now += 0.6
@@ -87,16 +87,17 @@ def test_a_held_file_is_waited_for_to_the_last_try_and_a_refused_read_alone_is_n
     outside.now, outside.fsync.side_effect = 0.0, slow
     outside.at[len(outside.waits) + 5] = lambda: outside.holds(False)
     assert disk.rewrite(path, after, nothing) == b"new after none"
-    assert (path.read_bytes(), outside.now) == (b"new after new after none", 0.65)
+    assert path.read_bytes() == b"new after new after none"
+    assert outside.now == pytest.approx(0.6 + 5 * disk.STEP)
 
     def gone(_: object) -> None:
-        outside.now += 1.2
+        outside.now += 0.2
         path.unlink()
 
     for written, kept in ((gone, nothing), (None, gone)):
         outside.now, outside.fsync.side_effect = 0.0, written
         disk.rewrite(path, after, kept)
-        assert (path.exists(), outside.now) == (True, 1.2)
+        assert (path.exists(), outside.now) == (True, 0.2)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -142,14 +143,19 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         path.write_bytes(bytes(9 + len(outside.waits)))
 
     outside.now, outside.fsync.side_effect = 0.0, changed
+    assert disk.rewrite(path, after, seen.append) == bytes(3)
+    assert (path.read_bytes(), seen[4:]) == (b"new after " + bytes(3), [bytes(4)])
+    assert (temporaries, outside.now) == ([1] * 4, 1.2)
+    outside.fsync.side_effect = None
     gone = Mock(side_effect=FileNotFoundError)
-    for keep, end in ((nothing, 1.23), (gone, 1.0), (replaced, 1.0)):
+    for keep, waits in ((gone, WAITS), (replaced, 2 * WAITS)):
+        outside.now = 0.0
         with pytest.raises(
-            PermissionError, match=r"^settings\.json changed as it was saved$"
+            PermissionError,
+            match=r"^settings\.json changed or was held as it was saved$",
         ):
             disk.rewrite(path, after, keep)
-        assert (temporaries, outside.now) == ([1] * 4, pytest.approx(end))
-        outside.now, outside.fsync.side_effect = 0.0, None
+        assert outside.now == pytest.approx(waits * disk.STEP)
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
@@ -178,11 +184,17 @@ def test_a_temporary_file_that_another_program_holds_does_not_fail_the_save(
     outside = Outside(path, monkeypatch)
     outside.swaps = True
     outside.at[1] = lambda: (path.write_bytes(b"theirs"), outside.holds(False))
-    unlink = Mock(side_effect=[REFUSED, FileNotFoundError])
-    monkeypatch.setattr(Path, "unlink", unlink)
+    unlink, refusals = Path.unlink, [REFUSED]
 
+    def refused(each: Path) -> None:
+        if refusals:
+            raise refusals.pop()
+        unlink(each)
+
+    monkeypatch.setattr(Path, "unlink", refused)
     assert disk.rewrite(path, after, nothing) == b"theirs"
-    assert (path.read_bytes(), unlink.call_count) == (b"new after theirs", 2)
+    assert path.read_bytes() == b"new after theirs"
+    assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
 def test_a_file_is_kept_by_a_link_and_with_no_links_by_a_copy_or_by_moving_it(

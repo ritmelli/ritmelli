@@ -132,41 +132,42 @@ def rewrite[T](
 ) -> T:
     """Writes over path the bytes made gives for what path holds, and gives back what
     came with them. Each try has kept save what path holds now, and swaps unless the
-    read before it or the one after gives something else: then the temporary file goes
-    before a new one is written. A file that is gone, as one that kept moved, has
-    nothing to lose. No try starts past the 1 s of TRIES and STEP, and the time of the
-    disk counts. A folder that takes no new file fails with no wait."""
-    message = f"{path.name} changed as it was saved"
-
-    def changed(now: Held) -> bool:
-        return now != held and isinstance(now, bytes)
-
+    next read gives something else. When another program changed path, the temporary
+    file goes and a new one is written, but none starts past TRIES * STEP from the
+    start: then the last one goes over what kept saved. Each one has TRIES to swap. A
+    refused read is no change, and a file that is gone, as one that kept moved, has
+    nothing to lose. A folder that takes no new file fails with no wait."""
+    message = f"{path.name} changed or was held as it was saved"
     end = time.monotonic() + TRIES * STEP
     held = contents(path)
     data, result = made(held)
-    temporary = _temporary(path, data)
+    written, tries = [_temporary(path, data)], int(TRIES)
     try:
         while True:
+            now = contents(path)
+            if now != held and isinstance(now, bytes) and time.monotonic() < end:
+                held, (fresh, result) = now, made(now)
+                if fresh != data:
+                    with suppress(OSError):
+                        written[-1].unlink()
+                    data, tries = fresh, int(TRIES)
+                    written.append(_temporary(path, data))
+                    continue
             try:
-                if changed(now := contents(path)):
-                    raise PermissionError(message)
                 try:
                     kept(now)
                 except FileNotFoundError as gone:
                     raise PermissionError(message) from gone
                 if contents(path) not in (now, None):
                     raise PermissionError(message)
-                os.replace(temporary, path)
+                os.replace(written[-1], path)
                 return result
             except PermissionError:
-                time.sleep(max(0.0, min(STEP, end - time.monotonic())))
-                if time.monotonic() >= end:
+                tries -= 1
+                if tries == 0:
                     raise
-            if changed(now := contents(path)):
-                with suppress(OSError):
-                    temporary.unlink()
-                held, (data, result) = now, made(now)
-                temporary = _temporary(path, data)
+            time.sleep(STEP)
     finally:
-        with suppress(OSError):
-            temporary.unlink()
+        for each in written:
+            with suppress(OSError):
+                each.unlink()
