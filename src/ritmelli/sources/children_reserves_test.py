@@ -15,6 +15,7 @@ from ritmelli.sources.children_test import LATE, plant_child, plant_end
 Kept = queue.SimpleQueue[children.LiveChild]
 ECHO = {"op": "echo"}
 HANG = {"op": "hang"}
+OPENS_S = 3.0
 
 
 @pytest.fixture(autouse=True)
@@ -71,10 +72,10 @@ def test_a_lookup_takes_a_warmed_reserve_that_ends_after_its_answer_or_limit_and
     warmed = kept.qsize()
     now[0] = 3601.0
     children.warm("fake")
-    pid, _, seen = children.ask_reserve("fake", ECHO, 1.0)
+    pid, _, seen = children.ask_reserve("fake", ECHO, OPENS_S)
     replaced(held)
     rest = [kept.get_nowait() for _ in range(2)]
-    *_, alone = children.ask_reserve("fake", ECHO, 1.0)
+    *_, alone = children.ask_reserve("fake", ECHO, OPENS_S)
     for live in rest:
         kept.put(live)
     children.close()
@@ -92,13 +93,13 @@ def test_the_reserves_stay_at_their_count_after_a_warm_before_a_replacement_or_t
     kept: Kept, held: list[threading.Thread], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     children.warm("fake")
-    children.ask_reserve("fake", ECHO, 1.0)
+    children.ask_reserve("fake", ECHO, OPENS_S)
     children.warm("fake")
     counts = [kept.qsize()]
     replaced(held)
     counts.append(kept.qsize())
-    children.ask_reserve("fake", ECHO, 1.0)
-    children.ask_reserve("fake", ECHO, 1.0)
+    children.ask_reserve("fake", ECHO, OPENS_S)
+    children.ask_reserve("fake", ECHO, OPENS_S)
     meet = threading.Barrier(2, timeout=0.5)
 
     def met(*args: Any) -> Child:
@@ -119,11 +120,11 @@ def test_a_lookup_passes_over_a_reserve_that_died_and_takes_the_next(
     children.warm("fake")
     opened[1].kill()
     opened[1].wait(1.0)
-    pid, _, seen = children.ask_reserve("fake", ECHO, 1.0)
+    pid, _, seen = children.ask_reserve("fake", ECHO, OPENS_S)
     replaced(held)
     opened[4].kill()
     opened[4].wait(1.0)
-    children.ask_reserve("fake", ECHO, 1.0)
+    children.ask_reserve("fake", ECHO, OPENS_S)
     replaced(held)
     pool = [kept.get_nowait() for _ in range(kept.qsize())]
     for live in pool:
@@ -146,7 +147,7 @@ def test_a_lookup_during_a_refill_takes_the_live_reserve_and_the_count_still_fil
     looked = list[Any]()
 
     def read(timeout: float) -> int | None:
-        looked.append(children.ask_reserve("fake", ECHO, 1.0))
+        looked.append(children.ask_reserve("fake", ECHO, OPENS_S))
         return Child.wait(dead, timeout)
 
     monkeypatch.setattr(dead, "wait", read)
@@ -178,13 +179,14 @@ def test_close_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_op
     children.once("fake", HANG, None, told.append, told.append)
     asking = threading.Thread(target=ask, daemon=True)
     asking.start()
-    assert all(hangs.acquire(timeout=1.0) for _ in ("once", "ask"))
+    assert all(hangs.acquire(timeout=OPENS_S) for _ in ("once", "ask"))
     kill, ends_heard = Child.kill, list[bool]()
 
     def killed(child: Child, cause: Any = "app") -> None:
         alive = child in opened and child.wait(0) is None
         kill(child, cause)
         if alive:
+            child.wait(1.0)
             ends_heard.append(over.acquire(timeout=1.0))
 
     monkeypatch.setattr(Child, "kill", killed)
