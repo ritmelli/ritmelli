@@ -1,10 +1,10 @@
 import json
 from collections.abc import Iterator
 from contextlib import suppress
-from dataclasses import fields, is_dataclass
+from dataclasses import fields
 from pathlib import Path
 from types import NoneType, UnionType
-from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
+from typing import Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 
@@ -18,6 +18,7 @@ from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.reports.allowlist import STEP_FIELDS
+from ritmelli.reports.outline_test import planted
 from ritmelli.sources.effects import DownloadAudio, Downloaded, DownloadProgressed, Hit
 
 SECRET = "Nome Secreto"
@@ -27,38 +28,29 @@ REGISTRY = discover(ritmelli.features)
 EXECUTORS = executors("mock", EFFECT_PACKAGES)
 
 
-def planted(hint: Any, /) -> Iterator[Any]:
-    """A value of each kind the type takes: SECRET for a text, NUMBER for a number."""
-    origin, args = get_origin(hint), get_args(hint)
-    if origin in (Union, UnionType):
-        for each in args:
-            yield from planted(each)
-    elif origin is Literal:
-        yield from args
-    elif origin is tuple:
-        yield tuple(next(planted(each)) for each in args if each is not ...)
-    elif is_dataclass(hint):
-        yield from filled(hint)
-    elif hint in (int, float):
-        yield hint(NUMBER)
-    else:
-        yield {NoneType: None, bool: True}.get(hint, SECRET)
+def taken(hint: Any, /) -> list[Any]:
+    """The types a field of type hint takes, but for None, which holds nothing."""
+    types = get_args(hint) if get_origin(hint) in (Union, UnionType) else (hint,)
+    return [each for each in types if each is not NoneType]
 
 
 def filled(kind: Any, /) -> Iterator[Any]:
-    """Enough of kind for each field to hold each of its values at least once."""
+    """kind once for each type of the field that takes the most, so each type of each
+    field has its turn, with SECRET in each text and NUMBER in each number."""
     hints = get_type_hints(kind)
-    values = {each.name: [*planted(hints[each.name])] for each in fields(kind)}
-    for n in range(max(map(len, values.values()), default=1)):
-        yield kind(**{name: each[n % len(each)] for name, each in values.items()})
+    types = {each.name: taken(hints[each.name]) for each in fields(kind)}
+    for turn in range(max(map(len, types.values()), default=1)):
+        held = {name: each[turn % len(each)] for name, each in types.items()}
+        yield kind(**{name: planted(held[name], SECRET, NUMBER) for name in held})
 
 
 def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
-    recorded: list[Any],
+    recorded: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def idle(*_given: object) -> None:
         pass
 
+    monkeypatch.setattr(steps, "QUIET", frozenset[str]())
     ran = set[str]()
     wrapped = boxed(REGISTRY)
     for name, kind in wrapped.commands.items():
@@ -73,19 +65,19 @@ def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
                 react(State(), given)
     for effect, each in EXECUTORS.items():
         ran.add(effect.__name__)
+        run = railed({effect: each._replace(run=idle)})[effect].run
         for given in filled(effect):
-            railed({effect: each._replace(run=idle)})[effect].run(given, print)
+            run(given, print)
     told = [each() for each in recorded if not isinstance(each, dict)]
     for step in told:
         del step["at"], step["up"], step["ms"]
     text = json.dumps(told)
     assert (SECRET in text, str(NUMBER) in text) == (False, False)
-    assert {step["name"] for step in told} | steps.QUIET == ran
+    assert {step["name"] for step in told} == ran
     held = {
         f"{step['name']}.{each}" for step in told for each in step.get("fields", ())
     }
-    left = [each for each in STEP_FIELDS if each not in held]
-    assert {each.partition(".")[0] for each in left} <= steps.QUIET
+    assert [each for each in STEP_FIELDS if each not in held] == []
 
 
 def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
