@@ -1,7 +1,7 @@
 import { told } from "../../notice.js";
 import { counted } from "../counted.js";
 import { clock } from "../deck/air.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { pageKeyActs } from "../overlay.js";
 import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
@@ -14,7 +14,7 @@ import { askRecordMenu } from "../shelf/menu.js";
 const QUICK_SECONDS = 15;
 const QUICK_MOST_SECONDS = 120;
 const SOUNDS = 9;
-const FAN = ["trumpet", "clap", "smile"];
+const FAN = /** @type {const} */ (["trumpet", "clap", "smile"]);
 const FILLS = [{ scale: "0 1" }, { scale: "1 1" }];
 
 /**
@@ -143,7 +143,7 @@ export function mount(root, { send, mirror, t }) {
         slot.hidden = !each;
         if (!each) return;
         slot.dataset.id = each.id;
-        part(slot, "drawing").innerHTML = icon(each.icon);
+        part(slot, "drawing").innerHTML = iconOf(each.icon);
         part(slot, "name").textContent = (phone && each.short_title) || each.title;
         part(slot, "time").textContent = timeOf(each);
         if (root.closest(".desk")) part(slot, "play").title = tip(each);
