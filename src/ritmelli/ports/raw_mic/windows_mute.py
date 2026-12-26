@@ -23,9 +23,10 @@ class WindowsMute:
     of its mute, or None for one whose voice never leaves. Only the thread of `keep`
     calls them, since a read can hang, and only another thread calls `shut`."""
 
+    _target = 0
+
     def __init__(self, mute_of: Callable[[int], ReadMute | None]) -> None:
         self._mute_of = mute_of
-        self._target = 0
         self._last: Found | None = None
         self._shuts = self._seen = 0
 
