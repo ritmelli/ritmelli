@@ -118,7 +118,7 @@ def test_a_track_with_no_waveform_is_told_once_and_not_before_it_is_late(
     assert (rig.ask(REF), rig.ask(REF)) == (REFUSED, REFUSED)
     [told] = recorded
     about = (told["kind"], told["opens"], told["code"])
-    assert about == ("health", False, "playback.no_waveform")
+    assert about == ("health", True, "playback.no_waveform")
     assert told["numbers"] == {
         "played_seconds": 2.0,
         "streaming": True,
@@ -150,6 +150,7 @@ def test_a_track_a_transition_brought_in_is_told_with_what_was_drawn_before_it(
     rig.hand_over(Feed(3, FILE, 0.0, False, False, NEXT), on_air)
     rig.play(100)
     assert (drawn, rig.ask(NEXT)) == ([""] * 5, REFUSED)
+    assert [told["opens"] for told in recorded] == [True]
     assert [told["numbers"] for told in recorded] == [
         {
             "played_seconds": 1.0,
