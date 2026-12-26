@@ -10,12 +10,13 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * The keys of the track on the deck, on the whole page, for the piece that shows that track: Space plays or pauses it
  * through `toggle`, and Esc stops it, each when `pageKeyActs` lets a key of the page act. Esc also stops a deck left
  * empty by a stream that failed (`queue.play_failed`) or by Next with an empty queue (`stopped_empty`), since autoplay
- * can be waiting to play the next track, and leaves any other error on the screen. Space presses instead the button
- * that a Tab gave the focus, as long as the person has done nothing since but press Space or a key of STAYS.
- * `:focus-visible` cannot tell that button from one that a click left with the focus, since any key turns it on. A held
- * Space belongs to `taker`, the element of its first keydown, until that element loses the focus. Its repeats and its
- * release ask again, by `takes`: once a click or another key came, or what `browserKeeps` saw open has closed, as the
- * queue on Esc, they press nothing. Space keeps the page from scrolling, also held or while the search is open, but not
+ * can be waiting to play the next track. A stop clears any error, and with nothing to stop Esc leaves the error on the
+ * screen. Space presses instead the button that a Tab gave the focus, as long as the person has done nothing since but
+ * press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click left with the focus,
+ * since any key turns it on. A held Space belongs to `taker`, the element of its first keydown, until that element
+ * loses the focus or the mouse or a finger presses anywhere. Until then its repeats and its release ask again, by
+ * `takes`: they go on while `browserKeeps` holds, or while no other key came since that Tab, so not on the button of
+ * the queue once Esc has closed it. Space keeps the page from scrolling, also held or while the search is open, but not
  * with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role that may not send
  * toggle neither key acts on the deck, so a Space meant for something else never pauses the music of everyone. The page
  * still keeps that Space, so it does not press a button that a click left with the focus either.
@@ -40,9 +41,11 @@ export function pageKeys({ send, mirror }, toggle) {
     forget();
     tabbing = event.key === "Tab";
   }, true);
-  document.addEventListener("focusout", () => {
+  const release = () => {
     taker = null;
-  });
+  };
+  addEventListener("pointerdown", release, true);
+  document.addEventListener("focusout", release);
   document.addEventListener("focusin", (event) => {
     tabbed = tabbing && event.target instanceof HTMLButtonElement ? event.target : null;
     tabbing = false;
