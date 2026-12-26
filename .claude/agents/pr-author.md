@@ -16,8 +16,8 @@ follow its kind, files, lines, cuts and proof card.
   approved change under AGENTS.md without asking the owner again.
 - At most 3 pushes after the PR opens, counted as `.claude/rules.md` says. At 3, make no push but a merge of the base
   that keeps the id of `tools/own_change.py`; when the workflow says the review round has no push, make none. A
-  reproduced finding that needs code then stays open, with "push limit" or "no push in this round". It is never turned
-  down for that.
+  reproduced finding that needs code then stays open, with "left open after the third push" when `.claude/rules.md`
+  lets it, or else with "push limit" or "no push in this round". It is never turned down for that.
 - Run the command of a finding again before you touch anything. It does not reproduce: turn it down with "does not
   reproduce". It has no command: turn it down. It reproduces: make the smallest fix.
 - Record each finding that reproduced. Check the names first, with
@@ -45,8 +45,8 @@ follow its kind, files, lines, cuts and proof card.
   - ``Round 1 on `<sha7>`, three reviewers: ...``;
   - ``Round <n> on `<sha7>`: ...``, with what was fixed and what was turned down;
   - ``Round <n> on `<sha7>`: one reviewer. No findings.``, when the round found nothing.
-- Never write a `Round <n>` line for a review round that did not run. Write `No open findings.` only when the workflow
-  asks for it.
+- Never write a `Round <n>` line for a review round that did not run. Write a `No open findings` line only when the
+  workflow asks for it.
 - A `path:N` takes for and code in backticks that the cited lines hold, all on one line. One of another tree takes
   `of <ref>` right after it, before the for.
 - Never write close, fix or resolve, in any form, right before `#N` anywhere in the body, unless the merge closes that
