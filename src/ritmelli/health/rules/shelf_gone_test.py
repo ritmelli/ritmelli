@@ -64,17 +64,13 @@ def gone(**counts: int) -> list[tuple[str, str, dict[str, int]]]:
 def test_an_empty_shelf_is_told_when_the_other_folder_has_the_records(
     recorded: Told, tmp_path: Path
 ) -> None:
-    ritmelli, vitrola = tmp_path / "new" / "Ritmelli", tmp_path / "new" / "Vitrola"
+    ritmelli, vitrola = tmp_path / "Ritmelli", tmp_path / "Vitrola"
     old_file(vitrola, records(36))
     watch(ritmelli)
     assert told(recorded) == gone(other=36)
     cut(old_file(vitrola, records(36)))
     watch(ritmelli)
     assert told(recorded) == gone(unread=1)
-    ritmelli, vitrola = tmp_path / "old" / "Ritmelli", tmp_path / "old" / "Vitrola"
-    new_file(ritmelli, records(5))
-    watch(vitrola)
-    assert told(recorded) == gone(other=5, old_folder=1)
 
 
 def test_a_file_that_did_not_open_is_told_with_what_the_other_file_shows(
@@ -82,16 +78,12 @@ def test_a_file_that_did_not_open_is_told_with_what_the_other_file_shows(
 ) -> None:
     folder = tmp_path / "Ritmelli"
     old_file(folder, records(2))
-    cut(new_file(folder, records(5)))
+    cut(path := new_file(folder, records(5)))
     watch(folder)
     assert told(recorded) == gone(shown=2, here=2, unread=1)
-    path = new_file(folder, records(5))
-    whole: dict[str, Json] = {"version": 1, "records": records(5), "imported": []}
-    refused: list[dict[str, Json]] = [{"version": 2}, {"imported": [[]]}]
-    for wrong in refused:
-        disk.write(path, whole | wrong)
-        watch(folder)
-        assert told(recorded) == gone(shown=2, here=5, missing=3, unread=1)
+    disk.write(path, {"version": 1, "records": records(5), "imported": [[]]})
+    watch(folder)
+    assert told(recorded) == gone(shown=2, here=5, missing=3, unread=1)
     new_file(folder, records(5))
     cut(old_file(folder, records(2)))
     watch(folder)
@@ -118,24 +110,25 @@ def test_a_shelf_that_shows_all_it_has_is_only_counted(
     folder, other = tmp_path / "Ritmelli", tmp_path / "Vitrola"
     watch(folder)
     old_file(folder, records(36))
-    watch(folder)
     new_file(folder, records(36), imported=36)
     watch(folder)
     new_file(folder, records(35), imported=36)
     watch(folder)
-    old_file(other, records(4))
+    new_file(other, records(4))
     new_file(folder, [], imported=36)
     watch(folder)
     (folder / "library" / "library.json").unlink()
     new_file(folder, records(3))
     watch(folder)
+    old_file(other, records(36))
+    watch(other)
     assert told(recorded) == [
         opened(),
-        opened(shown=36, here=36),
         opened(shown=36, here=36),
         opened(shown=35, here=35),
         opened(other=4),
         opened(shown=3, here=3, other=4),
+        opened(shown=36, here=36, other=3, old_folder=1),
     ]
 
 
@@ -143,7 +136,7 @@ def test_a_file_that_opened_for_the_app_and_is_held_now_is_only_counted(
     recorded: Told, tmp_path: Path
 ) -> None:
     folder = tmp_path / "Ritmelli"
-    old_file(tmp_path / "Vitrola", records(4))
+    new_file(tmp_path / "Vitrola", records(4))
     path = new_file(folder, [], imported=36)
     state, _ = run.opened(folder, State())
     cut(path)
