@@ -1,4 +1,5 @@
 import { notice } from "../../notice.js";
+import { NO_REPLY } from "../../send.js";
 import { icon } from "../icons.js";
 import { refract } from "../refraction.js";
 
@@ -128,7 +129,7 @@ export function mount(root, { send, mirror, t }) {
     let held = false;
     let release = 0;
     let offThumb = false;
-    /** @type {(Edit & {rev: number}) | null} */
+    /** @type {(Edit & {rev: number, unanswered: boolean}) | null} */
     let edit = null;
     /** @type {Kept | null} */
     let kept = null;
@@ -139,16 +140,17 @@ export function mount(root, { send, mirror, t }) {
       if (cubed) range.setAttribute("aria-valuetext", `${range.value}%, ${gainDb(gain)}`);
     };
     const fromState = () => {
-      const gain = edit?.level ?? read();
+      const gain = edit && mirror.rev < edit.rev ? edit.level : read();
       range.value = String(Math.round((cubed ? Math.cbrt(gain) : gain) * 100));
       paint(gain);
     };
     /** @param {Edit} change */
     const stay = ({ level, at, known }) => {
-      const mine = { level, at, known, rev: Infinity };
+      const mine = { level, at, known, rev: Infinity, unanswered: true };
       edit = mine;
       moved(level, () => known.push(level), (reply) => {
         mine.rev = reply.ok ? reply.rev : -1;
+        mine.unanswered = !reply.ok && reply.error.key === NO_REPLY;
         draw();
       });
     };
@@ -195,18 +197,22 @@ export function mount(root, { send, mirror, t }) {
     faders.push(() => {
       row.hidden = !mirror.caps.includes(command);
       settleKept();
-      if (edit && mirror.rev >= edit.rev) edit = null;
-      if (!row.hidden && !held) fromState();
+      if (edit && !edit.unanswered && mirror.rev >= edit.rev) edit = null;
+      if (!held) fromState();
     });
     if (!alone()) return;
     addEventListener("pagehide", () => {
-      const waiting = edit?.rev === Infinity ? edit : null;
+      clearTimeout(later[command]);
+      const waiting = edit?.unanswered ? edit : null;
       keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
+    });
+    addEventListener("pageshow", ({ persisted }) => {
+      if (persisted && edit?.unanswered) location.reload();
     });
     kept = takeKept(command);
     if (!kept) return;
     sentAt[command] = kept.sent;
-    edit = { ...kept, rev: Infinity };
+    edit = { ...kept, rev: Infinity, unanswered: true };
   }
 
   function draw() {
