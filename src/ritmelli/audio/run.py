@@ -1,5 +1,6 @@
 import math
 import sys
+import time
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import replace
@@ -15,6 +16,7 @@ from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.effects import (
     AdoptDeck,
     ArmTransition,
+    AwaitWaveform,
     DeckEnded,
     DeckFailed,
     DeckHandedOver,
@@ -56,6 +58,7 @@ from ritmelli.audio.effects import (
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
+    ToneSent,
     TransitionEnded,
     TransitionFailed,
     TransitionMissed,
@@ -105,13 +108,14 @@ from ritmelli.audio.messages import (
     Started,
     StartTransition,
     Tone,
+    ToneTaken,
     TransitionLate,
     Unload,
 )
 from ritmelli.audio.transition.planner import Planned
 from ritmelli.audio.tuning import SWAP_BEFORE_END_S
 from ritmelli.audio.waveform import Done
-from ritmelli.kernel import Emit, Event, runs
+from ritmelli.kernel import Effect, Emit, Event, runs
 
 type MeasureFile = Callable[[str, Callable[[float | None], None]], Callable[[], None]]
 
@@ -136,9 +140,7 @@ class Controls(Protocol):
 
     def set_repeat(self, deck: int, on: bool) -> None: ...
 
-    def waveform(
-        self, stream: str, done: Done, kept: bool, lane: str | None
-    ) -> None: ...
+    def waveform(self, stream: str, done: Done, kept: bool, until: float) -> None: ...
 
     def quick_sound(self, token: int, stream: str, seconds: float) -> None: ...
 
@@ -177,6 +179,7 @@ class Attached:
         self.monitor_voice = MonitorVoice(on=False, level=0.0)
         self.monitor_music = MonitorMusic(on=False, level=0.0)
         self.quick_sounds: dict[int, PlayQuickSound] = {}
+        self.tones: dict[int, SendTestTone] = {}
         self.presets: dict[int, SendVoicePreset] = {}
         self.readers = 0
         self.whole_token = 0
@@ -187,6 +190,7 @@ class Attached:
         self.armed: dict[int, Armed] = {}
         self.splicing: dict[int, ArmTransition] = {}
         self.held: list[Ended | Measured] | None = None
+        self.awaited: dict[int, tuple[Effect, float]] = {}
         self.lock = RLock()
 
     def ask(self, answer: Callable[[int, float], Event]) -> int:
@@ -308,7 +312,7 @@ def _on_transition(attached: Attached, event: AudioEvent) -> None:
         ) is not None:
             attached.post(TransitionMissed(armed.arm))
         case _:
-            _on_quick_sound(attached, event)
+            _on_top(attached, event)
 
 
 def _ending(attached: Attached, token: int) -> ArmTransition | None:
@@ -335,12 +339,14 @@ def _aim(attached: Attached, lufs: float) -> None:
     attached.lufs = lufs
 
 
-def _on_quick_sound(attached: Attached, event: AudioEvent) -> None:
+def _on_top(attached: Attached, event: AudioEvent) -> None:
     match event:
         case QuickSoundDone():
             asked = attached.quick_sounds.pop(event.token)
             if event.ended:
                 attached.post(QuickSoundEnded(asked))
+        case ToneTaken():
+            attached.post(ToneSent(attached.tones.pop(event.token), event.readers))
         case _:
             pass
 
@@ -520,7 +526,14 @@ def send_voice_preset(effect: SendVoicePreset, _emit: Emit, /) -> None:
     attached.sound.send(Preset(token, effect.data, effect.app))
 
 
-@runs(DrawWaveform, rail="general")
+@runs(AwaitWaveform, rail="sound")
+def await_waveform(effect: AwaitWaveform, _emit: Emit, /) -> None:
+    attached, now = _sound(), time.monotonic()
+    running = {key: each for key, each in attached.awaited.items() if each[1] > now}
+    attached.awaited = running | {id(effect.find): (effect.find, now + effect.wait)}
+
+
+@runs(DrawWaveform, rail="sound")
 def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
     def done(columns: NDArray[np.uint8] | None, reason: str) -> None:
         if columns is None:
@@ -528,7 +541,11 @@ def draw_waveform(effect: DrawWaveform, emit: Emit, /) -> None:
         else:
             emit(WaveformDrawn(effect, b64encode(columns).decode()))
 
-    _sound().sound.waveform(effect.stream, done, effect.kept, effect.lane)
+    attached, now = _sound(), time.monotonic()
+    until = now + effect.wait
+    if effect.find is not None:
+        _, until = attached.awaited.pop(id(effect.find), (None, now))
+    attached.sound.waveform(effect.stream, done, effect.kept, until)
 
 
 @runs(MuteVoice, rail="sound")
@@ -570,8 +587,11 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 
 @runs(SendTestTone, rail="sound")
-def send_test_tone(_effect: SendTestTone, _emit: Emit, /) -> None:
-    _sound().sound.send(Tone())
+def send_test_tone(effect: SendTestTone, _emit: Emit, /) -> None:
+    attached = _sound()
+    token = next(attached.tokens)
+    attached.tones[token] = effect
+    attached.sound.send(Tone(token))
 
 
 @runs(PlayQuickSound, rail="sound")
