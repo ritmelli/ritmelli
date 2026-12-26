@@ -14,6 +14,7 @@ from typing import LiteralString, NamedTuple
 from zlib import crc32
 
 from ritmelli import diagnostics
+from ritmelli.diagnostics.journal import PULSE_S
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import windows_log
 from ritmelli.machine.aftermath.readers import Opening, reads
@@ -25,7 +26,11 @@ CRASHED = 1000
 MOST = 200
 EPOCH = datetime.fromtimestamp(0, UTC)
 ANYWHERE: dict[str, LiteralString] = {"ritmelli.exe": "app", "audiodg.exe": "filter"}
-WITH_THE_APP: dict[str, LiteralString] = {"ffmpeg.exe": "ffmpeg", "deno.exe": "deno"}
+IN_THE_APP: dict[str, LiteralString] = {
+    **ANYWHERE,
+    "ffmpeg.exe": "ffmpeg",
+    "deno.exe": "deno",
+}
 
 
 class Crash(NamedTuple):
@@ -46,27 +51,27 @@ def _crash(logged: Logged, app: Path, /) -> Crash | None:
     runs as SYSTEM, and only the account tells it from the app."""
     crash = None
     with contextlib.suppress(ValueError):
-        name, _, _, _, _, _, exception, _, pid, *others = logged.texts
-        inside = PureWindowsPath(*others[1:2]).is_relative_to(PureWindowsPath(app))
-        ours = ANYWHERE | WITH_THE_APP if inside else ANYWHERE
-        if process := ours.get(name.lower()):
+        name, _, _, _, _, _, exception, _, pid, _, path, *_ = logged.texts
+        inside = PureWindowsPath(path).is_relative_to(app)
+        if process := (IN_THE_APP if inside else ANYWHERE).get(name.lower()):
             by_task = process == "app" and logged.account == SYSTEM
             named = "system" if by_task else process
             crash = Crash(logged, named, int(exception, 16), int(pid, 16))
     return crash
 
 
-def _since_the_run_before(crash: Crash, /) -> bool:
-    """From the start of that run to now, so an old crash whose time is still to come is
-    not new. The crash of that run itself goes by its pid: its time misleads when the
-    clock changed after the run began, and its start line can come back damaged."""
+def _since_the_run_before() -> tuple[float, float]:
+    """The first and the last time a crash since the start of that run can have. An old
+    one whose time is still to come is past the last. The time of the file of that run
+    counts too: the clock of the PC can go back during the run or after it, and the
+    start line can come back damaged."""
     if not (before := diagnostics.previous()):
-        return False
-    began = math.inf
+        return math.inf, math.inf
+    began = before.last_alive
     with contextlib.suppress(LookupError, TypeError, ValueError):
-        began = (datetime.fromisoformat(before.start["at"]) - EPOCH).total_seconds()
-    itself = crash.process == "app" and crash.pid == before.start.get("pid")
-    return itself or began <= crash.logged.at <= time.time()
+        at = datetime.fromisoformat(before.start["at"]) - EPOCH
+        began = min(began, at.total_seconds())
+    return began, max(time.time(), before.last_alive + PULSE_S)
 
 
 @reads("crashes")
@@ -86,7 +91,8 @@ def crashes(opening: Opening, bookmark: Json, /) -> Json:
     new = takewhile(lambda each: [each.record, each.at] != last, listed)
     ours = filter(None, (_crash(each, opening.app) for each in new))
     if last is None:
-        ours = filter(_since_the_run_before, ours)
+        began, until = _since_the_run_before()
+        ours = (each for each in ours if began <= each.logged.at <= until)
     told = deque(ours, MOST)
     for _, process, exception, pid in reversed(told):
         opens = process in ("app", "system")

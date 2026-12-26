@@ -12,14 +12,14 @@ from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath import crashes
 from ritmelli.machine.aftermath.readers import Opening, readers
+from ritmelli.machine.protected_folder_refusal_test import ME
+from ritmelli.machine.protected_folder_test import APP, SY
 from ritmelli.machine.windows_log import Logged
 from ritmelli.reports.allowlist_test import SECRETS
 
 T = 1_798_000_000.0
 BEGAN = datetime.fromtimestamp(T, UTC)
-APP = r"C:\Program Files\Ritmelli"
-SYSTEM = "S-1-5-18"
-PERSON = "S-1-5-21-1004336348-1177238915-682003330-1001"
+DAY = 86_400.0
 
 
 class PC:
@@ -44,14 +44,14 @@ class PC:
         others: str = "",
         *,
         folder: str = APP,
-        account: str | None = PERSON,
+        account: str | None = ME,
     ) -> None:
         about = (others, pid, others, rf"{folder}\{name}", *[others] * len(self.log))
         texts = (name, *[others] * 5, "c0000005", *about)
         self.log.append(Logged(len(self.log) + 1, at, account, texts))
 
-    def ran_before(self, start: Record) -> None:
-        before = diagnostics.Previous(start, T, None, (), ())
+    def ran_before(self, start: Record, last_alive: float = T + 9) -> None:
+        before = diagnostics.Previous(start, last_alive, None, (), ())
         self.patch.setattr(diagnostics, "previous", lambda: before)
 
     def turn(self) -> list[tuple[str, int, bool]]:
@@ -92,22 +92,24 @@ def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new
 def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
     pc: PC,
 ) -> None:
-    for pid, at in (("1", T - 0.5), ("2", T), ("3", T + 90), ("4", T + 90.5)):
-        pc.crash(pid, at, "audiodg.exe")
-    for at in (T - 60, T + 150):
-        pc.crash("5", at, "ritmelli.exe")
-    pc.crash("5", T - 60, "audiodg.exe")
-    assert pc.turn() == []
-    itself = [("app", 5, True)] * 2
-    since = [("filter", 2, False), ("filter", 3, False), *itself]
-    pc.bookmark = "null"
-    pc.ran_before({"at": BEGAN.isoformat(), "pid": 5})
-    assert [pc.turn(), pc.turn()] == [since, []]
-    no_zone = (BEGAN - timedelta(days=1)).replace(tzinfo=None).isoformat()
-    for start in ({}, {"at": 5}, {"at": "x"}, {"at": no_zone}):
+    def first_turn(start: Record, last_alive: float = T + 9) -> list[int]:
         pc.bookmark = "null"
-        pc.ran_before({**start, "pid": 5})
-        assert pc.turn() == itself, start
+        pc.ran_before(start, last_alive)
+        return [pid for _, pid, _ in pc.turn()]
+
+    for pid, at in enumerate((T - 0.5, T, T + 90, T + 90.5)):
+        pc.crash(f"{pid}", at, "ritmelli.exe")
+    assert pc.turn() == []
+    start: Record = {"at": BEGAN.isoformat(), "pid": 0}
+    assert [first_turn(start), pc.turn()] == [[1, 2], []]
+    no_zone = (BEGAN - timedelta(days=1)).replace(tzinfo=None).isoformat()
+    for damaged in ({}, {"at": 5}, {"at": "x"}, {"at": no_zone}):
+        assert first_turn(damaged) == [2], damaged
+    for last_alive in (T - DAY, T + DAY):
+        pc.log.clear()
+        for pid, at in enumerate((T - 2 * DAY, last_alive + 1, T + 2 * DAY)):
+            pc.crash(f"{pid}", at, "ritmelli.exe")
+        assert first_turn(start, last_alive) == [1], last_alive
 
 
 def test_a_damaged_bookmark_tells_again_only_what_came_since_the_run_before(
@@ -125,33 +127,31 @@ def test_a_damaged_bookmark_tells_again_only_what_came_since_the_run_before(
         assert [pc.turn(), pc.turn()] == [since, []], damaged
 
 
-def test_a_read_tells_200_at_most_and_the_next_goes_on_also_once_the_log_drops_the_last(
+def test_a_read_tells_up_to_its_limit_and_the_next_goes_on_also_in_a_log_with_no_last(
     pc: PC,
 ) -> None:
-    pc.turn()
-    for pid in range(450):
-        pc.crash(f"{pid:x}", T, "ritmelli.exe")
+    pc.patch.setattr(crashes, "MOST", 2)
+    pc.ran_before({"at": BEGAN.isoformat()})
+    for pid in range(8):
+        pc.crash(f"{pid}", T if pid > 2 else T - 1, "ritmelli.exe")
         pc.crash("0", T, "notepad.exe")
-    assert [pid for _, pid, _ in pc.turn()] == [*range(200)]
-    del pc.log[:400]
-    turns = [[pid for _, pid, _ in pc.turn()] for _ in range(3)]
-    assert turns == [[*range(200, 400)], [*range(400, 450)], []]
+    turns = [pc.turn()]
+    del pc.log[:10]
+    turns += [pc.turn() for _ in range(3)]
+    pids = [[pid for _, pid, _ in turn] for turn in turns]
+    assert pids == [[3, 4], [5, 6], [7], []]
 
 
 def test_a_crash_says_which_program_it_was_and_a_task_apart(pc: PC) -> None:
     pc.turn()
-    for account in (PERSON, None, SYSTEM):
+    for account in (ME, None, SY):
         pc.crash("1", T, "ritmelli.exe", folder="D:", account=account)
-    pc.crash("2", T, "audiodg.exe", folder="D:", account=SYSTEM)
+    pc.crash("2", T, "audiodg.exe", folder="D:", account=SY)
     for name in ("ffmpeg.exe", "deno.exe", "notepad.exe"):
-        for folder in (rf"{APP}\_internal\bin".upper(), f"{APP}2"):
-            pc.crash("3", T, name, APP, folder=folder)
-    for name in ("ffmpeg.exe", "ritmelli.exe"):
-        texts = (name, *[""] * 5, "c0000005", "", "4")
-        pc.log.append(Logged(len(pc.log) + 1, T, None, texts))
+        pc.crash("3", T, name, APP, folder=rf"{APP}\_internal\bin".upper())
+        pc.crash("4", T, name, APP, folder=f"{APP}2")
     named = [("app", 1, True)] * 2 + [("system", 1, True), ("filter", 2, False)]
-    named += [("ffmpeg", 3, False), ("deno", 3, False), ("app", 4, True)]
-    assert pc.turn() == named
+    assert pc.turn() == [*named, ("ffmpeg", 3, False), ("deno", 3, False)]
 
 
 def test_no_text_of_an_event_gets_out(
