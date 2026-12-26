@@ -27,6 +27,11 @@ PROCESS_OF: dict[str, LiteralString] = {
 Cause = Literal["app", "late", "frozen", "gone"]
 
 
+def limit_of(cause: Cause | None) -> dict[str, float]:
+    """The time limit that ended a child, as a number of its record."""
+    return {cause: 1} if cause in ("late", "frozen") else {}
+
+
 def terminate(pid: int) -> None:
     if sys.platform == "win32":
         kernel = ctypes.WinDLL("kernel32")
@@ -118,7 +123,7 @@ def _tell_end(
     if not code or cause == "app":
         return
     seconds = time.monotonic() - child.born
-    limit = {cause: 1} if cause in ("late", "frozen") else {}
+    limit = limit_of(cause)
     teller.join(EXIT_S)
     fault = dump.fault(code)
     diagnostics.child(
