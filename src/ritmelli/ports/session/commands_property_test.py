@@ -96,12 +96,12 @@ class Session:
         args = dict(draw.sample(ARGS, draw.randrange(9)))
         message = {"type": "command", "id": id_, "name": name, "args": args, "later": 1}
         if torn:
-            field = draw.choice(("id", "name", "args"))
+            field, own = draw.choice((("id", "{}"), ("name", True), ("args", "{}")))
             del message[field]
-            message |= draw.choice([{}, *({field: v} for v in (None, 0, 7, [], [id_]))])
+            values = (None, 0, 7, [], [id_], own)
+            message |= draw.choice([{}, *({field: v} for v in values)])
         requests = [*self.running.values()].count("request")
-        others = len(self.running) - requests
-        full = requests >= 2 if name == "request" else others >= 3
+        full = requests >= 2 if name == "request" else len(self.running) - requests >= 3
         kept = [*self.ran[::-1][: self.kept], *self.refused[::-1][: self.kept]]
         again = [call.said(each) for each in kept if each["id"] == id_]
         absent = reply(id_, now["rev"], error("session.not_offered"))

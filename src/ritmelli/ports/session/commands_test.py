@@ -1,4 +1,5 @@
 import asyncio
+from copy import deepcopy
 from typing import Any
 from unittest.mock import AsyncMock, Mock
 
@@ -11,7 +12,7 @@ from ritmelli.kernel import Role, State
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
-from ritmelli.ports.session.commands import Commands
+from ritmelli.ports.session.commands import Broken, Commands
 
 ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 DONE: dict[str, Any] = {"ok": True, "rev": 9000, "data": {}, "later": 1}
@@ -56,7 +57,8 @@ def heard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> li
         monkeypatch.setattr(REGISTRY.commands[name], "EXAMPLE", args)
         answer = sent(keeper, name, [(Role.REMOTE, "")])[0][1]
         real.append((answer | {"rev": 9 * answer["rev"]}, part))
-    own = [(DONE | {"data": d}, {"data": d}) for d in ({}, {str(v): v for v in VALUES})]
+    full = {"title": "goNe" * 251} | {str(v): v for v in VALUES}
+    own = [(DONE | {"data": deepcopy(d)}, {"data": d}) for d in ({}, full)]
     return [*real, *own, *((e, AWAY) for e in (*FAILED, Exception(), TimeoutError()))]
 
 
@@ -77,8 +79,7 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
     assert str(heard).count("someone") == 5
     post, say = AsyncMock(side_effect=[answer for answer, _ in heard]), AsyncMock()
     names = ("duck pause volume request skip".split() * 4)[: len(heard)]
-    commands = [(f"a{n}", name) for n, name in enumerate(names)]
-    asyncio.run(taken(post, say, *commands))
+    asyncio.run(taken(post, say, *((f"a{n}", name) for n, name in enumerate(names))))
     assert [call.args[0] for call in say.call_args_list] == [
         reply(f"a{n}", 7 if part == AWAY else answer["rev"], part)
         for n, (answer, part) in enumerate(heard)
@@ -89,9 +90,9 @@ def test_only_the_key_and_the_title_of_an_error_go_out_and_a_failure_is_recorded
 
 def test_an_id_has_1_to_64_letters_digits_underscores_and_hyphens() -> None:
     post, say = AsyncMock(return_value=DONE), AsyncMock()
-    bad = [each for each in map(chr, range(256)) if each not in ALLOWED]
+    bad = [c + b for b in ("", "b") for c in map(chr, range(256)) if c not in ALLOWED]
     for id_ in ("", "a" * 65, "../a1", *(a + b for a in ("", "a", "a1") for b in bad)):
-        with pytest.raises(ValueError):
+        with pytest.raises(Broken):
             asyncio.run(taken(post, say, (id_, "skip")))
     ids = [*ALLOWED, ALLOWED]
     asyncio.run(taken(post, say, *((id_, "skip") for id_ in ids)))
@@ -103,8 +104,7 @@ def test_4_requests_and_8_other_commands_run_at_once() -> None:
     post = Mock(side_effect=[asyncio.Event().wait() for _ in range(12)])
     commands = [(f"a{n}", "request" if n < 5 else "skip") for n in range(14)]
     asyncio.run(taken(post, AsyncMock(), *commands))
-    ran = [call.args[0] for call in post.call_args_list]
-    assert ran == [*["request"] * 4, *["skip"] * 8]
+    assert [call.args[0] for call in post.mock_calls] == ["request"] * 4 + ["skip"] * 8
 
 
 def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
