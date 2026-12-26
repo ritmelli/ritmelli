@@ -29,6 +29,7 @@ const PANEL = ["mix", "mute", "quick", "effects"];
 const BOTTOM = ["dock", "queue"];
 const OVER = ["welcome", "usage", "offline"];
 const COMPACT = matchMedia("(max-width: 999.98px)");
+const SHORT = matchMedia("(max-height: 780px)");
 const TABS = ["shelf", "quick", "mix"];
 const SCROLLED_PX = 20;
 const SEARCH_WIDEST = 600;
@@ -181,7 +182,7 @@ ${TABS.map((name) => `<button type="button" data-tab="${name}"></button>`).join(
  * its edges as the sheet of the notice sets them, goes to --notice-height, for the room the open queue leaves it under
  * the top. In a wide window while the text of the hero shows, the alert of YouTube down lies over it, where it is
  * measured here, and the hero makes room for it. In a compact window or while that text is hidden, it sits above the
- * hero.
+ * hero, and so it does in a window up to 780 px high while changes are not saved: over the hero, the open queue would cover its keys.
  * Its bottom in the column, where it lies before the column scrolls, goes to --alert-bottom, for
  * the room the open queue leaves under it too. The height by which the hero, measured with nothing
  * taken off, passes the top of the dock with the column at its top goes to --live-short on the hero: while the tracks
@@ -323,8 +324,9 @@ export function mount(root, tools) {
   youtubeDown(places.youtube_down, tools);
   const layAlert = () => {
     const withText = alertWithHeroText();
-    alert.toggleAttribute("data-over", withText && !COMPACT.matches);
-    places.hero.toggleAttribute("data-room", withText);
+    const lifted = SHORT.matches && !COMPACT.matches && !places.unsaved.hidden;
+    alert.toggleAttribute("data-over", withText && !COMPACT.matches && !lifted);
+    places.hero.toggleAttribute("data-room", withText && !lifted);
     const at = { top: text.offsetTop, left: text.offsetLeft, width: text.offsetWidth };
     for (const [name, size] of Object.entries(at)) root.style.setProperty(`--alert-${name}`, `${size}px`);
     places.hero.style.setProperty("--hero-room", `${alert.offsetHeight}px`);

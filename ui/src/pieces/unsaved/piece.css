@@ -8,9 +8,9 @@
 #unsaved > svg { width: 25px; height: 25px; color: var(--coral); }
 #unsaved strong { display: block; font-size: 15px; font-weight: 500; line-height: 19px; color: white; }
 #unsaved p > span { display: block; margin-top: 1px; font-size: 13.5px; line-height: 17px; color: rgb(247 248 255 / 85%); }
-/* In the smallest window of the desk and on a phone on its side, only the title shows, in one row, and a screen reader
-   still hears the line under it. A phone upright is taller than this, so it keeps the line. */
-@media (max-height: 540px) {
+/* In a short window of the desk and on a phone on its side, only the title shows, in one row, and a screen reader still
+   hears the line under it. A phone upright keeps the line. */
+@media (max-height: 640px) and (orientation: landscape) {
   #unsaved { padding-block: 4px 5px; }
   #unsaved > svg { width: 19px; height: 19px; }
   #unsaved p > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
