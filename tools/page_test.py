@@ -15,6 +15,7 @@ import page
 import pytest
 from check import git
 from check_test import committed, planted
+from commit_files import NO_PAGE
 
 import ritmelli.features
 from ritmelli.kernel.command import discover
@@ -206,5 +207,4 @@ def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use_and_no_commi
     told.append(refusal(["new", *OPTIONS]))
     git(ui.parent, "init", "-q")
     told.append(refusal(["new", *OPTIONS]))
-    needs = "no page written: it comes from the commit that this clone is on, and git"
-    assert told == [f"{needs} is not on this PC", *[f"{needs} gives none"] * 3]
+    assert told == [f"{NO_PAGE} is not on this PC", *[f"{NO_PAGE} gives none"] * 3]
