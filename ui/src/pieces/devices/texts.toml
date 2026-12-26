@@ -22,9 +22,13 @@ pt = "nenhum"
 en = "None (only other people hear the music)"
 pt = "Nenhum (apenas os outros ouvem a música)"
 
-["devices.line_none"]
-en = "In use: none"
-pt = "Em uso: nenhum"
+["devices.disconnected"]
+en = "Disconnected: {name}"
+pt = "Desconectado: {name}"
+
+["devices.line_used"]
+en = "In use: {name}"
+pt = "Em uso: {name}"
 
 ["devices.line_ready"]
 en = "The music plays through this microphone"

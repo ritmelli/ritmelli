@@ -78,6 +78,6 @@
   color: rgb(241 245 255 / 80%); text-wrap: balance;
 }
 #devices .said { margin-top: 10px; font-size: 13px; }
-#devices .said:empty { display: none; }
+#devices :is(.used, .said):empty { display: none; }
 #devices .refused { color: var(--ruby); }
 @media (prefers-reduced-motion: reduce) { #devices .level > span { transition: none; } }
