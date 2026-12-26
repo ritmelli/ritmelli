@@ -1,10 +1,10 @@
 #shelf { display: grid; gap: 12px; padding: 16px; }
 .desk #shelf { padding: 0; }
-/* A file of the shelf that did not open, in the alert of the approved prototype of the glass desk: a glass under the
-   search with a coral warning sign, at the head of the column of the desk or of the shelf on the phone, a paragraph
-   for each file, at most as wide as the prototype lays that alert on the wide desk and in the compact window. Where the
-   glass refracts, its layer takes a coral tint, as the lens of that alert takes its amber one; elsewhere the glass
-   keeps the plain fill of its tier. */
+/* A file of the shelf that did not open, or the last changes not saved, in the alert of the approved prototype of the
+   glass desk: a glass under the search with a coral warning sign, at the head of the column of the desk or of the shelf
+   on the phone, a paragraph for each file and one for the changes, at most as wide as the prototype lays that alert on
+   the wide desk and in the compact window. Where the glass refracts, its layer takes a coral tint, as the lens of that
+   alert takes its amber one; elsewhere the glass keeps the plain fill of its tier. */
 #shelf-unread {
   position: relative; display: flex; align-items: center; gap: 10px; max-width: 498px; margin-inline: auto;
   padding: 10px 20px 10px 15px; border-radius: 24px; font-size: 13.5px; line-height: 17px;

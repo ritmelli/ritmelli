@@ -22,6 +22,8 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+const UNSAVED_NOTICE = "shelf.unsaved_notice";
+const AFTER_REPLY_MS = 400;
 /** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
@@ -129,6 +131,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   const sequence = [];
   let drawn = "";
   let labelsDrawn = "";
+  let warningDrawn = "";
   /** @type {HTMLLIElement[]} */
   let downloadItems = [];
   let downloadsDrawn = "";
@@ -286,9 +289,29 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     return li;
   }
 
-  /** @param {string} file */
-  function warning(file) {
-    return made("p", "", t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
+  /**
+   * The warning: a line for each file of the shelf that did not open, and one for all the changes not saved. As that one
+   * comes, a notice says it too where the warning is out of view, on another pane of the phone or scrolled away. It
+   * waits for the reply of the change, which may come after the state and whose notice, such as the one of a new name,
+   * would take its place. A page in the background is told whether the warning is in view only once it shows, and by
+   * then a save may work again.
+   */
+  function drawWarning() {
+    const { unread: files = [], unsaved = [] } = mirror.state.library ?? {};
+    const lines = files.map((file) => t(file === SHELF_FILE ? "shelf.read_only" : "shelf.unread", { file }));
+    if (unsaved.length) lines.push(t("shelf.unsaved"));
+    const shown = JSON.stringify(lines);
+    if (shown === warningDrawn) return;
+    warningDrawn = shown;
+    unreadFiles.replaceChildren(...lines.map((line) => made("p", "", line)));
+    unread.hidden = !lines.length;
+    if (!unsaved.length) return;
+    const watch = new IntersectionObserver(([{ intersectionRatio }]) => {
+      watch.disconnect();
+      const still = mirror.state.library?.unsaved.length;
+      if (still && intersectionRatio < 1) notice({ key: UNSAVED_NOTICE, params: {}, text: UNSAVED_NOTICE });
+    });
+    setTimeout(() => watch.observe(unread), AFTER_REPLY_MS);
   }
 
   /**
@@ -324,9 +347,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
 
   function draw() {
     shelf = ordered(mirror.state.library?.shelf ?? []);
-    const files = mirror.state.library?.unread ?? [];
     const fields = shelf.map((each) => [each.id, each.title, each.duration, each.last_position, each.thumb]);
-    const shown = JSON.stringify([fields, files]);
+    const shown = JSON.stringify(fields);
     const labels = JSON.stringify(shelf.map((each) => [each.channel, each.album_title, each.album_artist]));
     const downloads = (mirror.state.library?.downloads ?? []).filter((each) => each.status !== "done");
     const downloadsShown = JSON.stringify(downloads.map(({ id, label, status, error }) => [id, label, status, error]));
@@ -364,8 +386,6 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       if (kept) again(moved ? "" : id, at, part)?.focus({ preventScroll: true });
       syncDrag();
       recordCount.textContent = counted(t, shelf.length, "shelf.record_count_one", "shelf.record_count");
-      unreadFiles.replaceChildren(...files.map(warning));
-      unread.hidden = !files.length;
       orders.hidden = !shelf.length;
     } else if (labels !== labelsDrawn) {
       labelsDrawn = labels;
@@ -381,7 +401,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       const record = mirror.state.library?.downloads.find((each) => each.id === held)?.record_id ?? "";
       (card?.querySelector("button") ?? card ?? again(record, -1, ".play"))?.focus({ preventScroll: true });
     }
-    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || !unread.hidden;
+    drawWarning();
+    empty.hidden = mirror.rev < 0 || records.childElementCount > 0 || Boolean(mirror.state.library?.unread.length);
     titleRow.hidden = !empty.hidden;
     for (const li of records.querySelectorAll("li")) {
       li.toggleAttribute("data-on-deck", onDeck(li.dataset.id));

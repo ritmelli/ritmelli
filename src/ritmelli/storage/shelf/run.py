@@ -17,6 +17,7 @@ from ritmelli.storage.effects import (
 )
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
+from ritmelli.storage.saves import Saves
 from ritmelli.storage.shelf import file
 from ritmelli.storage.shelf.file import Shelf
 
@@ -29,6 +30,7 @@ OPTIONAL = dict.fromkeys(("duration", "youtube_id", "thumb", "channel"))
 @dataclass
 class Opened:
     here: Path
+    saves: Saves
     shelf: Shelf
     files: dict[str, str]
     cited: set[str]
@@ -144,7 +146,8 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     shelf = _shelf(here, _split(f"{LIBRARY}/{OLD}", [*old], notes)[0], notes, unread)
     _, records, _ = _split(f"{LIBRARY}/{NAME}", [*map(dict, shelf.records)], notes)
     files, cited = _files(shelf.records), _names(old)
-    memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
+    saves, undeletable = Saves(here / NAME), shelf.blocked or note
+    memory[:] = [Opened(here, saves, shelf, files, cited, undeletable, {})]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
     return state.put(shown), tuple(notes)
 
@@ -161,7 +164,7 @@ def _delete(now: Opened, path: Path, /) -> None:
 
 
 @runs(SaveShelf, rail="storage")
-def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
+def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     now = _opened()
     if now.shelf.blocked:
         raise RuntimeError(now.shelf.blocked)
@@ -175,7 +178,7 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
     rows = [asdict(record) for record in effect.shelf]
     now.shelf, data = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
-    disk.write(now.here / NAME, data)
+    now.saves.write(data, emit)
 
 
 @runs(FindAudio, rail="storage")

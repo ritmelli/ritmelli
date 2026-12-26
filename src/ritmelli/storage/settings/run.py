@@ -9,6 +9,7 @@ from ritmelli.storage import disk
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.storage.legacy import config, pedal
 from ritmelli.storage.legacy.folder import LIBRARY
+from ritmelli.storage.saves import Saves
 
 NAME = "settings.json"
 VERSION = 1
@@ -18,7 +19,7 @@ type Fields = Mapping[str, tuple[type[Any], str]]
 
 
 class Opened(NamedTuple):
-    path: Path
+    saves: Saves
     fields: Fields
     values: dict[str, Json]
     unknown: dict[str, Json]
@@ -103,12 +104,12 @@ def opened(
             state = _set(state, fields, name, value)
         except ValueError as error:
             notes.append(f"setting {error} {LEFT_OUT}")
-    memory[:] = [Opened(path, fields, values, unknown, blocked)]
+    memory[:] = [Opened(Saves(path), fields, values, unknown, blocked)]
     return state, tuple(notes)
 
 
 @runs(SaveSettings, rail="storage")
-def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
+def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     if not memory:
         raise RuntimeError(
             "storage is not opened: SaveSettings came before storage.settings.run.opened"
@@ -126,4 +127,4 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
             " no setting is saved"
         )
     now.values[effect.name] = effect.value
-    disk.write(now.path, {"version": VERSION, "values": now.values, **now.unknown})
+    now.saves.write({"version": VERSION, "values": now.values, **now.unknown}, emit)

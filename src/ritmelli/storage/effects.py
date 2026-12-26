@@ -28,6 +28,15 @@ class SaveShelf(Effect):
 
 
 @dataclass(frozen=True)
+class SaveTurned(Event, feature="library"):
+    """The saves of file, such as library/shelf.json, began to fail, or one works again.
+    Each save writes the whole file, so one that works takes the changes lost before."""
+
+    file: str
+    failing: bool
+
+
+@dataclass(frozen=True)
 class FindAudio(Effect):
     record: str
 

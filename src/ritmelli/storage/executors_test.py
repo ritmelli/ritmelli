@@ -18,6 +18,7 @@ RAIL_OF = {
 FEATURE_OF = {
     effects.AudioFound: None,
     effects.AudioMissing: None,
+    effects.SaveTurned: "library",
 }
 
 
