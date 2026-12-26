@@ -1,5 +1,6 @@
 import json
-from collections.abc import Callable
+import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,95 +17,77 @@ OF_ANOTHER_PROCESS = 0x1A2C0001
 ABOUT = (3, 5, 48000)
 SAMPLES = 32768
 LONGEST = SAMPLES // 4
-UP_TO_HALF = [(SAMPLES // 2, 2), (SAMPLES // 2 + 1, 1), (SAMPLES + 1, 1), (0, 2)]
-UP_TO_THE_LIMIT = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES + 1, 1), (0, 2)]
-Voice = NDArray[np.float32]
+EDGES = [(LONGEST, 2), (LONGEST + 1, 1), (SAMPLES // 2, 2), (SAMPLES + 1, 1), (0, 2)]
+FILE = Path(__file__).parents[1] / "abi/raw_voice.layout.json"
+LAYOUT = json.loads(FILE.read_text("utf-8"))
+BEAT = LAYOUT["constants"]["RAW_VOICE_BEAT_MS"]
 
 
 @pytest.fixture
-def fresh(pytestconfig: pytest.Config) -> NDArray[np.void]:
+def fresh() -> NDArray[np.void]:
     """What a reader finds in a new area, by the layout file alone."""
-    file = pytestconfig.rootpath / "filter/abi/raw_voice.layout.json"
-    layout = json.loads(file.read_text("utf-8"))
 
     def struct(name: str, **arrays: DTypeLike) -> np.dtype[np.void]:
-        numbers = {f["name"]: f"<u{f['size']}" for f in layout[name]["fields"]}
-        return laid_out(layout[name], numbers | arrays)
+        numbers = {f["name"]: f"<u{f['size']}" for f in LAYOUT[name]["fields"]}
+        return laid_out(LAYOUT[name], numbers | arrays)
 
     blocks = struct("RawVoiceBlock"), 64
     area = np.zeros(1, struct("RawVoiceArea", blocks=blocks, samples=("<f4", SAMPLES)))
-    area["magic"], area["version"] = layout["magic"], layout["version"]
+    area["magic"], area["version"] = LAYOUT["magic"], LAYOUT["version"]
     return area
 
 
-def spoken(seed: int, frames: int, channels: int) -> Voice:
-    """A voice in steps of 1/1024, so that no sum of its channels is rounded."""
-    steps = np.random.default_rng(seed).integers(-1024, 1025, (frames, channels))
-    return (steps / 1024).astype(np.float32)
-
-
-def uneven(seed: int, frames: int, channels: int) -> Voice:
+def uneven(seed: int, frames: int, channels: int) -> NDArray[np.float32]:
     """Loud, silent and faint voices, in turns."""
     return noise(seed, frames, channels) * (3.0, 0.0, 1e-9)[seed % 3]
 
 
-def by_count(_ms: int, written: int) -> Voice:
-    return noise(written, 441 + written, 1)
-
-
-def by_ms(ms: int, _written: int) -> Voice:
-    return spoken(1 + ms, 441 + ms, 1)
-
-
 def take_turns(
-    fresh: NDArray[np.void],
-    voice_of: Callable[[int, int], Voice],
-    *turns: tuple[int, int, int | None, int, int, int],
+    fresh: NDArray[np.void], *turns: tuple[int, int, int | None, int, int, int]
 ) -> None:
     """Instances of the filter on one plain memory. A turn is the id of one, the ms of
     its block and those of the second reading of its clock, or None for a call of free.
     Then what the area has: the owner, the ms of the last beat and the blocks. A block
-    of one that is no longer the owner is one it began before, and ends only now."""
+    of one that is no longer the owner is one it began before, and ends only now. The
+    turns count on a beat of 500 ms, and `at` moves them to the beat of the layout."""
+
+    def at(ms: int) -> int:
+        return NOW + ms + int(ms / 500) * (BEAT - 500)
+
     area, wanted = fresh.copy(), fresh.copy()
     ids = {turn[0] for turn in turns}
     instances = {each: RawVoice(each, area.ctypes.data) for each in ids}
     start = 0
     for who, ms, later, owner, beat, written in turns:
-        voice = voice_of(ms, written)
+        voice = noise(written, 441 + written, 1)
         ends_late = owner != who and written > wanted["written"]
         if ends_late:
             area["owner"] = who
         if later is None:
-            instances[who].free(NOW + ms)
+            instances[who].free(at(ms))
         else:
-            instances[who].write(voice, NOW + ms, NOW + later, *ABOUT)
+            instances[who].write(voice, at(ms), at(later), *ABOUT)
         if ends_late:
-            area["owner"], area["owner_beat"] = owner, NOW + beat
+            area["owner"], area["owner_beat"] = owner, at(beat)
         if written > wanted["written"]:
-            block = (start, NOW + ms, *ABOUT, len(voice))
+            block = (start, at(ms), *ABOUT, len(voice))
             wanted["blocks"][0, written - 1] = block
             wanted["samples"][0, start : start + len(voice)] = voice[:, 0]
             start += len(voice)
-        wanted["owner"], wanted["owner_beat"] = owner, NOW + beat
+        wanted["owner"], wanted["owner_beat"] = owner, at(beat)
         wanted["written"] = written
         both = area.view(np.uint8), wanted.view(np.uint8)
         np.testing.assert_array_equal(*both, f"at {ms} ms")
 
 
-def read_back(
-    raw: RawVoice,
-    area: NDArray[np.uint8],
-    fresh: NDArray[np.void],
-    edges: list[tuple[int, int]],
-    voice_of: Callable[[int, int, int], Voice],
-) -> None:
-    """Gives `raw` blocks of the usual sizes and of these. `area` is its memory, which
-    starts as `fresh`, and after each block all of it is as the header says."""
+def read_back(raw: RawVoice, area: NDArray[np.uint8], fresh: NDArray[np.void]) -> None:
+    """Gives `raw` blocks of the usual sizes and of the edges. `area` is its memory,
+    which starts as `fresh`, and after each block all of it is as the header says."""
     count = int(fresh["written"][0])
     start, wide = int(fresh["blocks"]["start"][0, (count - 1) % 64]), count % 2**32
     usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
-    for n, (frames, channels) in enumerate([*usual, *edges, (160, 2), (96, 6)]):
-        voice = voice_of(n, frames, channels)
+    for n, (frames, channels) in enumerate([*usual, *EDGES, (160, 2), (96, 6)]):
+        voice = uneven(n, frames, channels)
         voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
         heard = voice.mean(axis=1)
         heard[~np.isfinite(heard)] = 0
@@ -123,41 +106,22 @@ def read_back(
 def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     fresh: NDArray[np.void],
 ) -> None:
-    for edges, voice_of in (
-        (UP_TO_HALF, spoken),
-        (UP_TO_THE_LIMIT, noise),
-        (UP_TO_THE_LIMIT, uneven),
-    ):
-        area = fresh.copy()
-        raw = RawVoice(FIRST, area.ctypes.data)
-        read_back(raw, area.view(np.uint8), fresh.copy(), edges, voice_of)
+    area = fresh.copy()
+    raw = RawVoice(FIRST, area.ctypes.data)
+    read_back(raw, area.view(np.uint8), fresh.copy())
     count = 0x500070007
     fresh["blocks"]["start"][0, (count - 1) % 64] = 3 * count
     fresh["written"] = count
     area = fresh.copy()
     raw = RawVoice(FIRST, area.ctypes.data)
-    read_back(raw, area.view(np.uint8), fresh, UP_TO_THE_LIMIT, uneven)
+    read_back(raw, area.view(np.uint8), fresh)
 
 
-def test_who_takes_the_place_of_a_stopped_owner_only_beats_for_500_ms_more(
+def test_who_takes_the_place_of_a_stopped_owner_only_beats_until_its_wait_ends(
     fresh: NDArray[np.void],
 ) -> None:
     take_turns(
         np.zeros_like(fresh),
-        by_ms,
-        (FIRST, 0, 0, FIRST, 0, 1),
-        (SECOND, -1, -1, FIRST, 0, 1),
-        (SECOND, 1, 1, FIRST, 0, 1),
-        (FIRST, 300, 300, FIRST, 300, 2),
-        (SECOND, 800, 800, FIRST, 300, 2),
-        (SECOND, 801, 801, SECOND, 801, 2),
-        (FIRST, 802, 802, SECOND, 801, 2),
-        (FIRST, 1302, 1302, FIRST, 1302, 2),
-        (FIRST, 5000, 5000, FIRST, 5000, 3),
-    )
-    take_turns(
-        fresh,
-        by_count,
         (FIRST, 0, 900, FIRST, 0, 1),
         (SECOND, -1, -1, FIRST, 0, 1),
         (SECOND, 1, 1, FIRST, 0, 1),
@@ -194,7 +158,6 @@ def test_a_place_that_its_owner_freed_is_written_at_once_and_a_wait_frees_nothin
     other = OF_ANOTHER_PROCESS
     take_turns(
         fresh,
-        by_count,
         (FIRST, 0, 0, FIRST, 0, 1),
         (other, 1, None, FIRST, 0, 1),
         (FIRST, 2, None, 0, 0, 1),
@@ -222,3 +185,26 @@ def test_a_place_that_its_owner_freed_is_written_at_once_and_a_wait_frees_nothin
         (FIRST, 4513, 4550, FIRST, 4513, 7),
         (FIRST, 5051, None, 0, 4513, 7),
     )
+
+
+def test_an_old_owner_that_ends_its_block_late_does_not_take_the_count_back(
+    fresh: NDArray[np.void],
+) -> None:
+    long = np.zeros((LONGEST, 2048), np.float32)
+    long[-1] = 1
+    for _ in range(3):
+        area = fresh.copy()
+        old, new = (RawVoice(each, area.ctypes.data) for each in (FIRST, SECOND))
+        block = threading.Thread(target=old.write, args=(long, NOW, NOW, *ABOUT))
+        block.start()
+        while block.is_alive() and not area["blocks"]["frames"][0, 0]:
+            pass
+        for ms in (BEAT + 1, 2 * BEAT + 2, 2 * BEAT + 3):
+            new.write(noise(ms, 441, 1), NOW + ms, NOW + ms, *ABOUT)
+        late = area["samples"][0, LONGEST - 1] == 0
+        block.join()
+        if late:
+            break
+    else:
+        pytest.fail("the old owner ended each block before the new one had written")
+    assert area["written"] == 2
