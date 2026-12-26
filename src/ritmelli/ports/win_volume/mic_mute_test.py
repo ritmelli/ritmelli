@@ -9,7 +9,7 @@ import pytest
 
 from ritmelli.audio.ring import target_of
 from ritmelli.ports.win_volume import com, run
-from ritmelli.ports.win_volume.run_test import fake_device, fake_enumerator
+from ritmelli.ports.win_volume.run_test import fake_device, fake_enumerator, give_text
 from ritmelli.ports.win_volume.volume_test import SDK_ORDER, UNPLUGGED, VOLUME
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Core Audio")
@@ -88,13 +88,14 @@ def in_a_thread(work: Callable[[], object]) -> int | None:
 
 def slot(name: str) -> Callable[..., None]:
     def called(endpoint: Any, this: Any, passed: Any) -> None:
+        mic, listener = endpoint.mic, (endpoint, passed)
         if name == UNREGISTER:
-            endpoint.mic.listeners.remove((endpoint, passed))
-        endpoint.mic.reached(name)
+            mic.listeners = [each for each in mic.listeners if each != listener]
+        mic.reached(name)
         if name == REGISTER:
-            endpoint.mic.listeners.append((endpoint, passed))
+            mic.listeners.append(listener)
         if name == "GetMute":
-            passed[0] = endpoint.mic.muted
+            passed[0] = mic.muted
 
     return called
 
@@ -147,8 +148,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
         def IPropertyStore_GetValue(self, this: Any, key: Any, value: Any) -> int:
             if (str(key[0].fmtid), key[0].pid) != BUS_READ:
                 return 0
-            text = ctypes.byref(value[0], 8)
-            return ctypes.windll.shlwapi.SHStrDupW(self.mic.bus, text)
+            return give_text(self.mic.bus, value)
 
         def Activate(self, iid: Any, context: int, params: int | None) -> Any:
             self.mic.reached("Activate")
@@ -172,7 +172,7 @@ def pc(monkeypatch: pytest.MonkeyPatch) -> Iterator[Pc]:
 
 
 def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> None:
-    mic = pc.plug(FIRST, "USB")
+    other, mic = pc.plug(SECOND, "USB"), pc.plug(FIRST, "USB")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
     mic.muted = True
@@ -181,7 +181,9 @@ def test_the_mute_windows_holds_is_read_until_the_microphone_leaves(pc: Pc) -> N
     mic.muted = False
     assert read() is False
     mic.unplugged = True
+    mic.listeners.clear()
     assert read() is None
+    assert other.called == []
 
 
 def test_the_mute_is_read_only_on_a_bus_of_known_delay(pc: Pc) -> None:
