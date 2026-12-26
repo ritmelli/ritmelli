@@ -466,7 +466,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     more.popoverTargetElement = menu;
     toResume.hidden = current.last_position <= RESUME_PAST_SECONDS;
     toQuick.hidden = short(current);
-    toYoutube.hidden = !current.youtube_id;
+    toYoutube.hidden = !VIDEO_ID.test(current.youtube_id ?? "");
     opened(current, more);
     more.focus({ preventScroll: true });
     openMenu(menu, more, point);
