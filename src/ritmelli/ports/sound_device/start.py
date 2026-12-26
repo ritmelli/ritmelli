@@ -125,7 +125,7 @@ class _RingOfEachOpening(Ring):
 
     def target(self, value: int) -> None:
         global _read_in
-        super().target(value)
+        super().target(_last_target)
         self._counts_from_zero = False
         opening = _opened
         if opening is not self._opening:
@@ -207,9 +207,10 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     )
 
     def stop() -> None:
-        global _opened, _sound
+        global _opened, _sound, _last_target
         stop_watch()
         stop_volume()
+        _last_target = 0
         sound.stop()
         loudness.stop()
         analysis.close()
@@ -228,7 +229,7 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened, _last_target
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), _last_target)
+    _sound.use(Nothing(), 0)
     old, _opened = _opened, None
     if old is not None:
         old.close()
@@ -236,9 +237,8 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    _last_target = target
     _sound.use(opened.device, target)
-    _opened = opened
+    _last_target, _opened = target, opened
     return opened, target
 
 

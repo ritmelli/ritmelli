@@ -3,6 +3,7 @@ import threading
 from functools import partial
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from ritmelli.audio.device import Device, Nothing
@@ -11,11 +12,13 @@ from ritmelli.audio.effects import (
     FilterReaderLost,
     MicRateChanged,
     MuteVoice,
+    SendVoicePreset,
+    VoicePresetTaken,
 )
-from ritmelli.audio.messages import AudioEvent
+from ritmelli.audio.messages import BLOCK, RATE, AudioEvent
 from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
-from ritmelli.audio.run import meter, mute_voice, on_event
+from ritmelli.audio.run import meter, mute_voice, on_event, send_voice_preset
 from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import start
@@ -28,6 +31,7 @@ from ritmelli.ports.sound_device.reopen_test import closing, logged, started
 from ritmelli.ports.sound_device.run import open_devices
 from ritmelli.ports.sound_device.start_test import UMC, Mapping, until
 from ritmelli.ports.sound_device.start_test import layout as layout
+from ritmelli.ports.sound_device.wasapi import Opened
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
 
@@ -212,3 +216,32 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
     in_a_lap.wait()
     filters_give_a_block(mapping)
     assert pump.told() == [DevicesOpened]
+
+
+def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
+) -> None:
+    log, ring, posted = logged(monkeypatch), mapping.record, list[Event]()
+    first, second = closing(log, 1), closing(log, 2)
+    laps, post = partial(filters_give_a_block, mapping), posted.append
+
+    def is_heard(opened: Opened) -> bool:
+        opened.device.from_mic(np.ones((BLOCK, 1), np.float32))
+        return (now := meter()) is not None and now.mic > 0.5
+
+    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", laps)
+    ring["voz_taxa"] = RATE
+    opens = [first, second]
+    stop = started(monkeypatch, request, log, opens, [123, 123], mapping, post)
+    echo = SendVoicePreset(b"echo", b"")
+    send_voice_preset(echo, post)
+    assert until(lambda: ring["preset_seq"][0] == 2)
+    ring["preset_feito"] = 2
+    assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
+    assert until(lambda: not is_heard(first))
+    posted.clear()
+    open_devices(ASKED, post)
+    assert until(lambda: is_heard(second))
+    assert until(lambda: MicRateChanged(RATE) in posted)
+    stop()
+    assert ring["alvo"][0] == 0
