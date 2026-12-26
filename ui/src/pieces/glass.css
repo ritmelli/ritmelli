@@ -28,7 +28,7 @@
 
 /* A panel over the page. Where it refracts, the layer of its refraction (ui/src/pieces/refraction.js) draws the glass
    and the panel draws none of it; elsewhere the panel blurs the page behind it. Safari before 18 blurs only through
-   the -webkit- copy, so each backdrop-filter here comes with one. */
+   the -webkit- copy, so each backdrop-filter of a glass here comes with one. The layer, Chromium only, needs none. */
 .glass-floating {
   border: 1px solid var(--glass-floating-edge); border-top-color: var(--glass-floating-edge-top);
   background: var(--glass-floating-fill); box-shadow: var(--glass-floating-shadow);
@@ -173,9 +173,9 @@ dialog.compact p { font-size: 15px; color: var(--text-soft); }
     isolation: isolate;
   }
 }
-/* The mask that fades the scrolled column of the wide desk hides the page from the lens of a glass in it, whose light
-   would turn an empty backdrop black. Override its inline filter with the plain blur of its tier while the mask is on.
-   A dialog or a popover draws over the mask and keeps its lens. */
+/* The mask that fades the scrolled column of the wide desk hides the page from the refraction of a glass in it, whose
+   light would turn an empty backdrop black. Override its inline filter with the plain blur of its tier while the mask
+   is on. A dialog or a popover draws over the mask and keeps its refraction. */
 @media (min-width: 1000px) {
   .desk > .column[data-scrolled] .glass-floating:not(dialog, [popover]) > .refraction {
     backdrop-filter: var(--glass-floating) !important;
