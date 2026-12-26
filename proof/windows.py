@@ -1,12 +1,14 @@
 """Items 2 and 3 of the card, on a Windows runner as administrator: the crashes of the children, then the
 update between two test builds of the head."""
 
+import ctypes
 import os
 import subprocess
 import sys
 import tempfile
 import textwrap
 import time
+from ctypes import wintypes
 from pathlib import Path
 
 HEAD = "a79108d6e57989f058c1c77cc938d1b746a8d822"
@@ -19,6 +21,9 @@ LEFT = {"VIRTUAL_ENV", "PSMODULEPATH", "PYTHONPATH", "PYTEST_CURRENT_TEST", "PYT
 ENV = {name: value for name, value in os.environ.items() if name.upper() not in LEFT}
 ENV["PYTHONIOENCODING"] = "utf-8"
 IN_A_SECOND_THREAD = ("0xC0000006", "0xC000008E", "0xC0000091", "0xC0000095")
+ADMINISTRATORS = "S-1-5-32-544"
+TOKEN_OWNER = 4
+ADJUST_DEFAULT_AND_QUERY = 0x88
 results: dict[str, str] = {}
 
 
@@ -81,6 +86,32 @@ def freeze(*wanted: tuple[str, str]) -> None:
         raise SystemExit("a build failed")
 
 
+def owner_as_in_powershell() -> None:
+    """The job runs its tests in the bash of Git, which makes the user the owner of each file its processes create.
+    The setup then refuses the app folder it made. PowerShell and the Explorer leave Administrators as the owner."""
+    kernel, security = ctypes.WinDLL("kernel32"), ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    token, sid = wintypes.HANDLE(), ctypes.c_void_p()
+
+    def done(worked: int) -> None:
+        if not worked:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def owner() -> str:
+        room, size, text = ctypes.create_string_buffer(256), wintypes.DWORD(), wintypes.LPWSTR()
+        done(security.GetTokenInformation(token, TOKEN_OWNER, room, len(room), ctypes.byref(size)))
+        held = ctypes.c_void_p.from_buffer(room)
+        done(security.ConvertSidToStringSidW(held, ctypes.byref(text)))
+        return "Administrators" if text.value == ADMINISTRATORS else "the user"
+
+    here = wintypes.HANDLE(kernel.GetCurrentProcess())
+    done(security.OpenProcessToken(here, ADJUST_DEFAULT_AND_QUERY, ctypes.byref(token)))
+    before = owner()
+    done(security.ConvertStringSidToSidW(ADMINISTRATORS, ctypes.byref(sid)))
+    done(security.SetTokenInformation(token, TOKEN_OWNER, ctypes.byref(sid), ctypes.sizeof(sid)))
+    said(f"the owner of a new file: {before}, now {owner()}")
+
+
 IMPORTS = """
 import sys
 import ritmelli.machine.processes, ritmelli.update.client
@@ -102,6 +133,7 @@ freeze(("h1", "0.900.1"), ("h2", "0.900.2"))
 exe = DRIVE / "h1/dist/ritmelli/ritmelli.exe"
 case("exe", exe)
 case("exe_outside", exe)
+owner_as_in_powershell()
 updated = run(*SHELL, "proof/update.ps1", "-From", WORK / "builds", "-Work", WORK / "round", "-Head", HEAD)
 results["update"] = "OK" if updated == 0 else f"FAILED ({updated})"
 said("== results")
