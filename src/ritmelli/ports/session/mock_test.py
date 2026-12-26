@@ -30,7 +30,7 @@ REASONS: tuple[EndReason, ...] = (
 
 
 def told(start: str) -> tuple[OpenSession, list[Event]]:
-    asked = OpenSession(f"{start}-0123456789abcdefghij", voice=False)
+    asked = OpenSession(f"{start}-0123456789-abcdefghij", voice=False)
     events: list[Event] = []
     open_session(asked, events.append)
     return asked, events
