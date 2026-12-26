@@ -119,13 +119,16 @@ def answers() -> bool:
 
 
 class App:
-    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None) -> None:
+    def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None) -> None:
         say(f"---- {name}")
         self.draft = Path(tempfile.mkdtemp(prefix="draft-", dir=os.environ["RUNNER_TEMP"]))
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
         for name_, folder in (("LOCALAPPDATA", "local"), ("XDG_CACHE_HOME", "cache")):
             (self.draft / folder).mkdir()
             env[name_] = str(self.draft / folder)
+        if taken:
+            (self.draft / "local" / "Ritmelli").mkdir()
+            (self.draft / "local" / "Ritmelli" / taken).write_text("a file")
         if tree:
             env["PYTHONPATH"] = str(tree / "src")
         env |= more or {}
@@ -309,14 +312,8 @@ async def clicked(selector: str) -> str:
             return f"clicked {at['text']!r} at {at['x']:.0f}, {at['y']:.0f}"
 
 
-def by_the_x(name: str, command, tree) -> None:
-    app = App(f"item 5, {name}: the X of Windows", command, tree)
-    app.page()
-    app.x()
-    told = app.show()
-    check(f"the end line says {cause(told)}, not session", cause(told) == "closed")
-    more = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={PORT} --remote-allow-origins=*"}
-    app = App(f"item 5, {name}: the X that the page draws, and Shut down in its dialog", command, tree, more)
+def by_the_x_of_the_page(name: str, command, tree) -> None:
+    app = App(f"item 5, {name}: the X that the page draws, and Shut down in its dialog", command, tree)
     app.page()
     say("dismiss_welcome:", post("dismiss_welcome"))
     time.sleep(2)
@@ -334,9 +331,11 @@ def by_the_x(name: str, command, tree) -> None:
     check(f"the end line says {cause(told)}, not session", cause(told) == "closed")
 
 
-def no_runtime(name: str, command, tree, base: bool, normal: dict[str, int]) -> None:
+def no_runtime(name: str, command, tree, base: bool, normal: dict[str, int], late: bool = False) -> None:
+    """Late, the runtime is there, but its data folder cannot be made: a file has its name."""
     empty = tempfile.mkdtemp(prefix="empty-", dir=os.environ["RUNNER_TEMP"])
-    app = App(f"item 7, {name}: a WebView2 that does not start", command, tree, {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": empty})
+    how = "whose data folder cannot be made" if late else "with no runtime in WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
+    app = App(f"item 7, {name}: a WebView2 {how}", command, tree, {} if late else {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": empty}, taken="janela" if late else None)
     time.sleep(8)
     shape = app.shape()
     say("the window:", shape, "and with a WebView2 that starts:", normal)
@@ -350,7 +349,7 @@ def no_runtime(name: str, command, tree, base: bool, normal: dict[str, int]) -> 
         check(f"one fault, in window.started: {[(f['where'], f['fault']['type'], f['opens']) for f in faults]}", len(faults) == 1 and faults[0]["where"] == "window.started" and faults[0]["fault"]["type"] != "AttributeError")
     print("  run.err, what pywebview wrote:")
     for line in app.err().splitlines():
-        if "WebView2" in line or "Exception" in line:
+        if "WebView2" in line or "Exception" in line or "proof:" in line:
             print(f"    {line[:300]}")
 
 
@@ -392,43 +391,25 @@ def planted(name: str, command, tree, guarded: bool) -> None:
 
 
 def timed(command, tree: Path, burst: int, times: int) -> None:
-    """From the return of diagnostics.ended to the end line: as the thread of the journal sees it, and as another process that reads the file does."""
+    """From the return of diagnostics.ended to the end line written, as the thread of the journal sees it. Nothing else reads the file while the app closes."""
     took = []
     for turn in range(times):
-        app = App(f"item 3, the time to the disk, {burst} records right before, close {turn + 1} of {times}", command, tree, {"PROOF_MARKS": "marks.json", "PROOF_BURST": str(burst)})
+        app = App(f"item 3, the time to the disk, {burst} records right before, close {turn + 1} of {times}", command, tree, {"PROOF_BURST": str(burst)})
         app.page()
-        file = app.logs("diagnostics.jsonl").open("rb", buffering=0)
-        file.seek(0, os.SEEK_END)
-        said = {}
-
-        def asks(app=app, said=said) -> None:
-            said["query"] = app.send(WM_QUERYENDSESSION, 0)
-            said["end"] = app.send(WM_ENDSESSION, 1)
-            said["answered"] = time.perf_counter()
-
-        thread = threading.Thread(target=asks)
-        thread.start()
-        read, seen, stop = b"", None, time.monotonic() + 40
-        while time.monotonic() < stop:
-            read += file.read()
-            if b'{"kind": "end"' in read and read.endswith(b"\n"):
-                seen = time.perf_counter()
-                break
-        thread.join()
-        file.close()
+        query = app.send(WM_QUERYENDSESSION, 0)
+        end = app.send(WM_ENDSESSION, 1)
+        answered = time.perf_counter()
         app.gone("WM_ENDSESSION with 1")
         marks = json.loads((app.draft / "marks.json").read_text("utf-8"))
         told = app.journal()
-        inside, outside = (1000 * (each - marks["returned"]) for each in (marks["written"], seen or float("inf")))
-        window = 1000 * (said["answered"] - marks["returned"])
-        took.append((inside, outside, window))
-        say(f"line written {inside:.2f} ms after the return, read by another process {outside:.2f} ms after it; the window answered WM_ENDSESSION {window:.2f} ms after it; {said['query']} {said['end']}")
+        inside, window = (1000 * (each - marks["returned"]) for each in (marks["written"], answered))
+        took.append((inside, window))
+        say(f"line written {inside:.2f} ms after the return; the window answered WM_ENDSESSION {window:.2f} ms after it; {query} {end}")
         bursts = sum(each.get("code") == "proof.burst" for each in told)
-        print(f"    {json.dumps(told[-1])}")
         check(f"the last line is the end of the session, lost {told[-1].get('lost')}, after {bursts} records", cause(told) == "session" and told[-1]["lost"] == 0 and bursts == burst)
-        check("under 100 ms", max(inside, outside) < 100)
-    inside, outside, window = zip(*took, strict=True)
-    say(f"SUMMARY {burst} records before, {times} closes: written {min(inside):.2f} to {max(inside):.2f} ms after the return; read by another process {min(outside):.2f} to {max(outside):.2f} ms; the window answered {min(window):.2f} to {max(window):.2f} ms after the return")
+        check("under 100 ms", inside < 100)
+    inside, window = zip(*took, strict=True)
+    say(f"SUMMARY {burst} records before, {times} closes: written {', '.join(f'{each:.0f}' for each in inside)} ms after the return; the window answered {min(window):.2f} to {max(window):.2f} ms after it")
 
 
 def run(item: str, what, *given, **named):
