@@ -2,6 +2,7 @@ import math
 from typing import NamedTuple
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from ritmelli.audio.raw_voice.gate import Gate, RawBlock
@@ -63,16 +64,17 @@ def test_the_voice_comes_out_whole_after_the_hold_and_without_its_start() -> Non
     assert voice.tolist() == list(range(4 * 480))
 
 
-def test_a_block_the_filter_kept_past_the_discard_never_comes_out() -> None:
-    gate = Gate()
-    full = int(RAW_DISCARD_S * OPEN.rate) // 480
+@pytest.mark.parametrize("rate", [48000, 24000])
+def test_a_block_the_filter_kept_past_the_discard_never_comes_out(rate: int) -> None:
+    gate, seen = Gate(), Seen(rate=rate)
+    full = int(RAW_DISCARD_S * rate) // 480
     back = DISCARD + 1
-    assert hear(gate, -1, full) == []
+    assert hear(gate, -1, full, seen) == []
     for look in range(full, back):
-        gate.take(look * LOOK_S, Seen(voice_ms=94), None)
+        gate.take(look * LOOK_S, seen._replace(voice_ms=94), None)
     for look, frames in ((back, 479), (back + 1, 1)):
-        gate.take(look * LOOK_S, Seen(pcm=said(look)[:frames]), None)
-    [(look, first)] = hear(gate, back + 2, back + 2 + HOLD + 1)
+        gate.take(look * LOOK_S, seen._replace(pcm=said(look)[:frames]), None)
+    [(look, first)] = hear(gate, back + 2, back + 2 + HOLD + 1, seen)
     assert (look, first.start, first.pcm[0]) == (back + 2 + HOLD, 0, (back + 2) * 480)
 
 
