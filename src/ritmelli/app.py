@@ -8,6 +8,7 @@ must never open the app.
 """
 
 import contextlib
+import faulthandler
 import json
 import pkgutil
 import sys
@@ -23,6 +24,7 @@ from ritmelli.machine.installed import (
 )
 
 UNKNOWN = 2
+RAISED = 70
 LOG_MAX = 1 << 20
 
 
@@ -138,6 +140,12 @@ def _mock(args: Sequence[str]) -> int:
     return mock.main(args)
 
 
+def _link(args: Sequence[str]) -> int:
+    from ritmelli.transports import link
+
+    return link.main(args)
+
+
 def _run(args: Sequence[str]) -> int:
     from ritmelli.transports import run
 
@@ -171,6 +179,7 @@ def _mic_setup(args: Sequence[str]) -> int:
 MODES: dict[str, Callable[[Sequence[str]], int]] = {
     "--describe": describe,
     "--contract": _contract,
+    "--link": _link,
     "--mock": _mock,
     "--run": _run,
     "--source": _source,
@@ -179,11 +188,41 @@ MODES: dict[str, Callable[[Sequence[str]], int]] = {
     UPDATE_MODE: update,
     MIC_MODE: _mic_setup,
 }
+CHILD_MODES = ("--source", "--voice-changer", "--analyze")
+UNATTENDED_MODES = {*CHILD_MODES, UPDATE_MODE, MIC_MODE}
+
+
+def _tell_on_stderr() -> None:
+    """A child writes there each fault, and its Python stack if native code crashes."""
+    from ritmelli import diagnostics
+
+    diagnostics.to_stderr()
+    if sys.stderr is not None:
+        faulthandler.enable()
+
+
+def _unattended(name: str, args: Sequence[str]) -> int:
+    """The exe opens a dialog for an exception nobody caught, and ends only once someone
+    closes it. The app waits on a child, and no one sees the dialog of a SYSTEM task, so
+    both end with an exit code instead. A child tells the fault too. A SYSTEM task has
+    no destination for it: the update round keeps it in its state, and the mic setup
+    does not."""
+    if name in CHILD_MODES:
+        _tell_on_stderr()
+    try:
+        return MODES[name](args)
+    except Exception as error:
+        from ritmelli import diagnostics
+
+        diagnostics.fault(error, name.removeprefix("--"))
+        return RAISED
 
 
 def main(argv: Sequence[str]) -> int:
     if not argv:
         return _run([])
+    if argv[0] in UNATTENDED_MODES:
+        return _unattended(argv[0], argv[1:])
     mode = MODES.get(argv[0])
     return UNKNOWN if mode is None else mode(argv[1:])
 

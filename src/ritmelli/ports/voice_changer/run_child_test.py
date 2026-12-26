@@ -103,7 +103,7 @@ def test_a_child_deaf_to_stop_is_killed_after_the_stop_time(
     began = time.monotonic()
     opened.stop()
     assert time.monotonic() - began >= 0.45 and opened[0].wait(0) == 1
-    assert opened.heard() == []
+    assert (opened[0].cause, opened.heard()) == ("late", [])
 
 
 @windows

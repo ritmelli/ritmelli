@@ -1,7 +1,7 @@
 /**
  * The deck on air: the second it is at, a time as a clock, the time to the next transition, the tempo of a beat
  * transition and its pace as text, the tempo it plays at, the plan of a transition read at a second of the track on
- * air, how far the tracks crossed, and the track that went out.
+ * air, how far the tracks crossed, the track that went out, and the status of the deck.
  * From `at`, in seconds of output, the next track plays at `speed` for `held`, goes back to 1 along half a cosine in
  * `ramp`, and plays at 1 after it. The outgoing track plays from `at` to `cross` at `speed_out`. From `cross`, it stays
  * full for `hold_out` and falls along a cosine until `fade_out`; the next one rises along a sine to `in_level` at
@@ -29,17 +29,30 @@ export function nextOnAir(mirror) {
 }
 
 /**
- * The second of the track on the deck: the meter's while the track plays, else the anchor's. A meter of a track that
- * came on air after the anchor reads the next one, before the state of its handover comes. The track on the deck is
- * then at the second the sound handed it over at, `out_seconds` of the meter, moved on by the frames since the next one
- * came on air, at `speed_out` of the plan coming, or at 1 with none.
+ * The status of the deck, but playing while a slow stream leaves it with no sound, which the state gives as loading:
+ * the track still plays, and goes on by itself. A track on its way is told apart by its anchor, at frame 0 until it
+ * starts.
+ * @param {Tools["mirror"]} mirror
+ */
+export function deckStatus(mirror) {
+  const { status, anchor } = mirror.state.playback ?? {};
+  return status === "loading" && anchor?.frame ? "playing" : status;
+}
+
+/**
+ * The second of the track on the deck: the meter's once the deck started the track and the meter is newer than the
+ * anchor, else the anchor's. The anchor is at frame 0 until the deck starts the track, while the meter still reads the
+ * track before it. A pause reaches the state before its anchor does. A meter at the frame of a seek in a pause still
+ * reads the second before it. A meter of a track that came on air after the anchor reads the next one, before the state
+ * of its handover comes. The track on the deck is then at the second the sound handed it over at, `out_seconds` of the
+ * meter, moved on by the frames since the next one came on air, at `speed_out` of the plan coming, or at 1 with none.
  * @param {Tools["mirror"]} mirror
  */
 export function deckSecond(mirror) {
   const { playback, transition } = mirror.state;
   const { frame = 0, seconds = 0 } = playback?.anchor ?? {};
   const heard = mirror.meter, speed = transition?.coming?.speed_out ?? 1;
-  if (playback?.status !== "playing" || heard === null || heard.frame < frame) return seconds;
+  if (!frame || heard === null || heard.frame <= frame) return seconds;
   if (!nextOnAir(mirror)) return heard.seconds;
   return heard.out_seconds + (speed * (heard.frame - heard.aired)) / RATE;
 }
@@ -280,8 +293,8 @@ export function liveTransition(mirror, handover) {
   remember();
   return (tail = AFTER_S) => {
     const { playback, transition } = mirror.state;
-    const track = playback?.track;
-    if (!track || playback.starting || (playback.status !== "playing" && playback.status !== "paused")) return null;
+    const track = playback?.track, status = deckStatus(mirror);
+    if (!track || playback.starting || (status !== "playing" && status !== "paused")) return null;
     const { done, stage } = transition ?? {};
     const preview = comingIn(mirror);
     if (preview) {

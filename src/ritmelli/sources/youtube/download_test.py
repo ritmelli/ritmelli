@@ -94,6 +94,7 @@ def test_the_audio_lands_in_the_folder_and_the_file_is_its_bare_name(
     }
     assert chosen == client.options() | {
         "noplaylist": True,
+        "playlist_items": "1",
         "noprogress": True,
         "format": "bestaudio/best",
         "outtmpl": str(tmp_path / "%(id)s.%(ext)s"),

@@ -19,7 +19,7 @@ def test_a_video_off_the_shelf_asks_its_download_and_its_entry_holds_the_job() -
     )
     assert run(PLAYING, ENQUEUE) == Outcome(
         PLAYING.put(queued),
-        events=(DownloadAsked(VIDEO, "X", False), NextChanged(), TempoAsked()),
+        events=(DownloadAsked(VIDEO, "X"), NextChanged(), TempoAsked()),
         result=Queued("q0", 1, playing=False),
     )
 

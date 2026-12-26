@@ -1,11 +1,14 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.autoplay import Autoplay
+from ritmelli.features.autoplay.on_similar_found_test import RECORD
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import AnalysisAsked, LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState, SimilarOrderedAfterEnd
 from ritmelli.features.transition.state import NextChanged
 from ritmelli.kernel import Outcome, State
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import FindAlbumTrack, FindSimilar, Hit, Resolve, Similar
 from ritmelli.storage.effects import SaveSettings
 from ritmelli.testing import run
@@ -48,16 +51,18 @@ def test_on_keeps_the_queue_saves_it_on_and_measures_a_track_past_its_wait() -> 
 
 
 def test_on_fills_from_the_list_tells_an_ended_deck_and_asks_with_none_left() -> None:
-    deck = PlaybackState(Track(VIDEO, "Video"), "ended")
+    deck = PlaybackState(Track("shelf:r1", "One", 200.0), "ended")
     left = Similar(Hit("youtube:left0000001", "Left", 200.0, "Left", None), "video")
-    listed = AutoplayState(found=(left,), last_similar=VIDEO)
-    start = State().put(QUEUE).put(deck).put(listed)
+    listed = AutoplayState(found=(left,), last_similar=VIDEO, settled=True)
+    shelf = LibraryState(shelf=(RECORD,))
+    start = State().put(QUEUE).put(deck).put(listed).put(shelf)
     added = Entry("q0", left.hit.ref, "Left", 200.0, "Left", similar=True, kind="video")
     lookup = FindAlbumTrack(left.hit, "video")
+    again = Wait(1.0, lane="autoplay.tempo")
     assert run(start, Autoplay(on=True)) == Outcome(
         start.put(QueueState(items=(*QUEUE.items, added), next_qid=1)).put(
             replace(listed, asking_similar=True, looking_up=(left.hit.ref,))
         ),
-        effects=(SaveSettings("autoplay.on", True), ASKED, lookup),
-        events=(SimilarOrderedAfterEnd(),),
+        effects=(SaveSettings("autoplay.on", True), ASKED, lookup, again),
+        events=(SimilarOrderedAfterEnd(), AnalysisAsked(RECORD)),
     )

@@ -22,6 +22,7 @@ class TransitionState:
     ] = shown("idle", to={Role.PHONE})
     qid: str | None = shown(None, to={Role.PHONE})
     armed: Armed | None = None
+    burst: Literal["asked", "changed"] | None = None
 
 
 @dataclass(frozen=True)

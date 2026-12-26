@@ -7,6 +7,7 @@ from ritmelli.features.queue.ops.went_back import WentBack
 from ritmelli.features.queue.previous import Previous
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Resolve
 from ritmelli.testing import run
@@ -18,10 +19,9 @@ RESOLVE = Resolve("mock:one", lane="deck.load")
 MOVED = (DeckChanged(moved=True),)
 
 
-def test_an_empty_deck_plays_the_last_record_or_refuses_without_history() -> None:
-    assert run(State(), Previous()) == Outcome(
-        State(), rejected=Rejected("queue.no_previous")
-    )
+def test_an_empty_deck_plays_the_last_record_or_refuses_with_none_or_closing() -> None:
+    refused = Rejected("queue.no_previous")
+    assert run(State(), Previous()) == Outcome(State(), rejected=refused)
     stopped = (
         State()
         .put(QueueState(history=(ONE,)))
@@ -35,6 +35,9 @@ def test_an_empty_deck_plays_the_last_record_or_refuses_without_history() -> Non
     )
     assert run(stopped, Previous()) == previous
     assert run(stopped, Previous(track=True)) == previous
+    closing = stopped.put(WindowState(closing=True))
+    late = Rejected("queue.closing")
+    assert run(closing, Previous()) == Outcome(closing, rejected=late)
 
 
 def test_a_record_on_the_deck_reads_its_second_or_with_no_history_starts_over() -> None:

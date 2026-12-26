@@ -102,7 +102,7 @@ def test_a_watch_that_fails_30_laps_in_a_row_is_told_once_and_goes_on(
         return FIRST
 
     monkeypatch.setattr(watch, "WATCH_S", 0)
-    stop = watch.watch(read, lambda _: listed.set())
+    stop = watch.watch(read, lambda _: listed.set(), lambda _: None)
     went_on = listed.wait(1)
     stop()
     assert went_on
