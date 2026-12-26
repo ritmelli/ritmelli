@@ -90,7 +90,7 @@ class Relay(TestServer):
             await self.follow(held)
         except WebSocketError as refused:
             code = refused.code
-        except (TimeoutError, WSMessageTypeError, json.JSONDecodeError):
+        except (OSError, WSMessageTypeError, json.JSONDecodeError):
             code = 4400
         finally:
             if self.sees_drops:
@@ -181,14 +181,15 @@ def test_the_file_is_the_agreed_one_and_an_invite_shows_its_place_until_used() -
         room = " " * (LIMITS["invite_body_bytes"] - len(json.dumps(asked)))
         got = [(await shown(asked | {"later": each}))[0] for each in (room, room + " ")]
         assert got == [200, 404]
-        await linked(relay, pc)
+        link = await dialed(pc, HELLO, CAPS | {"role": "pc"})
+        assert [await link.receive_json() for _ in range(3)][1:] == [MUTED, REFUSED]
         assert await shown({"invite": HELLO["invite"]}) == (404, {})
 
     assert sha256(FILE.read_bytes()).hexdigest() == SHA256
     talk(said)
 
 
-def test_a_secret_and_the_old_link_last_until_the_caps_and_an_end_is_final() -> None:
+def test_caps_take_over_and_an_end_is_final(caplog: pytest.LogCaptureFixture) -> None:
     async def said(relay: Relay, pc: Client) -> None:
         lost = (await (await dialed(pc, HELLO)).receive_json())["resume"]
         again = await (await dialed(pc, AGAIN | {"resume": lost})).receive_json()
@@ -204,15 +205,15 @@ def test_a_secret_and_the_old_link_last_until_the_caps_and_an_end_is_final() -> 
             assert len(relay.open) == 2
             await new.send_json(CAPS)
             await old.send_json(last)
-            assert await new.receive_json() == MUTED
-            await closed(old)
+            muted, code = await asyncio.gather(new.receive_json(), closed(old))
+            assert (muted, code) == (MUTED, 1000)
         late = await dialed(pc, AGAIN | {"resume": relay.resume})
         assert (await late.receive_json())["type"] == "welcome"
         sent = [each for each in FROM_PC.values() if each["type"] != "hello"]
         for each in sent:
             await new.send_json(each)
         await new.close()
-        assert relay.messages[-len(sent) :] == sent
+        assert (relay.messages[-len(sent) :], caplog.records) == (sent, [])
         await late.send_json(CAPS)
         assert await closed(late) == 4401
 
