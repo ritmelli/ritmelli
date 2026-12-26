@@ -1,5 +1,4 @@
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.state import QueueState
@@ -26,11 +25,10 @@ def failed(state: State, detail: str, /) -> State:
 def test_a_failure_says_if_the_queue_stopped_and_if_offline_also_before_any_look(
     recorded: Told,
 ) -> None:
-    missing = play_failed(ALONE, "queue.audio_missing").state
     for state, code, queued, offline in (
         (failed(ALONE, BOT), "playback.gave_up", 0, False),
         (failed(ALONE, OFFLINE[0]), "playback.gave_up", 0, True),
-        (missing, "playback.gave_up", 0, False),
+        (play_failed(ALONE, "queue.audio_missing").state, "playback.gave_up", 0, False),
         (failed(QUEUED, OFFLINE[0]), "queue.stopped", 2, True),
     ):
         numbers = {"queued": queued, "offline": offline}
@@ -46,12 +44,14 @@ def test_one_failure_is_told_once_as_the_queue_fills_and_the_same_again_is_anoth
     assert failures(recorded, first, second, filled, second) == [once, once]
 
 
-def test_an_error_of_a_device_or_of_the_track_before_and_a_stop_are_not_told(
+def test_an_error_of_a_device_or_with_a_track_on_the_deck_and_a_stop_are_not_told(
     recorded: Told,
 ) -> None:
     unplugged = Message("devices.missing_mic", {"name": "Microfone Secreto (USB)"}, "")
     stopped = QUEUED.put(PlaybackState())
-    of_a_device = errored(stopped, unplugged)
-    next_loads = errored(QUEUED, failed(QUEUED, BOT)[PlaybackState].error)
-    for first in (of_a_device, next_loads):
-        assert failures(recorded, first, of_a_device, next_loads, stopped) == []
+    of_a_device = QUEUED.put(PlaybackState(error=unplugged))
+    assert failures(recorded, of_a_device, of_a_device, stopped) == []
+    error = failed(QUEUED, BOT)[PlaybackState].error
+    for status in ("loading", "playing", "paused", "ended"):
+        stays = QUEUED.put(PlaybackState(TIMED_OUT, status, error))
+        assert failures(recorded, stays, of_a_device, stays, stopped) == []
