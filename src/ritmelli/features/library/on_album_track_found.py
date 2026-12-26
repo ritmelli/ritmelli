@@ -17,7 +17,11 @@ def album_track_found(state: State, event: AlbumTrackFound, /) -> Outcome[Result
     if record is None:
         return Outcome(state, effects=(wait,))
     source_title = record.source_title
-    if event.track is None and source_title not in (None, hit.title):
+    if (
+        event.track is None
+        and event.of.lane is None
+        and source_title not in (None, hit.title)
+    ):
         named = replace(hit, title=source_title)
         again = replace(event.of, hit=named, lane="library.source_title")
         return Outcome(state, effects=(again,))

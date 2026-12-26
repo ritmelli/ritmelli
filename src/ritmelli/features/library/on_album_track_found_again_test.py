@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import pytest
 
+from ritmelli.features.library.on_album_track_failed import album_track_failed
 from ritmelli.features.library.on_album_track_found import album_track_found
 from ritmelli.features.library.on_album_track_found_test import (
     ALBUM,
@@ -14,7 +15,12 @@ from ritmelli.features.library.on_album_track_found_test import (
 )
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import Outcome, State
-from ritmelli.sources.effects import AlbumTrack, AlbumTrackFound, FindAlbumTrack
+from ritmelli.sources.effects import (
+    AlbumTrack,
+    AlbumTrackFailed,
+    AlbumTrackFound,
+    FindAlbumTrack,
+)
 from ritmelli.storage.effects import SaveShelf
 
 SAVED = replace(TWO, title="Band - Two", source_title="Band - Two")
@@ -65,3 +71,13 @@ def test_the_album_of_either_title_gives_the_cover_and_keeps_the_name(
 def test_the_title_of_the_source_is_looked_up_once_also_with_a_new_name() -> None:
     assert _looked(SAVED, FIRST, None) == replace(SAVED, cover_looked_up=True)
     assert _looked(MINE, FIRST, None) == replace(MINE, cover_looked_up=True)
+
+
+def test_a_record_replaced_during_the_second_lookup_has_no_third_one() -> None:
+    replaced = replace(SAVED, title="Band - Three", source_title="Band - Three")
+    start = State().put(LibraryState(shelf=(ONE, replaced)))
+    shelf = (ONE, replace(replaced, cover_looked_up=True))
+    kept = start.put(LibraryState(shelf=shelf))
+    missed = album_track_found(start, AlbumTrackFound(AGAIN, None))
+    failed = album_track_failed(start, AlbumTrackFailed(AGAIN, "no answer"))
+    assert missed == failed == Outcome(kept, effects=(SaveShelf(shelf), STEP))
