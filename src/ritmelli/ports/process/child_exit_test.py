@@ -60,7 +60,8 @@ def test_a_child_that_crashes_is_told_with_its_code_and_nothing_it_was_given(
         "process": "voice_changer",
         "numbers": {"exit": CRASHED, "pid": child.pid},
     }
-    assert [*filter(broke, (-1, 0, 70, 0xC0000000))] == [-1, 70, 0xC0000000]
+    codes = (-1, 0, 70, 71, 0xBFFFFFFF, 0xC0000000)
+    assert [*filter(broke, codes)] == [-1, 70, 0xC0000000]
 
 
 @pytest.mark.timeout(10)
