@@ -51,14 +51,20 @@ def failed(key: str, **params: str) -> dict[str, Any]:
     return {"error": {"key": f"queue.{key}", "params": params}}
 
 
+def asked(outcome: str, title: str | None, place: int | None) -> dict[str, Any]:
+    return {"data": {"outcome": outcome, "title": title, "position": place}}
+
+
 def bodies(title: str, other: str) -> list[dict[str, Any]]:
     """What a reply shows of each answer of the app that has a title, and of four that
     have none."""
     return [
         {"data": {"ref": other, "title": title}},
-        {"data": {"outcome": "queued", "title": title, "position": 1 + len(title[:6])}},
-        {"data": {"outcome": "playing_now", "title": title, "position": None}},
-        {"data": {"outcome": other, "title": None, "position": None}},
+        asked("queued", title, 1 + len(title[:6])),
+        asked("already_queued", title, 1_234),
+        asked("playing_now", title, None),
+        asked("already_playing", title, None),
+        asked(other, None, None),
         failed("play_failed", title=title),
         failed("audio_missing", title=title),
         {"data": {"stopped": True}},
@@ -122,7 +128,7 @@ def test_only_a_reply_that_reaches_the_limit_is_cut_and_it_comes_again_equal(
 
     async def ask_each() -> None:
         link = Link(post)
-        for n, kind, at in product(range(12), range(9), range(3)):
+        for n, kind, at in product(range(12), range(11), range(3)):
             id_ = f"Mm{n}_{kind}_{at}".ljust(draw.randint(1, 64), "-")
             rev, name = draw.choice((0, 7, 12_345)), draw.choice(NAMES)
             texts = zip(drawn(), drawn(), strict=True)
