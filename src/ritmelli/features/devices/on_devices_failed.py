@@ -18,12 +18,12 @@ def devices_failed(state: State, event: DevicesFailed, /) -> Outcome[Result]:
     if event.of.lane == devices.choosing:
         devices = replace(devices, choosing=None)
     closed = unopened(state.put(devices))
-    mic_was_open = devices.active_mic is not None and devices.choosing is None
+    mic_can_come_back = devices.active_mic in devices.inputs and not devices.choosing
     match event.of.lane:
         case "devices.choose" | "devices.choose_mic" | "devices.choose_headphones":
             refused = Rejected("devices.not_opened", detail=event.reason)
             return Outcome(closed.state, effects=(wanted(state),), rejected=refused)
-        case _ if mic_was_open and headphones_unopened(state):
+        case _ if mic_can_come_back and headphones_unopened(state):
             return Outcome(closed.state, effects=(replace(event.of, headphones=None),))
         case _:
             return Outcome(errored(closed.state, said), closed.effects)

@@ -29,7 +29,12 @@ def test_the_last_try_for_the_headphones_when_refused_brings_the_microphone_back
 
 
 @pytest.mark.parametrize(
-    "before", [NONE_OPEN, replace(MIC_ALONE, choosing="devices.choose_mic")]
+    "before",
+    [
+        NONE_OPEN,
+        replace(MIC_ALONE, inputs=("Cable Out",)),
+        replace(MIC_ALONE, choosing="devices.choose_mic"),
+    ],
 )
 def test_a_refused_try_waits_with_no_microphone_to_bring_back_or_a_choice_on_its_way(
     before: DevicesState,
