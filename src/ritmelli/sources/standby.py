@@ -22,6 +22,11 @@ from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
+BACKUP_WAIT = Constant(
+    15,
+    "s",
+    why="End before the 20 s of skip and play_queued, if refused within some 3 s.",
+)
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
@@ -199,7 +204,8 @@ def audio(
     *,
     retrying: bool = False,
 ) -> Resolved | None:
-    timeout = PREPARE if effect.lane == "transition.next" else WAIT
+    recommended = PREPARE if effect.lane == "transition.next" else WAIT
+    timeout = recommended if effect.similar else BACKUP_WAIT
     pending = None
     refused = None
     found = None

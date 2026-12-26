@@ -76,9 +76,16 @@ def test_a_chosen_track_keeps_playing_from_one_download(
     dropped = REQUESTED.put(QueueState(retrying=REF, retries=1))
     whole = {"file": "abcdefghijk.webm", "hit": SENT | {"ref": REF}}
     streams: list[str] = []
+    polls: list[float] = []
+    now = [0.0]
+    monkeypatch.setattr(children, "clock", lambda: now[0])
 
     def arriving(answer: int, said: object) -> Callable[..., Any]:
         def waited(futures: list[Future[Any]], timeout: float) -> Any:
+            polls.append(timeout)
+            if len(polls) % 2:
+                now[0] += 14.9
+                return wait(futures[:0], timeout=0)
             [call] = calls
             (Path(call[1]["folder"]) / "abcdefghijk.webm").write_bytes(b"audio")
             call[answer](said)
@@ -99,6 +106,7 @@ def test_a_chosen_track_keeps_playing_from_one_download(
         streams.append(found.stream)
     assert list(map(type, streams)) == [Growing, str, str]
     assert len(set(streams)) == 1 and calls[0][2] is None and not asked
+    assert polls == pytest.approx([standby.RECHECK, 0.1] * 3)
     broken = DeckFailed(LoadDeck(streams[0], 0.0, False, None), "broken")
     assert deck_failed(REQUESTED, broken).reply_on is None
 
