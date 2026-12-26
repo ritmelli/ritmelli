@@ -53,7 +53,7 @@ def test_the_stream_found_prepares_the_next_track_with_its_loudness(
 def test_a_stream_found_too_late_or_for_another_entry_does_nothing() -> None:
     waiting = TransitionState(stage="waiting")
     again = QueueState(items=(replace(QUEUE.items[0], qid="q3"),))
-    moments = ((QueueState(), waiting), (QUEUE, waiting), (again, FINDING))
-    for queue, transition in moments:
+    left = ((QueueState(), waiting), (QUEUE, waiting), (QUEUE, PLANNING))
+    for queue, transition in (*left, (again, FINDING)):
         state = State().put(queue).put(transition)
         assert resolved(state, FOUND) == Outcome(state)
