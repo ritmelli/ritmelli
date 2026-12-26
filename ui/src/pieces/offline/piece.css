@@ -1,4 +1,8 @@
+/* Under the card the top of the window still drags it, and zoomed that region reaches the box that scrolls, so the box
+   takes its own clicks. Its texts do not: the part of them scrolled out of sight would leave the region too, and the
+   title over it would no longer drag the window. */
 #offline h2:focus { outline: none; }
 #offline .scroll { margin-top: 6px; app-region: no-drag; }
+#offline .scroll > * { app-region: initial; }
 #offline code { font-family: inherit; font-weight: 700; color: var(--text); }
 #offline .retrying { margin-top: 12px; font-size: 13px; color: var(--text-muted); }

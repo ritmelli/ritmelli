@@ -126,7 +126,9 @@ dialog.glass-floating:not(.compact) > form > h2, dialog.glass-floating:not(.comp
   font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; color: white;
 }
 /* A dialog of glass with a box that scrolls where the window is too short for it, while the rest stays in view. The box
-   keeps room for the focus ring around its controls. */
+   keeps room for the focus ring around its controls. The limits of the dialog are the ones of the browser, in the units
+   of the window: with the percentages of the browser, Chrome can leave the box with no bar once the window shrinks. */
+dialog.scrolls { max-width: calc(100vw - 6px - 2em); max-height: calc(100dvh - 6px - 2em); }
 dialog.scrolls[open], dialog.scrolls > form { display: flex; flex-direction: column; }
 dialog.scrolls > form { min-height: 0; }
 dialog.scrolls > .scroll, dialog.scrolls > form > .scroll {
