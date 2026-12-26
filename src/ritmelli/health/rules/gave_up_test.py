@@ -47,11 +47,11 @@ def test_one_failure_is_told_once_as_the_queue_fills_and_the_same_again_is_anoth
 def test_an_error_of_a_device_or_with_a_track_on_the_deck_and_a_stop_are_not_told(
     recorded: Told,
 ) -> None:
-    unplugged = Message("devices.missing_mic", {"name": "Microfone Secreto (USB)"}, "")
-    stopped = QUEUED.put(PlaybackState())
-    of_a_device = QUEUED.put(PlaybackState(error=unplugged))
-    assert failures(recorded, of_a_device, of_a_device, stopped) == []
+    name = {"name": "Microfone Secreto (USB)"}
+    gone = QUEUED.put(PlaybackState(error=Message("devices.missing_mic", name, "")))
+    silent = QUEUED.put(PlaybackState(error=Message("devices.silent", name, "")))
+    assert failures(recorded, gone, silent) == []
     error = failed(QUEUED, BOT)[PlaybackState].error
     for status in ("loading", "playing", "paused", "ended"):
         stays = QUEUED.put(PlaybackState(TIMED_OUT, status, error))
-        assert failures(recorded, stays, of_a_device, stays, stopped) == []
+        assert failures(recorded, stays, silent, stays, State()) == []
