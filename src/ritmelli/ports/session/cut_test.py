@@ -61,8 +61,7 @@ def message(track: Track | None, entries: Sequence[Entry]) -> str:
 
 def filled(size: int, track: Track, count: int) -> list[Entry]:
     """This many entries, with the titles that give the message this many bytes."""
-    room = size - len(message(track, queued([""] * count)))
-    letters, rest = divmod(room, count)
+    letters, rest = divmod(size - len(message(track, queued([""] * count))), count)
     return queued("x" * (letters + (n < rest)) for n in range(count))
 
 
@@ -113,8 +112,8 @@ def broken(snapshots: dict[str, Songs]) -> list[str]:
 
 def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
     huge = Track("mock:now", HUGE)
-    spaced = Entry("q1", "mock:1", " Next ", 128.25, channel=HUGE)
-    digits = Entry("q2", "mock:1", "\u0661" * 1001)
+    spaced = Entry("q1", "mock:1", " Next ", 128.25, HUGE, "http://" + LONG)
+    digits = Entry("q2", "mock:1", "\u0661" * 1001, thumb="https://" + LONG)
     latin = replace(NOW, title="x" * 1001)
     many = [*SHORT[:89], *each_huge(SHORT[0], latin.title).values()] * 10
     growing = queued(LETTER * (1000 + 2**n) for n in range(19))
@@ -133,6 +132,7 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
         "1,000 entries, many alike": (latin, [*many[2:], spaced, digits]),
         "titles from 1,001 to 263,144 letters": (NOW, growing),
         "a link": (replace(NOW, thumb="https://example.org/" + "a" * 2500), [spaced]),
+        "http link": (replace(NOW, thumb="http://example.org/" + "a" * 2500), [spaced]),
     }
     for name, track in each_huge(NOW).items():
         snapshots[f"only the {name} of the track"] = track, []
