@@ -30,7 +30,7 @@ The Budget's Plan step fails each file outside its kind but `elevator/caught/`. 
   `parametrize` counts its cases. `tools/lint/command_scenarios_across_files.py` counts per command, and its `HELD`
   keeps the commands past 3 at their count.
 - A scenario calls `run(start, <Command>(...))` from `ritmelli.testing`, with a slice or a `State` as the start, and
-  compares the `Outcome` it returns. Each test has 10 s, the `timeout` of `pytest.ini`.
+  compares the `Outcome` it returns. The time limit of each test is the `timeout` of `pytest.ini`.
 - A refusal is `Outcome(state, rejected=Rejected("<key>", **params))`, and its reply is a 409. Its key is a table of
   the `messages.toml` of the feature, `["<key>"]` with `en = "..."` and `pt = "..."`: `run` fails a scenario whose key
   is not there, and `catalog_test.py` fails with no `pt`. A `{param}` of a text is a param of the `Rejected`: `name`,
