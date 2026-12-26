@@ -69,18 +69,14 @@
    --notice-height, with the gap it keeps over the queue and as much above it, so a notice over the open queue covers
    no key of the top nor of the alert. Until the first measure of the top, the queue keeps 70px for it, as the drag
    region of pieces/window/piece.css does: the min-height of the top in desk-top.css, a copy that no check compares
-   with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf
-   or of the alert of a session takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the
-   queue keeps that room under them too. In a window too low for all of it, the queue keeps its top, its heading and
-   one song, and lies over the alerts until it shuts.
-   Over the open queue the notice can lie on the records, so one with no key lets the press through,
-   and the next record can be taken from under it. Over the dialog of a session, which opens again when the app refuses
-   its answer, the notice goes to the top, off the keys. */
+   with it; until the first measure of the alert, none for the alert. The bottom of the warning of the shelf or of the
+   alert of a session takes the place of the bottom of the alert in --alert-bottom where it lies lower, so the queue
+   keeps that room under them too. Over the open queue the notice can lie on the records, so one with no key lets the
+   press through, and the next record can be taken from under it. Over the dialog of a session, which opens again when
+   the app refuses its answer, the notice goes to the top, off the keys. */
 .desk #queue[popover] {
   inset: auto calc(var(--desk-edge) + var(--panel-width) + var(--panel-gap) + 8px) var(--queue-bottom) auto;
-  width: 390px;
-  max-height: max(156px, 100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room)
-    - var(--queue-bottom));
+  width: 390px; max-height: calc(100dvh - var(--window-top, 70px) - var(--alert-bottom, 0px) - var(--notice-room) - var(--queue-bottom));
   overflow: visible; padding: 18px 11px 11px; border-radius: 28px; transition: var(--glass-rise);
 }
 @starting-style { .desk #queue:popover-open { opacity: 0; translate: 0 10px; scale: .98; } }

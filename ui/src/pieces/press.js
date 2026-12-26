@@ -10,6 +10,31 @@ export const PRESSABLE = [
 ].join(", ");
 
 /**
+ * Drops each click of a mouse, a pen or a finger whose press did not begin on the same part: what is on the page can
+ * come, change or leave between the two, and the click of a finger lands on what is under it by then. So does its
+ * mousedown, which the browser sends as the finger lifts, and which moves a slider and takes the focus. The click of a
+ * key or of a screen reader has no press, and always counts: it has an empty pointerType, or no count of clicks in a
+ * browser that gives a click no pointerType, as Safari before 18.2 and Firefox before 129.
+ * @param {(target: EventTarget | null) => readonly unknown[]} partAt What tells one part from another, in a list.
+ * @param {(focus: Element | null) => void} dropped Takes what had the focus before the press of what is dropped.
+ */
+export function countOwnPresses(partAt, dropped) {
+  let press = { part: partAt(null), focus: document.activeElement };
+  addEventListener("pointerdown", (event) => {
+    press = { part: partAt(event.target), focus: document.activeElement };
+  }, true);
+  for (const type of /** @type {const} */ (["mousedown", "click"])) {
+    addEventListener(type, (event) => {
+      const pointer = /** @type {PointerEvent} */ (event).pointerType ?? event.detail;
+      if (!pointer || partAt(event.target).every((each, n) => each === press.part[n])) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dropped(press.focus);
+    }, true);
+  }
+}
+
+/**
  * Presses a key under a finger, as v0.7.0 did on the document: a phone gives :active late, once it knows the touch is
  * not a scroll, so a quick tap showed no press. The key under the finger that matches `keys` takes the class `down` as
  * the finger lands and keeps it PRESS_MS at least; a touch that turns into a scroll lifts it at once. With `mouse`, a

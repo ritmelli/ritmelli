@@ -14,6 +14,7 @@ import { mount as queue, playsRow } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
 import { cancels, mount as search, playsLine } from "../pieces/search/piece.js";
+import { seen } from "../pieces/seen.js";
 import { mount as session } from "../pieces/session/piece.js";
 import { mount as shelf, playsRecord } from "../pieces/shelf/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
@@ -118,7 +119,7 @@ export function mount(root, tools) {
   queue(places.queue, tools);
   quick(places.quick, tools);
   const { field } = search(places.search, tools);
-  session(places.session, tools);
+  session(places.session, tools, () => [...panes[shown].querySelectorAll("button")].find(seen));
   shelf(places.shelf, tools);
   crossing.append(places.visor);
   visor(places.visor, tools);

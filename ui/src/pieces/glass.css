@@ -23,6 +23,7 @@
   --glass-raised-edge: rgb(255 255 255 / 34%);
   --glass-raised-edge-top: rgb(255 255 255 / 54%);
   --glass-key-fill: linear-gradient(165deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 6%));
+  --glass-alert-key-fill: linear-gradient(165deg, rgb(255 255 255 / 19%), rgb(255 255 255 / 8%));
   --glass-field-fill: linear-gradient(165deg, rgb(255 255 255 / 15%), rgb(255 255 255 / 5%));
   --glass-first-key-fill: linear-gradient(rgb(255 255 255 / 16%), rgb(255 255 255 / 5%));
   --rim-mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
