@@ -4,7 +4,8 @@
    entry show while the pointer is over it or the focus is in it, in place of SYNC ready; on a touch screen they always
    show, with no name under them but Saved, and Remove draws the × of the phone in place of its trash can. Save keeps
    the size of the largest of its looks, so no look moves the row, and takes no press while it says Saved. A dragged
-   entry is opaque, so the rows it passes do not show through it. */
+   entry is opaque, so the rows it passes do not show through it, and during a drag the browser anchors the scroll on no
+   row, as it would follow a row that makes room and take the list to its end at once. */
 #queue { gap: 14px; color: var(--text); }
 #queue header { display: flex; align-items: center; gap: 8px; padding-inline: 11px; }
 #queue h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
@@ -75,6 +76,7 @@
   #queue .first button:hover { background: rgb(255 255 255 / 20%); border-color: rgb(255 255 255 / 38%); }
   #queue :is(.remove, .handle, .save:not(.saved, .retry)):hover { color: #FFF; }
 }
+#queue ol:has(> .dragged) { overflow-anchor: none; }
 #queue li[data-qid].dragged { z-index: 2; background: linear-gradient(rgb(255 255 255 / 10%) 0 0) var(--glass-opaque); }
 @media (hover: none) { #queue :is(.get > .name, .remove > .name, .remove svg:first-of-type) { display: none; } }
 #queue .play:is(:active, .down) .cover { filter: brightness(.6); }

@@ -23,7 +23,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - arquivo antigo = old file (a data file that v0.3.0 to v0.7.0 wrote; the new line may read it and never writes it, except `janela.json`, which it writes in the shape of v0.7.0)
 - arranjo = layout (where each piece sits on the page of one role, in `ui/src/layouts/`)
 - automático = autoplay (while it is on, similar tracks sit at the end of the queue: those of the last YouTube video a person chose, until none of them is left to add, then those of the last similar track that started playing, and so on)
-- aviso = notice (the short message at the foot of the page that leaves by itself: a refusal, with a ruby dot, or something done, at times with an action)
+- aviso = notice (the short message over the page that leaves by itself: a refusal, with a ruby dot, or something done, at times with an action)
 - banca = filter bench (the filter built as a DLL of its own, which a test runs with no audio service)
 - biblioteca = library (the feature that holds the shelf, the downloads, the search, and the loudness measured for each video off the shelf)
 - bisel = bezel (the band along the edge of a glass where its refraction bends the page behind it)
