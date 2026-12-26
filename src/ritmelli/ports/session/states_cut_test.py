@@ -38,12 +38,12 @@ def sent(raw: str) -> str:
     return text
 
 
-def test_a_queue_of_1001_entries_goes_out_with_the_first_1000() -> None:
+def test_a_queue_one_entry_too_long_goes_out_without_its_last() -> None:
     entries = [Entry(f"q{n}", f"mock:{n}", f"Track {n}") for n in range(1001)]
     assert sent(queued(*entries)) == message(queued(*entries[:1000]))
 
 
-def test_1000_entries_with_huge_titles_go_out_as_many_as_fit_in_1_mib() -> None:
+def test_entries_with_huge_titles_go_out_as_many_as_fit() -> None:
     entries = [Entry(f"q{n}", f"mock:{n}", HUGE) for n in range(1000)]
     text = sent(queued(*entries))
     fit = len(json.loads(text)["state"]["queue"]["items"])
@@ -52,7 +52,7 @@ def test_1000_entries_with_huge_titles_go_out_as_many_as_fit_in_1_mib() -> None:
     assert len(text.encode()) < MIB <= len(one_more.encode())
 
 
-def test_a_message_of_1_mib_loses_an_entry_and_one_a_byte_shorter_goes_whole() -> None:
+def test_a_message_at_the_limit_loses_an_entry_and_a_byte_shorter_goes_whole() -> None:
     longest = padded(MIB - 1)
     assert sent(longest) == message(longest)
     assert sent(padded(MIB)) == message(queued(Entry("q1", "mock:one", "One")))

@@ -56,7 +56,7 @@ class Session:
         running.cancel()
 
 
-def test_50_revs_in_a_second_send_5_snapshots_and_the_last_is_the_newest() -> None:
+def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -> None:
     session = Session()
     raws = [snapshot(rev, MixState(volume=rev / 50)) for rev in range(50)]
 
