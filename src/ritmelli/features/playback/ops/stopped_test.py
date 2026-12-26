@@ -29,7 +29,11 @@ def test_stopped_empties_the_deck_but_its_next_play_uncounts_the_track_and_silen
     waits = State().put(QueueState(waiting=Waiting(Track("mock:one", "One"), 0.0)))
     assert stopped(waits)[0][QueueState] == QueueState()
     counted = AutoplayState(settled=True, counted="mock:one")
-    assert stopped(State().put(full).put(counted)) == (
-        State().put(PlaybackState(next_play=1)).put(AutoplayState(settled=True)),
-        STOP,
-    )
+    left = State().put(PlaybackState(next_play=1)).put(AutoplayState(settled=True))
+    start = State().put(full).put(counted)
+    assert stopped(start) == (left, STOP)
+    waiting = start.put(QueueState(stopped_empty=True))
+    assert stopped(waiting) == (left.put(QueueState()), STOP)
+    asking = State().put(PlaybackState()).put(AutoplayState(asking_similar=True))
+    waiting = asking.put(QueueState(stopped_empty=True))
+    assert stopped(waiting) == (asking.put(QueueState()), STOP)

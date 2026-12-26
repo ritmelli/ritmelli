@@ -16,7 +16,7 @@ DAY = 24 * 3600.0
 def test_a_line_holds_the_plan_the_file_end_portrait_of_a_and_the_margin_left() -> None:
     out = kept(60.0, 50, track((45, 0.25), (5, 0.0)))
     plan, refused = volume(60.75, 0.0, 0.25), replace(VOLUME, reason="short_start")
-    said = line(out, Planned(75, 45, 25, 0.25, 0.0, plan), 0.125, 60.5)
+    said = line(out, Planned(75, 45, 25, 0.25, 0.0, plan, 61.0), 0.125, 60.5)
     ended = {
         "file_end": 61.0,
         "portrait": [-12.0, -12.0, -12.0, -12.0, -15.1],
@@ -34,7 +34,7 @@ def test_a_line_holds_the_plan_the_file_end_portrait_of_a_and_the_margin_left() 
 
 def test_a_late_volume_plan_keeps_its_planned_handover_and_how_late_it_came() -> None:
     out = kept(60.0, 50, track((45, 0.25), (100, 0.0)))
-    moved = Planned(95, 95, 25, 0.25, 0.0, volume(60.95, 0.0, 0.25))
+    moved = Planned(95, 95, 25, 0.25, 0.0, volume(60.95, 0.0, 0.25), 61.95)
     said = line(out, moved, 0.125, 60.8)
     assert (said["ahead"], said["volume_at"], said["volume_ahead"]) == pytest.approx(
         (0.15, 60.7, -0.1)

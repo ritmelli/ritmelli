@@ -7,12 +7,17 @@ from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.health.ends import DeckEnd
 from ritmelli.health.episode_test import look
 from ritmelli.health.rule import Check, Look, rules
-from ritmelli.health.rules.ended_early import ended_early, stream_again
+from ritmelli.health.rules.ended_early import (
+    ended_early,
+    handed_over_early,
+    stream_again,
+)
 from ritmelli.health.rules.stuck_loading_test import TRACK
 from ritmelli.health.watch import Watch
 from ritmelli.kernel import State
 
 TWO = (Entry("q1", "mock:one", "busca secreta"), Entry("q2", "mock:two", "fulano"))
+EARLY = stream_again, ended_early, handed_over_early
 
 
 def told(
@@ -33,7 +38,7 @@ def drops(
     deck = State().put(PlaybackState(track))
     kept = [DeckEnd(deck.put(queue), seconds) for queue, seconds in ends]
     looks = [look(at, State())._replace(end=e) for at, e in enumerate((*kept, None))]
-    return told(recorded, (stream_again, ended_early), *looks)
+    return told(recorded, EARLY, *looks)
 
 
 def test_each_drop_of_a_stream_is_told_until_the_queue_gives_the_track_up(
