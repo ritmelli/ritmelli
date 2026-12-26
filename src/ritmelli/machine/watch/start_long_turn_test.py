@@ -60,6 +60,8 @@ def test_a_long_turn_held_the_interpreter_only_when_the_app_worked_in_it(
     assert pc.told(Clocks(4.0, 4.0, 0.5)) == [interpreter(5.0)]
     assert pc.told(Clocks(19.0, 19.0, 1.0)) == [suspended(20.0)]
     assert pc.told(Clocks(19.0, 19.0, 1.95)) == [suspended(20.0)]
+    assert pc.told(Clocks(3.53, 3.53, 0.453125)) == [interpreter(4.53)]
+    assert pc.told(Clocks(2.439, 2.439, 0.34375)) == [suspended(3.439)]
     assert pc.told(2.0, sound="x") == [suspended(3.0)]
     shorter = [("stall.sound", {"seconds": 3.5})]
     assert pc.told(0.0, held(1.5), sound="xxx") == shorter

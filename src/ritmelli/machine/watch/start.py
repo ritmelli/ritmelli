@@ -68,9 +68,10 @@ class StallWatch:
         before = self._before
         real = max(now.real, before.real + now.awake - before.awake)
         self._before = now._replace(real=real)
-        turn, real, worked = (round(each, 3) for each in map(sub, self._before, before))
+        exact, real, worked = map(sub, self._before, before)
+        turn, real = round(exact, 3), round(real, 3)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
-        if held and worked >= turn * WORKED:
+        if held and worked >= exact * WORKED:
             stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
             self._tell(stall, "stall.interpreter", turn)
         elif held:
