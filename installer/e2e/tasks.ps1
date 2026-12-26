@@ -9,6 +9,8 @@ param(
   [string]$MicTask = '\Ritmelli\Microfone',
   [string]$Exe = "$env:ProgramFiles\Ritmelli\ritmelli.exe"
 )
+uv run python proof/windows.py voices.ps1
+exit $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
 . "$PSScriptRoot\task_users.ps1"
