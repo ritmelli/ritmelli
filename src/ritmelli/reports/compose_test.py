@@ -95,6 +95,7 @@ def test_no_place_of_a_report_or_of_a_draft_lets_a_secret_out(tmp_path: Path) ->
             assert [each["kind"] for each in told] == [*kinds]
             stacks = [*told[2]["stacks"], told[4]["fault"]["frames"]]
             assert stacks == [[HIDDEN, PAIR, moved]] * 2
+        assert {each["version"] for each in asked["noted"]} == {BEFORE.version}
 
 
 def test_a_record_opens_a_report_with_the_build_that_wrote_it(tmp_path: Path) -> None:
