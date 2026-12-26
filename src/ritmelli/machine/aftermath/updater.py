@@ -34,9 +34,8 @@ def _no_network(found: Any, /) -> bool:
 def updater(opening: Opening, bookmark: Json, /) -> Json:
     """The bookmark is a digest of the whole state, which holds the time of its last
     change: the same state tells nothing again, and an equal exception in a later round
-    does. A PC with no network is no reason for a report. The update task swaps the
-    whole file at once, which Windows refuses while it is open here. So it is measured
-    by what is read, and decoded once it closes."""
+    does. A PC with no network is no reason for a report. Windows refuses the swap of a
+    file open here, so it is measured by what is read, and decoded once it closes."""
     try:
         with (opening.app / UPDATE_FOLDER / run_state.NAME).open("rb") as file:
             state = file.read(MOST_BYTES + 1)
