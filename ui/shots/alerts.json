@@ -1,0 +1,12 @@
+{
+  "library": {"youtube_down": true, "unread": ["library/shelf.json"], "shelf": [
+    {"id": "r1", "title": "One", "duration": 200.0, "youtube_id": null, "thumb": null, "channel": null, "added": "2026-01-01T00:00:00+00:00", "quick": true},
+    {"id": "r2", "title": "Two", "duration": 200.0, "youtube_id": null, "thumb": null, "channel": null, "added": "2026-01-01T00:00:00+00:00", "quick": true},
+    {"id": "r3", "title": "The title of this song is so long that no row of the screen shows all of it, as some on YouTube are", "duration": 200.0, "youtube_id": null, "thumb": null, "channel": null, "added": "2026-01-01T00:00:00+00:00", "quick": true}
+  ]},
+  "playback": {"track": {"ref": "shelf:r3", "title": "The title of this song is so long that no row of the screen shows all of it, as some on YouTube are", "duration": 200.0}, "status": "playing", "anchor": {"frame": 0, "seconds": 0.0}},
+  "queue": {"items": [{"qid": "q0", "ref": "shelf:r1", "title": "One", "duration": 200.0}, {"qid": "q1", "ref": "shelf:r2", "title": "Two", "duration": 200.0}, {"qid": "q2", "ref": "shelf:r3", "title": "The title of this song is so long that no row of the screen shows all of it, as some on YouTube are", "duration": 200.0}], "next_qid": 3},
+  "voice": {"muted": true, "effect": "eco"},
+  "telemetry": {"choice": "off", "text_version": "2"},
+  "window": {"chromeless": true}
+}

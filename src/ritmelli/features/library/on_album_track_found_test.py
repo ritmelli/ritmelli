@@ -22,12 +22,11 @@ ASKED = FindAlbumTrack(
 )
 START = State().put(LibraryState(shelf=(ONE, TWO)))
 STEP = Wait(2.0, lane="library.covers")
+ALBUM = AlbumTrack("youtube:bbbbbbbbbbb", "Two", "Singer", COVER, 212.0)
 
 
 def _album(cover: str | None) -> AlbumTrackFound:
-    return AlbumTrackFound(
-        ASKED, AlbumTrack("youtube:bbbbbbbbbbb", "Two", "Singer", cover, 212.0)
-    )
+    return AlbumTrackFound(ASKED, replace(ALBUM, cover=cover))
 
 
 @pytest.mark.parametrize(
