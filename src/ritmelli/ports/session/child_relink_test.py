@@ -45,16 +45,16 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
 ) -> None:
     """The link before it drops while aiohttp still packs a long snapshot."""
     given, sends, sockets = planted(request), CLIENT.send_str, list[Any]()
-    packing, padding = asyncio.Lock(), " " * 10**6
+    padding = f"{random.getrandbits(10**6):b}".translate({48: " ", 49: "\t"})
+    packing = asyncio.Lock()
     asks = [STOP | {"id": str(n)} for n in range(int(REPLIES_WAITING) + 1)]
 
     async def full(socket: Any, text: str, compress: int | None = None) -> None:
         sockets.extend([] if socket in sockets else [socket])
-        kind = json.loads(text)["type"]
-        if sockets[1:] == [socket] and kind == "reply":
+        if sockets[1:] == [socket] and '"reply"' in text:
             await asyncio.Event().wait()
         async with packing:
-            await sends(socket, text + padding * (kind == "state"), compress)
+            await sends(socket, text + padding * ('"state"' in text), compress)
 
     async def sleep(time: Time, seconds: float) -> None:
         async with packing:
@@ -67,14 +67,12 @@ def test_a_link_that_takes_no_more_drops_and_leaves_only_the_caps_to_the_next_on
         given[1]["commands"].clear()
         bench.sent[0].protocol.force_close()
         await bench.heard(7)
-        for each in asks:
-            await bench.ask(each)
-            await until(lambda: False, 30)
+        await bench.ask(*asks)
         await bench.heard(10)
         types = " ".join(each["type"] for each in messages)
         assert types == "hello caps hello caps state caps state hello caps state"
         assert messages[1] == messages[3] != messages[5] == messages[8]
-        await bench.ask(*asks[1:])
+        await bench.ask(*asks)
         await until(lambda: asks[-1]["id"] in [each.get("id") for each in messages])
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", [*BACK, *BACK[1:]])
@@ -149,9 +147,8 @@ def drawn(draw: random.Random, place: str, code: int) -> Drop:
     places = ["", "hello", "welcome", "caps", "commands", "a later link"]
     asks = draw.choices(ASKS, k=draw.randint(replied, WAITING_AT_ONCE))
     held_until = draw.choice(places[: len(places) - replied])
-    code = 0 if place == "hello" else code
     seen, side, turns = draw.random() < 0.5, draw.choice((0, -1)), draw.randrange(12)
-    return Drop(place, code, seen, asks, held_until, side, turns)
+    return Drop(place, code * (place != "hello"), seen, asks, held_until, side, turns)
 
 
 class Dropping(Relay):
@@ -270,8 +267,7 @@ class Dropping(Relay):
         which = f"seed {SEED}, link {len(self.requests)} of {links}: {self.here}"
         assert ended and bench.ended.result() == reason, which
         assert (len(self.requests), self.held) == (links, []), which
-        for was, due in self.pairs:
-            assert was == due, which
+        assert [was for was, _ in self.pairs] == [due for _, due in self.pairs], which
         assert said == [BACK[n % 2] for n in range(len(said))], which
         for id_, replies in self.replies.items():
             due = self.dues[id_] | {"rev": replies[0]["rev"]}

@@ -97,9 +97,8 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         return reply | {"rev": 4} if ask[2] == "a2" else reply
 
     async def end(link: Link, reason: str) -> None:
-        goodbye.set()
-        await ends(link, reason)
         await until(lambda: False, 1000)
+        await ends(link, reason)
 
     async def said(bench: Bench) -> None:
         messages = await bench.heard(3)
@@ -122,6 +121,8 @@ def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_sessio
         await bench.heard(len(messages) + 101)
         bench.left.put_nowait("host_ended")
         assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
+        goodbye.set()
+        await until(lambda: False, 1000)
         assert messages[6] == FROM_PC["too many commands"] | {"id": "b4", "rev": 1}
         assert "b3" not in [each.get("id") for each in messages]
         assert messages[-1] == FROM_PC["the person pressed stop"]

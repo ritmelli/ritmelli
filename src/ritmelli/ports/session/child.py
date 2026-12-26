@@ -81,7 +81,7 @@ class Child:
 
     async def _once(self, up: Callable[[], None]) -> str | None:
         """What came before a failure is still read: an `end` in it is the reason. What
-        still waits on the last link had the time between two links to fail alone."""
+        still waits on the last link had 1 s or more between the two to fail alone."""
         for sent in self._sends:
             sent.cancel()
         link, code = self._made(), 1000
