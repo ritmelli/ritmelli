@@ -11,7 +11,7 @@ from ritmelli.kernel import State
 
 
 def look(at: float, state: State, /) -> Look:
-    return Look(at, state, meter(0, 0.0), Path())
+    return Look(at, state, meter(0, 0.0), Path(), None)
 
 
 def watch(recorded: Told, after: float, seconds: str, /) -> list[float]:
