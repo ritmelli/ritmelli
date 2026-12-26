@@ -2,7 +2,7 @@ import asyncio
 import ssl
 from asyncio import StreamReader, StreamWriter
 from collections.abc import Awaitable, Callable
-from typing import get_args, override
+from typing import Any, get_args, override
 from unittest.mock import AsyncMock
 
 import pytest
@@ -58,14 +58,15 @@ class Slow(Relay):
     def __init__(self) -> None:
         super().__init__()
         self.reads = asyncio.Event()
-        self.taken = asyncio.Queue[Held]()
+        self.taken, self.ended = asyncio.Queue[Held](), asyncio.Queue[Any]()
 
     @override
     async def served(self, request: web.Request) -> web.StreamResponse:
         if self.audio_answer in (403, 404, 500, 502, 503):
             await self.reads.wait()
             return web.Response(status=self.audio_answer)
-        return await super().served(request)
+        self.ended.put_nowait(answer := await super().served(request))
+        return answer
 
     @override
     async def listen(self, held: Held) -> None:
@@ -136,7 +137,7 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         running = started(link, voice := Voice(*sent), relay.resume)
         await voice.spent.wait()
         running.cancel()
-        await asyncio.wait((running,))
+        await asyncio.wait((running, asyncio.create_task(relay.ended.get())))
         steps: list[object] = ["opened"]
         for turn, each in enumerate(sent):
             steps += [b"heard"] * (turn % TURNS_PER_PING == 0)
@@ -228,7 +229,7 @@ def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
         before = await voice.halted()
         asyncio.get_running_loop().call_soon(transport.resume_reading)
         running.cancel()
-        await asyncio.wait((running,))
+        await asyncio.wait((running, asyncio.create_task(relay.ended.get())))
         assert len(voice.left) == before >= 900
         assert relay.frames == [stamp(0)] * (1000 - before) + [PART]
 
@@ -270,7 +271,7 @@ def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
         for times, wrong in enumerate((ZeroDivisionError(), OSError(22, "lost")), 1):
             with pytest.raises(type(wrong)):
                 await started(link, Voice(SOUND, wrong), relay.resume)
-            socket, _ = await relay.taken.get()
+            socket = await relay.ended.get()
             assert (relay.frames, socket.close_code) == ([SOUND, PART] * times, 1000)
 
     played(said, 5)
