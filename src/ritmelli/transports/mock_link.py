@@ -15,11 +15,23 @@ GET link/live is a WebSocket with one JSON object in each message. The page says
 
 The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
 hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
-an error with key, params and text. The app never gets that id: it keeps the replies to
-the remote role by id, so a second page that says "7" would get the reply of the first.
-The link itself refuses with link.not_allowed, link.no_session and link.host_away, and
-an error of the app goes out as the app gave it. The server of a hosted page also
-refuses commands that come too fast, with link.slow_down. This link does not.
+an error with key, params and text, as the app gave them. The app never gets that id: it
+keeps the replies to the remote role by id, so a second page that says "7" would get the
+reply of the first. The link itself refuses with link.not_allowed a command that is not
+in caps, and with link.no_session or link.host_away any other while the status is not
+on. The params are then {"detail": "no answer"} and the text is the key. While the
+status is not on, the rev of a refusal is -1.
+
+The server of a hosted page differs:
+- It sends a state only when what the page sees changed, so a page cannot wait for one
+  with the rev of its reply.
+- Its age is null when the deck changed while the app was away. Here age counts from
+  that change.
+- It refuses commands that come too fast, with link.slow_down, and args it does not
+  know, with link.not_allowed. This link lets the app answer both.
+- Of data it sends only outcome, title and position, and a long text can come cut. Of an
+  error of the app it sends only the key, as text too, and in params the title and the
+  same detail.
 
 The state holds only playback.track, playback.status, playback.anchor, queue.items and
 mix.volume. The track holds only ref, title, duration, channel, thumb, tempo, video and
