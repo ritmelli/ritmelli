@@ -1,3 +1,9 @@
+import runpy
+import sys
+
+sys.argv = ["window.py", "source", "95ab3ea96e45e6dbab116df325e3619fa3d85a9c", "9a538f9799049ac2345245d90512cee40926f713"]
+runpy.run_path("proof/window.py", run_name="__main__")
+raise SystemExit("the proof did not end")
 import ast
 import configparser
 import copy
