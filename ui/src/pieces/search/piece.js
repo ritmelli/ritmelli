@@ -4,6 +4,7 @@ import { said } from "../../texts.js";
 import { popBack, pushBack } from "../back.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
+import { LINK } from "../link.js";
 import { scrollBehavior } from "../motion.js";
 import { covered, onEscape } from "../overlay.js";
 import { pressUnderFinger } from "../press.js";
@@ -33,8 +34,6 @@ const PAGE = 20;
 const LAST = 200;
 const DRY = 2;
 const PASTED = /^https?:\/\/|youtu\.be\/|youtube\.com\//i;
-const LINK =
-  /(?:^|\s)(?:[^\s/]*\/\/)?(?=(?:[^\s/?#]*[^\w/?#-])?(?:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#])\S*?(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/i;
 const RATE_LIMIT = /429|too many/i;
 const TOUCH = matchMedia("(pointer: coarse)");
 const NARROW = matchMedia("(max-width: 899.98px)");
