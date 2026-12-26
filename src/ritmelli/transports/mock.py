@@ -30,6 +30,7 @@ from ritmelli.kernel.keeper import Keeper, UnawaitedEffect
 from ritmelli.storage import start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import REMOTE, app
+from ritmelli.transports.mock_link import PageLink
 from ritmelli.transports.phone import by_cookie, online
 
 UNKNOWN = 2
@@ -102,6 +103,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
     ports: dict[str, str] = {}
     runners: list[web.AppRunner] = []
     sampled = partial(_meter, keeper)
+    link = PageLink(keeper)
     for name, role_of in (
         (Role.PC.value, partial(_pc_or_remote, token)),
         (Role.PHONE.value, _phone),
@@ -109,6 +111,7 @@ async def _serve(keeper: Keeper, built: dict[str, Any], /) -> None:
         ("hosted", _remote),
     ):
         made = app(keeper, built, role_of, hosts, online(keeper), sampled)
+        link.join(made)
         runner = web.AppRunner(made)
         await runner.setup()
         site = web.TCPSite(runner, HOST, 0)
