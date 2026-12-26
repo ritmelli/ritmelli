@@ -16,8 +16,14 @@ const SAME_COLOR = 36;
 const LEAST_ROWS = 0.04;
 const LEAST_COLUMNS = 0.06;
 const MOST_BANDS = 0.8;
+/** A browser with no Segmenter, as Firefox before 125, shows the first code point. */
+const segmenter = "Segmenter" in Intl ? new Intl.Segmenter() : null;
 /** @type {Map<string, Picture | Set<HTMLImageElement>>} */
 const pictures = new Map();
+
+document.head.append(
+  Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("cover.css", import.meta.url).href }),
+);
 
 /** @param {string} text */
 function hashed(text) {
@@ -73,7 +79,8 @@ export function cover(track, short) {
     const { hash, colors: [back, front, dot] } = coverColors(track.ref);
     const title = track.title.trim();
     Object.assign(box.style, { background: back, color: front });
-    box.replaceChildren(...(short ? [title.charAt(0).toUpperCase()] : drawn(hash, dot, title)));
+    const first = (segmenter ? segmenter.segment(title).containing(0)?.segment : [...title][0]) ?? "";
+    box.replaceChildren(...(short ? [first.toUpperCase()] : drawn(hash, dot, title)));
   };
   if (!track.thumb) {
     lettered();

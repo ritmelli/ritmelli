@@ -1,4 +1,5 @@
 [seed.devices]
+list_read = true
 inputs = ["Usb mic"]
 chosen_mic = "Gone mic"
 

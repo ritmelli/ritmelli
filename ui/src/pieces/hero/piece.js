@@ -6,6 +6,7 @@ import { carousel, settleWave } from "../deck/carousel.js";
 import { marquee } from "../deck/marquee.js";
 import { seekBar } from "../deck/seek.js";
 import { icon } from "../icons.js";
+import { partOf } from "../part.js";
 import { refract } from "../refraction.js";
 import { paintTrackSave, pressSave, saveButton } from "../save/button.js";
 import "../sheen.js";
@@ -301,4 +302,5 @@ export function mount(root, tools) {
   mirror.subscribe(draw);
   mirror.hear(() => tick());
   draw();
+  return { text: partOf(root, ".hero-info"), outgoingCover: partOf(root, ".outgoing .live-cover") };
 }

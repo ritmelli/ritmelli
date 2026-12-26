@@ -22,6 +22,15 @@ class Entry:
     tempo: Tempo | None = None
     video: str | None = None
     seed_title: str | None = None
+    from_youtube: bool = False
+
+
+@dataclass(frozen=True)
+class Waiting:
+    track: Track
+    seconds: float
+    tries: int = 0
+    entry: Entry | None = None
 
 
 @slice_
@@ -37,6 +46,7 @@ class QueueState:
     seed: int = 0
     retrying: str | None = None
     retries: int = 0
+    waiting: Waiting | None = None
 
 
 @dataclass(frozen=True)
