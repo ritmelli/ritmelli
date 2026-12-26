@@ -11,6 +11,7 @@ from ytmusicapi import YTMusic
 from ritmelli.sources.youtube import failures, ids
 
 FIELDS = ("id", "title", "duration", "channel", "uploader")
+SECTIONS = ("searchSuggestionsSectionRenderer", "musicShelfRenderer")
 
 
 class Music(YTMusic):
@@ -20,17 +21,17 @@ class Music(YTMusic):
         answer = self._send_request("music/get_search_suggestions", {"input": text})
         rows = [
             item["musicResponsiveListItemRenderer"]
-            for section in answer.get("contents", [])
-            for item in section["searchSuggestionsSectionRenderer"]["contents"]
+            for section in _sections(answer)
+            for item in section.get("contents", [])
             if "musicResponsiveListItemRenderer" in item
         ]
         names: dict[str, str] = {}
         songs: list[dict[str, str | float | None]] = []
         for row in rows:
-            columns = [_runs(column) for column in row["flexColumns"]]
+            columns = [_runs(column) for column in row.get("flexColumns", [])]
             texts = ["".join(run["text"] for run in runs) for runs in columns]
             linked = [
-                (texts[0], row),
+                *((title, row) for title in texts[:1] if title),
                 *((run["text"], run) for runs in columns for run in runs),
             ]
             for name, link in linked:
@@ -50,16 +51,36 @@ class Music(YTMusic):
                         names.setdefault(channel, name)
                     case _:
                         pass
-            kind = texts[1].split(" • ")
-            if kind[0] == "Song":
-                video = row["playlistItemData"]["videoId"]
-                songs.append(hit(video, texts[0], None, kind[1]))
+            match [text.split(" • ") for text in texts]:
+                case [_, ["Song", channel, *_], *_] if video := _video(row):
+                    songs.append(hit(video, texts[0], None, channel))
+                case _:
+                    pass
         return [(name, channel) for channel, name in names.items()], songs
 
 
+def _sections(answer: Mapping[str, Any]) -> list[dict[str, Any]]:
+    given = [
+        section
+        for outer in answer.get("contents", [])
+        for section in outer.get("sectionListRenderer", {}).get("contents", [outer])
+    ]
+    known = [section[kind] for section in given for kind in SECTIONS if kind in section]
+    if answer.get("contents") and not known:
+        kinds = ", ".join(kind for section in given for kind in section)
+        raise KeyError(f"no known section: {kinds}")
+    return known
+
+
 def _runs(column: Mapping[str, Any]) -> list[dict[str, Any]]:
-    text = column["musicResponsiveListItemFlexColumnRenderer"].get("text", {})
-    return text.get("runs", [])
+    shown = column.get("musicResponsiveListItemFlexColumnRenderer", {})
+    runs = shown.get("text", {}).get("runs", [])
+    return [run for run in runs if run.get("text")]
+
+
+def _video(row: Mapping[str, Any]) -> str | None:
+    watch = row.get("navigationEndpoint", {}).get("watchEndpoint", {})
+    return row.get("playlistItemData", {}).get("videoId") or watch.get("videoId")
 
 
 kept_ydls: dict[str, YoutubeDL] = {}

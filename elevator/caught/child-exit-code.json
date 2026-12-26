@@ -1,0 +1,10 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/process/child.py", "rule": "W505", "time": "2026-12-26T01:55:49+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/sound_device/run_check_test.py", "rule": "W505", "time": "2026-12-26T01:55:49+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/ports/process/child.py", "rule": "reportArgumentType", "time": "2026-12-26T01:56:41+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/process/child_exit_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T01:56:41+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/ports/process/child_exit_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T01:56:41+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "882a541193d92f08be3979653233023894ca9793f53344038c41429a3c26fd43"
+}
