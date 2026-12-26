@@ -66,7 +66,7 @@ function line(className, text) {
  * download; the check of a video on the shelf with Saved under it, which takes no press, as a record leaves the shelf
  * from its menu, and whose label says it is on the shelf, in place of the label of the save key that removes it.
  * Remove holds the trash can of the desk and the × of the phone, for the sheet of the queue to show the one of the
- * pointer. SYNC ready shows while the transition is armed on the entry. In Up next, a similar entry says that it is
+ * pointer. SYNC ready shows while a beat transition is armed on the entry. In Up next, a similar entry says that it is
  * one, as the title over it does not.
  * @param {QueueEntry} entry
  * @param {boolean} upNext
@@ -100,8 +100,8 @@ function row(entry, upNext, t) {
     save.hidden = !showsSave(state, video, entry.similar);
     if (!save.hidden) paintSave(save, state, look === "saved" ? () => t("queue.saved_label", { title }) : t, looks);
     save.ariaDisabled = look === "saved" ? "true" : null;
-    const { stage, qid } = state.transition ?? {};
-    ready.hidden = stage !== "armed" || qid !== entry.qid;
+    const { qid, coming } = state.transition ?? {};
+    ready.hidden = qid !== entry.qid || !coming?.beat;
     const bpm = tempoOf(entry);
     const usual = [upNext && entry.similar && t("queue.similar"), artist, bpm && t("queue.bpm", { bpm: Math.round(bpm) }), length];
     const text = look === "downloading" ? t("queue.downloading", { percent })
