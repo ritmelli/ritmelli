@@ -4,12 +4,16 @@ import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
-from ritmelli.ports.ffmpeg.run_test import FFMPEG
+from ritmelli.ports.ffmpeg.run_test import FFMPEG, exited, of_ffmpeg, told
 from ritmelli.ports.process import child as process
+from ritmelli.reports.allowlist_test import SECRETS
 
 SUMMARY = "Summary:\n  Integrated loudness:\n    I:         {} LUFS\n    Threshold: -24.2 LUFS"
 
@@ -53,14 +57,16 @@ def test_only_silence_has_no_loudness(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.timeout(5)
-def test_a_killed_measure_has_no_loudness(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_killed_measure_has_no_loudness_and_is_not_told(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
     opened = fake_ffmpeg(monkeypatch, "input()")
     done = queue.SimpleQueue[float | None]()
     kill = run.FileLoudness(FFMPEG).measure("a.wav", done.put)
     while not opened:
         time.sleep(0.01)
     kill()
-    assert done.get(timeout=2) is None
+    assert (done.get(timeout=2), recorded) == (None, [])
 
 
 @pytest.mark.timeout(5)
@@ -97,3 +103,24 @@ def test_stop_waits_for_a_measure_that_opens_then_kills_it_and_opens_no_other(
     assert (daemons, waited, done.get(timeout=2)) == ([True], True, None)
     loudness.measure("b.wav", done.put)
     assert (done.get(timeout=2), len(opened)) == (None, 1)
+
+
+def test_a_measure_that_failed_is_told_and_one_of_a_quiet_file_is_not(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def ended(
+        said: str, code: int, cause: process.Cause | None = None
+    ) -> tuple[float | None, list[Record]]:
+        spawn = Mock(return_value=exited(said.encode(), code, cause))
+        monkeypatch.setattr(run, "spawn_below_normal_with_stderr", spawn)
+        return measured(FFMPEG, "a.wav"), told(recorded)
+
+    measure = {"streaming": False, "measures_loudness": 1}
+    unknown = f"No such filter: 'ebur218' {SECRETS}"
+    assert ended(unknown, 8) == (None, [of_ffmpeg(exit=8, **measure)])
+    assert ended(unknown, 0) == (None, [of_ffmpeg(exit=0, **measure)])
+    assert ended("", 1, "late") == (None, [of_ffmpeg(exit=1, late=1, **measure)])
+    broken = SUMMARY.format("-14.2")
+    assert ended(broken, 69) == (-14.2, [of_ffmpeg(exit=69, **measure)])
+    assert ended(broken, 0) == (-14.2, [])
+    assert ended(SUMMARY.format("-70.0"), 0) == (None, [])

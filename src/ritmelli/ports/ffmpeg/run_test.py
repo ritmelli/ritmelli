@@ -1,14 +1,18 @@
+import io
 import sys
 import threading
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from ritmelli.audio.feeder import Decoder
 from ritmelli.audio.messages import BLOCK
+from ritmelli.diagnostics.calls import Record
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
 from ritmelli.ports.process import child as process
 
@@ -54,6 +58,31 @@ def fake_ffmpeg(
     monkeypatch.setattr(process.Child, "wait", waited)
     monkeypatch.setattr(process, "terminate", killed)
     return opened
+
+
+def exited(
+    said: bytes, code: int | None, cause: process.Cause | None = None
+) -> process.Child:
+    """An ffmpeg that wrote said and ended with code, killed for cause."""
+    opened = Mock(stdout=io.BytesIO(said))
+    opened.poll.return_value = code
+    child = process.Child(opened)
+    child.cause = cause
+    return child
+
+
+def told(recorded: Told) -> list[Record]:
+    """What was told since the last call, but for the times."""
+    records = [*recorded]
+    recorded.clear()
+    for each in records:
+        del each["at"], each["up"], each["numbers"]["seconds"]
+    return records
+
+
+def of_ffmpeg(**numbers: float) -> Record:
+    ended = {"kind": "child", "process": "ffmpeg", "opens": False}
+    return {**ended, "numbers": numbers}
 
 
 def written(blocks: int) -> list[list[list[float]]]:

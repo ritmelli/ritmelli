@@ -1,10 +1,11 @@
-import io
 from collections.abc import Sequence
 
 import pytest
 
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.ffmpeg import run
-from ritmelli.ports.ffmpeg.run_test import FFMPEG
+from ritmelli.ports.ffmpeg.run_test import FFMPEG, exited, of_ffmpeg, told
+from ritmelli.ports.process.child import Cause, Child
 
 STREAM = "https://example.com/videoplayback"
 SAID = "Input #0, matroska,webm, from '{}':\n  Duration: {}, start: 0.0, bitrate: 133 kb/s\n"
@@ -17,19 +18,18 @@ TAGGED = (
 Opened = list[tuple[list[str], float]]
 
 
-class Said:
-    def __init__(self, text: str) -> None:
-        self.stdout = io.BytesIO(text.encode())
-
-
 def probed(
-    monkeypatch: pytest.MonkeyPatch, duration: str, said: str = SAID
+    monkeypatch: pytest.MonkeyPatch,
+    duration: str,
+    said: str = SAID,
+    code: int = 1,
+    cause: Cause | None = None,
 ) -> tuple[float | None, Opened]:
     opened: Opened = []
 
-    def spawn(argv: Sequence[str], timeout: float) -> Said:
+    def spawn(argv: Sequence[str], timeout: float) -> Child:
         opened.append((list(argv), timeout))
-        return Said(said.format(STREAM, duration))
+        return exited(said.format(STREAM, duration).encode(), code, cause)
 
     monkeypatch.setattr(run, "spawn_below_normal_with_stderr", spawn)
     return run.duration_of(FFMPEG, STREAM, 180.0), opened
@@ -54,3 +54,17 @@ def test_a_tag_that_says_duration_before_the_duration_line_is_not_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert probed(monkeypatch, "00:00:05.00", TAGGED)[0] == 5.0
+
+
+def test_a_measure_of_the_duration_that_failed_is_told_and_code_1_alone_is_no_failure(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = "[in#0] Error opening input: Server returned 403 Forbidden\n{}"
+    measure = {"streaming": True, "measures_duration": 1}
+    probed(monkeypatch, "00:00:05.00")
+    probed(monkeypatch, "N/A")
+    assert told(recorded) == []
+    probed(monkeypatch, "", refused, 0xCCCFCB08)
+    assert told(recorded) == [of_ffmpeg(exit=0xCCCFCB08, http=403, **measure)]
+    probed(monkeypatch, "", "", 1, "late")
+    assert told(recorded) == [of_ffmpeg(exit=1, late=1, **measure)]

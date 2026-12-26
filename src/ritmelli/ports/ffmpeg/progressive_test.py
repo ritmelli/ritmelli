@@ -53,7 +53,8 @@ def test_a_temporary_end_waits_for_the_writer_or_a_stop(
             assert closed.wait(1)
         sent = [call.args[0] for call in child.write.call_args_list]
         assert sent == ([b"first", b"second"] if end == "finish" else [b"first"])
-        assert child.kill.called == (end != "finish")
+        kills = [call.args for call in child.kill.call_args_list]
+        assert kills == ([] if end == "finish" else [()])
     finally:
         reader.close()
 
@@ -96,6 +97,6 @@ def test_only_the_first_read_waits_for_the_seek_with_a_deadline(
             block = reader.read(count)
             assert block is not None and len(block) == count
             timer.return_value.cancel.assert_called_once_with()
-        timer.assert_called_once_with(FREEZE_S, child.kill)
+        timer.assert_called_once_with(FREEZE_S, child.kill, ["frozen"])
     finally:
         reader.close()

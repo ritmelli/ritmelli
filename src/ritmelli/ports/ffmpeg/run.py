@@ -1,5 +1,6 @@
 import re
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from weakref import WeakValueDictionary
@@ -7,6 +8,7 @@ from weakref import WeakValueDictionary
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.feeder import Decoder, OpenDecoder
 from ritmelli.audio.growing import Growing
 from ritmelli.audio.messages import CHANNELS, RATE
@@ -22,6 +24,40 @@ FRAME_BYTES = CHANNELS * np.dtype(np.float32).itemsize
 INTEGRATED = re.compile(rb"I:\s+(-?[\d.]+) LUFS")
 DURATION = re.compile(rb"^  Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", re.MULTILINE)
 GATE_LUFS = -70.0
+REFUSED = re.compile(rb"\xf8(\d{3})")
+
+
+class FfmpegFailed(RuntimeError):
+    expected = True
+
+    def __init__(self, code: int | None) -> None:
+        super().__init__(f"ffmpeg did not exit with code 0: {code}")
+        self.returncode = code
+
+
+def coded(code: int | None) -> dict[str, float]:
+    """The exit code as numbers, with the HTTP code of a refused stream, which ffmpeg
+    keeps in it. Linux gives only the last byte of an exit code, and no HTTP code."""
+    if code is None:
+        return {}
+    refused = REFUSED.fullmatch((-code & 0xFFFFFFFF).to_bytes(4, "little"))
+    http = {"http": int(refused[1])} if refused else {}
+    return {"exit": code, **http}
+
+
+def exit_of(child: Child, good: tuple[int, ...], **numbers: float) -> int | None:
+    """The exit code of an ffmpeg whose output ended. It tells a code that is not good
+    and an end at a time limit, EXIT_S included, but no end that the app asked for."""
+    cause = child.cause
+    code = child.wait(EXIT_S)
+    if code is None:
+        cause = cause or "late"
+    limit = {cause: 1} if cause in ("late", "frozen") else {}
+    if cause != "app" and (limit or code not in good):
+        seconds = time.monotonic() - child.born
+        numbers |= coded(code) | limit
+        diagnostics.child("ffmpeg", opens=False, seconds=seconds, **numbers)
+    return code
 
 
 def over_http(stream: str) -> bool:
@@ -71,8 +107,15 @@ def command(ffmpeg: Path, stream: str, seconds: float) -> list[str]:
 
 
 class FfmpegDecoder:
-    def __init__(self, child: Child) -> None:
+    """It counts the frames it gave only up to RATE: enough to tell whether there was
+    sound, and too few to tell how long a track is."""
+
+    _streaming = False
+
+    def __init__(self, child: Child, **measure: float) -> None:
         self._child = child
+        self._measure = measure
+        self._frames = 0
         self._closing = threading.Lock()
 
     def read(self, frames: int) -> NDArray[np.float32] | None:
@@ -80,11 +123,18 @@ class FfmpegDecoder:
         raw = raw[: len(raw) - len(raw) % FRAME_BYTES]
         if raw:
             whole = len(raw) // FRAME_BYTES
+            self._frames = min(self._frames + whole, RATE)
             return np.frombuffer(raw, np.float32).reshape(whole, CHANNELS)
-        code = self._child.wait(EXIT_S)
+        code = exit_of(
+            self._child,
+            (0,) if self._frames else (),
+            frames=self._frames,
+            streaming=self._streaming,
+            **self._measure,
+        )
         if code == 0:
             return None
-        raise RuntimeError(f"ffmpeg did not exit with code 0: {code}")
+        raise FfmpegFailed(code)
 
     def close(self) -> None:
         with self._closing:
@@ -93,13 +143,14 @@ class FfmpegDecoder:
 
 
 class StreamDecoder(FfmpegDecoder):
+    _streaming = True
     _first = True
 
     def read(self, frames: int) -> NDArray[np.float32] | None:
         if not self._first:
             return super().read(frames)
         self._first = False
-        timeout = threading.Timer(FREEZE_S, self._child.kill)
+        timeout = threading.Timer(FREEZE_S, self._child.kill, ["frozen"])
         timeout.start()
         try:
             return super().read(frames)
@@ -118,7 +169,11 @@ class ProgressiveDecoder(StreamDecoder):
     def _copy(self) -> None:
         try:
             for data in self._stream.blocks(self._stopped):
-                self._child.write(data)
+                try:
+                    self._child.write(data)
+                except OSError:
+                    self._child.kill("gone")
+                    return
         except OSError:
             self._child.kill()
         finally:
@@ -145,8 +200,10 @@ def decoder(ffmpeg: Path) -> OpenDecoder:
 
 def duration_of(ffmpeg: Path, stream: str, limit: float) -> float | None:
     argv = [str(ffmpeg), "-nostdin", "-hide_banner", *network(stream), "-i", stream]
-    found = DURATION.search(spawn_below_normal_with_stderr(argv, limit).stdout.read())
+    child = spawn_below_normal_with_stderr(argv, limit)
+    found = DURATION.search(child.stdout.read())
     if found is None:
+        exit_of(child, (1,), streaming=over_http(stream), measures_duration=1)
         return None
     hours, minutes, seconds = map(float, found.groups())
     return hours * 3600 + minutes * 60 + seconds
@@ -156,7 +213,7 @@ def waveform_decoder(ffmpeg: Path) -> Callable[[str], Decoder]:
     def open_waveform(stream: str) -> Decoder:
         head = [str(ffmpeg), "-nostdin", "-v", "error", "-i", stream, "-vn"]
         tail = ["-f", "f32le", "-ac", str(CHANNELS), "-ar", str(int(WAVE_RATE)), "-"]
-        return FfmpegDecoder(spawn_below_normal([*head, *tail]))
+        return FfmpegDecoder(spawn_below_normal([*head, *tail]), draws_waveform=1)
 
     return open_waveform
 
@@ -198,6 +255,8 @@ class FileLoudness:
                 return None
             self._children[stream] = child
         found = INTEGRATED.findall(child.stdout.read())
+        good = (0,) if found else ()
+        exit_of(child, good, streaming=False, measures_loudness=1)
         if not found or float(found[-1]) <= GATE_LUFS:
             return None
         return float(found[-1])
