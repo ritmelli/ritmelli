@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "reportArgumentType", "time": "2026-12-26T19:35:32+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/ports/session/run_child_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T19:35:32+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "3914db0888144352b327c1ca754ab9b3c12b269107de67fc98444dab4684bd36"
+  "fingerprint": "47183df4f3a8a39fac0de1ef973e2fe6e7f9baeef8db13eabae849a7468891c2"
 }
