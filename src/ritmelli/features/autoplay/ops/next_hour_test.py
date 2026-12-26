@@ -27,7 +27,7 @@ def test_a_saved_song_keeps_its_place_in_the_list() -> None:
     assert next_hour(listed, queue, 5) == [first, CASED, HEAD]
 
 
-def test_a_song_whose_cover_was_looked_up_enters_as_itself_or_not_at_all() -> None:
+def test_a_song_looked_up_for_a_mix_enters_as_itself_or_not_at_all() -> None:
     other = AlbumTrack("youtube:other000001", "Other", "Artist", None, 240.0)
     looked_up = (VideoAlbumTrack(CAND.hit.ref, other),)
     found = (CAND, Similar(Hit(other.ref, "Other", 240.0, None, None), "song"))
