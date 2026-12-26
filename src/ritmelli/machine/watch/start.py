@@ -71,10 +71,7 @@ class StallWatch:
         turn, real, worked = map(sub, self._before, before)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
         if held and worked >= turn * WORKED:
-
-            def stall(code: LiteralString, /) -> None:
-                diagnostics.stall(code, opens=True, thread=None, seconds=turn)
-
+            stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
             self._tell(stall, "stall.interpreter", turn)
         elif held:
             suspended = partial(diagnostics.reason, lasted_seconds=turn)
@@ -89,7 +86,7 @@ class StallWatch:
                 part.see(now.awake)
 
     def _tell(
-        self, tell: Callable[[LiteralString], None], code: LiteralString, lasted: float
+        self, tell: Callable[..., object], code: LiteralString, lasted: float
     ) -> None:
         if lasted >= QUIET_S or self._before.awake >= self._quiet_until[code]:
             tell(code)

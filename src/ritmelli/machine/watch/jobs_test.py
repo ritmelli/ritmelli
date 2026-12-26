@@ -1,15 +1,21 @@
+import threading
 from collections.abc import Callable
 from itertools import count
+from queue import SimpleQueue
 from typing import Any
 
 import pytest
 
 from ritmelli.diagnostics import box
+from ritmelli.diagnostics.box_test import Ask
+from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.kernel.effect import RAILS
+from ritmelli.kernel import Effect
+from ritmelli.kernel.effect import RAILS, Executor
 from ritmelli.machine.watch import jobs
 from ritmelli.machine.watch.start import Clocks, StallWatch
 from ritmelli.machine.watch.start_test import NIGHT, SLEPT, Pc, suspended
+from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources.run import RESOLVE_TIMEOUT
 from ritmelli.sources.standby import PREPARE
 
@@ -108,13 +114,99 @@ def test_each_thread_of_a_rail_is_told_apart(told: Tell) -> None:
 def test_a_job_that_holds_the_app_open_is_told_twice_and_without_the_night_asleep(
     recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def held(*turns: Clocks | float, closed: Clocks | float = 0.0) -> list[Any]:
+    def held(*turns: Clocks | float, closed: float = 0.0) -> list[Any]:
         monkeypatch.setitem(box.running, 0, box.Job(0, "box", "skip", 0))
         return Pc(recorded, monkeypatch, 0).told(*turns, closed=closed)
 
     stall = ("stall.box", {"seconds": 5.0})
     ended = ("stall.box", over(6))
     assert held(0.0, 0.0, 0.0, NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]
-    assert held(*[0.0] * 6, closed=NIGHT) == [stall, ("stall.box", over(5))]
-    assert held(NIGHT, *[0.0] * 6) == [SLEPT, stall, ended]
+    assert held(*[0.0] * 6, closed=9.0) == [stall, ("stall.box", over(5))]
     assert held(9.0, *[0.0] * 6) == [suspended(10.0), stall, ended]
+
+
+def look(watched: jobs.Jobs, /, *turns: float) -> None:
+    for now in turns:
+        for each in watched.threads(now):
+            each.see(now)
+
+
+def stuck_in(stall: Record, /) -> set[str]:
+    """The functions the one thread marked in this line stands in."""
+    [stuck] = [each for each in stall["threads"] if "stuck" in each]
+    return {each["function"] for each in stuck["frames"]}
+
+
+def test_two_effects_stuck_on_one_rail_are_each_told_with_its_own_thread_marked(
+    recorded: Told,
+) -> None:
+    entered, left = SimpleQueue[None](), threading.Event()
+
+    def resolves(*_given: object) -> None:
+        entered.put(None)
+        left.wait()
+
+    def searches(*_given: object) -> None:
+        entered.put(None)
+        left.wait()
+
+    kinds = type("Resolve", (Effect,), {}), type("Search", (Effect,), {})
+    runs = zip(kinds, (resolves, searches), strict=True)
+    railed = box.railed({kind: Executor(kind, "sources", run) for kind, run in runs})
+    asked = Ask(" ".join(SECRETS))
+    threads = [
+        threading.Thread(target=each.run, args=(asked, None), daemon=True)
+        for each in railed.values()
+    ]
+    for each in threads:
+        each.start()
+        entered.get(timeout=1)
+    watched = jobs.Jobs()
+    look(watched, 0.0, 60.0)
+    left.set()
+    for each in threads:
+        each.join()
+    ours = {"resolves", "searches"}
+    stands = {e["job"]: stuck_in(e) & ours for e in recorded if not callable(e)}
+    assert stands == {"Resolve": {"resolves"}, "Search": {"searches"}}
+    assert not [each for each in SECRETS if each in str(recorded)]
+
+
+def test_a_job_that_ends_while_its_lines_are_taken_is_not_told(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its thread takes another job of the same name, and after that one it waits. The
+    third job there does not end, and is told."""
+    entered, left = SimpleQueue[None](), SimpleQueue[None]()
+    threads = threading.enumerate
+
+    def held(*_given: object) -> None:
+        entered.put(None)
+        left.get()
+
+    def rail() -> None:
+        run = box.railed({Ask: Executor(Ask, "devices", held)})[Ask].run
+        run(Ask("first"), print)
+        run(Ask("second"), print)
+        held()
+        run(Ask("third"), print)
+
+    def taken() -> list[threading.Thread]:
+        left.put(None)
+        entered.get(timeout=1)
+        return threads()
+
+    thread = threading.Thread(target=rail, daemon=True)
+    thread.start()
+    entered.get(timeout=1)
+    monkeypatch.setattr(threading, "enumerate", taken)
+    watched = jobs.Jobs()
+    look(watched, 0.0, 30.0, 31.0, 61.0, 62.0)
+    assert all(map(callable, recorded))
+    monkeypatch.setattr(threading, "enumerate", threads)
+    taken()
+    look(watched, 63.0, 93.5)
+    left.put(None)
+    thread.join(1)
+    [stall] = [each for each in recorded if not callable(each)]
+    assert stall["numbers"] == {"seconds": 30.5}
