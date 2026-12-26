@@ -11,7 +11,7 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged, OpenDevices
 FOLLOWS = ("default", "default")
 ONLY_CABLE = DeviceListChanged(("Cable Out",), ("Buds",), "Cable Out", "Buds")
 CABLES = DeviceListChanged(
-    ("Cable Out", "Mic", "Usb"), ("Phones", "Cable In"), "Cable Out", "Cable In"
+    ("Cable Out", "", "Mic", "Usb"), ("Phones", "Cable In"), "Cable Out", "Cable In"
 )
 USB = DeviceListChanged(("Mic", "Usb"), ("Phones",), "Usb", "Phones")
 BUDS = DeviceListChanged(("Cable Out", "Mic"), ("Phones", "Buds"), "Cable Out", "Buds")
