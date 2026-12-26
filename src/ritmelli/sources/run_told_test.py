@@ -29,6 +29,7 @@ TEXT = f"[youtube] {' '.join(SECRETS)} is not available"
 BOT = "Sign in to confirm you're not a bot"
 HIT = effects.Hit(LINK, "Nome Secreto", 158.0, "fulano", None)
 SECOND = Resolve(LINK, attempt=2, lane="transition.next")
+TEMPO = Resolve(LINK, lane="autoplay.tempo")
 SIMILAR = effects.FindSimilar(LINK, 5, 60.0, 600.0)
 SEARCH = effects.SearchTracks("busca secreta", 2, 0)
 SONGS = effects.FindSongs("busca secreta", 3)
@@ -36,6 +37,7 @@ ASKED: dict[str, Callable[[Emit], None]] = {
     "stream": lambda emit: run.resolve(Resolve(LINK, lane="deck.load"), emit),
     "next": lambda emit: run.resolve(SECOND, emit),
     "analysis": lambda emit: run.resolve(Resolve(LINK, lane="library.analyze"), emit),
+    "analysis of a tempo": lambda emit: run.resolve(TEMPO, emit),
     "similar": lambda emit: run.find_similar(SIMILAR, emit),
     "album": lambda emit: run.find_album_track(effects.FindAlbumTrack(HIT, ""), emit),
     "channel": lambda emit: run.find_channel(effects.FindChannel(LINK), emit),
@@ -100,9 +102,10 @@ def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a
         for ask in ASKED.values():
             ask(lambda _: None)
     told, faults = recorded[: len(HOW) * len(ASKED)], recorded[len(HOW) * len(ASKED) :]
-    assert codes(told) == [f"source.{n}_{how}" for how in HOW.values() for n in ASKED]
-    first = {"attempt": 1, "recommended": 0}
-    numbers = [first, first | {"attempt": 2}, {"attempt": 1}, *[{}] * (len(ASKED) - 3)]
+    names = [name.split()[0] for name in ASKED]
+    assert codes(told) == [f"source.{n}_{how}" for how in HOW.values() for n in names]
+    first, analysis = {"attempt": 1, "recommended": 0}, {"attempt": 1}
+    numbers = [first, first | {"attempt": 2}, *[analysis] * 2, *[{}] * (len(ASKED) - 4)]
     assert [each["numbers"] for each in told] == numbers * len(HOW)
     places = "resolve similar album_track channel search songs download".split()
     assert [(each["where"], each["opens"]) for each in faults] == [
@@ -196,7 +199,7 @@ def test_a_standby_that_fails_too_tells_how_before_the_address(
     assert codes(recorded)[1::2] == ["source.stream_refused"] * len(standbys)
 
 
-def test_a_child_that_ends_without_an_answer_is_late_only_once_its_time_is_over(
+def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded: Told
 ) -> None:
     plant_source(monkeypatch)
@@ -206,7 +209,7 @@ def test_a_child_that_ends_without_an_answer_is_late_only_once_its_time_is_over(
     child = Mock()
     opened = Mock(return_value=child)
     monkeypatch.setattr(children, "open_child", opened)
-    late = 5.0 + run.FIND_TIMEOUT - 0.1
+    late = 5.0 + run.FIND_TIMEOUT - children.EARLY
     for name, at in (("similar", late - 0.1), ("similar", late), ("download", 9e9)):
         now[0] = 5.0
         ASKED[name](lambda _: None)
