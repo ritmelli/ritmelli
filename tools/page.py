@@ -7,8 +7,8 @@ commit: a change with no commit shows only in the --mock of the app. FOLDER must
 exist, and the folder it goes in must. It appears whole, in one move, or not at all: of
 two runs to one FOLDER, the last to end stops with an error. A run that fails, or that a
 Ctrl+C stops, leaves nothing else. One that is killed, or whose cleanup the system
-refuses, can leave a ritmelli-page-... folder beside it, and the next one works. The app
-saves no bytecode here: a full disk cuts it, and Python stops at a cut file. The version
+refuses, can leave a ritmelli-page-... folder beside it, and the next one works. The
+tool saves no bytecode: a full disk cuts it, and Python stops at a cut file. The version
 is the tag of that commit, which SOURCE.txt points to. The link is the address of the
 app from that of the page, so it ends in /."""
 
@@ -22,14 +22,14 @@ from pathlib import Path
 from shutil import rmtree
 from uuid import uuid4
 
-from check import ran
-
 ROOT = Path(__file__).parents[1]
 ARCHIVE = "git --git-dir=.git -c core.attributesFile= archive HEAD LICENSE src ui"
 NO_PAGE = "no page written: it comes from the commit that this clone is on, and git"
 
 
 def committed() -> bytes:
+    from check import ran
+
     try:
         done = ran(ROOT, [*ARCHIVE.split()])
     except FileNotFoundError:

@@ -138,7 +138,7 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
         signal.raise_signal(signal.SIGINT)
         shutil.rmtree(folder, ignore_errors)
 
-    planted(Path("site"), {"by_hand/file": ""})
+    planted(Path("site"), {"other/file": ""})
     before = folders_and_files()
     stop = KeyboardInterrupt("it failed")
     refuse = mock.Mock(side_effect=PermissionError(errno.EACCES, "it failed"))
@@ -162,11 +162,7 @@ def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_ot
     page.main(["empty/deep", *OPTIONS])
     assert [held(Path(out)) for out in outs] == [whole(ui)] * 2
     assert [sorted(os.listdir(out)) for out in outs] == [TOP] * 2
-    assert os.listdir("empty") + sorted(os.listdir("site")) == [
-        "deep",
-        "by_hand",
-        "new",
-    ]
+    assert os.listdir("empty") + sorted(os.listdir("site")) == ["deep", "new", "other"]
     assert len({(p.is_dir(), p.stat().st_mode) for p in Path("site").rglob("*")}) == 2
 
 
