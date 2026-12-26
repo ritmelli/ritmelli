@@ -7,6 +7,7 @@ from ritmelli.features.playback.ops.positioned import positioned
 from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import Anchor, PlaybackState, SwapAsked, Track
 from ritmelli.features.queue.ops.follow import follow
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.video_of import video_of
@@ -22,7 +23,14 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
     new = Record(
-        video, hit.title, hit.duration, youtube_id, hit.thumb, hit.channel, event.added
+        video,
+        hit.title,
+        hit.duration,
+        youtube_id,
+        hit.thumb,
+        hit.channel,
+        event.added,
+        from_youtube=event.of.ref == hit.ref and from_youtube(hit.ref),
     )
     shelf = library.shelf
     record = next((each for each in shelf if each.id == video), new)

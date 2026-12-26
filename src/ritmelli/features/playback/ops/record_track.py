@@ -10,5 +10,12 @@ def record_track(state: State, record: Record, /) -> Track:
     tempo = tempo_of(state, ref)
     video = track_video(state, ref)
     return Track(
-        ref, record.title, record.duration, record.channel, record.thumb, tempo, video
+        ref,
+        record.title,
+        record.duration,
+        record.channel,
+        record.thumb,
+        tempo,
+        video,
+        from_youtube=record.from_youtube,
     )

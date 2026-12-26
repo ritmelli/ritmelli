@@ -1,6 +1,6 @@
 [seed.library]
 shelf = [
-    {id = "r1", title = "One", duration = 20.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00"},
+    {id = "r1", title = "One", duration = 20.0, youtube_id = "aaaaaaaaaaa", thumb = "", channel = "", added = "2000-01-01T00:00:00", from_youtube = true},
 ]
 
 [[step]]
@@ -12,4 +12,4 @@ args = {id = "r1", short_title = "Horn"}
 restart = true
 
 [[step]]
-state = {"library.shelf" = [{short_title = "Horn"}]}
+state = {"library.shelf" = [{short_title = "Horn", from_youtube = true}]}

@@ -34,7 +34,8 @@ def similar(video: str, kind: str | None = "song", /) -> Similar:
 
 def entry(qid: str, video: str, kind: str | None = "song", /) -> Entry:
     ref = f"youtube:{video}"
-    return Entry(qid, ref, video, 200.0, "Channel", similar=True, kind=kind)
+    mine = Entry(qid, ref, video, 200.0, "Channel", similar=True, kind=kind)
+    return replace(mine, from_youtube=True)
 
 
 FOUND = SimilarFound(ASKED, tuple(map(similar, (*VIDEOS, "past0000003"))))
@@ -87,6 +88,7 @@ def test_a_video_looked_up_before_takes_its_answer_and_only_a_new_one_asks() -> 
         .put(AutoplayState(looked_up=looked_up))
     )
     swapped = Entry("q5", album.ref, "Song", 238.0, "Artist", similar=True, kind="song")
+    swapped = replace(swapped, from_youtube=True)
     added = (swapped, entry("q6", clips[1], "video"), entry("q7", clips[2], "video"))
     filled = QueueState(items=(TAIL[0], *added), next_qid=8)
     autoplay = AutoplayState(found=tracks, found_of=ASKED.ref, looked_up=looked_up)

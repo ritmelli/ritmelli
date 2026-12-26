@@ -4,6 +4,7 @@ from ritmelli.audio.effects import ResumeDeck
 from ritmelli.features.autoplay.state import AutoplayState, TempoAsked, VideoTempo
 from ritmelli.features.library.state import LibraryState, Record, Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.entry_of import entry_of
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.request.on_tracks_found import Requested, tracks_found
 from ritmelli.kernel import Outcome, Rejected, State
@@ -17,7 +18,15 @@ SHELF = State().put(LibraryState(shelf=(replace(R1, tempo=TEMPO), R2)))
 ONE = Hit("youtube:dQw4w9WgXcQ", "One (video)", 181.0, None, None)
 TWO = Hit("youtube:abcdefghijk", "Two (video)", 201.0, None, None)
 NEW = Hit("youtube:zyxwvutsrqp", "New", 90.0, "Channel", "mock:thumb")
-NEW_TRACK = Track(NEW.ref, "New", 90.0, "Channel", "mock:thumb", video="zyxwvutsrqp")
+NEW_TRACK = Track(
+    NEW.ref,
+    "New",
+    90.0,
+    "Channel",
+    "mock:thumb",
+    video="zyxwvutsrqp",
+    from_youtube=True,
+)
 MEASURED = AutoplayState(analyzed=(VideoTempo(NEW.ref, TEMPO),))
 SHELF_ONE = Track(
     "shelf:r1", "One", 180.0, "Channel", "mock:cover", TEMPO, R1.youtube_id
@@ -25,9 +34,7 @@ SHELF_ONE = Track(
 ZERO = Track("mock:zero", "Zero")
 Q1 = Entry("q1", "mock:one", "One")
 SIMILAR = Entry("q2", "mock:two", "Two", similar=True)
-QUEUED = Entry(
-    "q5", NEW.ref, "New", 90.0, "Channel", "mock:thumb", video=NEW_TRACK.video
-)
+QUEUED = replace(entry_of(NEW_TRACK), qid="q5")
 HEARD = Hit("youtube:heard123456", "Heard", 100.0, None, None)
 LIVE = Hit("youtube:livelive123", "Tide (Ao Vivo)", 100.0, None, None)
 LIVE_REMIX = Hit("youtube:liveremix12", "Tide (Ao Vivo) [Remix]", 100.0, None, None)
@@ -53,10 +60,10 @@ def exact(text: str, hits: tuple[Hit, ...]) -> Outcome[Requested]:
     return tracks_found(State(), TracksFound(searched, hits))
 
 
-def plays(hit: Hit) -> Outcome[Requested]:
+def plays(hit: Hit, start: State | None = None) -> Outcome[Requested]:
     video = hit.ref.removeprefix("youtube:")
     track = Track(hit.ref, hit.title, hit.duration, hit.channel, hit.thumb, None, video)
-    return asked(State(), track, hit.title)
+    return asked(start or State(), replace(track, from_youtube=True), hit.title)
 
 
 def test_no_hit_is_not_found_and_a_new_hit_plays_now_or_goes_before_similar() -> None:

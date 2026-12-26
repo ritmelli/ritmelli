@@ -7,7 +7,7 @@ from ritmelli.features.queue.state import DeckAsked
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.testing import run
 
-R1 = Record("r1", "One", 200.0, None, "cover", "Channel", "", last_position=42.0)
+R1 = Record("r1", "One", 200.0, None, "cover", "Channel", "", 42.0, from_youtube=True)
 DECK = Played(on_top=False)
 BPM = Tempo(98.0, None)
 LINK = "https://example.com/one"
@@ -22,13 +22,14 @@ def test_a_record_the_shelf_lacks_is_refused() -> None:
 def test_resume_plays_from_the_last_position_and_the_same_record_keeps_repeat() -> None:
     deck = PlaybackState(Track("shelf:r1", "One"), repeat=True)
     start = State().put(LibraryState(shelf=(R1,))).put(deck)
-    asked = DeckAsked(Track("shelf:r1", "One", 200.0, "Channel", "cover"), 42.0, True)
+    one = Track("shelf:r1", "One", 200.0, "Channel", "cover", from_youtube=True)
+    asked = DeckAsked(one, 42.0, True)
     played = run(start, Play("r1", resume=True))
     assert played == Outcome(start, events=(asked,), result=DECK)
 
 
 def test_a_record_of_no_length_plays_from_0_with_repeat_and_its_link() -> None:
-    record = replace(R1, duration=None, youtube_id="1234567890", tempo=BPM)
+    record = replace(R1, duration=None, tempo=BPM, from_youtube=False)
     got = Download(
         f"youtube:{LINK}", "download", "One", "done", 1.0, None, "r1", False, 0
     )

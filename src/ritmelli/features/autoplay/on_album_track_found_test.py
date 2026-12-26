@@ -49,7 +49,8 @@ def test_the_album_track_takes_the_place_of_the_similar_video_which_then_stays_o
     album = Entry(
         "q3", ALBUM, "Song", 238.0, "Artist", thumb, similar=True, kind="song"
     )
-    swapped = replace(QUEUE, items=(CHOSEN, OTHER, replace(album, tempo=tempo), LAST))
+    album = replace(album, tempo=tempo, from_youtube=True)
+    swapped = replace(QUEUE, items=(CHOSEN, OTHER, album, LAST))
     looked_up = (EARLIER, VideoAlbumTrack(CLIP, found(cover).track))
     autoplay = replace(measured, looked_up=looked_up)
     after = start.put(swapped).put(autoplay)
@@ -81,6 +82,7 @@ def test_the_first_album_track_tells_the_transition_and_is_measured() -> None:
     album = Entry(
         "q3", ALBUM, "Song", 238.0, "Artist", COVER, similar=True, kind="song"
     )
+    album = replace(album, from_youtube=True)
     looked_up = (VideoAlbumTrack(CLIP, found(COVER).track),)
     after = start.put(QueueState(items=(album, OTHER))).put(
         AutoplayState(

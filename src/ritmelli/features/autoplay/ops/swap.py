@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.left_out import left_out
 from ritmelli.features.autoplay.ops.tempo_of import tempo_of
+from ritmelli.features.queue.ops.from_youtube import from_youtube
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import State
 from ritmelli.sources.effects import AlbumTrack
@@ -32,4 +33,5 @@ def swapped(state: State, entry: Entry, track: AlbumTrack | None, /) -> Entry:
         thumb=track.cover or entry.thumb,
         kind="song",
         tempo=tempo_of(state, track.ref),
+        from_youtube=from_youtube(track.ref),
     )

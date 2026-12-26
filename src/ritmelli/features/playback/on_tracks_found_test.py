@@ -6,7 +6,8 @@ from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import Hit, SearchTracks, TracksFound
 
 ASKED = SearchTracks("two", 1, 0)
-TWO = Hit("mock:two", "Two", 180.0, "Mock", "thumb")
+VIDEO = "bbbbbbbbbbb"
+TWO = Hit(f"youtube:{VIDEO}", "Two", 180.0, "Mock", "thumb")
 HORN = Record("r1", "Horn", 5.0, "aaaaaaaaaaa", None, None, "2000-01-01")
 START = State().put(LibraryState(shelf=(HORN,)))
 
@@ -23,8 +24,12 @@ def test_no_hit_or_a_first_hit_longer_than_a_day_refuses() -> None:
 
 def test_the_first_hit_plays_and_downloads() -> None:
     shelved = Hit("youtube:aaaaaaaaaaa", "Horn (video)", 5.0, None, None)
-    two = Track("mock:two", "Two", 180.0, "Mock", "thumb")
-    asked = (DeckAsked(two, 0.0, False), DownloadAsked("mock:two", "Two"))
+    two = Track(TWO.ref, "Two", 180.0, "Mock", "thumb", video=VIDEO, from_youtube=True)
+    asked = (DeckAsked(two, 0.0, False), DownloadAsked(TWO.ref, "Two"))
     assert tracks_found(START, TracksFound(ASKED, (TWO, shelved))) == Outcome(
         START, events=asked
+    )
+    horn = Track("shelf:r1", "Horn", 5.0, video="aaaaaaaaaaa")
+    assert tracks_found(START, TracksFound(ASKED, (shelved,))) == Outcome(
+        START, events=(DeckAsked(horn, 0.0, False),)
     )
