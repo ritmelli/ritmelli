@@ -7,10 +7,9 @@ import pytest
 from ritmelli import app
 from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import single_instance
-from ritmelli.machine.build import Build
 from ritmelli.storage.legacy import folder
 from ritmelli.transports import run_journal
-from ritmelli.transports.run_journal_test import told
+from ritmelli.transports.run_journal_test import BUILT, told
 
 
 @pytest.fixture
@@ -76,21 +75,20 @@ def test_an_app_that_does_not_import_records_where_and_then_lets_the_lock_go(
     held.release.side_effect = lambda: kept.extend(told(tmp_path))
     locks = {single_instance.INSTANCE: held}
     monkeypatch.setattr(single_instance, "claim", locks.get)
-    made = Build("1.2.0", "0" * 40, "production")
-    monkeypatch.setattr(run_journal, "build", lambda: made)
+    monkeypatch.setattr(run_journal, "build", lambda: BUILT)
     with pytest.raises(RuntimeError) as raised:
         app.main([])
     [start, fault, end] = kept
     ours = [each["file"] for each in fault["fault"]["frames"] if each["ours"]]
     assert raised.value is broken
-    assert (start["commit"], end["cause"]) == (made.commit, "fault")
+    assert (start["commit"], end["cause"]) == (BUILT.commit, "fault")
     assert (fault["where"], fault["fault"]["type"]) == ("main", "RuntimeError")
     assert ours[-1] == "transports/run.py"
 
 
-@pytest.mark.parametrize("answer", [None, OSError()])
+@pytest.mark.parametrize("answer", [None, AttributeError()])
 def test_an_app_that_does_not_get_the_lock_breaks_the_same_and_records_nothing(
-    answer: OSError | None,
+    answer: AttributeError | None,
     broken: RuntimeError,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
