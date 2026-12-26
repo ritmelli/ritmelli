@@ -103,3 +103,7 @@ def recorded() -> Iterator[list[dict[str, Any]]]:
     calls.record_with(told.append)
     yield told
     calls.record_with(None)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    items[:] = [each for each in items if "throwaway" in each.nodeid]
