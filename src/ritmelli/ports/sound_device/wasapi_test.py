@@ -72,6 +72,7 @@ class Sd:
     refused: int = 0
     streams: list[Stream] = field(default_factory=list[Stream])
     WasapiSettings: type = SimpleNamespace
+    PortAudioError: type[Exception] = PortAudioError
 
     def query_hostapis(self) -> list[dict[str, Any]]:
         defaults = {
