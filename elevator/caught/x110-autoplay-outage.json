@@ -2,7 +2,9 @@
   "caught": [
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T03:46:24+00:00", "tool": "lint-imports"},
     {"file": "src/ritmelli/features/playback/stop_test.py", "rule": "command-cases-packed", "time": "2026-12-26T04:39:49+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T04:41:31+00:00", "tool": "pytest"}
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-26T04:41:31+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/window/on_position_read_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:25:57+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/features/window/shutdown_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:25:57+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "a0ecfedbecbd82406070701182170f763e13d99ae20158536bf010bf46c4eed3"
+  "fingerprint": "0ab921579072e39243688f16e3b309bd95a70c590dc1a42160f1b418cb085530"
 }
