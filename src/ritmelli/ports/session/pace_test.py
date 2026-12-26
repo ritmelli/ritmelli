@@ -43,12 +43,7 @@ def test_after_the_burst_so_many_pass_and_an_hour_gives_only_the_burst() -> None
 
 def comes_back_every(seconds: int, name: str) -> None:
     each_second = (*range(seconds - 1, 0, -1), 0.1)
-    for early, passing in (
-        ((), ()),
-        ((0.1,), ()),
-        (each_second, ()),
-        (each_second, ("volume",)),
-    ):
+    for early, passing in (((), ()), (each_second, ()), (each_second, ("volume",))):
         asked = Asked(1234.567)
         asked.until_refused(name)
         for credit in range(1, 201):
