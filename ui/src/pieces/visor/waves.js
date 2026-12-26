@@ -12,8 +12,8 @@
  *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
- * - waveOf(ref) gives the waveform kept for ref, or null. For a record that replaced its own stream on the deck, it
- *   gives the last waveform of the stream until the one of the file is kept or hush() runs.
+ * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
+ *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
  * - onWave(fn): fn runs after each waveform kept.
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
