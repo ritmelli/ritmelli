@@ -13,6 +13,10 @@ args.quick = {type = "bool | None", default = "None"}
 args.icon = {type = "str | None", default = "None"}
 args.short_title = {type = "str | None", default = "None"}
 
+[command.restore]
+roles = ["pc", "phone"]
+args.id = {type = "str"}
+
 [command.save]
 roles = ["pc", "phone"]
 args.youtube_id = {type = "str | None", default = "None"}
@@ -38,6 +42,7 @@ analyzing = {type = "str | None", default = "None"}
 loudness = {type = "tuple[VideoLoudness, ...]", default = "()", unseen = true}
 youtube_down = {type = "bool", default = "False", shown = ["phone"]}
 channels_asked = {type = "tuple[str, ...]", default = "()"}
+removed = {type = "tuple[Removed, ...]", default = "()", unseen = true}
 
 [type.Download]
 id = {type = "str"}
@@ -72,6 +77,10 @@ short_title = {type = "str | None", default = "None"}
 played_at = {type = "str | None", default = "None"}
 icon = {type = "str | None", default = "None"}
 from_youtube = {type = "bool", default = "False"}
+
+[type.Removed]
+record = {type = "Record"}
+before = {type = "tuple[str, ...]"}
 
 [type.Tempo]
 start = {type = "float | None"}
