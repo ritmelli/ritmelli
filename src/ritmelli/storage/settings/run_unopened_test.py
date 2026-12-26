@@ -56,7 +56,7 @@ def test_a_save_that_fails_keeps_its_choice_and_the_file_put_there_next_too(
     opened(tmp_path)
     outside = Outside(path, monkeypatch)
     outside.reads = True
-    with pytest.raises(PermissionError):
+    with pytest.raises(PermissionError, match="Permission denied"):
         save("mix.volume", 0.3)
     assert len(outside.waits) == int(disk.TRIES)
     outside.reads = False
