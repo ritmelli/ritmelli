@@ -10,13 +10,14 @@ from numpy.typing import NDArray
 from ritmelli import diagnostics
 from ritmelli.audio import live_input
 from ritmelli.audio.device import Nothing
+from ritmelli.audio.effects import FilterReaderBack, FilterReaderLost
 from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE
 from ritmelli.audio.ring import Chain, Layout, Ring
 from ritmelli.audio.run import attach, on_event
 from ritmelli.audio.sound import Sound
 from ritmelli.audio.tuning import MIC_MAX
-from ritmelli.kernel import Emit
+from ritmelli.kernel import Emit, Event
 from ritmelli.ports.analysis import run as analysis
 from ritmelli.ports.ffmpeg.run import FileLoudness, decoder, waveform_decoder
 from ritmelli.ports.ffmpeg.tuning import WAVE_RATE
@@ -51,6 +52,7 @@ one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
+_read_in: Opened | None = None
 
 
 def _open_mapped[T](
@@ -116,14 +118,55 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
+class _RingOfEachOpening(Ring):
+    _opening: Opened | None = None
+    _began_ms: int | None = None
+    _counts_from_zero = False
+
+    def target(self, value: int) -> None:
+        global _read_in
+        super().target(value)
+        self._counts_from_zero = False
+        opening = _opened
+        if opening is not self._opening:
+            self._opening, self._began_ms = opening, None
+        elif self._began_ms is None:
+            self._began_ms = self._now_ms()
+        elif value != 0 and opening is not _read_in:
+            beats = self._slots[self._alive()]["batida"]
+            self._counts_from_zero = any(beats > self._began_ms)
+            if self._counts_from_zero:
+                _read_in = opening
+
+    def readers(self) -> tuple[int, ...]:
+        return () if self._counts_from_zero else super().readers()
+
+
+def _readers_of_this_opening(post: Emit) -> Emit:
+    back_in: Opened | None = None
+
+    def tell(event: Event) -> None:
+        nonlocal back_in
+        opening = _opened
+        if isinstance(event, FilterReaderBack) and opening is _read_in:
+            back_in = opening
+        of_a_reader = isinstance(event, FilterReaderBack | FilterReaderLost)
+        if not of_a_reader or (opening is not None and opening is back_in):
+            post(event)
+
+    return tell
+
+
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
-    global _opened, _sound
+    global _opened, _sound, _last_target
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
 
     def open_ring() -> tuple[Ring, Callable[[], None]] | None:
         return _open_mapped(
-            layout.map, layout.size, lambda memory: Ring(memory, layout, tick_ms)
+            layout.map,
+            layout.size,
+            lambda memory: _RingOfEachOpening(memory, layout, tick_ms),
         )
 
     sound = _sound = Sound(
@@ -143,15 +186,16 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     try:
         opened, target = _open(sd, setup.mic, setup.headphones)
     except Exception as error:
+        _last_target = 0
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened = opened
+        _opened, _last_target = opened, target
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
     loudness = FileLoudness(setup.ffmpeg)
-    attach(sound, post, loudness.measure)
+    attach(sound, _readers_of_this_opening(post), loudness.measure)
     sound.downbeat = open_downbeat(setup.downbeat)
     sound.start()
     analysis.use(setup.ffmpeg, setup.downbeat)
@@ -181,10 +225,10 @@ def started() -> bool:
 
 
 def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
-    global _opened
+    global _opened, _last_target
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), 0)
+    _sound.use(Nothing(), _last_target)
     old, _opened = _opened, None
     if old is not None:
         old.close()
@@ -192,8 +236,9 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    _opened = opened
+    _last_target = target
     _sound.use(opened.device, target)
+    _opened = opened
     return opened, target
 
 
