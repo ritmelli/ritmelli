@@ -42,6 +42,16 @@
 #dock .on-deck small { margin-top: 1px; }
 #dock :is(.time, .crossed) { display: block; height: 3.5px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 24%); }
 #dock :is(.time, .crossed)::before { content: ""; display: block; width: calc(var(--f, 0) * 100%); height: 100%; border-radius: inherit; background: #FFF; }
+/* In a contrast theme the filled part is a bar in the color of a selection and the rest a line, since two colors of a
+   theme may be close to each other. */
+@media (forced-colors: active) {
+  #dock :is(.time, .crossed) {
+    --end: calc(var(--f, 0) * 100%); forced-color-adjust: none;
+    background: linear-gradient(to right, Highlight var(--end), transparent 0),
+      linear-gradient(to right, transparent var(--end), CanvasText 0) center / 100% 1px no-repeat;
+  }
+  #dock :is(.time, .crossed)::before { content: none; }
+}
 #dock .line { display: flex; align-items: center; gap: 10px; }
 #dock .words { flex: 1; min-width: 0; }
 #dock[data-crossing] .next-up small { overflow: hidden; text-overflow: ellipsis; }

@@ -337,6 +337,7 @@
 #shelf fieldset label { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--text-soft); }
 @media (hover: hover) { #shelf fieldset label:hover { background: rgb(255 255 255 / 12%); } }
 #shelf fieldset label:has(:checked) { background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%); color: white; }
+@media (forced-colors: active) { #shelf fieldset label:has(:checked) { color: HighlightText; background: Highlight; } }
 #shelf fieldset label:has(:focus-visible) { outline: 2px solid var(--text); }
 #shelf fieldset svg { width: 20px; height: 20px; }
 #shelf form p:last-child { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
