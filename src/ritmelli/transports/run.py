@@ -24,7 +24,7 @@ from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
 from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -33,6 +33,7 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
+from ritmelli.health import shelf_gone
 from ritmelli.health import watch as health
 from ritmelli.kernel import Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
@@ -176,6 +177,7 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     """Starts the sources, and gives the keeper with the state the app opens with and
     the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
+    shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
         consent.started(
             loaded[TelemetryState],

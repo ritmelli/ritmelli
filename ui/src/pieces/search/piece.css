@@ -95,6 +95,10 @@
   display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%;
   background: var(--accent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
+/* In a contrast theme an edge in the background of the theme shows the lamp over a cover, where it lies on the phone. */
+@media (forced-colors: active) {
+  #search .lamp { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1px Canvas; }
+}
 #search .sub .lamp { width: 8px; height: 8px; }
 #search .status .lamp { margin-right: 9px; vertical-align: 1px; }
 #search li:not([data-on-deck]) .lamp { display: none; }
@@ -109,7 +113,7 @@
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
 }
-#search .queue { color: rgb(237 246 255 / 90%); }
+#search .queue { grid-column: 3; color: rgb(237 246 255 / 90%); }
 #search li svg { width: 22px; height: 22px; }
 #search .gauge > * { grid-area: 1 / 1; }
 #search .save .ring {
