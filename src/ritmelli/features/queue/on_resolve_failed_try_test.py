@@ -68,12 +68,14 @@ def test_the_track_tried_after_the_wait_waits_again_when_it_fails() -> None:
 def test_a_song_passed_over_while_a_link_played_counts_once_on_the_deck() -> None:
     one = Track("youtube:bbbbbbbbbbb", "One")
     link = Track("youtube:https://soundcloud.com/artist/track", "Link")
-    queue = QueueState(items=NEXT, history=(one,), played=(one.ref,))
-    passed = passed_over(State().put(PlaybackState(link, "playing")).put(queue))
-    assert passed is not None
-    start = passed.state.put(SIMILAR[PlaybackState])
-    second = resolve_failed(start, OFFLINE).state
-    played = (NEXT[0].ref, one.ref, DROPPED.ref, NEXT[1].ref)
-    after = start.put(replace(queue, items=NEXT[2:], played=played))
-    after = after.put(AutoplayState(last_similar=NEXT[1].ref))
-    assert resolve_failed(second, OFFLINE) == waits(after, "Similar 3")
+    on_air = State().put(PlaybackState(link, "playing"))
+    for history, before in (((one,), (one.ref,)), ((), ())):
+        queue = QueueState(items=NEXT, history=history, played=before)
+        passed = passed_over(on_air.put(queue))
+        assert passed is not None
+        start = passed.state.put(SIMILAR[PlaybackState])
+        second = resolve_failed(start, OFFLINE).state
+        played = (NEXT[0].ref, *before, DROPPED.ref, NEXT[1].ref)
+        after = start.put(replace(queue, items=NEXT[2:], played=played))
+        after = after.put(AutoplayState(last_similar=NEXT[1].ref))
+        assert resolve_failed(second, OFFLINE) == waits(after, "Similar 3")

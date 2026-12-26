@@ -47,9 +47,9 @@ def _similar_failed(state: State, reason: str, /) -> Outcome[Result]:
     retired, _ = retire(state)
     left = retired.put(replace(retired[QueueState], history=history))
     refused = play_failed(left, "queue.play_failed", detail=reason)
-    passed = state[TransitionState].passed
+    passed, played = state[TransitionState].passed, left[QueueState].played
     row = failed_in_a_row(left) + (passed.count if passed else 0)
-    few = row < FAILURES_BEFORE_WAIT
+    few = min(row, len(played)) < FAILURES_BEFORE_WAIT
     if few and (advanced := went_on(state)):
         queue = replace(advanced.state[QueueState], history=history)
         return replace(
