@@ -72,7 +72,6 @@ class LibraryState:
 class DownloadAsked(Event, feature="library"):
     ref: str
     label: str
-    play: bool
 
 
 @dataclass(frozen=True)

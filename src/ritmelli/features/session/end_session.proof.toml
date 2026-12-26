@@ -1,0 +1,21 @@
+[seed.session]
+ready = true
+current = {place = "Saturday crew / General", status = "on", voice = false}
+
+[[step]]
+role = "remote"
+command = "end_session"
+args = {}
+reply = {ok = false, status = 403}
+
+[[step]]
+role = "phone"
+command = "end_session"
+args = {}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "session_voice"
+args = {on = false}
+reply = {ok = false, status = 409, error = {key = "session.not_on"}}
