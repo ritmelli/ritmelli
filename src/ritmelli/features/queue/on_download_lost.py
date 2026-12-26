@@ -20,7 +20,8 @@ def download_lost(state: State, event: DownloadLost, /) -> Outcome[Result]:
         ):
             failed = stream_failed(errored(state, None), event.reason, None)
             stop = StopDeck(lane="deck.load")
-            effects = (stop, *failed.effects)
+            sent = failed.effects
+            effects = sent if stop in sent else (stop, *sent)
             return Outcome(failed.state, effects=effects, events=failed.events)
         case _:
             return Outcome(state)
