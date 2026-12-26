@@ -25,6 +25,7 @@ from ritmelli.audio.messages import (
     DuckGame,
     Ended,
     Failed,
+    Fed,
     HandedOver,
     Held,
     Hold,
@@ -63,7 +64,8 @@ class Loaded:
     started: bool = False
     over: bool = False
     paused: bool = False
-    fed: bool = False
+    says_starved: bool = False
+    starved: bool = False
     cued: bool = False
     played: int = 0
     jump: Jump | None = None
@@ -108,6 +110,7 @@ class Mixer:
         tone_hz: float,
         tone_db: float,
         tone_ramp_s: float,
+        duck_back_db_s: float,
     ) -> None:
         self._decks = decks
         self.splice = splice
@@ -140,7 +143,7 @@ class Mixer:
         self._most = most
         self._on_top: list[OnTop] = []
         self._ducking: tuple[float, int] | None = None
-        self._ducked = 1.0
+        self._ducked, self._back = 1.0, 10 ** (duck_back_db_s * BLOCK / RATE / 20)
         t = np.arange(int(tone_s * RATE)) / RATE
         edges = np.minimum(1.0, np.minimum(t, tone_s - t) / tone_ramp_s)
         tone = 10 ** (tone_db / 20) * np.sin(2 * np.pi * tone_hz * t) * edges
@@ -183,8 +186,9 @@ class Mixer:
         self._limiter.limit(self._music, self._raw)
         self._on_top = [on_top for on_top in self._on_top if self._plays(on_top)]
         ducking = self._ducking
-        duck = ducking[0] if ducking is not None and self.frame < ducking[1] else 1.0
-        track = max(self._gain * duck, self._music_level)
+        goal = ducking[0] if ducking is not None and self.frame < ducking[1] else 1.0
+        duck = min(goal, self._ducked * self._back)
+        track = max(self._gain, self._music_level) * duck
         np.multiply(self._music, track, out=self._game)
         self._levels.hear("track", self._game)
         np.multiply(self._music, self._gain, out=self._game)
@@ -211,6 +215,7 @@ class Mixer:
         if not (self._music_level or self._voice_level):
             return None
         np.multiply(self._music, self._music_level, out=self._headphones)
+        np.multiply(self._headphones, self._ramp, out=self._headphones)
         if heard is not None:
             np.multiply(heard[:, None], self._voice_level, out=self._voice)
             np.add(self._headphones, self._voice, out=self._headphones)
@@ -325,6 +330,7 @@ class Mixer:
         into = Loaded(
             start.in_token,
             started=True,
+            says_starved=True,
             cued=True,
             played=start.in_from_block,
             measure=measure,
@@ -426,6 +432,8 @@ class Mixer:
         if loaded is None:
             return 0.0
         loaded.paused = paused and not loaded.over
+        if loaded.starved:
+            loaded.says_starved = True
         return self.seconds
 
     def _jump(self, jump: Jump) -> None:
@@ -438,7 +446,8 @@ class Mixer:
         self._limiter.clear()
         self._decks[jump.deck].switch(jump.generation, jump.seconds)
         loaded.over = False
-        loaded.fed = False
+        if not loaded.starved:
+            loaded.says_starved = False
         loaded.jump = jump
         loaded.mark = None
         loaded.played = 0
@@ -472,7 +481,10 @@ class Mixer:
             self._settle(loaded)
             if loaded.paused:
                 return
-            loaded.fed = True
+            if loaded.starved:
+                loaded.starved = False
+                self._outbox.append(Fed(loaded.token))
+            loaded.says_starved = True
             loaded.played += 1
             self._lift(loaded, block)
             self._reach(deck, loaded)
@@ -482,12 +494,10 @@ class Mixer:
         elif failed is not None or (deck.ended and not self._loop):
             self._measured(deck, loaded)
             self._settle(loaded)
-            loaded.over = True
+            loaded.over, loaded.starved = True, False
             self._outbox.append(Ended(loaded.token, self.frame, deck.seconds))
-        elif deck.ended:
-            loaded.fed = False
-        elif loaded.fed:
-            loaded.fed = False
+        elif loaded.says_starved:
+            loaded.says_starved, loaded.starved = False, True
             self._outbox.append(Starved(loaded.token, self.frame))
 
     def _reach(self, deck: Deck, loaded: Loaded) -> None:
