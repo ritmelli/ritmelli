@@ -51,11 +51,11 @@ def versioned(
     return data
 
 
-def write(path: Path, data: Json, /) -> None:
-    write_bytes(path, json.dumps(data, indent=1).encode())
+def write(path: Path, data: Json, tries: float = TRIES, /) -> None:
+    write_bytes(path, json.dumps(data, indent=1).encode(), tries)
 
 
-def write_bytes(path: Path, data: bytes, /) -> None:
+def write_bytes(path: Path, data: bytes, tries: float = TRIES, /) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
@@ -65,7 +65,7 @@ def write_bytes(path: Path, data: bytes, /) -> None:
             file.write(data)
             file.flush()
             os.fsync(file.fileno())
-        for _ in range(int(TRIES) - 1):
+        for _ in range(int(tries) - 1):
             with suppress(PermissionError):
                 os.replace(temporary, path)
                 return

@@ -95,6 +95,9 @@ def test_a_swap_always_refused_gives_up_after_100_tries_and_keeps_the_file(
     with pytest.raises(PermissionError):
         disk.write(target, {"records": []})
     assert len(tries) == 100
+    with pytest.raises(PermissionError):
+        disk.write(target, {"records": []}, 1)
+    assert len(tries) == 101
     assert waits == [0.01] * 99
     assert target.read_bytes() == b"[]"
     assert [path.name for path in tmp_path.iterdir()] == ["shelf.json"]

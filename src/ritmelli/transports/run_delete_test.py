@@ -9,7 +9,8 @@ from ritmelli.transports import run
 from ritmelli.transports.run_data_test import posted
 from ritmelli.transports.run_test import cold, quiet
 
-ROW = {"id": "fixture0001", "title": "One", "added": "2000", "file": "one.webm"}
+IDS = ("one", "two")
+ROWS = [{"id": n, "title": n, "added": "2000", "file": f"{n}.webm"} for n in IDS]
 
 
 @pytest.mark.parametrize("held", [False, True])
@@ -21,15 +22,16 @@ def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_nex
 ) -> None:
     library = tmp_path / "Ritmelli" / "library"
     library.mkdir(parents=True)
-    audio = library / "one.webm"
-    audio.write_text("one", "utf-8")
-    shelf_file = {"version": 1, "records": [ROW], "imported": []}
+    for name in IDS:
+        (library / f"{name}.webm").write_text(name, "utf-8")
+    shelf_file = {"version": 1, "records": ROWS, "imported": []}
     (library / "shelf.json").write_text(json.dumps(shelf_file), "utf-8")
     happened: list[object] = []
     real = Path.unlink
 
     def unlink(path: Path, missing_ok: bool = False) -> None:
-        if path == audio and (held or "sound stopped" not in happened):
+        playing = path.suffix == ".webm" and "sound stopped" not in happened
+        if playing or (held and path.name == "one.webm"):
             raise PermissionError(13, "held")
         real(path, missing_ok)
 
@@ -40,13 +42,15 @@ def test_a_record_deleted_while_it_plays_loses_its_file_as_the_app_closes_or_nex
     running = run.served(0)
     try:
         address = f"127.0.0.1:{running.port}"
-        posted(address, "play", {"id": "fixture0001"})
-        posted(address, "delete", {"id": "fixture0001"})
+        for name in IDS:
+            posted(address, "play", {"id": name})
+            posted(address, "delete", {"id": name})
     finally:
         running.close()
     note = "library/one.webm waits for the next start. [Errno 13] held\n"
-    said = (audio.exists(), capsys.readouterr().err)
-    assert said == (held, note if held else "")
+    left = [path.name for path in library.glob("*.webm")]
+    assert left == (["one.webm"] if held else [])
+    assert capsys.readouterr().err == (note if held else "")
     held = False
     run.served(0).close()
-    assert not audio.exists()
+    assert not [*library.glob("*.webm")]
