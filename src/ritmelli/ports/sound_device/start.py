@@ -1,6 +1,7 @@
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -49,6 +50,7 @@ class SoundSetup(NamedTuple):
 LIVE_INPUT = r"Local\RitmelliLiveInput"
 _opened: Opened | None = None
 _sound: Sound | None = None
+_telling_of_a_reader = Lock()
 
 
 def _open_mapped[T](
@@ -112,18 +114,21 @@ class _NotingRing(Ring):
 def _readers_of_the_open_mic(post: Emit) -> Emit:
     def tell(event: Event) -> None:
         global _reader_news
-        if isinstance(event, FilterReaderBack | FilterReaderLost):
+        if not isinstance(event, FilterReaderBack | FilterReaderLost):
+            post(event)
+            return
+        with _telling_of_a_reader:
             _reader_news = event
-            if _opened is None or _read_target != _last_target:
-                return
-        post(event)
+            if _opened is not None and _read_target == _last_target:
+                post(event)
 
     return tell
 
 
 def report_reader_back(post: Emit) -> None:
-    if isinstance(_reader_news, FilterReaderBack) and _read_target == _last_target:
-        post(_reader_news)
+    with _telling_of_a_reader:
+        if isinstance(_reader_news, FilterReaderBack) and _read_target == _last_target:
+            post(_reader_news)
 
 
 def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:

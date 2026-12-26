@@ -1,5 +1,7 @@
 import sys
+import time
 from functools import partial
+from threading import current_thread, main_thread
 
 import pytest
 
@@ -85,30 +87,37 @@ def test_muted_a_game_that_joins_before_or_during_a_try_reads_the_last_mic_that_
     assert after == [(123, 1), (123, 1), (0, 1)]
 
 
-def test_a_reader_back_during_a_try_is_told_once_it_opens_and_not_when_it_fails(
+def test_a_reader_back_in_a_try_is_told_once_it_opens_and_before_a_later_loss(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
 ) -> None:
     log, posted = logged(monkeypatch), list[Event]()
+    reader = mapping.record["leitor"][0]["dono"]
 
     def game(reads: bool) -> None:
-        mapping.record["leitor"][0]["dono"][0] = reads
+        reader[0] = reads
         laps_are_told(mapping, posted)
+
+    def post(event: Event) -> None:
+        if event == FilterReaderBack() and current_thread() is main_thread():
+            reader[0] = False
+            time.sleep(0.05)
+        posted.append(event)
 
     turns = iter([True, False, True, True])
     portaudio = sys.modules["sounddevice"]
     monkeypatch.setattr(portaudio, "_initialize", lambda: game(next(turns)))
     outcomes = [closing(log, 1), REFUSED, *(closing(log, n) for n in (2, 3, 4))]
     targets = [123, 123, 123, 0]
-    started(monkeypatch, request, log, outcomes, targets, mapping, posted.append)
+    started(monkeypatch, request, log, outcomes, targets, mapping, post)
     game(True)
     game(False)
     for _try in range(4):
-        open_devices(ASKED, posted.append)
+        open_devices(ASKED, post)
         laps_are_told(mapping, posted)
     back, lost, opened = FilterReaderBack, FilterReaderLost, DevicesOpened
     kinds = back | lost | opened | DevicesFailed
     told = [type(event) for event in posted if isinstance(event, kinds)]
-    assert told == [back, lost, DevicesFailed, opened, opened, back, opened]
+    assert told == [back, lost, DevicesFailed, opened, opened, back, lost, opened]
 
 
 def test_a_loss_is_told_only_of_the_open_mic_also_after_a_move_that_never_counts_zero(
@@ -121,10 +130,14 @@ def test_a_loss_is_told_only_of_the_open_mic_also_after_a_move_that_never_counts
         laps_are_told(mapping, posted)
         return posted.count(FilterReaderLost())
 
-    readers["dono"][:2] = True
+    readers["dono"][:2], readers["ep"][0] = True, 0
     outcomes = [closing(log, n) for n in range(4)]
-    targets = [123, 456, 789, 0]
+    targets = [0, 123, 456, 789]
     started(monkeypatch, request, log, outcomes, targets, mapping, posted.append)
+    losses.append(lost())
+    readers["ep"][0] = 123
+    losses.append(lost())
+    open_devices(ASKED, posted.append)
     losses.append(lost())
     open_devices(ASKED, posted.append)
     losses.append(lost())
@@ -134,10 +147,4 @@ def test_a_loss_is_told_only_of_the_open_mic_also_after_a_move_that_never_counts
     losses.append(lost())
     open_devices(ASKED, posted.append)
     losses.append(lost())
-    readers["ep"][1] = 0
-    losses.append(lost())
-    open_devices(ASKED, posted.append)
-    losses.append(lost())
-    readers["dono"][1] = False
-    losses.append(lost())
-    assert losses == [0, 0, 1, 1, 1, 1, 1, 1]
+    assert losses == [0, 0, 0, 0, 1, 1, 1]
