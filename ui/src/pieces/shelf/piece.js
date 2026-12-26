@@ -2,7 +2,7 @@ import { notice, noticeDone } from "../../notice.js";
 import { said } from "../../texts.js";
 import { counted } from "../counted.js";
 import { cover } from "../cover.js";
-import { icon } from "../icons.js";
+import { icon, iconOf } from "../icons.js";
 import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
@@ -13,6 +13,7 @@ import { dragToDock } from "./drag.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
+/** @import { IconName } from "../icons.js" */
 
 const RESUME_PAST_SECONDS = 5;
 const HOLD_MS = 450;
@@ -20,6 +21,7 @@ const HOLD_MOVE_PX = 8;
 const CONTEXT_GUARD_MS = 800;
 const CLICK_GUARD_MS = 400;
 const SHELF_FILE = "library/shelf.json";
+/** @type {readonly ("" | IconName)[]} */
 const SOUND_ICONS = ["", "trumpet", "clap", "smile", "drum", "bell", "trophy", "cricket", "trombone"];
 const ORDERS = ["most_played", "recent", "all"];
 /** The id of a YouTube video. A record downloaded from another site keeps the id of that site as its youtube_id. */
@@ -68,7 +70,7 @@ function made(tag, name, text = "") {
 
 /**
  * @param {string} name
- * @param {string} drawing
+ * @param {IconName} drawing
  * @param {string} [text]
  */
 function item(name, drawing, text = "") {
@@ -83,7 +85,7 @@ export function mount(root, { send, mirror, t }) {
   let order = ORDERS[0];
   const choices = SOUND_ICONS.map((name) => {
     const named = t(`shelf.icon_${name || "default"}`);
-    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${icon(name)}</label>`;
+    return `<label><input class="sr" type="radio" name="icon" value="${name}" aria-label="${named}">${iconOf(name)}</label>`;
   });
   root.innerHTML = `<div id="shelf-unread" class="glass-floating" role="status">${icon("warning")}<div class="files"></div></div>
 <div class="head"><h2>${t("shelf.title")} <span class="count"></span></h2>
