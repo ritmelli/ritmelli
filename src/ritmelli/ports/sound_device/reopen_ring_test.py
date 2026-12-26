@@ -223,6 +223,7 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
     readers["ep"][0] = 123
     open_devices(ASKED, post)
     in_a_lap.wait()
+    filters_give_a_block(mapping, first=2)
     assert pump.told() == [DevicesOpened]
     filters_give_a_block(mapping, True, True, True, first=2)
     assert pump.told() == [BACK]
