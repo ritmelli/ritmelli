@@ -108,7 +108,7 @@ def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
         "place": f"\0\u2028 {kept}{'x' * 22}\u2029\u2028{'x' * 49}\xa0y\u2029",
         "by": f"\u2029\u3000{kept}\r\n\u2028\u2029{'n' * 100}\u2028",
     }
-    sent, event = answer(200, json.dumps(said).encode())
+    sent, event = answer(200, json.dumps(said, indent=1).encode())
     assert event == InviteFound(sent, place=kept + "x" * 71, by=kept + "n" * 72)
 
 
