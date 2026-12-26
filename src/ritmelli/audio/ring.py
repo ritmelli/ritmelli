@@ -1,8 +1,6 @@
 import json
 import math
-import os
 import sys
-import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -309,11 +307,6 @@ class Chain(Protocol):
     def close(self) -> None: ...
 
 
-PLANT = [float(each) for each in os.environ.get("PROOF_LAP_AT", "").split()]
-BORN = time.perf_counter()
-HOLD, FREE = threading.Event(), threading.Event()
-
-
 class Lap:
     def __init__(
         self,
@@ -365,11 +358,6 @@ class Lap:
         self._fx_on = False
 
     def run(self, now: float) -> None:
-        if PLANT and now - BORN > PLANT[0]:
-            PLANT.clear()
-            time.sleep(10)
-        if HOLD.is_set():
-            FREE.wait()
         began = time.perf_counter()
         lap = 0.0 if self._top is None else now - self._top
         self._top = now

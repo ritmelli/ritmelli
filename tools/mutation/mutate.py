@@ -2,7 +2,7 @@ import subprocess
 import sys
 
 ended = []
-for name in ():
+for name in ("laps", "longest"):
     print(f"======== proof/{name}.py", flush=True)
     ended.append(subprocess.run(["uv", "run", "python", f"proof/{name}.py"]).returncode)
     print(f"======== proof/{name}.py exit {ended[-1]}", flush=True)

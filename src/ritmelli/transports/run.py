@@ -1,14 +1,11 @@
 import asyncio
 import gc
-import json
 import logging
-import os
 import secrets
 import shutil
 import socket
 import sys
 import threading
-import time
 import webbrowser
 from asyncio import sleep
 from collections.abc import Awaitable, Callable, Sequence
@@ -20,10 +17,7 @@ from aiohttp import web
 
 import ritmelli.features
 from ritmelli import diagnostics
-from ritmelli.audio import ring
-from ritmelli.audio import run as audio
 from ritmelli.audio.run import meter
-from ritmelli.diagnostics import calls
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
@@ -69,64 +63,6 @@ from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
-HOLDS = os.environ.get("PROOF_HOLD")
-LOOKS: list[float] = []
-
-
-def told(event: str) -> None:
-    """Writes the threads and the frame, on the clock of the journal."""
-    if out := os.environ.get("PROOF_OUT"):
-        heard = meter()
-        said = {
-            "event": event,
-            "up": time.monotonic() - calls.BEGAN,
-            "frame": heard and heard.frame,
-            "threads": [each.name for each in threading.enumerate()],
-        }
-        with open(out, "a", encoding="utf-8") as file:
-            file.write(json.dumps(said) + "\n")
-
-
-def looked():
-    """Only the stall watch asks for the meter by this name."""
-    LOOKS.append(time.monotonic())
-    return meter()
-
-
-def hold() -> None:
-    ring.HOLD.set()
-    time.sleep(0.3)
-    told("sound held")
-
-
-def free() -> None:
-    told("sound let go")
-    ring.HOLD.clear()
-    ring.FREE.set()
-
-
-def held_before_the_watch() -> None:
-    if HOLDS:
-        audio.meter = looked
-    if HOLDS == "still":
-        time.sleep(1)
-        hold()
-        threading.Timer(8, free).start()
-    elif HOLDS:
-        threading.Timer(20, hold).start()
-
-
-def let_go_just_after_a_look() -> None:
-    """So that no turn comes between this and the stop, and only the last look is left."""
-    if HOLDS == "last":
-        seen = len(LOOKS)
-        while len(LOOKS) == seen:
-            time.sleep(0.005)
-        free()
-        time.sleep(0.1)
-        told(f"looks since: {len(LOOKS) - seen - 1}")
-
-
 PORT = 8799
 INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
@@ -296,29 +232,20 @@ def served(port: int, invite: str | None = None, /) -> Served:
     if invite is not None:
         keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
-    held_before_the_watch()
-    told("stall watch starts")
-    off = os.environ.get("PROOF_NO_WATCH")
-    stop_stall_watch = (lambda: None) if off else stall_watch.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
-        told("close begins")
         if not keeper.snapshot().state[WindowState].closing:
             keeper.submit("shutdown", {}, Role.PC, "").result()
         loop.call_soon_threadsafe(closing.set_result, None)
         thread.join()
         loop.close()
         keeper.stop()
-        let_go_just_after_a_look()
-        told("keeper stopped")
         stop_stall_watch()
-        told("watch stopped")
-        ring.FREE.set()
         stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()
-        told("closed")
 
     return Served(given, hosts, runner, loop, close, keeper.post)
 
@@ -406,12 +333,10 @@ def opened(invite: str | None, /) -> int:
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
     built, unread = _built()
-    told("before served")
     with journal(data_folder / "logs", built):
         if unread:
             diagnostics.fault(unread, "build")
         _shown_until_closed(data_folder, invite)
-    told("main ends")
     return 0
 
 
