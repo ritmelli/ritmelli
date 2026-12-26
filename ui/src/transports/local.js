@@ -41,16 +41,14 @@ export async function command(name, args) {
   }
 }
 
-/** Whether the app answers a small request within ANSWER_MS. */
+/** Whether the app answers a small request within ANSWER_MS. Safari before 16 has no AbortSignal.timeout. */
 export async function answers() {
-  const asked = new AbortController();
-  const limit = setTimeout(() => asked.abort(), ANSWER_MS);
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ANSWER_MS);
   try {
-    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: asked.signal })).ok;
+    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: limit.signal })).ok;
   } catch {
     return false;
-  } finally {
-    clearTimeout(limit);
   }
 }
 

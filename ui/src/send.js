@@ -15,14 +15,16 @@ export function noReply() {
 }
 
 /**
- * Sends a command, and never rejects. With the app out of reach it sends nothing and says no reply at once: the network
- * would hold the command, and run it when it comes back. The same goes for a page back in view that still shows the
- * state of before, where a press on Pause could be on a song that is paused by now.
+ * Sends a command, and never rejects. With the card of the app out of reach up, it sends nothing and says no reply at
+ * once: the network would hold the command, and run it when it comes back. The same goes for a page back in view that
+ * still shows the state of before, where a press on Pause could be on a song that is paused by now. The public role has
+ * no card and shows no state, so a code typed there always goes.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
  * @returns {Promise<Reply>}
  */
 export async function send(name, args) {
-  return mirror.online && mirror.current ? command(name, args) : noReply();
+  const now = mirror.role === "public" || (mirror.online && mirror.current);
+  return now ? command(name, args) : noReply();
 }
