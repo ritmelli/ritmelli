@@ -77,6 +77,15 @@ function made(tag, name, text = "") {
 }
 
 /**
+ * What lies at the point of a press: the ref of the result and the button. A row drawn again in its place gives the same.
+ * @param {PointerEvent} press
+ */
+function under({ clientX, clientY }) {
+  const at = document.elementFromPoint(clientX, clientY);
+  return `${at?.closest("li")?.dataset.ref} ${at?.closest("button")?.classList[0]}`;
+}
+
+/**
  * @param {Reply} reply
  */
 function told(reply) {
@@ -152,6 +161,9 @@ export function mount(root, { send, mirror, t }) {
   let timer = 0;
   let opened = false;
   let pressed = false;
+  /** @type {PointerEvent | null} */
+  let touch = null;
+  let touched = "";
   let shelfDrawn = "[]";
   let tailDrawn = "";
   let pane = document.body.dataset.pane;
@@ -447,6 +459,7 @@ export function mount(root, { send, mirror, t }) {
     const video = videoOf(ref);
     const id = ref.startsWith("shelf:") ? ref.slice("shelf:".length) : "";
     const li = document.createElement("li");
+    li.dataset.ref = ref;
     const line = made(video || id ? "button" : "div", "line");
     const from = link ? t("search.pasted_link") : (channel ?? t("search.result.no_channel"));
     const words = made("span", "words");
@@ -613,6 +626,17 @@ export function mount(root, { send, mirror, t }) {
   overlay.addEventListener("click", (event) => {
     if (pressed && event.target === overlay) shut();
   });
+  // A finger clicks what lies under it as it lifts, where a mouse needs the same button at both ends. When the results
+  // changed in between and brought something else to the point where it landed, the click does nothing, as with a mouse.
+  document.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary) return;
+    touch = event.pointerType === "mouse" ? null : event;
+    touched = under(event);
+  }, true);
+  roll.addEventListener("click", (event) => {
+    if (touch && event.detail && under(touch) !== touched) event.stopPropagation();
+    touch = null;
+  }, true);
   document.addEventListener("keydown", (event) => {
     const asked = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
     const target = root.contains(/** @type {Node | null} */ (event.target)) ? null : event.target;
