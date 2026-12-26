@@ -48,9 +48,15 @@ ENHANCEMENTS_OFF = {
 class Stream:
     settings: dict[str, Any]
     state: str = "made"
+    failure: Exception | None = None
+
+    def start(self) -> None:
+        if self.failure is not None:
+            raise self.failure
+        self.state = "open"
 
     def __enter__(self) -> None:
-        self.state = "open"
+        self.start()
 
     def __exit__(self, *_: object) -> None:
         self.state = "closed"

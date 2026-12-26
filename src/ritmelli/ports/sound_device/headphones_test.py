@@ -122,25 +122,27 @@ def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_th
     def opens(**settings: Any) -> Stream:
         if len(sd.streams) > 1:
             during.append(published(mapping))
-            if len(during) == 2:
-                raise TypeError("a mistake of the code")
-        return output(**settings)
+        stream = output(**settings)
+        if len(during) == 2:
+            stream.failure = TypeError("a mistake of the code")
+        return stream
 
     monkeypatch.setattr(sd, "OutputStream", opens)
     look, posted = started(layout, request, fakes)
     run.mute_voice(MuteVoice(True), posted.append)
     assert until(lambda: bool(mapping.record["sem_voz"][0]))
     monkeypatch.setattr(headphones, "monotonic", now)
-    said, seen = posted.copy(), list[tuple[int, int]]()
+    said, seen = posted.copy(), list[tuple[int, int, str]]()
     sd.refused = 1
     for now.return_value in (0, again - 1, again, worked, worked + again - 1):
         sd.streams[-1].end()
         look(BOTH)
-        seen.append((len(during), len(sd.streams)))
+        seen.append((len(during), len(sd.streams), sd.streams[-1].state))
     muted = (123, 1)
-    assert (seen, posted) == ([(1, 2), (1, 2), (2, 2), (3, 3), (3, 3)], said)
+    failed = [(1, 2, "closed"), (1, 2, "closed"), (2, 3, "closed")]
+    assert (seen, posted) == ([*failed, (3, 4, "open"), (3, 4, "open")], said)
     assert [*during, published(mapping)] == [muted] * 4
-    assert [stream.state for stream in sd.streams] == ["open", "closed", "open"]
+    assert sd.streams[0].state == "open"
     monkeypatch.setattr(sd, "OutputStream", output)
     sd.refused = 1
     open_devices(OpenDevices("default", "default"), posted.append)
@@ -193,7 +195,7 @@ def test_headphones_back_play_from_now_and_not_what_was_queued_until_they_opened
         return output(**settings)
 
     monkeypatch.setattr(sd, "OutputStream", opens)
-    monkeypatch.setattr(Stream, "__enter__", starts)
+    monkeypatch.setattr(Stream, "start", starts)
     opened = wasapi.open_devices(sd, "default", "default", 2)
     assert opened.output is not None
     sd.streams[1].settings["finished_callback"]()
