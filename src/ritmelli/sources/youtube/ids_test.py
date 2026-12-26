@@ -45,3 +45,21 @@ def test_a_name_out_of_a_link_adds_a_hash_is_no_video_id_and_a_site_keeps_its() 
     assert given == expected
     with pytest.raises(ValueError, match="not a YouTube video id"):
         ids.video_id(given["Generic"])
+
+
+def test_an_id_with_the_form_of_a_video_id_is_one_only_from_youtube() -> None:
+    expected = {
+        ("UGlrF9o9b-Q", "Youtube"): "UGlrF9o9b-Q",
+        ("UGlrF9o9b-Q", "BitChute"): "UGlrF9o9b-Q~BitChute",
+        ("_ljssSoDLkw", "Instagram"): "_ljssSoDLkw~Instagram",
+        ("v1536751224", "TwitchVod"): "v1536751224~TwitchVod",
+        ("evanescence", "Generic"): "evanescence~561a78dd",
+        ("293847561", "Soundcloud"): "293847561",
+        ("2093847561", "Soundcloud"): "2093847561",
+        ("BV1xx411c7mD", "BiliBili"): "BV1xx411c7mD",
+        ("7331.234.56", "Other"): "7331.234.56",
+    }
+    link = "http://example.com/a.mp3"
+    assert {key: ids.id_of(*key, link) for key in expected} == expected
+    named = [name for name in expected.values() if ids.VIDEO_ID.match(name)]
+    assert named == ["UGlrF9o9b-Q"]

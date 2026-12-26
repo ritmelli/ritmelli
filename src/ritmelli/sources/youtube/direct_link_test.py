@@ -1,8 +1,11 @@
 import http.server
+import os
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from yt_dlp.utils import UnavailableVideoError
 
 from ritmelli.sources.youtube import address, client
 from ritmelli.sources.youtube.address_test import slept as slept
@@ -25,11 +28,14 @@ class Sounds(http.server.BaseHTTPRequestHandler):
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
         page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
         body = (page or self.path.removesuffix("/sound.mp3")).encode()
-        self.send_response(200)
+        asked = self.headers["Range"] or "bytes=0-"
+        first = int(asked.removeprefix("bytes=").partition("-")[0])
+        self.send_response(206 if first else 200)
+        self.send_header("Content-Range", f"bytes {first}-{len(body) - 1}/{len(body)}")
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(body) - first))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(body[first:])
 
 
 @pytest.fixture
@@ -52,3 +58,128 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
     assert len({video for video, _ in named}) == len(places)
     sounds = [(tmp_path / str(each["file"])).read_bytes() for each in saved]
     assert sounds == [f"/{place}".encode() for place in places]
+
+
+type Files = dict[str, bytes]
+
+ID = "UGlrF9o9b-Q"
+WHOLE = {name: f"/{name}/{ID[:9] * 300}".encode() for name in ("Youtube", "BitChute")}
+OLD = WHOLE["BitChute"]
+
+
+@pytest.fixture
+def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
+    """Two sites that give one id, each with its own sound. Two ids that start with the
+    same nine characters have one sound."""
+
+    def answer(self: Any, url: str) -> dict[str, str]:
+        video = self._match_id(url)
+        sound = f"{site}{self.ie_key()}/{video[:9] * 300}"
+        return {"id": video, "title": self.ie_key(), "url": sound, "ext": "mp4"}
+
+    monkeypatch.setattr(client, "kept_ydls", {})
+    for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
+        monkeypatch.setattr(f"yt_dlp.extractor.{extractor}._real_extract", answer)
+
+
+def kept(folder: Path) -> Files:
+    return {each.name: each.read_bytes() for each in folder.iterdir()}
+
+
+@pytest.mark.timeout(10)
+def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
+    one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replace = os.replace
+
+    def at_one_time(part: str, whole: str) -> None:
+        replace(part, whole)
+        os.utime(whole, (1, 1))
+
+    monkeypatch.setattr(os, "replace", at_one_time)
+    left: list[tuple[str, Files]] = [
+        (ID, {}),
+        (ID, {f"{ID}~BitChute.mp4": OLD, "bcdefghijkl.mp4.part": OLD[:9]}),
+        (f"{ID}~2", {f"{ID}.mp4": OLD}),
+        (f"{ID}~2", {f"{ID}.mp4": bytes(len(WHOLE["Youtube"]))}),
+        (f"{ID}~2", {f"{ID}.mp4": b"", f"{ID}~3.mp4": OLD}),
+        (f"{ID}~2", {f"{ID}.mp4.part": OLD[:900]}),
+        (f"{ID}~2", {f"{ID}.mp4.ytdl": b"{}", f"{ID}.mp4.part-Frag1": OLD}),
+        (f"{ID}~3", {f"{ID}.webm": OLD * 2, f"{ID}~2.mp4.part": OLD[:9]}),
+    ]
+    for number, (name, files) in enumerate(left):
+        folder = tmp_path / str(number) / "library"
+        if files:
+            folder.mkdir(parents=True)
+        for old, data in files.items():
+            (folder / old).write_bytes(data)
+            os.utime(folder / old, (1, 1))
+        saved = download(ID, folder, lambda _: None)
+        assert saved["file"] == f"{name}.mp4"
+        assert saved["hit"] == client.hit(ID, "Youtube", None, None)
+        assert kept(folder) == files | {f"{name}.mp4": WHOLE["Youtube"]}
+
+
+@pytest.mark.timeout(10)
+def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_file(
+    one_id: None, tmp_path: Path
+) -> None:
+    page = "https://www.bitchute.com"
+    asked = [
+        (f"{page}/video/{ID}/", f"{ID}~BitChute"),
+        (ID, ID),
+        (f"{page}/embed/{ID}/", f"{ID}~BitChute"),
+        (ID, ID),
+        (f"{page}/video/{ID[:10]}/", ID[:10]),
+        (f"{page}/video/{ID[:9]}/", ID[:9]),
+    ]
+    for link, name in asked:
+        assert address.resolve(link)["id"] == name
+        saved = download(link, tmp_path, lambda _: None)
+        title = "Youtube" if link == ID else "BitChute"
+        hit = client.hit(name, title, None, None)
+        assert saved == {"file": f"{name}.mp4", "hit": hit}
+        assert (tmp_path / f"{name}.mp4").read_bytes() == WHOLE[title]
+    assert set(kept(tmp_path)) == {f"{name}.mp4" for _, name in asked}
+
+
+def closed(_: float) -> None:
+    raise BrokenPipeError("the app closed")
+
+
+@pytest.mark.timeout(10)
+def test_a_cut_download_of_youtube_leaves_no_file_and_the_next_one_starts_again(
+    one_id: None, tmp_path: Path
+) -> None:
+    link = f"https://www.bitchute.com/video/{ID}/"
+    old, part = {f"{ID}.mp4": OLD}, {f"{ID}~BitChute.mp4.part": OLD[:1024]}
+    cases: list[tuple[str, str, Files, Files]] = [
+        (ID, "Youtube", old, old),
+        (link, "BitChute", {}, part),
+    ]
+    for target, name, before, left in cases:
+        folder = tmp_path / name
+        folder.mkdir()
+        for file, data in before.items():
+            (folder / file).write_bytes(data)
+        with pytest.raises(UnavailableVideoError, match="the app closed"):
+            download(target, folder, closed)
+        assert kept(folder) == left
+        done: list[float] = []
+        saved = str(download(target, folder, done.append)["file"])
+        assert (done[0] > 0.5) is (target == link)
+        assert kept(folder) == before | {saved: WHOLE[name]}
+
+
+@pytest.mark.timeout(10)
+def test_a_file_windows_does_not_let_go_of_loses_no_error_and_no_download(
+    one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def held(_: Path) -> None:
+        raise PermissionError("the file is open in another process")
+
+    download(ID, tmp_path, lambda _: None)
+    monkeypatch.setattr(Path, "unlink", held)
+    assert download(ID, tmp_path, lambda _: None)["file"] == f"{ID}~2.mp4"
+    with pytest.raises(UnavailableVideoError, match="the app closed"):
+        download(ID, tmp_path, closed)
