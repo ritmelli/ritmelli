@@ -83,8 +83,9 @@ LONG = TUBE + ID[:9].encode() * 300
 def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
     """Two sites that give one id, each with its own sound. Two ids that start with the
     same nine characters have one sound, twice as long in M4A. Each file is whole a
-    second after the one before."""
-    replace, clock = os.replace, itertools.count(100)
+    quarter of a second after the one before, and a folder lists its files by name."""
+    replace, clock = os.replace, itertools.count(100, 0.25)
+    listed = Path.glob
 
     def answer(self: Any, url: str) -> dict[str, str]:
         video = self._match_id(url)
@@ -96,7 +97,11 @@ def one_id(monkeypatch: pytest.MonkeyPatch, site: str) -> None:
         replace(part, whole)
         os.utime(whole, (1, next(clock)))
 
+    def by_name(folder: Path, pattern: str) -> list[Path]:
+        return sorted(listed(folder, pattern))
+
     monkeypatch.setattr(os, "replace", later)
+    monkeypatch.setattr(Path, "glob", by_name)
     monkeypatch.setattr(client, "kept_ydls", {})
     for extractor in ("bitchute.BitChuteIE", "youtube.YoutubeIE"):
         monkeypatch.setattr(f"yt_dlp.extractor.{extractor}._real_extract", answer)
@@ -132,7 +137,7 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     ]
     for number, (name, files) in enumerate(left):
         folder, video = tmp_path / str(number) / "library", name[:11]
-        time_of_the_new_one = 100 + 2 * number
+        time_of_the_new_one = 100 + number / 2
         if files:
             folder.mkdir(parents=True)
         for at, (old, data) in enumerate(files.items()):
@@ -187,8 +192,10 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
 
     link = f"https://www.bitchute.com/video/{ID}/"
     old, start = {f"{ID}.webm": OLD}, WHOLE["Youtube"][:1024]
+    others = {f"{ID}~BitChute.webm.part": OLD[:9], f"{ID}~3.taken": b""}
     cases: list[tuple[str, str, bool, Files, Files]] = [
         (ID, "Youtube", False, old, old),
+        (ID, "Youtube", False, others, others),
         (ID, "Youtube", True, {}, {f"{ID}.webm": start}),
         (link, "BitChute", False, {}, {f"{ID}~BitChute.webm.part": OLD[:1024]}),
     ]
@@ -199,7 +206,7 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
     ]
     for number, (error, progress, cut) in enumerate(ends):
         for target, name, temporary, before, left in cases:
-            folder = tmp_path / f"{number}{name}{temporary}"
+            folder = tmp_path / f"{number}{name}{temporary}{len(before)}"
             folder.mkdir()
             for file, data in before.items():
                 (folder / file).write_bytes(data)
