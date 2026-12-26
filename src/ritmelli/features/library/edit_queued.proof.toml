@@ -9,7 +9,6 @@ shelf = [
 
 [seed.playback]
 track = {ref = "shelf:r2", title = "Two"}
-status = "playing"
 
 [seed.queue]
 items = [{qid = "q1", ref = "shelf:r1", title = "One"}, {qid = "q2", ref = "youtube:aaaaaaaaaaa", title = "One"}]
