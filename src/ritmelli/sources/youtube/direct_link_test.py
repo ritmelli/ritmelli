@@ -237,7 +237,7 @@ def test_a_file_windows_does_not_let_go_of_loses_no_error_and_no_download(
         download(ID, tmp_path / "closed to the app", lambda _: None)
 
 
-def test_a_download_that_fails_leaves_the_file_of_another_one_of_the_same_video(
+def test_two_downloads_of_one_video_at_once_leave_one_whole_file_also_if_one_fails(
     one_id: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     real, touch, unlink = HttpFD.real_download, Path.touch, Path.unlink

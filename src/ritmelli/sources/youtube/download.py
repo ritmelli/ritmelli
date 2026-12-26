@@ -66,8 +66,8 @@ def _only(fresh: Path, file: Path, video: str) -> Path:
     can hold. Only a later one goes, so two downloads at once never drop both."""
     with contextlib.suppress(OSError):
         _mark(fresh).unlink()
-        names = file.parent.glob(f"{video}*{file.suffix}")
-        same = [each for each in names if filecmp.cmp(each, file)]
+        files = file.parent.glob(f"{video}*{file.suffix}")
+        same = [each for each in files if filecmp.cmp(each, file)]
         first = min(same, key=os.path.getmtime)
         if os.path.getmtime(first) < os.path.getmtime(file):
             file.unlink()
