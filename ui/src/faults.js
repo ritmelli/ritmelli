@@ -5,12 +5,14 @@
  * It sends the type of the error and the lines of its stack that are in files of the page, and the same of its causes.
  * It never sends the message, which can hold the name of a song, nor the address of an image, which holds the id of a
  * video. An error with a place, but none in our files, is of an extension of the browser, and is left out. So is what
- * fails because the page leaves, which it does with each file still on its way. A page that stays, as when the person
- * stops a reload, tells again after LEAVING_MS, and one that comes back whole with Back or Forward tells at once.
+ * fails because the page leaves, which it does with each file still on its way; an iPhone still tells those when the
+ * page takes more than LEAVING_MS to go. A page that stays, as when the person stops a reload, hears errors again after
+ * LEAVING_MS, and one that comes back whole with Back or Forward hears them at once.
  */
 {
   const SRC = new URL("src/", location.href).href;
   const PLACE = /:\d+:\d+\)?$/;
+  const LINE = /:[1-9]\d*:\d+\)?$/;
   const MOST = 20;
   const CHAIN = 4;
   const READY_MS = 15000;
@@ -23,16 +25,19 @@
 
   /**
    * Once for each place that fails, and up to MOST places. It is no command, so it gets in with the kernel stuck too.
-   * Firefox fails the files as a reload starts, and Chromium fails the texts only as the new page takes the place of
-   * this one, which can be long after: a page that ends there never runs the timer.
+   * Firefox and Safari fail the files as a reload starts, and Safari on an iPhone has no beforeunload to know it by. So
+   * what a file that stops can cause waits for LEAVING_MS, and a page that leaves in that time never sends it. Nor does
+   * one where Chromium fails the texts only as the new page takes its place, which can be long after.
    * @param {string} how
    * @param {Link[]} chain
    */
   const tell = (how, chain) => {
-    const place = [chain[0].type, chain[0].stack[0]].join(" ");
+    const [{ type, stack }] = chain;
+    const place = [type, stack[0]].join(" ");
     if (performance.now() - leftAt < LEAVING_MS || told.has(place) || told.size >= MOST) return;
     told.add(place);
-    setTimeout(() => navigator.sendBeacon("/api/fault", JSON.stringify({ how, chain })));
+    const stopped = type === "LoadError" || (how === "rejection" && !stack.some((line) => LINE.test(line)));
+    setTimeout(() => navigator.sendBeacon("/api/fault", JSON.stringify({ how, chain })), stopped ? LEAVING_MS : 0);
   };
 
   /**
