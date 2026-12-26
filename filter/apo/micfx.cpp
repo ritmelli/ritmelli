@@ -367,12 +367,13 @@ struct LeitorDoAnel {
             const uint32_t atual = l.dono;
             const bool livre = atual == 0 || agora - l.batida > (int64_t)MICFX_BATIDA_MS;
             if (livre) {
+                l.lido = m_anel->escrito;  // before the heartbeat: the app reads it in each place that has a fresh one
+                m_anel->pista_lido[v] = -1;  // a vaga nova nao herda a leitura da antiga: ainda nao le a pista
                 l.batida = agora;  // before the owner: a filter that opens at once reads the old one as abandoned
             }
             if (livre && InterlockedCompareExchange((volatile LONG*)&l.dono, (LONG)m_dono, (LONG)atual) == (LONG)atual) {
                 m_rs.Comeca(m_anel->escrito);  // so o que chegar daqui pra frente
                 l.lido = m_rs.MaisVelho();
-                m_anel->pista_lido[v] = -1;  // a vaga nova nao herda a leitura da antiga: ainda nao le a pista
                 l.taxa = (uint32_t)m_taxa;
                 l.ep = m_ep;
                 m_vaga = (int)v;
@@ -865,8 +866,7 @@ private:
         if (Pega(&a->voz_dono, &a->voz_batida, agora)) {  // duas cadeias no mesmo microfone: uma escreve (#70)
             EscreveVoz(a, destino, quadros);
         }
-        // beside the if of voz_dono, never inside: a copy that does not know its microphone may hold voz_dono for as
-        // long as it is open, and the voice of the picked microphone still has to reach the area
+        // never inside the if of voz_dono, which a copy that does not know its microphone may hold while it is open
         if (permission == 0) {
             m_area.Free(agora);  // or another instance would take this one, muted for 500 ms, for one that stopped
         } else {

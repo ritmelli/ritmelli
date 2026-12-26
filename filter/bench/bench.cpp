@@ -5,6 +5,7 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <utility>
 #include "raw_voice.h"  // of the folder of sources that build.ps1 takes, or of ../apo when that folder has none
 
 static const wchar_t* g_ring = L"";
@@ -17,15 +18,11 @@ static ULONGLONG BenchTickCount64() {
     return held == -1 ? GetTickCount64() : (ULONGLONG)held;
 }
 
-static void (*g_meanwhile)() = nullptr;
+static void (*g_meanwhile)() = [] {};
 
 static LONG BenchCompareExchange(volatile LONG* at, LONG value, LONG expected) {
     const LONG found = InterlockedCompareExchange(at, value, expected);
-    void (*const step)() = g_meanwhile;
-    g_meanwhile = nullptr;
-    if (step) {
-        step();
-    }
+    std::exchange(g_meanwhile, [] {})();
     return found;
 }
 
@@ -90,7 +87,7 @@ extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
 // Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
 // refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
 // `microphone`, the GUID as "{...}", the instance does not know which one it is on. With `host`, it is the host, with a
-// fake vendor effect inside. It opens the raw voice area by the name `area`, with `access`, or the one of the header
+// fake vendor effect inside. A filter that knows its microphone opens `area`, with `access`, or the one of the header
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
                                                     unsigned max_frames, const wchar_t* microphone, int host,
                                                     const wchar_t* area, const wchar_t* access, Bench** made) {
@@ -191,8 +188,7 @@ extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
 }
 
-// Runs `step` once, right after the next swap of any instance, such as the one that takes its place in the ring: what
-// another program does at that very moment
+// Runs `step` once, right after the next swap of any instance: what another program does at that very moment
 extern "C" __declspec(dllexport) void bench_meanwhile(void (*step)()) {
     g_meanwhile = step;
 }

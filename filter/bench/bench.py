@@ -31,8 +31,8 @@ def clock(ms: int) -> None:
 
 
 def meanwhile(first: Callable[[], object], second: Callable[[], object]) -> None:
-    """Run `first`, and `second` in the middle of it: right after the filter takes its
-    place in the ring, as when two programs open a microphone at once."""
+    """Run `first`, and `second` in the middle of it: right after the next swap of any
+    filter, such as the one that takes a place in the ring."""
     step = ctypes.CFUNCTYPE(None)(second)
     dll().bench_meanwhile(step)
     first()
@@ -42,8 +42,8 @@ class Bench:
     """An instance of the filter, open on the ring of that name, as Windows makes one
     for each program that opens a microphone. With None for `microphone`, its GUID, the
     instance does not know which one it is on. With `host`, it is the host, with a fake
-    vendor effect inside. It makes its raw voice area, named `area`, with that `access`
-    or the real one."""
+    vendor effect inside. A filter that knows its microphone makes its raw voice area,
+    named `area`, with that `access` or the real one."""
 
     def __init__(
         self,

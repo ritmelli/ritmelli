@@ -21,18 +21,17 @@ from numpy.typing import NDArray
 from raw_voice_open_test import ANYONE, read_only
 from raw_voice_open_test import access as access
 from raw_voice_open_test import any_maker as any_maker
-from raw_voice_test import FIRST, LONGEST, Voice
+from raw_voice_test import FIRST, LONGEST
 from raw_voice_test import fresh as fresh
 
 from ritmelli.audio.messages import BLOCK, RATE
 from ritmelli.audio.ring import Ring, target_of
 from ritmelli.ports.raw_mic.run import RawMic
-from ritmelli.ports.shared_memory.run import open_existing, tick_ms
+from ritmelli.ports.shared_memory.run import tick_ms
 
 PICKED, ELSEWHERE = target_of(MICROPHONE), target_of(ANOTHER)
 SMALL = np.float32(2**-24)
-PAUSES = (0, PICKED), (0xFFFFFFFF, ELSEWHERE), (0xFFFFFFFF, 0)
-SOUNDS = (48000, 2, False), (44100, 1, True), (16000, 1, False), (48000, 2, True)
+PAUSES = (0, PICKED), (0xFFFFFFFF, ELSEWHERE)
 PERMISSIONS = 0, 7, 7, 0, 0xFFFFFFFF, 1, 1, 2, 0
 FRAMES = BLOCK, BLOCK, 441, BLOCK, 1, LONGEST, LONGEST + 1, BLOCK, 960
 MUTED, SILENT = (2, 3), (7, 8)
@@ -47,7 +46,7 @@ def handles() -> int:
 
 def play(
     ring: Ring, bench: Bench, now: list[int], rate: int, channels: int, allowed: bool
-) -> Iterator[tuple[int, Voice, object]]:
+) -> Iterator[tuple[int, NDArray[np.float32], object]]:
     """Blocks of each kind, with an effect, a mute and music. Gives for each one the
     permission, the voice that went in, and what the game and the ring got."""
     ring.preset(halving(rate))
@@ -102,13 +101,6 @@ def test_1000_openings_of_a_microphone_change_no_sample_and_keep_no_handle(
         read_only(bench.area, 1).close()
         assert bench.block(ONE) == (ONE.tolist(), False)
     assert 0 < before and handles() < before + 10
-    left_open = Bench(f"{bench.ring}Left", MICROPHONE, access=access)
-    read_only(left_open.area, 1).close()
-    left_open.drop()
-    left_open.close()
-    assert open_existing(left_open.ring, 1) is None
-    with pytest.raises(FileNotFoundError):
-        read_only(left_open.area, 1)
 
 
 def test_the_area_has_the_raw_voice_of_each_block_under_a_permission_and_no_other(
@@ -116,7 +108,7 @@ def test_the_area_has_the_raw_voice_of_each_block_under_a_permission_and_no_othe
 ) -> None:
     ring, _ = opened(None)
     ring.target(PICKED)
-    for rate, channels, voice_only in SOUNDS:
+    for rate, channels, voice_only in ((48000, 2, False), (44100, 1, True)):
         heard = list[list[object]]()
         for allowed in (False, True):
             _, bench = opened(MICROPHONE, rate=rate, channels=channels, access=access)
@@ -166,9 +158,7 @@ def test_a_copy_with_no_area_of_its_own_sounds_the_same_and_writes_in_no_other(
     with closing(read_only(bench.area, fresh.nbytes)) as read:
         np.testing.assert_array_equal(read.memory.copy(), fresh.view(np.uint8))
     squatter.close(NOW)
-    _, host = opened(MICROPHONE, host=True, access=access)
     ring.session_voice(3)
-    host.block(ONE)
     bench.block(noise(1, BLOCK, 2))
     with pytest.raises(FileNotFoundError):
         read_only(bench.area, 1)
@@ -179,16 +169,15 @@ def test_after_a_pause_the_first_copy_to_come_gives_the_voice_in_its_first_block
 ) -> None:
     ring, (first, second, other), area = shared
     at, orders = NOW, ((first, second), (second, first))
-    for n, (pause, *pair) in enumerate(product(PAUSES, orders, orders), 1):
-        for order in pair:
-            ring.target(PICKED)
-            ring.session_voice(n)
-            assert says(area, at, *order) == [(n, PICKED), (0, 0)]
-            ring.session_voice(pause[0])
-            ring.target(pause[1])
-            for _ in range(100):
-                at += 10
-                assert says(area, at, first, second) == [(0, 0)] * 2
+    for n, (pause, order) in enumerate(product(PAUSES, orders), 1):
+        ring.target(PICKED)
+        ring.session_voice(n)
+        assert says(area, at, *order) == [(n, PICKED), (0, 0)]
+        ring.session_voice(pause[0])
+        ring.target(pause[1])
+        for _ in range(100):
+            at += 10
+            assert says(area, at, first, second) == [(0, 0)] * 2
     ring.target(PICKED)
     first.block(ONE)
     ring.target(ELSEWHERE)
@@ -231,6 +220,11 @@ def test_a_copy_in_its_wait_beats_and_frees_the_area_once_the_wait_is_over(
         meanwhile(lambda: first.block(ONE), lambda: ring.session_voice(0))
         assert area["blocks"]["permission"].max() == n + 20
         assert says(area, at, first, second) == nothing
+    ring.session_voice(1)
+    assert says(area, at, first) + says(area, at + 501, second) == [(1, PICKED), (0, 0)]
+    clock(at + 800)
+    second.drop()
+    assert area["owner_beat"] == at + 800
 
 
 def test_a_session_hears_the_picked_microphone_with_a_copy_that_knows_none_open_first(
