@@ -20,8 +20,8 @@ DECK = PlaybackState(Track("shelf:deleted0001", "Deleted"), "playing")
 LISTED = Similar(Hit("youtube:listed00001", "Listed", 200.0, None, None), "video")
 
 
-def _album_of(clip: str, album: str) -> VideoAlbumTrack:
-    return VideoAlbumTrack(clip, AlbumTrack(album, "Song", "Artist", None, 200.0))
+def _album_of(clip: str, album: str, title: str = "Song") -> VideoAlbumTrack:
+    return VideoAlbumTrack(clip, AlbumTrack(album, title, "Artist", None, 200.0))
 
 
 def _measured(*refs: str) -> tuple[VideoLoudness, ...]:
@@ -34,8 +34,11 @@ def test_a_row_past_the_limit_stays_only_while_its_video_is_in_use() -> None:
         VideoAlbumTrack("youtube:none0000001", None),
         _album_of("youtube:gone0000001", "youtube:album000002"),
         _album_of("youtube:clip0000001", "youtube:album000003"),
+        _album_of("youtube:clip0000002", "youtube:album000004", "Removed"),
     )
-    autoplay = AutoplayState(found=(LISTED,), looked_up=looked_up)
+    autoplay = AutoplayState(
+        left_out_songs=("artist removed",), found=(LISTED,), looked_up=looked_up
+    )
     library = LibraryState(shelf=(QUEUED,))
     state = State().put(library).put(QUEUE).put(DECK).put(autoplay)
     in_use = _measured(
@@ -46,8 +49,9 @@ def test_a_row_past_the_limit_stays_only_while_its_video_is_in_use() -> None:
         LISTED.hit.ref,
         "youtube:album000001",
         "youtube:clip0000001",
+        "youtube:clip0000002",
     )
-    left = _measured("youtube:gone0000001", "youtube:album000002")
+    left = _measured(*(each.ref for each in looked_up[1:3]), "youtube:album000002")
     *newest, new = _measured(*FULL)
     rows = (*in_use, *left, *newest)
     assert rows_to_keep(state, rows, new) == (*in_use, *newest, new)
