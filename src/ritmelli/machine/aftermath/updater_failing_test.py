@@ -125,6 +125,9 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
     """Windows refuses to start a setup, which the person then runs by hand."""
 
     class Refusing(Fake):
+        def alive(self, pid: int) -> bool:
+            raise OSError
+
         def launch(self, argv: Sequence[str]) -> int:
             raise OSError
 
@@ -132,12 +135,14 @@ def test_what_failed_about_a_version_the_app_already_reached_is_past(pc: Pc) -> 
     unasked = unwritten(pc.folder, 0)
     refused, _ = run(pc.folder, Refusing())
     started = unwritten(pc.folder, 2)
+    run_state.write(pc.folder, {"pid": PID})
+    unseen = run(pc.folder, Refusing())[0]["fault"]
     check, download = (
         {"fault": diagnostics.described(OSError(), each)}
         for each in ("check", "download")
     )
     gave_up = {"erro": "x", "falhas": {"1.1.0": 1, "1.10.0": 2, "1.2.0": 4}}
-    no_version = (check, WRONG, {"fault": unasked}, {"fault": started})
+    no_version = (check, {"fault": unseen}, {"fault": unasked}, {"fault": started})
     faults = (*no_version, download, {"fault": refused["fault"]})
     again = {"estado": "pronta", "falhas": {"1.2.0": 1, "1.10.0": 1}}
     told = list[list[float]]()

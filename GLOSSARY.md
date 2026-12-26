@@ -114,7 +114,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - manifesto das vozes = voice manifest (the releases of ritmelli-voices this version uses, with the name, size and sha256 of each file)
 - mapa de deslocamento = displacement map (the image whose red and green say how far each point behind a glass moves, built for the size of the glass)
 - marca = mark (a second of the track on air; the sound tells the feature that asked when the deck passes it)
-- marca de leitura = bookmark (how far an aftermath reader has read, kept in `logs/aftermath.json` of the data folder, so the next read goes on from there)
+- marca de leitura = bookmark (what an aftermath reader keeps for its next read, such as how far it has read or since when a failure goes on, in `logs/aftermath.json` of the data folder)
 - medida do tom = pitch measure (the first run of the voice changer: the voice track stays silent while it hears 8 s of speech and finds the speaker pitch)
 - medidor = meter (the frame of the sound, the second of the deck at that frame, the frame its track came on air at, the second the outgoing track was at in the last handover, the levels and the health of the ring, as a last value that is not state)
 - mesa = desk (the layout of the pc)
