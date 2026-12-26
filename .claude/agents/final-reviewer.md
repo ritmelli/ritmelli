@@ -36,7 +36,8 @@ For any other request, such as an issue the owner did not ask to fix, HOLD unles
 file: for a Type 1 request, the section of the plan the spec points to names the file; for the others, the issue or the
 owner's words do. Either way, do not HOLD for it when the file is in the paths of the PR's kind in `kinds.toml` of main,
 such as `pyproject.toml` in a `youtube`, `port` or `source` PR, and the change stays in what that kind is for, the
-dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than the task needs.
+dependencies, with no setting of a tool or a check. HOLD too when the change weakens a check more than the task needs;
+for any other request, more than the spec asks.
 
 A body with a line `No open findings, besides #<n>, ...`: for each issue it names, read the `Round <n>` line that left
 it open and what the issue holds on this PR, which can sit in a comment

@@ -238,7 +238,8 @@ Write `Kind: core` only when the owner asked for the change. The next line names
 
 The request covers each file the task needs, and the owner names none. For each file of a check that the PR changes,
 such as those of the group "Checks" of `REVIEW.md`, the body says which check changes, how, and why the task needs it;
-in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs.
+in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs; in
+Type 1, more than that section asks.
 
 If your change is core and nobody asked, open an issue first. A core PR goes in through the merge queue with every
 check green, after its proof card and the decision of the final reviewer the owner named. No agent bypasses a check.
