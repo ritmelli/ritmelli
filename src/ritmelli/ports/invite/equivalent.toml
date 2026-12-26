@@ -1,0 +1,11 @@
+[[mutant]]
+file = "src/ritmelli/ports/invite/run.py"
+function = "Lines.read"
+change = "size < 0 -> size <= 0"
+why = "Only a read of 0 bytes tells them apart. http.client asks for one only when the reply has no body, and that is InviteUnreached with the read and without it."
+
+[[mutant]]
+file = "src/ritmelli/ports/invite/run.py"
+function = "Lines.read"
+change = "0 -> 1"
+why = "The same read of 0 bytes, as in the mutant above. The 0 of size < 0 is the only one in Lines.read."
