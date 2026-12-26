@@ -107,14 +107,23 @@ class Handler(BaseHTTPRequestHandler):
             stop = len(sound) * int(value) // TONE_S
         if first >= stop:
             stop = len(sound)
+        if kind == "cut" and stop < len(sound):
+            return self.paced(sound[first:stop])
         self.wfile.write(sound[first:stop])
         self.wfile.flush()
-        if stop == len(sound):
-            return None
-        if kind == "stall":
-            return self.held()
+        return self.held() if stop < len(sound) else None
+
+    def paced(self, sound: bytes) -> None:
+        """Sends the sound over about 4 s and closes. Only after that is ffmpeg refused:
+        while it opens the stream, it also asks for the index at the end of the file."""
+        step = len(sound) // 40 + 1
+        for start in range(0, len(sound), step):
+            self.wfile.write(sound[start : start + step])
+            self.wfile.flush()
+            time.sleep(0.1)
+        time.sleep(0.5)
+        self.server.answers.append("cut")
         self.server.cut = True
-        return None
 
 
 def script(case: str, ffmpeg: Path, scratch: Path) -> None:
@@ -409,7 +418,9 @@ def test_item_1_and_the_text_of_item_5(
         assert has(silent, frozen=1, frames=0) and silent["server"] == ["nothing"]
     assert has(head["connection with headers and no sound"], frozen=1, frames=0)
     cut = head["cut after 20 s, 403 on the way back"]
-    assert (cut["end"], cut["records"], cut["server"][-1]) == ("no error", [], "403")
+    assert (cut["end"], cut["records"]) == ("no error", [])
+    assert set(cut["server"][cut["server"].index("cut") + 1 :]) == {"403"}
+    assert "403" not in cut["server"][: cut["server"].index("cut")]
     assert 18 * 48000 < cut["frames_read"] < 22 * 48000
     assert has(head["file opened past its end"], exit=0, frames=0)
     for name in ("control: the whole stream", "control: the whole file"):
