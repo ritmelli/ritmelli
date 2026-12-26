@@ -5,7 +5,8 @@ from typing import Any
 
 import pytest
 
-from ritmelli.sources.youtube import address, attested
+from ritmelli.sources.youtube import address, attested, client
+from ritmelli.sources.youtube.address_moment_test import PLAYLIST, requested
 from ritmelli.sources.youtube.address_test import FORBIDDEN
 from ritmelli.sources.youtube.attested_test import NOT_A_BOT, WATCH, plant
 from ritmelli.sources.youtube.attested_test import VIDEO as ID
@@ -119,3 +120,20 @@ def test_a_second_request_that_fails_tells_whose_visitor_it_sent_though_dropped_
     assert lines(recorded) == [again, first]
     written = json.dumps(recorded)
     assert not [secret for secret in (TRUSTED, ID, *SECRETS) if secret in written]
+
+
+def test_the_download_of_a_playlist_leaves_the_file_of_its_first_video_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def downloads(options: dict[str, Any]) -> dict[str, Any]:
+        videos = requested(options)
+        for video in videos:
+            Path(options["outtmpl"] % video).write_bytes(b"audio")
+        return {"entries": videos}
+
+    plant_youtube_dl(monkeypatch, {PLAYLIST: downloads})
+    assert download(PLAYLIST, tmp_path, lambda _: None) == {
+        "file": "abcdefghijk.webm",
+        "hit": client.hit("abcdefghijk", "Paper Moons", 186.0, "Lumen Vale"),
+    }
+    assert [left.name for left in tmp_path.iterdir()] == ["abcdefghijk.webm"]
