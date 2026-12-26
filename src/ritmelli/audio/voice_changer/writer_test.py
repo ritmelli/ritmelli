@@ -170,19 +170,22 @@ def test_a_microphone_at_44_1_khz_turns_into_48_khz() -> None:
     assert (len(converter.entered), writer.stats.mic_rate) == (100, 44100)
 
 
-class Breaks(Paced):
-    def convert(self, batch: NDArray[np.float32]) -> NDArray[np.float32]:
-        if self.entered:
-            raise RuntimeError(" ".join(SECRETS))
-        return super().convert(batch)
-
-
 def test_an_error_of_the_conversion_turns_the_track_off_and_tells_its_line_and_no_text(
     recorded: Told,
 ) -> None:
+    class Lost(Exception):
+        def __str__(self) -> str:
+            return f"{len(recorded)} told, {self.args[0]}"
+
+    class Breaks(Paced):
+        def convert(self, batch: NDArray[np.float32]) -> NDArray[np.float32]:
+            if self.entered:
+                raise Lost(" ".join(SECRETS))
+            return super().convert(batch)
+
     track = FakeVoiceTrack(chunks(ramp(4 * int(BATCH)), READ), 48000, reader=True)
     writer, _ = run(track, Breaks(track, {}), 200)
-    assert writer.error == f"RuntimeError: {' '.join(SECRETS)}"
+    assert writer.error == f"Lost: 1 told, {' '.join(SECRETS)}"
     assert [on for _, on in track.switched] == [True, False]
     assert track.ticks < 3 * BATCH / READ
     [told] = recorded

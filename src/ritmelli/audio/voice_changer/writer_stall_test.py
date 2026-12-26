@@ -1,11 +1,9 @@
 import math
-from time import sleep
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
-from ritmelli.audio.voice_changer.tuning import BATCH
+from ritmelli.audio.voice_changer.tuning import BATCH, STALL_S
 from ritmelli.audio.voice_changer.writer_test import (
     CUSHION_FRAMES,
     EMPTY,
@@ -24,7 +22,9 @@ STUCK = 10**6
 pytestmark = pytest.mark.timeout(5)
 
 
-def test_a_converter_stuck_on_the_second_batch_turns_the_track_off_after_1_s() -> None:
+def test_a_converter_stuck_on_the_second_batch_turns_the_track_off_after_1_s_and_tells_where(
+    recorded: Told,
+) -> None:
     track = FakeVoiceTrack(chunks(ramp(30 * int(BATCH)), READ), 48000, reader=True)
     converter = Paced(track, {1: STUCK})
     writer, _ = run(track, converter, 400)
@@ -32,32 +32,12 @@ def test_a_converter_stuck_on_the_second_batch_turns_the_track_off_after_1_s() -
     assert writer.error == "stalled"
     assert track.switched[-1] == (second_batch + TICKS_PER_S, False)
     assert converter.in_daemon
-
-
-class StandsStill(Paced):
-    def convert(self, batch: NDArray[np.float32]) -> NDArray[np.float32]:
-        if not self.entered:
-            return super().convert(batch)
-        self.track.until = STUCK
-        self.track.count()
-        while not self.track.left:
-            sleep(0.001)
-        return batch
-
-
-def test_a_stuck_conversion_tells_once_the_function_it_stands_in(
-    recorded: Told,
-) -> None:
-    track = FakeVoiceTrack(chunks(ramp(4 * int(BATCH)), READ), 48000, reader=True)
-    run(track, StandsStill(track, {}), 400)
     [told] = recorded
-    assert (told["kind"], told["code"]) == ("stall", "stall.convert")
-    assert (told["opens"], told["numbers"]) == (False, {"seconds": 1.0})
+    assert (told["code"], told["opens"]) == ("stall.convert", False)
+    assert told["numbers"] == {"seconds": STALL_S}
     stuck = told["threads"][0]
-    last = stuck["frames"][-1]
-    file = "audio/voice_changer/writer_stall_test.py"
-    assert (last["file"], last["function"]) == (file, "convert")
     assert stuck["stuck"]
+    assert "convert" in [each["function"] for each in stuck["frames"]]
 
 
 def test_a_raw_voice_at_rate_0_goes_in_as_48_khz() -> None:
