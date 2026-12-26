@@ -93,11 +93,11 @@ def test_a_handover_counts_only_when_the_deck_takes_it_and_never_as_a_late_next_
     finding = TransitionState(stage="finding", armed=Armed(TWO, PLAN))
     playing = State().put(PlaybackState(ONE, "playing")).put(finding)
     loading = playing.put(PlaybackState(ONE, "loading", starting=True))
-    read = replace(HANDED, file_end=239.9)
+    read = replace(HANDED, out_seconds=239.0, file_end=239.9)
     heard, asked = HEARD.reactions[HANDOVER], FEATURES.reactions[HANDOVER]
     left()
     for state, event in ((loading, read), (playing, HANDED), (playing, read)):
         assert heard(state, event) == asked(state, event)
     [kept] = left()
-    assert kept == DeckHandover(playing, HANDED.out_seconds, 239.9)
+    assert kept == DeckHandover(playing, 239.0, 239.9)
     assert (heard.__module__, recorded) == (asked.__module__, [])
