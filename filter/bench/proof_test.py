@@ -222,9 +222,12 @@ def test_item_5(control: Path, capfd: pytest.CaptureFixture[str]) -> None:
         built(plant)
         print("\n== ITEM 5, the plant, the scenario alone, with the limit of pytest.ini")
         assert scenarios(plant, f"{SCENARIOS}::{UNAWARE}") == {UNAWARE: ["failure"]}
-        print("\n== ITEM 5, the plant, each scenario, with a limit of 60 s")
-        ended = scenarios(plant, "filter/bench", "--timeout=60")
-        assert (len(ended), ended[UNAWARE]) == (5, ["failure"])
+        print("\n== ITEM 5, the plant, each scenario but the second")
+        ended = scenarios(plant, "filter/bench", f"--deselect={SCENARIOS}::{MUTED}")
+        assert (len(ended), ended[UNAWARE]) == (4, ["failure"])
+        print("\n== ITEM 5, the plant, the second scenario alone, outside of the CI")
+        outside = {"CI": None, "BUILD_NUMBER": None}
+        assert scenarios(plant, f"{SCENARIOS}::{MUTED}", **outside) == {MUTED: ["failure"]}
         print("\n== ITEM 5, the plant, each scenario, as the CI runs them")
         scenarios(plant)
         print("\n== ITEM 5, the plant, each scenario, as outside of the CI")
