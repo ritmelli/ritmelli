@@ -106,6 +106,7 @@ def attested_apart(
     monkeypatch.setattr(attested, "place", tmp_path / "visitor.json")
     monkeypatch.setattr(attested, "start", started.append)
     monkeypatch.setattr(attested, "run", no_edge)
+    monkeypatch.setattr(attested, "told", set[str]())
     return started
 
 
