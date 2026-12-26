@@ -103,6 +103,21 @@ def has_filter(endpoint: str) -> bool:
         return False
 
 
+def _vendor(fx: winreg.HKEYType, single: str, listed: str) -> bool:
+    """A host is there in the place of the vendor MFX it runs, so it counts as one."""
+    clsids = {str(_get(fx, single, "")).upper(), *_upper(fx, listed)}
+    return not clsids <= {"", FILTER_CLSID}
+
+
+def vendor_effects(endpoint: str) -> tuple[bool, bool]:
+    """Whether the microphone has a vendor EFX, and whether it has a vendor MFX."""
+    try:
+        with _open(rf"{CAPTURE_KEY}\{endpoint}\FxProperties", winreg.KEY_READ) as fx:
+            return _vendor(fx, EFX, EFX_LIST), _vendor(fx, MFX, MFX_LIST)
+    except OSError:
+        return False, False
+
+
 def microphones(active_only: bool = False) -> list[tuple[str, str, str]]:
     """The id, name and device of each microphone. Without active_only, also the
     disabled and unplugged ones: the filter is on them when they come back."""
@@ -189,12 +204,25 @@ def _unhosted(clsid: str) -> str | None:
         return _get(root, f"{HOSTED}{slot}", None)
 
 
+def _hosted(root: winreg.HKEYType) -> list[Any]:
+    """The vendor MFX that each host runs, or None for a free one."""
+    return [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
+
+
+def hosts_in_use() -> int:
+    try:
+        with _open(SAVED_KEY, winreg.KEY_READ) as root:
+            return len(HOST_CLSIDS) - _hosted(root).count(None)
+    except OSError:
+        return 0
+
+
 def _host_slot(vendor: str) -> int | None:
     """The host that runs this vendor MFX: the one that already does, or the first
     free one, with the APO registration of the vendor but its name. None when all are
     taken."""
     with _create(SAVED_KEY, winreg.KEY_ALL_ACCESS) as root:
-        hosted = [_get(root, f"{HOSTED}{n}", None) for n in range(len(HOST_CLSIDS))]
+        hosted = _hosted(root)
         upper = [str(h).upper() if h else h for h in hosted]
         if vendor.upper() in upper:
             slot = upper.index(vendor.upper())

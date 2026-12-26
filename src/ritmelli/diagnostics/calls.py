@@ -1,11 +1,13 @@
 """What the app tells about itself when something goes wrong. A call never raises: it
 hands a record to the destination the process chose, and with none it tells nothing. No
-call here takes a text from outside: a code and a `where` are names of the source, and
-the rest are numbers. `opens` says whether the record, alone, is worth a report."""
+call here takes a text from outside but a debug id, whose form it checks: a code and a
+`where` are names of the source, and the rest are numbers. `opens` says whether the
+record, alone, is worth a report."""
 
 import contextlib
 import json
 import math
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -18,6 +20,7 @@ type Record = dict[str, Any]
 
 BEGAN = time.monotonic()
 AGAIN_S = 60.0
+DEBUG_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-[0-9a-f]+")
 
 _put: Callable[[Record], None] | None = None
 _told: dict[tuple[object, ...], tuple[float, int]] = {}
@@ -80,8 +83,13 @@ def fault(error: BaseException, where: str, /, *, expected: bool = False) -> Non
     kept(record | {"opens": record["opens"] and not expected})
 
 
-def reason(code: LiteralString, /, **numbers: float) -> None:
-    tell({"kind": "reason", "opens": False, "code": code, "numbers": numbers})
+def reason(
+    code: LiteralString, debug_id: str | None = None, /, **numbers: float
+) -> None:
+    """A debug id out of its form is left out, and the rest is still told."""
+    named = {"debug_id": debug_id} if DEBUG_ID.fullmatch(debug_id or "") else {}
+    record = {"kind": "reason", "opens": False, "code": code, "numbers": numbers}
+    tell(record | named)
 
 
 def health(rule: LiteralString, /, *, opens: bool, **numbers: float) -> None:

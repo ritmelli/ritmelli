@@ -15,6 +15,7 @@ USAGE_CHOICE = "Metricas"
 USAGE_TEXT_VERSION = "MetricasVersao"
 UPDATE_FOLDER = "atualizacao"
 VOICES = "vozes"
+FILTER_DLL = "microfone/micfx.dll"
 
 FILTER_CLSID = "{C17A1D48-D473-40D9-9ED3-D024AA46EBE2}"
 HOST_CLSIDS = (
