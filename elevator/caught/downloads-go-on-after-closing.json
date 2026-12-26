@@ -8,7 +8,8 @@
     {"file": "src/ritmelli/sources/run_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/sources/standby_failure_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
-    {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "reportUninitializedInstanceVariable", "time": "2026-12-26T22:38:52+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "7304450707dc637e30ac25476d8b083fd1db8b9e9d6e1fbefd068bc9a3b312bb"
+  "fingerprint": "bcda1da38c8fdebec1e4e3b9d20c9523661b836f6e89cfe3dbfea0cfaf1eccb5"
 }
