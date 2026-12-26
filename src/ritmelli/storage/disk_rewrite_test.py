@@ -89,8 +89,7 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
     path.write_bytes(b"old")
     outside, seen = Outside(path, monkeypatch), list[disk.Held]()
     outside.swaps = True
-    outside.at[2] = lambda: path.write_bytes(b"theirs")
-    outside.at[4] = lambda: outside.holds(False)
+    outside.at[2] = lambda: (path.write_bytes(b"theirs"), outside.holds(False))
 
     def made(held: disk.Held, /) -> tuple[bytes, disk.Held]:
         seen.append(held)
@@ -99,5 +98,13 @@ def test_a_file_another_program_changes_meanwhile_is_read_again_before_it_goes(
         return after(held)
 
     assert (disk.rewrite(path, made), path.read_bytes()) == (b"last", b"new after last")
-    assert (seen, len(outside.waits)) == ([b"old", b"theirs", b"last"], 4)
+    assert (seen, len(outside.waits)) == ([b"old", b"theirs", b"last"], 3)
+
+    def chased(held: disk.Held, /) -> tuple[bytes, None]:
+        path.write_bytes(f"after {held!r}"[:200].encode() + bytes(len(outside.waits)))
+        return b"new", None
+
+    with pytest.raises(PermissionError, match=r"^settings\.json changed as it was saved$"):
+        disk.rewrite(path, chased)
+    assert len(outside.waits) == 102
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
