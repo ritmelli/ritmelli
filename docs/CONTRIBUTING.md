@@ -235,9 +235,10 @@ that line on the current head, so a push after the proof asks for the proof agai
 base, also when it resolved a conflict: then the step names the head the proof ran on.
 
 The `Proof` step of the Check runs `tools/proof/prove.py`. It starts the app with `--mock`: every effect but those of
-`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on three free ports
-of `127.0.0.1`: one for `pc`, one for `phone`, and one for `public`, where the cookie of a paired phone gives `phone`.
-The `remote` goes in through the `pc` port, with a token. The step reads the commands from `GET /api/contract`:
+`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on four free ports
+of `127.0.0.1`: one for `pc`, one for `phone`, one for `public`, where the cookie of a paired phone gives `phone`, and
+one named `hosted`, where the page opens as `remote`. The step sends as `remote` through the `pc` port, with a token.
+It reads the commands from `GET /api/contract`:
 
 - a shell answers 501 to `{}`, through the first of its roles among `pc`, `phone` and `remote`;
 - a filled command answers its `example` with 200, or with 409 for a refusal, through each of its roles but `public`,
