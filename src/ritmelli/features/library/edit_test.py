@@ -17,6 +17,8 @@ TWO = Record(
     None,
     "2000-01-01T00:00:00",
     quick=True,
+    album_title="Two of the album",
+    album_artist="Singer",
     short_title="Lee",
 )
 LIBRARY = LibraryState(shelf=(ONE, TWO), unread=("library/library.json",))
@@ -24,12 +26,17 @@ PLAYING = PlaybackState(Track("shelf:r2", "Two"), "playing")
 START = State().put(LIBRARY).put(PLAYING)
 
 
-def test_a_title_renames_the_record_and_its_deck_and_a_short_title_is_saved() -> None:
-    shelf = (ONE, replace(TWO, title="Deux", short_title="Horn"))
+def test_a_title_renames_the_record_its_album_title_if_any_and_its_deck() -> None:
+    named = replace(TWO, title="Deux", album_title="Deux", short_title="Horn")
+    shelf = (ONE, named)
     deck = replace(PLAYING, track=Track("shelf:r2", "Deux"))
     assert run(START, Edit("r2", "Deux", short_title=" Horn ")) == Outcome(
         State().put(replace(LIBRARY, shelf=shelf)).put(deck),
         effects=(SaveShelf(shelf),),
+    )
+    no_album = (replace(ONE, title="Un"), TWO)
+    assert run(START, Edit("r1", "Un")) == Outcome(
+        START.put(replace(LIBRARY, shelf=no_album)), effects=(SaveShelf(no_album),)
     )
 
 
