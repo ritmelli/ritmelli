@@ -1,7 +1,7 @@
 {
   "map": "Global\\RitmelliMicFx5",
   "magic": 1481002322,
-  "version": 5,
+  "version": 4,
   "constants": {
     "MICFX_PRESET_BYTES": 65536,
     "MICFX_TAXA": 48000,
