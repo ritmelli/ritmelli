@@ -2,6 +2,7 @@
 such as the error in the state of the update task. It is a function in a file of this
 folder, and `start` finds it there."""
 
+import hashlib
 from collections.abc import Callable, Iterator
 from functools import partial
 from pathlib import Path
@@ -14,6 +15,7 @@ from ritmelli.kernel.codec import Json
 SLICE = Constant(200, "lines", why="Python works on them for less than 1 ms.")
 PAUSE_S = Constant(0.002, "s", why="The thread of the sound takes its turn in it.")
 LONGEST = 64 << 10
+MOST_BYTES = 256 << 10
 
 
 class Opening(NamedTuple):
@@ -45,10 +47,23 @@ def reads(name: str, /) -> Callable[[Reader], None]:
     return keep
 
 
-def lines(file: Path, stopped: Event, /) -> Iterator[bytes]:
-    """The lines of a file of any size, with a pause after each SLICE of them, so the
-    sound goes on. One past LONGEST comes in pieces."""
+def changed(file: Path, bookmark: Json, /) -> tuple[str, bytes] | None:
+    """The digest and all of a file that holds only the last state. None when it is not
+    there, or when the bookmark is its digest. One past MOST_BYTES is damaged."""
+    if not file.exists():
+        return None
+    if file.stat().st_size > MOST_BYTES:
+        raise ValueError
+    told = file.read_bytes()
+    digest = hashlib.sha256(told).hexdigest()
+    return None if digest == bookmark else (digest, told)
+
+
+def lines(file: Path, stopped: Event, place: int = 0, /) -> Iterator[bytes]:
+    """The lines of a file of any size from a place on, with a pause after each SLICE of
+    them, so the sound goes on. One past LONGEST comes in pieces."""
     with file.open("rb") as opened:
+        opened.seek(place)
         pieces = iter(partial(opened.readline, LONGEST), b"")
         for count, line in enumerate(pieces, 1):
             yield line
