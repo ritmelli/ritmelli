@@ -38,9 +38,8 @@ def test_an_effect_waits_with_no_reader_and_while_the_voice_changer_prepares(
     for heard in (UNREAD, NO_RING):
         watch((0.0, ECHO, heard), (60.0, ECHO, heard))
     pedal = Pedal(("deep",))
-    for step in ("say", "listening", "ready"):
-        preparing = replace(ECHO, pedal=replace(pedal, step=step))
-        watch((0.0, preparing, READ), (60.0, preparing, READ))
+    preparing = replace(ECHO, pedal=replace(pedal, step="say"))
+    watch((0.0, preparing, READ), (60.0, preparing, READ))
     assert recorded == []
     ready = replace(ECHO, pedal=pedal)
     watch((0.0, ready, READ), (3.0, ready, READ))

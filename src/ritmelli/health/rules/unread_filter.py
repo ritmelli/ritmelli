@@ -1,24 +1,25 @@
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.health.rule import Look, Wrong, rule
 from ritmelli.kernel import Constant
+from ritmelli.ports.sound_device.wasapi import CABLE
 
 UNREAD_S = Constant(
     90.0,
     "s",
-    why="The app opens the sound again 10, 40 and 70 s after the filter stops reading.",
+    why="The last time the app opens the sound again for a lost reader is before this.",
 )
 
 
 def _unread(now: Look, /) -> DevicesState | None:
-    """The devices, when no filter reads and the microphone in use should have one.
-    `silent_checked` says that some microphone was ready, not which one. So one that the
-    app had to set up after another one read, such as a virtual cable, may have none."""
-    devices, meter = now.state[DevicesState], now.meter
+    """The devices, when no filter reads and the microphone in use should have one. A
+    virtual cable that the app had to set up may have none, even after a setup that ran
+    to its end."""
+    devices = now.state[DevicesState]
     mic = devices.active_mic
-    if mic is None or meter.readers or not devices.silent_checked:
+    if mic is None or now.meter.readers or not devices.silent_checked:
         return None
-    another_read = meter.headroom_min_ms is not None and not devices.reader_lost
-    return None if another_read and mic in devices.mic_setup_for else devices
+    cable_set_up = CABLE in mic.lower() and mic in devices.mic_setup_for
+    return None if cable_set_up else devices
 
 
 @rule("devices.filter_unread", after=UNREAD_S)

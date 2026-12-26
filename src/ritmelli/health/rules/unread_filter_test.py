@@ -18,12 +18,11 @@ from ritmelli.kernel import State
 MIC = "Microfone Secreto (USB)"
 CABLE = "CABLE Output (VB-Audio Virtual Cable)"
 READ = meter(0, 0.0)
-UNREAD = replace(READ, readers=0)
-UNREAD_NOW = replace(UNREAD, headroom_min_ms=12.0)
-NO_RING = replace(UNREAD, ring=False)
+UNREAD = replace(READ, readers=0, headroom_min_ms=12.0)
+NO_RING = replace(READ, readers=0, ring=False)
 READY = DevicesState(active_mic=MIC, silent_checked=True)
 SET_UP = replace(READY, mic_setup_for=(MIC,))
-LOST = replace(READY, reader_lost=True, reader_reopens=int(READER_REOPENS))
+LOST = replace(READY, reader_lost=True, reader_reopens=3)
 
 
 def see(check: Check, *looks: tuple[float, State, Meter]) -> None:
@@ -49,11 +48,10 @@ def test_a_filter_that_stops_reading_is_told_after_the_last_reopen_until_it_read
     recorded: Told,
 ) -> None:
     last_reopen = READER_LOST_S + (READER_REOPENS - 1) * READER_AGAIN_S
-    watch((0.0, LOST, UNREAD_NOW), (last_reopen, LOST, UNREAD_NOW))
-    watch((0.0, LOST, UNREAD_NOW), (89.0, LOST, UNREAD_NOW))
+    watch((0.0, LOST, UNREAD), (last_reopen, LOST, UNREAD))
+    watch((0.0, LOST, UNREAD), (89.0, LOST, UNREAD))
     assert recorded == []
-    stopped = [(at, LOST, UNREAD_NOW) for at in (0.0, 90.0, 94.0)]
-    watch(*stopped, (95.0, READY, READ))
+    watch((0.0, LOST, UNREAD), (90.0, LOST, UNREAD), (95.0, READY, READ))
     assert told(recorded) == [
         ("devices.filter_unread", {"over": False, "reopens": 3, "read_before": True}),
         ("devices.filter_unread", {"over": True, "lasted_seconds": 95.0}),
@@ -64,7 +62,8 @@ def test_a_filter_that_never_read_is_told_and_another_mic_starts_the_wait_over(
     recorded: Told,
 ) -> None:
     other = replace(READY, active_mic="Nome Secreto")
-    watch((0.0, READY, UNREAD), (60.0, other, UNREAD), (149.0, other, UNREAD))
+    for heard in (UNREAD, NO_RING):
+        watch((0.0, READY, heard), (60.0, other, heard), (149.0, other, heard))
     assert recorded == []
     watch((0.0, READY, UNREAD), (60.0, other, UNREAD), (150.0, other, UNREAD))
     never = {"over": False, "reopens": 0, "read_before": False}
@@ -88,23 +87,20 @@ def test_a_filter_that_never_loads_is_told_and_a_ring_that_comes_late_is_not(
 def test_a_mic_that_may_have_no_filter_and_no_mic_are_not_told(
     recorded: Told,
 ) -> None:
-    cable = DevicesState(active_mic=CABLE, mic_setup_for=(CABLE,))
+    setup_failed = replace(SET_UP, silent_checked=False)
+    cable = replace(READY, active_mic=CABLE, mic_setup_for=(CABLE,))
     none = replace(READY, active_mic=None)
-    for devices in (cable, none):
+    for devices in (setup_failed, cable, none):
         for heard in (UNREAD, NO_RING):
             watch((0.0, devices, heard), (90.0, devices, heard))
-    after_another = replace(cable, silent_checked=True)
-    for heard in (UNREAD_NOW, replace(UNREAD_NOW, ring=False)):
-        watch((0.0, after_another, heard), (90.0, after_another, heard))
     assert recorded == []
 
 
-def test_a_mic_the_app_set_up_and_one_ready_after_another_are_told(
+def test_a_set_up_mic_and_a_ready_cable_stay_told_when_the_devices_open_again(
     recorded: Told,
 ) -> None:
-    lost = replace(SET_UP, reader_lost=True)
-    for devices, heard in ((SET_UP, UNREAD), (lost, UNREAD_NOW), (READY, UNREAD_NOW)):
-        watch((0.0, devices, heard), (90.0, devices, heard))
-    codes = [code for code, _ in told(recorded)]
-    assert codes == ["devices.filter_unread"] * 3
-    assert [each["numbers"]["read_before"] for each in recorded] == [0, 1, 0]
+    for devices in (SET_UP, replace(READY, active_mic=CABLE)):
+        lost = replace(devices, reader_lost=True)
+        watch((0.0, lost, UNREAD), (90.0, lost, UNREAD), (100.0, devices, UNREAD))
+    stopped = {"over": False, "reopens": 0, "read_before": True}
+    assert told(recorded) == [("devices.filter_unread", stopped)] * 2
