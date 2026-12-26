@@ -33,8 +33,9 @@ NIGHT = asleep(8 * 3600.0)
 
 
 class Pc:
-    """A PC whose clocks go on by each wait of the watch, and then by what holds the
-    whole app in that turn."""
+    """A PC that was on and asleep before the watch starts, so its clocks differ. They
+    go on by each wait of the watch, and then by what holds the whole app in that
+    turn."""
 
     def __init__(self, recorded: Told, monkeypatch: pytest.MonkeyPatch, /) -> None:
         self.recorded, self.patch = recorded, monkeypatch
@@ -42,7 +43,7 @@ class Pc:
     def told(self, *turns: Clocks, sound: str | None = "") -> list[tuple[str, Any]]:
         """The code and the numbers of each line. `sound` is the script of the sound,
         and None leaves the one of the app."""
-        now, left, ended = CALM, iter(turns), threading.Event()
+        now, left, ended = Clocks(100.0, 28900.0, 7.0), iter(turns), threading.Event()
 
         class Paced(threading.Event):
             @override
@@ -60,7 +61,11 @@ class Pc:
         self.patch.setattr(start, "awake", lambda: now.awake)
         self.patch.setattr(start, "time", SimpleNamespace(**clock))
         if sound is not None:
-            self.patch.setattr(start, "parts", Mock(return_value=[scripted(sound)]))
+
+            def only(began: float, /) -> list[Part]:
+                return [scripted(sound, began)]
+
+            self.patch.setattr(start, "parts", only)
         self.recorded.clear()
         stop = start.start()
         assert ended.wait(1)
