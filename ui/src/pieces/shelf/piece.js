@@ -10,6 +10,7 @@ import { refract } from "../refraction.js";
 import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
+import { HAS_MENU } from "./menu.js";
 
 /** @import { Commands, LibraryDownload, LibraryRecord } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -92,7 +93,7 @@ export function mount(root, { send, mirror, t }) {
 <ul class="records"></ul>
 <div class="empty"><span class="first-record" aria-hidden="true"><span>${icon("waveform")}</span></span>
 <h2>${t("shelf.empty")}</h2><p>${t("shelf.empty_hint")}</p></div>
-<div class="menu glass-floating" popover><div class="heading"></div><hr>${item("resume", "play")}
+<div class="menu glass-floating" ${HAS_MENU ? "popover" : "hidden"}><div class="heading"></div><hr>${item("resume", "play")}
 ${item("now", "play", t("shelf.play_now"))}${item("next", "plus", t("shelf.play_next"))}
 ${item("enqueue", "queue", t("shelf.add_to_queue"))}<hr>${item("quick-sounds", "bolt")}${item("rename", "edit", t("shelf.rename"))}
 ${item("youtube", "external", t("shelf.open_youtube"))}<hr>${item("delete", "trash", t("shelf.delete"))}</div>
@@ -240,6 +241,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     const { song, artist } = splitTitle(each, t("shelf.untitled"));
     tag.append(made("span", "title", song), made("span", "artist", artist));
     play.append(tag);
+    li.append(play);
+    if (!HAS_MENU) return li;
     const more = made("button", "more");
     more.innerHTML = icon("more");
     more.setAttribute("aria-label", t("shelf.more", { title: each.title }));
@@ -249,7 +252,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       event.preventDefault();
       showMenu(each.id);
     });
-    li.append(play, more);
+    li.append(more);
     return li;
   }
 
@@ -343,8 +346,8 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     if (shown !== drawn) {
       drawn = shown;
       labelsDrawn = labels;
-      const inMenu = menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
-      if (!inMenu) menu.hidePopover();
+      const inMenu = HAS_MENU && menu.matches(":popover-open") ? shelf.find((each) => each.id === menuId) : undefined;
+      if (!inMenu) menu.hidePopover?.();
       const kept = records.contains(document.activeElement) ? document.activeElement?.closest("li[data-id]") : null;
       const part = document.activeElement?.matches(".more") ? ".more" : ".play";
       const at = kept ? [...records.children].indexOf(kept) : -1;
@@ -429,7 +432,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
     });
   });
   menu.addEventListener("click", () => menu.hidePopover());
-  addEventListener("resize", () => menu.hidePopover());
+  addEventListener("resize", () => menu.hidePopover?.());
   menu.addEventListener("toggle", () => {
     if (!opener) return;
     const open = menu.matches(":popover-open");
