@@ -75,7 +75,8 @@ function typed(target) {
  * Opens a dialog over the page: a click on its veil or the back button of Android closes it, and when it closes with
  * the focus left in it or fallen to the page, the focus goes back to the control that opened it, such as the button
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
- * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it.
+ * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
+ * double click on the veil closes nothing: the first one can have opened this dialog, or closed one over it.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -136,7 +137,7 @@ function watch(dialog) {
     pressed = onVeil(dialog, event);
   });
   dialog.addEventListener("click", (event) => {
-    if (pressed && onVeil(dialog, event)) dialog.close();
+    if (event.detail < 2 && pressed && onVeil(dialog, event)) dialog.close();
   });
   dialog.addEventListener("close", () => {
     popBack(key);
