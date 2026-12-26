@@ -21,6 +21,7 @@ STOP_TIMEOUT = 2.0
 SETTLE = 2.0
 SCRIPTS = "src/ritmelli/features"
 OPENED = ("pc", "phone", "remote")
+STEP_ROLES = {*OPENED, "public"}
 STEP_KEYS = {"role", "command", "args", "reply", "state"}
 AT_ONCE = 8
 STDERR = 2
@@ -47,7 +48,8 @@ def _ports(app: subprocess.Popen[bytes]) -> dict[str, str]:
         raise TimeoutError(f"the app printed no ports in {START_TIMEOUT} s") from None
     if not line:
         raise EOFError("the app exited before it printed its ports")
-    return json.loads(line)
+    ports = json.loads(line)
+    return {role: ports[role] for role in STEP_ROLES & ports.keys()}
 
 
 def _stopped(app: subprocess.Popen[bytes]) -> str:
