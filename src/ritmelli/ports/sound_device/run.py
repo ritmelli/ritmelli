@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 
 from ritmelli import diagnostics
 from ritmelli.kernel import Emit, runs
@@ -7,7 +8,7 @@ from ritmelli.machine.installed import MIC_MODE, MIC_TASK
 from ritmelli.machine.mic_check import CHECK_MAX_S, recorded
 from ritmelli.machine.mic_setup import devices_of
 from ritmelli.machine.tasks import run_to_end
-from ritmelli.ports.process.child import app_argv
+from ritmelli.ports.process.child import app_argv, broke
 from ritmelli.ports.process.run import run
 from ritmelli.ports.sound_device.effects import (
     CheckDevices,
@@ -50,13 +51,26 @@ def run_mic_setup(effect: RunMicSetup, emit: Emit, /) -> None:
 
 
 def _check_apart(effect: CheckDevices, names: list[str], emit: Emit) -> None:
+    """A check that failed is told once: by how its process ended or, when that went
+    well, by the line that failed."""
     named = [f"--aparelho={name}" for name in names]
+    began, code = time.monotonic(), 0
+
+    def tell_end(opens: bool, **numbers: int) -> None:
+        seconds = time.monotonic() - began
+        diagnostics.child("mic_check", opens=opens, seconds=seconds, **numbers)
+
     try:
-        _, out = run(app_argv(MIC_MODE, "confere", *named), CHECK_MAX_S)
+        code, out = run(app_argv(MIC_MODE, "confere", *named), CHECK_MAX_S)
+        if code:
+            tell_end(broke(code), exit=code)
         found = json.loads(out.splitlines()[-1])["silent"]
         silent = tuple(devices_of(found))
     except Exception as error:
-        diagnostics.fault(error, "check_devices")
+        if isinstance(error, TimeoutError):
+            tell_end(False, late=1)
+        elif not code:
+            diagnostics.fault(error, "check_devices")
         print(f"devices: not checked ({error!a})")
     else:
         if silent:
