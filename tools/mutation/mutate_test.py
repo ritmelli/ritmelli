@@ -8,6 +8,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import mutate
 import pytest
@@ -298,18 +299,13 @@ def test_a_test_slower_than_pytest_ini_passes_and_a_run_past_the_limit_is_caught
         (tmp_path / path).write_text(text, "utf-8")
     assert mutate.survivors(tmp_path, "slow.py", set(), set()) == []
 
-    killed: list[subprocess.Popen[bytes]] = []
-
     def stalled(run: subprocess.Popen[bytes], timeout: float) -> None:
         raise subprocess.TimeoutExpired(run.args, timeout)
 
-    def kill(run: subprocess.Popen[bytes]) -> None:
-        killed.append(run)
-
     monkeypatch.setattr(subprocess.Popen, "communicate", stalled)
-    monkeypatch.setattr(subprocess.Popen, "kill", kill)
+    monkeypatch.setattr(subprocess.Popen, "kill", kill := mock.Mock())
     caught = mutate.failure(tmp_path, [tmp_path / "slow_test.py"])
-    assert (caught, len(killed)) == (b"the tests ran past 120 s\n", 1)
+    assert (caught, kill.call_count) == (b"the tests ran past 120 s\n", 1)
 
 
 @pytest.mark.timeout(10)

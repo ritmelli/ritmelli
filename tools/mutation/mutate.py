@@ -12,7 +12,7 @@ import tempfile
 import threading
 import tomllib
 from collections.abc import Generator, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -291,8 +291,7 @@ def covering(root: Path, path: str) -> list[Path]:
 
 def mutants_of(
     source: bytes, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
-) -> list[Mutant]:
-    planned: list[Mutant] = []
+) -> Iterator[Mutant]:
     for function, parent, field, node in sites(ast.parse(source), "<module>"):
         made = [
             *removals(parent, field, node),
@@ -307,22 +306,20 @@ def mutants_of(
             touched = lines & set(range(node.lineno, cast(int, node.end_lineno) + 1))
             if touched and (path, function, change) not in equivalent:
                 line = f"{path}:{node.lineno}: {function}: {change}"
-                planned.append((line, mutant(source, node, new)))
-    return planned
+                yield line, mutant(source, node, new)
 
 
 def copies(root: Path, planned: int) -> list[Path]:
-    made = [root]
-    for n in range(1, min(multiprocessing.cpu_count(), planned)):
-        made.append(root.with_name(f"{root.name}-{n}"))
-        shutil.copytree(root, made[n])
-    return made
+    cores = min(multiprocessing.cpu_count(), planned)
+    more = [root.with_name(f"{root.name}-{n}") for n in range(1, cores)]
+    return [root, *(shutil.copytree(root, each) for each in more)]
 
 
 def uncaught(
     pool: ThreadPoolExecutor, path: str, planned: list[Mutant], made: list[Path]
 ) -> list[str]:
     root, free = made[0], [*made]
+    raised: list[int] = []
     tests = {each: covering(each, path) for each in made}
 
     def answer(copy: Path, n: int, *again: str) -> bytes | None:
@@ -333,17 +330,21 @@ def uncaught(
     def beside(n: int) -> bytes | None:
         mine = free.pop()
         try:
-            return answer(mine, n)
+            return b"" if n > min(raised, default=n) else answer(mine, n)
+        except BaseException:
+            raised.append(n)
+            raise
         finally:
             free.append(mine)
 
     first = [pool.submit(beside, n) for n in range(len(planned)) if len(made) > 1]
+    ended = as_completed(first)
     found: list[str] = []
     for n, (line, _) in enumerate(planned):
         output = first[n].result() if first else answer(root, n)
         if first and output is not None:
-            for each in first:
-                each.exception()
+            for each in ended:
+                each.result()
             output = answer(root, n, "--lf") or answer(root, n)
         if output is None:
             found.append(shown(line))
@@ -356,7 +357,7 @@ def survivors(
     if (output := failure(root, covering(root, path))) is not None:
         sys.stderr.buffer.write(output)
         return [shown(f"{path}: the tests the check runs for it fail with no change")]
-    planned = mutants_of((root / path).read_bytes(), path, lines, equivalent)
+    planned = [*mutants_of((root / path).read_bytes(), path, lines, equivalent)]
     made = copies(root, len(planned))
     with side_by_side(len(made)) as pool:
         return uncaught(pool, path, planned, made)

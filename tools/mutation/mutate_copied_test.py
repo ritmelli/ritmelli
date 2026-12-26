@@ -3,11 +3,13 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import mutate
 import pytest
-from mutate_stopped_test import CHANGES, VALUES, case, plant
+from mutate_stopped_test import CHANGES, FIRST, VALUES, case, plant
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -37,17 +39,15 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
 def test_as_many_changes_run_at_once_as_cores_each_in_its_copy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def ran(
-        cores: int, lines: set[int], copies: list[str], caught: bytes | None
-    ) -> int:
-        together = threading.Barrier(len(copies), timeout=5)
-        names: list[str] = []
+    def ran(cores: int, lines: set[int], names: list[str], caught: bytes | None) -> int:
+        together = threading.Barrier(len(names), timeout=5)
+        used: list[str] = []
 
         def failure(copy: Path, tests: list[Path], *_: str) -> bytes | None:
             assert tests == [copy / "values_test.py"]
             if (copy / "values.py").read_text("utf-8") == VALUES:
                 return None
-            names.append(copy.name)
+            used.append(copy.name)
             together.wait()
             return caught
 
@@ -56,8 +56,8 @@ def test_as_many_changes_run_at_once_as_cores_each_in_its_copy(
         found = mutate.survivors(tmp_path / str(cores), "values.py", lines, set())
         assert found == ([] if caught else [*CHANGES.values()][: 2 * len(lines)])
         made = sorted(each.name for each in tmp_path.glob(f"{cores}*"))
-        assert (made, sorted({*names})) == (copies, copies)
-        return len(names)
+        assert (made, sorted({*used})) == (names, names)
+        return len(used)
 
     assert ran(3, {1, 2, 3}, ["3", "3-1", "3-2"], None) == 6
     assert ran(8, {1}, ["8", "8-1"], None) == 2
@@ -85,6 +85,34 @@ def test_ctrl_c_while_other_changes_run_starts_no_later_one(
         mutate.survivors(tmp_path, "values.py", {1, 2, 3}, set())
     signal.signal(signal.SIGINT, before)
     assert max(ran) < 5
+
+
+@pytest.mark.parametrize("first", [None, b"failed"])
+def test_after_an_error_only_an_earlier_change_starts_and_none_runs_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: bytes | None
+) -> None:
+    after_the_error = threading.Event()
+    told: list[int | str] = []
+
+    def late(run: Callable[..., object], *of: int) -> object:
+        assert of != (0,) or after_the_error.wait(5)
+        return run(*of)
+
+    def failure(copy: Path, tests: list[Path], *_: str) -> bytes | None:
+        told.append(case(copy))
+        if case(copy) == 1:
+            return first
+        pool.submit(after_the_error.set)
+        raise OSError("planted")
+
+    plant(tmp_path, monkeypatch, 2)
+    monkeypatch.setattr(mutate, "failure", failure)
+    monkeypatch.setattr(mutate, "shown", told.append)
+    planned = [(line, source.encode()) for source, line in CHANGES.items()]
+    with pytest.raises(OSError, match="planted"), mutate.side_by_side(2) as pool:
+        monkeypatch.setattr(pool, "submit", partial(pool.submit, late))
+        mutate.uncaught(pool, "values.py", planned, mutate.copies(tmp_path, 2))
+    assert told == ([2, 1] if first else [2, 1, FIRST])
 
 
 @pytest.mark.timeout(10)

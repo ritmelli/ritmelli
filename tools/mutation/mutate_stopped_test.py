@@ -1,3 +1,4 @@
+import contextlib
 import multiprocessing
 import subprocess
 import sys
@@ -33,16 +34,10 @@ CHANGES = {
 FIRST, SECOND, _, FOURTH, *_ = CHANGES.values()
 BUSY = """import tempfile
 from pathlib import Path
-
 import values
-
 RAN = Path(__file__).parents[1]
-
-
 def test_quick():
     tempfile.mkdtemp("quick", dir=RAN)
-
-
 def test_busy():
     tempfile.mkdtemp("busy", dir=RAN)
     if values.A == 2:
@@ -111,12 +106,10 @@ def test_survivors_show_in_order_each_once_those_before_it_ended(
     lines: list[str] = []
 
     def failure(root: Path, tests: list[Path], *_: str) -> None:
-        if case(root) == 1:
-            second_ended.wait(5)
         if case(root) == 2:
             second_ended.set()
-        if case(root) == 3:
-            assert two_shown.wait(5)
+        assert case(root) != 1 or second_ended.wait(5)
+        assert case(root) != 3 or two_shown.wait(5)
 
     def shown(line: str) -> str:
         lines.append(line)
@@ -149,25 +142,17 @@ def test_a_failure_beside_others_counts_only_when_it_repeats_with_nothing_beside
         ran.append((case(copy), copy.name, *options))
         if "--lf" in options:
             again.set()
-        if case(copy) == 4:
-            assert not again.wait(0.1)
+        assert case(copy) != 4 or not again.wait(0.1)
         return answers[case(copy)].pop(0)
 
     monkeypatch.setattr(mutate, "failure", failure)
     found = mutate.survivors(root, "values.py", {1, 2}, set())
-    first, second, third = (
-        f"-ocache_dir={root / '.pytest_cache' / str(n)}" for n in range(3)
-    )
-    assert (found, ran[5:]) == (
-        [SECOND, FOURTH],
-        [
-            (1, "copy", first, "--lf"),
-            (2, "copy", second, "--lf"),
-            (2, "copy", second),
-            (3, "copy", third, "--lf"),
-            (3, "copy", third),
-        ],
-    )
+    alone = [(1, "--lf"), (2, "--lf"), (2,), (3, "--lf"), (3,)]
+    assert found == [SECOND, FOURTH]
+    assert ran[5:] == [
+        (n, "copy", f"-ocache_dir={root / '.pytest_cache' / str(n - 1)}", *options)
+        for n, *options in alone
+    ]
 
 
 @pytest.mark.timeout(20)
@@ -186,27 +171,19 @@ def test_an_error_in_one_case_ends_each_pytest_even_one_that_starts_meanwhile(
 ) -> None:
     plant(tmp_path, monkeypatch, 3)
     second, third, stopping = (threading.Event() for _ in range(3))
-    opened: list[int] = []
     ended: dict[int, bool] = {}
 
-    class Pytest:
+    class Pytest(contextlib.nullcontext["Pytest"]):
         returncode = 0
 
         def __init__(self, command: list[object], cwd: Path, **_: object) -> None:
+            self.enter_result = self
             self.case = case(cwd)
             self.killed = threading.Event()
-            opened.append(self.case)
             if self.case == 1:
                 third.wait(5)
                 raise OSError("planted")
-            if self.case == 2:
-                stopping.wait(5)
-
-        def __enter__(self) -> "Pytest":
-            return self
-
-        def __exit__(self, *_: object) -> None:
-            pass
+            assert self.case != 2 or stopping.wait(5)
 
         def communicate(self, timeout: float) -> tuple[bytes, None]:
             if self.case:
@@ -225,6 +202,5 @@ def test_an_error_in_one_case_ends_each_pytest_even_one_that_starts_meanwhile(
     monkeypatch.setattr(subprocess, "Popen", Pytest)
     with pytest.raises(OSError, match="planted"):
         mutate.survivors(tmp_path, "values.py", {1, 2, 3}, set())
-    assert (ended.pop(2), ended.pop(3), {*ended.values()} <= {True}) == (True,) * 3
-    assert (max(opened) <= 4, mutate.RUNNING) == (True, set())
-    assert not mutate.STOPPING.is_set()
+    assert ended == {2: True, 3: True}
+    assert (mutate.RUNNING, mutate.STOPPING.is_set()) == (set(), False)

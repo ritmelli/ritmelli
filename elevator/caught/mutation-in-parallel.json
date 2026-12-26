@@ -2,5 +2,5 @@
   "caught": [
     {"file": "tools/mutation/mutate.py", "rule": "local-hides-module-function", "time": "2026-12-26T15:24:47+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "6af3d67c2b59b2be261ea814fb4f575ec5dad37bc92c637372aec421ef4314d4"
+  "fingerprint": "eadf765ec39cd65ea442a46a7d11d4dd215914a2a8db74a6805b8e99a56c439e"
 }
