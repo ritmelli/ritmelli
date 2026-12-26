@@ -2,6 +2,7 @@ import json
 import struct
 from collections.abc import Callable
 from functools import partial
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,6 +11,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.raw_voice import area
 from ritmelli.audio.raw_voice.area import Area, AreaLayout
 from ritmelli.audio.ring import Layout, RawLook, Ring
+from ritmelli.audio.ring_test import opened
 
 BLOCKS = 64
 SAMPLES = 32768
@@ -21,27 +23,25 @@ BOOT = 5_000_000_000
 
 class Bench:
     """The app on a ring and the filter on an area that the reader cannot write. Each
-    sample is its own frame number, and the last block before the reader opens leaves
-    5 slots to the end of the blocks and 31990 frames to the end of the samples."""
+    sample is its own frame number."""
 
     def __init__(self, ring_text: str, area_text: str) -> None:
         self.now = BOOT
-        layout = Layout.parse(ring_text)
-        memory = np.zeros(layout.size, np.uint8)
-        self.app = memory.view(layout.ring)
-        self.app["magia"], self.app["versao"] = layout.magic, layout.version
-        self.ring = Ring(memory, layout, lambda: self.now)
+        _, self.app = opened(ring_text)
+        ring = self.app.view(np.uint8), Layout.parse(ring_text)
+        self.ring = Ring(*ring, lambda: self.now)
         self.ring.target(MIC)
         self.ring.session_voice(7)
-        self.layout = AreaLayout.parse(area_text)
+        self.layout, data = AreaLayout.parse(area_text), json.loads(area_text)
         self.memory = np.zeros(self.layout.size, np.uint8)
-        fields = json.loads(area_text)["RawVoiceArea"]["fields"]
+        fields = data["RawVoiceArea"]["fields"]
         self.offsets = {field["name"]: field["offset"] for field in fields}
-        self.put("magic", "<II", self.layout.magic, self.layout.version)
+        self.put("magic", "<II", data["magic"], data["version"])
         self.frame, self.count = 3 * SAMPLES + 298, 3 * BLOCKS - 6
         self.write(480)
         self.area = self.opened()
         self.meanwhile: list[Callable[[], None]] = []
+        self.looks: list[tuple[NDArray[np.float32], list[float]]] = []
 
     def opened(self) -> Area:
         seen = self.memory.view()
@@ -62,11 +62,21 @@ class Bench:
         self.put("blocks", "<qqIIII", *block, at=slot)
         self.frame, self.count = self.frame + frames, self.count + 1
         self.put("owner", "<I", 3)
-        self.put("owner_beat", "<q", self.now)
         self.put("written", "<q", self.count)
+
+    def everything_changes(self) -> None:
+        self.ring.session_voice(8)
+        self.ring.target(OTHER)
+        self.ring.heartbeat(False)
+        self.write(480, 8, OTHER)
+        self.now += 7
 
     def look(self) -> tuple[bool, int, list[float]]:
         look = self.area.raw_voice()
+        assert (look.stranger, look.pcm.dtype) == (False, np.float32)
+        assert len(look.pcm) <= SAMPLES // 2
+        self.looks.append((look.pcm, look.pcm.tolist()))
+        assert all(pcm.tolist() == said for pcm, said in self.looks)
         return look.whole, look.rate, look.pcm.tolist()
 
 
@@ -79,17 +89,14 @@ def texts(pytestconfig: pytest.Config) -> tuple[str, str]:
 
 @pytest.fixture
 def bench(texts: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> Bench:
-    made, between = Bench(*texts), area.between
+    made = Bench(*texts)
 
-    def copied(
-        samples: NDArray[np.float32], start: int, end: int
-    ) -> tuple[NDArray[np.float32], ...]:
-        views = between(samples, start, end)
+    def copied(views: tuple[NDArray[np.float32], ...]) -> NDArray[np.float32]:
         while made.meanwhile:
             made.meanwhile.pop(0)()
-        return views
+        return np.concatenate(views)
 
-    monkeypatch.setattr(area, "between", copied)
+    monkeypatch.setattr(area, "np", SimpleNamespace(concatenate=copied))
     return made
 
 
@@ -100,16 +107,20 @@ def test_an_area_of_another_form_magic_or_version_is_refused(
         ('"rate", "offset": 24, "size": 4', '"rate", "offset": 24, "size": 8', "rate"),
         ('"size": 131072', '"size": 131068', "samples"),
         ('"written", "offset": 133144', '"written", "offset": 133148', "written"),
+        ('"RAW_VOICE_BLOCKS": 64', '"RAW_VOICE_BLOCKS": 65', "blocks"),
+        ('"RAW_VOICE_SAMPLES": 32768', '"RAW_VOICE_SAMPLES": 32760', "samples"),
     ):
-        assert old in texts[1]
         with pytest.raises(ValueError, match=f"^{said}: "):
             AreaLayout.parse(texts[1].replace(old, new))
-    magic, version = bench.layout.magic, bench.layout.version
-    for found in ((magic, version + 1), (0, version)):
-        bench.put("magic", "<II", *found)
-        said = f"magic {found[0]:#x} and version {found[1]}, the layout {magic:#x} and"
-        with pytest.raises(ValueError, match=said):
+    data = json.loads(texts[1])
+    magic, version = data["magic"], data["version"]
+    for one, of in ((magic, version + 1), (magic, version - 1), (0, version)):
+        bench.put("magic", "<II", one, of)
+        said = f"magic {one:#x} and version {of}, the layout {magic:#x} and {version}"
+        with pytest.raises(ValueError, match=f"^the raw voice area has {said}$"):
             bench.opened()
+    wanted = data["map"], data["RawVoiceArea"]["size"]
+    assert (bench.layout.map, bench.layout.size) == wanted
 
 
 def test_the_blocks_since_the_look_before_come_out_in_order_past_both_ends(
@@ -146,29 +157,32 @@ def test_a_block_of_another_permission_or_microphone_stays_out(bench: Bench) -> 
     bench.write(480, rate=44100)
     bench.write(512, 3_000_000_000, OTHER, rate=16000)
     assert bench.look() == (True, 16000, list(range(first + 480, first + 992)))
+    bench.write(480, 3_000_000_000 - 65536, OTHER)
+    for mic in (OTHER + 1, OTHER + 65536):
+        bench.write(480, 3_000_000_000, mic)
+    assert bench.look() == (True, 16000, [])
 
 
 def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
     bench: Bench,
 ) -> None:
     def said(look: RawLook) -> tuple[object, ...]:
-        return look[:6]
+        return *look[:6], len(look.pcm)
 
     bench.app["voz_dono"], bench.app["voz_batida"] = 9, BOOT - 900
     bench.app["leitor"][0]["dono"][0] = 5
     bench.app["leitor"][0]["batida"][0] = BOOT
-    assert bench.ring.raw_voice().stranger
     bench.ring.heartbeat(False)
     bench.now += 40
     bench.write(480)
     bench.now += 13
-    assert said(bench.area.raw_voice()) == (7, MIC, 53, 13, (3,), False)
+    assert said(bench.area.raw_voice()) == (7, MIC, 53, 13, (3,), False, 480)
     bench.ring.session_voice(0)
     bench.ring.target(OTHER)
     bench.ring.heartbeat(True)
     bench.put("owner", "<I", 0)
     bench.now += 2
-    assert said(bench.area.raw_voice()) == (0, OTHER, 2, 15, (0,), False)
+    assert said(bench.area.raw_voice()) == (0, OTHER, 2, 15, (0,), False, 0)
     bench.ring.session_voice(7)
     bench.ring.target(MIC)
     bench.write(480)
@@ -179,9 +193,20 @@ def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
     ]
     waiting = bench.area.raw_voice()
     assert (waiting.source, waiting.voice_ms) == ((4_000_000_000,), 30)
-    bench.memory[bench.offsets["owner"] :] = 0
-    unwritten = bench.opened().raw_voice()
+    bench.memory[bench.offsets["owner"] :] = bench.count = 0
+    bench.area = bench.opened()
+    unwritten = bench.area.raw_voice()
     assert (unwritten.whole, unwritten.voice_ms) == (True, bench.now)
+    bench.write(480)
+    bench.now += 30
+    bench.write(441, 6)
+    bench.put("owner", "<IIq", 0, 0, BOOT)
+    bench.now += 5
+    assert said(bench.area.raw_voice()) == (7, MIC, 67, 5, (0,), False, 480)
+    bench.write(480)
+    bench.now += 9
+    bench.meanwhile = [bench.everything_changes]
+    assert said(bench.area.raw_voice()) == (7, MIC, 76, 7, (3,), False, 480)
 
 
 def test_a_look_is_whole_until_the_filter_may_have_come_round_to_it(
@@ -233,10 +258,8 @@ def test_a_look_of_two_rates_torn_blocks_or_a_count_that_jumped_is_not_whole(
         bench.write(480)
         bench.write(480)
         spoil()
-        whole, _, pcm = bench.look()
-        assert not whole
-        assert len(pcm) <= SAMPLES
-        bench.look()
+        assert not bench.look()[0]
+        assert bench.look()[1:] == (44100 if spoil is two_rates else 48000, [])
         first = bench.frame
         bench.write(480)
         assert bench.look() == (True, 48000, list(range(first, bench.frame)))
