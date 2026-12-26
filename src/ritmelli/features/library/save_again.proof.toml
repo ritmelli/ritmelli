@@ -1,0 +1,17 @@
+[seed.library]
+shelf = [
+    {id = "two", title = "Mine", duration = 180.0, youtube_id = "mockvideo02", thumb = "", channel = "Mock", added = "1999-01-01T00:00:00", last_position = 42.0, plays = 3, quick = true, short_title = "M", icon = "bell"},
+    {id = "one", title = "One", duration = 180.0, youtube_id = "mockvideo01", thumb = "", channel = "Mock", added = "1999-01-02T00:00:00"},
+]
+
+[seed.playback]
+track = {ref = "mock:two", title = "Two"}
+status = "loading"
+anchor = {frame = 0, seconds = 0.0}
+
+[[step]]
+role = "pc"
+command = "save"
+args = {query = "two"}
+reply = {ok = true}
+state = {"library.shelf" = [{id = "two", title = "Mine", added = "1999-01-01T00:00:00", last_position = 42.0, plays = 3, quick = true, short_title = "M", icon = "bell"}, {id = "one"}], "library.downloads" = [{id = "mock:two", status = "done", record_id = "two"}], "playback.track" = {ref = "shelf:two", title = "Mine"}, "playback.status" = "playing"}
