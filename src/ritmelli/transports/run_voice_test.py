@@ -61,9 +61,10 @@ class Pc:
         self.prepared.append((voice_engine, voices, layout))
 
 
-def of_the_pedal(recorded: list[dict[str, Any]], /) -> list[dict[str, Any]]:
+def of_the_pedal(recorded: list[Any], /) -> list[dict[str, Any]]:
     pedal_off = "voice.pedal_off_"
-    return [each for each in recorded if each.get("code", "").startswith(pedal_off)]
+    told = [each for each in recorded if not callable(each)]
+    return [each for each in told if each.get("code", "").startswith(pedal_off)]
 
 
 @pytest.mark.parametrize(

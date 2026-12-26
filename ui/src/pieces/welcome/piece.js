@@ -1,5 +1,7 @@
 import { notice } from "../../notice.js";
 import { bolded } from "../bold.js";
+import { connected } from "../connected.js";
+import { micReach } from "../mic.js";
 import { openModal } from "../overlay.js";
 import { refract } from "../refraction.js";
 
@@ -38,6 +40,7 @@ export function mount(root, { send, mirror, t }) {
   const lines = Object.assign(document.createElement("span"), { className: "lines" });
   const found = Object.assign(document.createElement("p"), { className: "found" });
   found.append(lamp, lines);
+  const notReady = written("p", t("devices.line_not_ready"));
   const steps = document.createElement("ol");
   /**
    * @param {string} name
@@ -58,7 +61,7 @@ export function mount(root, { send, mirror, t }) {
     return button;
   };
   steps.append(
-    step("devices", found, opens("welcome.devices.change", "#devices .open")),
+    step("devices", found, opens("welcome.devices.change", "#devices .open"), notReady),
     step(
       "game",
       Object.assign(paragraph(t("devices.discord_hint")), { className: "tip" }),
@@ -86,15 +89,21 @@ export function mount(root, { send, mirror, t }) {
 
   function devices() {
     const seen = mirror.state.devices;
-    lamp.classList.toggle("alert", !seen?.active_mic);
-    if (!seen?.active_mic) return [written("span", t("welcome.devices.no_mic"))];
-    const headphones = seen.active_headphones
+    const mic = seen && micReach(mirror) !== "off" ? seen.active_mic : null;
+    if (!seen || mic === null) return [written("span", t("welcome.devices.no_mic"))];
+    const headphones = seen.active_headphones && connected(seen, seen.outputs, seen.active_headphones) !== false
       ? named(seen.chosen_headphones, seen.active_headphones)
       : t("welcome.devices.no_headphones");
     return [
-      written("span", t("welcome.devices.mic", { name: named(seen.chosen_mic, seen.active_mic) })),
+      written("span", t("welcome.devices.mic", { name: named(seen.chosen_mic, mic) })),
       written("span", t("welcome.devices.headphones", { name: headphones })),
     ];
+  }
+
+  function light() {
+    const music = micReach(mirror);
+    lamp.dataset.state = music;
+    notReady.style.visibility = music === "warn" ? "" : "hidden";
   }
 
   let asked = false;
@@ -104,6 +113,7 @@ export function mount(root, { send, mirror, t }) {
     if (!asked && due) openModal(dialog, null);
     asked = true;
     if (dialog.open) lines.replaceChildren(...devices());
+    light();
   }
 
   dialog.addEventListener("close", async () => {
@@ -112,5 +122,6 @@ export function mount(root, { send, mirror, t }) {
     if (!reply.ok) notice(reply.error);
   });
   mirror.subscribe(draw);
+  mirror.hear(light);
   draw();
 }
