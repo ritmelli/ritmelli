@@ -396,6 +396,14 @@ class MuteVoice(Effect):
 
 
 @dataclass(frozen=True)
+class ShareRawVoice(Effect):
+    """On, the raw voice of the microphone may go to the session while the voice is not
+    muted. Off, none of it goes."""
+
+    on: bool
+
+
+@dataclass(frozen=True)
 class SetVoiceMonitor(Effect):
     """On, one's own voice plays in the headphones with the voice effect, also with
     SetMonitor off, at the level it already has."""
