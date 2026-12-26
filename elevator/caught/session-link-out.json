@@ -1,7 +1,9 @@
 {
   "caught": [
     {"file": "src/ritmelli/ports/session/link_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T19:35:38+00:00", "tool": "pyright"},
-    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "uv run pytest", "time": "2026-12-26T19:38:47+00:00", "tool": "pytest"}
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "uv run pytest", "time": "2026-12-26T19:38:47+00:00", "tool": "pytest"},
+    {"file": "src/ritmelli/ports/session/link_refused_test.py", "rule": "packed-module-constants", "time": "2026-12-26T20:50:32+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/ports/session/link_test.py", "rule": "packed-module-constants", "time": "2026-12-26T20:50:32+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "633ec4ab8bebc82797b5684a3e895081cd5211c93f6952125f42a380a7137664"
+  "fingerprint": "919d2fb6f83917b0a8f82d96f0ec3e8f980f519de3cab51e9fb44612678b2f65"
 }

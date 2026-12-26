@@ -1,5 +1,5 @@
 """The link of this PC to the relay. A drop is an OSError, and the session may link
-again. After Refused, or an `end` of the relay, it may not."""
+again. After Refused or an `end` of the relay it may not, and the caller closes."""
 
 import asyncio
 import json
@@ -21,10 +21,8 @@ CLOSE_S = Constant(1.0, "s", why="The app waits only a moment for one it stops."
 class Link:
     def __init__(self, relay: str, app: str, session: aiohttp.ClientSession) -> None:
         self._url = f"{relay}/session/v1/link"
-        self._app = app
-        self._session = session
+        self._app, self._session, self._ended = app, session, 0
         self._socket: aiohttp.ClientWebSocketResponse | None = None
-        self._ended = False
 
     async def open(self, *, invite: str | None, resume: str | None) -> Welcome:
         """Once. With a `resume`, the `invite` stays. What fails to open is closed."""
@@ -63,8 +61,8 @@ class Link:
         await socket.send_str(text)
 
     async def messages(self) -> AsyncIterator[dict[str, object]]:
-        """Stops only after an `end`. A later type and a crooked command come as they
-        are: who reads them ignores the first and refuses the second."""
+        """Stops only after an `end`. Refused comes before the close, as a failed `say`
+        is a drop. A later type comes, to ignore, and a crooked command, to refuse."""
         while True:
             told = await self._heard()
             if not isinstance(told, Welcome):
@@ -74,18 +72,18 @@ class Link:
 
     async def end(self, reason: str) -> None:
         """Closes too, and is the last to say a thing. If it is down, nobody hears."""
-        self._ended, text = True, json.dumps({"type": "end", "reason": reason})
+        self._ended = self._ended or 1000
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
-                await self._up().send_str(text)
-        await self.close(1000)
+                await self._up().send_json({"type": "end", "reason": reason})
+        await self.close(self._ended)
 
     async def close(self, code: int) -> None:
-        """From any task: to who waits in `open` or `messages`, it is a drop."""
-        self._ended = True
+        """From any task: in `open` or `messages`, a drop. A refusal keeps its code."""
+        self._ended = self._ended or code
         with suppress(OSError):
             async with asyncio.timeout(CLOSE_S):
-                await self._up().close(code=code)
+                await self._up().close(code=self._ended)
 
     def _up(self) -> aiohttp.ClientWebSocketResponse:
         if self._socket is None:
@@ -105,6 +103,6 @@ class Link:
             return told
         code = told if isinstance(data, str | bytes) else getattr(data, "code", data)
         if code in CLOSED_AS:
-            await self.close(code)
+            self._ended = code
             raise Refused(CLOSED_AS[code])
         raise ConnectionError
