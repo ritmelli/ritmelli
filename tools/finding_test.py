@@ -1,4 +1,5 @@
 import json
+import re
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -9,21 +10,59 @@ import pytest
 ISSUES = "https://github.com/ritmelli/ritmelli/issues"
 
 
+def page(nodes: list[Any], part: str = "first: 100", start: int = 0) -> dict[str, Any]:
+    end = start + int(re.findall(r"first: (\d+)", part)[0])
+    more = {"hasNextPage": len(nodes) > end, "endCursor": str(end)}
+    return {"pageInfo": more, "nodes": nodes[start:end]}
+
+
+def node(issue: dict[str, Any], part: str) -> dict[str, Any]:
+    reason = issue["reason"]
+    whole = issue | {
+        "state": issue["state"].upper(),
+        "stateReason": reason and reason.upper(),
+        "labels": {"nodes": [{"name": label} for label in issue["labels"]]},
+        "comments": page(issue["comments"]),
+    }
+    return {key: value for key, value in whole.items() if key in part}
+
+
 class FakeGh:
     def __init__(self) -> None:
         self.issue: dict[str, Any] = {}
         self.issues: list[dict[str, Any]] = []
+        self.unsearched: set[int] = set()
+        self.calls: list[str] = []
+
+    def graphql(
+        self, query: str, owner: str, repo: str, after: str = "null", search: str = ""
+    ) -> dict[str, Any]:
+        """The search still gives an issue whose label left, as GitHub does for a while,
+        and not yet the ones in unsearched."""
+        assert (owner, repo) == ("{owner}", "{repo}")
+        newest = self.issues[:: -1 if "direction: DESC" in query else 1]
+        searched, listed = query.split("repository(")
+        found = [node(i, listed) for i in newest if "finding" in i["labels"]]
+        start = int(after.replace("null", "0"))
+        data = {"repository": {"issues": page(found, listed, start)}}
+        if search:
+            terms, title, _ = search.split('"')
+            assert terms == "repo:{owner}/{repo} is:issue label:finding in:title "
+            seen = [i for i in newest if i["number"] not in self.unsearched]
+            hits = [node(i, searched) for i in seen if i["title"].startswith(title)]
+            data["search"] = page(hits, searched)
+        return data
 
     def __call__(self, *args: str) -> str:
+        self.calls.append(" ".join(args[:2]))
         verb, issues = args[:2], self.issues
         issue = issues[int(args[2]) - 1] if args[2].isdigit() else {}
         arg = dict(pairwise(args[2:]))
-        if verb[0] == "api":
-            keys = ("number", "title", "state", "reason", "url", "labels")
-            newest = reversed(issues)
-            return "\n".join(json.dumps({key: i[key] for key in keys}) for i in newest)
+        if verb == ("api", "graphql"):
+            variables = dict(field.split("=", 1) for field in args[3::2])
+            return json.dumps({"data": self.graphql(**variables)})
         if verb == ("issue", "view"):
-            return json.dumps(issue)
+            return json.dumps({key: issue[key] for key in arg["--json"].split(",")})
         if verb == ("issue", "create"):
             number = len(issues) + 1
             self.issue = {
@@ -49,7 +88,7 @@ class FakeGh:
         return ""
 
 
-def record(gh: FakeGh, tmp_path: Path, **fields: str | None) -> int:
+def record(gh: FakeGh, tmp_path: Path, *flags: str, **fields: str | None) -> int:
     output = tmp_path / "ruff.txt"
     output.write_text("src/a.py:3:89: E501 Line too long (91 > 88)\n", "utf-16")
     given = {
@@ -62,7 +101,7 @@ def record(gh: FakeGh, tmp_path: Path, **fields: str | None) -> int:
         **fields,
     }
     argv = [part for key, v in given.items() if v for part in (f"--{key}", v)]
-    return finding.main(["record", *argv, "--output-file", str(output)], gh)
+    return finding.main(["record", *argv, *flags, "--output-file", str(output)], gh)
 
 
 def test_a_new_name_creates_the_issue(tmp_path: Path) -> None:
@@ -110,6 +149,7 @@ def test_twin_issues_count_as_one_and_fold_into_the_lowest_number(
     capsys.readouterr()
     finding.main(["list"], gh)
     assert capsys.readouterr().out == f"long-line  2 PRs  {ISSUES}/1\n"
+    record(gh, tmp_path, pr="7")
     record(gh, tmp_path, pr="7")
     first, twin = gh.issues
     bodies = [comment["body"] for comment in first["comments"]]

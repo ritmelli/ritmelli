@@ -27,11 +27,20 @@ LABELS = {
     "promote": ("0e8a16", "In two PRs: waits for the owner's triage"),
     "rule-missed": ("b60205", "Its lint rule let it through"),
 }
-ISSUES = "repos/{owner}/{repo}/issues?labels=finding&state=all&per_page=100"
-SHAPE = (
-    ".[] | {number, title, state, reason: .state_reason, url: .html_url,"
-    " labels: [.labels[].name]}"
-)
+FIELDS = "number title url state stateReason labels(first: 100) {nodes {name}}"
+TEXTS = "body comments(first: 100) {pageInfo {hasNextPage} nodes {body}}"
+PAGE = 'labels: ["finding"], first: 100, orderBy: {field: CREATED_AT, direction: DESC}'
+FIND = f"""query($owner: String!, $repo: String!, $search: String!) {{
+  search(query: $search, type: ISSUE, first: 100) {{
+    pageInfo {{hasNextPage}} nodes {{... on Issue {{{FIELDS} {TEXTS}}}}}
+  }}
+  repository(owner: $owner, name: $repo) {{issues({PAGE}) {{nodes {{{FIELDS}}}}}}}
+}}"""
+LIST = f"""query($owner: String!, $repo: String!, $after: String) {{
+  repository(owner: $owner, name: $repo) {{issues({PAGE}, after: $after) {{
+    pageInfo {{hasNextPage endCursor}} nodes {{{FIELDS} {TEXTS}}}
+  }}}}
+}}"""
 NAME = "[a-z][a-z0-9-]{2,60}"
 CYCLE = "round-[1-9][0-9]*|proof|final-review"
 OCCURRENCE = re.compile(
@@ -185,33 +194,61 @@ def note(args: argparse.Namespace) -> str:
     return f"<!-- occurrence {machine} -->\n{where}\n\n{fence}\n{text}\n{fence}\n"
 
 
+def ask(gh: Callable[..., str], query: str, variable: str) -> dict[str, Any]:
+    repo = ("-F", "owner={owner}", "-F", "repo={repo}")
+    found = gh("api", "graphql", "-f", f"query={query}", *repo, "-F", variable)
+    return json.loads(found)["data"]
+
+
 def listed(gh: Callable[..., str]) -> list[dict[str, Any]]:
-    found = gh("api", ISSUES, "--paginate", "--jq", SHAPE)
-    items = [json.loads(line) for line in found.splitlines()]
+    items: list[dict[str, Any]] = []
+    page = {"hasNextPage": True, "endCursor": "null"}
+    while page["hasNextPage"]:
+        found = ask(gh, LIST, f"after={page['endCursor']}")["repository"]["issues"]
+        items += found["nodes"]
+        page = found["pageInfo"]
     return sorted(items, key=lambda item: item["number"])
 
 
 def read(gh: Callable[..., str], item: dict[str, Any]) -> Issue:
     number, title, url = str(item["number"]), item["title"], item["url"]
-    view = json.loads(gh("issue", "view", number, "--json", "body,comments"))
-    texts = [view["body"], *(comment["body"] for comment in view["comments"])]
+    comments = item.get("comments")
+    if not comments or comments["pageInfo"]["hasNextPage"]:
+        item |= json.loads(gh("issue", "view", number, "--json", "body,comments"))
+        comments = {"nodes": item["comments"]}
+    texts = [text["body"] for text in (item, *comments["nodes"])]
     prs = frozenset(int(pr) for text in texts for pr, _ in OCCURRENCE.findall(text))
     found = tuple(text[m.start() :] for text in texts if (m := OCCURRENCE.search(text)))
-    labels = frozenset(item["labels"])
-    archived = item["state"] == "closed" and item["reason"] != "completed"
+    labels = frozenset(label["name"] for label in item["labels"]["nodes"])
+    archived = item["state"] == "CLOSED" and item["stateReason"] != "COMPLETED"
     return Issue(
-        number, title, url, item["state"] == "open", archived, labels, prs, found
+        number, title, url, item["state"] == "OPEN", archived, labels, prs, found
     )
 
 
-def find(gh: Callable[..., str], name: str) -> list[Issue]:
-    """The issues with the title, lowest number first.
+def find(gh: Callable[..., str], name: str) -> tuple[bool, list[Issue]]:
+    """Whether the repository has a finding, and the issues with the title, lowest
+    number first.
+
+    The search sees a new issue, or a label that left, only a while later: the newest
+    findings come in the same call, and the labels an issue has now count. A search with
+    more results than it gave can leave the title out, so then the whole list is read.
 
     GitHub lists a new issue only seconds later, so two records of a new name can
     each create one. The lowest number is the finding; the others are its twins.
     """
     title = f"finding: {name}"
-    return [read(gh, item) for item in listed(gh) if item["title"] == title]
+    terms = f'repo:{{owner}}/{{repo}} is:issue label:finding in:title "{title}"'
+    data = ask(gh, FIND, f"search={terms}")
+    newest, search = data["repository"]["issues"]["nodes"], data["search"]
+    capped = search["pageInfo"]["hasNextPage"]
+    items = listed(gh) if capped else [*newest, *search["nodes"]]
+    same = {
+        item["number"]: item
+        for item in items
+        if item["title"] == title and {"name": "finding"} in item["labels"]["nodes"]
+    }
+    return bool(newest), [read(gh, same[number]) for number in sorted(same)]
 
 
 def table(gh: Callable[..., str]) -> list[str]:
@@ -285,13 +322,15 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
         print(*table(gh), sep="\n")
         return 0
     occurrence = note(args)
-    steps = plan(args.name, args.pr, occurrence, find(gh, args.name))
+    any_finding, issues = find(gh, args.name)
+    steps = plan(args.name, args.pr, occurrence, issues)
+    labels = {} if any_finding else LABELS
     if args.dry_run:
-        would = [f"would ensure labels {', '.join(LABELS)}"]
+        would = [f"would ensure labels {', '.join(labels)}"] if labels else []
         would += [f"would {text}" for text, _ in steps]
         sys.stdout.buffer.write("\n".join([*would, occurrence]).encode())
         return 0
-    for label, (color, about) in LABELS.items():
+    for label, (color, about) in labels.items():
         gh("label", "create", label, "--force", "-c", color, "-d", about)
     for text, step in steps:
         print(text, gh(*step).strip())
