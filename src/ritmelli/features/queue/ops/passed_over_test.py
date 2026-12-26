@@ -2,9 +2,9 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.state import SimilarAsked
 from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.queue.ops.passed_over import passed_over
 from ritmelli.features.queue.ops.retire_test import ONE, SHELF, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState
-from ritmelli.features.transition.ops.passed_over import passed_over
 from ritmelli.features.transition.state import NextChanged, PassedOver, TransitionState
 from ritmelli.kernel import Outcome
 
