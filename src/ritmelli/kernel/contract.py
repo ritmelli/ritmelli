@@ -32,6 +32,8 @@ def _fields(kind: Any, types: dict[str, Any]) -> dict[str, Any]:
             about["default"] = repr(each.default)
         if "to" in each.metadata:
             about["shown"] = sorted(role.value for role in each.metadata["to"])
+        if "unseen" in each.metadata:
+            about["unseen"] = each.metadata["unseen"]
     return found
 
 
