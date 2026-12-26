@@ -25,7 +25,8 @@ function apart(name) {
  * takes the dialog, since the window can come forward while the person types. The microphone is offered only where it
  * can go without the music, and comes unmarked for each link. Its box is outside the form, where Enter would answer with
  * the first key. The dialog opens in the middle of the window and keeps its bottom there, so what it learns while it is
- * open, such as the place, never puts the box where a key was.
+ * open, such as the place, never puts the box where a key was. When the link fails, the box and Join leave their room
+ * empty, so a click on its way to them lands on neither Close nor the veil, and the focus they held goes to the title.
  *
  * `ask` is the last invite the dialog showed. Its `until` is the revision of the state from which that invite asks
  * again: -1 until the person answers, no revision while the app has not replied, and then the one of the reply, since
@@ -71,8 +72,10 @@ export function mount(root, { send, mirror, t }) {
     what.textContent = error ? said(error) : t("offer.what");
     leaves.hidden = !current || Boolean(error);
     leaves.textContent = t("offer.leaves", { place: apart(current?.place ?? "") });
-    label.hidden = !voiceReady || Boolean(error);
-    yes.hidden = Boolean(error);
+    const held = document.activeElement;
+    if (error && (held === voice || held === yes)) title.focus();
+    label.hidden = !voiceReady;
+    label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
     if (same && ask.until < 0) return;

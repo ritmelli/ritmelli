@@ -11,6 +11,9 @@ const TYPED = [
   "textarea, select, [contenteditable=true]",
   "input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit])",
 ].join(", ");
+/** The double click of Windows as it comes. */
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 4;
 const MENU_LEFT = 12;
 const MENU_RIGHT = 16;
 const MENU_TOP = 60;
@@ -28,8 +31,14 @@ const modals = new WeakMap();
 const opened = new Set();
 let watched = 0;
 let openings = 0;
-/** The openings and the count of open dialogs at the last click that was not the second one of a double click. */
-let before = "";
+/**
+ * The last press: its place and time, the openings and the count of open dialogs it found, and whether it was stray:
+ * the second one of a double click, over what a dialog showed. A pointerdown brings no count of clicks, so the place and
+ * the time tell that one.
+ */
+let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
+/** Whether a dialog opened or closed between the last press and the one before it. */
+let changed = false;
 
 /**
  * Registers what the Escape key closes before the deck stops, walked in the order of STEPS. While a dialog or a popover
@@ -88,7 +97,8 @@ function typed(target) {
  * of a menu. When that control can leave the page or hide while the dialog is open, `opener` is a function that
  * finds, as the dialog closes, the control to focus: the one that opened it, or one next to it. The second click of a
  * double click acts on nothing when a dialog opened or closed since the first one, since it lands on what that one
- * showed. The close event comes a frame late, or only once the page is seen again: by then the dialog can be open again.
+ * showed. Neither does its press, which moves a slider and seeks on the waveform. The close event comes a frame late,
+ * or only once the page is seen again: by then the dialog can be open again.
  * @param {HTMLDialogElement} dialog
  * @param {Opener} opener
  */
@@ -184,10 +194,19 @@ document.addEventListener("keydown", (event) => {
   step.close();
 }, true);
 
-document.addEventListener("click", (event) => {
-  const now = `${openings} ${document.querySelectorAll(MODAL).length}`;
-  if (event.detail < 2) before = now;
-  if (now === before) return;
-  event.preventDefault();
-  event.stopImmediatePropagation();
+document.addEventListener("pointerdown", (event) => {
+  const { clientX: x, clientY: y, timeStamp: at } = event;
+  const dialogs = `${openings} ${document.querySelectorAll(MODAL).length}`;
+  const second = at - last.at < DOUBLE_MS && Math.hypot(x - last.x, y - last.y) <= DOUBLE_PX;
+  changed = dialogs !== last.dialogs || (second && last.stray);
+  last = { x, y, at, dialogs, stray: second && changed };
+  if (last.stray) event.stopImmediatePropagation();
 }, true);
+
+for (const type of /** @type {const} */ (["mousedown", "click"])) {
+  document.addEventListener(type, (event) => {
+    if (event.detail < 2 || !changed) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}
