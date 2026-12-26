@@ -132,7 +132,6 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
 ) -> None:
     opened = Opened(monkeypatch, Gone)
     opened.start().heard(None)
-    opened.close()
 
     def refused(*_: object) -> None:
         raise PermissionError
@@ -141,7 +140,6 @@ def test_a_child_that_does_not_open_or_is_gone_at_once_ends_the_session_as_crash
     with pytest.raises(PermissionError):
         run.open_session(ASKED, opened.events.append)
     assert opened.events == [SessionEnded(ASKED, "crashed")] * 2
-    opened.close()
 
 
 def test_a_close_and_the_next_session_say_stop_the_app_closing_does_not_and_all_end_it(
