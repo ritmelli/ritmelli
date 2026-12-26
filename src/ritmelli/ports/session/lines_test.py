@@ -3,6 +3,7 @@ from itertools import product
 
 import pytest
 
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.session.effects import (
     OpenSession,
     SessionEnded,
@@ -52,7 +53,7 @@ TOLD = {
 
 
 def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
-    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture, recorded: Told
 ) -> None:
     caplog.set_level("DEBUG")
     lines = [" ".join(words) for n in range(5) for words in product(WORDS, repeat=n)]
@@ -60,14 +61,14 @@ def test_of_all_lines_of_up_to_four_words_only_the_known_ones_give_an_event(
         events = {line: ChildLine.event_of(session, line) for line in lines}
         told = {line: event for line, event in events.items() if event is not None}
         assert told == {line: replace(TOLD[line], of=session) for line in TOLD}
-    assert (*capsys.readouterr(), *caplog.messages) == ("", "")
+    assert (*capsys.readouterr(), *caplog.messages, *recorded) == ("", "")
 
 
 def test_each_reason_of_an_end_or_a_word_other_than_open_comes_as_it_was_told() -> None:
     session = OpenSession("friday-fedcba9876543210", voice=False)
     ends = [ChildLine.event_of(session, f"ended {reason}") for reason in REASONS]
     assert ends == [SessionEnded(of=session, reason=reason) for reason in REASONS]
-    blocks = ("closed", "Open", "open.")
+    blocks = ("closed", "muted", "Open", "open.")
     voices = [ChildLine.event_of(session, f"voice {blocked}") for blocked in blocks]
     assert voices == [SessionVoiceChanged(of=session, blocked=each) for each in blocks]
 
