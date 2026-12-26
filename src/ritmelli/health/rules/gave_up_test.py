@@ -15,8 +15,7 @@ QUEUED = ALONE.put(QueueState(TWO))
 
 
 def failures(recorded: Told, /, *states: State) -> list[tuple[str, dict[str, float]]]:
-    """One look a second, from a deck that loads."""
-    looks = [look(at, state) for at, state in enumerate((ALONE, *states))]
+    looks = [look(at, state) for at, state in enumerate(states)]
     return told(recorded, (gave_up, queue_stopped), *looks)
 
 
@@ -24,7 +23,7 @@ def failed(state: State, detail: str, /) -> State:
     return play_failed(state, "queue.play_failed", detail=detail).state
 
 
-def test_a_track_that_fails_says_if_the_queue_stopped_and_if_the_internet_was_out(
+def test_a_failure_says_if_the_queue_stopped_and_if_offline_also_before_any_look(
     recorded: Told,
 ) -> None:
     missing = play_failed(ALONE, "queue.audio_missing").state
@@ -35,7 +34,7 @@ def test_a_track_that_fails_says_if_the_queue_stopped_and_if_the_internet_was_ou
         (failed(QUEUED, OFFLINE[0]), "queue.stopped", 2, True),
     ):
         numbers = {"queued": queued, "offline": offline}
-        assert failures(recorded, state) == [(code, numbers)]
+        assert failures(recorded, state, state, ALONE, state) == [(code, numbers)] * 2
 
 
 def test_one_failure_is_told_once_as_the_queue_fills_and_the_same_again_is_another(
@@ -54,4 +53,5 @@ def test_an_error_of_a_device_or_of_the_track_before_and_a_stop_are_not_told(
     stopped = QUEUED.put(PlaybackState())
     of_a_device = errored(stopped, unplugged)
     next_loads = errored(QUEUED, failed(QUEUED, BOT)[PlaybackState].error)
-    assert failures(recorded, of_a_device, next_loads, stopped) == []
+    for first in (of_a_device, next_loads):
+        assert failures(recorded, first, of_a_device, next_loads, stopped) == []
