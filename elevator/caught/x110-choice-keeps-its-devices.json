@@ -6,5 +6,5 @@
     {"file": "tools/lint/command_scenarios_across_files_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:02:30+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/devices/ops/wanted_test.py", "rule": "uv run ruff format --check", "time": "2026-12-26T17:54:03+00:00", "tool": "ruff format"}
   ],
-  "fingerprint": "a187a196613fca935ad435fdba12a74bc45a22548d8bac5ea66466c0c9610ec9"
+  "fingerprint": "1485eb84939b8666709f72cf5a990d01a9227e9aeef536b153e0646c8b60d531"
 }

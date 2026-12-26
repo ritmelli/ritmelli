@@ -66,6 +66,6 @@ def test_a_choice_that_opens_saves_those_named_and_says_one_left_out_is_missing(
         SaveSettings("devices.chosen_mic", mic),
         SaveSettings("devices.chosen_headphones", headphones),
     )
-    opened = devices_opened(State().put(GONE), DevicesOpened(asked, "Mic", given))
+    opened = devices_opened(chose.state, DevicesOpened(asked, "Mic", given))
     seen = (opened.state[DevicesState], opened.effects, _missing(opened))
     assert seen == (after, saved, missing)
