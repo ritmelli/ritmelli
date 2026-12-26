@@ -8,6 +8,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_deck_asked import deck_asked
 from ritmelli.features.queue.state import DeckAsked, Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import FindAudio
 
@@ -16,13 +17,17 @@ LINK = "youtube:https://www.youtube.com/live/aaaaaaaaaaa"
 MOVED = (DeckChanged(moved=True),)
 
 
-def test_the_asked_second_repeat_and_pause_go_on_to_the_load_of_the_deck() -> None:
+def test_the_load_takes_the_second_repeat_and_pause_unless_the_app_closes() -> None:
     one = Track("shelf:r1", "One")
-    asked = deck_asked(State(), DeckAsked(one, 30.0, True, paused=True))
+    asked = DeckAsked(one, 30.0, True, paused=True)
     paused = PlaybackState(
         one, "paused", repeat=True, anchor=Anchor(0, 30.0), starting=True
     )
-    assert asked == Outcome(State().put(paused), effects=(FIND,), events=MOVED)
+    assert deck_asked(State(), asked) == Outcome(
+        State().put(paused), effects=(FIND,), events=MOVED
+    )
+    closing = State().put(WindowState(closing=True))
+    assert deck_asked(closing, asked) == Outcome(closing)
 
 
 def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> None:

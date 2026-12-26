@@ -2,6 +2,7 @@ from ritmelli.audio.effects import DrawWaveform, PlayQuickSound
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.on_audio_found import MOST, audio_found
 from ritmelli.features.playback.state import PlaybackState, QuickSound
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, State
 from ritmelli.storage.effects import AudioFound, FindAudio
 
@@ -13,13 +14,15 @@ def found(record: str, /) -> AudioFound:
     return AudioFound(FindAudio(record), f"memory:shelf:{record}")
 
 
-def test_a_record_in_the_quick_sounds_by_hand_plays_on_top_up_to_120_s() -> None:
+def test_a_quick_sound_by_hand_plays_up_to_120_s_unless_the_app_closes() -> None:
     start = State().put(LibraryState(shelf=(R2, R3)))
     on_top = PlaybackState(on_top=(QuickSound("shelf:r3", "Siren", 0),), next_play=1)
     sound = PlayQuickSound("memory:shelf:r3", 120.0, "shelf:r3")
     assert audio_found(start, found("r3")) == Outcome(
         start.put(on_top), effects=(sound,)
     )
+    closing = start.put(WindowState(closing=True))
+    assert audio_found(closing, found("r3")) == Outcome(closing)
 
 
 def test_a_quick_sound_past_the_most_takes_the_oldest_off_the_top() -> None:
