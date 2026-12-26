@@ -1,6 +1,5 @@
 import asyncio
 from concurrent.futures import Future
-from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
@@ -8,12 +7,12 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import BaseTestServer, RawTestServer
 
-from ritmelli.kernel import Command, Outcome, Role, State, command
+from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
-from ritmelli.kernel.command_test import Done
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.keeper import Keeper, Reply
 from ritmelli.kernel.keeper_test import Count, started
+from ritmelli.kernel.remote_test import Bump
 from ritmelli.ports.session import local_app
 from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.transports.http_local import REMOTE, REQUEST_ID
@@ -23,18 +22,8 @@ TOKEN = "token-example"
 Told = asyncio.Queue[tuple[str, str]]
 
 
-@command(roles={Role.REMOTE}, example={"by": 1})
-@dataclass(frozen=True)
-class Skip(Command):
-    by: int
-
-    def apply(self, state: State, /) -> Outcome[Done]:
-        skipped = Count(state[Count].n + self.by)
-        return Outcome(state.put(skipped), result=Done(skipped.n))
-
-
 def planted(request: pytest.FixtureRequest) -> Planted:
-    registry = Registry({"skip": Skip}, (Count,), {})
+    registry = Registry({"skip": Bump}, (Count,), {})
     keeper = started(request, Keeper(registry, {}, State().put(Count())))
     return keeper, contract(registry)
 
@@ -71,38 +60,38 @@ def test_a_skip_whose_reply_is_lost_goes_once_more_with_its_id_and_skips_once(
 
     async def talk(client: Client) -> dict[str, object]:
         app, _ = linked(client)
-        reply = await app.post("skip", {"by": 2}, "one")
+        reply = await app.post("skip", {}, "one")
         with pytest.raises(aiohttp.ClientConnectionError):
-            await app.post("skip", {"by": 3}, "two")
+            await app.post("skip", {}, "two")
         await app.close()
         return reply
 
     monkeypatch.setattr(keeper, "submit", lossy)
-    assert served(given, role_of, talk) == {"ok": True, "rev": 1, "data": {"n": 2}}
+    assert served(given, role_of, talk) == {"ok": True, "rev": 1, "data": {"n": 1}}
     assert [each.headers[REQUEST_ID] for each in asked] == ["one", "one", "two", "two"]
     assert [each.headers[REMOTE] for each in asked] == [TOKEN] * 4
-    assert keeper.snapshot().state[Count] == Count(5)
+    assert keeper.snapshot().state[Count] == Count(2)
 
 
 def test_an_answer_with_no_json_fails_at_once_with_no_token_in_its_error() -> None:
-    asked: list[str] = []
+    asked: list[tuple[str, object]] = []
 
     async def broken(request: web.BaseRequest) -> web.Response:
-        asked.append(request.path)
+        asked.append((request.path, await request.json()))
         return web.Response(status=500, text="broken")
 
     async def talk() -> BaseException:
         async with RawTestServer(broken) as server:
             app, _ = linked(server)
             with pytest.raises(RuntimeError) as failed:
-                await app.post("skip", {}, "one")
+                await app.post("skip", {"by": 2}, "one")
             await app.close()
         return failed.value
 
     error = asyncio.run(talk())
     assert str(error) == "the app answered skip with no JSON (status 500)"
     assert error.__context__ is None
-    assert asked == ["/api/command/skip"]
+    assert asked == [("/api/command/skip", {"by": 2})]
 
 
 def test_a_redirect_takes_the_token_to_no_other_address(

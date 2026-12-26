@@ -55,7 +55,7 @@ def test_the_remote_hears_its_caps_then_each_state_past_the_time_of_a_request(
         following = asyncio.create_task(app.follow())
         first = [await told.get(), await told.get()]
         await asyncio.sleep(0.2)
-        given[0].submit("skip", {"by": 1}, Role.REMOTE, "one")
+        given[0].submit("skip", {}, Role.REMOTE, "one")
         after = await told.get()
         await app.close()
         await following
@@ -92,7 +92,7 @@ def test_a_dropped_stream_opens_again_and_a_token_refused_there_ends_the_follow(
         asked[0].transport.close()
         heard += [await told.get() for _ in range(2)]
         roles.append(Role.PC)
-        given[0].submit("skip", {"by": 1}, Role.REMOTE, "one")
+        given[0].submit("skip", {}, Role.REMOTE, "one")
         with pytest.raises(NotRemote, match="refused the remote token"):
             await following
         await app.close()
@@ -111,7 +111,7 @@ def test_caps_of_another_role_end_the_follow_before_anything_is_heard() -> None:
     assert told == []
 
 
-def test_a_state_of_600_kb_is_heard_and_one_past_4_mib_ends_the_follow() -> None:
+def test_a_state_of_600_kb_is_heard_and_one_past_the_limit_ends_the_follow() -> None:
     long, too_long = (state(1, f'"{"x" * n}"') for n in (600_000, 4_195_000))
     _, told = ended_by(LineTooLong, long, too_long)
     assert told == [long]
