@@ -14,6 +14,7 @@
 }
 #devices .dot[data-state="warn"] { --dot: var(--warn); }
 #devices .dot[data-state="off"] { --dot: var(--ruby); }
+@media (forced-colors: active) { #devices .dot { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; } }
 #devices .heard:has(.dot[data-state=""]) { display: none; }
 #devices dialog {
   --list: 40px; width: min(424px, 100vw - 32px); max-width: none; padding: 22px 24px 20px; border-radius: 30px;
@@ -61,6 +62,11 @@
 #devices .level > span {
   display: block; height: 100%; transform: scaleX(0); transform-origin: left;
   background: linear-gradient(90deg, var(--ok), rgb(134 239 172)); transition: transform 120ms linear;
+}
+/* In a contrast theme the bar has an edge, and its filled part takes the color of a selection. */
+@media (forced-colors: active) {
+  #devices .level { height: 6px; border: 1px solid CanvasText; }
+  #devices .level > span { background: Highlight; }
 }
 #devices .toggle {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; padding: 14px 0 15px;

@@ -1,3 +1,4 @@
+src/ritmelli/diagnostics/
 src/ritmelli/machine/
 src/ritmelli/ports/
 src/ritmelli/update/

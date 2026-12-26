@@ -70,6 +70,14 @@
 #mix .slider:has(:focus-visible) .droplet { outline: 2px solid var(--text); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) { #mix .slider:has(:active) .droplet { transform: scale(1.16); } }
 @media (prefers-reduced-transparency: reduce) { #mix .droplet { backdrop-filter: none; background: var(--glass-opaque); } }
+/* In a contrast theme the sliders take the system colors, on the Canvas of the theme, since on the phone they lie on the
+   cover. */
+@media (forced-colors: active) {
+  #mix .sliders { background: Canvas; }
+  #mix .slider::before { background: Highlight; }
+  #mix .slider::after, #mix .droplet { background: CanvasText; }
+  #mix .droplet::after { content: none; }
+}
 /* In the compact window of the desk, below 1000 px, the heading is smaller, the names are larger and the rows 3 px
    closer, as the prototype draws its compact window. */
 @media (max-width: 999.98px) {

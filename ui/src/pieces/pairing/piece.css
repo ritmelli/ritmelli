@@ -46,5 +46,6 @@
   content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%;
   background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 75%, transparent);
 }
+@media (forced-colors: active) { #pairing .online::before { background: Highlight; } }
 #pairing li button { flex: none; height: 34px; padding: 0 14px 1px; border-radius: 999px; font-size: 13.5px; }
 #pairing li button[aria-disabled] { cursor: default; opacity: .45; }
