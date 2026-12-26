@@ -3,9 +3,9 @@ deck goes to the end of the history. The reply waits for the deck to start and g
 the track that plays. Two skips in a row skip two entries. With an empty queue, the deck
 stops as with stop, and the reply says it stopped. With autoplay on, though, a track
 that has not started yet goes on loading, and the reply says it did not stop: the queue
-is empty only until autoplay fills it again, and a second skip at the same time would
-stop the music. With an empty queue and nothing on the deck, or once the app is closing,
-skip refuses.
+may be empty only until autoplay fills it again, and a second skip at the same time
+would stop the music. With an empty queue and nothing on the deck, or once the app is
+closing, skip refuses.
 """
 
 from dataclasses import dataclass
