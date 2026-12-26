@@ -7,6 +7,7 @@ import { openMenu, openModal } from "../overlay.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
+import { seen } from "../seen.js";
 import { splitTitle } from "../title.js";
 import { dragToDock } from "./drag.js";
 
@@ -424,7 +425,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
       addEventListener("focus", () => orders.removeAttribute("data-held"), { once: true });
       return;
     }
-    if (orders.checkVisibility()) {
+    if (seen(orders)) {
       orders.removeAttribute("data-held");
       return;
     }
