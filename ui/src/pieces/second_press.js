@@ -20,11 +20,13 @@ let before = [];
  */
 function check(event) {
   if (event.type === "mousedown") {
-    if (!mouse || event.sourceCapabilities?.firesTouchEvents) return;
-    const still = before.find((each) => each instanceof Element && each.isConnected);
-    stopped ||= event.detail > 1 && still instanceof Element && !seen(still);
+    if (event.button || event.sourceCapabilities?.firesTouchEvents) return;
+    // A new run of presses forgets the last one here, since with another button held a press has no pointerdown.
+    if (event.detail < 2) before = [];
+    const still = mouse && before.find((each) => each instanceof Element && each.isConnected);
+    stopped = still instanceof Element && !seen(still);
     // It lets go of what took the press at its pointerdown.
-    if (stopped) event.target?.dispatchEvent(new PointerEvent("pointercancel", mouse));
+    if (mouse && stopped) event.target?.dispatchEvent(new PointerEvent("pointercancel", mouse));
   } else if (event.pointerType !== "mouse") return;
   else clicked = stopped ? before : pressed;
   if (!stopped) return;
@@ -37,7 +39,6 @@ addEventListener("pointerdown", (event) => {
   [before, clicked] = [clicked, []];
   mouse = event.pointerType === "mouse" ? event : null;
   if (!mouse) return;
-  stopped = false;
   // The path of the press, since the click of a captured pointer, as on the waveform, lands on what captured it.
   const path = event.composedPath();
   const key = event.target instanceof Element ? event.target.closest("button") : null;
