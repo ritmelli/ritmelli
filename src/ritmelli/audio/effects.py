@@ -177,6 +177,24 @@ class DeckEnded(Event, feature="queue"):
 
 
 @dataclass(frozen=True)
+class DeckStarved(Event, feature="playback"):
+    """The deck played the last block it had of the track that the LoadDeck in `of` put
+    on it, and is silent until more of its stream comes. A ResumeDeck that finds the
+    deck still with no block sends it again. After an AdoptDeck, `of` is the
+    AdoptDeck."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
+class DeckFed(Event, feature="playback"):
+    """The deck in `of` plays again after a DeckStarved. None comes when a DeckEnded or
+    a DeckHandedOver came first."""
+
+    of: LoadDeck | AdoptDeck
+
+
+@dataclass(frozen=True)
 class MarkDeck(Effect):
     """DeckMarked comes once, at the block in which the deck plays second `seconds` of
     its track, or at its next block when it is already past it. A paused deck waits. A

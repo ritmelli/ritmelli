@@ -18,10 +18,15 @@ CHANGED = DeckChanged(moved=True)
 
 @pytest.mark.parametrize(
     ("status", "heard"),
-    [("playing", (DeckHeard("mock:one", 30.0, True), CHANGED)), ("paused", (CHANGED,))],
+    [
+        ("playing", (DeckHeard("mock:one", 30.0, True), CHANGED)),
+        ("loading", (DeckHeard("mock:one", 30.0, True), CHANGED)),
+        ("paused", (CHANGED,)),
+    ],
 )
 def test_the_move_anchors_a_deck_that_plays_or_is_paused_and_is_heard_if_it_plays(
-    status: Literal["playing", "paused"], heard: tuple[DeckHeard | DeckChanged, ...]
+    status: Literal["playing", "loading", "paused"],
+    heard: tuple[DeckHeard | DeckChanged, ...],
 ) -> None:
     deck = PlaybackState(ONE, status, anchor=Anchor(0, 12.0))
     moved = replace(deck, anchor=Anchor(9, 30.0))
