@@ -114,12 +114,13 @@ pytestmark = [
 ]
 
 
-def run(where: Path, *command: str, **more: str) -> tuple[int, str]:
-    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+def run(where: Path, *command: str, **more: str | None) -> tuple[int, str]:
+    asked = {**os.environ, "VIRTUAL_ENV": None, "PYTHONIOENCODING": "utf-8", **more}
+    env = {name: value for name, value in asked.items() if value is not None}
     done = subprocess.run(
         command,
         cwd=where,
-        env=env | {"PYTHONIOENCODING": "utf-8"} | more,
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         encoding="utf-8",
@@ -164,12 +165,18 @@ def shown(copy: Path) -> None:
     run(copy, "git", "--no-pager", "diff", "-U0")
 
 
-def scenarios(copy: Path, tests: str = "filter/bench") -> dict[str, list[str]]:
+def scenarios(
+    copy: Path, *asked: str, **more: str | None
+) -> dict[str, list[str]]:
     report = folder() / "report.xml"
-    options = ["-v", "-s", "--tb=short", f"--junitxml={report}"]
+    options = ["-s", "--tb=short", f"--junitxml={report}", *(asked or ["filter/bench"])]
     source = str(copy / "src")
-    run(copy, sys.executable, "-m", "pytest", *options, tests, PYTHONPATH=source)
+    pytest_of = (sys.executable, "-m", "pytest")
+    run(copy, *pytest_of, *options, PYTHONPATH=source, **more)
     ended: dict[str, list[str]] = {}
+    if not report.exists():
+        print("ended: the process died before the report", flush=True)
+        return ended
     for case in ET.parse(report).getroot().iter("testcase"):
         bad = [each.tag for each in case if each.tag in ("failure", "error", "skipped")]
         ended.setdefault(case.attrib["name"], []).extend(bad)
@@ -212,7 +219,16 @@ def test_item_5(control: Path, capfd: pytest.CaptureFixture[str]) -> None:
         whole = b"if (alvo == 0 || (m_ep != 0 && alvo != m_ep))"
         swap_line(plant, 841, whole, b"if (alvo == 0 || alvo != m_ep)")
         shown(plant)
-        assert scenarios(built(plant))[UNAWARE] == ["failure"]
+        built(plant)
+        print("\n== ITEM 5, the plant, the scenario alone, with the limit of pytest.ini")
+        assert scenarios(plant, f"{SCENARIOS}::{UNAWARE}") == {UNAWARE: ["failure"]}
+        print("\n== ITEM 5, the plant, each scenario, with a limit of 60 s")
+        ended = scenarios(plant, "filter/bench", "--timeout=60")
+        assert (len(ended), ended[UNAWARE]) == (5, ["failure"])
+        print("\n== ITEM 5, the plant, each scenario, as the CI runs them")
+        scenarios(plant)
+        print("\n== ITEM 5, the plant, each scenario, as outside of the CI")
+        scenarios(plant, CI=None, BUILD_NUMBER=None)
 
 
 def with_the_dll_of(control: Path) -> Path:
