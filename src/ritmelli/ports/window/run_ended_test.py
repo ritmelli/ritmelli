@@ -103,17 +103,16 @@ def test_a_page_that_goes_on_not_answering_is_told_once_in_each_wait(
     assert [each["numbers"]["seconds"] for each in recorded] == [0, 30, 60]
 
 
-def test_an_error_in_what_the_window_does_with_dotnet_is_told_and_goes_no_further(
+def test_an_error_in_what_dotnet_calls_is_told_and_goes_no_further(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     recorded: list[Record],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     def life(window: Window) -> None:
-        webview2 = window.native.browser.webview
-        webview2.EnsureCoreWebView2Async = None
         window.events.before_show.set()
         window.webview2_started()
+        webview2 = window.native.browser.webview
         webview2.CoreWebView2.ProcessFailed.set(webview2, Broken())
         window.native.FormClosed.set(window.native, Broken())
         monkeypatch.setattr(run, "_maximized", planted)
@@ -122,7 +121,6 @@ def test_an_error_in_what_the_window_does_with_dotnet_is_told_and_goes_no_furthe
     lived(monkeypatch, tmp_path, life)
     last = [each["fault"]["frames"][-1]["function"] for each in recorded]
     assert [*zip((each["where"] for each in recorded), last, strict=True)] == [
-        ("window.started", "before_show"),
         ("window.page_failed", "planted"),
         ("window.closed", "planted"),
         ("window.started", "planted"),

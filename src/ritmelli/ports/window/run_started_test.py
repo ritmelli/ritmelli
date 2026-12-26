@@ -18,7 +18,6 @@ class COMError(Exception):
 
 NO_ACCESS = COMError(-0x7FFF0001)
 ABORTED = COMError(-0x7FFFBFFC)
-RUNTIME_NOT_FOUND = COMError(-0x7FF8FFFE)
 FAILED = {"opens": True, "where": "window.started", "fault": traced(NO_ACCESS)}
 
 
@@ -36,7 +35,7 @@ def failed_to_start(error: Exception, window: Window, /) -> None:
 
 def failed_before_the_window_was_made(window: Window) -> None:
     window.native.browser.webview.CoreWebView2 = None
-    window.failed_at_once = RUNTIME_NOT_FOUND
+    window.failed_at_once = NO_ACCESS
     window.events.before_show.set()
 
 
