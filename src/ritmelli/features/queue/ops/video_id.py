@@ -1,9 +1,13 @@
 import re
 
 VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
-LINK = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})")
+LINK = re.compile(r"(?:v=|(?i:youtu\.be)/|shorts/|embed/)([A-Za-z0-9_-]{11})")
+ADDRESS = re.compile(
+    r"(?:[^/]*//)?(?:[^/?#]*(?a:[^\w/?#-]))?"
+    r"(?i:youtube(?:kids|-nocookie)?\.com|youtu\.be)(?::\d+)?[/?#]"
+)
 
 
 def video_id(given: str, /) -> str | None:
-    link = LINK.search(given)
+    link = LINK.search(" ".join(filter(ADDRESS.match, given.split())))
     return link[1] if link else given if VIDEO.fullmatch(given) else None

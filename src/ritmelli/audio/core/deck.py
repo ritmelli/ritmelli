@@ -124,15 +124,14 @@ class Deck:
     def withdraw(self) -> None:
         self._offer = None
 
+    def peek(self) -> NDArray[np.float32] | None:
+        slot = self._next()
+        return None if slot is None else self._blocks[slot]
+
     def take(self) -> NDArray[np.float32] | None:
-        slots = len(self._tags)
-        self.weigh_offer()
-        head = self._head
-        if self._tail < head and self._tags[self._tail % slots] != self.generation:
-            self._tail += 1
-        if self._tail == head:
+        slot = self._next()
+        if slot is None:
             return None
-        slot = self._tail % slots
         if self._from_zero[slot]:
             self._start = 0.0
             self._played = 0
@@ -142,6 +141,14 @@ class Deck:
         self._tail += 1
         self._played += BLOCK
         return self._blocks[slot]
+
+    def _next(self) -> int | None:
+        slots = len(self._tags)
+        self.weigh_offer()
+        head = self._head
+        if self._tail < head and self._tags[self._tail % slots] != self.generation:
+            self._tail += 1
+        return None if self._tail == head else self._tail % slots
 
     def weigh_offer(self) -> None:
         offer = self._offer

@@ -1,3 +1,4 @@
+import io
 import sys
 import threading
 import time
@@ -68,13 +69,18 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     monkeypatch.setitem(readers.readers, "odd", odd)
     wrong = state(tmp_path, LookupError())
     refused = wrong.replace(b"LookupError", b"Nome Secreto")
-    waits = opened(tmp_path, refused, refused, b'{"fault": 5}', wrong, b"")
-    assert (waits, turns) == ([20, 600, 600, 600, 600, 600], [None] * 5)
+    torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
+    waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
+    assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
+    monkeypatch.delitem(readers.readers, "odd")
+    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
+    monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
+    assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
-    broken = ("app", "aftermath.updater", True)
+    broken, well = ("app", "aftermath.updater", True), ("updater", "round", True)
     others = [("app", f"aftermath.{name}", True) for name in ("broken", "odd")]
     assert {*told[:3]} == {broken, *others}
-    assert told[3:] == [("updater", "round", True), broken]
+    assert told[3:] == [well, broken, others[0], broken, well]
     assert "Secreto" not in str(recorded)
 
 
@@ -128,12 +134,11 @@ def test_a_damaged_line_loses_one_bookmark_and_a_file_that_cannot_be_read_loses_
 
 def test_the_app_that_closes_before_the_first_read_does_not_wait_for_it() -> None:
     stop = start.start(Path())
-    thread = reading()
+    thread, asked = reading(), time.monotonic()
     stop()
-    assert not thread.is_alive()
+    assert (time.monotonic() - asked < 0.5, thread.is_alive()) == (True, False)
 
 
-@pytest.mark.timeout(10)
 def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
     tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -158,9 +163,8 @@ def test_the_app_that_closes_leaves_a_long_file_in_the_middle(
     assert (took < 0.9, thread.is_alive(), ran, recorded) == (True, False, [], [])
 
 
-@pytest.mark.timeout(10)
 def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hung, freed, after = threading.Event(), threading.Event(), list[Json]()
 
@@ -180,7 +184,7 @@ def test_the_app_that_closes_gives_up_on_a_read_that_hangs(
         asked = time.monotonic()
         stop()
         took = time.monotonic() - asked
-    join.assert_called_once_with(start.STOP_S)
+    join.assert_called_once_with(1)
     assert (0.9 < took < 2, thread.is_alive(), thread.daemon) == (True, True, True)
     freed.set()
     thread.join()

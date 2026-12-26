@@ -2,6 +2,7 @@ import threading
 import time
 from base64 import b64encode
 from collections.abc import Callable
+from dataclasses import replace
 from queue import SimpleQueue
 
 import numpy as np
@@ -25,10 +26,9 @@ from ritmelli.audio.waveform import columns
 from ritmelli.audio.waveform_test import noise
 from ritmelli.kernel import Emit, Event
 
-A = DrawWaveform("a.webm", lane="playback.waveform.desk")
-B = DrawWaveform("b.webm", lane="playback.waveform.desk")
-C = DrawWaveform("c.webm", lane="playback.waveform.desk")
-PHONE = DrawWaveform("p.webm", lane="playback.waveform.phone")
+A = DrawWaveform("a.webm")
+B = DrawWaveform("b.webm")
+C = DrawWaveform("c.webm")
 
 
 class StuckPipe(Frozen):
@@ -75,11 +75,12 @@ def test_the_executor_frees_its_rail_and_a_stop_fails_each_waveform_asked_once(
     emitted = list[Event]()
     sound = attached(request, opener(), drawer(stuck, spare), list[Event]().append)
     run.draw_waveform(A, emitted.append)
-    run.draw_waveform(PHONE, emitted.append)
+    run.draw_waveform(B, emitted.append)
     sound.start()
     ours = [t for t in threading.enumerate() if t.name == "ritmelli-waveform"]
     assert stuck.reading.wait(1)
-    run.draw_waveform(C, emitted.append)
+    for _ in range(2):
+        run.draw_waveform(C, emitted.append)
     waiting, began = list(emitted), time.monotonic()
     sound.stop()
     took, alive = time.monotonic() - began, [t.is_alive() for t in ours]
@@ -87,8 +88,9 @@ def test_the_executor_frees_its_rail_and_a_stop_fails_each_waveform_asked_once(
     assert (waiting, took < 1, alive, spare_closed) == ([], True, [False], False)
     assert sorted(emitted, key=str) == [
         WaveformFailed(A, "stopped"),
+        WaveformFailed(B, "stopped"),
         WaveformFailed(C, "stopped"),
-        WaveformFailed(PHONE, "stopped"),
+        WaveformFailed(C, "stopped"),
     ]
 
 
@@ -134,35 +136,48 @@ def test_a_stream_merges_the_waveform_across_feeders_or_fails_with_none(
     assert events.get(timeout=1) == failed
 
 
-def test_of_three_waveforms_asked_before_the_thread_took_one_the_two_older_fail(
+def test_asks_of_one_file_that_wait_together_are_all_answered_from_one_drawing(
     request: pytest.FixtureRequest,
 ) -> None:
-    events, drawn = SimpleQueue[Event](), drawer(Tape(music(), None))
+    audio, kept = noise(0.5, 3), DrawWaveform("a.webm", kept=True)
+    drawn = drawer(Tape(audio, None))
     sound = attached(request, opener(), drawn, list[Event]().append)
-    for each in (A, B, C):
-        run.draw_waveform(each, events.put)
+    pages = [SimpleQueue[Event]() for _ in range(3)]
+    for ask, page in zip((A, kept, A), pages, strict=True):
+        run.draw_waveform(ask, page.put)
     sound.start()
-    assert [events.get(timeout=1) for _ in range(3)] == [
-        WaveformFailed(A, "superseded"),
-        WaveformFailed(B, "superseded"),
-        WaveformDrawn(C, ""),
+    whole = encoded(columns(audio.mean(axis=1), 12000))
+    assert [page.get(timeout=1) for page in pages] == [
+        WaveformDrawn(A, whole),
+        WaveformFailed(kept, "no waveform of the stream was kept"),
+        WaveformDrawn(A, whole),
     ]
 
 
-def test_a_newer_waveform_fails_the_older_of_its_lane_and_waits_behind_the_other_lane(
-    request: pytest.FixtureRequest,
+def test_asks_of_different_files_are_drawn_in_order_but_one_past_its_own_wait(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    now, late = [0.0], DrawWaveform("late.webm", wait=20.0)
+    again, long = DrawWaveform("a.webm", wait=15.0), DrawWaveform("b.webm", wait=300.0)
+    monkeypatch.setattr("ritmelli.audio.sound.time.monotonic", lambda: now[0])
+    files = [noise(0.5, seed) for seed in (4, 5, 6)]
+    drawn = drawer(*(Tape(audio, None) for audio in files))
+    sound = attached(request, opener(), drawn, list[Event]().append)
     events = SimpleQueue[Event]()
-    drawn = drawer(Tape(music(), None), Tape(music(), None))
-    sound = attached(request, opener(), drawn, list[Event]().append)
-    for each in (A, PHONE, B):
-        run.draw_waveform(each, events.put)
+    brief = replace(long, wait=again.wait)
+    for ask in (again, late, long, brief):
+        run.draw_waveform(ask, events.put)
+    now[0] = late.wait
+    for ask in (again, C):
+        run.draw_waveform(ask, events.put)
     sound.start()
-    assert [events.get(timeout=1) for _ in range(3)] == [
-        WaveformFailed(A, "superseded"),
-        WaveformDrawn(PHONE, ""),
-        WaveformDrawn(B, ""),
-    ]
+    first, second, third = (
+        WaveformDrawn(ask, encoded(columns(audio.mean(axis=1), 12000)))
+        for ask, audio in zip((again, long, C), files, strict=True)
+    )
+    failed = WaveformFailed(late, "timeout")
+    answers = [events.get(timeout=1) for _ in range(6)]
+    assert answers == [first, first, failed, second, replace(second, of=brief), third]
 
 
 def test_the_file_of_a_waveform_is_released_once_its_decoder_closed(

@@ -15,11 +15,11 @@ from ritmelli.update import client, run_state
 from ritmelli.update.client_test import Served, publish, run
 
 
-def caused(*types: str) -> bytes:
+def caused(*types: str, **numbers: int) -> bytes:
     """The state after a round that failed with the first type, caused by the others.
     A plain OSError here is always the one that the download raises."""
     first, *causes = [{"type": each, "frames": list[object]()} for each in types]
-    fault: dict[str, object] = {**first, "causes": causes, "numbers": {}}
+    fault: dict[str, object] = {**first, "causes": causes, "numbers": numbers}
     where = "download" if "OSError" in types else "check"
     told = {"kind": "fault", "opens": True, "where": where, "fault": fault}
     return json.dumps({"estado": "parado", "erro": "x", "fault": told}).encode()
@@ -49,13 +49,15 @@ def test_each_round_that_failed_is_told_once_also_when_the_app_opens_again(
     later = first.replace(json.loads(first)["quando"].encode(), b"later")
     second, well = caused("KeyError"), b'{"estado": "pronta"}'
     offline = caused("URLError", "gaierror")
-    opened(tmp_path, None, second, well, offline, offline, first, None, first, later)
+    opened(tmp_path, None, first, None, first, later, second, well, offline, offline)
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
     once = [("updater", "round", True), ("updater", "check", True)]
-    assert told == [once[1], ("updater", "check", False), once[0], once[0]]
-    opened(tmp_path, later)
+    assert told == [once[0], *once, ("updater", "check", False)]
+    gone, busy = (caused("HTTPError", http=each) for each in (404, 503))
+    ready = [each.replace(b"parado", b"pronta") for each in (gone, busy)]
+    assert opened(tmp_path, offline, gone, *ready, first) == [20, *[600] * 5]
     types = [each["fault"]["type"] for each in recorded]
-    assert types == ["KeyError", "URLError", "LookupError", "LookupError"]
+    assert types[4:] == ["HTTPError", "HTTPError", "HTTPError", "LookupError"]
     kept = (tmp_path / "data/logs/aftermath.json").read_text("utf-8")
     assert not [secret for secret in SECRETS if secret in f"{recorded}{kept}"]
 
@@ -66,7 +68,8 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
     dropped = "TimeoutError ConnectionResetError ConnectionAbortedError".split()
     refused = ("URLError", "ConnectionRefusedError")
     offline = [("URLError", "gaierror"), refused, ("RemoteDisconnected",)]
-    offline += [("OSError", each) for each in dropped]
+    offline += [("OSError", each) for each in (*dropped, "RemoteDisconnected")]
+    offline += [(each,) for each in dropped]
     others = [
         ("URLError", "SSLCertVerificationError"),
         ("OSError", "URLError", "SSLCertVerificationError"),
@@ -75,9 +78,12 @@ def test_a_pc_with_no_network_opens_no_report_and_a_refused_certificate_does(
         ("OSError",),
         ("PermissionError", "OSError", "URLError"),
     ]
-    opened(tmp_path, *(caused(*types) for types in (*offline, *others)))
-    opens = [each["opens"] for each in recorded]
-    assert opens == [False] * len(offline) + [True] * len(others)
+    rest = "Refused HTTPError ValueError BadStatusLine SSLError BrokenPipeError".split()
+    others += [each for name in rest for each in ((name,), (name, "URLError"))]
+    opened(tmp_path, *(caused(*types) for types in (*offline, *others) * 2))
+    told = [(each["process"], each["opens"]) for each in recorded]
+    quiet = [("updater", False)] * len(offline)
+    assert told == [*quiet, *[("updater", True)] * len(others)]
 
 
 def test_an_error_comes_whole_and_is_quiet_only_when_the_network_stopped_the_round(
@@ -87,15 +93,17 @@ def test_an_error_comes_whole_and_is_quiet_only_when_the_network_stopped_the_rou
     denied = [PermissionError(13, "x") for _ in range(run_state.TRIES)]
     states = [
         left(tmp_path / "check", 0),
+        left(tmp_path / "signature", 1),
         left(tmp_path / "download", 2),
         left(tmp_path / "denied", 0, *denied),
-        left(tmp_path / "full", 0, OSError(28, "x")),
+        *(left(tmp_path / str(each), 0, OSError(each, "x")) for each in (28, 5)),
         left(tmp_path / "served", 7),
     ]
+    states.insert(3, b'"line": 1'.join(states[2].rsplit(b'"line": ', 1)))
     opened(tmp_path, *states)
     told = [(each["where"], each["fault"]["type"], each["opens"]) for each in recorded]
-    quiet = [("check", "URLError", False), ("download", "OSError", False)]
-    ours = [("round", "PermissionError", True), ("round", "OSError", True)]
+    quiet = [("check", "URLError", False)] * 2 + [("download", "OSError", False)] * 2
+    ours = [("round", "PermissionError", True), *[("round", "OSError", True)] * 2]
     assert told == [*quiet, *ours, ("download", "OSError", True)]
     for each, kept in zip(recorded, states, strict=True):
         own = {name: each[name] for name in ("at", "up", "opens")}
