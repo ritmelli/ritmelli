@@ -139,26 +139,32 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gone: list[str] = []
-    rested: list[int] = []
+    asked, rested = list[int](), list[tuple[int, int]]()
     noted: list[Json] = [{"kind": "stall", "process": "app", "stacks": [[]]}]
+    envelope = Report.envelope
 
     def may(report: Report) -> bool:
+        asked.append(len(run.rested))
         if len(run.posted) == 3 and not gone:
             raise KeyError("telemetry")
         return report.id not in gone
 
+    def readied(report: Report, now: float) -> bytes:
+        rested.append((asked[-1], len(run.rested)))
+        return envelope(report, now)
+
+    monkeypatch.setattr(Report, "envelope", readied)
     for status in (401, 403):
         gone.clear()
         rested.clear()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers)
         run.may, run.meanwhile = may, [partial(gone.append, "d"), *[nothing] * 13]
-        run.on_post = lambda run=run: rested.append(len(run.rested))
         run.put("a", noted=noted)
         run.put("b", "c", "d")
         run.sender.start(YES)
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
-        assert (rested, {*run.rested}) == ([11, 18, 23], {PAUSE})
+        assert (rested, {*run.rested}) == ([(10, 11), (17, 18), (22, 23)], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
         run = Run(monkeypatch, tmp_path, TAKEN)
         run.sender.start(YES)
