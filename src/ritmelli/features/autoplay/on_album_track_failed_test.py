@@ -1,7 +1,9 @@
 from ritmelli.features.autoplay.on_album_track_failed import album_lookup_failed
 from ritmelli.features.autoplay.on_album_track_skipped import album_lookup_skipped
+from ritmelli.features.autoplay.on_similar_found_test import RECORD
 from ritmelli.features.autoplay.ops.ask_album_tracks_test import clip as make_clip
 from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.library.state import AnalysisAsked, LibraryState
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Outcome, State
@@ -65,3 +67,12 @@ def test_a_failed_or_skipped_lookup_frees_its_place_and_picks_the_next() -> None
     assert done.state[AutoplayState].looking_up == next_out
     end = State().put(AutoplayState(found=clips, looking_up=next_out))
     assert album_lookup_skipped(on, AlbumTrackSkipped(asked)) == Outcome(end, (picked,))
+
+
+def test_a_failed_lookup_asks_at_once_for_the_record_on_the_deck() -> None:
+    deck = PlaybackState(Track("shelf:r1", "One"), "playing")
+    start = State().put(deck).put(LibraryState(shelf=(RECORD,)))
+    failed = AlbumTrackFailed(FindAlbumTrack(CLIP, "video"), "no answer")
+    done = album_lookup_failed(start.put(AutoplayState(settled=True)), failed)
+    assert done.effects == (Wait(600.0), Wait(1.0, lane="autoplay.tempo"))
+    assert done.events == (AnalysisAsked(RECORD),)

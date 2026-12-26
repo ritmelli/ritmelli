@@ -7,7 +7,9 @@ from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack, Vid
 from ritmelli.features.library.state import Tempo
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Outcome, State
+from ritmelli.ports.clock.effects import Wait
 from ritmelli.sources.effects import Hit, Resolve, Similar
 
 DECK = PlaybackState(Track("youtube:deck0000001", "Deck", 240.0), "playing")
@@ -45,3 +47,10 @@ def test_the_chain_skips_a_similar_clip_whose_album_lookup_has_not_answered(
     )
     resolve = Resolve(asked.ref, lane="autoplay.tempo")
     assert ask_tempo(start) == Outcome(after, effects=(resolve,))
+
+
+def test_while_the_transition_is_planned_it_only_looks_again_in_1_s() -> None:
+    start = State().put(DECK).put(QUEUE).put(AutoplayState(settled=True))
+    planning = start.put(TransitionState(stage="planning"))
+    again = Wait(1.0, lane="autoplay.tempo")
+    assert ask_tempo(planning) == Outcome(planning, effects=(again,))

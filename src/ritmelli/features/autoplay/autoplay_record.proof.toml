@@ -1,0 +1,25 @@
+[seed.library]
+shelf = [
+    {id = "r1", title = "One", duration = 200.0, youtube_id = "mockvideo01", thumb = "", channel = "Mock", added = "2000-01-01T00:00:00"},
+]
+
+[seed.playback]
+track = {ref = "shelf:r1", title = "One"}
+status = "paused"
+
+[seed.autoplay]
+on = false
+settled = true
+
+[[step]]
+role = "pc"
+command = "autoplay"
+args = {on = true}
+reply = {ok = true}
+
+[[step]]
+role = "pc"
+command = "autoplay"
+args = {on = false}
+reply = {ok = true}
+state = {"library.shelf" = [{id = "r1", tempo = {start = 120.0, end = 120.0}}]}
