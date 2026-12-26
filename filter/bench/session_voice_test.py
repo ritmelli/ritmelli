@@ -50,7 +50,6 @@ class Program:
     def close(self) -> None:
         self._closed.set()
         self._thread.join()
-        self._bench.unlock()
 
     def _run(self) -> None:
         now = int((time.perf_counter() - self._began) * RATE)
