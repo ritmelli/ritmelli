@@ -4,6 +4,7 @@ import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon, iconOf } from "../icons.js";
 import { openMenu, openModal } from "../overlay.js";
+import { partOf } from "../part.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short } from "../quick/piece.js";
 import { refract } from "../refraction.js";
@@ -81,6 +82,14 @@ function item(name, drawing, text = "") {
 }
 
 /**
+ * Whether a click on `target` plays a record: anywhere on the button that holds its cover, its song and its artist.
+ * @param {EventTarget | null} target
+ */
+export function playsRecord(target) {
+  return target instanceof Element && Boolean(target.closest(".records .play"));
+}
+
+/**
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -113,7 +122,7 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   const part = (name) => /** @type {HTMLElement} */ (root.querySelector(`.${name}`));
   const [unreadFiles, recordCount, records, empty, menu, heading, head, orders] =
     ["files", "count", "records", "empty", "menu", "heading", "head", "order"].map(part);
-  const unread = /** @type {HTMLElement} */ (unreadFiles.parentElement);
+  const unread = partOf(root, "#shelf-unread");
   refract(unread, "floating");
   const titleRow = /** @type {HTMLElement} */ (recordCount.parentElement);
   const [toResume, toPlayNow, toPlayNext, toQueue, toQuick, toRename, toYoutube, toDelete] = menu.querySelectorAll("button");
@@ -559,4 +568,5 @@ ${choices.join("")}</fieldset><p><button class="glass-key" type="button">${t("sh
   openMenuOnHold();
   mirror.subscribe(draw);
   draw();
+  return { unread, files: unreadFiles, records };
 }
