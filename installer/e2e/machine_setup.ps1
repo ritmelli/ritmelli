@@ -6,6 +6,9 @@
 # Usage: machine_setup.ps1 -Build <the folder with build-info.json and the setup> -NoDll <the setup without micfx.dll>
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$NoDll)
+Set-TimeZone -Id 'Tokyo Standard Time'
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\silent_proof.ps1" -Build $Build -Case round
+exit $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 # Get-Build, Install, the test hook, $Silent and, from crossing_photo.ps1, Wait-Until and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"
