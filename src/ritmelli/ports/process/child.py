@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import IO, Literal, LiteralString, cast
 
 from ritmelli import diagnostics
+from ritmelli.ports.process.dump import Dump
 
 STARTF_FORCEOFFFEEDBACK = 0x80
 PROCESS_TERMINATE = 0x1
@@ -103,19 +104,32 @@ def _text(raw: bytes) -> str:
     return raw.decode(errors="replace").rstrip("\r\n")
 
 
-def _tell_end(process: LiteralString, child: Child, cause: Cause | None) -> None:
+def _tell_end(
+    process: LiteralString,
+    child: Child,
+    cause: Cause | None,
+    teller: threading.Thread,
+    dump: Dump,
+) -> None:
+    """With the Python stack of its crash, the fault opens the report in place of the
+    child, whose record has only numbers. Another process can hold the stderr open, so
+    the wait for the rest of it has a limit."""
     code = child.wait(EXIT_S)
     if not code or cause == "app":
         return
+    seconds = time.monotonic() - child.born
     limit = {cause: 1} if cause in ("late", "frozen") else {}
+    teller.join(EXIT_S)
+    fault = dump.fault(code)
     diagnostics.child(
         process,
-        opens=broke(code) and not limit,
-        seconds=time.monotonic() - child.born,
+        opens=broke(code) and not limit and fault is None,
+        seconds=seconds,
         exit=code,
         pid=child.pid,
         **limit,
     )
+    diagnostics.passed(process, fault)
 
 
 def _listen(
@@ -129,6 +143,7 @@ def _listen(
     child that crashed has its exit code. So the cause is read before that."""
     process = _open(argv, subprocess.PIPE, priority)
     child = Child(process)
+    dump = Dump()
     errors = cast(IO[bytes], process.stderr)
     name: LiteralString | None = next(
         (PROCESS_OF[arg] for arg in argv if arg in PROCESS_OF), None
@@ -140,12 +155,13 @@ def _listen(
         cause = child.cause
         heard(None)
         if name is not None:
-            _tell_end(name, child, cause)
+            _tell_end(name, child, cause, teller, dump)
 
     def tell() -> None:
         for raw in errors:
             line = _text(raw)
             if name is None or not diagnostics.relayed(name, line):
+                dump.read(line)
                 said(line)
 
     def expire() -> None:
@@ -154,7 +170,9 @@ def _listen(
         except subprocess.TimeoutExpired:
             child.kill("late")
 
-    for target in (hear, tell) if timeout is None else (hear, tell, expire):
+    teller = threading.Thread(target=tell, daemon=True)
+    teller.start()
+    for target in (hear,) if timeout is None else (hear, expire):
         threading.Thread(target=target, daemon=True).start()
     return child
 
