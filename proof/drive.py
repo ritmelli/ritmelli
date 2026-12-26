@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import ctypes
+import faulthandler
 import json
 import os
 import subprocess
@@ -20,6 +21,7 @@ WM_CLOSE, WM_QUERYENDSESSION, WM_ENDSESSION = 0x10, 0x11, 0x16
 WM_NCHITTEST, WM_SYSCOMMAND, SC_CLOSE = 0x84, 0x112, 0xF060
 LOGOFF = 0x80000000
 PORT = 9333
+STUCK_S = 300
 NATIVE = (("gpu-process", "gpu", 1), ("renderer", "renderer", 0xC0000005))
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -78,7 +80,7 @@ def titled() -> list[tuple[int, int]]:
 
 def processes() -> dict[int, dict]:
     asked = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress"
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", asked], capture_output=True, encoding="utf-8", errors="replace", check=True)
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", asked], capture_output=True, encoding="utf-8", errors="replace", check=True, timeout=60)
     return {each["ProcessId"]: each for each in json.loads(out.stdout)}
 
 
@@ -120,6 +122,7 @@ def answers() -> bool:
 class App:
     def __init__(self, name: str, command: list[str], tree: Path | None, more: dict[str, str] | None = None, taken: str | None = None, at_once: bool = False) -> None:
         say(f"---- {name}")
+        faulthandler.dump_traceback_later(STUCK_S, exit=True, file=sys.stdout)
         self.draft = Path(tempfile.mkdtemp(prefix="draft-", dir=os.environ["RUNNER_TEMP"]))
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
         for name_, folder in (("LOCALAPPDATA", "local"), ("XDG_CACHE_HOME", "cache")):
@@ -492,5 +495,6 @@ def run(item: str, what, *given, **named):
 
 
 def finish() -> None:
+    faulthandler.cancel_dump_traceback_later()
     print("\n".join(["", "WRONG:", *wrong] if wrong else ["", "ALL OK"]), flush=True)
     sys.exit(1 if wrong else 0)
