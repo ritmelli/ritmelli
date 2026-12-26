@@ -140,9 +140,11 @@ class Spool:
         with suppress(OSError):
             copies = in_the_order_they_left(json_files(self._sent))
             copied = {name for _, name, _ in copies}
+        already_left = self._left | copied
         automatic = {name for name in read if not read[name].get("by_person")}
-        may_go = [name for name in read if name in there & (copied | automatic)]
-        may_go.sort(key=lambda name: name not in self._left | copied)
+        allowed = there & (copied | automatic)
+        may_go = [name for name in read if name in allowed]
+        may_go.sort(key=lambda name: name not in already_left)
         over = max(0, len(there) + new - int(MOST_WAITING))
         return over, may_go[:over]
 
