@@ -7,6 +7,7 @@ shelf = [
 [seed.playback]
 track = {ref = "mock:two", title = "Two"}
 status = "loading"
+starting = true
 anchor = {frame = 0, seconds = 0.0}
 
 [[step]]
