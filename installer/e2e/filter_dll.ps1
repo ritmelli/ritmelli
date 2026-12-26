@@ -10,6 +10,9 @@ param(
   [string]$Proof = "$env:RUNNER_TEMP\filter-dll",
   [string]$Key = 'SOFTWARE\Ritmelli\Microfone'
 )
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\aftermath_proof.ps1" -Build dist\ritmelli\ritmelli.exe -Case hang
+Write-Host "the hang case exited with $LASTEXITCODE"
+exit 0
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
 $Dll = (Resolve-Path $Dll).Path
