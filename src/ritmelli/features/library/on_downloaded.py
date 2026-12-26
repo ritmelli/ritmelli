@@ -21,13 +21,15 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     hit, library = event.hit, state[LibraryState]
     source, _, video = hit.ref.partition(":")
     youtube_id = video if source == "youtube" else None
-    record = Record(
+    new = Record(
         video, hit.title, hit.duration, youtube_id, hit.thumb, hit.channel, event.added
     )
-    others = (each for each in library.shelf if each.id != video)
-    shelf = (*others, *take_tempos((record,), state[AutoplayState].analyzed))
+    shelf = library.shelf
+    record = next((each for each in shelf if each.id == video), new)
+    if record is new:
+        shelf = (*shelf, *take_tempos((new,), state[AutoplayState].analyzed))
     downloads = tuple(
-        replace(each, status="done", progress=1.0, record_id=video, label=hit.title)
+        replace(each, status="done", progress=1.0, record_id=video, label=record.title)
         if each.id == event.of.job
         else each
         for each in library.downloads
@@ -40,7 +42,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     before, deck, autoplay = state, state[PlaybackState].track, state[AutoplayState]
     if deck is not None and deck.ref == event.of.ref and not deck.similar:
         if autoplay.found_of == hit.ref:
-            state = state.put(replace(autoplay, seed_title=hit.title))
+            state = state.put(replace(autoplay, seed_title=record.title))
         elif not VIDEO_KEY.fullmatch(video_of(state, deck.ref, deck.video)):
             state = follow(state, track)
     changed = next_changed(before, state)
