@@ -59,7 +59,7 @@ The ui step first names each key of a `ui/src/**/texts.toml` that is not a table
 Then it writes the types of the contract to `ui/src/contract.d.ts`, which git ignores, and runs `npm ci`,
 `tsc` and eslint in `ui/`. An `eslint-disable` comment silences nothing there either. The step needs Node with npm:
 20.19 or a later 20, 22.13 or a later 22, or 24 and newer.
-The Check also runs two steps of more than one line: the ring layout under g++, and actionlint on
+The Check also runs two steps of more than one line: the two filter layouts under g++, and actionlint on
 `.github/workflows/`. They run only in the CI.
 
 When a step fails, `tools/check.py` adds what it caught to `elevator-caught.jsonl`, in the folder that
@@ -235,6 +235,11 @@ Write `Kind: core` only when the owner asked for the change. The next line names
 - `Type 2: fixes the note of the final review of #<n> at <file>:<line>.` A small fix of a note on a merged PR.
 - `Type 3: the owner's triage of <date> picked a lint rule for #<n>.` The rule of a promoted finding.
 - `Type 4: asked by the owner on <date>: <what>.` A change the owner asked for directly.
+
+The request covers each file the task needs, and the owner names none. For each file of a check that the PR changes,
+such as those of the group "Checks" of `REVIEW.md`, the body says which check changes, how, and why the task needs it;
+in Type 1, the section of the plan names that file instead. No change weakens a check more than the task needs; in
+Type 1, more than that section asks.
 
 If your change is core and nobody asked, open an issue first. A core PR goes in through the merge queue with every
 check green, after its proof card and the decision of the final reviewer the owner named. No agent bypasses a check.
