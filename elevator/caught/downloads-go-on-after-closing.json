@@ -11,5 +11,5 @@
     {"file": "src/ritmelli/sources/standby_told_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:17:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/transports/run_downloads_test.py", "rule": "reportUninitializedInstanceVariable", "time": "2026-12-26T22:38:52+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "2fc91b7144b2b8b149a8fe6ad3e37e6c90e5ff2529639b5186da192300eb0e77"
+  "fingerprint": "92340bcb73dd1b509fb0a064d47f1f9537cb819cbeb792616e7233dfd4ee1216"
 }
