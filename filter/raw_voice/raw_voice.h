@@ -64,18 +64,18 @@ static inline volatile std::atomic<std::remove_volatile_t<T>>& RawVoiceShared(T&
     return reinterpret_cast<volatile Shared&>(field);
 }
 
-// One instance of the filter, for its whole life and not only while the area is open: one that closes in its wait
-// leaves its id in the area, and goes on with that wait when it opens again
+// One instance of the filter, for its whole life and not only while it has the area: one that loses it in its wait
+// leaves its id there, and goes on with that wait when it has the area again
 struct RawVoiceInstance {
     const uint32_t id;                // never 0, and of no other instance
-    RawVoiceArea* area = nullptr;     // null while it is closed
+    RawVoiceArea* area = nullptr;     // null while it has none
     int64_t waits_until = INT64_MIN;  // the last ms of its wait, by the rule at the top. A free place gives none
 
     // Writes one block of the microphone, `frames` x `channels` interleaved, as mono. `now` is GetTickCount64 at the
     // start of the block, and `clock` reads it again. It never allocates, locks, sleeps or logs. It writes nothing with
-    // no area open, for a block of no frames or of more than RAW_VOICE_SAMPLES / 4, or while another instance owns the
-    // area, and in the wait only the beat. The oldest block and the samples under the new one are gone before `written`
-    // says so.
+    // no area, for a block of no frames or of more than RAW_VOICE_SAMPLES / 4, or while another instance owns the area,
+    // and in the wait only the beat. The oldest block and the samples under the new one are gone before `written` says
+    // so.
     template <typename Clock>
     void Write(int64_t now, Clock clock, uint32_t permission, uint32_t microphone, uint32_t rate, const float* voice,
                uint32_t frames, uint32_t channels) {
@@ -111,72 +111,16 @@ struct RawVoiceInstance {
         RawVoiceShared(area->written).store(written + 1);  // last, and with a barrier: a block counts once it is whole
     }
 
-    // Frees the place, so that the next instance writes at once. Only outside a block: when the permission is 0, when
-    // the app picked another microphone, and to close. It does nothing in the wait, or when another one has the place
+    // Frees the place, so that the next instance writes at once. The filter calls it in place of Write, in each block
+    // with a permission of 0 or while the app has another microphone picked, and before it leaves the area. In the wait
+    // it does not free: it only beats, as Write does, or another instance would take this one for a stopped owner and
+    // wait all over again. It does nothing when another instance has the place
     void Free(int64_t now) {
         uint32_t owner = id;
         if (area && now > waits_until) {
             RawVoiceShared(area->owner).compare_exchange_strong(owner, 0);
+        } else if (area && RawVoiceShared(area->owner).load() == id) {
+            area->owner_beat = now;
         }
     }
 };
-
-#ifdef _WIN32
-// The shell: the area as a map of Windows
-#include <windows.h>
-#include <sddl.h>
-
-// Only the system and the local service, which runs audiodg.exe, write. The person logged on reads. Nobody else has a
-// right here, not even an administrator
-static const wchar_t RAW_VOICE_ACCESS[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GR;;;IU)";
-
-// An instance and its map
-struct RawVoiceMapped : RawVoiceInstance {
-    HANDLE map = nullptr;
-
-    // Never in real time, and only while closed. On any failure the area stays closed, and the sound goes on
-    void Open(const wchar_t* name, const wchar_t* access) {
-        SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, FALSE};
-        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(access, SDDL_REVISION_1,
-                                                                  &security.lpSecurityDescriptor, nullptr)) {
-            return;
-        }
-        map = CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(RawVoiceArea), name);
-        const bool found = GetLastError() == ERROR_ALREADY_EXISTS;
-        LocalFree(security.lpSecurityDescriptor);
-        if (map && (!found || MadeByAService(map))) {
-            area = static_cast<RawVoiceArea*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(RawVoiceArea)));
-        }
-        if (area) {
-            area->version = RAW_VOICE_VERSION;
-            RawVoiceShared(area->magic).store(RAW_VOICE_MAGIC);  // last, and with a barrier
-        } else {
-            Close(0);
-        }
-    }
-
-    // Never in real time. It frees the place, as Free does at `now`. A second close does nothing
-    void Close(int64_t now) {
-        Free(now);
-        if (area) {
-            UnmapViewOfFile(area);
-        }
-        if (map) {
-            CloseHandle(map);
-        }
-        area = nullptr;
-        map = nullptr;
-    }
-
-    // Another program may have made a map of this name first, with an access of its own
-    static bool MadeByAService(HANDLE found) {
-        alignas(SECURITY_DESCRIPTOR) BYTE security[SECURITY_DESCRIPTOR_MIN_LENGTH + SECURITY_MAX_SID_SIZE];
-        DWORD size = 0;
-        PSID owner = nullptr;
-        BOOL defaulted = FALSE;
-        return GetKernelObjectSecurity(found, OWNER_SECURITY_INFORMATION, security, sizeof(security), &size) &&
-               GetSecurityDescriptorOwner(security, &owner, &defaulted) && owner &&
-               (IsWellKnownSid(owner, WinLocalSystemSid) || IsWellKnownSid(owner, WinLocalServiceSid));
-    }
-};
-#endif

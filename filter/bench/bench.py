@@ -96,9 +96,9 @@ class Bench:
 
 class RawVoice:
     """An instance of the filter with that `owner` as its id, as the raw voice area sees
-    one. It starts closed, or open at `at`, where the test has plain memory for it."""
+    one, open at `at`, where the test has plain memory for it."""
 
-    def __init__(self, owner: int, at: int | None = None) -> None:
+    def __init__(self, owner: int, at: int) -> None:
         self._made = ctypes.c_void_p()
         made = ctypes.byref(self._made)
         dll().bench_raw_make(owner, ctypes.c_void_p(at), made)
@@ -114,16 +114,6 @@ class RawVoice:
         dll().bench_raw_write(self._made, *block, *readings, *about)
 
     def free(self, now: int) -> None:
-        """Give the place back between two blocks, as with a permission of 0."""
+        """What a block with a permission of 0 calls in place of `write`: give the place
+        back, or only beat in the wait."""
         dll().bench_raw_free(self._made, ctypes.c_int64(now))
-
-    def open(self, name: str, access: str) -> int | None:
-        """Open the area of that name. Returns where its memory is, or None when the
-        area stays closed."""
-        area = ctypes.c_void_p()
-        dll().bench_raw_open(self._made, name, access, ctypes.byref(area))
-        return area.value
-
-    def close(self, now: int) -> None:
-        """Close the area. A second close does nothing."""
-        dll().bench_raw_close(self._made, ctypes.c_int64(now))
