@@ -1,13 +1,18 @@
 import ast
 import configparser
+import contextlib
 import copy
+import multiprocessing
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
 from fnmatch import fnmatchcase
 from itertools import pairwise
 from pathlib import Path
@@ -33,8 +38,12 @@ ATOM = re.compile(r"[$^]|\\[bBdDsSwW]")
 QUANTIFIER = re.compile(r"(?:[*+?]|\{\d*,?\d*\})\??")
 Node = ast.stmt | ast.expr | ast.keyword | ast.pattern
 Site = tuple[str, ast.AST, str, Node]
+Case = tuple[str, bytes]
 GIT_TIMEOUT = 60.0
 TESTS_TIMEOUT = 120.0
+OUT_OF_TIME = re.compile(rb"from pytest-timeout|\+ Timeout \+|the tests ran past")
+RUNNING: set[subprocess.Popen[bytes]] = set()
+STOPPING = threading.Event()
 
 
 def collected(root: Path) -> list[str]:
@@ -226,18 +235,35 @@ def mutant(source: bytes, node: Node, new: str) -> bytes:
 def failure(root: Path, tests: list[Path]) -> bytes | None:
     if not tests:
         return None
-    pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
+    command = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
+    with subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    ) as pytest:
+        RUNNING.add(pytest)
+        try:
+            if STOPPING.is_set():
+                pytest.kill()
+            output, _ = pytest.communicate(timeout=TESTS_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
+        finally:
+            pytest.kill()
+            RUNNING.remove(pytest)
+    return output if pytest.returncode else None
+
+
+@contextlib.contextmanager
+def side_by_side(runs: int) -> Generator[ThreadPoolExecutor]:
+    pool = ThreadPoolExecutor(runs)
     try:
-        done = subprocess.run(
-            pytest,
-            cwd=root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=TESTS_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired:
-        return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
-    return done.stdout if done.returncode else None
+        yield pool
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+        STOPPING.set()
+        for pytest in [*RUNNING]:
+            pytest.kill()
+        pool.shutdown()
+        STOPPING.clear()
 
 
 def shown(line: str) -> str:
@@ -252,24 +278,22 @@ def catalog_covers(root: Path, path: str) -> bool:
     return any(fnmatchcase(path, each) for each in kinds["catalog"]["paths"])
 
 
-def survivors(
-    root: Path, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
-) -> list[str]:
-    file = root / path
-    source = file.read_bytes()
+def covering(root: Path, path: str) -> list[Path]:
     folders = [root / folder for folder in Path(path).parents]
     if catalog_covers(root, path):
         folders.append(root / CONFORMANCE)
     names = collected(root)
-    tests = [
+    return [
         test
         for folder in folders
         for test in sorted({p for name in names for p in folder.glob(name)})
     ]
-    if (output := failure(root, tests)) is not None:
-        sys.stderr.buffer.write(output)
-        return [shown(f"{path}: the tests the check runs for it fail with no change")]
-    found: list[str] = []
+
+
+def cases(
+    source: bytes, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
+) -> list[Case]:
+    planned: list[Case] = []
     for function, parent, field, node in sites(ast.parse(source), "<module>"):
         made = [
             *removals(parent, field, node),
@@ -283,10 +307,69 @@ def survivors(
             change = f"{ast.unparse(node)} -> {new}"
             touched = lines & set(range(node.lineno, cast(int, node.end_lineno) + 1))
             if touched and (path, function, change) not in equivalent:
-                file.write_bytes(mutant(source, node, new))
-                if failure(root, tests) is None:
-                    found.append(shown(f"{path}:{node.lineno}: {function}: {change}"))
+                line = f"{path}:{node.lineno}: {function}: {change}"
+                planned.append((line, mutant(source, node, new)))
+    return planned
+
+
+def copies(root: Path, planned: int) -> list[Path]:
+    made = [root]
+    for n in range(1, min(multiprocessing.cpu_count(), planned)):
+        made.append(root.with_name(f"{root.name}-{n}"))
+        shutil.copytree(root, made[n])
+    return made
+
+
+def uncaught(
+    pool: ThreadPoolExecutor,
+    path: str,
+    planned: list[Case],
+    tests: dict[Path, list[Path]],
+) -> list[str]:
+    free = [*tests]
+
+    def answer(new: bytes) -> bytes | None:
+        mine = free.pop()
+        try:
+            (mine / path).write_bytes(new)
+            return failure(mine, tests[mine])
+        finally:
+            free.append(mine)
+
+    beside = [pool.submit(answer, new) for _, new in planned if len(tests) > 1]
+    found: list[str] = []
+    for n, (line, new) in enumerate(planned):
+        output = beside[n].result() if beside else answer(new)
+        if beside and OUT_OF_TIME.search(output or b""):
+            wait(beside)
+            output = answer(new)
+        if output is None:
+            found.append(shown(line))
     return found
+
+
+def survivors(
+    root: Path, path: str, lines: set[int], equivalent: set[tuple[str, str, str]]
+) -> list[str]:
+    planned: list[Case] = []
+    broken: SyntaxError | None = None
+    try:
+        planned = cases((root / path).read_bytes(), path, lines, equivalent)
+    except SyntaxError as error:
+        broken = error
+    tests = {each: covering(each, path) for each in copies(root, len(planned))}
+    with side_by_side(len(tests)) as pool:
+        outputs = [*pool.map(failure, tests, tests.values())]
+        if len(tests) > 1 and outputs != [None] * len(tests):
+            tests = {root: tests[root]}
+            outputs = [failure(root, tests[root])]
+        if (output := outputs[0]) is not None:
+            sys.stderr.buffer.write(output)
+            failing = "the tests the check runs for it fail with no change"
+            return [shown(f"{path}: {failing}")]
+        if broken:
+            raise broken
+        return uncaught(pool, path, planned, tests)
 
 
 def copied(root: Path, into: Path) -> Path:
@@ -313,10 +396,12 @@ def main(root: Path, base: str) -> int:
     for path, numbers in changed(root, base).items():
         equivalent = central | equivalents(root / Path(path).parent / "equivalent.toml")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            left = survivors(copied(root, Path(folder)), path, numbers, equivalent)
+            first = copied(root, Path(folder, "copy"))
+            left = survivors(first, path, numbers, equivalent)
             survived |= bool(left)
     return 1 if survived else 0
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     sys.exit(main(Path.cwd(), sys.argv[1]))
