@@ -187,14 +187,6 @@
   position: relative; display: block; aspect-ratio: 1; overflow: hidden;
   background: var(--glass-opaque); container-type: inline-size;
 }
-:is(#shelf, .flying-record) .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-:is(#shelf, .flying-record) .cover :is(.ball, .ring) { position: absolute; border-radius: 50%; }
-:is(#shelf, .flying-record) .cover .ring { border: 1.8cqw solid; opacity: .9; }
-:is(#shelf, .flying-record) .cover .name {
-  position: absolute; left: 9cqw; right: 9cqw; bottom: 9cqw; overflow: hidden; overflow-wrap: anywhere;
-  font-weight: 800; font-size: 15cqw; line-height: .92; letter-spacing: -.01em;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
-}
 #shelf .title { font-weight: 700; overflow-wrap: anywhere; }
 #shelf .tag { display: contents; }
 #shelf .play:is(:active, .down) .cover { filter: brightness(.88); }
