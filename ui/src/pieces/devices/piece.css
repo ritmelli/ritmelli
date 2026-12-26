@@ -50,6 +50,7 @@
 }
 #devices small { margin-top: 3px; font-size: 13px; line-height: 1.35; color: rgb(241 245 255 / 82%); }
 #devices section > small { margin: 9px 3px 0; }
+#devices .used { overflow-wrap: anywhere; }
 #devices .heard { display: flex; gap: 7px; }
 #devices .heard .dot { margin-top: 5px; }
 #devices .level {
@@ -74,6 +75,6 @@
   color: rgb(241 245 255 / 80%); text-wrap: balance;
 }
 #devices .said { margin-top: 10px; font-size: 13px; }
-#devices .said:empty { display: none; }
+#devices :is(.used, .said):empty { display: none; }
 #devices .refused { color: var(--ruby); }
 @media (prefers-reduced-motion: reduce) { #devices .level > span { transition: none; } }
