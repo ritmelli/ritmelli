@@ -9,6 +9,7 @@ from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.play import QUICK
 from ritmelli.features.playback.state import PlaybackState, QuickSound
 from ritmelli.features.transition.state import DeckChanged, TransitionState
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Constant, Outcome, Result, State, on
 from ritmelli.storage.effects import AudioFound
 
@@ -31,6 +32,8 @@ def audio_found(state: State, event: AudioFound, /) -> Outcome[Result]:
         return draw_waveform(state, event.stream, lane)
     if event.of.lane == "playback.swap":
         return _swapped(state, event)
+    if state[WindowState].closing:
+        return Outcome(state)
     shelf = state[LibraryState].shelf
     record = next(each for each in shelf if each.id == event.of.record)
     ref = f"shelf:{record.id}"
