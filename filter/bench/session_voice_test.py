@@ -39,9 +39,10 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="a Windows DLL")
 class Program:
     """A program on a microphone. What is said n / RATE seconds after the session began
     is worth n, or -n with a `sign` of -1. A block gets to the filter `late` seconds
-    after its end."""
+    after its end. With a `stall`, the next one waits at least that many seconds."""
 
     def __init__(self, bench: Bench, sign: int, began: float, late: float) -> None:
+        self.stall = 0.0
         self._bench, self._sign, self._began, self._late = bench, sign, began, late
         self._closed = Event()
         self._thread = Thread(target=self._run, daemon=True)
@@ -56,7 +57,8 @@ class Program:
         now = int((time.perf_counter() - self._began) * RATE)
         for first in count(now + 1, BLOCK):
             due = self._began + (first + BLOCK) / RATE + self._late
-            if self._closed.wait(due - time.perf_counter()):
+            stall, self.stall = self.stall, 0.0
+            if self._closed.wait(max(stall, due - time.perf_counter())):
                 return
             said = self._sign * np.arange(first, first + BLOCK)
             self._bench.block(said.astype(np.float32))
@@ -84,10 +86,11 @@ class Session:
         self._allowed = [(-math.inf, 0)]
         self._began, self._sign, self._draw = time.perf_counter(), 0, Random(1)
 
-    def open(self, microphone: str, late: float = 0.0) -> None:
+    def open(self, microphone: str | None, late: float = 0.0) -> Program:
         _, bench = self._opened(microphone)
         sign = 1 if microphone == MICROPHONE else -1
         self._programs.append(Program(bench, sign, self._began, late))
+        return self._programs[-1]
 
     def share(self) -> None:
         self._sound.start()

@@ -109,13 +109,15 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: A PR runs this job only when it changes filter/ or this workflow
+      - name: A PR runs this job only when it changes filter/, the raw voice of the app or this workflow
         id: paths
         shell: bash
         run: |
           run=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files=$(git diff --name-only HEAD^1 HEAD -- filter/ .github/workflows/windows.yml)
+            list=(filter/ src/ritmelli/audio/ring.py src/ritmelli/audio/sound.py src/ritmelli/audio/raw_voice/
+              src/ritmelli/ports/raw_mic/ src/ritmelli/ports/shared_memory/ .github/workflows/windows.yml)
+            files=$(git diff --name-only HEAD^1 HEAD -- "${list[@]}")
             [ -n "$files" ] || run=false
           fi
           [ "$run" = true ] || echo "No Windows path changed: the steps of this job are skipped."
