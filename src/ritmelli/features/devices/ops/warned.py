@@ -1,4 +1,4 @@
-from ritmelli.features.devices.ops.wanted import DEFAULT
+from ritmelli.features.devices.ops.wanted import DEFAULT, is_one_of
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
 from ritmelli.features.playback.state import PlaybackState
@@ -18,8 +18,8 @@ def _missing(
     devices: DevicesState, mic: str, headphones: str | None, /
 ) -> Message | None:
     chosen, named = devices.chosen_mic, devices.chosen_headphones
-    mic_gone = chosen not in (DEFAULT, mic)
-    if named in (DEFAULT, "", headphones):
+    mic_gone = not is_one_of(chosen, DEFAULT, mic)
+    if is_one_of(named, DEFAULT, "", headphones):
         if not mic_gone:
             return None
         return message(__name__, "devices.missing_mic", name=chosen, given=mic)

@@ -4,9 +4,13 @@ import pytest
 
 from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.kernel import State
+from ritmelli.kernel import Effect, State
 from ritmelli.ports.sound_device.effects import DevicesOpened, OpenDevices
+from ritmelli.storage.effects import SaveSettings
 
+MIC = "devices.choose_mic"
+HEADPHONES = "devices.choose_headphones"
+BOTH = "devices.choose"
 LISTED = DevicesState(
     "Mic",
     "Buds",
@@ -16,55 +20,47 @@ LISTED = DevicesState(
     default_output="Phones",
     list_read=True,
 )
-RENAMED = replace(LISTED, outputs=("BUDS", "Phones"), default_input="Usb")
-NO_NAME = replace(
-    LISTED,
-    inputs=("", "Usb"),
-    outputs=("", "Buds"),
-    default_input="",
-    default_output="",
-)
+FOLLOWS = replace(LISTED, chosen_headphones="default")
+SAME_LIST = replace(LISTED, list_reopens=1)
+PRO = replace(LISTED, inputs=("Mic", "Usb Pro"), outputs=("Buds Pro", "Phones"))
+USB_PRO = replace(PRO, chosen_mic="Usb")
+NO_NAME = replace(FOLLOWS, chosen_mic="default", default_input="", default_output="")
+Names = tuple[str, str | None]
 
 
 def answered(
-    devices: DevicesState, asked: OpenDevices, gives: tuple[str, str | None], /
-) -> tuple[str, str, list[OpenDevices]]:
-    choosing = State().put(replace(devices, choosing=asked.lane))
-    done = devices_opened(choosing, DevicesOpened(asked, *gives))
+    devices: DevicesState, lane: str, asked: Names, gives: Names, /
+) -> tuple[Effect, ...]:
+    choosing = State().put(replace(devices, choosing=lane))
+    opened = DevicesOpened(OpenDevices(*asked, lane=lane), *gives)
+    done = devices_opened(choosing, opened)
     after = done.state[DevicesState]
-    again = [each for each in done.effects if isinstance(each, OpenDevices)]
-    return after.chosen_mic, after.chosen_headphones, again
+    assert done.effects[:2] == answer(after.chosen_mic, after.chosen_headphones)
+    return done.effects
+
+
+def answer(mic: str, headphones: str, again: Names | None = None) -> tuple[Effect, ...]:
+    said = {"devices.chosen_mic": mic, "devices.chosen_headphones": headphones}
+    saved = tuple(SaveSettings(key, name) for key, name in said.items())
+    return saved if again is None else (*saved, OpenDevices(*again))
 
 
 @pytest.mark.parametrize(
-    ("listed", "asked", "gives", "chosen", "again"),
+    ("listed", "lane", "said", "gives", "again"),
     [
-        (LISTED, ("us", "bud"), ("Usb", "Buds"), ("Usb", "Buds"), []),
-        (
-            LISTED,
-            ("us", "default"),
-            ("Usb", "Buds"),
-            ("Usb", "default"),
-            [OpenDevices("Usb", "default")],
-        ),
-        (
-            RENAMED,
-            ("default", "Buds"),
-            ("Mic", "BUDS"),
-            ("default", "Buds"),
-            [OpenDevices("default", "Buds")],
-        ),
-        (LISTED, ("Usb", "Phones"), ("Usb 2", "Phones 2"), ("Usb", "Phones"), []),
-        (NO_NAME, ("default", "default"), ("", ""), ("default", "default"), []),
-        (NO_NAME, ("Usb", None), ("Usb", None), ("Usb", ""), []),
+        (FOLLOWS, MIC, ("us", "default"), ("Usb", "Buds"), ("Usb", "default")),
+        (SAME_LIST, BOTH, ("Usb", "Phones"), ("Usb 2", "Phones 2"), None),
+        (LISTED, MIC, ("Usb", "Buds"), ("Usb", "Buds Pro"), ("Usb", "Buds")),
+        (PRO, MIC, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), None),
+        (USB_PRO, HEADPHONES, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), None),
+        (NO_NAME, BOTH, ("default", "default"), ("", ""), None),
     ],
 )
-def test_a_device_that_opened_by_another_spelling_stays_when_a_list_in_the_middle_has_it(
+def test_a_choice_saves_what_was_said_and_opens_again_only_what_is_not_open(
     listed: DevicesState,
-    asked: tuple[str, str | None],
-    gives: tuple[str, str | None],
-    chosen: tuple[str, str],
-    again: list[OpenDevices],
+    lane: str,
+    said: tuple[str, str],
+    gives: Names,
+    again: Names | None,
 ) -> None:
-    choice = OpenDevices(*asked, lane="devices.choose")
-    assert answered(listed, choice, gives) == (*chosen, again)
+    assert answered(listed, lane, said, gives) == answer(*said, again)

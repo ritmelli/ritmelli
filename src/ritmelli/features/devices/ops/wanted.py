@@ -6,7 +6,7 @@ DEFAULT = "default"
 
 
 def is_one_of(name: str | None, /, *names: str | None) -> bool:
-    return (name or "").lower() in [(each or "").lower() for each in names]
+    return (name and name.lower()) in [each and each.lower() for each in names]
 
 
 def wanted(state: State, /) -> OpenDevices:
@@ -19,3 +19,20 @@ def wanted(state: State, /) -> OpenDevices:
     if headphones and connected and not is_one_of(headphones, *devices.outputs):
         headphones = DEFAULT
     return OpenDevices(mic, headphones)
+
+
+def _opened_by_a_part(
+    said: str, opened: str | None, listed: tuple[str, ...], /
+) -> str | None:
+    whole = is_one_of(said, DEFAULT, "", *listed)
+    here = opened if is_one_of(opened, *listed) else None
+    return here if here and not whole and said.lower() in here.lower() else None
+
+
+def wanted_after_choice(state: State, /) -> OpenDevices:
+    devices, asked = state[DevicesState], wanted(state)
+    mic = _opened_by_a_part(devices.chosen_mic, devices.active_mic, devices.inputs)
+    headphones = _opened_by_a_part(
+        devices.chosen_headphones, devices.active_headphones, devices.outputs
+    )
+    return OpenDevices(mic or asked.mic, headphones or asked.headphones)

@@ -57,6 +57,7 @@ def test_a_list_with_no_device_counts_as_read_so_a_default_that_comes_opens() ->
 
 @pytest.mark.parametrize("lane", ["devices.again", "devices.reader"])
 def test_a_wait_that_ends_with_a_choice_on_its_way_opens_nothing(lane: str) -> None:
-    closed = DevicesState("Mic", "", reader_lost=True, choosing="devices.choose_mic")
+    closed = DevicesState("Mic", "", reader_lost=True, list_read=True)
+    choosing = State().put(replace(closed, choosing="devices.choose_mic"))
     ended = replace(ENDED, of=Wait(2.0, lane=lane))
-    assert waited(State().put(closed), ended) == Outcome(State().put(closed))
+    assert waited(choosing, ended) == Outcome(choosing)

@@ -28,7 +28,7 @@ def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Re
             )
         )
     else:
-        moved = moved_since_start(after)
+        moved = moved_since_start(after, asked)
     if not event.inputs or (asked == wanted(state) and not moved):
         return Outcome(after)
     counted = replace(listed, reader_lost=False, reader_reopens=0, list_reopens=1)

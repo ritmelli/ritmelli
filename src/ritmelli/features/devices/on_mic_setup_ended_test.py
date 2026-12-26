@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.on_devices_opened import devices_opened
 from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.on_waited import waited
 from ritmelli.features.devices.state import DevicesState
@@ -8,6 +9,7 @@ from ritmelli.kernel import Outcome, State
 from ritmelli.ports.clock.effects import Wait, Waited
 from ritmelli.ports.sound_device.effects import (
     CheckDevices,
+    DevicesOpened,
     MicSetupEnded,
     OpenDevices,
     RunMicSetup,
@@ -39,14 +41,15 @@ def test_a_mic_setup_that_failed_says_the_mic_is_not_ready_and_opens_nothing() -
 
 
 def test_a_mic_setup_that_ended_waits_for_a_choice_then_opens_the_devices() -> None:
-    choosing = replace(CHOSEN[DevicesState], choosing="devices.choose_mic")
+    listed = replace(CHOSEN[DevicesState], active_mic="Mic", list_read=True)
+    choosing = replace(listed, choosing="devices.choose_headphones")
     checked = replace(choosing, mic_setup_for=(USB,), silent_checked=True)
     later = Wait(WATCH_S, lane="devices.mic_setup")
     turn = Waited(later, "2026-01-01T00:00:00+00:00")
-    ended = mic_setup_ended(
-        State().put(choosing), MicSetupEnded(RunMicSetup(USB), None)
-    )
-    every = CheckDevices(only_recorded=False)
+    done, every = MicSetupEnded(RunMicSetup(USB), None), CheckDevices(False)
+    ended = mic_setup_ended(State().put(choosing), done)
     assert ended == Outcome(State().put(checked), effects=(later, every))
     assert waited(ended.state, turn) == Outcome(ended.state, effects=(later,))
-    assert waited(CHOSEN, turn).effects == (OpenDevices(USB, "Phones"),)
+    choice = OpenDevices(USB, "Buds", lane=choosing.choosing)
+    opened = devices_opened(ended.state, DevicesOpened(choice, USB, "Buds"))
+    assert waited(opened.state, turn).effects == (OpenDevices(USB, "Buds"),)

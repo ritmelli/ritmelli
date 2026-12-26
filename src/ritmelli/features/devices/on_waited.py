@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ritmelli.features.devices.ops.wanted import wanted
+from ritmelli.features.devices.ops.wanted import wanted, wanted_after_choice
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import READER_AGAIN_S, READER_REOPENS
 from ritmelli.kernel import Outcome, Result, State, on
@@ -14,7 +14,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if devices.choosing is not None:
         return Outcome(state, effects=(event.of,) if after_setup else ())
     if after_setup:
-        return Outcome(state, effects=(wanted(state),))
+        return Outcome(state, effects=(wanted_after_choice(state),))
     if event.of.lane == "devices.reader":
         return _lost_reader_waited(state)
     if devices.active_mic is not None:
