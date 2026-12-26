@@ -3,7 +3,7 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from aiohttp import ServerDisconnectedError
+from aiohttp import ClientConnectionResetError, ServerDisconnectedError
 
 from ritmelli.features.conformance_test import REGISTRY, sent
 from ritmelli.features.queue.state import Entry, QueueState
@@ -11,7 +11,7 @@ from ritmelli.kernel import Role, State
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
-from ritmelli.ports.session.commands import Commands
+from ritmelli.ports.session.commands import Clogged, Commands
 
 ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 DONE: dict[str, Any] = {"ok": True, "rev": 9000, "data": {}, "later": 1}
@@ -115,3 +115,60 @@ def test_the_last_500_that_ran_and_the_last_500_refused_are_kept() -> None:
     again = [(id_, "skip") for id_ in ("held", "ran1", "no1", "ran0", "no0")]
     asyncio.run(taken(post, AsyncMock(), *ran, *again[:2], *refused, *again))
     assert [call.args[2] for call in post.call_args_list[502:]] == ["ran0", "no0"]
+
+
+def test_only_a_link_that_takes_nothing_stops_the_next_command(
+    recorded: list[dict[str, Any]],
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    ends, takes, down = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    ran, said, pace = list[str](), list[Any](), Mock(return_value=True)
+    many = [(f"b{n}", ("volume", "stop")[n % 2]) for n in range(100)]
+
+    async def post(name: str, _args: object, _id: str) -> dict[str, Any]:
+        ran.append(name)
+        if name == "request":
+            await ends.wait()
+        return DONE
+
+    async def say(message: object) -> None:
+        await takes.wait()
+        if down.is_set():
+            raise ClientConnectionResetError
+        said.append(message)
+
+    async def scenario() -> None:
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, _told: None)
+        child = Commands(post, say, lambda: 7, pace)
+        child.allow(["request", "volume", "skip"])
+
+        async def together(*commands: tuple[str, str]) -> None:
+            for id_, name in commands:
+                child.take({"id": id_, "name": name, "args": {}})
+            for _ in range(4):
+                await asyncio.sleep(0)
+
+        takes.set()
+        await together(("a1", "request"), *many[:50] * 9)
+        takes.clear()
+        await together(*many, ("a1", "request"))
+        for id_, name in (("a2", "skip"), ("a2", "stop"), ("b0", "volume")):
+            with pytest.raises(ConnectionError) as raised:
+                await together((id_, name))
+            assert (raised.type, raised.value.args) == (Clogged, ())
+            ends.set()
+            await together()
+        assert len(asyncio.all_tasks()) == 102
+        assert "skip" not in str(pace.mock_calls)
+        takes.set()
+        await together()
+        down.set()
+        await together(*many)
+        down.clear()
+        await together(("a2", "skip"), ("a1", "request"))
+
+    asyncio.run(scenario())
+    assert (recorded, caplog.text, *capfd.readouterr()) == ([], "", "", "")
+    assert said[550:] == [reply(id_, 9000, {"data": {}}) for id_ in ("a1", "a2", "a1")]
+    assert ran == ["request", *["volume"] * 50, "skip"]
