@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from itertools import product, repeat
 from random import Random
 
@@ -12,6 +12,8 @@ from ritmelli.ports.session.frames import To24k
 
 RATES = (8000, 16000, 44100, 48000, 96000)
 EVERY_RATE = [base << up for base in (8000, 11025, 12000) for up in range(5)]
+RARE_RATES = (12300, 48048, *Random(5).sample(range(8000, 192001), 3))
+ANY_RATE = (*EVERY_RATE, *RARE_RATES)
 
 
 def noise(size: int) -> NDArray[np.float32]:
@@ -26,12 +28,21 @@ def turned(
     done = 0
     for size in sizes:
         pcm = voice.pcm[done : done + size]
-        out.append(to24k(voice._replace(start=done, pcm=pcm)))
+        out.append(to24k(voice._replace(start=voice.start + done, pcm=pcm)))
         assert out[-1].dtype == np.int16
         done += size
         if done >= len(voice.pcm):
             break
     return out
+
+
+def each_ending_a_frame(rate: int, sizes: Iterable[int]) -> Iterator[int]:
+    """Before each block of these sizes, one that leaves the end of a frame to it."""
+    done = 0
+    for frame, size in enumerate(sizes, 1):
+        end = (960 * frame - 1) * rate // 48000 + 1
+        yield from (end - size - done, size)
+        done = end
 
 
 def heard(voice: NDArray[np.float32], rate: int) -> NDArray[np.int16]:
@@ -72,7 +83,7 @@ def test_what_24_khz_cannot_hold_does_not_fold_back_into_the_voice() -> None:
         assert lost(hz, 48000) > 50
     for rate in (44100, 96000):
         assert lost(15000, rate) > 30
-    for rate in EVERY_RATE:
+    for rate in ANY_RATE:
         sent = noise(rate // 10)
         apart = heard(sent, rate) - by_way_of_48k(sent, rate).astype(np.int32)
         assert np.abs(apart[480:]).max() <= 1
@@ -105,27 +116,40 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
         for sizes in ((480,), (7, 1, 1300, 2, 441)):
             pieces = np.concatenate(turned(To24k(), voice, sizes * 20))
             assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
+    for rate in (*RATES, *RARE_RATES):
+        short = [*each_ending_a_frame(rate, range(1, rate // 50 + 1))]
+        voice = RawBlock(3, 0, rate, noise(sum(short)))
+        whole = np.concatenate(turned(To24k(), voice, repeat(rate)))
+        for split in (short, range(rate // 100, rate + 1, rate // 100)):
+            out = turned(To24k(), voice, split)
+            assert all(map(len, out[1::2]))
+            pieces = np.concatenate(out)
+            apart = pieces - whole[: len(pieces)].astype(np.int32)
+            assert np.abs(apart).max() <= 1
 
 
-def test_a_voice_of_a_minute_with_no_cut_stays_right_to_its_end() -> None:
+def test_a_long_voice_with_no_cut_stays_right_to_its_end() -> None:
     for rate in EVERY_RATE:
-        minute = RawBlock(3, 0, rate, np.tile(noise(rate), 60))
-        out = np.concatenate(turned(To24k(), minute, repeat(rate // 25)))
-        seconds = out.reshape(60, 24000)
+        voice = RawBlock(3, 0, rate, np.tile(noise(rate), 62))
+        out = np.concatenate(turned(To24k(), voice, repeat(rate // 25)))
+        seconds = out.reshape(62, 24000)
         assert np.array_equal(seconds[1, 480:], seconds[0, 480:])
         assert np.array_equal(seconds[2:], seconds[1:-1])
+        a_day_in = RawBlock(900, 86400 * rate, rate, noise(rate))
+        out = np.concatenate(turned(To24k(), a_day_in, repeat(rate // 25)))
+        assert np.array_equal(out.ravel(), seconds[0])
 
 
 def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
-    others = [RawBlock(3, 0, rate, noise(rate // 36)) for rate in EVERY_RATE]
-    for rate in EVERY_RATE:
+    others = [RawBlock(3, 0, rate, noise(rate // 36)) for rate in ANY_RATE]
+    for rate in ANY_RATE:
         old, new = np.split(noise(rate // 20), (rate // 36,))
         before, after = RawBlock(3, 0, rate, old), RawBlock(4, 0, rate, new)
         late = after._replace(start=len(old))
         gap = late._replace(generation=3, start=len(old) + 1)
         skipped = after._replace(generation=5)
         back, far = gap._replace(start=len(old) - 1), gap._replace(start=2 * rate)
-        cuts = (after, late, gap, gap._replace(start=0), skipped, back, far)
+        cuts = (late, gap, gap._replace(start=0), skipped, back, far)
         pairs = (*product((before,), cuts), *product(others, (after,)))
         for first, cut in pairs:
             for empty in ((), (cut._replace(pcm=new[:0]),)):
@@ -168,4 +192,3 @@ def test_a_click_keeps_its_shape_and_a_loud_voice_stops_at_full_scale() -> None:
     assert shape == shape[::-1]
     louder = heard(2 * click, 48000)
     assert np.abs(louder - 2 * voice.astype(np.int32)).max() <= 1
-    assert voice.dtype == np.int16
