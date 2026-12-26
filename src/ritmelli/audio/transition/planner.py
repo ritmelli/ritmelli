@@ -7,6 +7,7 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from ritmelli import diagnostics
 from ritmelli.audio.beat.downbeat import Downbeat
 from ritmelli.audio.core.splice import Splice
 from ritmelli.audio.effects import Plan
@@ -83,8 +84,9 @@ def plan(
         draft = (on_fade if chosen.fade else on_beat)(
             out, into, end, start, starts, in_levels, downbeat, now
         )
-    except Exception:
+    except Exception as error:
         traceback.print_exc()
+        diagnostics.fault(error, "planner")
         draft = "failed"
     gains = (10 ** (out_db / 20), 10 ** (in_db / 20))
     headroom = round(HEADROOM_S * RATE / BLOCK)
