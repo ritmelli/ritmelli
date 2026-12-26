@@ -9,6 +9,8 @@ import { NO_REPLY } from "../send.js";
  */
 
 const ERROR_STATUS = "send.error_status";
+/** A browser refuses a fetch with keepalive once the bodies in flight pass 64 KiB. It takes 22 of these, at 3 bytes a letter. */
+const KEPT_LETTERS = 1000;
 
 /**
  * @param {Response} response
@@ -21,7 +23,8 @@ function notJson(response) {
 }
 
 /**
- * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY.
+ * Sends a command. It never rejects: no reply comes back as a refusal, with the key NO_REPLY. One of up to KEPT_LETTERS
+ * still comes to the app when the page leaves meanwhile.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
@@ -29,10 +32,12 @@ function notJson(response) {
  */
 export async function command(name, args) {
   try {
+    const body = JSON.stringify(args);
     const response = await fetch(`/api/command/${name}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(args),
+      body,
+      keepalive: body.length <= KEPT_LETTERS,
     });
     return await response.json().catch(() => notJson(response));
   } catch {
