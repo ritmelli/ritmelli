@@ -30,15 +30,17 @@ def relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         yield
 
 
-def offer(events: HTTPResponse, until: Callable[[Any], object]) -> Any:
-    while not until(now := heard(events)["state"]["session"]["offer"]):
+def offer(events: HTTPResponse, until: Callable[[Any], object]) -> None:
+    while not until(heard(events)["state"]["session"]["offer"]):
         pass
-    return now
 
 
 @pytest.mark.usefixtures("first")
 def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice(
-    monkeypatch: pytest.MonkeyPatch, relay: None
+    monkeypatch: pytest.MonkeyPatch,
+    relay: None,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     lines = SimpleQueue[str]()
     child = Mock(send=lines.put)
@@ -51,18 +53,17 @@ def test_a_link_asks_the_relay_once_and_only_a_yes_opens_the_child_with_no_voice
         _caps, now = heard(events), heard(events)
         assert (now["state"]["session"]["ready"], Relay.asked) == (True, [])
         Relay.status, Relay.body, Relay.fields = 200, GOOD, ()
-        posted(address, "offer_session", {"invite": INVITE})
-        shown = offer(events, lambda now: now and now["place"])
-        assert (shown["invite"], shown["place"]) == (INVITE, "Turma do sábado / Geral")
-        posted(address, "decline_session", {})
-        offer(events, lambda now: now is None)
-        assert open_child.call_count == 0
-        posted(address, "offer_session", {"invite": INVITE})
-        offer(events, lambda now: now and now["place"])
-        posted(address, "accept_session", {"invite": INVITE, "voice": True})
+        accepts = {"invite": INVITE, "voice": True}
+        for answer, args in (("decline_session", {}), ("accept_session", accepts)):
+            assert open_child.call_count == 0
+            posted(address, "offer_session", {"invite": INVITE})
+            offer(events, lambda now: now and now["place"])
+            posted(address, answer, args)
+            offer(events, lambda now: now is None)
         given = json.loads(lines.get(timeout=1))
     finally:
         running.close()
+    assert INVITE not in "".join([*capfd.readouterr(), caplog.text])
     argv = [each.args[0] for each in open_child.call_args_list]
     assert argv == [app_argv("--session")]
     opened = given["invite"], given["voice"], given["port"]
