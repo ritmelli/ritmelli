@@ -45,7 +45,7 @@ LOST = FilterReaderLost
 def mapping(monkeypatch: pytest.MonkeyPatch, layout: Path) -> Mapping:
     made = Mapping(layout, 0)
     readers = made.record["leitor"][0]
-    readers["batida"], readers["ep"][:2] = NOW, (123, 456)
+    readers["batida"], readers["ep"][:2] = NOW, (123, 1)
     monkeypatch.setattr(start, "tick_ms", lambda: int(readers["batida"].max()))
     monkeypatch.setattr("ritmelli.audio.sound.PUMP_HZ", 100)
     return made
@@ -195,7 +195,7 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
         aim(ring, target)
 
     readers["ep"][0] = 0
-    outcomes, targets = [closing(log, n) for n in range(3)], [0, 456, 789]
+    outcomes, targets = [closing(log, n) for n in range(3)], [0, 1, 789]
     started(monkeypatch, request, log, outcomes, targets, mapping, post)
     monkeypatch.setattr(Sound, "use", used_in_a_lap)
     monkeypatch.setattr(Ring, "target", aimed)
@@ -222,26 +222,32 @@ def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
 ) -> None:
     log, ring, posted = logged(monkeypatch), mapping.record, list[Event]()
-    first, second = closing(log, 1), closing(log, 2)
-    laps, post = partial(filters_give_a_block, mapping), posted.append
+    post, echo = posted.append, SendVoicePreset(b"echo", b"")
 
     def is_heard(opened: Opened) -> bool:
         opened.device.from_mic(np.ones((BLOCK, 1), np.float32))
         return (now := meter()) is not None and now.mic > 0.5
 
-    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", laps)
+    def effect_is_asked() -> None:
+        filters_give_a_block(mapping)
+        asked = ring["preset_seq"][0] + 2
+        send_voice_preset(echo, post)
+        assert until(lambda: ring["preset_seq"][0] == asked)
+        if ring["alvo"][0] == 123:
+            ring["preset_feito"] = asked
+        filters_give_a_block(mapping)
+
+    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", effect_is_asked)
     ring["voz_taxa"] = RATE
-    opens = [first, second]
-    stop = started(monkeypatch, request, log, opens, [123, 123], mapping, post)
-    echo = SendVoicePreset(b"echo", b"")
-    send_voice_preset(echo, post)
-    assert until(lambda: ring["preset_seq"][0] == 2)
-    ring["preset_feito"] = 2
+    opens, targets = [closing(log, n) for n in range(4)], [123, 0, 123, 123]
+    stop = started(monkeypatch, request, log, opens, targets, mapping, post)
+    effect_is_asked()
     assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
-    assert until(lambda: not is_heard(first))
-    posted.clear()
-    open_devices(ASKED, post)
-    assert until(lambda: is_heard(second))
-    assert until(lambda: MicRateChanged(RATE) in posted)
+    assert until(lambda: not is_heard(opens[0]))
+    for opened in opens[1:]:
+        posted.clear()
+        open_devices(ASKED, post)
+        assert until(partial(is_heard, opened))
+        assert until(lambda: MicRateChanged(RATE) in posted)
     stop()
     assert ring["alvo"][0] == 0

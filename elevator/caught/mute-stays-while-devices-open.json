@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/sound_device/reopen_ring_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T18:26:09+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "a3235e7b8b0f2b0d034fd3c981903ddc904c0495f1b0642ba98200b53a630af8"
+  "fingerprint": "fe796e75b88fa1b3d0f38f23912d1ec828ff355549d095c43aca92ed1c2fd57d"
 }

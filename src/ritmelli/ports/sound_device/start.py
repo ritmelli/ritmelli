@@ -48,6 +48,7 @@ class SoundSetup(NamedTuple):
 
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
+TARGET_WHILE_CLOSED = -1
 one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
 _opened: Opened | None = None
@@ -132,7 +133,7 @@ class _RingOfEachOpening(Ring):
             self._opening, self._began_ms = opening, None
         elif self._began_ms is None:
             self._began_ms = self._now_ms()
-        elif value != 0 and opening is not _read_in:
+        elif value > 0 and opening is not _read_in:
             beats = self._slots[self._alive()]["batida"]
             self._counts_from_zero = any(beats > self._began_ms)
             if self._counts_from_zero:
@@ -229,7 +230,7 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened, _last_target
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), 0)
+    _sound.use(Nothing(), TARGET_WHILE_CLOSED)
     old, _opened = _opened, None
     if old is not None:
         old.close()
