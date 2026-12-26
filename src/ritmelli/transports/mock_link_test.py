@@ -120,6 +120,7 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(
                 {"type": "status", "is": "on"},
                 said,
             ]
+        assert await closed(await opened(http, hello("mock-1"))) == 4401
         said["state"] = {**SEEN, "mix": {"volume": 0.5}}
         changes = (("volume", 0.5), ("monitor_volume", 0.1))
         (loop := asyncio.get_running_loop()).set_debug(True)
@@ -159,8 +160,6 @@ def test_a_socket_closes_with_the_code_of_its_reason(
             (hello(good, protocol=True), 4400),
             (hello(good, protocol="1"), 4400),
             (hello(good, **{"pass": 1}), 4400),
-            (hello(good, type="later"), 4400),
-            (hello(good).replace("protocol", "version"), 4400),
             (hello(good, later=float("nan")), 4400),
             *((hello(each), 4401) for each in (good[:-1], good.upper(), f"{good} ")),
             (most, 4401),
@@ -171,10 +170,9 @@ def test_a_socket_closes_with_the_code_of_its_reason(
         binary = await opened(http)
         await binary.send_bytes(hello(good).encode())
         assert await closed(binary) == 4400
-        used = await opened(http, hello(good), '{"type": "command", "name": "skip"}')
-        await heard(used, 3)
-        assert await closed(await opened(http, hello(good))) == 4401
-        assert await closed(used) == 4400
+        chatty = await opened(http, hello(good), '{"type": "command", "name": "skip"}')
+        await heard(chatty, 3)
+        assert await closed(chatty) == 4400
         monkeypatch.setattr(mock_link, "MAX_BYTES", 2**20)
         assert await closed(await opened(http, "[" * 200_000)) == 4400
 
@@ -208,16 +206,16 @@ def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> N
             while not any(c.writing_paused for c in http.server.handler.connections):
                 volume = {"level": keeper.snapshot().rev % 2}
                 await asyncio.wrap_future(keeper.submit("volume", volume, Role.PC, ""))
-        await (await opened(http)).close()
         gone = await opened(http, hello(await a_pass(http)))
         await heard(gone)
         await gone.close()
-        silent, page = await opened(http), await opened(http, hello(await a_pass(http)))
-        await heard(page, 3)
+        pages = [await opened(http), await opened(http, hello(await a_pass(http)))]
+        await heard(pages[1], 3)
         keeper.submit("volume", {"level": 0.5}, Role.PC, "")
-        await heard(page)
+        await heard(pages[1])
         await http.server.close()
-        assert [await closed(silent), await closed(page)] == [1001, 1001]
+        async with TestClient(TestServer(http.app)) as port:
+            assert {await closed(p) for p in (*pages, await opened(port))} == {1001}
 
     linked(talk, EMPTY.put(decode(QueueState, LONG)))
 

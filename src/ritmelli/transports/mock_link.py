@@ -74,6 +74,7 @@ class PageLink:
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
+        self._stopped = 0
 
     def join(self, made: web.Application, /) -> None:
         made.router.add_post("/link/pass", self._give)
@@ -99,7 +100,7 @@ class PageLink:
         socket = web.WebSocketResponse(max_msg_size=0)
         await socket.prepare(request)
         self._sockets.add(socket)
-        await socket.close(code=await self._greeted(socket))
+        await socket.close(code=self._stopped or await self._greeted(socket))
         return socket
 
     async def _greeted(self, socket: web.WebSocketResponse, /) -> int:
@@ -141,6 +142,7 @@ class PageLink:
         del self._senders[outbox]
 
     async def _end(self, _: web.Application, /) -> None:
+        self._stopped = WSCloseCode.GOING_AWAY
         self._listening.close()
         for socket in [*self._sockets]:
-            await socket.close(code=WSCloseCode.GOING_AWAY)
+            await socket.close(code=self._stopped)
