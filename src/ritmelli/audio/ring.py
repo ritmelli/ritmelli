@@ -128,10 +128,11 @@ class Layout:
 
 
 class RawLook(NamedTuple):
-    """One look at the raw voice in the ring. `source` changes each time a copy of the
+    """One look at the raw voice. In the ring, `source` changes each time a copy of the
     filter on the target opens, closes or takes over the voice. With `stranger`, one
     that does not know its microphone may write it. Not `whole`, the filter may have
-    written over part of `pcm`, or counted back."""
+    written over part of `pcm`, or counted back, or `pcm` has two rates. In its own
+    area, `source` is only the copy of the filter that owns it, or 0 for none."""
 
     permission: int
     target: int
