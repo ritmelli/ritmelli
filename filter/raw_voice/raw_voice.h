@@ -33,7 +33,7 @@ struct RawVoiceArea {
     uint32_t magic;  // written last, after a barrier: until then the area is not ready
     uint32_t version;
     volatile uint32_t owner;  // the id of the instance that writes, 0 for none
-    uint32_t reserved;        // keeps owner_beat at a multiple of 8
+    uint32_t reserved;        // the 4 bytes before owner_beat, named so that describe.cpp finds no hidden gap
     volatile int64_t owner_beat;  // GetTickCount64 of the last block of the owner
     RawVoiceBlock blocks[RAW_VOICE_BLOCKS];
     float samples[RAW_VOICE_SAMPLES];
