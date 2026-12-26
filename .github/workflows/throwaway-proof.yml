@@ -1,0 +1,55 @@
+name: Throwaway proof
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PROVED: 2d8f3992a75e0c6ead3651dbb5a7cf855bc9c3b7
+  VERSION: 0.900.1
+
+jobs:
+  window:
+    name: Proof of item 3
+    if: github.head_ref == 'uncaught-errors-proof'
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.12.15"
+      - uses: ./.github/actions/inno-setup
+      - name: The tree is the head of the PR plus the proof, and then the planted lines
+        shell: bash
+        run: |
+          git diff --exit-code "$PROVED" HEAD -- . ':!proof' ':!.github/workflows/throwaway-proof.yml'
+          echo "nothing but the proof files differs from $PROVED"
+          python proof/plant.py to-stderr shown started
+          git diff -U0 | grep -E '^[-+]'
+          python -m compileall -q src/ritmelli/ports/window src/ritmelli/transports
+          git diff --stat
+      - name: Freeze
+        shell: powershell
+        run: installer\build.ps1 -Version $env:VERSION -Channel test
+      - name: Build info
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path dist\ritmelli\ritmelli.exe).Path
+          $p = Start-Process $exe -ArgumentList '--describe', "`"$env:RUNNER_TEMP\describe.json`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "--describe exited with $($p.ExitCode)" }
+          $env:UV_PROJECT_ENVIRONMENT = "$env:LOCALAPPDATA\ritmelli-next-build"
+          uv run --no-sync python installer\build_info.py "$env:RUNNER_TEMP\describe.json" dist\build-info.json dist\ritmelli\ritmelli.exe "dist\Ritmelli-$env:VERSION-setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "build_info.py exited with $LASTEXITCODE" }
+          $build = New-Item -ItemType Directory "$env:RUNNER_TEMP\build"
+          Copy-Item dist\build-info.json, "dist\Ritmelli-$env:VERSION-setup.exe" $build
+      - name: The installed app, with each plant and with the connections closed
+        shell: powershell
+        run: proof\window.ps1 -Build "$env:RUNNER_TEMP\build"
