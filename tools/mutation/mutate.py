@@ -1,3 +1,4 @@
+raise SystemExit("the throwaway proof runs no mutation")
 import ast
 import configparser
 import copy
