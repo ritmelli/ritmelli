@@ -1,3 +1,12 @@
+import subprocess
+import sys
+
+ended = []
+for name in ("held", "looks", "laps"):
+    print(f"======== proof/{name}.py", flush=True)
+    ended.append(subprocess.run(["uv", "run", "python", f"proof/{name}.py"]).returncode)
+    print(f"======== proof/{name}.py exit {ended[-1]}", flush=True)
+sys.exit(any(ended))
 import ast
 import configparser
 import copy
