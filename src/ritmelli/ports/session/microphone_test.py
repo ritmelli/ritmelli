@@ -8,13 +8,15 @@ import numpy as np
 
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, RawBlock
 from ritmelli.audio.raw_voice.gate_test import Seen
-from ritmelli.ports.session.microphone import Microphone, RawVoice
-from ritmelli.ports.session.relay_test import LIMITS
+from ritmelli.ports.session.frames import FRAME, PART, pcm_frame, time_frame
+from ritmelli.ports.session.microphone import TIME_EVERY_S, Microphone, RawVoice
+from ritmelli.ports.session.relay_test import LIMITS, SHARED
 
 type Frame = tuple[bytes, tuple[int, ...]]
 
 RATE: int = LIMITS["audio_rate"]
 AHEAD: int = LIMITS["audio_ahead_s"] * RATE
+STEP = TIME_EVERY_S * RATE
 BODIES = {b"PART": "<H", b"TIME": "<q", b"PCM ": "<Hq{}h"}
 SHORTEST, LONGEST = LIMITS["audio_block_samples"]
 
@@ -42,7 +44,7 @@ class Raw(RawVoice):
     """The real gate, on a clock that only the test moves. What nobody took is gone
     after 1 s, and when the gate shuts. Each voice with no gap has a level of its own,
     on the other side of zero from the one before, and gets louder as it goes on. `due`
-    holds each message to the rules of the audio link."""
+    holds each message to the rules of the audio link, and TIME to each step."""
 
     def __init__(self) -> None:
         self.at = 1234.5
@@ -61,7 +63,7 @@ class Raw(RawVoice):
         self.generation: int = 0
         self.over = self.owed = 0
         self.spoke = False
-        self.end = self.told = 0
+        self.end, self.told = 0, -1
         self.decided = Counter[str]()
 
     @property
@@ -132,6 +134,7 @@ class Raw(RawVoice):
             self.over, self.spoke = self.generation, False
         self.generation, self.owed = now, 0
         self.hold(said, clock, shut or now == self.over)
+        assert len(times) == (clock // STEP != self.told // STEP)
         for (index,) in times:
             assert index == (self.end if self.spoke else max(self.end, clock))
             self.decided["the clock waits for the voice"] += index < clock
@@ -152,11 +155,11 @@ class Raw(RawVoice):
             self.end, self.loud = index + len(samples), loud
             self.spoke = True
         assert self.end <= clock + AHEAD
-        full = self.end + 480 > clock + AHEAD
+        full = self.end + FRAME > clock + AHEAD
         self.decided["no room 2 s ahead"] += full and bool(self.given)
         if over or full:
             self.given = self.left / RATE
-        assert abs(self.given - self.left / RATE) < 0.0205
+        assert abs(self.given - self.left / RATE) < FRAME / RATE + 0.0005
 
     def hear(self, seconds: float, asks: bool = True) -> list[Frame]:
         """A look each 10 ms and, when the link asks, a due each 20."""
@@ -177,6 +180,18 @@ class Raw(RawVoice):
             if asks and turn % 2:
                 frames += self.due()
         return frames
+
+
+def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
+    shared = {
+        each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
+        for each in SHARED["audio_from_pc"]
+    }
+    assert shared == {
+        "10 ms of sound at 0": pcm_frame(0, np.zeros(240, np.int16)),
+        "the clock at 240": time_frame(240),
+        "a new generation: drop what is not text yet": PART,
+    }
 
 
 def test_any_order_of_mutes_stalls_and_microphones_keeps_each_rule() -> None:
@@ -231,7 +246,7 @@ def test_after_a_stall_the_voice_goes_on_at_the_clock() -> None:
     raw.hear(2, asks=False)
     frames = raw.due()
     assert frames[0][1][0] == raw.clock()
-    assert tags(frames) == [*[b"PCM "] * 50, b"TIME"]
+    assert tags(frames) == [*[b"PCM "] * (RATE // FRAME), b"TIME"]
     assert raw.due() == []
     end = raw.end
     raw.allow(False)

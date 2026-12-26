@@ -74,7 +74,7 @@ class Started:
 
     async def ended(self, within: float = 2) -> tuple[object, ...]:
         """The exit code, the lines, and the place of each fault with whether it opens a
-        report. The app kills a child that takes 2 s to leave."""
+        report. A child has 2 s to leave."""
         code = await asyncio.to_thread(self.child.wait, within)
         self.child.kill()
         for reader in self.readers:

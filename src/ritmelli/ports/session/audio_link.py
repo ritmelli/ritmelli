@@ -14,7 +14,7 @@ from ritmelli.kernel import Constant
 
 SEND_EVERY_S = Constant(0.02, "s", why="As long as one frame, so none waits here.")
 TURNS_PER_PING = Constant(50, "turns", why="About 1 s, so a stall queues little.")
-HEARTBEAT_S = Constant(10.0, "s", why="Only an unanswered ping shows a dead network.")
+HEARTBEAT_S = Constant(10.0, "s", why="A silent relay would hold the voice for good.")
 OPEN_S = Constant(10.0, "s", why="The relay reaches the call before it answers.")
 CLOSE_S = Constant(1.0, "s", why="The goodbye shows the part was read. The app waits.")
 RELAY_BYTES = Constant(1024, "bytes", why="The relay says only goodbye here.")
@@ -79,9 +79,9 @@ async def _carried(socket: ClientWebSocketResponse, frames: Frames) -> After:
 async def _send(
     socket: ClientWebSocketResponse, frames: Frames, heard: asyncio.Event
 ) -> None:
-    """Nothing waits between `due` and the send, so what goes out is still due. No sound
-    is asked for past a ping that the relay did not hear, so a stall queues little. A
-    lost link is for the answer to tell."""
+    """Nothing waits between `due` and the send, so what goes out is still due. Past a
+    ping that the relay did not hear, only the sound of its second is asked for, so a
+    stall queues little. A lost link is for the answer to tell."""
     with suppress(ConnectionError):
         try:
             while True:

@@ -212,7 +212,7 @@ def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
         asyncio.get_running_loop().call_soon(transport.resume_reading)
         running.cancel()
         await asyncio.wait((running,))
-        assert len(voice.left) == before
+        assert len(voice.left) == before >= 900
         assert relay.frames == [stamp(0)] * (1000 - before) + [PART]
 
     for said in (lost, silent, left):

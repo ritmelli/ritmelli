@@ -46,8 +46,8 @@ USAGE = "--session reads the json of relay, app, port, remote, invite, voice and
 LEAVE_S = Constant(
     1.5,
     "s",
-    why="The app kills a child that takes 2 s to leave, but nobody kills one whose app"
-    " died, and the goodbye to a relay that reads nothing takes longer than this.",
+    why="A session that is over leaves in under 2 s. The goodbye to a relay that reads"
+    " nothing can take longer, and nobody kills a child whose app died.",
 )
 
 
@@ -97,8 +97,8 @@ class Child:
         """The reason the session ended: the one put in left, or the one of the link. An
         app that cannot be followed raises, as one that gives another role."""
         try:
-            works = self._leave(left), self._linked(), self._app.follow(), self._speak()
-            return await first(*works)
+            works = self._leave(left), self._linked(), self._app.follow()
+            return await first(*works, self._voice.run())
         finally:
             await self._commands.close()
             await self._app.close()
@@ -108,11 +108,6 @@ class Child:
             self._voice.turn(TURNS[order])
         self._goodbye = order
         return order
-
-    async def _speak(self) -> None:
-        """Only an error of the voice ends the session."""
-        await self._voice.run()
-        await asyncio.Event().wait()
 
     async def _linked(self) -> str:
         await self._new_caps.wait()

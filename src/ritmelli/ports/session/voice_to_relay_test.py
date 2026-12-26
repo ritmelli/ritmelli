@@ -6,14 +6,14 @@ from ritmelli.ports.session.child_process_test import Started
 from ritmelli.ports.session.child_test import SKIP, asked_of, until
 from ritmelli.ports.session.local_app_test import by_token, planted
 from ritmelli.ports.session.relay_test import AUDIO, LATER, LINK, MUTED, Relay
-from ritmelli.ports.session.voice_test import PART, PCM
+from ritmelli.ports.session.voice_test import tags
 from ritmelli.transports.http_local_test import Client, served
 
 OPEN = MUTED | {"on": True}
 WITH_A_MIC = """
-from ritmelli.ports.session.voice_test import Ring
+from ritmelli.ports.session.voice_test import Raw
 made = child.Voice
-child.Voice = lambda _, *others: made(Ring, *others)
+child.Voice = lambda _, *others: made(Raw, *others)
 """
 
 
@@ -34,10 +34,10 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
                 for message in (MUTED, MUTED | LATER, OPEN):
                     await relay.open[-1][0].send_json(message)
                 heard = list[bytes]()
-                while PART not in heard or heard[-1] != PCM:
+                while b"PART" not in heard or heard[-1] != b"PCM ":
                     await asyncio.sleep(0.01)
-                    heard = [f[:4] for f in relay.frames if f[:4] in (PART, PCM)]
-                assert (heard.count(PART), asked(AUDIO)) == (1, links)
+                    heard = tags(relay.frames)
+                assert (heard.count(b"PART"), asked(AUDIO)) == (1, links)
                 await until(lambda: "voice open" in started.said[-3:])
 
             await muted_and_back(1)
