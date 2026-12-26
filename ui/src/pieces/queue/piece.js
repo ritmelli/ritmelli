@@ -4,7 +4,7 @@ import { counted } from "../counted.js";
 import { cover } from "../cover.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
-import { turnKey } from "../play.js";
+import { toldStart, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
@@ -250,7 +250,7 @@ export function mount(root, { send, mirror, t }) {
     const pressed = at?.closest("button");
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
-    if (event.detail < 2 && playsRow(at)) told(send("play_queued", { qid }));
+    if (event.detail < 2 && playsRow(at)) toldStart(send("play_queued", { qid }), mirror);
     if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
