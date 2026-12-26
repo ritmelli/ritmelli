@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/run_told_test.py", "rule": "constant-with-no-reader", "time": "2026-12-26T10:53:20+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "21ba40e864a58dd4d312d210a471c04b1348745221706f90a5176848dac3b8f7"
+  "fingerprint": "61600d2108955dd29798715ad668cba552e27b1030861915d7a80d19c4322724"
 }

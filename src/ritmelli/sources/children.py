@@ -120,7 +120,11 @@ def _kept(place: Place, name: str, now: float, life: float) -> LiveChild | None:
 def _send(live: LiveChild, request: Mapping[str, Any], now: float) -> int:
     number = next(numbers)
     live.used = now
-    live.child.send(json.dumps({"id": number, **request}))
+    try:
+        live.child.send(json.dumps({"id": number, **request}))
+    except OSError as error:
+        error.add_note("the child quit")
+        raise
     return number
 
 

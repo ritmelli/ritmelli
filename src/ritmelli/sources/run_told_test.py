@@ -10,6 +10,7 @@ from ritmelli.kernel import Emit, Event
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.sources import children, effects, run
 from ritmelli.sources.children import SourceFailed, SourceQuit
+from ritmelli.sources.children_test import plant_child
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
 from ritmelli.sources.run_test import plant_ask
 from ritmelli.sources.skip_test import BACKUP, delayed, save_on_wait
@@ -35,6 +36,7 @@ ASKED: dict[str, Callable[[Emit], None]] = {
     "songs": lambda emit: run.find_songs(SONGS, emit),
     "download": lambda emit: run.download_audio(effects.DownloadAudio("j", LINK), emit),
 }
+NAMES = [name.split()[0] for name in ASKED]
 FAILURES = HOW | {SourceQuit(TEXT): "quit", OSError(TEXT): "not_started"}
 
 
@@ -49,23 +51,26 @@ def plant(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
     monkeypatch.setattr(children, "once", once)
 
 
-def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a_fault(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded: Told
-) -> None:
+def run_at_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def started(target: Callable[..., None], args: Any, **_: Any) -> SimpleNamespace:
         return SimpleNamespace(start=lambda: target(*args))
 
     monkeypatch.setattr(run, "threading", SimpleNamespace(Thread=started))
     monkeypatch.setattr(run, "downloads", tmp_path)
+
+
+def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a_fault(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded: Told
+) -> None:
+    run_at_once(monkeypatch, tmp_path)
     for error in (*FAILURES, KeyError(TEXT)):
         plant(monkeypatch, error)
         for ask in ASKED.values():
             ask(lambda _: None)
     failed = len(FAILURES) * len(ASKED)
     told, faults = recorded[:failed], recorded[failed:]
-    names = [name.split()[0] for name in ASKED]
     hows = FAILURES.values()
-    assert codes(told) == [f"source.{name}_{how}" for how in hows for name in names]
+    assert codes(told) == [f"source.{name}_{how}" for how in hows for name in NAMES]
     first, analysis = {"attempt": 1, "recommended": 0}, {"attempt": 1}
     numbers = [first, first | {"attempt": 2}, *[analysis] * 2, *[{}] * (len(ASKED) - 4)]
     assert [each["numbers"] for each in told] == numbers * len(FAILURES)
@@ -74,6 +79,25 @@ def test_each_request_tells_its_name_and_how_it_failed_and_a_defect_of_ours_is_a
         (place, True) for place in places
     ]
     assert not [secret for secret in SECRETS if secret in repr(recorded)]
+
+
+def test_a_child_that_quits_before_its_request_is_told_apart_from_one_that_cannot_start(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded: Told
+) -> None:
+    run_at_once(monkeypatch, tmp_path)
+    plant_child(monkeypatch)
+    monkeypatch.setattr(children, "Thread", Mock())
+    monkeypatch.setattr(run, "Timer", Mock())
+    child = Mock()
+    child.send.side_effect = OSError(22, "Invalid argument")
+    events: list[Event] = []
+    for opened in (Mock(return_value=child), Mock(side_effect=OSError(TEXT))):
+        monkeypatch.setattr(children, "open_child", opened)
+        for ask in ASKED.values():
+            ask(events.append)
+    hows = ("quit", "not_started")
+    assert codes(recorded) == [f"source.{name}_{how}" for how in hows for name in NAMES]
+    assert effects.SearchFailed(SEARCH, "[Errno 22] Invalid argument") in events
 
 
 def test_an_address_its_file_makes_up_for_is_told_apart_from_a_song_that_fell_with_none(

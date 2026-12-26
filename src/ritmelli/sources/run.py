@@ -84,7 +84,7 @@ def _tell(request: LiteralString, *errors: Exception, **numbers: float) -> None:
             case SourceFailed() | SourceQuit():
                 how = children.how(error)
             case OSError():
-                how = "not_started"
+                how = "quit" if hasattr(error, "__notes__") else "not_started"
             case _:
                 place = "resolve" if "attempt" in numbers else OPS.get(request, request)
                 diagnostics.fault(error, place)
