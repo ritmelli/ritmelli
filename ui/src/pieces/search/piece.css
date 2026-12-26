@@ -265,12 +265,12 @@
   background: var(--glass-key-fill);
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
-.desk #search .quick-sounds { flex: none; width: 36px; height: 36px; }
+.desk #search .quick-sounds { width: 36px; height: 36px; }
 .desk #search .quick-sounds[aria-pressed="true"] svg { fill: currentColor; }
 .desk #search .quick-sounds[aria-pressed="true"]:enabled { background: rgb(255 255 255 / 18%); }
 @media (forced-colors: active) {
   .desk #search .quick-sounds[aria-pressed="true"] {
-    forced-color-adjust: none; outline-color: CanvasText; background: Highlight !important; color: HighlightText !important;
+    outline-color: CanvasText; background: Highlight !important; color: HighlightText !important;
   }
 }
 .desk #search .save { justify-items: end; background: none; }
