@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/shelf/waiting_order_test.py", "rule": "W505", "time": "2026-12-26T16:24:12+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "f629dc6682e12046f8383c3a0016d11f189fef32a4db2fb3b79b5ea02bb5e661"
+  "fingerprint": "c722c897fbfea9e47152986a29c4c1c5d3b0434d3a8a3b3d0c1d0511471c1768"
 }

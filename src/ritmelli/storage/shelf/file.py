@@ -24,7 +24,7 @@ class Shelf:
     unknown: dict[str, Json]
     aside: tuple[Json, ...]
     blocked: str | None
-    waiting: tuple[WaitingFile, ...] = ()
+    waiting: tuple[WaitingFile, ...]
 
 
 def _waiting(rows: Json, /) -> tuple[WaitingFile, ...]:
