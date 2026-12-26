@@ -1,114 +1,84 @@
-"""Items 3 and 4 of the card, on a Windows runner as administrator: the installed app, and the update between two
-test builds of the head."""
+"""Beyond the card, on a Windows runner that is thrown away: the reader over the real winreg, with the seven microphones
+of the fixture of src/ritmelli/machine/aftermath/filter_state_test.py in a key of their own. Windows lets no one, SYSTEM
+included, create a microphone in its own key."""
 
-import ctypes
-import os
+import statistics
 import subprocess
 import sys
 import tempfile
-import textwrap
 import time
-from ctypes import wintypes
+import winreg
 from pathlib import Path
 
+from ritmelli.diagnostics import calls
+from ritmelli.machine import mic_slots
+from ritmelli.machine.aftermath import filter_state
+from ritmelli.machine.aftermath.readers import Opening, readers
+from ritmelli.machine.dll_identity_test import DEBUG_ID, PDB, SIZE, STAMP, dll
+from ritmelli.machine.installed import EFX, MFX_LIST, MFX_MODES
+from ritmelli.machine.mic_slots_test import ECHO_MFX, LAPTOP_EFX, MODES, OTHER_MFX
+
 HEAD = "63d83c7ba942c8811af7e12d5043204a39a6bf58"
-ROOT = Path(__file__).resolve().parents[1]
-DRIVE = Path(ROOT.anchor)
-WORK = Path(tempfile.mkdtemp(prefix="part-", dir=os.environ["RUNNER_TEMP"]))
-SHELL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
-# pwsh and uv leave these for their own children: Windows PowerShell and build.ps1 want none
-LEFT = {"VIRTUAL_ENV", "PSMODULEPATH", "PYTHONPATH", "PYTEST_CURRENT_TEST", "PYTEST_VERSION"}
-ENV = {name: value for name, value in os.environ.items() if name.upper() not in LEFT}
-ENV["PYTHONIOENCODING"] = "utf-8"
-ADMINISTRATORS = "S-1-5-32-544"
-TOKEN_OWNER = 4
-ADJUST_DEFAULT_AND_QUERY = 0x88
+subprocess.run(["git", "diff", "--quiet", HEAD, "HEAD", "--", ".", ":!proof", ":!tools/mutation/mutate.py"], check=True)
+HKLM, OWN = winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\RitmelliProof"
+mic_slots.CAPTURE_KEY, mic_slots.SAVED_KEY = rf"{OWN}\Capture", rf"{OWN}\Saved"
+ECHO, OTHER = ({MFX_LIST: [each], MFX_MODES: MODES} for each in (ECHO_MFX, OTHER_MFX))
+VENDOR = {EFX: LAPTOP_EFX}
+SLOTS = [VENDOR, {}, VENDOR, ECHO, VENDOR | ECHO, VENDOR | ECHO, VENDOR | OTHER]
+NAME = "Microfone Secreto (USB)"
 
 
-def said(what: str) -> None:
-    print(what, flush=True)
+def put(path: str, values: dict[str, object]) -> None:
+    with winreg.CreateKeyEx(HKLM, rf"{OWN}\Capture\{path}", 0, winreg.KEY_ALL_ACCESS) as key:
+        for name, data in values.items():
+            kind = {list: winreg.REG_MULTI_SZ, str: winreg.REG_SZ, int: winreg.REG_DWORD}[type(data)]
+            winreg.SetValueEx(key, name, 0, kind, data)
 
 
-def run(*command: object, **more: object) -> int:
-    return subprocess.run([str(each) for each in command], cwd=ROOT, env=ENV, check=False, **more).returncode
+def mics(slots: list[dict[str, object]]) -> list[str]:
+    ids = [f"{{5ec2e700-a906-4f42-83ac-2ab9964905{n:02x}}}" for n in range(len(slots))]
+    for n, (each, fx) in enumerate(zip(ids, slots, strict=True)):
+        put(each, {"DeviceState": 1})
+        put(rf"{each}\Properties", {mic_slots.NAME: f"{NAME} {n}"})
+        put(rf"{each}\FxProperties", fx)
+    return ids
 
 
-def must(*command: object) -> None:
-    if code := run(*command):
-        raise SystemExit(f"{command[0]} {command[1:3]} exited with {code}")
+def reads(app: Path, what: str) -> str:
+    told, took = [], []
+    calls._put = told.append
+    for n in range(200):
+        began = time.perf_counter()
+        assert readers["filter_state"](Opening(app, n), None) is None
+        took.append((time.perf_counter() - began) * 1000)
+    assert len(told) == 200 and len({str(each["numbers"]) for each in told}) == 1
+    assert (told[-1]["debug_id"], told[-1]["numbers"]["stamp"], told[-1]["numbers"]["size"]) == (DEBUG_ID, STAMP, SIZE)
+    print(f"{what}: {told[-1]['numbers']}")
+    print(f"   200 reads in ms: the first {took[0]:.2f}, median {statistics.median(took):.2f}, longest {max(took):.2f}", flush=True)
+    return str(told)
 
 
-def proved_tree() -> None:
-    must("git", "--no-pager", "diff", "--stat", HEAD, "HEAD")
-    must("git", "diff", "--quiet", HEAD, "HEAD", "--", ".", ":!proof", ":!tools/mutation/mutate.py")
-    said(f"this tree is {HEAD[:7]} plus the files of the proof")
-
-
-def inno() -> None:
-    action = (ROOT / ".github/actions/inno-setup/action.yml").read_text("utf-8")
-    script = WORK / "inno.ps1"
-    script.write_text("$ErrorActionPreference = 'Stop'\n" + textwrap.dedent(action.partition("run: |\n")[2]), "ascii")
-    must(*SHELL, script)
-
-
-def freeze(*wanted: tuple[str, str]) -> None:
-    """Each one is a folder and a version. They are built at the same time."""
-    began, builds = time.monotonic(), []
-    for name, version in wanted:
-        must("git", "worktree", "add", "-q", "--detach", DRIVE / name, HEAD)
-        log = (WORK / f"{name}.log").open("wb")
-        out = WORK / "builds" / f"build-{version}"
-        command = [*SHELL, ROOT / "proof/freeze.ps1", "-Tree", DRIVE / name, "-Version", version, "-Local", DRIVE / f"{name}l", "-Out", out]
-        builds.append((name, log, subprocess.Popen([str(each) for each in command], cwd=ROOT, env=ENV, stdout=log, stderr=log)))
-    codes = {}
-    for name, log, build in builds:
-        codes[name] = build.wait()
-        log.close()
-        lines = Path(log.name).read_text("utf-8", "replace").splitlines()
-        said(f"-- build {name}: exit {codes[name]}, {time.monotonic() - began:.0f} s")
-        for line in lines[-60 if codes[name] else -1:]:
-            said(f"   | {line[:300]}")
-    if any(codes.values()):
-        raise SystemExit("a build failed")
-
-
-def owner_as_in_powershell() -> None:
-    """A job that runs its tests in the bash of Git leaves the user as the owner of each file its processes create.
-    The setup then refuses the app folder it made. PowerShell and the Explorer leave Administrators as the owner."""
-    kernel, security = ctypes.WinDLL("kernel32"), ctypes.WinDLL("advapi32", use_last_error=True)
-    kernel.GetCurrentProcess.restype = wintypes.HANDLE
-    token, sid = wintypes.HANDLE(), ctypes.c_void_p()
-
-    def done(worked: int) -> None:
-        if not worked:
-            raise ctypes.WinError(ctypes.get_last_error())
-
-    def owner() -> str:
-        room, size, text = ctypes.create_string_buffer(256), wintypes.DWORD(), wintypes.LPWSTR()
-        done(security.GetTokenInformation(token, TOKEN_OWNER, room, len(room), ctypes.byref(size)))
-        held = ctypes.c_void_p.from_buffer(room)
-        done(security.ConvertSidToStringSidW(held, ctypes.byref(text)))
-        return "Administrators" if text.value == ADMINISTRATORS else "the user"
-
-    here = wintypes.HANDLE(kernel.GetCurrentProcess())
-    done(security.OpenProcessToken(here, ADJUST_DEFAULT_AND_QUERY, ctypes.byref(token)))
-    before = owner()
-    done(security.ConvertStringSidToSidW(ADMINISTRATORS, ctypes.byref(sid)))
-    done(security.SetTokenInformation(token, TOKEN_OWNER, ctypes.byref(sid), ctypes.sizeof(sid)))
-    said(f"the owner of a new file: {before}, now {owner()}")
-
-
-FOLDER = """
-from ritmelli.machine.installed import FILTER_DLL, UPDATE_FOLDER
-print("of the head: UPDATE_FOLDER is", UPDATE_FOLDER, "and FILTER_DLL is", FILTER_DLL)
-"""
-
-said(f"== {sys.platform}, {os.environ.get('ImageOS')} {os.environ.get('ImageVersion')}, Python {sys.version.split()[0]}")
-proved_tree()
-must(sys.executable, "-c", FOLDER)
-inno()
-freeze(("h1", "0.900.1"), ("h2", "0.900.2"))
-owner_as_in_powershell()
-updated = run(*SHELL, "proof/update.ps1", "-From", WORK / "builds", "-Work", WORK / "round", "-Head", HEAD)
-said(f"update.ps1 exited with {updated}")
-sys.exit(updated)
+app = Path(tempfile.mkdtemp())
+(app / "microfone").mkdir()
+(app / "microfone/micfx.dll").write_bytes(dll(PDB))
+try:
+    ids = mics(SLOTS)
+    for each in ids[1:]:
+        mic_slots.put_on(each)
+    put(ids[-1], {"DeviceState": 2})
+    said = reads(app, "the seven of the fixture")
+    assert all(f"'{name}': {count}" in said for name, count in zip("microphones with_filter with_vendor_efx with_vendor_mfx hosts".split(), (6, 5, 4, 3, 2), strict=True)), said
+    assert not any(secret.lower() in said.lower() for secret in (NAME, *ids, ECHO_MFX, OTHER_MFX, LAPTOP_EFX)), said
+    mic_slots._delete_tree(OWN)
+    for each in mics([VENDOR | ECHO] * 50):
+        mic_slots.put_on(each)
+    reads(app, "fifty, each with the filter, a vendor EFX and a vendor MFX")
+    print("THE REAL WINREG: OK")
+finally:
+    mic_slots._delete_tree(OWN)
+try:
+    winreg.OpenKey(HKLM, OWN).Close()
+    sys.exit("the key is still there")
+except FileNotFoundError:
+    print("the key of the proof is gone")
+sys.exit(0)
