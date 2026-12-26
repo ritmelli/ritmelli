@@ -178,12 +178,11 @@ def _every_command(app: list[str]) -> list[str]:
 
 def _step(ports: dict[str, str], step: dict[str, Any]) -> list[str]:
     wrong = [f"{key} is not a key of a step" for key in sorted(step.keys() - STEP_KEYS)]
-    sends = "command" in step or "reply" in step
     if "role" in step and step["role"] not in STEP_ROLES:
-        if sends:
+        if "command" in step:
             raise KeyError(step["role"])
         return [*wrong, f"{step['role']!r} is not a role of a step"]
-    if sends:
+    if "command" in step or "reply" in step:
         status, said = _sent(ports, step["role"], step["command"], step["args"])
         got = {**said, "status": status}
         if not _matches(step.get("reply", {}), got):

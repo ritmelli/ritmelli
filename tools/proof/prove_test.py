@@ -107,15 +107,23 @@ state = {"fake.sent" = []}
 
 [[step]]
 role = "remtoe"
-state = {"fake.sent" = []}
+stat = {}
+state = {"fake.sent" = [{name = "play"}]}
+
+[[step]]
+role = []
+reply = {ok = true}
 
 [[step]]
 state = {"fake.sent" = []}
 
 [[step]]
 role = "hosted"
-command = "play"
+command = "not sent"
 args = {}
+
+[[step]]
+state = {"fake.sent" = []}
 """
 
 
@@ -175,9 +183,10 @@ def test_a_reply_a_state_or_a_role_that_breaks_a_check_fails_its_line_and_exits_
             "PASS hosted.proof.toml step 1",
             "PASS hosted.proof.toml step 2",
             "FAIL hosted.proof.toml step 3: 'hosted' is not a role of a step",
-            "FAIL hosted.proof.toml step 4: 'remtoe' is not a role of a step",
-            "PASS hosted.proof.toml step 5",
-            "FAIL hosted.proof.toml step 6: 'hosted'",
+            "FAIL hosted.proof.toml step 4: stat is not a key of a step; 'remtoe' is not a role of a step",
+            "FAIL hosted.proof.toml step 5: [] is not a role of a step",
+            "PASS hosted.proof.toml step 6",
+            "FAIL hosted.proof.toml step 7: 'hosted'",
         ]
     )
 
