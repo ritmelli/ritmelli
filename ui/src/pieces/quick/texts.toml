@@ -2,6 +2,10 @@
 en = "Quick sounds"
 pt = "Sons rápidos"
 
+["quick.hint_one"]
+en = "Click or use key {n} to play"
+pt = "Clique ou use a tecla {n} para tocar"
+
 ["quick.hint"]
 en = "Click or use keys 1–{n} to play"
 pt = "Clique ou use as teclas 1–{n} para tocar"

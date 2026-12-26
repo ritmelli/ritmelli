@@ -67,7 +67,9 @@ function choices(select, options, chosen, used) {
  * The button of the devices and their dialog of floating glass. The dot on the button is ruby while the voice is muted
  * or no microphone is open, amber while the filter of the microphone reads none of the music, and green otherwise. The
  * line under the microphone says the same but for the mute, and hides while no meter tells whether the filter reads
- * the music of the open microphone.
+ * the music of the open microphone. The row of the usage data skips the second click of a double click, whose first one
+ * can be the answer to the question over it. The switch alone would miss it: a browser can pass a click on the caption
+ * on to it without its count.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
@@ -140,10 +142,10 @@ export function mount(root, { send, mirror, t }) {
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
-      choices(mic, [ownMic, ...inputs.map((name) => new Option(name))], now.chosen_mic, now.active_mic);
+      choices(mic, [ownMic, ...inputs.map((name) => new Option(name, name))], now.chosen_mic, now.active_mic);
       const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
       const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
-      const outputs = now.outputs.filter(real).map((name) => new Option(name));
+      const outputs = now.outputs.filter(real).map((name) => new Option(name, name));
       const none = new Option(t("devices.no_headphones"), "");
       choices(headphones, [ownOut, ...outputs, none], now.chosen_headphones, now.active_headphones);
     }
@@ -179,14 +181,17 @@ export function mount(root, { send, mirror, t }) {
     status.textContent = reply.ok ? "" : said(reply.error);
     status.classList.toggle("refused", !reply.ok);
   });
+  usage.addEventListener("click", (event) => {
+    if (event.detail < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   usageSwitch.addEventListener("click", async () => {
-    const { choice, text_version: version } = mirror.state.telemetry ?? {};
-    const on = choice !== "on";
-    if (on && Number(version) < Number(t("usage.version"))) {
+    if (mirror.state.telemetry?.choice !== "on") {
       openModal(/** @type {HTMLDialogElement} */ (document.querySelector("#usage")), usageSwitch);
       return;
     }
-    answered(await send("telemetry", { on, text: t("usage.version") }), "", "usage.save_failed");
+    answered(await send("telemetry", { on: false, text: t("usage.version") }), "", "usage.save_failed");
   });
   mirror.subscribe(draw);
   mirror.hear(heard);

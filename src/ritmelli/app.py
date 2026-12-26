@@ -8,6 +8,7 @@ must never open the app.
 """
 
 import contextlib
+import faulthandler
 import json
 import pkgutil
 import sys
@@ -23,6 +24,7 @@ from ritmelli.machine.installed import (
 )
 
 UNKNOWN = 2
+RAISED = 70
 LOG_MAX = 1 << 20
 
 
@@ -87,23 +89,29 @@ def update(args: Sequence[str]) -> int:
 def _round() -> int:
     """The round runs as SYSTEM the setup it downloads into the app folder, so the
     folder must pass the protected folder rule before anything is written there.
-    Failed, both SYSTEM tasks go, and only a full setup makes them again."""
+    Failed, both SYSTEM tasks go, and only a full setup makes them again. An error
+    outside the round, such as a log that does not open, goes in the state, and the exe
+    still fails."""
     from ritmelli.machine import processes, protected_folder, tasks, update_hook
-    from ritmelli.update import client
+    from ritmelli.update import client, run_state
 
     if reason := protected_folder.unprotected_reason():
         errors = tasks.disarm(UPDATE_TASK)
         print(f"the app folder isn't protected: {reason}", *errors, sep="\n")
         return 1
     folder = Path(sys.executable).with_name("atualizacao")
-    folder.mkdir(exist_ok=True)
-    log = folder / "atualizador.log"
-    with contextlib.suppress(OSError):
-        if log.stat().st_size > LOG_MAX:
-            log.replace(log.with_name("atualizador.anterior.log"))
-    config = client.Config(version(), folder, *update_hook.read())
-    with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
-        client.run_round(config, processes)
+    try:
+        folder.mkdir(exist_ok=True)
+        log = folder / "atualizador.log"
+        with contextlib.suppress(OSError):
+            if log.stat().st_size > LOG_MAX:
+                log.replace(log.with_name("atualizador.anterior.log"))
+        config = client.Config(version(), folder, *update_hook.read())
+        with log.open("a", encoding="utf-8") as out, contextlib.redirect_stdout(out):
+            client.run_round(config, processes)
+    except Exception as error:
+        run_state.write(folder, client.failure(error))
+        raise
     return 0
 
 
@@ -173,11 +181,41 @@ MODES: dict[str, Callable[[Sequence[str]], int]] = {
     UPDATE_MODE: update,
     MIC_MODE: _mic_setup,
 }
+CHILD_MODES = ("--source", "--voice-changer", "--analyze")
+UNATTENDED_MODES = {*CHILD_MODES, UPDATE_MODE, MIC_MODE}
+
+
+def _tell_on_stderr() -> None:
+    """A child writes there each fault, and its Python stack if native code crashes."""
+    from ritmelli import diagnostics
+
+    diagnostics.to_stderr()
+    if sys.stderr is not None:
+        faulthandler.enable()
+
+
+def _unattended(name: str, args: Sequence[str]) -> int:
+    """The exe opens a dialog for an exception nobody caught, and ends only once someone
+    closes it. The app waits on a child, and no one sees the dialog of a SYSTEM task, so
+    both end with an exit code instead. A child tells the fault too. A SYSTEM task has
+    no destination for it: the update round keeps it in its state, and the mic setup
+    does not."""
+    if name in CHILD_MODES:
+        _tell_on_stderr()
+    try:
+        return MODES[name](args)
+    except Exception as error:
+        from ritmelli import diagnostics
+
+        diagnostics.fault(error, name.removeprefix("--"))
+        return RAISED
 
 
 def main(argv: Sequence[str]) -> int:
     if not argv:
         return _run([])
+    if argv[0] in UNATTENDED_MODES:
+        return _unattended(argv[0], argv[1:])
     mode = MODES.get(argv[0])
     return UNKNOWN if mode is None else mode(argv[1:])
 
