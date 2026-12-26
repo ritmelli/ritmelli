@@ -184,8 +184,7 @@ def _save(now: Opened, /) -> None:
 
 
 def _catch_up(now: Opened, /) -> None:
-    """The disk says that a record left before its file goes: one that comes back at the
-    next start needs its file. On a full disk, the file goes first and makes room."""
+    """A record may come back, so its file goes after this, or first on a full disk."""
     try:
         _save(now)
     except OSError as error:

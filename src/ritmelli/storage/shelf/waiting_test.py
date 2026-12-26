@@ -88,7 +88,6 @@ def test_only_the_deleted_file_goes_and_the_others_stay(tmp_path: Path) -> None:
     os.utime(here / "backup.webm", (1, 1))
     before = {*tmp_path.rglob("*")}
     run.opened(tmp_path, State())
-
     assert before - {*tmp_path.rglob("*")} == {here / "gone.webm"}
 
 

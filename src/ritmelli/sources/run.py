@@ -351,14 +351,14 @@ def find_album_track(effect: FindAlbumTrack, emit: Emit, /) -> None:
 
 
 def _keep(folder: Path, name: str, /) -> None:
-    """A deleted song asked again keeps its file. A link names none, so all stay."""
+    """After the delete, on its rail. A link names no file, so all of them stay."""
     with suppress(OSError):
         for each in folder.iterdir():
             if each.stem == name or "/" in name:
                 os.utime(each)
 
 
-@runs(DownloadAudio, rail="sources")
+@runs(DownloadAudio, rail="storage")
 def download_audio(effect: DownloadAudio, emit: Emit, /) -> None:
     if downloads is None:
         emit(DownloadFailed(effect, "no download folder"))
