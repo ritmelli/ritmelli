@@ -210,8 +210,8 @@ export function mount(root, { send, mirror, t }) {
     addEventListener("pagehide", () => {
       if (!alone()) return;
       clearTimeout(later[command]);
-      const waiting = edit?.unanswered ? edit : null;
-      keep(command, waiting && { ...waiting, sent: sentAt[command] });
+      const last = edit?.unanswered ? edit : null;
+      keep(command, last && { level: last.level, at: last.at, known: last.known, gone: last.gone, sent: sentAt[command] });
     });
     addEventListener("pageshow", ({ persisted }) => {
       if (!persisted || !edit?.unanswered || mirror.rev >= edit.rev) return;
