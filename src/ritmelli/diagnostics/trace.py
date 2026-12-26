@@ -19,6 +19,9 @@ NUMBERS = {
     "returncode": "exit",
     "verify_code": "verify_code",
 }
+OTHER_SIDE = frozenset(
+    "ConnectionResetError ConnectionAbortedError BrokenPipeError BadHttpMessage".split()
+)
 
 
 @cache
@@ -51,6 +54,14 @@ def _causes(error: BaseException, /) -> Iterator[BaseException]:
             return
         seen.append(cause)
         yield cause
+
+
+def by_the_other_side(error: BaseException, /) -> bool:
+    """Whether who talks to the app closed the connection, or sent a request that is no
+    HTTP, with no line of ours on the way: a page closed in the middle of an answer."""
+    if OTHER_SIDE.isdisjoint(kind.__name__ for kind in type(error).__mro__):
+        return False
+    return not any(frame["ours"] for frame in _link(error)["frames"])
 
 
 def traced(error: BaseException, /) -> dict[str, Any]:
