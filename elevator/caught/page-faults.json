@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/transports/guard_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:26:34+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "40881790c65a0078e15f4e78e4f45e3059fcb2670d1e9a919354f5e47ba3bc7d"
+}
