@@ -18,7 +18,8 @@ from aiohttp.test_utils import TestServer
 
 TOOL = Path(__file__).with_name("shot.py")
 PC = "http://127.0.0.1:1"
-MOCK = f'import sys; print(\'{{"pc": "{PC}"}}\', flush=True); sys.stdin.read()'
+PORTS = json.dumps(dict.fromkeys(["pc", "phone", "public"], PC))
+MOCK = f"import sys; print('{PORTS}', flush=True); sys.stdin.read()"
 UP = """import subprocess, sys, time
 held = "import sys, time; f = open(sys.argv[1], 'w'); print(flush=True); time.sleep(0.3)"
 profile = sys.argv[-1].removeprefix("--user-data-dir=") + "/held"
@@ -69,12 +70,12 @@ const found = {
   "#stage #effects": element("div", "effects", "invisible", [element("button", "", "invisible", ["Echo"])]),
   "#effects": element("div", "effects", false, [element("div", "", true, ["Echo"])]),
 };
-const within = ([style, ...outer]) => style ? { style, parentElement: within(outer) } : null;
-const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, holds = 376, style = {}, inside = [] }) => {
-  const box = { left, right };
-  const slide = { effect: { getComputedTiming: () => ({ endTime: 200 }) }, finish: () => { box.right -= slid; } };
+const within = ([computed, ...outer]) => computed ? { computed, parentElement: within(outer) } : null;
+const boxed = ({ kind = "button", id = "", shown = true, left = 0, right = 390, slid = 0, room = 376, holds = room, computed = { overflowX: "visible", overflowY: "visible" }, classes = ["pill", "lit"], inside = [] }) => {
+  const box = { left, right, top: -9, bottom: 999 };
+  const slide = { effect: { getComputedTiming: () => ({ endTime: 100 * slid }) }, finish: () => { box.right -= slid; } };
   return Object.assign(element(kind.split("[")[0] || "div", id, shown, [], box), {
-    slide, style, scrollWidth: holds, clientWidth: 376, classList: ["pill", "lit"], parentElement: within(inside),
+    slide, computed, scrollWidth: holds, clientWidth: room, classList: classes, parentElement: within(inside),
     matches: (selector) => selector.split(", ").includes(kind),
   });
 };
@@ -82,13 +83,17 @@ const lamp = { effect: { getComputedTiming: () => ({ endTime: Infinity }) }, fin
 const dialog = ([id, left, top, right, bottom]) => element("dialog", id, true, [], { left, top, right, bottom });
 let layer = [];
 let boxes = [];
-Object.assign(globalThis, { innerWidth: 390, innerHeight: 844, scrollX: 0, scrollY: 0, getComputedStyle: (each) => each.style });
+Object.assign(globalThis, { scrollX: 1, scrollY: 0, getComputedStyle: (each) => each.computed });
+const sized = (width, height) => {
+  Object.assign(globalThis, { innerWidth: width, innerHeight: height });
+  document.documentElement = { scrollWidth: width + 1, scrollHeight: height + 1 };
+};
 globalThis.document = {
-  documentElement: { scrollWidth: 391, scrollHeight: 845 },
   getAnimations: () => [lamp, ...boxes.map((each) => each.slide)],
   querySelector: (selector) => found[selector] ?? null,
   querySelectorAll: (selector) => ({ "body, body *": boxes, "dialog[open], :popover-open": layer.map(dialog) })[selector],
 };
+sized(390, 844);
 for (const code of process.argv.slice(1)) {
   let value;
   try {
@@ -161,9 +166,9 @@ def in_page(codes: list[str]) -> list[Any]:
     return [json.loads(line) for line in ran.stdout.splitlines()]
 
 
-def options(folder: Path, size: str) -> list[str]:
+def options(folder: Path, size: str, role: str = "pc") -> list[str]:
     seed, out = str(folder / "seed.json"), str(folder / "shot.png")
-    return ["--seed", seed, "--role", "pc", "--size", size, "--out", out]
+    return ["--seed", seed, "--role", role, "--size", size, "--out", out]
 
 
 def evaluated(code: str) -> Asked:
@@ -236,6 +241,7 @@ def test_a_step_that_finds_nothing_and_a_page_wider_than_the_screen_fail(
     assert capsys.readouterr().out == f"PASS browser\nPASS ready\n{said}{fits}"
     sent = [method for method, _, _ in asked if method.startswith("Input.")]
     assert (code, [c[0] for c, _ in made], sent) == (1, [sys.executable, "chrome"], [])
+    assert (tmp_path / "shot.png").exists()
 
 
 @pytest.mark.timeout(10)
@@ -262,9 +268,9 @@ def test_a_browser_that_exits_before_its_address_ends_the_mock_and_exits_with_1(
     assert (made[0][1].returncode, (tmp_path / "shot.png").exists()) == (0, False)
 
 
-@pytest.mark.timeout(5)
+@pytest.mark.timeout(10)
 def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     strip, column, rolls = [
         {"overflowX": x, "overflowY": y}
@@ -273,34 +279,53 @@ def test_fits_names_what_is_cut_and_only_a_public_page_may_scroll_down(
     whole: list[dict[str, Any]] = [
         {"left": -1, "right": 391},
         {"right": 392, "shown": "invisible"},
-        {"right": 392, "kind": "div"},
+        {"right": 392, "kind": "div", "holds": 378},
         {"left": -318, "inside": [column, strip]},
+        {"kind": "div", "holds": 377, "computed": column},
+        {"kind": "div", "holds": 378, "computed": strip},
+        {"kind": "div", "holds": 378, "computed": column, "shown": "invisible"},
+        {"right": 396, "slid": 5},
         {"right": 404, "slid": 14},
-        {"kind": "div", "holds": 377, "style": column},
-        {"kind": "div", "holds": 378, "style": strip},
-        {"kind": "div", "holds": 378, "style": column, "shown": "invisible"},
     ]
     controls = ["input", "select", "textarea", "a[href]", "[tabindex]"]
-    past_left = {"left": -2, "style": strip, "inside": [{}, column]}
+    past_left = {"left": -2, "computed": strip, "inside": [{}, column]}
     lost = [[{"kind": kind, **past_left}] for kind in controls]
-    tight = {"kind": "div", "holds": 378}
-    both = [{"id": "pane", **tight, "style": column}, {"id": "mute", "right": 392}]
-    pages = [whole, *lost, [{**tight, "style": rolls}], both]
+    tight = {"kind": "div", "holds": 378, "computed": rolls}
+    both = [
+        {"right": 300},
+        {"kind": "div", "id": "cover"},
+        {"kind": "div", "id": "pane", "room": 300, "holds": 302, "computed": column},
+        {"id": "mute", "right": 322, "classes": ["key"]},
+        {"holds": 378, "computed": column},
+    ]
+    pages = [whole, *lost, [tight], both]
     codes = [f"(boxes = {json.dumps(each)}.map(boxed), {FITS})" for each in pages]
+    codes[-1] = f"(sized(320, 640), {codes[-1]})"
     *found, last = in_page(codes)
     tags = ["input", "select", "textarea", "a", "div"]
     past = [f"{tag}.pill.lit goes past the screen" for tag in tags]
     narrow = "div.pill.lit is narrower than what it holds"
     assert [each["cut"] for each in found] == ["", *past, narrow]
     page = {"width": 390, "height": 602, "past": "main", "top": "", "cut": ""}
-    wide = page | {"width": 901, "height": 600}
-    sizes = [("phone", 390), ("pc", 899), ("public", 899), ("public", 900)]
+    sizes = [("pc", 899), ("public", 899), ("public", 900)]
     ok = [shot.fit(page, role, width, 600) for role, width in sizes]
-    ok += [shot.fit(wide, "public", 899, 600), shot.fit(last, "phone", 390, 844)]
-    assert ok == [False, False, True, False, False, False]
-    said = "button#mute.pill.lit goes past the screen, div#pane.pill.lit is narrower"
-    end = f"FAIL fits 390x844: {said} than what it holds\n"
-    assert capsys.readouterr().out.endswith(f"main goes past the screen\n{end}")
+    ok.append(shot.fit(last | {"width": 901}, "public", 899, 640))
+    assert ok == [False, True, False, False]
+    assert capsys.readouterr().out.endswith(": div#cover goes past the screen\n")
+    cut = "button#mute.key goes past the screen, div#pane.pill.lit is narrower than"
+    front = last | {"top": "dialog"}
+    shots = [
+        (1, "phone", "390x600", page, "FAIL fits 390x600: main goes past the screen"),
+        (0, "public", "390x600", page, "PASS fits 390x600"),
+        (1, "phone", "320x640", last, f"FAIL fits 320x640: {cut} what it holds"),
+        (1, "pc", "320x640", front, "FAIL fits 320x640: dialog goes past the screen"),
+    ]
+    for code, role, size, seen, fits in shots:
+        answers = {READY: True, FITS: seen, MISSING: NO_MISSING}
+        with monkeypatch.context() as patch:
+            made = shoot(patch, answers, options(tmp_path, size, role), None)
+        said = f"PASS browser\nPASS ready\n{fits}\nPASS texts\n"
+        assert (made[0], capsys.readouterr().out) == (code, said)
 
 
 @pytest.mark.timeout(5)
