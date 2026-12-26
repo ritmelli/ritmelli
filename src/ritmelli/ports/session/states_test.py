@@ -7,7 +7,7 @@ from ritmelli.features.mix.state import MixState
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.keeper import Snapshot
-from ritmelli.ports.session.states import States
+from ritmelli.ports.session.states import STATES_PER_SECOND, States
 from ritmelli.transports.http_local import Encoded
 
 TICK = 1 / 64
@@ -80,7 +80,7 @@ def test_50_revs_in_a_second_send_a_few_snapshots_and_the_last_is_the_newest() -
     asyncio.run(session.slide())
     assert session.sent == [(at, message(SLIDER[rev])) for at, rev in SLID]
     assert session.shortened.call_count == len(SLID)
-    assert session.sleeps[0] == 0.2 - TICK
+    assert session.sleeps[0] == 1 / STATES_PER_SECOND - TICK
 
 
 def test_the_wait_after_a_slow_cut_counts_from_when_its_snapshot_goes_out() -> None:
@@ -104,10 +104,11 @@ def test_one_equal_before_the_cut_goes_out_only_for_a_reply_that_waits_for_it() 
 
     async def reply() -> None:
         async with session.linked():
+            session.states.replied(40)
             session.states.heard(snapshot(40))
-            await session.passes(1)
-            session.states.heard(snapshot(41))
             await session.passes(TICK)
+            session.states.heard(snapshot(41))
+            await session.passes(1)
             session.states.replied(41)
             session.states.replied(43)
             await session.passes(1)
@@ -116,12 +117,10 @@ def test_one_equal_before_the_cut_goes_out_only_for_a_reply_that_waits_for_it() 
                 await session.passes(1)
             session.states.replied(45)
             await session.passes(1)
-            session.states.heard(SLIDER[46])
-            await session.passes(1)
 
     session.shortened.side_effect = cut
     asyncio.run(reply())
-    expected = [(0, 40), (65, 41), (193, 44), (321, 46)]
+    expected = [(0, 40), (65, 41), (193, 44)]
     assert session.sent == [(at, cut(message(snapshot(n)))) for at, n in expected]
     assert session.shortened.call_count == len(expected)
 
@@ -163,15 +162,16 @@ def test_a_reply_ahead_of_its_snapshot_waits_for_it() -> None:
             session.states.heard(snapshot(0))
             await session.passes(TICK)
             session.states.replied(0)
+            await session.passes(1 / 4)
             session.states.replied(1)
-            await session.passes(1)
+            await session.passes(TICK)
             session.states.heard(snapshot(1))
             await session.passes(1)
 
     assert session.states.rev() == 0
     asyncio.run(early())
     assert session.states.rev() == 1
-    expected = [(64, 0), (77, 0), (129, 1)]
+    expected = [(64, 0), (77, 0), (90, 1)]
     assert session.sent == [(at, message(snapshot(rev))) for at, rev in expected]
 
 
@@ -192,7 +192,13 @@ def test_what_comes_while_a_snapshot_is_on_its_way_waits_its_turn() -> None:
             session.states.replied(42)
             session.link_is_free.set()
             await session.passes(1)
+            session.link_is_free.clear()
+            session.states.heard(SLIDER[43])
+            await session.passes(TICK)
+            session.states.again()
+            session.link_is_free.set()
+            await session.passes(1)
 
     asyncio.run(slow())
-    expected = [(0, 40), (13, 41), (65, 42), (78, 42)]
+    expected = [(0, 40), (13, 41), (65, 42), (78, 42), (130, 43), (143, 43)]
     assert session.sent == [(at, message(SLIDER[rev])) for at, rev in expected]
