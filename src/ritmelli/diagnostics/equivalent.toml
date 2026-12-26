@@ -1,0 +1,11 @@
+[[mutant]]
+file = "src/ritmelli/diagnostics/box.py"
+function = "_around.run"
+change = "error.__traceback__ and error.__traceback__.tb_next -> error.__traceback__.tb_next"
+why = "Only the type checker reads the first part: a caught exception always has a traceback, whose first frame is the one that caught it."
+
+[[mutant]]
+file = "src/ritmelli/diagnostics/uncaught.py"
+function = "Ear.emit"
+change = "hearing == [self] and logging.lastResort -> hearing == [self]"
+why = "Only the type checker reads logging.lastResort as a value that can be None: neither the app nor a library it brings sets it."

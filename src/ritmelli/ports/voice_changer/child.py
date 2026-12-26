@@ -8,6 +8,7 @@ from threading import Event, Thread
 from time import monotonic, sleep
 from typing import NamedTuple
 
+from ritmelli import diagnostics
 from ritmelli.audio.ring import Layout, Ring
 from ritmelli.audio.voice_changer.converter import Converter, Models, Reference
 from ritmelli.audio.voice_changer.speaker_pitch import (
@@ -73,7 +74,9 @@ def start(
         reference, loaded = wiring.load()
     except Exception as error:
         close_ring()
-        reason = "card" if isinstance(error, wiring.not_on_the_card) else "engine"
+        off_the_card = isinstance(error, wiring.not_on_the_card)
+        diagnostics.fault(error, "load", expected=off_the_card)
+        reason = "card" if off_the_card else "engine"
         say(f"error {reason} {type(error).__name__}: {error}")
         return CANNOT_RUN
     if stopped.is_set():

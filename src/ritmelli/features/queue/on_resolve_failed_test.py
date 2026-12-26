@@ -5,6 +5,7 @@ import pytest
 from ritmelli.features.library.state import Download, LibraryState
 from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
+from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import DeckChanged
@@ -26,6 +27,7 @@ def test_an_entry_whose_stream_was_refused_stays_out_and_the_deck_says_why() -> 
     text = 'Couldn\'t play "Refuse" (mock refused).'
     assert resolve_failed(deck, event) == Outcome(
         State().put(PlaybackState(error=Message("queue.play_failed", why, text))),
+        effects=STOPPED,
         events=MOVED,
         rejected=Rejected("queue.play_failed", **why),
     )
@@ -82,6 +84,7 @@ def test_a_failed_stream_empties_the_deck_and_a_retried_track_goes_to_history(
     said = Message("queue.play_failed", why, text)
     assert resolve_failed(State().put(queue).put(LOADING), FAILED) == Outcome(
         State().put(left).put(PlaybackState(error=said)),
+        effects=STOPPED,
         events=MOVED,
         rejected=Rejected("queue.play_failed", **why),
     )
