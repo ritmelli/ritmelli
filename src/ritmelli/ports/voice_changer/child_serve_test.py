@@ -10,12 +10,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ritmelli.audio.ring import Layout, Ring
+from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW, opened
 from ritmelli.audio.voice_changer.converter import Converter
 from ritmelli.audio.voice_changer.converter_test import Fake, reference_and_models
 from ritmelli.audio.voice_changer.tuning import BATCH
 from ritmelli.ports.shared_memory import run as shared_memory
+from ritmelli.ports.sound_device.start_test import Mapping
 from ritmelli.ports.voice_changer import child
 
 LAYOUT = Path(__file__).parents[4] / "filter/abi/ring.layout.json"
@@ -71,16 +72,13 @@ def test_a_stop_or_an_error_closes_the_ring_once_after_the_writer_then_ends(
 def test_a_ring_of_another_version_ends_the_child_with_its_map_let_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    layout = Layout.parse(LAYOUT.read_text("utf-8"))
-    mapped = mock.Mock(memory=np.zeros(layout.size, np.uint8))
-    record = mapped.memory.view(layout.ring)
-    record["magia"], record["versao"] = layout.magic, layout.version + 1
+    mapped = Mapping(LAYOUT, 1)
     opens = mock.Mock(side_effect=[None, mapped])
     monkeypatch.setattr(shared_memory, "open_existing", opens)
     monkeypatch.setattr(child, "RING_WAIT_STEP_S", 0)
     monkeypatch.setattr(sys, "stdin", io.StringIO())
     (tmp_path / "voz.json").write_text('{"tom_hz": 220}', "utf-8")
     asked = {"voice_engine": "", "voice": str(tmp_path), "speaker_hz": None}
-    with pytest.raises(ValueError, match=f"and version {layout.version + 1},"):
+    with pytest.raises(ValueError, match=f"and version {mapped.layout.version + 1},"):
         child.main([json.dumps({**asked, "layout": str(LAYOUT)})])
-    assert (opens.call_count, mapped.close.call_count) == (2, 1)
+    assert (opens.call_count, mapped.closed) == (2, 1)
