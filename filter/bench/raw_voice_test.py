@@ -63,17 +63,23 @@ def take_turns(
 ) -> None:
     """Instances of the filter on one plain memory. A turn is the id of one, the ms of
     its block and those of the second reading of its clock, or None for a call of free.
-    Then what the area has: the owner, the ms of the last beat and the blocks."""
+    Then what the area has: the owner, the ms of the last beat and the blocks. A block
+    of one that is no longer the owner is one it began before, and ends only now."""
     area, wanted = fresh.copy(), fresh.copy()
     ids = {turn[0] for turn in turns}
     instances = {each: RawVoice(each, area.ctypes.data) for each in ids}
     start = 0
     for who, ms, later, owner, beat, written in turns:
         voice = voice_of(ms, written)
+        ends_late = owner != who and written > wanted["written"]
+        if ends_late:
+            area["owner"] = who
         if later is None:
             instances[who].free(NOW + ms)
         else:
             instances[who].write(voice, NOW + ms, NOW + later, *ABOUT)
+        if ends_late:
+            area["owner"], area["owner_beat"] = owner, NOW + beat
         if written > wanted["written"]:
             block = (start, NOW + ms, *ABOUT, len(voice))
             wanted["blocks"][0, written - 1] = block
@@ -97,7 +103,7 @@ def read_back(
     count = int(fresh["written"][0])
     start, wide = int(fresh["blocks"]["start"][0, (count - 1) % 64]), count % 2**32
     usual = [(480, 1), (1, 2), (441, 4), (1024, 3)] * 20
-    for n, (frames, channels) in enumerate([*usual, *edges, (160, 2)]):
+    for n, (frames, channels) in enumerate([*usual, *edges, (160, 2), (96, 6)]):
         voice = voice_of(n, frames, channels)
         voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
         heard = voice.mean(axis=1)
@@ -168,6 +174,17 @@ def test_who_takes_the_place_of_a_stopped_owner_only_beats_for_500_ms_more(
         (SECOND, 9501, 9990, SECOND, 9501, 5),
         (FIRST, 10002, 10002, FIRST, 10002, 5),
         (SECOND, 10003, None, FIRST, 10002, 5),
+        (FIRST, 12000, 12000, FIRST, 12000, 6),
+        (FIRST, 12000, 12000, FIRST, 12000, 7),
+        (SECOND, 12500, 20000, FIRST, 12000, 7),
+        (SECOND, 12501, 12501, SECOND, 12501, 7),
+        (FIRST, 12010, 12010, SECOND, 12501, 8),
+        (SECOND, 13001, 20000, SECOND, 13001, 8),
+        (SECOND, 15000, 15000, SECOND, 15000, 9),
+        (SECOND, 15000, None, 0, 15000, 9),
+        (SECOND, 15001, None, 0, 15000, 9),
+        (SECOND, 15001, 15001, SECOND, 15001, 10),
+        (SECOND, 17000, None, 0, 15001, 10),
     )
 
 

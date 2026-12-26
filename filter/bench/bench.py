@@ -14,19 +14,14 @@ from numpy.typing import NDArray
 from ritmelli.audio.messages import RATE
 
 BUILT = ContextVar("BUILT", default=Path(__file__).parent / "out" / "bench.dll")
+loaded = cache(ctypes.CDLL)
 
 
 def dll() -> ctypes.CDLL:
     """The build that `BUILT` names, one per context, so that two can take turns."""
-    return loaded(BUILT.get())
-
-
-@cache
-def loaded(path: Path) -> ctypes.CDLL:
-    built = ctypes.CDLL(str(path))
+    built = loaded(str(BUILT.get()))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
-    built.bench_voice_only.restype = ctypes.HRESULT
     return built
 
 
@@ -47,8 +42,8 @@ class Bench:
     """An instance of the filter, open on the ring of that name, as Windows makes one
     for each program that opens a microphone. With None for `microphone`, its GUID, the
     instance does not know which one it is on. With `host`, it is the host, with a fake
-    vendor effect inside that turns each sample whose size is under 0.25 into zero.
-    It makes its raw voice area, named `area`, with that `access` or the real one."""
+    vendor effect inside. It makes its raw voice area, named `area`, with that `access`
+    or the real one."""
 
     def __init__(
         self,
@@ -82,12 +77,13 @@ class Bench:
 
     def voice_only(self, on: bool) -> None:
         """Leave the voice effect and the music to the host, as the filter does on a
-        microphone that has one, or take them back. A host raises."""
+        microphone that has one, or take them back. Only for a filter."""
         dll().bench_voice_only(self._instance(), on)
 
-    def answers(self, interface: str) -> bool:
-        """Whether Windows gets the interface of that IID from the instance."""
-        return bool(dll().bench_answers(self._instance(), interface))
+    def answers(self) -> int:
+        """The interfaces Windows gets from the instance: a bit for each one that
+        bench_answers asks for, the first one the highest."""
+        return dll().bench_answers(self._instance())
 
     def clsid(self) -> str:
         """The CLSID under which the instance says it is registered."""
