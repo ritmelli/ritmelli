@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 
 from ritmelli.diagnostics.calls_test import Told
-from ritmelli.machine.aftermath import readers
+from ritmelli.machine.aftermath import readers, start
 from ritmelli.machine.aftermath.mic_setup_test import told
 from ritmelli.machine.aftermath.start_test import opened
 from ritmelli.machine.mic_setup_result_test import TEXT
 from ritmelli.reports.allowlist_test import SECRETS
 from ritmelli.update import run_state
 
-LOG = run_state.LOG.format("1.23.4")
+LOG = run_state.LOG.format("10.23.45")
 VOICES = "voices: not downloaded: "
 FOLDER = "unprotected folder: "
 EXITS = "mic filter: the setup exits with "
@@ -91,7 +91,7 @@ def test_the_app_that_closes_in_the_middle_of_a_log_tells_nothing_of_it(
     folder: Path, tmp_path: Path, recorded: Told
 ) -> None:
     (folder / LOG).write_bytes(log(VOICES, *["x"] * 200))
-    assert (opened(tmp_path, named()), recorded) == ([20, readers.PAUSE_S], [])
+    assert [*opened(tmp_path, named()), *recorded] == [start.FIRST_S, readers.PAUSE_S]
 
 
 def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
@@ -101,13 +101,14 @@ def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(
     wide = LOG.replace("4", "\N{FULLWIDTH DIGIT FOUR}")
     into = ("..\\", "../", "sub\\", "sub/", f"{tmp_path}/")
     names = [f"{each}{LOG}" for each in into]
-    names += [f"{LOG}.txt", "instalador-1.23.log", "instalador-1.23.4-log", wide]
+    names += [f"{LOG}.txt", LOG.replace(".45", ""), LOG.replace(".log", "-log"), wide]
     for name in names:
         (folder / name).write_bytes(log(VOICES))
     for name in (*names, LOG, None):
         assert (told(tmp_path, recorded, named(name)), name) == ([], name)
-    (folder / LOG).write_bytes(log(VOICES))
-    assert told(tmp_path, recorded, named()) == [NO_VOICES]
+    short = run_state.LOG.format("0.7.0")
+    (folder / short).write_bytes(log(VOICES))
+    assert told(tmp_path, recorded, named(short)) == [NO_VOICES]
 
 
 def test_a_damaged_state_is_told_by_its_own_reader_and_names_no_log(

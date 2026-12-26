@@ -13,7 +13,7 @@ from ritmelli.machine.aftermath.readers import MOST_BYTES, Opening, lines, reads
 from ritmelli.machine.installed import UPDATE_FOLDER
 from ritmelli.update import run_state
 
-NAME = re.compile(r"instalador-[0-9]+\.[0-9]+\.[0-9]+\.log")
+NAME = re.compile(re.escape(run_state.LOG).replace(r"\{\}", r"[0-9]+\.[0-9]+\.[0-9]+"))
 TIME = rb"[0-9-]{10} [0-9:.]{12}   "
 OURS: dict[LiteralString, re.Pattern[bytes]] = {
     "setup.voices_not_downloaded": re.compile(TIME + rb"voices: not downloaded: "),
