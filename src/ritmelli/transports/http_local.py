@@ -6,11 +6,13 @@ from asyncio import sleep
 from collections.abc import Awaitable, Callable, Container
 from contextlib import suppress
 from dataclasses import asdict
+from functools import partial
 from typing import Any
 
 from aiohttp import web
 from aiohttp.typedefs import Handler, Middleware
 
+from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Meter
 from ritmelli.audio.run import meter
 from ritmelli.kernel import Role
@@ -19,6 +21,7 @@ from ritmelli.kernel.keeper import Keeper, Reply, Snapshot
 from ritmelli.kernel.message import Message, message
 from ritmelli.kernel.state import State, visible
 from ritmelli.transports.contract import caps
+from ritmelli.transports.page_fault import PageFaults
 from ritmelli.transports.screen import routes, unstored
 
 REMOTE = "X-Ritmelli-Remote"
@@ -123,6 +126,13 @@ def _paired(reply: Reply, /) -> web.Response:
 
 def _refused(keeper: Keeper, key: str, /) -> web.Response:
     return _replied(keeper.snapshot().rev, None, message("ritmelli.kernel", key))
+
+
+async def _fault(faults: PageFaults, request: web.Request, /) -> web.Response:
+    with suppress(web.HTTPRequestEntityTooLarge, web.RequestPayloadError):
+        body = await request.read()
+        diagnostics.passed("screen", faults.take(body, request[ROLE]))
+    return web.Response(status=204)
 
 
 def _event(name: str, text: str, /) -> bytes:
@@ -286,7 +296,9 @@ def app(
     made.router.add_post("/api/command/{name}", command)
     made.router.add_get("/api/contract", served)
     made.router.add_get("/api/events", events)
-    made.add_routes(routes(contract))
+    made.add_routes(
+        [*routes(contract), web.post("/api/fault", partial(_fault, PageFaults()))]
+    )
     made.on_response_prepare.append(unstored)
     made.on_shutdown.append(stopped)
     return made
