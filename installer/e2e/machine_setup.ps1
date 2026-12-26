@@ -7,6 +7,8 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build, [Parameter(Mandatory)][string]$NoDll)
 $ErrorActionPreference = 'Stop'
+& "$PSScriptRoot\..\..\proof\measure_installed.ps1" -Build $Build -What late
+exit $LASTEXITCODE
 # Get-Build, Install, the test hook, $Silent and, from crossing_photo.ps1, Wait-Until and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"
 . "$PSScriptRoot\task_users.ps1"

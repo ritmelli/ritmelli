@@ -23,6 +23,8 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build)
 $ErrorActionPreference = 'Stop'
+& "$PSScriptRoot\..\..\proof\measure_installed.ps1" -Build $Build -What early
+exit $LASTEXITCODE
 # Get-Build, Install, the test hook, Get-Listeners, Format-Seconds, Get-Caps, Send-Command and, from crossing_photo.ps1,
 # Invoke-Tool, Read-State, Compare-State, Get-Busy, Get-WebView2, Invoke-Uninstall and the names v0.7.0 left
 . "$PSScriptRoot\test_build.ps1"
