@@ -5,10 +5,16 @@ import os
 import shutil
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
+from ritmelli import diagnostics
+from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import filter_dll, mic_check, mic_slots, protected_folder, tasks
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import MIC_ACTIONS, MIC_MODE, MIC_TASK
+
+RESULT = "result.json"
 
 
 class Failed(Exception):
@@ -32,10 +38,17 @@ def devices_of(names: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(map(_device_of, names)))
 
 
-def _put_on_all() -> mic_check.Report | None:
-    app = Path(sys.executable).parent
-    dll = app / "_internal" / "microfone" / "micfx.dll"
-    replaced = filter_dll.place(str(dll), str(app / "microfone"))
+def _folder() -> Path:
+    return Path(sys.executable).with_name("microfone")
+
+
+def _put_on_all(
+    refused: list[OSError], done: list[mic_check.Report]
+) -> mic_check.Report | None:
+    """The error of each microphone that refuses the filter goes in refused, and a check
+    that ended goes in done. The caller still has both when this raises."""
+    dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
+    replaced = filter_dll.place(str(dll), str(_folder()))
     changed = False
     failures: list[str] = []
     for endpoint, name, device in mic_slots.microphones():
@@ -43,27 +56,65 @@ def _put_on_all() -> mic_check.Report | None:
             with contextlib.suppress(mic_slots.LeftOut):
                 changed |= mic_slots.put_on(endpoint)
         except OSError as error:
+            refused.append(error)
             failures.append(
                 f"the filter wasn't installed on {name} ({device}): {error}"
             )
     if changed or replaced:
         if restart_error := filter_dll.restart(only_service=not changed):
             failures.append(restart_error)
-    report = mic_check.after_restart() if changed or replaced else None
+    report = mic_check.after_restart(done) if changed or replaced else None
     if failures:
         raise Failed("; ".join(failures), report)
     return report
 
 
-def _install(task: bool) -> mic_check.Report | None:
+def _save_result(result: Record) -> None:
+    """How the last mic setup went, for the app to read. The caller checks the protected
+    folder first. A result that cannot be saved does not stop the mic setup."""
+    with contextlib.suppress(Exception):
+        if built := build():
+            _folder().mkdir(exist_ok=True)
+            _write(str(_folder() / RESULT), {"version": built.version, **result})
+
+
+def _outcome(
+    report: mic_check.Report | None, error: Exception | None = None, failed: int = 0
+) -> Record:
+    silent = report.silent if report else None
+    fault = {"fault": diagnostics.described(error, "mic_setup")} if error else {}
+    return fault | {
+        "ended": True,
+        "ok": error is None,
+        "failed_microphones": failed,
+        "silent_devices": None if silent is None else len(devices_of(silent)),
+        "faults": report.faults if report else (),
+    }
+
+
+def _install(task: bool, by_task: bool) -> mic_check.Report | None:
+    """Saves the result twice, with no name of a device: as the mic setup starts, so
+    that one killed halfway leaves a trace, and as it ends."""
     if reason := protected_folder.unprotected_reason():
         errors = "; ".join(tasks.disarm(MIC_TASK)) or "the SYSTEM tasks were removed"
         raise Failed(f"the app folder isn't protected ({reason}): {errors}")
-    if task:
-        code, out = tasks.create(MIC_TASK, tasks.MIC_XML, sys.executable)
-        if code:
-            raise Failed(f"couldn't create the task ({code}): {out.strip()}")
-    return _put_on_all()
+    begun: Record = {"at": datetime.now(UTC).isoformat(), "by_task": by_task}
+    _save_result(begun | {"ended": False})
+    refused: list[OSError] = []
+    done: list[mic_check.Report] = []
+    try:
+        if task:
+            code, out = tasks.create(MIC_TASK, tasks.MIC_XML, sys.executable)
+            if code:
+                raise Failed(f"couldn't create the task ({code}): {out.strip()}")
+        report = _put_on_all(refused, done)
+    except Exception as error:
+        report = error.report if isinstance(error, Failed) else next(iter(done), None)
+        cause = refused[0] if refused and isinstance(error, Failed) else error
+        _save_result(begun | _outcome(report, cause, len(refused)))
+        raise
+    _save_result(begun | _outcome(report))
+    return report
 
 
 def _forget(folder: Path, protected: bool) -> None:
@@ -81,7 +132,7 @@ def _remove() -> None:
         changed |= mic_slots.give_back(endpoint)
     left = any(mic_slots.has_filter(mic[0]) for mic in mic_slots.microphones())
     reason = protected_folder.unprotected_reason()
-    folder = Path(sys.executable).with_name("microfone")
+    folder = _folder()
     if not left:
         mic_slots.remove_com()
     try:
@@ -110,7 +161,7 @@ def _change(action: str, task: bool, result_file: str | None) -> int:
     result: dict[str, object] = {"ok": True}
     report = None
     try:
-        report = _install(task) if action == install else _remove()
+        report = _install(task, result_file is None) if action == install else _remove()
     except Failed as failed:
         result = {"ok": False, "erro": str(failed)}
         report = failed.report
@@ -118,7 +169,7 @@ def _change(action: str, task: bool, result_file: str | None) -> int:
         result = {"ok": False, "erro": f"{type(error).__name__}: {error}"}
     if report is not None:
         result["conferencia"] = report.summary
-        result["aparelhos"] = devices_of(report.silent)
+        result["aparelhos"] = devices_of(report.silent or ())
     code = 1
     try:
         if result_file:
