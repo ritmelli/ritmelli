@@ -22,7 +22,7 @@ def top_level(source: str) -> str:
 
 def only_walked(name: str, source: str) -> bool:
     rest, walks = re.subn(
-        rf"of {name}\)|\.\.\.{name}\b(?![.\[])|\b{name}\.(?:{METHODS})\(", "", source
+        rf"of {name}\)|\.\.\.{name}\b|\b{name}\.(?:{METHODS})\(", "", source
     )
     return walks > 0 and len(re.findall(rf"\b{name}\b", rest)) == 1
 
