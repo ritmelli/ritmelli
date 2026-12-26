@@ -24,8 +24,11 @@ MOVED = 302
 
 
 class Relay(http.server.BaseHTTPRequestHandler):
+    """Once its body is past the limit, it waits for the app to hang up first."""
+
     status: ClassVar[int] = 200
     body: ClassVar[bytes] = b""
+    announced: ClassVar[int | None] = None
     asked: ClassVar[list[tuple[str, str | None, bytes]]] = []
 
     def do_POST(self) -> None:
@@ -37,8 +40,12 @@ class Relay(http.server.BaseHTTPRequestHandler):
         self.send_response(Relay.status)
         if Relay.status == MOVED:
             self.send_header("Location", "/elsewhere")
+        if Relay.announced is not None:
+            self.send_header("Content-Length", str(Relay.announced))
         self.end_headers()
         self.wfile.write(Relay.body)
+        if len(Relay.body) > run.MOST_BYTES:
+            self.rfile.read(1)
 
     def do_GET(self) -> None:
         Relay.asked.append((self.path, None, b""))
@@ -51,6 +58,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
 def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(urllib.request, "getproxies", dict)
     Relay.asked.clear()
+    Relay.announced = None
     for url in local_url(Relay, ""):
         monkeypatch.setattr(run, "RELAY", url.rstrip("/"))
         yield
@@ -59,8 +67,10 @@ def local_relay(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 pytestmark = pytest.mark.usefixtures("local_relay")
 
 
-def answer(status: int, body: bytes) -> tuple[FindInvite, Event]:
-    Relay.status, Relay.body = status, body
+def answer(
+    status: int, body: bytes, announced: int | None = None
+) -> tuple[FindInvite, Event]:
+    Relay.status, Relay.body, Relay.announced = status, body, announced
     sent = FindInvite(INVITE)
     told: SimpleQueue[Event] = SimpleQueue()
     run.find_invite(sent, told.put)
@@ -75,7 +85,10 @@ def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -
 
 
 def test_each_text_comes_back_on_one_line_cut_at_the_limit() -> None:
-    said = {"place": f"\0 {'x' * 99} y", "by": f"A\r\n{'n' * 100}"}
+    said = {
+        "place": f"\0\u2028 {'x' * 50}\u2029\u2028{'x' * 49} y\u2029",
+        "by": f"\u2029A\r\n\u2028\u2029{'n' * 100}\u2028",
+    }
     sent, event = answer(200, json.dumps(said).encode())
     assert event == InviteFound(sent, "x" * 99, "A" + "n" * 99)
 
@@ -104,10 +117,13 @@ def test_a_text_that_is_blank_absent_or_no_text_is_no_answer() -> None:
         assert event == InviteUnreached(sent)
 
 
-def test_a_reply_at_the_limit_is_read_whole_and_one_byte_more_is_no_answer() -> None:
-    said = b'{"place": "Here", "by": "Ana", "later": "%s"}'
-    room = 4096 - len(said % b"")
-    sent, event = answer(200, said % (b"x" * room))
+def test_a_reply_past_the_limit_or_not_whole_is_no_answer() -> None:
+    said = b'{"place": "Here", "by": "Ana"}'
+    longest = said.ljust(4096)
+    sent, event = answer(200, longest, len(longest))
     assert event == InviteFound(sent, "Here", "Ana")
-    sent, event = answer(200, said % (b"x" * (room + 1)))
+    sent, event = answer(200, said, len(said) + 1)
     assert event == InviteUnreached(sent)
+    for body in (longest + b"!", longest + b" ", said[:-1]):
+        sent, event = answer(200, body)
+        assert event == InviteUnreached(sent)

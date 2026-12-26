@@ -31,7 +31,8 @@ class Unmoved(urllib.request.HTTPRedirectHandler):
 
 
 def _line(text: str, /) -> str:
-    shown = "".join(each for each in text if category(each) != "Cc")
+    """The text with no control character and no line or paragraph separator."""
+    shown = "".join(each for each in text if category(each) not in ("Cc", "Zl", "Zp"))
     return shown.strip()[:MOST_LETTERS].rstrip()
 
 
@@ -45,7 +46,11 @@ def _asked(effect: FindInvite, /) -> Answer:
         https = urllib.request.HTTPSHandler(context=tls())
         opener = urllib.request.build_opener(Unmoved, https)
         with opener.open(request, timeout=TIMEOUT) as reply:
-            status, said = reply.status, json.loads(reply.read(MOST_BYTES))
+            body = reply.read(MOST_BYTES + 1)
+            still_to_come = reply.length
+            if len(body) > MOST_BYTES or still_to_come:
+                return InviteUnreached(effect)
+            status, said = reply.status, json.loads(body)
     except HTTPError as answer:
         gone = answer.code == 404
         return InviteRefused(effect) if gone else InviteUnreached(effect)
