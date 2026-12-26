@@ -73,6 +73,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - esticar = stretch (playing a track faster or slower and giving its pitch back)
 - etapa = stage (a stretch of the migration with its own plan)
 - evento = event
+- evento do Windows = Windows event (what Windows or a program wrote in the event log of Windows, such as the crash of a program; the kernel knows nothing of it)
 - executor = executor
 - faixa de álbum = album track (the YouTube Music track that is the same song as a video, with its square cover)
 - faixa de arrastar = drag region (the part of the page that acts as the title bar: dragging it moves the window and snaps it to an edge of the screen, and a double click maximizes it)

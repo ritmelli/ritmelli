@@ -3,13 +3,14 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.codec import Json
-from ritmelli.machine import aftermath
+from ritmelli.machine import aftermath, windows_log
 from ritmelli.machine.aftermath import readers, start
 from ritmelli.machine.aftermath.readers import Opening, Reader, lines
 from ritmelli.storage import disk
@@ -24,7 +25,8 @@ def state(folder: Path, error: Exception, /, **others: object) -> bytes:
 
 def opened(app: Path, *states: bytes | None) -> list[float | None]:
     """The app opens, reads each state in a turn of its own, None for no file, and
-    closes. No wait is real. Gives how long each one is."""
+    closes. No wait is real, and the log of Windows is empty. Gives how long each wait
+    is."""
     file, waits = app / "atualizacao" / run_state.NAME, list[float | None]()
     file.parent.mkdir(exist_ok=True)
 
@@ -40,6 +42,7 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(calls, "AGAIN_S", 0.0)
         patch.setattr(start, "STOP_S", 9.0)
+        patch.setattr(windows_log, "events", Mock(return_value=iter(())))
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         paced = {"wait": wait, "is_set": bool}
         patch.setattr(start, "Event", type("Paced", (threading.Event,), paced))
