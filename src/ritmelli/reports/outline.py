@@ -9,7 +9,7 @@ from ritmelli.features.playback.state import Track
 from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.pedal import PEDAL
 from ritmelli.kernel import Message, Role, State
-from ritmelli.kernel.command import discover
+from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.state import visible
 
@@ -37,14 +37,16 @@ def _voice_effect(chosen: str) -> str | None:
 
 
 @cache
-def _message_keys() -> frozenset[str]:
-    return frozenset(contract(discover(ritmelli.features))["messages"])
+def registry_with_contract() -> tuple[Registry, dict[str, Any]]:
+    """Made once: it takes too long beside the sound."""
+    registry = discover(ritmelli.features)
+    return registry, contract(registry)
 
 
 def _error(error: Message | None) -> str | None:
     if error is None:
         return NONE
-    return error.key if error.key in _message_keys() else None
+    return error.key if error.key in registry_with_contract()[1]["messages"] else None
 
 
 def _origin(track: Track | None) -> str | None:

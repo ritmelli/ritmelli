@@ -3,19 +3,20 @@ the installation code as the person chooses. A failure never reaches the person:
 journal counts it, and a report the server may still take waits on disk."""
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from threading import Event, Thread
-from time import monotonic, time
-from typing import NamedTuple
+from time import monotonic, sleep, time
+from typing import NamedTuple, override
 
 from ritmelli import diagnostics
 from ritmelli.features.telemetry.state import TelemetryState
 from ritmelli.kernel import Constant
+from ritmelli.kernel.codec import Json
 from ritmelli.reports.consent import agreed
 from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server
 from ritmelli.reports.report import Report
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import PAUSE, Spool
 
 NAME = "ritmelli-reports"
 RETRIES = tuple(
@@ -40,6 +41,22 @@ class LastChoice(NamedTuple):
 
     def then(self, made: TelemetryState, /) -> "LastChoice":
         return LastChoice(made, self.noes + (made.choice != "on"))
+
+
+class Resting(list[Json]):
+    """The sound runs before what reads it. A report the person asked for can hold
+    hundreds of lines of stacks, which take too long to become objects in a row."""
+
+    @override
+    def __iter__(self) -> Iterator[Json]:
+        sleep(PAUSE)
+        return super().__iter__()
+
+
+def _resting(given: Json, /) -> Json:
+    if isinstance(given, dict):
+        return {name: _resting(each) for name, each in given.items()}
+    return Resting(map(_resting, given)) if isinstance(given, list) else given
 
 
 class Sender:
@@ -111,7 +128,8 @@ class Sender:
 
     def _turn(self) -> float:
         """Sends one report, if there is one and its time came, and gives the seconds to
-        the next turn. A choice made since the turn began starts another one."""
+        the next turn. A choice made since the turn began starts another one. The sound
+        runs between the read of the queue and the envelope."""
         choice = self._choice
         self._settle(choice)
         report = self._oldest()
@@ -120,6 +138,7 @@ class Sender:
         wait = self._try_at - monotonic()
         if wait > 0:
             return wait
+        sleep(PAUSE)
         if self._choice == choice:
             self._send(report)
         return 0.0
@@ -141,14 +160,14 @@ class Sender:
         self._spool.clear()
 
     def _oldest(self) -> Report | None:
-        leaving: list[Report] = []
+        oldest: Report | None = None
         for data in self._spool.waiting():
-            report = Report.read(data)
+            report = Report.read({n: _resting(each) for n, each in data.items()})
             if report is not None and self._may(report):
-                leaving.append(report)
+                oldest = oldest or report
             else:
                 self._spool.drop(str(data["id"]))
-        return leaving[0] if leaving else None
+        return oldest
 
     def _send(self, report: Report, /) -> None:
         now = time()

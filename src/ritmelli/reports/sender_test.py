@@ -22,7 +22,7 @@ from ritmelli.reports.post import Answer, Server
 from ritmelli.reports.report import Report
 from ritmelli.reports.report_test import REPORT
 from ritmelli.reports.sender import Sender
-from ritmelli.reports.spool import Spool
+from ritmelli.reports.spool import PAUSE, Spool
 from ritmelli.reports.spool_test import failed, names, refuse
 from ritmelli.storage import disk
 
@@ -55,7 +55,7 @@ class Run(Server):
         self.spool, self.answers = Spool(folder), [*answers]
         self.code, self.choice = Installation(folder), YES
         self.passed = 0.0
-        self.posted: list[tuple[float, str]] = []
+        self.posted, self.rested = list[tuple[float, str]](), list[float]()
         self.on_post: Callable[[], None] = nothing
         self.meanwhile: list[Callable[[], None]] = []
         run = self
@@ -71,6 +71,7 @@ class Run(Server):
 
         patch.setattr(sender, "Event", Paced)
         patch.setattr(sender, "Thread", inline)
+        patch.setattr(sender, "sleep", self.rested.append)
         patch.setattr(sender, "monotonic", lambda: self.passed)
         patch.setattr(sender, "time", lambda: NOW + self.passed)
         self.sender = Sender(self.spool, self, self.code, "3", may)
@@ -142,6 +143,8 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     gone: list[str] = []
+    rested: list[int] = []
+    noted: list[Json] = [{"kind": "stall", "process": "app", "stacks": [[]]}]
 
     def may(report: Report) -> bool:
         if len(run.posted) == 3 and not gone:
@@ -150,12 +153,16 @@ def test_a_refused_key_ends_the_posts_of_this_run_and_what_is_never_taken_goes(
 
     for status in (401, 403):
         gone.clear()
+        rested.clear()
         answers = [Answer(each, 0.0) for each in (400, 413, status)]
         run = Run(monkeypatch, tmp_path, *answers, may=may)
         run.meanwhile = [partial(gone.append, "d"), *[nothing] * 13]
-        run.put("a", "b", "c", "d")
+        run.on_post = lambda run=run: rested.append(len(run.rested))
+        run.put("a", noted=noted)
+        run.put("b", "c", "d")
         run.sender.start(YES)
         assert run.posted == [(0, "a"), (0, "b"), (0, "c")]
+        assert (rested, {*run.rested}) == ([11, 18, 23], {PAUSE})
         assert names(Spool(tmp_path)) == ["c"]
         run = Run(monkeypatch, tmp_path, TAKEN)
         run.sender.start(YES)

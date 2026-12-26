@@ -13,6 +13,8 @@ from aiohttp.http_parser import HttpRequestParser
 from ritmelli.features.pairing.pair import Pair
 from ritmelli.features.pairing.state import PairingState
 from ritmelli.kernel import State
+from ritmelli.reports import trace
+from ritmelli.reports.spool import PAUSE
 from ritmelli.reports.trace import OTHER, TYPES_OF_A_CHILD, Trace
 from ritmelli.update import verify
 
@@ -64,6 +66,8 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     ours = fault_of(lambda: Pair("1").apply(state))
     main = frame("json/tool.py", "main", json.tool.main.__code__.co_firstlineno)
     broken = fault_of(lambda: json.loads("{"))
+    rested = list[float]()
+    monkeypatch.setattr(trace, "sleep", rested.append)
     causes: list[dict[str, Any]] = [
         {"type": broken["type"], "frames": broken["frames"]},
         {"type": "NativeCrash", "frames": [main]},
@@ -86,6 +90,7 @@ def test_a_real_error_goes_whole_but_for_a_function_the_app_cannot_read(
     kept = [{name: each[name] for name in ("file", "line", "ours")} for each in unread]
     told = Trace.of(ours | {"frames": unread}, "app", True)
     assert told == (ours | {"frames": kept}, len(unread))
+    assert {*rested} == {PAUSE}
 
 
 def test_a_planted_secret_goes_in_no_field_of_a_stack_of_python() -> None:

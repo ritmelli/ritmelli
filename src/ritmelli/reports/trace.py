@@ -9,8 +9,11 @@ from collections.abc import Sequence
 from functools import cache
 from importlib.util import find_spec
 from operator import ne
+from time import sleep
 from types import CodeType
 from typing import Any, NamedTuple
+
+from ritmelli.reports.spool import PAUSE
 
 type Fields = dict[str, Any]
 
@@ -33,7 +36,8 @@ TYPES_OF_A_CHILD = frozenset(
 def _places(module: str, /) -> set[tuple[str, int | None]]:
     """Each function of a module with each of its lines, none for a compiled module or
     for `clr`, which has no spec once loaded. It reads the code of the module and does
-    not run it."""
+    not run it. The sound runs before each one: a stack never seen has many."""
+    sleep(PAUSE)
     try:
         spec = find_spec(module)
     except (ImportError, ValueError):
