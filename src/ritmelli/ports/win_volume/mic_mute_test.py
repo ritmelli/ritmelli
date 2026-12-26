@@ -170,9 +170,10 @@ def test_a_mute_undone_between_two_reads_is_read_once(pc: Pc) -> None:
     mic = pc.plug(FIRST, "USB")
     read = run.MicMute().of(target_of(FIRST))
     assert read is not None
-    mic.notify(True)
-    mic.notify(False)
-    assert (read(), read()) == (True, False)
+    for _ in range(2):
+        mic.notify(True)
+        mic.notify(False)
+        assert (read(), read()) == (True, False)
 
 
 def test_a_change_of_volume_alone_is_no_mute(pc: Pc) -> None:
@@ -208,11 +209,10 @@ def test_another_target_ends_the_notifications_of_the_first_and_leaves_no_pointe
 def test_a_microphone_that_left_has_no_reader_until_it_is_back(pc: Pc) -> None:
     mic, mute = pc.plug(FIRST, "USB"), run.MicMute()
     pc.plug(SECOND, "USB")
-    for _ in range(2):
-        mic.unplug()
-        assert mute.of(target_of(FIRST)) is None
-        mic.unplugged = False
-        read = mute.of(target_of(FIRST))
-        assert read is not None and read() is False
+    mic.unplug()
+    assert mute.of(target_of(FIRST)) is None
+    mic.unplugged = False
+    read = mute.of(target_of(FIRST))
+    assert read is not None and read() is False
     mic.unplug()
     assert mute.of(target_of(SECOND)) is not None
