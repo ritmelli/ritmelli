@@ -22,6 +22,7 @@ const NO_DEVICES = {
   outputs: [],
   default_input: null,
   default_output: null,
+  list_read: false,
 };
 const MARKUP = `
 <button class="open" type="button">${icon("headset")}<span class="dot" aria-hidden="true"></span><span data-text="devices.button"></span></button>
@@ -152,7 +153,7 @@ export function mount(root, { send, mirror, t }) {
     if (seen !== drawn) {
       drawn = seen;
       const nothing = t("devices.none");
-      const listed = now.inputs.length + now.outputs.length > 0;
+      const listed = now.list_read || now.inputs.length + now.outputs.length > 0;
       const micGone = listed && now.inputs.every((name) => name !== now.chosen_mic);
       const headphonesGone = listed && now.outputs.every((name) => name !== now.chosen_headphones);
       const inputs = now.inputs.filter(real);
