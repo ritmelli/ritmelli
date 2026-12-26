@@ -28,6 +28,9 @@ The server of a hosted page differs:
   with the rev of its reply.
 - Its age is null in a new session until the deck changes, and after a change while the
   app was away. Here age counts from the last change, across both.
+- Its age stops while a song waits in loading for its stream, at the same anchor, and
+  then goes on from where it stopped. Here the new status starts age again, but --mock
+  never waits for a stream.
 - It refuses commands that come too fast, with link.slow_down, and args it does not
   know, with link.not_allowed. This link lets the app answer both.
 - Of data it sends only outcome, title and position, and a long text can come cut. Of an
