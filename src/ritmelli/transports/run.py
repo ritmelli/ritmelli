@@ -277,8 +277,8 @@ def home_address(
     found = homes(adapters)
     if routed is None or not found or any(e.hardware or e.gateway for e in by_route):
         return routed
-    before = last and last.network()
-    return min(found, key=lambda each: (each.network() != before, each.metric)).address
+    before = last and last[:3]
+    return min(found, key=lambda each: (each[:3] != before, each.metric)).address
 
 
 async def home_site(runner: web.AppRunner, address: str, port: int, /) -> Home:

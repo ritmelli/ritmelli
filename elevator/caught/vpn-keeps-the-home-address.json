@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/transports/run_home_networks_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T15:59:26+00:00", "tool": "pyright"},
     {"file": "src/ritmelli/transports/run_home_networks_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-26T15:59:26+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "357b995c8f9c3170c1d3425d17eb0e2a6b3a1784388c892f02361c315524060c"
+  "fingerprint": "b74f4356a8af7d5183f4d2f8c7f1cf45dcfb7d2163f80c0fe69d5446e075596c"
 }
