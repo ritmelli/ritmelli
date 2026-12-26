@@ -9,6 +9,7 @@ import pytest
 from ritmelli.audio.voice_changer.converter import Converter, Models, Reference
 from ritmelli.audio.voice_changer.converter_test import reference_and_models
 from ritmelli.audio.voice_changer.speaker_pitch import PitchMeasure
+from ritmelli.diagnostics.calls_test import Told
 from ritmelli.ports.onnx.session import NotOnTheCard
 from ritmelli.ports.voice_changer import child
 from ritmelli.ports.voice_changer.child_serve_test import (
@@ -16,6 +17,7 @@ from ritmelli.ports.voice_changer.child_serve_test import (
     Captured,
     ring_in_memory,
 )
+from ritmelli.reports.allowlist_test import SECRETS
 
 SERVED = 7
 
@@ -64,7 +66,9 @@ def test_a_speaker_pitch_shifts_and_none_measures_after_load_and_trim(
     assert bench.journal == [*steps, shifts[0], *steps, shifts[1]]
 
 
-def test_a_model_off_the_card_says_error_card(bench: Bench, capfd: Captured) -> None:
+def test_a_model_off_the_card_says_error_card_and_is_not_worth_a_report(
+    bench: Bench, capfd: Captured, recorded: Told
+) -> None:
     def off_the_card() -> tuple[Reference, Models]:
         raise NotOnTheCard("modelo é")
 
@@ -72,6 +76,29 @@ def test_a_model_off_the_card_says_error_card(bench: Bench, capfd: Captured) -> 
     assert bench.start(110.0) == 2
     said = "error card NotOnTheCard: modelo \\xe9\n"
     assert (capfd.readouterr().out, bench.journal) == (said, ["priority", "closed"])
+    assert [told["opens"] for told in recorded] == [False]
+
+
+def test_a_load_that_fails_says_error_engine_and_tells_its_line_and_no_text(
+    bench: Bench, capfd: Captured, recorded: Told
+) -> None:
+    text = " ".join(SECRETS)
+
+    def fails() -> tuple[Reference, Models]:
+        raise FileNotFoundError(text)
+
+    bench.wiring = bench.wiring._replace(load=fails)
+    assert bench.start(110.0) == 2
+    said = f"error engine FileNotFoundError: {text}\n"
+    assert (capfd.readouterr().out, bench.journal) == (said, ["priority", "closed"])
+    [told] = recorded
+    assert (told["where"], told["opens"]) == ("load", True)
+    assert told["fault"]["type"] == "FileNotFoundError"
+    file = "ports/voice_changer/child_start_test.py"
+    line = fails.__code__.co_firstlineno + 1
+    last = {"file": file, "function": "fails", "line": line, "ours": True}
+    assert told["fault"]["frames"][-1] == last
+    assert not [secret for secret in SECRETS if secret in str(told)]
 
 
 def test_an_input_ended_in_the_load_exits_with_0_and_no_serve(bench: Bench) -> None:

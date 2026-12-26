@@ -1,4 +1,4 @@
-from ritmelli.audio.effects import PauseDeck, ResumeDeck, SilenceQuickSounds
+from ritmelli.audio.effects import PauseDeck, ResumeDeck, SilenceQuickSounds, StopDeck
 from ritmelli.features.playback.ops.started import started
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.playback.toggle import Toggle
@@ -24,7 +24,8 @@ def test_a_record_toggled_twice_while_it_loads_starts_playing_at_its_second() ->
     loading = State().put(PlaybackState(ONE, "loading", anchor=start, starting=True))
     pause = run(loading, Toggle())
     held = PlaybackState(ONE, "paused", anchor=start, starting=True)
-    assert pause == Outcome(State().put(held), effects=(SilenceQuickSounds(),))
+    stop_old = (StopDeck(), SilenceQuickSounds())
+    assert pause == Outcome(State().put(held), effects=stop_old)
     resume = run(pause.state, Toggle())
     assert resume == Outcome(loading)
     done = started(resume.state, 7, 30.0)
