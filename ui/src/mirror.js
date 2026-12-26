@@ -1,4 +1,4 @@
-import { open } from "./transports/local.js";
+import { answers, open } from "./transports/local.js";
 
 /**
  * The mirror: the copy of the state on the page, that every piece reads.
@@ -41,6 +41,10 @@ import { open } from "./transports/local.js";
  * and so does a caps with another role than the page shows: the page comes back with the role it has now. Each caps
  * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
  * too, so it never goes on with the code of an app that closed.
+ *
+ * A PC that sleeps and a network that dies close no connection, and the browser says nothing for about a minute. So a
+ * page in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
+ * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails.
  */
 
 /** @import { Commands, State } from "./contract.js" */
@@ -52,6 +56,7 @@ import { open } from "./transports/local.js";
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
 const OFFLINE_AFTER_MS = 2500;
+const SILENT_MS = 6000;
 
 /** @type {Role | null} */
 let role = null;
@@ -67,6 +72,7 @@ let meter = null;
 let tries = 0;
 let retryTimer = 0;
 let offlineTimer = 0;
+let silentTimer = 0;
 /** @type {(() => void) | null} */
 let closeTransport = null;
 /** @type {Set<() => void>} */
@@ -114,7 +120,23 @@ function count() {
   }
 }
 
+/** Counts the silence from now, with the page in view. */
+function listen() {
+  clearTimeout(silentTimer);
+  silentTimer = document.hidden ? 0 : setTimeout(ask, SILENT_MS);
+}
+
+/** What it asked no longer matters once the page hears something, loses the connection or goes out of view. */
+async function ask() {
+  const silence = silentTimer;
+  const answered = await answers();
+  if (silence !== silentTimer) return;
+  if (answered) listen();
+  else lost();
+}
+
 function reached() {
+  listen();
   tries = 0;
   clearTimeout(offlineTimer);
   online = true;
@@ -122,6 +144,8 @@ function reached() {
 }
 
 function lost() {
+  clearTimeout(silentTimer);
+  silentTimer = 0;
   closeTransport?.();
   retryTimer = setTimeout(connect, RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]);
   if (!tries) count();
@@ -143,6 +167,7 @@ const page = {
   },
   /** @param {{rev: number, state: State}} given */
   state(given) {
+    listen();
     const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
     ({ rev } = given);
     state = Object.freeze(Object.fromEntries(seen));
@@ -150,6 +175,7 @@ const page = {
   },
   /** @param {Readonly<Meter>} given */
   meter(given) {
+    listen();
     meter = given;
     runEach(hearers);
   },
@@ -159,10 +185,12 @@ function connect() {
   clearTimeout(retryTimer);
   closeTransport?.();
   closeTransport = open(page);
+  listen();
 }
 
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
+  listen();
   if (document.hidden) return;
   connect();
   if (tries) count();

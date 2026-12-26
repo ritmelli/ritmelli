@@ -1,4 +1,4 @@
-import { NO_REPLY } from "../send.js";
+import { noReply } from "../send.js";
 
 /** @import { Commands } from "../contract.js" */
 /** @import { Page } from "../mirror.js" */
@@ -9,6 +9,7 @@ import { NO_REPLY } from "../send.js";
  */
 
 const ERROR_STATUS = "send.error_status";
+const ANSWER_MS = 4000;
 
 /**
  * @param {Response} response
@@ -36,7 +37,20 @@ export async function command(name, args) {
     });
     return await response.json().catch(() => notJson(response));
   } catch {
-    return { ok: false, rev: -1, error: { key: NO_REPLY, params: {}, text: NO_REPLY } };
+    return noReply();
+  }
+}
+
+/** Whether the app answers a small request within ANSWER_MS. */
+export async function answers() {
+  const asked = new AbortController();
+  const limit = setTimeout(() => asked.abort(), ANSWER_MS);
+  try {
+    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: asked.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(limit);
   }
 }
 

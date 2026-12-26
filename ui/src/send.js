@@ -1,3 +1,4 @@
+import { mirror } from "./mirror.js";
 import { command } from "./transports/local.js";
 
 /** @import { Commands, Message } from "./contract.js" */
@@ -8,12 +9,19 @@ import { command } from "./transports/local.js";
 
 export const NO_REPLY = "send.no_reply";
 
+/** @returns {Reply} */
+export function noReply() {
+  return { ok: false, rev: -1, error: { key: NO_REPLY, params: {}, text: NO_REPLY } };
+}
+
 /**
+ * Sends a command, and never rejects. With the app out of reach it sends nothing and says no reply at once: the network
+ * would hold the command, and run it when it comes back.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
  * @returns {Promise<Reply>}
  */
-export function send(name, args) {
-  return command(name, args);
+export async function send(name, args) {
+  return mirror.online ? command(name, args) : noReply();
 }
