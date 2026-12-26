@@ -1,8 +1,7 @@
 /**
- * The waveforms of the page, kept by ref. A newer waveform request drops the one still waiting, so the page sends one at
- * a time, and it never sends a second request for a waveform still on the way. A waveform kept for one of the refs a
- * piece names serves the deck when that track goes on air. Each request names the layout of the page, phone or desk,
- * so the app answers the phone and the pc on lanes of their own.
+ * The waveforms of the page, kept by ref. The page sends one waveform request at a time, and it never sends a second
+ * request for a waveform still on the way. A waveform kept for one of the refs a piece names serves the deck when that
+ * track goes on air.
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
@@ -12,7 +11,9 @@
  *   to five times in a row, and then no more while it stays on the deck.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
- * - waveOf(ref) gives the waveform kept for ref, or null.
+ * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
+ *   deck, and has followed since, it gives the last waveform of the stream until the one of the file is kept.
+ * - isKept(ref) says whether the page keeps the waveform of ref itself: the one of its stream does not count.
  * - onWave(fn): fn runs after each waveform kept.
  * - loudestOf(bytes, i) gives the byte of the loudest band of column i, which sets how tall the visor draws it.
  */
@@ -37,6 +38,8 @@ const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
 let onDeck = "";
+/** @type {Wave | null} */
+let ofStream = null;
 /** @type {Set<string>} */
 let named = new Set();
 let asked = false;
@@ -65,7 +68,12 @@ export function loudestOf(bytes, i) {
 
 /** @param {string} ref */
 export function waveOf(ref) {
-  return waves.get(ref) ?? null;
+  return waves.get(ref) ?? (ref === onDeck ? ofStream : null);
+}
+
+/** @param {string} ref */
+export function isKept(ref) {
+  return waves.has(ref);
 }
 
 /** @param {() => void} fn */
@@ -78,11 +86,10 @@ export function onWave(fn) {
  * @param {Tools} tools
  * @param {string} ref
  */
-function waveform({ send, mirror }, ref) {
+function waveform({ send }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
-  const layout = mirror.role === "phone" ? "phone" : "desk";
-  const reply = asking.then(() => send("waveform", { ref, layout }));
+  const reply = asking.then(() => send("waveform", { ref }));
   asking = reply;
   const wave = reply.then((got) => {
     waiting.delete(ref);
@@ -116,10 +123,12 @@ function follow(tools, ref) {
  * @param {...string} refs
  */
 export function ask(tools, ...refs) {
-  const deck = tools.mirror.state.playback;
+  const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
     clearTimeout(again);
+    const brought = library?.downloads.some((each) => each.id === onDeck && `shelf:${each.record_id}` === ref);
+    ofStream = brought ? waveOf(onDeck) : null;
     [onDeck, asked, retries] = [ref, ref.startsWith("shelf:") && waves.has(ref), 0];
   }
   if (ref && !asked && !deck?.starting) {
@@ -134,5 +143,5 @@ export function ask(tools, ...refs) {
 
 export function hush() {
   clearTimeout(again);
-  [onDeck, named] = ["", new Set()];
+  [onDeck, ofStream, named] = ["", null, new Set()];
 }
