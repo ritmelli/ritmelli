@@ -29,7 +29,7 @@ def downloaded(state: State, event: Downloaded, /) -> Outcome[Result]:
     if record is new:
         shelf = (*shelf, *take_tempos((new,), state[AutoplayState].analyzed))
     downloads = tuple(
-        replace(each, status="done", progress=1.0, record_id=video, label=record.title)
+        replace(each, status="done", progress=1.0, record_id=video, label=hit.title)
         if each.id == event.of.job
         else each
         for each in library.downloads

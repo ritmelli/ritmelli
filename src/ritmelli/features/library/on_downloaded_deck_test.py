@@ -47,7 +47,7 @@ def test_a_link_of_a_video_on_the_shelf_plays_the_record_under_its_own_title() -
     start = State().put(LibraryState(shelf=(mine,), downloads=(asked,)))
     hit = Hit(f"youtube:{vid}", "Two", 180.0, "Channel", None)
     event = Downloaded(DownloadAudio(ref, ref), "b.webm", hit, ADDED)
-    done = replace(asked, status="done", progress=1.0, record_id=vid, label="Mine")
+    done = replace(asked, status="done", progress=1.0, record_id=vid, label="Two")
     track = Track(f"shelf:{vid}", "Mine", 180.0, "Channel", video=live)
     assert downloaded(start.put(deck).put(seed), event) == Outcome(
         start.put(LibraryState(shelf=(mine,), downloads=(done,)))

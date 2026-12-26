@@ -62,11 +62,13 @@ def test_no_album_track_asks_again_only_by_a_name_given_since_the_download() -> 
     assert album_track_found(start, AlbumTrackFound(ASKED, None)) == Outcome(
         start, effects=(BY_NAME,)
     )
-    shelf = (ONE, replace(MINE, cover_looked_up=True))
-    for asked in (BY_NAME, replace(ASKED, tag="")):
-        assert album_track_found(start, AlbumTrackFound(asked, None)) == Outcome(
+    for named in (MINE, replace(MINE, title="Mine too")):
+        start = State().put(replace(library, shelf=(ONE, named)))
+        shelf = (ONE, replace(named, cover_looked_up=True))
+        assert album_track_found(start, AlbumTrackFound(BY_NAME, None)) == Outcome(
             start.put(replace(library, shelf=shelf)), effects=(SaveShelf(shelf), STEP)
         )
+    shelf = (ONE, replace(MINE, cover_looked_up=True))
     reopened = State().put(LibraryState(shelf=(ONE, MINE)))
     assert album_track_found(reopened, AlbumTrackFound(ASKED, None)) == Outcome(
         reopened.put(LibraryState(shelf=shelf)), effects=(SaveShelf(shelf), STEP)
