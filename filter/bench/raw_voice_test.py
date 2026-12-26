@@ -17,8 +17,9 @@ from ritmelli.ports.shared_memory.run import Mapped, open_existing
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="a Windows DLL")
 
 NOW = 1 << 40
-FIRST = 7
-SECOND = 9
+FIRST = 0x9C400001
+SECOND = 0x9C400002
+OF_ANOTHER_PROCESS = 0x1A2C0001
 ABOUT = (3, 5, 48000)
 SAMPLES = 32768
 LONGEST = SAMPLES // 2
@@ -117,10 +118,10 @@ def test_a_reader_gets_each_block_as_written_also_past_the_end_of_the_area(
     start = count = 0
     for n, (frames, channels) in enumerate(usual + edges):
         voice = spoken(n, frames, channels)
-        voice[:1, 0] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
+        voice[n % 5 :: 97, n % channels] = (0.5, np.nan, np.inf, -np.inf)[n % 4]
         heard = voice.mean(axis=1)
         heard[~np.isfinite(heard)] = 0
-        about = (NOW + 10 * n, 1 + n, 0xF0000000 + n, 8000 + n)
+        about = (NOW + (10 * n if n % 3 else -n), 1 + n, 0xF0000000 + n, 8000 + n)
         write_raw(opened.at, voice, FIRST, *about)
         if 0 < frames <= LONGEST:
             fresh["blocks"][0, count % 64] = (start, *about, frames)
@@ -140,10 +141,11 @@ def test_of_two_instances_one_writes_and_the_other_only_500_ms_after_its_last_bl
 ) -> None:
     area = np.zeros_like(fresh)
     said: list[float] = []
-    owners = (FIRST, SECOND, FIRST, SECOND, SECOND, FIRST, FIRST)
-    for owner, ms in zip(owners, (0, 1, 300, 800, 801, 802, 1302), strict=True):
-        writes = ms in (0, 300, 801, 1302)
-        voice = spoken(ms, 441 + owner)
+    turns = (0, -1, 1, 300, 800, 801, 802, 1302, 5000)
+    owners = (FIRST, SECOND, SECOND, FIRST, SECOND, SECOND, FIRST, FIRST, FIRST)
+    for owner, ms in zip(owners, turns, strict=True):
+        writes = ms in (0, 300, 801, 1302, 5000)
+        voice = spoken(1 + ms, 441 + ms)
         before = area.tobytes()
         write_raw(area.ctypes.data, voice, owner, NOW + ms, *ABOUT)
         assert (area.tobytes() != before) is writes
@@ -151,7 +153,7 @@ def test_of_two_instances_one_writes_and_the_other_only_500_ms_after_its_last_bl
             said += voice[:, 0].tolist()
             assert (area["owner"], area["owner_beat"]) == (owner, NOW + ms)
     assert area["samples"][0, : len(said)].tolist() == said
-    assert area["written"] == 4
+    assert area["written"] == 5
 
 
 def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_it(
@@ -165,10 +167,12 @@ def test_an_area_that_the_user_made_first_is_refused_and_nothing_is_written_in_i
     refused = RawArea(name, access + ANYONE)
     assert refused.at is None
     write_raw(refused.at, spoken(1, 480), SECOND, NOW, *ABOUT)
-    refused.close(SECOND)
     assert mapped.memory.tobytes() == noise.tobytes()
     mapped.close()
     squatter.close(FIRST)
+    with pytest.raises(FileNotFoundError):
+        read_only(name, 1)
+    refused.close(SECOND)
 
 
 def test_only_the_system_and_the_local_service_write_and_the_person_reads(
@@ -200,7 +204,7 @@ def test_only_the_system_and_the_local_service_write_and_the_person_reads(
 def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_instance(
     name: str, access: str, fresh: NDArray[np.void], any_maker: None
 ) -> None:
-    for maker in ("SY", "LS"):
+    for maker, after in (("SY", SECOND), ("LS", OF_ANOTHER_PROCESS)):
         text = f"O:{maker}{access}{ANYONE}"
         first = RawArea(name, text)
         write_raw(first.at, spoken(1, 480), FIRST, NOW, *ABOUT)
@@ -208,12 +212,12 @@ def test_an_area_that_the_system_or_the_local_service_made_goes_on_with_each_ins
         mapped = open_existing(name, fresh.nbytes)
         assert mapped is not None
         area = mapped.memory.view(fresh.dtype)
-        write_raw(second.at, spoken(2, 480), SECOND, NOW + 1, *ABOUT)
+        write_raw(second.at, spoken(2, 480), after, NOW + 1, *ABOUT)
         assert (area["owner"], area["written"]) == (FIRST, 1)
         first.close(FIRST)
-        write_raw(second.at, spoken(2, 480), SECOND, NOW + 2, *ABOUT)
-        assert (area["owner"], area["written"]) == (SECOND, 2)
+        write_raw(second.at, spoken(2, 480), after, NOW + 2, *ABOUT)
+        assert (area["owner"], area["written"]) == (after, 2)
         RawArea(name, text).close(FIRST)
-        assert (area["owner"], area["written"]) == (SECOND, 2)
-        second.close(SECOND)
+        assert (area["owner"], area["written"]) == (after, 2)
+        second.close(after)
         mapped.close()

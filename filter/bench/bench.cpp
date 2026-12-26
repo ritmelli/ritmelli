@@ -21,6 +21,7 @@ static ULONGLONG BenchTickCount64() {
 #include <ksmedia.h>
 #include <propsys.h>
 #include <wrl/client.h>
+#include "../raw_voice/raw_voice.h"
 #include "host.cpp"
 
 using Microsoft::WRL::ComPtr;
@@ -162,8 +163,6 @@ extern "C" __declspec(dllexport) LONG bench_alive() {
 extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
     g_clock = ms;
 }
-
-#include "../raw_voice/raw_voice.h"
 
 // Who may write and who may read the raw voice area, as an instance makes it
 extern "C" __declspec(dllexport) const wchar_t* bench_raw_access() {

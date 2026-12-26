@@ -104,7 +104,7 @@ struct RawVoiceMapped {
     HANDLE map = nullptr;
 
     // Never in real time, and only while closed. On any failure the area stays closed, and the sound goes on
-    void Open(const wchar_t* name = RAW_VOICE_MAP, const wchar_t* access = RAW_VOICE_ACCESS) {
+    void Open(const wchar_t* name, const wchar_t* access) {
         SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, FALSE};
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(access, SDDL_REVISION_1,
                                                                   &security.lpSecurityDescriptor, nullptr)) {
@@ -139,12 +139,12 @@ struct RawVoiceMapped {
     }
 
     // Another program may have made a map of this name first, with an access of its own
-    static bool MadeByAService(HANDLE map) {
+    static bool MadeByAService(HANDLE found) {
         alignas(SECURITY_DESCRIPTOR) BYTE security[SECURITY_DESCRIPTOR_MIN_LENGTH + SECURITY_MAX_SID_SIZE];
         DWORD size = 0;
         PSID owner = nullptr;
         BOOL defaulted = FALSE;
-        return GetKernelObjectSecurity(map, OWNER_SECURITY_INFORMATION, security, sizeof(security), &size) &&
+        return GetKernelObjectSecurity(found, OWNER_SECURITY_INFORMATION, security, sizeof(security), &size) &&
                GetSecurityDescriptorOwner(security, &owner, &defaulted) && owner &&
                (IsWellKnownSid(owner, WinLocalSystemSid) || IsWellKnownSid(owner, WinLocalServiceSid));
     }
