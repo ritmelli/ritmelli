@@ -42,8 +42,8 @@ import { answers, open } from "./transports/local.js";
  * also brings the run, a random text the app picks each time it opens. A run other than the one before reloads the page
  * too, so it never goes on with the code of an app that closed.
  *
- * A PC that sleeps and a network that dies close no connection, and the browser says nothing for about a minute. So a
- * page in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
+ * A PC that sleeps and a network that dies close no connection, and the browser can say nothing for minutes. So a page
+ * in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
  * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails.
  */
 

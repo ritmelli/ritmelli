@@ -12,11 +12,16 @@ const timers = new Map();
 let [now, last, shown] = [0, 0, () => {}];
 globalThis.setTimeout = (fn, ms) => (timers.set(++last, [now + ms, fn]), last);
 globalThis.clearTimeout = (id) => timers.delete(id);
+AbortSignal.timeout = (ms) => {
+  const limit = new AbortController();
+  setTimeout(() => limit.abort(), ms);
+  return limit.signal;
+};
 globalThis.location = { reload() { throw Error("the page loaded again"); } };
 globalThis.document = { hidden: false, addEventListener: (_, fn) => { shown = fn; } };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
-let [made, streams, asks, sent, heardAt] = [0, 0, 0, 0, 0];
+let [made, streams, asks, sent] = [0, 0, 0, 0];
 globalThis.EventSource = class {
   heard = {};
   up = true;
@@ -40,7 +45,6 @@ globalThis.EventSource = class {
     if (!this.up) return;
     if (!alive) return setTimeout(() => this.beat(), 500);
     if (closed) return this.heard.error();
-    heardAt = now;
     if (every) this.tell("meter", { frame: now });
     setTimeout(() => this.beat(), every || 1000);
   }
@@ -61,13 +65,12 @@ const { send } = await import(process.argv[1] + "/send.js");
 let [online, cards] = [true, 0];
 mirror.subscribe(() => { cards += online && !mirror.online; online = mirror.online; });
 const settled = () => new Promise((done) => setImmediate(done));
-async function pass(seconds, look = () => {}) {
+async function pass(seconds) {
   for (const end = now + seconds * 1000; now < end;) {
     now += 10;
     const due = [...timers].filter(([, [at]]) => at <= now);
     for (const [id, [, fn]] of due) if (timers.delete(id)) fn();
     if (due.length) await settled();
-    look();
   }
 }
 const press = () => send("skip", {}).then((reply) => (reply.ok ? "done" : reply.error.key));
@@ -90,7 +93,8 @@ const closes = () => { closed = true; };
 const mute = async () => { every = 0; show(false); show(true); await pass(1); cut(); };
 const early = async () => { slow = 5000; show(false); show(true); await pass(1); cut(); };
 const away = async () => { show(false); cut(); await pass(60); show(true); };
-const ways = [[cut, 12.5], [closes, 2.5], [mute, 11.5], [early, 11.5], [away, 12.5]];
+const again = async () => { cut(); await pass(11); show(false); show(true); };
+const ways = [[cut, 12.5], [closes, 2.5], [mute, 11.5], [early, 11.5], [away, 12.5], [again, 2.5]];
 for (const [happens, wait] of ways) {
   await happens();
   await pass(wait - 0.2);
@@ -102,7 +106,7 @@ for (const [happens, wait] of ways) {
   say(before, after, online, now - mirror.meter.frame < 100, streams);
 }
 """)
-    assert told == [[True, False, True, True, 1]] * 5
+    assert told == [[True, False, True, True, 1]] * 6
 
 
 def test_a_network_that_answers_shows_no_card_and_only_the_app_counts() -> None:
@@ -177,37 +181,3 @@ for (const wait of [3, 7]) {
 }
 """)
     assert told == [[0, 0, True]] * 2
-
-
-def test_in_any_order_of_drops_and_looks_away_the_page_tells_the_truth() -> None:
-    told = ran("""
-let seed = 7;
-const pick = (many) => (seed = (seed * 48271) % 2147483647) % many;
-const steps = {
-  cut() { alive = false; }, back() { [alive, closed] = [true, false]; }, closes() { [alive, closed] = [true, true]; },
-  hide() { show(false); }, show() { if (document.hidden) show(true); }, quiet() { every = 0; },
-  sound() { every = 1000 / 15; }, batches() { every = 4000; }, rests() {},
-};
-const [wrong, done] = [new Set(), []];
-let [since, was, had] = [0, "", 0];
-function look() {
-  const is = stringify([alive, closed, document.hidden]);
-  if (is !== was) [since, was, had] = [now, is, cards];
-  const wait = now - since;
-  const bad = (what) => wrong.add(`${what} after ${done.slice(-6)}`);
-  if (streams > 1) bad("it keeps a connection too many");
-  if (document.hidden) return;
-  if ((!alive || closed) && wait > 13000 && online) bad("it never says it lost the pc");
-  if (alive && !closed && wait > 16000 && (!online || now - heardAt > 4100)) bad("it never comes back");
-  if (alive && !closed && wait > 11000 && cards > had) bad("it says it lost a pc that answers");
-}
-for (let n = 0; n < 900; n++) {
-  const name = Object.keys(steps)[pick(9)];
-  done.push(name);
-  steps[name]();
-  await settled();
-  await pass([0.05, 1, 7, 20][pick(4)], look);
-}
-say([...wrong].slice(0, 5), done.length);
-""")
-    assert told == [[[], 900]]

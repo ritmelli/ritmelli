@@ -43,14 +43,11 @@ export async function command(name, args) {
 
 /** Whether the app answers a small request within ANSWER_MS. */
 export async function answers() {
-  const asked = new AbortController();
-  const limit = setTimeout(() => asked.abort(), ANSWER_MS);
+  const signal = AbortSignal.timeout(ANSWER_MS);
   try {
-    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal: asked.signal })).ok;
+    return (await fetch("/api/contract", { method: "HEAD", cache: "no-store", signal })).ok;
   } catch {
     return false;
-  } finally {
-    clearTimeout(limit);
   }
 }
 
