@@ -54,6 +54,8 @@ def test_an_empty_queue_stops_the_deck_and_a_second_or_late_skip_refuses() -> No
     )
     playing = State().put(PlaybackState(zero, "playing"))
     assert run(playing, Skip()).effects[0] == ReadPosition("save:mock:zero")
+    starved = State().put(PlaybackState(zero, "loading"))
+    assert run(starved, Skip()) == run(playing, Skip())
     late = playing.put(WindowState(closing=True))
     assert run(late, Skip()) == Outcome(late, rejected=Rejected("queue.closing"))
 
@@ -72,7 +74,9 @@ def test_a_skip_forgets_a_dropped_stream_and_a_second_one_keeps_what_loads() -> 
         events=MOVED,
         reply_on=Resolve("mock:one", lane="deck.load"),
     )
-    kept = Outcome(first.state, result=NowPlaying("mock:one", "One"))
-    assert run(first.state, Skip()) == kept
+    kept = NowPlaying("mock:one", "One")
+    assert run(first.state, Skip()) == Outcome(first.state, result=kept)
+    paused = first.state.put(replace(loading, status="paused"))
+    assert run(paused, Skip()) == Outcome(paused, result=kept)
     alone = State().put(replace(queue, items=())).put(deck)
     assert run(alone, Skip()).result == Stopped(stopped=True)
