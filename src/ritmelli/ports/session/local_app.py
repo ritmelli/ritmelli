@@ -3,6 +3,7 @@ import json
 from asyncio import sleep
 from collections.abc import Callable, Mapping
 from contextlib import suppress
+from itertools import count
 
 import aiohttp
 
@@ -24,6 +25,12 @@ RECONNECT_S = Constant(
     why="An app that does not answer is not asked in a tight loop, and one that is"
     " back is heard soon.",
 )
+SENT_AGAIN_WITHIN = Constant(
+    32,
+    "commands",
+    why="The app knows a command sent again by its id, and keeps the last 64 ids of"
+    " the remote role. The other half is for the commands this count does not see.",
+)
 
 
 class NotRemote(PermissionError):
@@ -39,6 +46,7 @@ class LocalApp:
             f"http://127.0.0.1:{port}", headers={REMOTE: token}
         )
         self._following: asyncio.Task[None] | None = None
+        self._numbers = count()
 
     async def follow(self) -> None:
         self._following = asyncio.create_task(self._stay_connected())
@@ -51,9 +59,12 @@ class LocalApp:
     async def post(
         self, name: str, args: Mapping[str, object], request_id: str
     ) -> dict[str, object]:
+        number = next(self._numbers)
         try:
             return await self._sent(name, args, request_id)
         except aiohttp.ClientError:
+            if next(self._numbers) - number > SENT_AGAIN_WITHIN:
+                raise
             return await self._sent(name, args, request_id)
 
     async def close(self) -> None:

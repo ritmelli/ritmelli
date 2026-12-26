@@ -39,13 +39,21 @@ def linked(server: Client | BaseTestServer, /) -> tuple[LocalApp, Told]:
     return app, told
 
 
-def test_a_skip_whose_reply_is_lost_goes_once_more_with_its_id_and_skips_once(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("others", "losses", "tries"), [(31, 1, 2), (31, 2, 2), (32, 1, 1), (64, 1, 1)]
+)
+def test_a_lost_skip_goes_once_more_while_the_app_knows_its_id_and_skips_once(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    others: int,
+    losses: int,
+    tries: int,
 ) -> None:
     given = planted(request)
     keeper, submit = given[0], given[0].submit
     asked: list[web.Request] = []
-    lost = [True, False, True, True]
+    held: Future[Reply] = Future()
+    lost = [held] * losses
 
     def role_of(sent: web.Request, /) -> Role:
         asked.append(sent)
@@ -54,23 +62,30 @@ def test_a_skip_whose_reply_is_lost_goes_once_more_with_its_id_and_skips_once(
     def lossy(*call: Any) -> Future[Reply]:
         reply = submit(*call)
         reply.result(1)
-        if lost.pop(0) and (transport := asked[-1].transport):
-            transport.close()
-        return reply
+        return lost.pop() if lost and call[3] == "skip" else reply
 
-    async def talk(client: Client) -> dict[str, object]:
+    async def talk(client: Client) -> object:
         app, _ = linked(client)
-        reply = await app.post("skip", {}, "one")
-        with pytest.raises(aiohttp.ClientConnectionError):
-            await app.post("skip", {}, "two")
+        skip = asyncio.create_task(app.post("skip", {}, "skip"))
+        while len(lost) == losses and not skip.done():
+            await asyncio.sleep(0)
+        for n in range(others):
+            await app.post("skip", {}, str(n))
+        held.cancel()
+        [ended] = await asyncio.gather(skip, return_exceptions=True)
         await app.close()
-        return reply
+        return ended
 
     monkeypatch.setattr(keeper, "submit", lossy)
-    assert served(given, role_of, talk) == {"ok": True, "rev": 1, "data": {"n": 1}}
-    assert [each.headers[REQUEST_ID] for each in asked] == ["one", "one", "two", "two"]
-    assert [each.headers[REMOTE] for each in asked] == [TOKEN] * 4
-    assert keeper.snapshot().state[Count] == Count(2)
+    ended = served(given, role_of, talk)
+    if losses < tries:
+        assert ended == {"ok": True, "rev": 1, "data": {"n": 1}}
+    else:
+        assert isinstance(ended, aiohttp.ClientConnectionError)
+    ids = [each.headers[REQUEST_ID] for each in asked]
+    assert ids == ["skip", *map(str, range(others)), *["skip"] * (tries - 1)]
+    assert {each.headers[REMOTE] for each in asked} == {TOKEN}
+    assert keeper.snapshot().state[Count] == Count(others + 1)
 
 
 def test_an_answer_with_no_json_fails_at_once_with_no_token_in_its_error() -> None:
