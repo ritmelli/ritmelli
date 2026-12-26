@@ -40,12 +40,13 @@ jobs:
       - name: Proof
         if: ${{ !cancelled() }}
         run: uv run python tools/proof/prove.py
-      - name: The ring layout under g++
+      - name: The two filter layouts under g++
         if: ${{ !cancelled() }}
         run: |
           g++ -std=c++17 -Wall -Wextra -o "$RUNNER_TEMP/describe" filter/abi/describe.cpp
-          "$RUNNER_TEMP/describe" "$RUNNER_TEMP/ring.layout.json"
+          "$RUNNER_TEMP/describe" "$RUNNER_TEMP/ring.layout.json" "$RUNNER_TEMP/raw_voice.layout.json"
           diff -u filter/abi/ring.layout.json "$RUNNER_TEMP/ring.layout.json"
+          diff -u filter/abi/raw_voice.layout.json "$RUNNER_TEMP/raw_voice.layout.json"
       - name: actionlint
         if: ${{ !cancelled() }}
         run: |

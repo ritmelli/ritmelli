@@ -13,8 +13,8 @@ import { PRESSABLE, pressUnderFinger } from "../pieces/press.js";
 import { mount as queue, playsRow } from "../pieces/queue/piece.js";
 import { mount as quick } from "../pieces/quick/piece.js";
 import { refract } from "../pieces/refraction.js";
-import { mount as search } from "../pieces/search/piece.js";
-import { mount as shelf } from "../pieces/shelf/piece.js";
+import { cancels, mount as search, playsLine } from "../pieces/search/piece.js";
+import { mount as shelf, playsRecord } from "../pieces/shelf/piece.js";
 import { mount as visor } from "../pieces/visor/piece.js";
 
 /** @import { Tools } from "../main.js" */
@@ -106,23 +106,22 @@ export function mount(root, tools) {
   row.append(mute, ...opens);
   root.append(places.mini_header, ...Object.values(panes), row, places.offline);
   document.body.dataset.pane = shown;
-  miniHeader(places.mini_header, tools);
-  devices(places.devices, tools);
+  const { open: openPlayer } = miniHeader(places.mini_header, tools);
+  const { open: devicesKey } = devices(places.devices, tools);
   effects(places.effects, tools);
   mix(places.mix, tools);
   nextLine(places.next_line, tools);
   offline(places.offline, tools);
-  player(places.player, tools);
+  const { crossing } = player(places.player, tools);
   queue(places.queue, tools);
   quick(places.quick, tools);
-  search(places.search, tools);
+  const { field } = search(places.search, tools);
   shelf(places.shelf, tools);
-  /** @type {HTMLElement} */ (places.player.querySelector(".crossing")).append(places.visor);
+  crossing.append(places.visor);
   visor(places.visor, tools);
-  pressUnderFinger(places.devices, "#devices > button");
+  pressUnderFinger(places.devices, "button", false, (key) => key === devicesKey);
   pressUnderFinger(root, PRESSABLE);
   pressUnderFinger(row, "button");
-  const field = /** @type {HTMLInputElement} */ (places.search.querySelector("input"));
 
   /**
    * Shows one pane, names it in the data-pane of the body and in a ritmelli:pane event on the document, for the pieces
@@ -158,13 +157,12 @@ export function mount(root, tools) {
   }
   openSearch.addEventListener("click", () => show("search"));
   places.search.addEventListener("click", (event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    const cancel = Boolean(target?.closest(".cancel"));
-    if (target?.closest("button.line") || (cancel && shown === "search")) show("player");
+    const cancel = cancels(event.target);
+    if (playsLine(event.target) || (cancel && shown === "search")) show("player");
     else if (cancel) panes.shelf.focus({ preventScroll: true });
   });
   places.shelf.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest(".records .play")) show("player");
+    if (playsRecord(event.target)) show("player");
   });
   places.queue.addEventListener("click", (event) => {
     if (playsRow(event.target)) show("player");
@@ -192,7 +190,7 @@ export function mount(root, tools) {
     if (reducedMotion.matches || !("startViewTransition" in document)) show(name);
     else document.startViewTransition(() => show(name));
   }
-  /** @type {HTMLElement} */ (places.mini_header.querySelector(".open")).addEventListener("click", () => morph("player"));
+  openPlayer.addEventListener("click", () => morph("player"));
   places.next_line.addEventListener("click", () => morph("queue"));
   onEscape("pane", () => shown !== "player", () => morph("player"));
 

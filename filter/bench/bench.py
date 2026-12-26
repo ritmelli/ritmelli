@@ -2,7 +2,9 @@
 with no audio service. `build.ps1` builds the DLL this module loads."""
 
 import ctypes
+import uuid
 from collections.abc import Callable
+from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 
@@ -11,12 +13,20 @@ from numpy.typing import NDArray
 
 from ritmelli.audio.messages import RATE
 
+BUILT = ContextVar("BUILT", default=Path(__file__).parent / "out" / "bench.dll")
+
+
+def dll() -> ctypes.CDLL:
+    """The build that `BUILT` names, one per context, so that two can take turns."""
+    return loaded(BUILT.get())
+
 
 @cache
-def dll() -> ctypes.CDLL:
-    built = ctypes.CDLL(str(Path(__file__).parent / "out" / "bench.dll"))
+def loaded(path: Path) -> ctypes.CDLL:
+    built = ctypes.CDLL(str(path))
     built.bench_make.restype = ctypes.HRESULT
     built.bench_lock.restype = ctypes.HRESULT
+    built.bench_voice_only.restype = ctypes.HRESULT
     return built
 
 
@@ -36,15 +46,22 @@ def meanwhile(first: Callable[[], None], second: Callable[[], None]) -> None:
 class Bench:
     """An instance of the filter, open on the ring of that name, as Windows makes one
     for each program that opens a microphone. With None for `microphone`, its GUID, the
-    instance does not know which one it is on."""
+    instance does not know which one it is on. With `host`, it is the host, with a fake
+    vendor effect inside that turns each sample whose size is under 0.25 into zero."""
 
     def __init__(
-        self, ring: str, microphone: str | None, rate: int = RATE, channels: int = 1
+        self,
+        ring: str,
+        microphone: str | None,
+        rate: int = RATE,
+        channels: int = 1,
+        host: bool = False,
     ) -> None:
         self._rate = rate
         self._handle = ctypes.c_void_p()
         made = ctypes.byref(self._handle)
-        dll().bench_make(ring, ctypes.c_float(rate), channels, rate, microphone, made)
+        hz = ctypes.c_float(rate)
+        dll().bench_make(ring, hz, channels, rate, microphone, host, made)
 
     def block(
         self, voice: NDArray[np.float32], silent: bool = False
@@ -58,6 +75,21 @@ class Bench:
             self._instance(), voice.ctypes, heard.ctypes, ctypes.byref(frames), silent
         )
         return heard[: frames.value].tolist(), bool(marked)
+
+    def voice_only(self, on: bool) -> None:
+        """Leave the voice effect and the music to the host, as the filter does on a
+        microphone that has one, or take them back. A host raises."""
+        dll().bench_voice_only(self._instance(), on)
+
+    def answers(self, interface: str) -> bool:
+        """Whether Windows gets the interface of that IID from the instance."""
+        return bool(dll().bench_answers(self._instance(), interface))
+
+    def clsid(self) -> str:
+        """The CLSID under which the instance says it is registered."""
+        given = ctypes.create_string_buffer(16)
+        dll().bench_clsid(self._instance(), given)
+        return f"{{{uuid.UUID(bytes_le=given.raw)}}}".upper()
 
     def unlock(self) -> None:
         """Close the microphone. The instance leaves the ring and stays alive."""
@@ -77,3 +109,39 @@ class Bench:
         if not self._handle:
             raise ValueError("close already freed this filter")
         return self._handle
+
+
+class RawVoice:
+    """An instance of the filter with that `owner` as its id, as the raw voice area sees
+    one. It starts closed, or open at `at`, where the test has plain memory for it."""
+
+    def __init__(self, owner: int, at: int | None = None) -> None:
+        self._made = ctypes.c_void_p()
+        made = ctypes.byref(self._made)
+        dll().bench_raw_make(owner, ctypes.c_void_p(at), made)
+
+    def write(
+        self, voice: NDArray[np.float32], now: int, later: int, *about: int
+    ) -> None:
+        """Give it one block of the microphone, a row per frame. Its clock says `now` at
+        the start of the block, and `later` when it looks again. `about` is the voice
+        permission, the hash of the microphone and its rate."""
+        block = voice.ctypes, *voice.shape
+        readings = ctypes.c_int64(now), ctypes.c_int64(later)
+        dll().bench_raw_write(self._made, *block, *readings, *about)
+
+    def free(self, now: int) -> None:
+        """What a block with a permission of 0 calls in place of `write`: give the place
+        back, or only beat in the wait."""
+        dll().bench_raw_free(self._made, ctypes.c_int64(now))
+
+    def open(self, name: str, access: str) -> int | None:
+        """Open the area of that name. Returns where its memory is, or None when the
+        area stays closed."""
+        area = ctypes.c_void_p()
+        dll().bench_raw_open(self._made, name, access, ctypes.byref(area))
+        return area.value
+
+    def close(self, now: int) -> None:
+        """Close the area. A second close does nothing."""
+        dll().bench_raw_close(self._made, ctypes.c_int64(now))

@@ -1,7 +1,9 @@
 """What crosses into the sound thread and out of it, and how. Seven ways:
 
 1. Keeper to sound: commands, ready and serializable data, in a queue with no lock,
-   with the keeper as its one producer.
+   with the keeper as its one producer. For the session, the mute and the shared voice
+   also hold at once: each lap reads them in `Lap.sharing`, which the keeper replaces
+   whole. The queue waits for the next block, and a filter that stalls holds it back.
 2. Sound to keeper: events, in a queue with no lock that the pump empties 15 times a
    second. The sound thread never wakes another thread.
 3. Sound to screens: the meter, a last value that may be lost. It is not state.
@@ -114,6 +116,11 @@ class CutVoice(AudioCommand):
 
 
 @dataclass(frozen=True)
+class ShareVoice(AudioCommand):
+    on: bool
+
+
+@dataclass(frozen=True)
 class MicRate(AudioEvent):
     hz: int
 
@@ -163,6 +170,11 @@ class Moved(AudioEvent):
 class Starved(AudioEvent):
     token: int
     frame: int
+
+
+@dataclass(frozen=True)
+class Fed(AudioEvent):
+    token: int
 
 
 @dataclass(frozen=True)
