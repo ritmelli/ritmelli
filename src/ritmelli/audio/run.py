@@ -58,6 +58,7 @@ from ritmelli.audio.effects import (
     SilenceQuickSounds,
     StopDeck,
     SwapStream,
+    ToneSent,
     TransitionEnded,
     TransitionFailed,
     TransitionMissed,
@@ -107,6 +108,7 @@ from ritmelli.audio.messages import (
     Started,
     StartTransition,
     Tone,
+    ToneTaken,
     TransitionLate,
     Unload,
 )
@@ -177,6 +179,7 @@ class Attached:
         self.monitor_voice = MonitorVoice(on=False, level=0.0)
         self.monitor_music = MonitorMusic(on=False, level=0.0)
         self.quick_sounds: dict[int, PlayQuickSound] = {}
+        self.tones: dict[int, SendTestTone] = {}
         self.presets: dict[int, SendVoicePreset] = {}
         self.readers = 0
         self.whole_token = 0
@@ -309,7 +312,7 @@ def _on_transition(attached: Attached, event: AudioEvent) -> None:
         ) is not None:
             attached.post(TransitionMissed(armed.arm))
         case _:
-            _on_quick_sound(attached, event)
+            _on_top(attached, event)
 
 
 def _ending(attached: Attached, token: int) -> ArmTransition | None:
@@ -336,12 +339,14 @@ def _aim(attached: Attached, lufs: float) -> None:
     attached.lufs = lufs
 
 
-def _on_quick_sound(attached: Attached, event: AudioEvent) -> None:
+def _on_top(attached: Attached, event: AudioEvent) -> None:
     match event:
         case QuickSoundDone():
             asked = attached.quick_sounds.pop(event.token)
             if event.ended:
                 attached.post(QuickSoundEnded(asked))
+        case ToneTaken():
+            attached.post(ToneSent(attached.tones.pop(event.token), event.readers))
         case _:
             pass
 
@@ -582,8 +587,11 @@ def duck_music(effect: DuckMusic, _emit: Emit, /) -> None:
 
 
 @runs(SendTestTone, rail="sound")
-def send_test_tone(_effect: SendTestTone, _emit: Emit, /) -> None:
-    _sound().sound.send(Tone())
+def send_test_tone(effect: SendTestTone, _emit: Emit, /) -> None:
+    attached = _sound()
+    token = next(attached.tokens)
+    attached.tones[token] = effect
+    attached.sound.send(Tone(token))
 
 
 @runs(PlayQuickSound, rail="sound")
