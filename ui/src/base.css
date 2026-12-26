@@ -15,7 +15,7 @@
   --coral: #F2735E;
 }
 
-* { box-sizing: border-box; }
+*, ::before, ::after { box-sizing: border-box; }
 html { background: var(--graphite); -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {

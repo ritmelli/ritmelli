@@ -82,6 +82,7 @@ def download(
 
     chosen = client.options() | {
         "noplaylist": True,
+        "playlist_items": "1",
         "noprogress": True,
         "format": "bestaudio/best",
         "outtmpl": str(folder / "%(id)s.%(ext)s"),

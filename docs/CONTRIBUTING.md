@@ -235,9 +235,10 @@ that line on the current head, so a push after the proof asks for the proof agai
 base, also when it resolved a conflict: then the step names the head the proof ran on.
 
 The `Proof` step of the Check runs `tools/proof/prove.py`. It starts the app with `--mock`: every effect but those of
-`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on three free ports
-of `127.0.0.1`: one for `pc`, one for `phone`, and one for `public`, where the cookie of a paired phone gives `phone`.
-The `remote` goes in through the `pc` port, with a token. The step reads the commands from `GET /api/contract`:
+`storage` in a script with `restart = true` (below) is answered from memory, and the app listens on four free ports
+of `127.0.0.1`: one for `pc`, one for `phone`, one for `public`, where the cookie of a paired phone gives `phone`, and
+one named `hosted`, where the page opens as `remote`. The step sends as `remote` through the `pc` port, with a token.
+It reads the commands from `GET /api/contract`:
 
 - a shell answers 501 to `{}`, through the first of its roles among `pc`, `phone` and `remote`;
 - a filled command answers its `example` with 200, or with 409 for a refusal, through each of its roles but `public`,
@@ -345,11 +346,14 @@ A rule enters only with two real cases, so the lint grows with the problems that
 
 Each finding is one issue titled `finding: <name>`, with the label `finding`. Only `tools/finding.py` writes it.
 Each occurrence adds the PR, the file, the line, the command and its output.
-The command and the output go out with no folder of the machine that records them: a path in the clone reads from its
-root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as stand-ins, which the
-dry run prints. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&` or
-`;`, goes; a `cd` into another folder stays.
+The command, the output and the path of `--file` go out with no folder of the machine that records them: a path in the
+clone reads from its root, and the temp folder, in the form `tempfile.gettempdir()` gives, and the home folder show as
+stand-ins, which the dry run prints. The folder that pytest names after the user, `pytest-of-<user>`, shows as `pytest`
+after any folder. A `cd` into the root of the clone at the start of the command, bare or in quotes and followed by `&&`
+or `;`, goes; a `cd` into another folder stays.
 A folder of another machine, where the command ran, goes out as it is.
+A path that the tool cut short as it printed it, as pytest does in its short summary, can keep the start of the user
+name: read the dry run before you record.
 
 Record a finding after its command ran again and reproduced, with that output saved to a file.
 Fill in the upper-case words. KIND is bug, leftover or rule, or pattern for what the review lists apart.
@@ -388,7 +392,6 @@ uv run python tools/finding.py record --name commented-out-code --kind leftover 
 ```
 
 ```text
-would ensure labels finding, promote, rule-missed
 would create issue finding: commented-out-code
 ```
 
