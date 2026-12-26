@@ -11,6 +11,7 @@ from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.ops.video_title import video_title
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.library.tuning import COVER_STEP
+from ritmelli.features.playback.ops.plays import plays
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.clock.effects import Wait, Waited
@@ -32,8 +33,10 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     if event.of.lane == "library.analyze" and library.analyzing is not None:
         return _look_again(state, library.analyzing)
     match deck:
-        case PlaybackState(track=Track(ref=ref), status="playing") if (
-            ref == library.listen_ref and event.of.lane == "library.listen"
+        case PlaybackState(track=Track(ref=ref)) if (
+            plays(deck)
+            and ref == library.listen_ref
+            and event.of.lane == "library.listen"
         ):
             record = played(state, ref)
         case _:
