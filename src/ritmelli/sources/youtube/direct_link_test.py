@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 from yt_dlp import YoutubeDL
@@ -32,8 +32,6 @@ PLAYERS = {
 
 
 class Sounds(http.server.BaseHTTPRequestHandler):
-    cut: ClassVar[list[int]] = []
-
     def do_GET(self) -> None:
         sound = f"http://{self.headers['Host']}{self.path}/sound.mp3"
         page = PLAYERS.get(self.path.rpartition("/")[2], "").replace("SOUND", sound)
@@ -46,7 +44,7 @@ class Sounds(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html" if page else "audio/wav")
         self.send_header("Content-Length", str(len(body) - first))
         self.end_headers()
-        self.wfile.write(body[first:][: Sounds.cut.pop() if Sounds.cut else None])
+        self.wfile.write(body[first:][: cuts.pop() if cuts else None])
 
 
 @pytest.fixture
@@ -71,6 +69,7 @@ def test_links_that_end_the_same_way_keep_their_own_sound_under_the_stream_id(
     assert sounds == [f"/{place}".encode() for place in places]
 
 
+cuts = list[int]()
 ID = "UGlrF9o9b-Q"
 WHOLE = {name: f"/{name}/{ID[:9] * 300}".encode() for name in ("Youtube", "BitChute")}
 OLD = WHOLE["BitChute"]
@@ -199,6 +198,7 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
         (ID, "Youtube", False, others, others),
         (ID, "Youtube", True, {}, {f"{ID}.webm": start}),
         (link, "BitChute", False, {}, {f"{ID}~BitChute.webm.part": OLD[:1024]}),
+        (link[:-3], "BitChute", False, old, old | {f"{ID[:9]}.webm.part": OLD[:1024]}),
     ]
     ends: list[tuple[type[Exception], Callable[[float], None], list[int]]] = [
         (UnavailableVideoError, closed, []),
@@ -211,7 +211,7 @@ def test_a_cut_download_of_youtube_leaves_no_file_unless_it_has_its_own_folder(
             folder.mkdir()
             for file, data in before.items():
                 (folder / file).write_bytes(data)
-            Sounds.cut.extend(cut)
+            cuts.extend(cut)
             with pytest.raises(error, match=r"the app closed|bytes read"):
                 download(target, folder, progress, temporary=temporary)
             assert kept(folder) == left
