@@ -69,8 +69,6 @@ def test_a_line_that_only_holds_the_text_of_ours_tells_nothing(
 def test_a_log_that_grows_in_a_read_loses_no_line_and_a_second_setup_begins_it_again(
     folder: Path, tmp_path: Path, recorded: Told, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The log has some bytes, and more come after each piece the app reads."""
-
     def grown(read: Callable[[], bytes], _end: bytes) -> Iterator[bytes]:
         while piece := read():
             (folder / LOG).write_bytes(whole[: next(sizes)])

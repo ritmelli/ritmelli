@@ -50,11 +50,13 @@ def reads(name: str, /) -> Callable[[Reader], None]:
 def changed(file: Path, bookmark: Json, /) -> tuple[str, bytes] | None:
     """The digest and all of a file that holds only the last state. None when it is not
     there, or when the bookmark is its digest. One past MOST_BYTES is damaged."""
-    if not file.exists():
+    try:
+        with file.open("rb") as opened:
+            told = opened.read(MOST_BYTES + 1)
+    except FileNotFoundError:
         return None
-    if file.stat().st_size > MOST_BYTES:
+    if len(told) > MOST_BYTES:
         raise ValueError
-    told = file.read_bytes()
     digest = hashlib.sha256(told).hexdigest()
     return None if digest == bookmark else (digest, told)
 
