@@ -18,8 +18,8 @@ from ritmelli.features.devices.on_devices_opened_names_test import (
     ("chosen", "lane", "gives", "again"),
     [
         (("Usb", ""), HEADPHONES, ("Mic", None), ("Usb", None)),
-        (("default", ""), HEADPHONES, ("Usb", None), ("default", None)),
-        (("Usb", "default"), MIC, ("Usb", "Buds"), ("Usb", "default")),
+        (("default", "Set"), HEADPHONES, ("Usb", "Set"), ("default", "Set")),
+        (("Cam", "default"), MIC, ("Cam", "Buds"), ("Cam", "default")),
         (("Usb", "Phones"), MIC, ("Usb", "Phones"), None),
     ],
 )

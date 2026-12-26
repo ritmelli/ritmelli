@@ -1,19 +1,37 @@
 from dataclasses import replace
 
 from ritmelli.features.devices.ops.moved_since_start import moved_since_start
-from ritmelli.features.devices.ops.wanted import DEFAULT, is_one_of, wanted_after_choice
+from ritmelli.features.devices.ops.wanted import DEFAULT, wanted
 from ritmelli.features.devices.ops.warned import warned
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.kernel import Outcome, Result, State, on
 from ritmelli.ports.sound_device.effects import DevicesOpened, OpenDevices
 from ritmelli.storage.effects import SaveSettings
 
+Name = str | None
+
+
+def _kept(wish: Name, said: Name, opened: Name, here: tuple[Name, ...], /) -> Name:
+    named_and_not_listed = DEFAULT == wish != said
+    listed = str(opened).lower() in [str(each).lower() for each in here]
+    return opened if named_and_not_listed and listed else wish
+
 
 def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
     devices = state[DevicesState]
-    if not devices.inputs:
+    setup_ended, same_list = devices.list_reopens < 0, devices.list_reopens > 0
+    if not devices.inputs and not setup_ended:
         return ()
-    kept, same_list = wanted_after_choice(state), devices.list_reopens > 0
+    inputs = (devices.active_mic,) if same_list else devices.inputs
+    outputs = (devices.active_headphones,) if same_list else devices.outputs
+    mic_said = DEFAULT if asked.lane == "devices.choose_headphones" else asked.mic
+    said = DEFAULT if asked.lane == "devices.choose_mic" else asked.headphones
+    kept = wanted(state)
+    kept = replace(
+        kept,
+        mic=_kept(kept.mic, mic_said, devices.active_mic, inputs),
+        headphones=_kept(kept.headphones, said, devices.active_headphones, outputs),
+    )
     mics, outputs = [DEFAULT, devices.active_mic], [DEFAULT, devices.active_headphones]
     if same_list:
         mics, outputs = [*mics, asked.mic], [*outputs, asked.headphones]
@@ -22,9 +40,9 @@ def _again(state: State, asked: OpenDevices, /) -> tuple[OpenDevices, ...]:
         or DEFAULT == devices.chosen_mic != asked.mic
         or DEFAULT == devices.chosen_headphones != asked.headphones
     )
-    stays = is_one_of(kept.mic, *mics) and is_one_of(kept.headphones, *outputs)
+    stays = kept.mic in mics and kept.headphones in outputs
     moved = default_since and moved_since_start(state, kept)
-    return () if stays and not moved else (kept,)
+    return () if stays and not moved and not setup_ended else (kept,)
 
 
 @on(DevicesOpened)

@@ -23,7 +23,7 @@ LISTED = DevicesState(
 FOLLOWS = replace(LISTED, chosen_headphones="default")
 SAME_LIST = replace(LISTED, list_reopens=1)
 PRO = replace(LISTED, inputs=("Mic", "Usb Pro"), outputs=("Buds Pro", "Phones"))
-USB_PRO = replace(PRO, chosen_mic="Usb")
+RENAMED = replace(LISTED, inputs=("Mic", "USB"), outputs=("BUDS", "Phones"))
 NO_NAME = replace(FOLLOWS, chosen_mic="default", default_input="", default_output="")
 Names = tuple[str, str | None]
 
@@ -51,8 +51,8 @@ def answer(mic: str, headphones: str, again: Names | None = None) -> tuple[Effec
         (FOLLOWS, MIC, ("us", "default"), ("Usb", "Buds"), ("Usb", "default")),
         (SAME_LIST, BOTH, ("Usb", "Phones"), ("Usb 2", "Phones 2"), None),
         (LISTED, MIC, ("Usb", "Buds"), ("Usb", "Buds Pro"), ("Usb", "Buds")),
-        (PRO, MIC, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), None),
-        (USB_PRO, HEADPHONES, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), None),
+        (PRO, MIC, ("Usb", "Buds"), ("Usb Pro", "Buds Pro"), ("Usb Pro", "default")),
+        (RENAMED, BOTH, ("Usb", "Buds"), ("Usb", "Buds"), None),
         (NO_NAME, BOTH, ("default", "default"), ("", ""), None),
     ],
 )
