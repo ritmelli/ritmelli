@@ -10,6 +10,9 @@ from unicodedata import normalize
 import pytest
 
 TOOLS = Path(__file__).parent
+PYTEST_INI = configparser.ConfigParser()
+PYTEST_INI.read(TOOLS.parent / "pytest.ini", encoding="utf-8")
+COLLECTED = PYTEST_INI["pytest"]["python_files"].split()
 PLACES = (
     "mutation/mutate.py",
     "lint/run.py",
@@ -52,7 +55,6 @@ PLANTED = {
     "src/b/size_check.py": "from size import size\n\n\ndef test_size():\n    size(2)\n",
     "src/c/one_test.py": COPIED,
     "src/d/two_test.py": COPIED,
-    "src/ritmelli/features/deck/play.py": PLAY,
     "src/ritmelli/features/deck/play_check.py": FOUR_PLAYS,
     "src/ritmelli/machine/installed.py": NAMED,
     "src/ritmelli/storage/legacy/folder.py": "",
@@ -66,7 +68,6 @@ FOUND = {
         "src/b/size.py",
         "src/c/one_test.py",
         "src/d/two_test.py",
-        "src/ritmelli/features/deck/play.py",
         "src/ritmelli/machine/installed.py",
     ],
     "mutate.survivors": [
@@ -190,18 +191,14 @@ def test_each_place_takes_the_test_files_from_a_planted_pytest_ini(
 
 
 def test_places_holds_each_tool_that_reads_python_files() -> None:
-    pytest_ini = (TOOLS.parent / "pytest.ini").read_text("utf-8")
-    tests = re.findall("python_files = (.+)", pytest_ini)[0].split()
-    tools = [p for p in TOOLS.rglob("*.py") if not any(map(p.match, tests))]
+    tools = [p for p in TOOLS.rglob("*.py") if not any(map(p.match, COLLECTED))]
     readers = [p for p in tools if "python_files" in p.read_text("utf-8")]
     found = sorted(p.relative_to(TOOLS).as_posix() for p in readers)
     assert found == sorted((*PLACES, LAYOUT))
 
 
 def test_ruff_exempts_as_tests_the_files_pytest_collects() -> None:
-    pytest_ini = configparser.ConfigParser()
-    pytest_ini.read(TOOLS.parent / "pytest.ini", encoding="utf-8")
-    collected = [f"**/{p}" for p in pytest_ini["pytest"]["python_files"].split()]
+    collected = [f"**/{p}" for p in COLLECTED]
     ruff = tomllib.loads((TOOLS.parent / "ruff.toml").read_text("utf-8"))
     ignores = ruff["lint"]["per-file-ignores"]
     exempt = sorted(

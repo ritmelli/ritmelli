@@ -61,8 +61,8 @@ OFF_THE_PAGE = """\
 """
 
 
-def flagged(first: int, source: str) -> list[int]:
-    found = rule.check(Path("ui/src/a.js"), ast.parse(""), "\n" * (first - 1) + source)
+def flagged(source: str) -> list[int]:
+    found = rule.check(Path("ui/src/a.js"), ast.parse(""), source)
     return [line for line, _ in found]
 
 
@@ -71,13 +71,13 @@ def test_it_flags_each_occurrence_where_it_makes_the_canvas(pr: str) -> None:
     _, first, source, name = CASES[pr]
     found = rule.check(Path(), ast.parse(""), "\n" * (first - 1) + source)
     assert found == [(first, rule.MESSAGE.format(name))]
-    assert flagged(first, f"{source}{name}{LISTENER}, draw);\n") == []
+    assert flagged(f"{source}{name}{LISTENER}, draw);\n") == []
 
 
 def test_a_canvas_passes_with_its_listener_and_fails_without() -> None:
-    heard = {form: flagged(1, source) for form, (source, _) in FORMS.items()}
+    heard = {form: flagged(source) for form, (source, _) in FORMS.items()}
     deaf = {
-        form: flagged(1, source.replace(LISTENER, "", 1))
+        form: flagged(source.replace(LISTENER, "", 1))
         for form, (source, _) in FORMS.items()
     }
     assert heard == {form: [] for form in FORMS}
@@ -85,11 +85,11 @@ def test_a_canvas_passes_with_its_listener_and_fails_without() -> None:
 
 
 def test_a_canvas_put_on_the_page_another_way_is_flagged_unless_it_listens() -> None:
-    assert flagged(1, WAYS) == [1, 2, 3, 4]
+    assert flagged(WAYS) == [1, 2, 3, 4]
 
 
 def test_a_canvas_kept_off_the_page_passes() -> None:
-    assert flagged(1, OFF_THE_PAGE) == []
+    assert flagged(OFF_THE_PAGE) == []
 
 
 def test_it_reads_each_script_of_src_and_none_outside(tmp_path: Path) -> None:
