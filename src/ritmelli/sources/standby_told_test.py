@@ -162,19 +162,25 @@ def test_an_address_that_fails_after_its_file_tells_nothing_more_of_the_file(
     events: list[Event] = []
     play_what_came(monkeypatch, events.append)(SourceGone(BOT))
     assert capsys.readouterr().err == "autoplay: SourceGone preparing abcdefghijk\n"
-    for error in (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT)):
+    keeper = Recording(discover(ritmelli.features), {}, LOADING)
+    now = keeper.snapshot()
+    later = now._replace(state=State())
+    monkeypatch.setattr(keeper, "snapshot", Mock(side_effect=[now, now, now, later]))
+    errors = (SourceFailed(BOT), SourceQuit(BOT), KeyError(BOT), TypeError(BOT))
+    turns = [(error, events.append) for error in errors]
+    for error, emit in (*turns, (SourceFailed(BOT), keeper.post)):
         plant_ask(monkeypatch, error)
         standby.kept[DECK.ref].can_stream = True
-        run.resolve(BACKUP, events.append)
+        run.resolve(BACKUP, emit)
         said = f"autoplay: {type(error).__name__} preparing abcdefghijk\n"
         assert capsys.readouterr().err.startswith(said)
     growing, *again = events
     assert isinstance(growing, Resolved)
-    assert again == [ResolveFailed(BACKUP, "403")] * 4
+    assert again + keeper.posted == [ResolveFailed(BACKUP, "403")] * 5
     told = [each.get("code") or each["where"] for each in recorded]
     asked = ("source.stream_refused", "source.stream_quit", "resolve", "resolve")
     then = [each for how in asked for each in (how, "source.stream_no_standby")]
-    assert told == ["standby.quit", *then]
+    assert told == ["standby.quit", *then, "source.stream_refused"]
 
 
 def test_a_child_that_ends_without_an_answer_is_late_from_just_before_its_limit(
