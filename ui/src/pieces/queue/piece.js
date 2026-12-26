@@ -129,10 +129,10 @@ export function playsRow(target) {
  * may have put another row under the pointer. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
- * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
- * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
- * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
- * key that opens the search.
+ * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, or
+ * one while it is on, and Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the
+ * similar ones. On the desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what
+ * plays next, with a key that opens the search.
  * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
  * entry is still in the queue.
  * Shuffle, Clear and Save show only to a role that may send them. When the last entry leaves with the focus in it, the
@@ -200,7 +200,7 @@ export function mount(root, { send, mirror, t }) {
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     clear.hidden = !mirror.caps.includes("clear");
-    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < 2;
+    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < (mirror.state.queue?.shuffle ? 1 : 2);
     drawShuffle();
     drawRepeat?.();
     off.hidden = on !== false || fresh;
