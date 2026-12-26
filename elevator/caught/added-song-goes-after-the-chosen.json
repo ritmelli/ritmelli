@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/features/queue/ops/place_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T14:04:53+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "93df7d0a5095f792529bb4b575708d096eade3c9b1a0d468d9062de492a367e3"
+  "fingerprint": "5c8b46f911d9d9b4baca7b9abf761424aebe8124875e585c73c81f4c3cfdc7a8"
 }
