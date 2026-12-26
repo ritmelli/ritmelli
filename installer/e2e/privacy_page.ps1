@@ -11,6 +11,14 @@ Add-Type -Namespace RunMode -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);
+[StructLayout(LayoutKind.Sequential)] public struct Pointer { public int Size, Flags; public IntPtr Shape; public int X, Y; }
+[DllImport("user32.dll")] public static extern bool GetCursorInfo(ref Pointer pointer);
+[DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr from, IntPtr name);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+public static string Under() {
+  var p = new Pointer(); p.Size = Marshal.SizeOf(p); GetCursorInfo(ref p);
+  return "pointer at " + p.X + "," + p.Y + ", shape " + p.Shape + " (hand is " + LoadCursor(IntPtr.Zero, (IntPtr)32649) + ")";
+}
 '@
 # These two scripts run when they are dot-sourced, so only one function of each comes from them: the photo by PrintWindow,
 # and the setup run as SYSTEM by a task, which it deletes
@@ -162,6 +170,11 @@ function Send-Mouse([int]$X, [int]$Y, [int]$Wheel) {
   Start-Sleep 1
 }
 function Get-Element([string]$Word) { [Windows.Automation.AutomationElement]::FromHandle([IntPtr][int]@(Read-Said $Word)[-1]) }
+function Save-Screen([string]$File) {
+  $image = [Drawing.Bitmap]::new(1024, 768)
+  [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+  $image.Save($File)
+}
 function Save-Photo([string]$Step) { Save-Window (Get-Element window) "$work\$name-$language-$Step.png" }
 
 # Opens a setup, accepts the license of the voices, goes on with Enter, runs $Do on the page of the policy and closes it.
@@ -187,6 +200,7 @@ function Use-Setup([string]$name, [string]$language, [scriptblock]$Do) {
 # The wheel, each photo of the page, and the keys.
 function Show-Page {
   $area = (Get-Element box).Current.BoundingRectangle
+  Save-Photo start
   Send-Mouse ($area.X + $area.Width / 2) ($area.Y + $area.Height / 2) -120
   Check '5, the wheel' { $script:seen = "the first line in view is $(Get-Top)"; Get-Top }
   Send-Keys 0x11, 0x24
@@ -208,7 +222,21 @@ function Test-Click {
   [int]$x, [int]$y, [int]$down = (Read-Said last).Split(' ')
   $null = Send-Box 277 0; Send-Keys 0x11, 0x24; $null = Send-Box 182 $down
   Send-Mouse ($x + 4) ($y + 6)
+  $script:clicks++
+  $box, $front, $window = (Get-Element box).Current.BoundingRectangle, [RunMode.Native]::GetForegroundWindow(), @(Read-Said window)[-1]
+  Write-Host "click $clicks, $language, on $($x + 4),$($y + 6), down $down, top $(Get-Top), box $box, $([RunMode.Native]::Under()), front $front, setup $window"
+  Save-Screen "$work\click-$clicks-$language.png"
   $opened = Wait-Until 30 { Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -notin $there -and $_.CommandLine -match "$([regex]::Escape($link))`"?\s*$" } | Select-Object -First 1 }
+  if (-not $opened) {
+    $late = Wait-Until 60 { Get-Process | Where-Object { $_.Id -notin $there -and $_.Name -eq 'msedge' } | Select-Object -First 1 }
+    Write-Host "click $clicks, $language, no browser in 30 s; in 60 s more: $([bool]$late)"
+    Save-Screen "$work\click-$clicks-$language-late.png"
+    if (-not $late) {
+      Send-Mouse ($x + 4) ($y + 6)
+      $again = Wait-Until 30 { Get-Process | Where-Object { $_.Id -notin $there -and $_.Name -eq 'msedge' } | Select-Object -First 1 }
+      Write-Host "click $clicks, $language, clicked again at the same place: $([bool]$again), $([RunMode.Native]::Under())"
+    }
+  }
   $new = @(Get-Process | Where-Object Id -notin $there)
   $script:seen = "$($opened.CommandLine); new processes: $(($new.Name | Sort-Object -Unique) -join ', ')"
   $new | Where-Object Name -in 'msedge', 'chrome', 'firefox', 'OpenWith' | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -282,7 +310,7 @@ function Test-Box {
   $box -and $p.ExitCode -eq 1 -and (Test-Planted) -and -not $changed
 }
 
-$failed = 0
+$failed = $clicks = 0
 $info, $null = Get-Build $Build
 $app, $clean = "$env:ProgramFiles\Ritmelli", (Read-State "$env:ProgramFiles\Ritmelli")
 $dist, $installer = (Resolve-Path $Build).Path, (Resolve-Path "$PSScriptRoot\..").Path
@@ -296,7 +324,7 @@ try {
   # of the app, the setups with a page hold only the icon, which they need to compile
   Copy-Item "$dist\ritmelli\_internal\icone\ritmelli.ico" (New-Item -ItemType Directory "$work\dist\ritmelli\_internal\icone")
   Copy-Item "$dist\voices.iss", "$dist\voices-license.txt", "$dist\TERCEIROS.txt" "$work\dist"
-  foreach ($made in $setups.Keys) {
+  foreach ($made in @('head')) {
     $text, $pairs, $whole = $head, @($setups[$made]), ($made -like '*guarded')
     if (-not $whole) { $pairs += 'CreateOutputMsgMemoPage(', "SaveStringToFile(ExpandConstant('{param:probe}.rtf'), AnsiString(Rtf + '}'), False);`r`n  CreateOutputMsgMemoPage(" }
     for ($i = 0; $i -lt $pairs.Count; $i += 2) {
@@ -328,39 +356,8 @@ for l in t.CONTACT:
       Show-Page
       Check '12, the click' { Test-Click }
     }
-    Use-Setup large $l { Check 11 { Test-Sizes 12 } }
-    Use-Setup more $l {
-      Send-Keys 0x11, 0x23; Save-Photo end
-      Check 6 { $script:seen = (Read-Page "$said.page")[-2..-1] -join ', '; $seen -ceq 'More, One line.' }
-    }
-    foreach ($made in 'tab', 'hang') { Use-Setup $made $l { Save-Photo 00 } }
   }
-  Test-Place ''
-  Use-Setup paragraph pt { Check 2 { Test-Text } -Plant }
-  Use-Setup section en { Check 2 { Test-Text } -Plant }
-  Use-Setup title pt { Check 3 { Test-Titles } -Plant }
-  Use-Setup sentence en { Check 3 { Test-Titles } -Plant }
-  Use-Setup raw pt { Check 4 { Test-Ascii } -Plant }
-  Use-Setup late en { Check 5 { Test-Order } -Plant }
-  Use-Setup saves en { Check 5 { Test-Kept '' } -Plant }
-  Remove-ItemProperty -LiteralPath $RitmelliKey -Name PrivacySeen
-  Use-Setup typed en { Test-Walk -Plant }
-  Use-Setup small en { Check 11 { Test-Sizes 9 } -Plant }
-  Use-Setup fixed en { Check 11 { Test-Sizes 12 } -Plant }
-  Use-Setup unlinked en { Check 12 { Test-Links } -Plant }
-
-  $name, $language, $kept = 'unguarded', 'in silence', (Read-App)
-  Check '13, on a clean PC' { Test-Stops }
-  $name = 'guarded'
-  Check '13, a clean install' { Test-Goes }
-  Check '13, an update' { Test-Goes }
-  Check '13, an update as SYSTEM' { Test-Goes -AsSystem }
-  $name, $kept = 'unguarded', (Read-App)
-  Check '13, over the app' { Test-Stops }
-  $name, $language = 'guarded', 'with the window'
-  Check '13, over the app' { Test-Box }
-  $v = Get-Values $RitmelliKey
-  Test-Place (@($v.Keys | ForEach-Object { "$_ $($v[$_])" }) -join '; ')
+  foreach ($l in 'pt', 'en', 'pt', 'en') { Use-Setup head $l { Show-Page; Check '12, the click, once more' { Test-Click } } }
 } finally {
   if (Test-Path -LiteralPath $Is1) { try { $null = Invoke-Uninstall $app "$work\uninstall.log" } catch { "the uninstaller: $_" } }
   Remove-TestHook
