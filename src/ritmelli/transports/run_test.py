@@ -181,6 +181,10 @@ def test_a_second_app_brings_the_first_forward_opens_its_page_or_takes_its_place
     assert run.main([]) == 0
     assert first[pages:] == [opens] * pages
     assert claim.call_args_list == [call(run.INSTANCE)] * (2 + 2 * pages)
+    claim.side_effect = [None, None, None, "ours"]
+    monkeypatch.setattr(single_instance, "offer", Mock(return_value=True))
+    assert [run.opened("saturday-0123") for _ in range(2)] == [0, 0]
+    assert first[2 * pages :] == first[: 2 * pages]
 
 
 def test_a_shutdown_reply_is_written_whole_before_the_keeper_stops(

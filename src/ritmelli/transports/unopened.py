@@ -22,8 +22,8 @@ def recorded() -> Generator[None]:
     """The error goes on as it came, also when it cannot be recorded. An app that is
     already open keeps the journal to itself. This process lives while the dialog of its
     error is open, and the next app would take it for an open one, so the lock goes once
-    the journal is written. Another thread waits for that: a slow disk does not hold the
-    dialog."""
+    the journal is written. Another thread waits for that. A slow disk holds the dialog
+    only while the journal opens, and up to LAST_WORDS_S as it ends."""
     try:
         yield
     except Exception:

@@ -29,7 +29,7 @@ class Lock:
         return self
 
     def release(self) -> None:
-        for file in self._data.rglob(journal.FILE):
+        for file in self._data.glob(f"*/logs/{journal.FILE}"):
             self.kept += lines(file)
         self.free.set()
 
