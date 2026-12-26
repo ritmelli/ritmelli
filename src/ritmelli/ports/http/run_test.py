@@ -56,6 +56,14 @@ def test_the_body_reaches_the_address_and_its_status_comes_back() -> None:
     assert Served.bodies[-1] == BODY
 
 
+def test_a_proxy_set_on_the_pc_stays_out_of_the_scenarios(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    sent, events = posted("/ok")
+    assert events == [Posted(sent, 204)]
+
+
 def test_an_error_status_fails_with_the_status_and_the_post_that_failed() -> None:
     sent, events = posted("/busy")
     [failed] = events
