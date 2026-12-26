@@ -162,8 +162,13 @@ class Mixer:
             return self.splice.seconds
         return self._decks[self.on_air].seconds
 
-    def voice(self, block: NDArray[np.float32] | None, to_game: bool) -> None:
-        self._heard = block
+    def voice(
+        self,
+        block: NDArray[np.float32] | None,
+        to_game: bool,
+        to_headphones: bool = True,
+    ) -> None:
+        self._heard = block if to_headphones else None
         self._game_voice = block if to_game else None
 
     def live(self, block: NDArray[np.float32]) -> None:

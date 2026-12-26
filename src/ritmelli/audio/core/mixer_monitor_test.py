@@ -66,3 +66,12 @@ def test_one_s_own_voice_reaches_the_game_only_when_the_lap_asks() -> None:
     parts.mixer.voice(voice, False)
     assert (asked == 0.5).all()
     assert not parts.mixer.render().game.any()
+
+
+def test_a_voice_kept_out_of_the_headphones_still_reaches_the_game() -> None:
+    parts = Parts(MonitorVoice(True, 0.5))
+    parts.mixer.voice(np.full(BLOCK, 0.5, np.float32), True, False)
+    game, headphones = parts.mixer.render()
+    assert (game == 0.5).all()
+    assert headphones is not None and not headphones.any()
+    assert parts.levels.now["mic"] == 0.0
