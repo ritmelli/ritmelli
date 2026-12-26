@@ -15,3 +15,9 @@ file = "src/ritmelli/ports/raw_mic/run.py"
 function = "<module>"
 change = "1 -> 2"
 why = "The gate only compares the sources, and an owner in the ring is unsigned: any negative number is one it cannot have."
+
+[[mutant]]
+file = "src/ritmelli/ports/raw_mic/run.py"
+function = "made_by_windows"
+change = "88 -> 89"
+why = "88 bytes hold the longest owner: the 20 of the header and the 68 of the longest SID. One more stays unused."

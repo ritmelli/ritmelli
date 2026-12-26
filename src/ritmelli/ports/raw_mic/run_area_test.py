@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -298,12 +299,12 @@ class Served(Pc):
 
     def comes(self) -> tuple[str, int, float]:
         """Who gives the voice that leaves in the next second, its generation, and the
-        look its first frame was said at: 66 when the gate opens at the first look."""
+        look past the discard its first frame was said at: 2 if the first look opens."""
         began = self.now
         self.run(1)
         generation, frames = self.voice()
         who = "area" if frames[0] >= OF_AREA else "ring"
-        return who, generation, (self.said[int(frames[0])] - began) / LOOK_S
+        return who, generation, (self.said[int(frames[0])] - began) / LOOK_S - DISCARD
 
 
 @pytest.fixture
@@ -316,7 +317,7 @@ def served(
     opens = "ritmelli.ports.shared_memory.run.open_existing"
     monkeypatch.setattr(opens, mock.Mock(return_value=ring))
     for where in (run, windows_mute):
-        monkeypatch.setattr(where, "perf_counter", lambda: made.now)
+        monkeypatch.setattr(where, "perf_counter", lambda: made.now + 4096)
         monkeypatch.setattr(where, "Thread", mock.Mock())
     for where in (run, filter_ring):
         monkeypatch.setattr(where, "tick_ms", made.ms)
@@ -329,8 +330,6 @@ def served(
 def test_an_area_the_app_cannot_read_or_trust_leaves_the_voice_to_the_ring(
     served: Served, text: str, tmp_path: Path, recorded: list[dict[str, Any]]
 ) -> None:
-    served.start(run.RawMic(served.opens, served.windows))
-    before = served.comes()
     file = tmp_path / "raw_voice.layout.json"
     (tmp_path / "ring.layout.json").write_text(text, "utf-8")
     served.trusted.reset_mock()
@@ -347,16 +346,17 @@ def test_an_area_the_app_cannot_read_or_trust_leaves_the_voice_to_the_ring(
         mic = run.RawMic.open(tmp_path, served.mute_of)
         file.unlink(missing_ok=True)
         served.start(mic)
-        assert served.comes() == before == ("ring", 1, 66)
+        assert served.comes() == ("ring", 1, 2)
     served.trusted.return_value = served.map
     served.record["pista_reservado"], served.bench.memory[4] = 8, 2
-    assert served.comes() == ("ring", 2, 66)
+    assert served.comes() == ("ring", 2, 2)
     served.record["pista_reservado"], served.bench.memory[4] = 9, 1
-    assert served.comes() == ("area", 4, 67)
+    assert served.comes() == ("area", 4, 3)
     assert served.trusted.call_args_list == [mock.call(r"Global\Anotheré", 133152)] * 3
     told = [(each["where"], each["fault"]["type"], each["opens"]) for each in recorded]
-    of_layout = [("load", f"{kind}Error", True) for kind in ("Type", "Value", "Key")]
-    assert told == [*of_layout, ("look", "ValueError", True)]
+    kinds = "FileNotFoundError", "TypeError", "ValueError", "KeyError"
+    of_area = "look", "ValueError", True
+    assert told == [*(("load", kind, True) for kind in kinds), of_area]
     served.mic.close()
     assert (served.map.close.call_count, served.closes.call_count) == (2, 1)
 
@@ -365,7 +365,7 @@ def test_a_call_that_mutes_between_two_looks_starts_the_voice_over_by_each_reade
     served: Served,
 ) -> None:
     generation = served.waiting()
-    for permission, who, first in ((7, "area", 65), (8, "ring", 64), (9, "area", 65)):
+    for permission, who, first in ((7, "area", 1), (8, "ring", 0), (9, "area", 1)):
         served.record["pista_reservado"], served.writes = permission, permission == 9
         for on in (False, True, False, True):
             served.mic.allow(on)
@@ -384,14 +384,15 @@ def test_a_call_that_mutes_between_two_looks_starts_the_voice_over_by_each_reade
 def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
     served: Served, text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert served.comes() == ("area", 1, 66)
-    served.writes = False
-    served.run(0.5)
+    beat_ms = json.loads(served.of_area)["constants"]["RAW_VOICE_BEAT_MS"]
+    assert served.comes() == ("area", 1, 2)
+    served.writes, stops = False, served.now + beat_ms / 1000
+    served.run(beat_ms // (1000 * LOOK_S) * LOOK_S)
     assert (served.mic.blocked, served.voice()[0]) == ("no_filter", 1)
-    served.now += 1 / 1024 - LOOK_S
-    assert served.comes() == ("ring", 2, 66)
+    served.now = stops + 1 / 1024 - LOOK_S
+    assert served.comes() == ("ring", 2, 2)
     served.writes = True
-    assert served.comes() == ("ring", 2, -19)
+    assert served.comes() == ("ring", 2, 1 - HOLD - DISCARD)
     served.record["pista_reservado"], served.copy, served.writes = 0, 0, False
     served.plug(9, 44100)
     served.run(1)
@@ -399,7 +400,7 @@ def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
     served.record["pista_reservado"] = 8
     served.run(3 * LOOK_S)
     served.copy, served.writes = 4, True
-    assert served.comes() == ("area", 4, 67)
+    assert served.comes() == ("area", 4, 3)
 
     def more_sound_after_each_look() -> int:
         served.say(9, served.ms())
@@ -407,7 +408,8 @@ def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
 
     monkeypatch.setattr(filter_ring, "tick_ms", more_sound_after_each_look)
     layout = Layout.parse(text)
-    voice, _ = run.opened_voice(layout, served.bench.layout) or pytest.fail()
+    area = served.bench.layout, beat_ms
+    voice, _ = run.opened_voice(layout, area) or pytest.fail()
     served.writes, start = False, served.written()
     heard = [voice.raw_voice().pcm for _ in range(9)]
     assert np.concatenate(heard).tolist() == [*range(start, start + 8 * 18)]
