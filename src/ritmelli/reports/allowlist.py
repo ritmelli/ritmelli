@@ -33,7 +33,7 @@ PLACES = (
     " open_devices check_devices devices_at_start watch downbeat check round mic_setup"
     " mic_check window.started resolve channel search songs similar album_track download"
     " warm pc.error pc.rejection pc.load pc.ready phone.error phone.rejection phone.load"
-    " phone.ready public.error public.rejection public.load public.ready"
+    " phone.ready public.error public.rejection public.load public.ready health"
     " concurrent.futures pywebview Timer run-log ritmelli-sound ritmelli-feeder-0"
     " ritmelli-feeder-1 ritmelli-pump ritmelli-waveform ritmelli-planner _drain look"
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"

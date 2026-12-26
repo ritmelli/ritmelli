@@ -47,6 +47,7 @@ forbidden_modules =
     ritmelli.app
     ritmelli.audio
     ritmelli.features
+    ritmelli.health
     ritmelli.machine
     ritmelli.ports
     ritmelli.reports
@@ -66,6 +67,15 @@ forbidden_modules =
     ritmelli.diagnostics
 allow_indirect_imports = True
 broken_contract_guidance = An apply and a reaction only compute. The port, the source or the sound that failed tells it.
+
+[importlinter:contract:health-callers]
+name = Only ritmelli.transports imports ritmelli.health
+type = protected
+protected_modules =
+    ritmelli.health
+allowed_importers =
+    ritmelli.transports
+broken_contract_guidance = A health rule looks at the app from outside. Put what it needs to see in the state or in the meter.
 
 [importlinter:contract:subprocess]
 name = Only ritmelli.ports.process imports subprocess
