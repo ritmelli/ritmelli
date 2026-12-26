@@ -52,8 +52,8 @@ extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
 }
 
 // Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
-// refuses the format, returns its error and leaves nothing behind. With no `microphone`, the GUID as "{...}", the
-// instance does not know which one it is on
+// refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
+// `microphone`, the GUID as "{...}", the instance does not know which one it is on
 extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
                                                     unsigned max_frames, const wchar_t* microphone, Bench** made) {
     WAVEFORMATEXTENSIBLE wave = {};
@@ -85,12 +85,12 @@ extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float r
     start.APOInit.clsid = CLSID_MicFx;
     start.pAPOEndpointProperties = endpoint;
     auto* filter = new CMicFx(nullptr);
-    filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
+    const HRESULT started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
     if (endpoint) {
         endpoint->Release();
     }
     auto* bench = new Bench{ring, max_frames, format, filter};
-    const HRESULT opened = bench_lock(bench);
+    const HRESULT opened = FAILED(started) ? started : bench_lock(bench);
     if (FAILED(opened)) {
         bench_free(bench);
         return opened;

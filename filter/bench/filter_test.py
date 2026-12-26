@@ -86,21 +86,24 @@ def test_with_no_effect_the_voice_passes_bit_for_bit_and_silence_stays_silence(
 def test_a_muted_voice_reaches_the_app_and_not_the_game_until_the_app_stops(
     opened: Open, layout: Layout, now: list[int]
 ) -> None:
-    ring, bench = opened(None)
+    ring, bench = opened(None, channels=2)
     ring.target(1)
+    voice = noise(3, BLOCK, 2)
     ring.heartbeat(True)
-    assert not bench.block(ONE)[0].any()
-    assert raw(ring) == ONE.tolist()
+    assert not bench.block(voice)[0].any()
+    assert raw(ring) == voice.mean(axis=1).tolist()
     ring.heartbeat(False)
-    assert bench.block(ONE)[0].tolist() == ONE.tolist()
+    assert bench.block(voice)[0].tolist() == voice.tolist()
     ring.heartbeat(True)
+    clock(NOW + layout.constants["MICFX_APP_MS"] - 1)
+    assert not bench.block(voice)[0].any()
     clock(NOW + layout.constants["MICFX_APP_MS"])
-    assert bench.block(ONE)[0].tolist() == ONE.tolist()
+    assert bench.block(voice)[0].tolist() == voice.tolist()
     clock(-1)
-    assert not bench.block(ONE)[0].any()
+    assert not bench.block(voice)[0].any()
     now[0] = tick_ms() - layout.constants["MICFX_APP_MS"]
     ring.heartbeat(True)
-    assert bench.block(ONE)[0].tolist() == ONE.tolist()
+    assert bench.block(voice)[0].tolist() == voice.tolist()
 
 
 def test_a_filter_that_does_not_know_its_microphone_writes_for_any_target(
