@@ -17,6 +17,8 @@ def create(gh: FakeGh, *names: str) -> None:
 def test_a_record_reads_once_and_writes_only_what_is_new_and_allowed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """GitHub gives no role to an installation, such as the token of a workflow: the
+    labels come first there, and stop the one that cannot write before its comment."""
     gh = FakeGh()
     gh.permission = "ADMIN"
     record(gh, tmp_path, name="dead-branch")
@@ -40,6 +42,18 @@ def test_a_record_reads_once_and_writes_only_what_is_new_and_allowed(
     with pytest.raises(CalledProcessError):
         record(gh, tmp_path)
     assert gh.calls == ["api graphql"] * 3
+    gh.renamed = False
+    gh.permission = None
+    record(gh, tmp_path, "--dry-run")
+    shown = capsys.readouterr().out
+    assert shown.startswith(f"would ensure labels {', '.join(finding.LABELS)}\n")
+    gh.calls.clear()
+    assert record(gh, tmp_path) == 0
+    gh.refuses_writes = True
+    with pytest.raises(CalledProcessError):
+        record(gh, tmp_path)
+    allowed = ["api graphql", *labels, "issue comment"]
+    assert gh.calls == [*allowed, "api graphql", "label create"]
 
 
 def test_250_findings_list_in_three_calls(capsys: pytest.CaptureFixture[str]) -> None:

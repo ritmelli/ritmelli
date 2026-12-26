@@ -329,13 +329,14 @@ def main(argv: list[str], gh: Callable[..., str] = run_gh) -> int:
     occurrence = note(args)
     repository, issues = find(gh, args.name)
     steps = plan(args.name, args.pr, occurrence, issues)
-    labels = {} if repository["issues"]["nodes"] else LABELS
+    role = repository["viewerPermission"]
+    labels = LABELS if role is None or not repository["issues"]["nodes"] else {}
     if args.dry_run:
         would = [f"would ensure labels {', '.join(labels)}"] if labels else []
         would += [f"would {text}" for text, _ in steps]
         sys.stdout.buffer.write("\n".join([*would, occurrence]).encode())
         return 0
-    if repository["viewerPermission"] not in WRITERS:
+    if role not in {None, *WRITERS}:
         raise SystemExit("this account cannot write to the repository: not recorded")
     for label, (color, about) in labels.items():
         gh("label", "create", label, "--force", "-c", color, "-d", about)

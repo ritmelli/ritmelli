@@ -66,7 +66,8 @@ class FakeGh:
         self.issue: dict[str, Any] = {}
         self.issues: list[dict[str, Any]] = []
         self.unsearched: set[int] = set()
-        self.permission = "WRITE"
+        self.permission: str | None = "WRITE"
+        self.refuses_writes = False
         self.renamed = False
         self.calls: list[str] = []
 
@@ -106,6 +107,8 @@ class FakeGh:
             return json.dumps({"data": self.graphql(**variables)})
         if verb == ("issue", "view"):
             return json.dumps({key: issue[key] for key in arg["--json"].split(",")})
+        if self.refuses_writes:
+            raise CalledProcessError(1, "gh")
         if verb == ("issue", "create"):
             number = len(issues) + 1
             self.issue = {
