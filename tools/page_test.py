@@ -44,6 +44,7 @@ REFUSED = (
             "http://i.ytimg.com/=pictures/",
             "https://i.ytimg.com=pictures/",
             "https://i.ytimg.com/=pictures",
+            "https://i.ytimg.com/=pictures/video",
             "https://i.ytimg.com/=",
             "https://i.ytimg.com/",
             "https://i.ytimg .com/=pictures/",
@@ -188,7 +189,8 @@ def test_the_pairs_of_the_pictures_reach_the_page_in_the_order_given(ui: Path) -
         "https://lh3.googleusercontent.com/=pictures/album/",
         "https://a.example/b/=/c=d/",
     )
-    page.main(["new", *OPTIONS, "--pictures", *pairs])
+    given = [word for pair in pairs for word in ("--pictures", pair)]
+    page.main([*OPTIONS, *given, "new"])
     mark = '<meta name="ritmelli-pictures" content="{} {} {}">'.format(*pairs)
     assert mark in Path("new/index.html").read_text("utf-8").splitlines()
 

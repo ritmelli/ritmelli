@@ -4,5 +4,5 @@
     {"file": "src/ritmelli/transports/hosted.py", "rule": "uv run ruff format --check", "time": "2026-12-26T14:36:45+00:00", "tool": "ruff format"},
     {"file": "src/ritmelli/transports/hosted_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T17:44:24+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "9e1dad58a5499db761ba5e08cd06ec47aafc5c00d864000d2de10701da5e0796"
+  "fingerprint": "3c24914baf070302018d3f308fe6b46620edd87aecb26f047aa9715b15cef392"
 }

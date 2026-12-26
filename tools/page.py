@@ -10,9 +10,10 @@ killed, or whose cleanup the system refuses, can leave a ritmelli-page-... folde
 it, and the next one works. No bytecode is saved: a full disk would cut it. The version
 is the tag of that commit. The link goes from the page to the app, so it ends in /.
 
-With --pictures, the page loads its covers through the place that serves it. Each value
-is a pair FROM=TO, such as https://i.ytimg.com/=pictures/video/: the start of an address
-and what takes its place. A cover whose address starts with no FROM is a drawn one."""
+With --pictures, the page loads its covers through the place that serves it. It takes a
+pair FROM=TO, such as https://i.ytimg.com/=pictures/video/: the start of an address and
+what takes its place. Type it once for each pair: --pictures A=B --pictures C=D. A cover
+whose address starts with no FROM is a drawn one."""
 
 import argparse
 import re
@@ -68,7 +69,7 @@ def main(argv: list[str], /) -> None:
     parser.add_argument("folder")
     parser.add_argument("--version", required=True)
     parser.add_argument("--link", required=True)
-    parser.add_argument("--pictures", type=pair, nargs="+")
+    parser.add_argument("--pictures", type=pair, action="append")
     given = parser.parse_args(argv)
     folder = Path(given.folder).resolve()
     if folder.exists():
