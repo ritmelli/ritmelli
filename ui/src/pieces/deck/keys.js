@@ -12,12 +12,12 @@ const STAYS = ["Enter", "Shift", "Control", "Alt"];
  * empty by a stream that failed (`queue.play_failed`), since autoplay can be waiting to try the next track, and leaves
  * any other error on the screen. Space presses instead the button that a Tab gave the focus, as long as the person has
  * done nothing since but press Space or a key of STAYS. `:focus-visible` cannot tell that button from one that a click
- * left with the focus, since any key turns it on. A held Space belongs to `taker`, the element of its first keydown, so
- * once the focus has moved it presses and types nothing. Space keeps the page from scrolling, also held or while the
- * search is open, but not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For
- * a role that may not send toggle neither key acts on the deck, so a Space meant for something else never pauses the
- * music of everyone. The page still keeps that Space, so it does not press a button that a click left with the focus
- * either.
+ * left with the focus, since any key turns it on. A held Space belongs to `taker`, the element of its first keydown,
+ * until that element loses the focus or the mouse or a finger presses anywhere. From then on it presses and types
+ * nothing, also with the focus back on that element. Space keeps the page from scrolling, also held or while the search
+ * is open, but not with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser. For a role
+ * that may not send toggle neither key acts on the deck, so a Space meant for something else never pauses the music of
+ * everyone. The page still keeps that Space, so it does not press a button that a click left with the focus either.
  * @param {Tools} tools
  * @param {() => void} toggle
  */
@@ -39,6 +39,11 @@ export function pageKeys({ send, mirror }, toggle) {
     forget();
     tabbing = event.key === "Tab";
   }, true);
+  const release = () => {
+    taker = null;
+  };
+  addEventListener("pointerdown", release, true);
+  document.addEventListener("focusout", release);
   document.addEventListener("focusin", (event) => {
     tabbed = tabbing ? event.target : null;
     tabbing = false;
