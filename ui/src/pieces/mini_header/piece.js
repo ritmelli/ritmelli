@@ -2,12 +2,11 @@ import { told } from "../../notice.js";
 import { cover } from "../cover.js";
 import { deckStatus, position } from "../deck/air.js";
 import { icon } from "../icons.js";
-import { playKey } from "../play.js";
+import { busy, playKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { tempoText } from "../tempo.js";
 import { splitTrack } from "../title.js";
 
-/** @import { State } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
 
 const TICK_MS = 500;
@@ -26,11 +25,6 @@ document.head.append(sheet);
 await new Promise((done) => {
   sheet.onload = sheet.onerror = done;
 });
-
-/** @param {State["playback"]} playback */
-function busy(playback) {
-  return playback?.status === "playing" || playback?.status === "loading";
-}
 
 /**
  * The mini header of the phone, pinned on top of the panes as the approved prototype draws it: the cover of the track
@@ -93,7 +87,7 @@ export function mount(root, { send, mirror, t }) {
     time();
   }
 
-  play.addEventListener("click", () => told(send(playKey(mirror.state.playback), {})));
+  play.addEventListener("click", () => told(send(playKey(mirror), {})));
   pressUnderFinger(root, "button");
   document.addEventListener("visibilitychange", time);
   new ResizeObserver(time).observe(root);

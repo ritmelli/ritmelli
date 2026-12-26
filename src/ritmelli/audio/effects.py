@@ -22,7 +22,8 @@ class LoadDeck(Effect):
     its own. `tag` belongs to whoever asks, the ref the loudness and the stream
     waveform of the track are kept under: it comes back in `of`, and the feeder keeps
     them by it. `keep_waveform` also keeps the columns when a recommendation
-    arrives as a complete file."""
+    arrives as a complete file. With `paused`, the deck plays nothing until a
+    ResumeDeck."""
 
     stream: str
     start: float
@@ -30,6 +31,7 @@ class LoadDeck(Effect):
     lufs: float | None
     tag: str | None = None
     keep_waveform: bool = False
+    paused: bool = False
 
     @property
     def streaming(self) -> bool:
@@ -39,7 +41,7 @@ class LoadDeck(Effect):
 @dataclass(frozen=True)
 class DeckStarted(Event):
     """The deck began to play at `frame` of the sound, at second `seconds` of the
-    track."""
+    track. A paused deck says it once its first block is there, and plays none of it."""
 
     of: LoadDeck
     frame: int

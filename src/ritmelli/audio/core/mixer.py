@@ -178,7 +178,7 @@ class Mixer:
         for index, loaded in enumerate(self._loaded):
             if loaded is not None and not loaded.over:
                 self._measured(self._decks[index], loaded)
-                if not (loaded.paused or loaded.cued):
+                if not (loaded.cued or (loaded.paused and loaded.started)):
                     self._play(self._decks[index], loaded)
                 else:
                     self._decks[index].weigh_offer()
@@ -243,7 +243,9 @@ class Mixer:
                 self._settle(self._loaded[command.deck])
                 self._take_over(command.deck)
                 self._decks[command.deck].switch(command.generation, command.seconds)
-                self._loaded[command.deck] = Loaded(command.token)
+                self._loaded[command.deck] = Loaded(
+                    command.token, paused=command.paused
+                )
                 self._loop = False
             case Unload():
                 self._limiter.clear()
@@ -465,13 +467,15 @@ class Mixer:
         if self._loop:
             deck.rewind()
         seconds = deck.seconds
-        block = deck.take()
+        block = deck.peek() if loaded.paused else deck.take()
         failed = deck.failed
         if block is not None:
             if not loaded.started:
                 loaded.started, self.aired = True, self.frame
                 self._outbox.append(Started(loaded.token, self.frame, seconds))
             self._settle(loaded)
+            if loaded.paused:
+                return
             if loaded.starved:
                 loaded.starved = False
                 self._outbox.append(Fed(loaded.token))
