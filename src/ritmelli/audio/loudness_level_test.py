@@ -55,9 +55,8 @@ class Stalls(Frozen):
 def fed(deck: Measures, decoder: Tape, feed: Feed) -> None:
     deck.switch(feed.generation, feed.seconds)
     feeder = Feeder(deck, opener(decoder), 3100, 3100, {})
-    with feeding(feeder):
-        feeder.ask(feed)
-        assert decoder.closed.wait(1)
+    feeder.ask(feed)
+    feeder.run(lambda: not decoder.closed.is_set())
 
 
 def test_a_read_from_second_0_guesses_at_8_and_30_s_and_is_whole_at_its_end() -> None:
