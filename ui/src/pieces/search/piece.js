@@ -156,6 +156,8 @@ export function mount(root, { send, mirror, t }) {
   let tailDrawn = "";
   let pane = document.body.dataset.pane;
   let youtubeDown = false;
+  /** @type {Map<string, string>} */
+  const deckRefs = new Map();
 
   /**
    * Opens the search and gives its field the focus: on the desk, the search over the page; elsewhere, the field in
@@ -399,8 +401,8 @@ export function mount(root, { send, mirror, t }) {
 
   /**
    * A row is on the deck when the deck names its video, or when both are one record of the shelf: the deck can name the
-   * record by its id, or by another link of the same video, and not by the link of the row. The row keeps the ref the
-   * deck gave its song, for when the state stops tying the two, as while the link downloads again.
+   * record by its id, or by another link of the same video, and not by the link of the row. The ref the deck gave the
+   * song of a row is kept, for when the state stops tying the two, as while the link downloads again.
    */
   function mark() {
     const deck = mirror.state.playback;
@@ -417,8 +419,8 @@ export function mount(root, { send, mirror, t }) {
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
       const same = track && (track.video === video || track.ref === `youtube:${video}` || onDeck === video ||
-        (kept && kept === record) || li.dataset.deckRef === track.ref);
-      if (same) li.dataset.deckRef = track.ref;
+        (kept && kept === record) || deckRefs.get(video) === track.ref);
+      if (same) deckRefs.set(video, track.ref);
       const rowStatus = same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
