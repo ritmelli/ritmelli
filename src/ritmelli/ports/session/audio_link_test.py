@@ -41,6 +41,14 @@ class Voice:
             raise message
         return message
 
+    async def halted(self) -> int:
+        before = 0
+        while len(self.left) != before:
+            before = len(self.left)
+            await asyncio.sleep(0.02)
+        assert before
+        return before
+
 
 class Slow(Relay):
     """Reads the audio, and answers what comes in it, only once `reads` is set."""
@@ -64,7 +72,7 @@ class Slow(Relay):
         await super().listen(held)
 
 
-def played(said: Callable[[AudioLink, Slow], Awaitable[None]], /) -> None:
+def played(said: Callable[[AudioLink, Slow], Awaitable[None]], within: int) -> None:
     async def served() -> None:
         async with TestClient(relay := Slow()) as pc, Outbound(TLS).opened() as session:
             await relay_test.linked(relay, pc)
@@ -73,7 +81,7 @@ def played(said: Callable[[AudioLink, Slow], Awaitable[None]], /) -> None:
             finally:
                 relay.reads.set()
 
-    asyncio.run(served())
+    asyncio.run(asyncio.wait_for(served(), within))
 
 
 def started(link: AudioLink, voice: Voice, resume: str) -> Running:
@@ -139,7 +147,7 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         assert (asked.query_string, shown) == ("", ["Authorization"])
         assert "Sec-WebSocket-Extensions" not in asked.headers
 
-    played(said)
+    played(said, 3605)
     assert 0 < min(waited) <= max(waited) < LIMITS["audio_time_every_ms"] / 1000
 
 
@@ -162,30 +170,22 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
         assert relay.resume not in "".join([caplog.text, *capsys.readouterr()])
 
     caplog.set_level("DEBUG")
-    played(said)
+    played(said, 5)
 
 
 def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
     waited: list[float],
 ) -> None:
-    async def halted(voice: Voice) -> int:
-        before = 0
-        while len(voice.left) != before:
-            before = len(voice.left)
-            await asyncio.sleep(0.02)
-        assert before
-        return before
-
     async def stuck(link: AudioLink, relay: Slow) -> tuple[Running, Voice, Held]:
         waited.clear()
         running = started(link, voice := Voice(*[stamp(0)] * 1000), relay.resume)
-        await halted(voice)
+        await voice.halted()
         held = await relay.taken.get()
         await held[0].send_str("later")
         await held[0].send_bytes(SOUND)
         await held[0].ping()
         await later(12)
-        await halted(voice)
+        await voice.halted()
         assert 0.5 < sum(waited) < 1.01
         return running, voice, held
 
@@ -208,7 +208,7 @@ def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
         while len(voice.left) == before:
             await asyncio.sleep(0)
         transport.pause_reading()
-        before = await halted(voice)
+        before = await voice.halted()
         asyncio.get_running_loop().call_soon(transport.resume_reading)
         running.cancel()
         await asyncio.wait((running,))
@@ -216,7 +216,7 @@ def test_a_relay_that_stops_reading_stops_the_sound_and_the_link_can_still_end(
         assert relay.frames == [stamp(0)] * (1000 - before) + [PART]
 
     for said in (lost, silent, left):
-        played(said)
+        played(said, 20)
 
 
 def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link(
@@ -243,7 +243,7 @@ def test_what_the_relay_says_is_ignored_and_a_long_message_closes_the_link(
 
     monkeypatch.setattr(ClientWebSocketResponse, "pong", pong := AsyncMock())
     close = WebSocketWriter.close
-    played(said)
+    played(said, 5)
     pong.assert_awaited_once_with(b"there")
 
 
@@ -256,7 +256,7 @@ def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
             socket, _ = await relay.taken.get()
             assert (relay.frames, socket.close_code) == ([SOUND, PART] * times, 1000)
 
-    played(said)
+    played(said, 5)
 
 
 def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> None:
@@ -271,4 +271,4 @@ def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> Non
             assert ending.done() + opening.done() == over
         assert (ending.cancelled(), opening.result()) == (True, "again")
 
-    played(said)
+    played(said, 15)
