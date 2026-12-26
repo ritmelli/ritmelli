@@ -56,6 +56,9 @@ const SHELF_HITS = 5;
 /** @param {string} text */
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** @param {string} text */
+const unpunctuated = (text) => text.replace(/[^\p{L}\p{N}\s]/gu, "");
+
 /** @param {number} seconds */
 function clock(seconds) {
   const whole = Math.floor(seconds);
@@ -304,17 +307,29 @@ export function mount(root, { send, mirror, t }) {
   }
 
   /**
-   * The records of the shelf whose title, channel or album holds the text, each by its song and its artist, as the
-   * shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the phone all of them, in a
-   * group over the line of the YouTube search and its rows, so they keep their place as that line comes and goes; on
-   * the Shelf its title tells how many. Tells whether they changed; a focus on a row that leaves goes to the field.
+   * The records of the shelf the text finds: first those with the whole text in their title, channel, album title or
+   * album artist, then those with each of its words, punctuation aside, in any of the four. Each shows by its song and
+   * its artist, as the shelf names it: on the desk the first SHELF_HITS, in a group under the YouTube rows; on the
+   * phone all of them, in a group over the line of the YouTube search and its rows, so they keep their place as that
+   * line comes and goes; on the Shelf its title tells how many. Tells whether they changed; a focus on a row that
+   * leaves goes to the field.
    */
   function drawShelf() {
     const asked = looked && !looked.link ? folded(looked.text) : "";
-    const named = (/** @type {string | null} */ name) => Boolean(name && folded(name).includes(asked));
-    const records = (mirror.state.library?.shelf ?? [])
-      .filter((each) => asked && [each.title, each.channel, each.album_title, each.album_artist].some(named))
-      .slice(0, lit ? SHELF_HITS : undefined);
+    const words = unpunctuated(asked).match(/\S+/g) ?? [];
+    /** @type {LibraryRecord[]} */
+    const whole = [];
+    /** @type {LibraryRecord[]} */
+    const apart = [];
+    for (const each of (asked && mirror.state.library?.shelf) || []) {
+      const names = folded([each.title, each.channel, each.album_title, each.album_artist].join("\n"));
+      if (names.includes(asked)) whole.push(each);
+      else if (words.length) {
+        const bare = unpunctuated(names);
+        if (words.every((word) => bare.includes(word))) apart.push(each);
+      }
+    }
+    const records = [...whole, ...apart].slice(0, lit ? SHELF_HITS : undefined);
     const shown = JSON.stringify(records.map((each) => [each.id, each.title, each.channel, each.album_title,
       each.album_artist, each.thumb, each.duration, lit ? null : each.tempo]));
     if (shown === shelfDrawn) return false;
