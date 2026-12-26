@@ -96,6 +96,7 @@ def typescript(built: dict[str, Any], /) -> str:
         seen = [
             _member(f"readonly {f}", "phone" not in e.get("shown", ()), e, prefix)
             for f, e in fields.items()
+            if "unseen" not in e
         ]
         lines.append(f"  readonly {feature}?: {{{'; '.join(seen)}}};")
     lines.append("}")

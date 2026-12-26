@@ -19,7 +19,7 @@ def told(start: str) -> tuple[FindInvite, list[Event]]:
 
 def test_the_start_of_the_invite_picks_what_the_mock_answers() -> None:
     good, events = told("saturday")
-    assert events == [InviteFound(good, "Saturday crew / General", "Ana")]
+    assert events == [InviteFound(good, place="Saturday crew / General", by="Ana")]
     expired, events = told("expired")
     assert events == [InviteRefused(expired)]
     offline, events = told("offline")
