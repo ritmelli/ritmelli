@@ -4,7 +4,8 @@ import { refract } from "../refraction.js";
 
 /** @import { Tools } from "../../main.js" */
 /** @import { Reply } from "../../send.js" */
-/** @typedef {{level: number, at: number, sent: number}} Kept */
+/** @typedef {{level: number, at: number, known: number[]}} Edit */
+/** @typedef {Edit & {sent: number}} Kept */
 
 const HOLD_MS = 900;
 const EVERY_MS = 110;
@@ -57,8 +58,7 @@ function keep(name, edit) {
  */
 function takeKept(name) {
   try {
-    const edit = JSON.parse(sessionStorage.getItem(`mix.${name}`) ?? "null");
-    return edit && Math.abs(Date.now() - edit.at) < KEPT_MS ? edit : null;
+    return JSON.parse(sessionStorage.getItem(`mix.${name}`) ?? "null");
   } catch {
     return null;
   } finally {
@@ -128,8 +128,10 @@ export function mount(root, { send, mirror, t }) {
     let held = false;
     let release = 0;
     let offThumb = false;
-    /** @type {{level: number, at: number, rev: number} | null} */
+    /** @type {(Edit & {rev: number}) | null} */
     let edit = null;
+    /** @type {Kept | null} */
+    let kept = null;
     refract(/** @type {HTMLElement} */ (slider.firstElementChild), "droplet");
     /** @param {number} gain */
     const paint = (gain) => {
@@ -141,18 +143,21 @@ export function mount(root, { send, mirror, t }) {
       range.value = String(Math.round((cubed ? Math.cbrt(gain) : gain) * 100));
       paint(gain);
     };
-    /**
-     * @param {number} level
-     * @param {number} at
-     */
-    const stay = (level, at) => {
-      const mine = { level, at, rev: Infinity };
+    /** @param {Edit} change */
+    const stay = ({ level, at, known }) => {
+      const mine = { level, at, known, rev: Infinity };
       edit = mine;
       moved(level, (reply) => {
-        if (edit !== mine) return;
         mine.rev = reply.ok ? reply.rev : -1;
         draw();
       });
+    };
+    const settleKept = () => {
+      if (!kept || mirror.rev < 0) return;
+      const last = kept;
+      kept = edit = null;
+      const fresh = Math.abs(Date.now() - last.at) < KEPT_MS;
+      if (fresh && read() !== last.level && last.known.includes(read())) stay(last);
     };
     range.addEventListener("pointerdown", (event) => {
       const box = range.getBoundingClientRect();
@@ -174,7 +179,9 @@ export function mount(root, { send, mirror, t }) {
       const gain = (Number(range.value) / 100) ** (cubed ? 3 : 1);
       paint(gain);
       if (alone()) {
-        stay(gain, Date.now());
+        kept = null;
+        const seen = mirror.rev < 0 ? [gain] : [read(), gain];
+        stay({ level: gain, at: Date.now(), known: [...new Set([...(edit?.known ?? []), ...seen])] });
         return;
       }
       held = true;
@@ -187,18 +194,19 @@ export function mount(root, { send, mirror, t }) {
     });
     faders.push(() => {
       row.hidden = !mirror.caps.includes(command);
+      settleKept();
       if (edit && mirror.rev >= edit.rev) edit = null;
       if (!row.hidden && !held) fromState();
     });
     if (!alone()) return;
     addEventListener("pagehide", () => {
       const waiting = edit?.rev === Infinity ? edit : null;
-      keep(command, waiting && { level: waiting.level, at: waiting.at, sent: sentAt[command] });
+      keep(command, waiting && { level: waiting.level, at: waiting.at, known: waiting.known, sent: sentAt[command] });
     });
-    const kept = takeKept(command);
+    kept = takeKept(command);
     if (!kept) return;
     sentAt[command] = kept.sent;
-    stay(kept.level, kept.at);
+    edit = { ...kept, rev: Infinity };
   }
 
   function draw() {
