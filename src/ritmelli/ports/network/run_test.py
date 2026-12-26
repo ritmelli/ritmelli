@@ -78,10 +78,10 @@ class Windows:
         ctypes.memmove(table, ctypes.addressof(self.adapters[0]), len(table))
         return self.error
 
-    def GetIfEntry2(self, asked: Any) -> int:
-        row = ctypes.cast(asked, ctypes.POINTER(ctypes.c_uint8 * 1352)).contents
+    def GetIfEntry2(self, row: Any) -> int:
         luid = int.from_bytes(bytes(row), "little")
-        row[1152] = self.flags.get(luid, REAL)
+        assert ctypes.sizeof(row) == 1352
+        ctypes.memset(ctypes.addressof(row) + 1152, self.flags.get(luid, REAL), 1)
         return 0 if luid in self.flags else ERROR_NOT_FOUND
 
 

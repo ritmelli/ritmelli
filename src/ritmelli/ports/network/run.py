@@ -10,18 +10,17 @@ IF_TYPE_ETHERNET_CSMACD = 6
 IF_TYPE_IEEE80211 = 71
 IF_OPER_STATUS_UP = 1
 SIN_ADDR = 4
-MIB_IF_ROW2_SIZE = 1352
+MIB_IF_ROW2_WORDS = 169
 MIB_IF_ROW2_FLAGS = 1152
-HARDWARE_INTERFACE = 0x1
-CONNECTOR_PRESENT = 0x4
-REAL = HARDWARE_INTERFACE | CONNECTOR_PRESENT
+HARDWARE_INTERFACE_AND_CONNECTOR_PRESENT = 0b101
 HOME_NETWORKS = tuple(
     IPv4Network(each) for each in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
 
 
 class HomeAdapter(NamedTuple):
-    """An address of a home network, and the adapter that has it. gateway is the one in
+    """An address of a home network, and the adapter that has it. The first three fields
+    tell a network from another that gives the same address. gateway is the one in
     the subnet of that address: ZeroTier says it is Ethernet, and its gateway is
     25.255.255.254. hardware is False for what Windows does not say is a real card."""
 
@@ -30,9 +29,6 @@ class HomeAdapter(NamedTuple):
     gateway: str | None
     hardware: bool
     metric: int
-
-    def network(self) -> tuple[str, int, str | None]:
-        return self.address, self.adapter, self.gateway
 
 
 class Address(ctypes.Structure):
@@ -96,9 +92,11 @@ def _gateway(adapter: Adapter, unicast: Unicast, /) -> str | None:
 
 
 def _hardware(windows: ctypes.CDLL, luid: int, /) -> bool:
-    row = (ctypes.c_uint64 * (MIB_IF_ROW2_SIZE // 8))(luid)
-    failed = windows.GetIfEntry2(ctypes.byref(row))
-    return not failed and bytes(row)[MIB_IF_ROW2_FLAGS] & REAL == REAL
+    row = (ctypes.c_uint64 * MIB_IF_ROW2_WORDS)(luid)
+    if windows.GetIfEntry2(row):
+        return False
+    real = HARDWARE_INTERFACE_AND_CONNECTOR_PRESENT
+    return bytes(row)[MIB_IF_ROW2_FLAGS] & real == real
 
 
 def home_adapters() -> list[HomeAdapter]:
