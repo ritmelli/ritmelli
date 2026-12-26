@@ -13,7 +13,7 @@ class Episode:
     """Tells what one rule finds. A wait is told once it lasts `after` seconds, and
     again with `over` when it ends. The next one, also of something else, is told only
     QUIET_S after the last was, and never when it ends before that. A rule with no wait
-    tells each `of` once, and nothing when it ends."""
+    tells each `of` once each time it comes, and nothing when it ends."""
 
     def __init__(self, rule: Rule, /) -> None:
         self._rule = rule
