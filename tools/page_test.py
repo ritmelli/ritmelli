@@ -99,12 +99,11 @@ def refusal(argv: list[str]) -> int | str | None:
     return done.value.code
 
 
-def test_the_page_is_the_one_of_the_commit_in_a_folder_like_one_made_by_hand(
+def test_the_page_is_the_one_of_the_commit_whatever_happens_to_the_files_of_the_clone(
     ui: Path,
 ) -> None:
     git(ui.parent, "worktree", "add", "-q", "../tree")
     committed(ui.parent, {"ui/src/main.js": "another();"})
-    planted(Path("Site 1"), {"by_hand/file": ""})
     tree = Path("tree").absolute()
     listed = git(tree, "ls-files", "-z", "LICENSE", "src", "ui").split("\0")[:-1]
     of_the_commit = {path: (tree / path).read_bytes() for path in listed}
@@ -116,13 +115,12 @@ def test_the_page_is_the_one_of_the_commit_in_a_folder_like_one_made_by_hand(
     git(tree, "add", "LICENSE", "src", "ui/index.html")
     for tool in ("check.py", "page.py"):
         shutil.copy(Path(__file__).with_name(tool), tree / "src")
-    argv = [sys.executable, "-E", "-Werror", "src/page.py", "../Site 1/Tree", *OTHERS]
+    argv = [sys.executable, "-E", "-Werror", "src/page.py", "../Of a tree", *OTHERS]
     subprocess.run(argv, cwd=tree, check=True, timeout=10)
-    assert held(Path("Site 1/Tree")) == of_the_commit
-    assert len({(p.is_dir(), p.stat().st_mode) for p in Path("Site 1").rglob("*")}) == 2
+    assert held(Path("Of a tree")) == of_the_commit
 
 
-def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fills_it(
+def test_a_run_that_fails_leaves_nothing_and_the_next_makes_a_folder_like_any_other(
     ui: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     write = Path.write_bytes
@@ -140,6 +138,7 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
         signal.raise_signal(signal.SIGINT)
         shutil.rmtree(folder, ignore_errors)
 
+    planted(Path("site"), {"by_hand/file": ""})
     before = folders_and_files()
     stop = KeyboardInterrupt("it failed")
     refuse = mock.Mock(side_effect=PermissionError(errno.EACCES, "it failed"))
@@ -150,7 +149,7 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
         (page, "built", partial(fail, page.built, ValueError("it failed"))),
         (os, "rename", refuse),
     )
-    outs = ("new", "empty/deep")
+    outs = ("site/new", "empty/deep")
     for out, failure in itertools.product(outs, failures):
         with monkeypatch.context() as broken, pytest.raises(STOPS, match="it failed"):
             broken.setattr(*failure)
@@ -158,12 +157,17 @@ def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fi
         assert folders_and_files() == before
     assert refuse.call_args.args[0].match(f"{Path.cwd()}/empty/ritmelli-page-*/page")
     with mock.patch.object(signal, "signal", side_effect=stop), pytest.raises(STOPS):
-        page.main(["new", *OPTIONS])
+        page.main(["site/new", *OPTIONS])
     monkeypatch.setattr(page, "rmtree", press_ctrl_c_and_clean)
     page.main(["empty/deep", *OPTIONS])
     assert [held(Path(out)) for out in outs] == [whole(ui)] * 2
     assert [sorted(os.listdir(out)) for out in outs] == [TOP] * 2
-    assert {*os.listdir(), *os.listdir("empty")} == {"clone", "deep", "empty", "new"}
+    assert os.listdir("empty") + sorted(os.listdir("site")) == [
+        "deep",
+        "by_hand",
+        "new",
+    ]
+    assert len({(p.is_dir(), p.stat().st_mode) for p in Path("site").rglob("*")}) == 2
 
 
 def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
