@@ -16,8 +16,8 @@
    filter and the ring alive with the game closed; closing it takes the ring down.
 """
 
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 RATE = 48000
 BLOCK = 480
@@ -92,6 +92,7 @@ class ReadersChanged(AudioEvent):
 @dataclass(frozen=True)
 class RingFailed(AudioEvent):
     reason: str
+    fault: dict[str, Any] = field(compare=False)
 
 
 @dataclass(frozen=True)
