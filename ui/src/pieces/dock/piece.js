@@ -5,6 +5,7 @@ import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { scrollBehavior } from "../motion.js";
+import { toldStart } from "../play.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
 import { bpmText } from "../tempo.js";
@@ -45,13 +46,14 @@ document.head.append(sheet);
  * wherever the hero is, the first middle shows the track coming in, with how far the crossfader went, in a percent and
  * a thin bar, and with the hero out of sight its click scrolls back to the hero in place of opening the queue.
  * Where there is room, both middles show the planned transition over its countdown, then the tempo beside it for SYNC.
- * During the crossing the kind stays and the countdown goes.
+ * During the crossing the countdown goes, and in a narrow middle of the two-column layout the kind goes too.
  * @param {HTMLElement} root
  * @param {Tools} tools
  */
 export function mount(root, { send, mirror, t }) {
   root.className = "glass-raised";
   root.innerHTML = MARKUP;
+  root.setAttribute("data-takes-records", "");
   refract(root, "raised");
   const part = (/** @type {string} */ selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
   const [nextUp, thumb, small, strong, autoplay, count] =
@@ -68,7 +70,7 @@ export function mount(root, { send, mirror, t }) {
   let heroGone = false;
   const buttons = transport(root, { send, mirror, t }, () => {
     const first = mirror.state.queue?.items[0];
-    if (first) return { title: t("deck.play"), run: () => told(send("play_queued", { qid: first.qid })) };
+    if (first) return { title: t("deck.play"), run: () => toldStart(send("play_queued", { qid: first.qid }), mirror) };
     if (mirror.state.library?.shelf.length) return null;
     return { title: t("dock.search"), run: () => document.dispatchEvent(new Event("ritmelli:open-search")) };
   });

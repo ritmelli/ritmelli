@@ -83,7 +83,7 @@ class Delete(Command):
         effects = saved if library.analyzing == self.id else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:
             video = f"youtube:{record.youtube_id}"
-            loudness = loudness_for(library, video, record.lufs)
+            loudness = loudness_for(left, video, record.lufs)
             left = left.put(replace(left[LibraryState], loudness=loudness))
             effects = (*effects, SaveLoudness(loudness))
         kept = {each.qid for each in handed.state[QueueState].items}

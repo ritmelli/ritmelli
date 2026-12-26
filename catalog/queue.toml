@@ -65,3 +65,4 @@ pinned = {type = "bool", default = "False"}
 tempo = {type = "Tempo | None", default = "None"}
 video = {type = "str | None", default = "None"}
 seed_title = {type = "str | None", default = "None"}
+from_youtube = {type = "bool", default = "False"}
