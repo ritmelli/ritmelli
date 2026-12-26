@@ -133,8 +133,8 @@ class Journal:
         self._counted = dict[str, Counted]()
         self._door = threading.RLock()
         self._due = time.monotonic() + PULSE_S
-        self._thread = threading.Thread(target=self._run, name="journal", daemon=True)
-        self._thread.start()
+        self.writer = threading.Thread(target=self._run, name="journal", daemon=True)
+        self.writer.start()
 
     def put(self, told: Told, /) -> None:
         with self._door:
@@ -173,7 +173,7 @@ class Journal:
     def end(self, cause: str, /) -> None:
         """Waits for the disk, but only up to LAST_WORDS_S."""
         self.ended(cause)
-        self._thread.join(LAST_WORDS_S)
+        self.writer.join(LAST_WORDS_S)
 
     def _run(self) -> None:
         self._write(b"")
@@ -321,14 +321,15 @@ def ended(cause: LiteralString, /) -> None:
 
 
 @contextlib.contextmanager
-def journal(logs: Path, build: Mapping[str, str], /) -> Generator[None]:
-    """While it is open, every record of this process goes to the journal in logs."""
+def journal(logs: Path, build: Mapping[str, str], /) -> Generator[threading.Thread]:
+    """While it is open, every record of this process goes to the journal in logs. Gives
+    the thread that writes them, which can go on after the end."""
     made = Journal(logs, build)
     _running.append(made)
     calls.record_with(made.put)
     cause = "closed"
     try:
-        yield
+        yield made.writer
     except Exception as error:
         cause = "fault"
         calls.fault(error, "main")

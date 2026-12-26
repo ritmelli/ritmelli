@@ -22,7 +22,6 @@ from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
-from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -33,16 +32,16 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.health import shelf_gone
+from ritmelli.health import ends, shelf_gone
 from ritmelli.health import watch as health
-from ritmelli.kernel import Effect, Event, Role
+from ritmelli.kernel import Constant, Effect, Event, Role
 from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
-from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
@@ -59,16 +58,22 @@ from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.run_journal import run_journal
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 PORT = 8799
-INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
 HOME_EVERY = 3.0
+REPLY_WAIT = Constant(
+    0.1,
+    "s",
+    why="A reply that is ready is written within it as the app closes. aiohttp waits it"
+    " twice for a request that still waits for its answer, and then cuts it.",
+)
 
 
 class Served(NamedTuple):
@@ -195,7 +200,9 @@ def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSe
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+        ends.heard(boxed(registry)),
+        railed(mixed_executors()),
+        loaded.put(seeded).put(voiced),
     )
     return keeper, setup
 
@@ -209,7 +216,7 @@ def served(port: int, invite: str | None = None, /) -> Served:
     made = app(
         keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
     )
-    runner = web.AppRunner(made, shutdown_timeout=2.0)
+    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
@@ -326,27 +333,18 @@ def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
         taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
         if taken and not single_instance.bring_forward(PORT):
-            webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            if single_instance.claim(INSTANCE) is None:
+                webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
+            else:
+                taken = None
         if taken is not None:
             return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
-    built, unread = _built()
-    with journal(data_folder / "logs", built):
-        if unread:
-            diagnostics.fault(unread, "build")
+    with run_journal(data_folder):
         _shown_until_closed(data_folder, invite)
     return 0
-
-
-def _built() -> tuple[dict[str, str], Exception | None]:
-    """Nothing from the source. The error, when a file of the build cannot be read."""
-    try:
-        made = build()
-    except (OSError, ValueError) as error:
-        return {}, error
-    return made._asdict() if made else {}, None
 
 
 @uncaught.heard()
