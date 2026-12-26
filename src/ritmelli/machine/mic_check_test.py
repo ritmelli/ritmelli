@@ -88,6 +88,9 @@ def plug(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(mic_check, "WAIT_S", 0.05)
     monkeypatch.setattr(mic_check, "AGAIN_S", 0)
     monkeypatch.setattr(mic_check, "SETTLE_S", 0)
+    clock = [0.0]
+    monkeypatch.setattr(time, "monotonic", lambda: sum(clock))
+    monkeypatch.setattr(time, "sleep", clock.append)
 
     def devices(*found: Device) -> Sd:
         monkeypatch.setitem(sys.modules, "sounddevice", sd := Sd(*found))
@@ -113,12 +116,7 @@ def test_the_silent_device_goes_in_the_registry(
     assert mic_check.after_restart().silent == []
 
 
-def test_a_silent_device_gets_a_second_chance_with_twice_the_time(
-    plug: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clock = [0.0]
-    monkeypatch.setattr(time, "monotonic", lambda: sum(clock))
-    monkeypatch.setattr(time, "sleep", clock.append)
+def test_a_silent_device_gets_a_second_chance_with_twice_the_time(plug: Any) -> None:
     sd = plug((HEADSET, 1, 0, "wakes"), (UMC_IN, 2, 0, "silent"))
     checked = {"checked": [HEADSET, UMC_IN], "silent": [UMC_IN], "failed": []}
     assert mic_check.run() == checked

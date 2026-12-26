@@ -142,10 +142,11 @@ def recorded() -> list[str]:
         return []
 
 
-def after_restart() -> Report:
+def after_restart(done: list[Report] | None = None) -> Report:
     """The check, in a thread of its own: one that a driver breaks, or that runs past
     CHECK_MAX_S, counts as not done, and the setup goes on. One that checked nothing,
-    as in a session with no audio, leaves the registry as it was."""
+    as in a session with no audio, leaves the registry as it was. A check that ended
+    goes in done first, since the registry may refuse the silent devices."""
     time.sleep(SETTLE_S)
     box: list[dict[str, list[str]] | str] = []
     faults: list[Record] = []
@@ -170,7 +171,10 @@ def after_restart() -> Report:
         summary += f"; silent: {'; '.join(found['silent'])}"
     if found["failed"]:
         summary += f"; couldn't open: {'; '.join(found['failed'])}"
+    silent = found["silent"] if found["checked"] or found["silent"] else None
+    report = Report(summary, silent, faults=first)
+    if done is not None:
+        done.append(report)
     if found["checked"]:
         record(found["silent"])
-    silent = found["silent"] if found["checked"] or found["silent"] else None
-    return Report(summary, silent, faults=first)
+    return report

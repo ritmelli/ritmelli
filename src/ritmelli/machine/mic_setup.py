@@ -18,8 +18,6 @@ RESULT = "result.json"
 
 
 class Failed(Exception):
-    """Its cause, if any, is the error of the first microphone to refuse the filter."""
-
     def __init__(self, error: str, report: mic_check.Report | None = None) -> None:
         super().__init__(error)
         self.report = report
@@ -44,9 +42,11 @@ def _folder() -> Path:
     return Path(sys.executable).with_name("microfone")
 
 
-def _put_on_all(refused: list[OSError]) -> mic_check.Report | None:
-    """The error of each microphone that refuses the filter goes in refused, which the
-    caller still has when the audio service does not come back and this raises."""
+def _put_on_all(
+    refused: list[OSError], done: list[mic_check.Report]
+) -> mic_check.Report | None:
+    """The error of each microphone that refuses the filter goes in refused, and a check
+    that ended goes in done. The caller still has both when this raises."""
     dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
     replaced = filter_dll.place(str(dll), str(_folder()))
     changed = False
@@ -63,10 +63,9 @@ def _put_on_all(refused: list[OSError]) -> mic_check.Report | None:
     if changed or replaced:
         if restart_error := filter_dll.restart(only_service=not changed):
             failures.append(restart_error)
-    report = mic_check.after_restart() if changed or replaced else None
+    report = mic_check.after_restart(done) if changed or replaced else None
     if failures:
-        first = next(iter(refused), None)
-        raise Failed("; ".join(failures), report) from first
+        raise Failed("; ".join(failures), report)
     return report
 
 
@@ -74,28 +73,23 @@ def _save_result(result: Record) -> None:
     """How the last mic setup went, for the app to read. The caller checks the protected
     folder first. A result that cannot be saved does not stop the mic setup."""
     with contextlib.suppress(Exception):
-        built = build()
-        version = built.version if built else None
-        _folder().mkdir(exist_ok=True)
-        _write(str(_folder() / RESULT), {"version": version, **result})
+        if built := build():
+            _folder().mkdir(exist_ok=True)
+            _write(str(_folder() / RESULT), {"version": built.version, **result})
 
 
 def _outcome(
-    report: mic_check.Report | None,
-    error: BaseException | None = None,
-    microphones: int = 0,
+    report: mic_check.Report | None, error: Exception | None = None, failed: int = 0
 ) -> Record:
     silent = report.silent if report else None
-    outcome: Record = {
+    fault = {"fault": diagnostics.described(error, "mic_setup")} if error else {}
+    return fault | {
         "ended": True,
         "ok": error is None,
-        "failed_microphones": microphones,
+        "failed_microphones": failed,
         "silent_devices": None if silent is None else len(devices_of(silent)),
         "faults": report.faults if report else (),
     }
-    if error is not None:
-        outcome["fault"] = diagnostics.described(error, "mic_setup")
-    return outcome
 
 
 def _install(task: bool, by_task: bool) -> mic_check.Report | None:
@@ -107,18 +101,17 @@ def _install(task: bool, by_task: bool) -> mic_check.Report | None:
     begun: Record = {"at": datetime.now(UTC).isoformat(), "by_task": by_task}
     _save_result(begun | {"ended": False})
     refused: list[OSError] = []
+    done: list[mic_check.Report] = []
     try:
         if task:
             code, out = tasks.create(MIC_TASK, tasks.MIC_XML, sys.executable)
             if code:
                 raise Failed(f"couldn't create the task ({code}): {out.strip()}")
-        report = _put_on_all(refused)
-    except Failed as failed:
-        cause = failed.__cause__ or failed
-        _save_result(begun | _outcome(failed.report, cause, len(refused)))
-        raise
+        report = _put_on_all(refused, done)
     except Exception as error:
-        _save_result(begun | _outcome(None, error, len(refused)))
+        report = error.report if isinstance(error, Failed) else next(iter(done), None)
+        cause = refused[0] if refused and isinstance(error, Failed) else error
+        _save_result(begun | _outcome(report, cause, len(refused)))
         raise
     _save_result(begun | _outcome(report))
     return report

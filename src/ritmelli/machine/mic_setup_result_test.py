@@ -3,7 +3,7 @@ import os
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pytest
 
@@ -17,15 +17,17 @@ from ritmelli.machine import (
     tasks,
 )
 from ritmelli.machine.build_test import COMMIT
-from ritmelli.machine.mic_check_test import DID_NOT_OPEN, functions
-from ritmelli.machine.mic_setup_test import PC, REALTEK, UMC_IN, UMC_OUT
+from ritmelli.machine.installed import SAVED_KEY
+from ritmelli.machine.mic_check_test import DID_NOT_OPEN, IN_USE, functions
+from ritmelli.machine.mic_check_test import plug as plug
+from ritmelli.machine.mic_setup_test import PC, UMC_IN, UMC_OUT
 from ritmelli.machine.mic_setup_test import pc as pc
 from ritmelli.machine.mic_slots_test import EP, EP2
 from ritmelli.reports.allowlist_test import SECRETS
 
 TEXT = " ".join(SECRETS)
 MISSING = "FileNotFoundError"
-NO_CHECK: Record = {"failed_microphones": 0, "silent_devices": None, "faults": []}
+ENDED: Record = {"ended": True, "failed_microphones": 0, "silent_devices": None}
 
 
 @pytest.fixture
@@ -67,7 +69,7 @@ def test_microphones_that_refuse_leave_their_count_and_the_error_of_the_first(
     monkeypatch.setattr(mic_slots, "put_on", put_on)
     monkeypatch.setattr(filter_dll, "restart", pc.record("restart", TEXT))
     report = mic_check.Report(TEXT, None, stuck=True, faults=(DID_NOT_OPEN,))
-    monkeypatch.setattr(mic_check, "after_restart", lambda: report)
+    monkeypatch.setattr(mic_check, "after_restart", pc.record("check", report))
     left: list[Record] = []
 
     def end(code: int) -> None:
@@ -77,15 +79,8 @@ def test_microphones_that_refuse_leave_their_count_and_the_error_of_the_first(
     mic_setup.main(["instala-todos"])
     [result] = left
     fault = result.pop("fault")
-    assert result == {
-        "code": 1,
-        "by_task": True,
-        "ended": True,
-        "ok": False,
-        "failed_microphones": 2,
-        "silent_devices": None,
-        "faults": [DID_NOT_OPEN],
-    }
+    want = {"code": 1, "by_task": True, "ok": False, "failed_microphones": 2}
+    assert result == ENDED | want | {"faults": [DID_NOT_OPEN]}
     assert (fault["where"], fault["opens"]) == ("mic_setup", True)
     assert fault["fault"]["type"] == "PermissionError"
     assert fault["fault"]["numbers"] == {"errno": 13, "winerror": 5}
@@ -133,29 +128,41 @@ def test_a_setup_that_stops_before_the_microphones_leaves_its_line(
     assert json.loads(for_the_setup.read_bytes()) == {"ok": False, "erro": told}
     result = kept()
     fault = result.pop("fault")
-    assert result == {"by_task": False, "ended": True, "ok": False, **NO_CHECK}
+    assert result == ENDED | {"by_task": False, "ok": False, "faults": []}
     assert (fault["fault"]["type"], functions(fault)[0]) == (error, "_install")
 
 
-def test_a_setup_that_ends_keeps_its_check_and_one_killed_halfway_did_not_end(
-    kept: Callable[[], Record], pc: PC, monkeypatch: pytest.MonkeyPatch
+def test_a_check_is_kept_even_with_the_registry_shut_and_a_killed_setup_has_no_end(
+    kept: Callable[[], Record],
+    pc: PC,
+    plug: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def killed(*_: object) -> NoReturn:
         raise SystemExit
 
-    silent = [UMC_IN, UMC_OUT, REALTEK]
-    report = mic_check.Report(TEXT, silent, faults=(DID_NOT_OPEN,))
     monkeypatch.setattr(filter_dll, "place", pc.record("place", True))
-    monkeypatch.setattr(mic_check, "after_restart", lambda: report)
+    plug((IN_USE, 1, 0, "refuses"), (UMC_IN, 1, 0, "silent"), (UMC_OUT, 0, 1, "silent"))
+    ours = rf"hklm\{SAVED_KEY}".lower()
+    pc.locked = {ours, rf"{ours}\{EP}"}
+    told = {"ok": False, "erro": "PermissionError: [Errno 13] Access is denied"}
+    for_the_setup = tmp_path / "microfone.json"
+    faults: list[Record] = []
+    for refused in range(2):
+        assert mic_setup.main(["instala-todos", "--saida", str(for_the_setup)]) == 1
+        assert json.loads(for_the_setup.read_bytes()) == told
+        result = kept()
+        faults, fault = result.pop("faults"), result.pop("fault")
+        want = {"by_task": False, "ok": False, "failed_microphones": refused}
+        assert result == ENDED | want | {"silent_devices": 1}
+        assert [(f["opens"], f["where"]) for f in faults] == [(False, "mic_check")]
+        assert functions(fault)[-3:] == ["after_restart", "record", "CreateKeyEx"]
+        pc.mic({})
+    pc.locked.clear()
     assert mic_setup.main(["instala-todos"]) == 0
-    assert kept() == {
-        "by_task": True,
-        "ended": True,
-        "ok": True,
-        "failed_microphones": 0,
-        "silent_devices": 2,
-        "faults": [DID_NOT_OPEN],
-    }
+    want = {"by_task": True, "ok": True, "silent_devices": 1, "faults": faults}
+    assert kept() == ENDED | want
     monkeypatch.setattr(filter_dll, "place", killed)
     with pytest.raises(SystemExit):
         mic_setup.main(["instala-todos"])

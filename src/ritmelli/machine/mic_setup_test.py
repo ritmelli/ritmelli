@@ -89,7 +89,7 @@ def test_the_task_comes_first_each_device_is_named_once_and_a_rerun_restarts_not
     dll = str(tmp_path / "_internal" / "microfone" / "micfx.dll")
     place = ("place", dll, str(tmp_path / "microfone"))
     create = ("create", MIC_TASK, tasks.MIC_XML, exe)
-    assert pc.calls == [create, place, ("restart", False), ("check",)]
+    assert pc.calls == [create, place, ("restart", False), ("check", [])]
     pc.calls.clear()
     assert mic_setup.main(["instala-todos"]) == 0
     assert pc.calls == [place]
