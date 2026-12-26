@@ -100,7 +100,7 @@ def _open_headphones_again(listed: Devices) -> None:
             import sounddevice as sd
 
             refused = isinstance(error, sd.PortAudioError)
-            diagnostics.fault(error, "open_devices", expected=refused)
+            diagnostics.fault(error, "watch", expected=refused)
 
 
 def chain_of() -> Callable[[bytes], Chain | str]:

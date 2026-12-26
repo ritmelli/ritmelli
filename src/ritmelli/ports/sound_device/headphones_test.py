@@ -14,13 +14,15 @@ from ritmelli.audio.effects import MuteVoice
 from ritmelli.audio.messages import BLOCK
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import headphones, start, wasapi, watch
+from ritmelli.ports.sound_device.effects import OpenDevices
+from ritmelli.ports.sound_device.run import open_devices
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, Mapping, Pc, until, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
 from ritmelli.ports.sound_device.wasapi_test import (
     HEADSET_MIC,
     HEADSET_OUT,
-    REFUSED,
+    MONITOR,
     PortAudioError,
     Sd,
     Stream,
@@ -86,7 +88,7 @@ def test_headphones_that_ended_open_again_alone_when_the_list_has_them(
             reopened()
 
     laps: list[tuple[Callable[[], object], Devices, list[int]]] = [
-        (ends, BOTH._replace(outputs=()), []),
+        (ends, BOTH._replace(outputs=(MONITOR,)), []),
         (list, BOTH._replace(inputs=()), [out]),
         (list, BOTH, []),
         (reopened, BOTH, [mic, out]),
@@ -115,14 +117,13 @@ def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_th
 ) -> None:
     (mapping, sd, fakes), during = pc, list[tuple[int, int]]()
     output, now, again = sd.OutputStream, mock.Mock(), headphones.HEADPHONES_AGAIN_S
-    third_look = 3 * watch.WATCH_S - WINDOWS_CLOCK_STEP_S
-    failures = [PortAudioError(REFUSED), TypeError("a mistake of the code")]
+    worked = again + 3 * watch.WATCH_S - WINDOWS_CLOCK_STEP_S
 
     def opens(**settings: Any) -> Stream:
         if len(sd.streams) > 1:
             during.append(published(mapping))
-            if failures:
-                raise failures.pop(0)
+            if len(during) == 2:
+                raise TypeError("a mistake of the code")
         return output(**settings)
 
     monkeypatch.setattr(sd, "OutputStream", opens)
@@ -130,17 +131,21 @@ def test_headphones_taken_by_another_program_leave_the_target_and_the_mute_of_th
     run.mute_voice(MuteVoice(True), posted.append)
     assert until(lambda: bool(mapping.record["sem_voz"][0]))
     monkeypatch.setattr(headphones, "monotonic", now)
-    sd.streams[1].settings["finished_callback"]()
     said, seen = posted.copy(), list[tuple[int, int]]()
-    for now.return_value in (0, again - 1, again, again + third_look):
+    sd.refused = 1
+    for now.return_value in (0, again - 1, again, worked, worked + again - 1):
+        sd.streams[-1].end()
         look(BOTH)
         seen.append((len(during), len(sd.streams)))
     muted = (123, 1)
-    assert (seen, posted) == ([(1, 2), (1, 2), (2, 2), (3, 3)], said)
+    assert (seen, posted) == ([(1, 2), (1, 2), (2, 2), (3, 3), (3, 3)], said)
     assert [*during, published(mapping)] == [muted] * 4
     assert [stream.state for stream in sd.streams] == ["open", "closed", "open"]
+    monkeypatch.setattr(sd, "OutputStream", output)
+    sd.refused = 1
+    open_devices(OpenDevices("default", "default"), posted.append)
     told = [(each["where"], each["opens"]) for each in recorded]
-    assert told == [("open_devices", False), ("open_devices", True)]
+    assert told == [("watch", False), ("watch", True), ("open_devices", True)]
 
 
 def test_a_choice_of_device_waits_for_the_headphones_that_are_opening(
