@@ -19,11 +19,11 @@ OPENED = (
 def test_the_old_and_the_new_file_open_together_and_a_save_writes_the_new_one(
     tmp_path: Path,
 ) -> None:
-    rows = [{"ref": "youtube:fixture0012", "lufs": -10.5}]
+    rows = [{"ref": "youtube:fixture0010", "lufs": -10.5}]
     new = json.dumps({"version": 1, "loudness": rows})
     written(tmp_path, {"sonoridades.json": OLD, "loudness.json": new})
     state, notes = run.opened(tmp_path, State())
-    found = (OPENED[0], VideoLoudness("youtube:fixture0012", -10.5))
+    found = (OPENED[1], VideoLoudness("youtube:fixture0010", -10.5))
     assert (state[LibraryState].loudness, notes) == (found, ())
 
     later = (*found, VideoLoudness("youtube:fixture0016", -6.3))
