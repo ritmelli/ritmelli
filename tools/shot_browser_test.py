@@ -54,8 +54,10 @@ def opened() -> Generator[tuple[str, str]]:
         shot.opened() as address,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        yield f"http://127.0.0.1:{server.server_port}", address
-        server.shutdown()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", address
+        finally:
+            server.shutdown()
 
 
 async def filled(tab: shot.Tab, html: str, /) -> bool:
