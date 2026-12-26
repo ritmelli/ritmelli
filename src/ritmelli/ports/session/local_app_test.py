@@ -97,32 +97,27 @@ def test_an_answer_with_no_json_fails_at_once_with_no_token_in_its_error() -> No
 def test_a_redirect_takes_the_token_to_no_other_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reached: list[str] = []
+    asked: list[str] = []
     asleep = asyncio.Event()
 
-    async def elsewhere(request: web.BaseRequest) -> web.Response:
-        reached.append(request.path)
-        return web.json_response({})
+    async def away(request: web.BaseRequest) -> web.Response:
+        asked.append(request.path)
+        raise web.HTTPTemporaryRedirect("/elsewhere")
 
     async def until_closed(_: float) -> None:
         asleep.set()
         await asyncio.Event().wait()
 
     async def talk() -> None:
-        async with RawTestServer(elsewhere) as other:
-
-            async def away(request: web.BaseRequest) -> web.Response:
-                raise web.HTTPTemporaryRedirect(other.make_url(request.path))
-
-            async with RawTestServer(away) as server:
-                app, _ = linked(server)
-                with pytest.raises(RuntimeError, match="status 307"):
-                    await app.post("skip", {}, "one")
-                following = asyncio.create_task(app.follow())
-                await asleep.wait()
-                await app.close()
-                await following
+        async with RawTestServer(away) as server:
+            app, _ = linked(server)
+            with pytest.raises(RuntimeError, match="status 307"):
+                await app.post("skip", {}, "one")
+            following = asyncio.create_task(app.follow())
+            await asleep.wait()
+            await app.close()
+            await following
 
     monkeypatch.setattr(local_app, "sleep", until_closed)
     asyncio.run(talk())
-    assert reached == []
+    assert asked == ["/api/command/skip", "/api/events"]
