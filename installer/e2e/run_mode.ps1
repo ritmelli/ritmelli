@@ -16,7 +16,7 @@ param([Parameter(Mandatory)][string]$Proof, [Parameter(Mandatory)][string]$Setup
   [string]$Memory = '')
 $ErrorActionPreference = 'Stop'
 $asked = $Proof, $Setup
-# Install, Read-Build, Get-Listeners, Read-Events, Get-Caps, Send-Command, the photo and the finish;
+# Install, Read-Build, Get-Listeners, Get-PcState, Get-Caps, Send-Command, the photo and the finish;
 # dot-sourced, crossing_photo.ps1 empties $Proof and $Setup
 . "$PSScriptRoot\test_build.ps1"
 $Proof, $Setup = (Resolve-Proof $asked[0]), $asked[1]
@@ -98,8 +98,6 @@ function Save-Window($Window, [string]$File) {
   $image.Save($File)
   if (-not $printed) { throw 'PrintWindow gave no picture of the window' }
 }
-
-function Get-PcState { (Read-Events $Pc | Where-Object Name -eq 'state' | Select-Object -First 1).Data.state }
 
 function Send-Page($Socket, [string]$Method, $Params = @{}) {
   $sent = [Text.Encoding]::UTF8.GetBytes((@{ id = 1; method = $Method; params = $Params } | ConvertTo-Json -Compress))

@@ -308,15 +308,15 @@ try {
     $invite = 'Clean-Machine-0123456789'
     Start-Process "ritmelli://session/$invite"
     $offer = Wait-Deadline 30 {
-      $state = Read-Events $pc -Seconds 2 | Where-Object Name -eq 'state' | Select-Object -Last 1
-      if ($state.Data.state.session.offer.error) { $state.Data.state.session.offer }
+      $shown = (Get-PcState 2).session.offer
+      if ($shown.error) { $shown }
     }
     if ($offer.invite -cne $invite -or $offer.place -or $offer.error.key -ne 'session.invite_unreached') {
       throw "a click on a session link, with its server cut, left the offer '$($offer | ConvertTo-Json -Compress)'"
     }
     $accepted = try { (Send-Command $pc 'accept_session' @{ invite = $invite; voice = $false } -Timeout 10).StatusCode }
                 catch { [int]$_.Exception.Response.StatusCode }
-    $sessions = @(Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'" | Where-Object CommandLine -like '* --session*')
+    $sessions = @(Get-SessionChild)
     if ($accepted -ne 409 -or $sessions) { throw "accept_session with no place answered $accepted (409 expected) and left $($sessions.Count) ritmelli.exe --session (0 expected)" }
     "a click on a session link, with its server cut, showed the offer with $($offer.error.key), accept_session answered $accepted, and no ritmelli.exe --session ran"
 

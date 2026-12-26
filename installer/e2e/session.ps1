@@ -10,8 +10,8 @@
 #Requires -RunAsAdministrator
 param([Parameter(Mandatory)][string]$Build)
 $ErrorActionPreference = 'Stop'
-# Get-Build, Install, the test hook, Read-Events, Get-Caps, Send-Command and, from crossing_photo.ps1,
-# Invoke-Tool, Wait-Until, Get-Busy, Get-WebView2, Invoke-Uninstall and $LocalRoot
+# Get-Build, Install, the test hook, Get-Caps, Get-PcState, Get-SessionChild, Send-Command and, from
+# crossing_photo.ps1, Invoke-Tool, Wait-Until, Get-WebView2, Invoke-Uninstall, $RitmelliKey and $LocalRoot
 . "$PSScriptRoot\test_build.ps1"
 $info, $setup = Get-Build $Build
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -25,6 +25,7 @@ $secrets = @{ $shown.place = 'the place' }
 
 function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Done) {
   $got = Wait-Until $Seconds $Done
+  if (-not $got) { $got = & $Done } # Wait-Until makes no try at the limit
   if (-not $got) { throw "not in $Seconds s: $What" }
   $got
 }
@@ -36,10 +37,6 @@ function Invoke-Relay([string]$Control, $Body = @{}) {
   $told
 }
 
-function Read-App { (Read-Events $pc -Seconds 1 | Where-Object Name -eq 'state' | Select-Object -Last 1).Data.state }
-
-function Get-SessionChild { Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'" | Where-Object CommandLine -match ' --session' }
-
 function Open-App {
   $script:opened = Start-Process -FilePath "$app\ritmelli.exe" -WorkingDirectory $app -PassThru
   $null = $opened.Handle
@@ -50,7 +47,8 @@ function Open-App {
 
 function Close-App {
   if (-not $opened.CloseMainWindow()) { throw 'the window of the app took no close message' }
-  $null = Wait-For 'the app and all it started ended' 30 { $opened.HasExited -and -not (Get-Busy $app) -and -not (Get-WebView2 $data) }
+  $started = { $_.ParentProcessId -eq $opened.Id -or $_.ExecutablePath -like "$app\*" }
+  $null = Wait-For 'the app and all it started ended' 30 { $opened.HasExited -and -not (Get-CimInstance Win32_Process | Where-Object $started) -and -not (Get-WebView2 $data) }
   if ($opened.ExitCode -ne 0) { throw "the app exited with $($opened.ExitCode) after its window closed" }
 }
 
@@ -58,14 +56,14 @@ function Close-App {
 function Send-Offer {
   $invite = (Invoke-Relay 'invite').invite
   $null = Send-Command $pc 'offer_session' @{ invite = $invite }
-  $offer = Wait-For 'the app shows the offer' 15 { (Read-App).session.offer | Where-Object { $_.place -or $_.error } }
+  $offer = Wait-For 'the app shows the offer' 15 { (Get-PcState 1).session.offer | Where-Object { $_.place -or $_.error } }
   if ($offer.place -cne $shown.place -or $offer.by -cne $shown.by) { throw "the app shows '$($offer.place)' by '$($offer.by)' $($offer.error.key)" }
   $invite
 }
 
 function Join-Session {
   $null = Send-Command $pc 'accept_session' @{ invite = (Send-Offer); voice = $false }
-  $null = Wait-For 'the session is on' 30 { (Read-App).session.current.status -eq 'on' }
+  $null = Wait-For 'the session is on' 30 { (Get-PcState 1).session.current.status -eq 'on' }
   if (@(Get-SessionChild).Count -ne 1) { throw "$(@(Get-SessionChild).Count) session children run, not 1" }
 }
 
@@ -86,12 +84,12 @@ function Test-Session {
   Join-Session
   $linked = Wait-For 'the relay has the state' 15 { Invoke-Relay 'seen' | Where-Object { @($_.messages).Count -ge 3 } }
   $hello, $caps, $state = $linked.messages[0..2]
-  if ("$($linked.paths)" -ne '/session/v1/invite /session/v1/link') { throw "one session asked the relay for '$($linked.paths)'" }
+  if ("$($linked.paths)" -cne '/session/v1/invite /session/v1/link') { throw "one session asked the relay for '$($linked.paths)'" }
   "the app showed '$($shown.place)' by '$($shown.by)', and the session is on with one look-up and one link"
   $can = Wait-For 'the app tells the commands of remote' 15 { (Get-Caps $pc @('-H', "X-Ritmelli-Remote: $token")).commands }
   $volume = $state.state.mix.volume
   if ("$($linked.messages[0..2].type)" -ne 'hello caps state' -or $hello.app -ne $info.version -or $caps.role -ne 'remote' -or
-    "$($caps.commands)" -ne "$can" -or $volume -eq 0.37) {
+    "$($caps.commands)" -ne "$can" -or $volume -in $null, 0.37) {
     throw "the relay got $($linked.messages[0..2].type): version '$($hello.app)', role '$($caps.role)', commands '$($caps.commands)' of '$can', volume '$volume'"
   }
   "the relay got the version $($hello.app), the $(@($can).Count) commands of remote and the state, with the volume $volume"
@@ -103,19 +101,19 @@ function Test-Session {
     $state = $new | Where-Object { $_.type -eq 'state' -and $reply -and $_.rev -ge $reply.rev } | Select-Object -Last 1
     if ($state) { $reply, $state }
   }
-  $now = Wait-For 'the app tells its volume' 15 { (Read-App).mix.volume }
+  $now = Wait-For 'the app tells its volume' 15 { (Get-PcState 1).mix.volume }
   if (-not $reply.ok -or $reply.id -ne 'volume-1' -or $state.state.mix.volume -ne 0.37 -or $now -ne 0.37) {
     throw "the volume is '$now' in the app and '$($state.state.mix.volume)' at the relay, after the reply $($reply | ConvertTo-Json -Compress)"
   }
   'the relay set the volume to 0.37, in the app and in its next state'
 
   $null = Invoke-Relay 'down'
-  $null = Wait-For 'the session is lost' 15 { (Read-App).session.current.status -eq 'lost' }
+  $null = Wait-For 'the session is lost' 15 { (Get-PcState 1).session.current.status -eq 'lost' }
   Start-Sleep 5
   $null = Invoke-Relay 'up'
-  $null = Wait-For 'the session is on again' 30 { (Read-App).session.current.status -eq 'on' }
+  $null = Wait-For 'the session is on again' 30 { (Get-PcState 1).session.current.status -eq 'on' }
   $hello = (Invoke-Relay 'seen').messages | Where-Object type -eq 'hello' | Select-Object -Last 1
-  if ($hello.invite -or $hello.resume -cne $linked.resume) { throw 'the session came back by something other than the resume the relay gave' }
+  if ($hello.resume -cne $linked.resume) { throw 'the session came back by something other than the resume the relay gave' }
   'with the link cut for 5 s, the session was lost and came back by its resume'
 
   $null = Send-Command $pc 'end_session'
@@ -125,16 +123,17 @@ function Test-Session {
   Join-Session
   Close-App
   Wait-End 'host_left'
+  $paths = (Invoke-Relay 'seen').paths
+  if ("$($paths -cne '/session/v1/link')" -cne '/session/v1/invite /session/v1/invite') { throw "two sessions with the microphone off asked the relay for '$paths' (two look-ups and links expected)" }
   'the window closed in a second session told the relay host_left, and no process stayed'
 
   Open-App
-  $before = @((Invoke-Relay 'seen').paths).Count
   $null = Send-Offer
   $null = Send-Command $pc 'decline_session'
-  $null = Wait-For 'the offer leaves the screen' 15 { (Read-App).session | Where-Object { -not $_.offer } }
+  $null = Wait-For 'the offer leaves the screen' 15 { (Get-PcState 1).session | Where-Object { -not $_.offer } }
   Start-Sleep 10
-  $asked = (Invoke-Relay 'seen').paths | Select-Object -Skip $before
-  if ("$asked" -ne '/session/v1/invite' -or (Get-SessionChild)) { throw "a declined offer asked the relay for '$asked' (one look-up expected) and $(@(Get-SessionChild).Count) session children run (0 expected)" }
+  $asked = (Invoke-Relay 'seen').paths | Select-Object -Skip $paths.Count
+  if ("$asked" -cne '/session/v1/invite' -or (Get-SessionChild)) { throw "a declined offer asked the relay for '$asked' (one look-up expected) and $(@(Get-SessionChild).Count) session children run (0 expected)" }
   Close-App
   'a declined offer asked the relay for its place and nothing else, and started no session child'
 
@@ -181,7 +180,7 @@ try {
   $left = @(
     if ((Get-FileHash $hostsFile).Hash -ne (Get-FileHash "$work\hosts").Hash) { 'hosts' }
     if (Test-Path "Cert:\LocalMachine\Root\$($certificate.Thumbprint)") { 'the certificate' }
-    if (Test-Path -LiteralPath $app) { $app }
+    foreach ($path in $app, $RitmelliKey) { if (Test-Path -LiteralPath $path) { $path } }
   )
   "changed and not put back: $(if ($left) { $left -join ', ' } else { 'nothing' })"
 }

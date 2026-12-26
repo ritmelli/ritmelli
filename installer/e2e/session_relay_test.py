@@ -10,10 +10,11 @@ import pytest
 import session_relay
 from aiohttp.test_utils import unused_port
 
+from ritmelli.features.session.offer_session import INVITE as OFFERED
 from ritmelli.ports.session import relay_test
-from ritmelli.ports.session.relay_test import CAPS, FROM_PC, LINK
+from ritmelli.ports.session.relay_test import CAPS, FROM_PC, INVITE, LINK
 
-FROM_RELAY = relay_test.FROM_SERVER.values()
+ELSEWHERE = "/Elsewhere/in-more-than-one-part?with=A%20query"
 SAID = [each for each in FROM_PC.values() if each["type"] in ("state", "reply")]
 STOPPED = FROM_PC["the person pressed stop"]
 
@@ -36,15 +37,15 @@ async def linked(
 
 async def driven(pc: aiohttp.ClientSession) -> None:
     assert [*(await told(pc, "seen")).values()] == [[], [], "", ""]
-    for wrong in ("/control/later", "/elsewhere"):
+    for wrong in ("/control/later", ELSEWHERE):
         with pytest.raises(aiohttp.ClientResponseError, match="404"):
             await pc.post(wrong)
     made = [(await told(pc, "invite"))["invite"] for _ in range(2)]
-    assert len({*made, relay_test.HELLO["invite"], ""}) == 4
+    assert len({*filter(OFFERED.fullmatch, made), relay_test.HELLO["invite"]}) == 3
 
     hello = relay_test.HELLO | {"invite": made[0]}
     link = await linked(pc, hello)
-    for each in FROM_RELAY:
+    for each in relay_test.FROM_SERVER.values():
         await told(pc, "say", each)
         assert await link.receive_json() == each
     for each in SAID:
@@ -52,13 +53,14 @@ async def driven(pc: aiohttp.ClientSession) -> None:
     sent = [hello, CAPS, *SAID]
     while len((seen := await told(pc, "seen"))["messages"]) < len(sent):
         await asyncio.sleep(0.01)
-    assert (seen["messages"], seen["invite"]) == (sent, made[1])
+    assert [*seen.values()][:3] == [[ELSEWHERE, LINK], sent, made[1]]
 
     await told(pc, "down")
     assert (await link.receive()).type is aiohttp.WSMsgType.CLOSED
-    for _ in range(2):
+    assert await told(pc, "seen") == seen
+    for path in (refused := [LINK, INVITE, LINK]):
         with pytest.raises(aiohttp.ClientResponseError, match="503"):
-            await pc.ws_connect(LINK)
+            await (pc.post(path) if path == INVITE else pc.ws_connect(path))
     await told(pc, "up")
     again = relay_test.AGAIN | {"resume": seen["resume"]}
     link = await linked(pc, again)
@@ -66,7 +68,7 @@ async def driven(pc: aiohttp.ClientSession) -> None:
     await link.close()
     last = await told(pc, "seen")
     assert last["messages"] == [*sent, again, CAPS, STOPPED]
-    assert last["paths"] == ["/elsewhere", *[LINK] * 4]
+    assert last["paths"] == [ELSEWHERE, LINK, *refused, LINK]
     assert last["resume"] not in ("", seen["resume"])
 
 

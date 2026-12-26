@@ -5,8 +5,8 @@
 
 POST /control/<what> drives it: invite makes an invite, say sends the app the body, down
 cuts the link and refuses each request of the app until up, and seen changes nothing.
-Each answers the path of every request of the app and every message of it, in order, and
-the newest invite and resume.
+Each answers the path and the query of every request of the app and every message of it,
+in order, and the newest invite and resume.
 """
 
 import asyncio
@@ -38,25 +38,23 @@ class Driven(Relay):
     ) -> web.StreamResponse:
         """Counts a request to any address, also to one the relay does not have."""
         if not request.path.startswith(CONTROL):
-            self.paths.append(request.path)
+            self.paths.append(request.path_qs)
             if not self.up:
                 raise web.HTTPServiceUnavailable
         return await handler(request)
 
     async def controlled(self, request: web.Request) -> web.Response:
-        match request.match_info["what"]:
-            case "invite":
-                self.invite = token_urlsafe()
-                self.live["invite", self.invite] = ""
-            case "say":
-                await self.open[-1][0].send_json(await request.json())
-            case "down":
-                self.up = False
-                self.open[-1][1].abort()
-            case "up":
-                self.up = True
-            case _:
-                pass
+        what = request.match_info["what"]
+        if what == "invite":
+            self.invite = token_urlsafe()
+            self.live["invite", self.invite] = ""
+        elif what == "say":
+            await self.open[-1][0].send_json(await request.json())
+        elif what == "down":
+            self.up = False
+            self.open[-1][1].abort()
+        elif what == "up":
+            self.up = True
         told = {"paths": self.paths, "messages": self.messages}
         return web.json_response(told | {"invite": self.invite, "resume": self.resume})
 

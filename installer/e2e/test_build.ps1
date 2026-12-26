@@ -1,4 +1,4 @@
-# The build that clean_machine.ps1, machine_setup.ps1 and run_mode.ps1 install: its setup, checked
+# The build that a script of this folder installs: its setup, checked
 # against build-info.json, its silent install, the hook a test build needs, and helpers to talk to
 # the running app on port 8799. Dot-source it; it dot-sources crossing_photo.ps1.
 . "$PSScriptRoot\crossing_photo.ps1"
@@ -59,6 +59,10 @@ function Read-Events([string]$Site, [string[]]$More = @(), [double]$Seconds = 3)
 function Get-Caps([string]$Site, [string[]]$More = @(), [double]$Seconds = 3) {
   (Read-Events $Site $More $Seconds | Where-Object Name -eq 'caps' | Select-Object -First 1).Data
 }
+
+function Get-PcState([double]$Seconds = 3) { (Read-Events 'http://127.0.0.1:8799' -Seconds $Seconds | Where-Object Name -eq 'state' | Select-Object -Last 1).Data.state }
+
+function Get-SessionChild { Get-CimInstance Win32_Process -Filter "Name = 'ritmelli.exe'" | Where-Object CommandLine -like '* --session*' }
 
 function Send-Command([string]$Site, [string]$Name, $Body = @{}, [hashtable]$Headers = @{},
   [Microsoft.PowerShell.Commands.WebRequestSession]$Session = [Microsoft.PowerShell.Commands.WebRequestSession]::new(),
