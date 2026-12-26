@@ -124,8 +124,8 @@ def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
 def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
     lookup, read = SlowRead(), SlowRead()
     lookup.closed(lambda _target: lookup() or mock.Mock(return_value=False))
-    read.closed(lambda _target: read)
     assert not lookup.thread.is_alive()
+    read.closed(lambda _target: read)
     assert not read.thread.is_alive()
 
 
