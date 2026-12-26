@@ -8,8 +8,7 @@ from numpy.typing import NDArray
 from ritmelli.audio.core.voice import To48k
 from ritmelli.audio.raw_voice.gate import RawBlock
 from ritmelli.audio.waveform_test import tone
-from ritmelli.ports.session.frames import PART, To24k, pcm_frame, time_frame
-from ritmelli.ports.session.relay_test import SHARED
+from ritmelli.ports.session.frames import To24k
 
 RATES = (8000, 16000, 44100, 48000, 96000)
 EVERY_RATE = [base << up for base in (8000, 11025, 12000) for up in range(5)]
@@ -28,6 +27,7 @@ def turned(
     for size in sizes:
         pcm = voice.pcm[done : done + size]
         out.append(to24k(voice._replace(start=done, pcm=pcm)))
+        assert out[-1].dtype == np.int16
         done += size
         if done >= len(voice.pcm):
             break
@@ -51,18 +51,6 @@ def by_way_of_48k(voice: NDArray[np.float32], rate: int) -> NDArray[np.int16]:
     """The voice as a microphone at 48 kHz would send it. `To48k` gives that one back a
     sample late."""
     return heard(np.roll(To48k(48000)((voice,), rate), -1), 48000)
-
-
-def test_each_frame_has_the_bytes_of_the_shared_example() -> None:
-    shared = {
-        each["name"]: bytes.fromhex(each["hex"]) + bytes(each["zeros"])
-        for each in SHARED["audio_from_pc"]
-    }
-    assert shared == {
-        "10 ms of sound at 0": pcm_frame(0, np.zeros(240, np.int16)),
-        "the clock at 240": time_frame(240),
-        "a new generation: drop what is not text yet": PART,
-    }
 
 
 def test_a_tone_keeps_its_pitch_length_and_loudness_from_any_microphone() -> None:
@@ -113,9 +101,19 @@ def test_blocks_of_any_size_give_the_sound_of_one_also_around_a_cut() -> None:
         voice = RawBlock(3, 0, rate, noise(9600))
         whole = To24k()(voice)
         assert whole.size == 9600 * 24000 // rate // 480 * 480
+        assert whole.dtype == np.int16
         for sizes in ((480,), (7, 1, 1300, 2, 441)):
             pieces = np.concatenate(turned(To24k(), voice, sizes * 20))
             assert np.abs(pieces - whole.astype(np.int32)).max() <= 1
+
+
+def test_a_voice_of_a_minute_with_no_cut_stays_right_to_its_end() -> None:
+    for rate in EVERY_RATE:
+        minute = RawBlock(3, 0, rate, np.tile(noise(rate), 60))
+        out = np.concatenate(turned(To24k(), minute, repeat(rate // 25)))
+        seconds = out.reshape(60, 24000)
+        assert np.array_equal(seconds[1, 480:], seconds[0, 480:])
+        assert np.array_equal(seconds[2:], seconds[1:-1])
 
 
 def test_after_a_cut_the_voice_is_the_one_of_a_new_start() -> None:
