@@ -5,6 +5,7 @@ import { pageKeys } from "../deck/keys.js";
 import { transport } from "../deck/transport.js";
 import { icon } from "../icons.js";
 import { scrollBehavior } from "../motion.js";
+import { partOf } from "../part.js";
 import { toldStart } from "../play.js";
 import { refract } from "../refraction.js";
 import "../sheen.js";
@@ -173,4 +174,6 @@ export function mount(root, { send, mirror, t }) {
   mirror.subscribe(draw);
   mirror.hear(tick);
   draw();
+  const opener = /** @type {HTMLButtonElement} */ (partOf(root, ".queue"));
+  return { opener, nextUp: /** @type {HTMLButtonElement} */ (nextUp) };
 }

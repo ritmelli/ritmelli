@@ -17,7 +17,7 @@
 }
 #mix .sliders > div { display: contents; }
 #mix label { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--text); }
-#mix label svg { flex: none; width: 24px; height: 24px; }
+#mix label svg { width: 24px; height: 24px; }
 #mix label > span { text-box: trim-both cap alphabetic; }
 #mix .slider {
   --travel: calc((100% - var(--thumb-width)) * var(--value) / 100);
@@ -47,7 +47,7 @@
   content: ""; position: absolute; inset: 0; z-index: 1; padding: 1px; border-radius: inherit;
   background: conic-gradient(from -45deg, #fffb, #fff6 44deg, #fff2 78deg, #00102752 135deg, #c0eaff42 168deg, #e5f8ffee 203deg,
     #fff3 252deg, #0023444d 285deg, #fff4 317deg, #fffb);
-  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0); mask-composite: exclude;
+  mask: var(--rim-mask); mask-composite: exclude;
 }
 /* Inside the droplet the white fill ends in a round tip at its middle, which slides to its left end under 8 and past
    its right end over 92. */

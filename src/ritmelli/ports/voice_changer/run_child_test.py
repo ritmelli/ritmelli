@@ -6,6 +6,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pytest
@@ -13,8 +14,11 @@ import pytest
 from ritmelli.audio.ring import Layout
 from ritmelli.kernel import Event
 from ritmelli.ports.process.child import Child, open_child
+from ritmelli.ports.shared_memory import run as shared_memory
 from ritmelli.ports.shared_memory.run import open_existing
+from ritmelli.ports.sound_device.start_test import Mapping
 from ritmelli.ports.voice_changer import effects, run
+from ritmelli.ports.voice_changer.child_serve_test import LAYOUT
 from ritmelli.ports.voice_changer.run_test import Heard, prepare_two_voices
 
 TALKS = (
@@ -103,7 +107,7 @@ def test_a_child_deaf_to_stop_is_killed_after_the_stop_time(
     began = time.monotonic()
     opened.stop()
     assert time.monotonic() - began >= 0.45 and opened[0].wait(0) == 1
-    assert opened.heard() == []
+    assert (opened[0].cause, opened.heard()) == ("late", [])
 
 
 @windows
@@ -126,3 +130,14 @@ def test_voice_track_off_turns_a_test_ring_off_lets_it_go_and_needs_no_ring(
     run.voice_track_off(layout)
     assert voice_track_on == 0
     assert open_existing(parsed.map, parsed.size) is None
+
+
+def test_voice_track_off_lets_go_of_a_ring_of_another_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mapped = Mapping(LAYOUT, 1)
+    monkeypatch.setitem(sys.modules, "_winapi", mock.MagicMock())
+    monkeypatch.setattr(shared_memory, "Mapped", mock.Mock(return_value=mapped))
+    with pytest.raises(ValueError, match=f"and version {mapped.layout.version + 1},"):
+        run.voice_track_off(LAYOUT)
+    assert mapped.closed == 1

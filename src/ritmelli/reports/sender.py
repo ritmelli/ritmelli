@@ -14,7 +14,7 @@ from ritmelli.kernel import Constant
 from ritmelli.kernel.codec import Json
 from ritmelli.reports.consent import agreed
 from ritmelli.reports.installation import Installation
-from ritmelli.reports.post import Server
+from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import PAUSE, Spool
 
@@ -61,9 +61,9 @@ def _resting(given: Json, /) -> Json:
 
 class Sender:
     """Sends one report at a time, the oldest first. Before each one it asks may about
-    all that wait, so a choice the person made while the last one was on its way counts.
-    A report that may not leave goes from the disk. shown is the version of the usage
-    text the app shows."""
+    all that wait, right before the post once more about that one, and again on the open
+    connection. A report that may not leave goes from the disk. shown is the version of
+    the usage text the app shows."""
 
     def __init__(
         self,
@@ -139,8 +139,7 @@ class Sender:
         if wait > 0:
             return wait
         sleep(PAUSE)
-        if self._choice == choice:
-            self._send(report)
+        self._send(report)
         return 0.0
 
     def _settle(self, choice: LastChoice, /) -> None:
@@ -170,8 +169,22 @@ class Sender:
         return oldest
 
     def _send(self, report: Report, /) -> None:
+        """A choice made since the turn began holds the report back, also on the open
+        connection, and the next turn says whether it leaves."""
         now = time()
-        status, asked = self._server.post(report.envelope(now))
+        envelope = report.envelope(now)
+
+        def may() -> bool:
+            return self._may(report) and self._choice == self._settled
+
+        try:
+            if not may():
+                raise Withdrawn
+            status, asked = self._server.post(envelope, may)
+        except Withdrawn:
+            if self._choice == self._settled:
+                self._spool.drop(report.id)
+            return
         wait = min(asked, LONGEST_ASKED)
         if status is not None and status // 100 == 2:
             self._spool.sent(report.id, now)

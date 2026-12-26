@@ -101,9 +101,9 @@ export function cover(track, short) {
  * @param {boolean} small
  */
 export function picture(place, track, small) {
-  const drawn = JSON.stringify([track.ref, track.thumb, track.title]);
-  if (place.dataset.drawn === drawn) return;
-  place.dataset.drawn = drawn;
+  const drawing = JSON.stringify([track.ref, track.thumb, track.title]);
+  if (place.dataset.drawn === drawing) return;
+  place.dataset.drawn = drawing;
   place.replaceChildren(cover(track, small));
   const img = place.querySelector("img");
   if (img && !small) whole(img);
@@ -113,14 +113,14 @@ export function picture(place, track, small) {
  * The bands YouTube puts around the picture of a video, as an inset that cuts them: the rows, then the columns, of the
  * color of the middle of their edge. A band under 4% of the height is no band. The side bands are cut only when both
  * reach 6% of the width. Bands that would cut more than 80% stay.
- * @param {HTMLImageElement} picture
+ * @param {HTMLImageElement} img
  */
-function bands(picture) {
+function bands(img) {
   const w = MEASURED_PX;
-  const h = Math.round((w * picture.naturalHeight) / picture.naturalWidth);
+  const h = Math.round((w * img.naturalHeight) / img.naturalWidth);
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
-  pen.drawImage(picture, 0, 0, w, h);
+  pen.drawImage(img, 0, 0, w, h);
   const { data } = pen.getImageData(0, 0, w, h);
   /** @type {(x: number, y: number) => number} */
   const at = (x, y) => (y * w + x) * 4;
@@ -154,14 +154,14 @@ function bands(picture) {
 
 /**
  * @param {HTMLImageElement} img
- * @param {Picture} picture
+ * @param {Picture} found
  */
-function shown(img, picture) {
-  if (picture.src && img.src !== picture.src) {
+function shown(img, found) {
+  if (found.src && img.src !== found.src) {
     img.removeAttribute("src");
-    Object.assign(img, { crossOrigin: "anonymous", src: picture.src });
+    Object.assign(img, { crossOrigin: "anonymous", src: found.src });
   }
-  img.style.setProperty("object-view-box", picture.cut);
+  img.style.setProperty("object-view-box", found.cut);
 }
 
 /**

@@ -236,12 +236,12 @@ export function mount(root, { send, mirror, t }) {
     const written = items.length ? counted(t, items.length, "queue.count_one", "queue.count_other") : "";
     if (count.textContent !== written) count.textContent = written;
     empty.hidden = items.length > 0 || mirror.rev < 0 || fresh;
-    const seen = JSON.stringify(items);
-    const built = seen !== last && !dragging;
+    const shown = JSON.stringify(items);
+    const built = shown !== last && !dragging;
     if (built) rows = items.map((entry, at) => row(entry, at < chosen, t));
     for (const { paint } of rows) paint(mirror);
     if (!built) return;
-    last = seen;
+    last = shown;
     const focused = document.activeElement;
     const held = focused && list.contains(focused) && focused.closest("li[data-qid]");
     const control = held ? `.${focused.classList[0]}:not([hidden])` : "";
@@ -271,7 +271,7 @@ export function mount(root, { send, mirror, t }) {
   const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent} */ at) => {
     const drawn = [...pressed.querySelectorAll("svg")].find((each) => seen(each)) ?? pressed;
     const { left, top, width, height } = drawn.getBoundingClientRect();
-    const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
+    const near = (/** @type {number} */ distance) => Math.abs(distance) <= DRAWING_PX / 2;
     return at.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
@@ -322,16 +322,16 @@ export function mount(root, { send, mirror, t }) {
       showSimilarHead();
       li.style.transform = `translateY(${pressed.top + moved - li.getBoundingClientRect().top}px)`;
     };
-    const scrollOn = (/** @type {number} */ now, last = now) => {
+    const scrollOn = (/** @type {number} */ now, previous = now) => {
       if (done.signal.aborted) return;
-      const [by, from] = [past(), box.scrollTop];
-      owed += by * EDGE_SPEED * (now - last) / 1000;
+      const [by, start] = [past(), box.scrollTop];
+      owed += by * EDGE_SPEED * (now - previous) / 1000;
       const step = Math.trunc(owed);
       owed -= step;
       li.style.transform = "";
       box.scrollTop += step;
       follow();
-      scrolling = by !== 0 && (!step || box.scrollTop !== from);
+      scrolling = by !== 0 && (!step || box.scrollTop !== start);
       if (scrolling) requestAnimationFrame((next) => scrollOn(next, now));
     };
     const held = () => {
