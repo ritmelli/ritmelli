@@ -4,6 +4,9 @@ from ritmelli.diagnostics.calls import health as health
 from ritmelli.diagnostics.calls import kept as kept
 from ritmelli.diagnostics.calls import reason as reason
 from ritmelli.diagnostics.calls import to_stderr as to_stderr
+from ritmelli.diagnostics.crash import Module as Module
+from ritmelli.diagnostics.crash import crash as crash
 from ritmelli.diagnostics.outside import child as child
 from ritmelli.diagnostics.outside import passed as passed
 from ritmelli.diagnostics.outside import relayed as relayed
+from ritmelli.diagnostics.stall import stall as stall

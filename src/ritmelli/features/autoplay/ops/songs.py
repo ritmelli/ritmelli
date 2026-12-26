@@ -43,10 +43,13 @@ def songs(item: Entry | Track, /) -> tuple[str, ...]:
     return tuple(key for key in map(song, titles) if key)
 
 
-def held_songs(state: State, /) -> set[str]:
+def held_items(state: State, /) -> tuple[Entry | Track, ...]:
     track = state[PlaybackState].track
-    items = (*state[QueueState].items, *((track,) if track else ()))
-    heard = (key for each in items for key in songs(each))
+    return (*state[QueueState].items, *((track,) if track else ()))
+
+
+def held_songs(state: State, /) -> set[str]:
+    heard = (key for each in held_items(state) for key in songs(each))
     return {*state[AutoplayState].left_out_songs, *heard}
 
 

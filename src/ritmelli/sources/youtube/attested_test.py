@@ -4,10 +4,11 @@ import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import IO, Any
+from typing import IO, Any, NoReturn
 
 import pytest
 
+from ritmelli import diagnostics
 from ritmelli.sources.youtube import address, attested
 from ritmelli.sources.youtube.fakes_test import FakeMusic, plant_music, plant_youtube_dl
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
@@ -56,6 +57,22 @@ def edge_run(asked: list[list[str]], page: str, log: bytes, shown: str = SHOWN) 
 
 def late(argv: Sequence[str], timeout: float) -> tuple[int, str]:
     raise TimeoutError(f"{argv[0]} ran past {timeout} s")
+
+
+def refused(*_: object) -> NoReturn:
+    raise PermissionError(13, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
+
+
+def disk_failed(*_: object, **__: object) -> NoReturn:
+    raise OSError(28, "tok_segredo", r"C:\Users\fulano\Music\Nome Secreto.m4a")
+
+
+def watched(step: Callable[..., None], folder_there: list[bool]) -> Callable[..., None]:
+    def watching(*args: object, **numbers: object) -> None:
+        folder_there.append(any(attested.place.parent.glob("ritmelli-edge-*")))
+        step(*args, **numbers)
+
+    return watching
 
 
 def test_after_a_not_a_bot_on_the_music_visitor_the_fast_stream_asks_with_the_attested(
@@ -229,3 +246,92 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
     attested.refresh()
     assert (attested_apart, attested.visitor()) == ([], None)
     assert attested.place.read_text(encoding="utf-8") == "{"
+
+
+def test_each_attestation_tells_how_it_ended_and_how_long_it_took_and_no_text(
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: list[dict[str, Any]],
+    attested_apart: Begun,
+) -> None:
+    now = [50.0]
+    page = PAGE.replace("attested-1", "tok_segredo")
+
+    def attest(run: Run) -> None:
+        def slow(argv: Sequence[str], timeout: float) -> tuple[int, str]:
+            now[0] += 3.0
+            return run(argv, timeout)
+
+        monkeypatch.setattr(attested, "run", slow)
+        attested.attest(PROGRAM)
+
+    monkeypatch.setattr(attested.time, "monotonic", lambda: now[0])
+    there: list[bool] = []
+    with monkeypatch.context() as watch:
+        watch.setattr(attested.disk, "write", watched(attested.disk.write, there))
+        watch.setattr(diagnostics, "reason", watched(diagnostics.reason, there))
+        attest(edge_run([], page, PLAYED))
+    assert there == [True, True]
+    attest(edge_run([], page, PLAYED, "<html></html>"))
+    attest(edge_run([], "<html></html>", PLAYED))
+    attest(edge_run([], page, b""))
+    attest(late)
+    attest(refused)
+    attest(lambda argv, _: (0, SHOWN if argv[-1] == PROBE else page))
+    plant(None, 0.0)
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    attested.refresh()
+    assert kept()["running"]
+    with monkeypatch.context() as disk:
+        disk.setattr(attested.os, "mkdir", disk_failed)
+        attested_apart.pop()()
+    assert not kept()["running"]
+    monkeypatch.setattr(attested.disk, "TRIES", 1)
+    monkeypatch.setattr(attested.os, "replace", refused)
+    attest(edge_run([], page, PLAYED))
+    with monkeypatch.context() as disk:
+        disk.setattr(attested.os, "stat", disk_failed)
+        attest(edge_run([], page, PLAYED))
+        disk.setattr(attested.os, "mkdir", disk_failed)
+        attest(edge_run([], page, PLAYED))
+    for each in recorded:
+        del each["at"], each["up"]
+    ended = [
+        ("youtube.attested", 6.0),
+        ("youtube.attest_no_agent", 3.0),
+        ("youtube.attest_no_visitor", 6.0),
+        ("youtube.attest_not_played", 6.0),
+        ("youtube.attest_late", 3.0),
+        ("youtube.attest_not_run", 3.0),
+        ("youtube.attest_not_run", 6.0),
+        ("youtube.attest_not_run", 0.0),
+        ("youtube.attest_file_held", 6.0),
+        ("youtube.attest_file_held", 6.0),
+        ("youtube.attest_not_run", 0.0),
+    ]
+    shared = {"process": "app", "kind": "reason", "opens": False}
+    assert recorded == [
+        {**shared, "code": code, "numbers": {"took_seconds": took}}
+        for code, took in ended
+    ]
+
+
+def test_a_child_that_can_start_none_with_no_edge_or_no_use_of_the_file_tells_it_once(
+    monkeypatch: pytest.MonkeyPatch, recorded: list[dict[str, Any]]
+) -> None:
+    def told_by_two() -> list[tuple[str, dict[str, float]]]:
+        recorded.clear()
+        attested.refresh()
+        attested.refresh()
+        return [(each["code"], each["numbers"]) for each in recorded]
+
+    monkeypatch.setattr(attested, "edge", lambda: None)
+    assert told_by_two() == [("youtube.attest_no_edge", {})]
+    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    assert told_by_two() == []
+    attested.place.write_text("{", encoding="utf-8")
+    assert told_by_two() == [("youtube.attest_file_held", {})]
+    attested.told.clear()
+    plant(None, 0.0)
+    monkeypatch.setattr(attested.disk, "TRIES", 1)
+    monkeypatch.setattr(attested.os, "replace", refused)
+    assert told_by_two() == [("youtube.attest_file_held", {})]

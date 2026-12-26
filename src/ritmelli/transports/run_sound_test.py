@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from ritmelli.audio.effects import DeckEnded
 from ritmelli.audio.messages import Load, MusicGain
 from ritmelli.features.devices.state import DevicesState
+from ritmelli.health.ends_test import LOAD, left
 from ritmelli.kernel import Effect, Emit
 from ritmelli.kernel.effect import Executor
 from ritmelli.ports.sound_device.start import SoundSetup
@@ -113,3 +115,16 @@ def test_the_music_level_of_the_start_comes_before_a_record_asked_and_is_not_sav
     loads = [each for each in sound.calls if isinstance(each, Load)]
     assert (sound.calls[0], len(loads), asked_to_save) == (MusicGain(0.3), 1, [])
     assert capsys.readouterr().out == "sound started at music level 0.3\n"
+
+
+def test_an_end_of_the_deck_while_the_app_runs_waits_for_the_watch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(folder, "base", lambda: tmp_path)
+    monkeypatch.setattr(children, "warm", cold)
+    quiet(monkeypatch, [])
+    left()
+    running = run.served(0)
+    running.post(DeckEnded(LOAD, 0, 20.0))
+    running.close()
+    assert [end.seconds for end in left()] == [20.0]

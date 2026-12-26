@@ -9,10 +9,11 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged, OpenDevices
 
 NONE_YET = DeviceListChanged((), (), None, None)
 NO_MIC = DeviceListChanged((), ("Phones",), None, "Phones")
-NO_USB = DeviceListChanged(("Mic",), ("Phones",), "Mic", "Phones")
+NO_USB = DeviceListChanged(("Mic",), ("Phones",), None, "Phones")
 DESK = DeviceListChanged(("Mic", "Usb"), ("Phones",), "Mic", "Phones")
 NO_PHONES = DeviceListChanged(("Mic",), (), "Mic", None)
 BOTH_MOVED = DeviceListChanged(("Mic", "Usb"), ("Phones", "Buds"), "Usb", "Buds")
+ONLY_USB = replace(BOTH_MOVED, inputs=("Usb",))
 
 
 def _listed(chosen: tuple[str, str], listed: DeviceListChanged, tries: int) -> State:
@@ -25,12 +26,12 @@ def _listed(chosen: tuple[str, str], listed: DeviceListChanged, tries: int) -> S
 @pytest.mark.parametrize(
     ("chosen", "before", "after", "opened"),
     [
-        (("Usb", "default"), NONE_YET, DESK, ()),
-        (("default", "default"), DESK, NO_USB, ()),
+        (("default", "default"), NONE_YET, DESK, ()),
+        (("default", "default"), BOTH_MOVED, ONLY_USB, ()),
         (("default", "default"), NO_MIC, NO_USB, (OpenDevices("default", "default"),)),
         (("Mic", "default"), NO_PHONES, NO_USB, (OpenDevices("Mic", "default"),)),
         (("Mic", "Phones"), DESK, BOTH_MOVED, ()),
-        (("default", "default"), NO_USB, NO_MIC, ()),
+        (("Mic", "default"), NO_USB, NO_MIC, ()),
     ],
 )
 def test_a_list_opens_again_when_a_chosen_device_or_a_default_followed_changes(

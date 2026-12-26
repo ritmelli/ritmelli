@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/queue/ops/went_back_test.py", "rule": "uv run pytest", "time": "2026-12-26T06:41:59+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "bf8842067aa71105433e5f9cc8d7d347f336f8c4798ed4c3acb7c1bdc4e6926e"
+}

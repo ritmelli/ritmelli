@@ -17,12 +17,14 @@ from aiohttp import web
 
 import ritmelli.features
 from ritmelli import diagnostics
+from ritmelli.audio.run import meter
 from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
+from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
-from ritmelli.features.library.state import CoversDue
+from ritmelli.features.library.state import CoversDue, LibraryState
 from ritmelli.features.mix.state import MixState, SoundStarted
 from ritmelli.features.pairing.state import HomeUrlChanged
 from ritmelli.features.queue.state import QueueState
@@ -31,13 +33,17 @@ from ritmelli.features.voice.ops.options import options
 from ritmelli.features.voice.ops.pedal import with_pedal
 from ritmelli.features.voice.state import Pedal, VoiceSoundStarted, VoiceState
 from ritmelli.features.window.state import WindowState
-from ritmelli.kernel import Effect, Event, Role
-from ritmelli.kernel.command import discover
+from ritmelli.health import ends, shelf_gone
+from ritmelli.health import watch as health
+from ritmelli.kernel import Constant, Effect, Event, Role
+from ritmelli.kernel.command import Registry, discover
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
+from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.watch import start as stall_watch
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
@@ -63,6 +69,12 @@ HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
 HOME_EVERY = 3.0
+REPLY_WAIT = Constant(
+    0.1,
+    "s",
+    why="A reply that is ready is written within it as the app closes. aiohttp waits it"
+    " twice for a request that still waits for its answer, and then cuts it.",
+)
 
 
 class Served(NamedTuple):
@@ -158,15 +170,21 @@ async def _closed(runner: web.AppRunner, closing: asyncio.Future[None], /) -> No
 
 def remote_token(data_folder: Path, /) -> str:
     token = secrets.token_urlsafe(32)
-    disk.write_bytes(data_folder / "remote-token", token.encode())
+    try:
+        disk.write_bytes(data_folder / "remote-token", token.encode())
+    except OSError as error:
+        print(
+            f"remote token not saved, no remote gets in until the next start: {error}",
+            file=sys.stderr,
+        )
     return token
 
 
-def served(port: int, /) -> Served:
-    registry = discover(ritmelli.features)
-    data_folder = folder.found(folder.base())
-    token = remote_token(data_folder)
+def keeper_of(registry: Registry, data_folder: Path, /) -> tuple[Keeper, SoundSetup]:
+    """Starts the sources, and gives the keeper with the state the app opens with and
+    the setup of the sound."""
     loaded, notes = start.load(registry.slices, data_folder)
+    shelf_gone.check(loaded[LibraryState], data_folder)
     loaded = loaded.put(
         consent.started(
             loaded[TelemetryState],
@@ -183,28 +201,46 @@ def served(port: int, /) -> Served:
     setup = sound_setup(loaded[DevicesState], data_folder)
     voiced = offered(loaded[VoiceState], setup.layout)
     keeper = Keeper(
-        boxed(registry), railed(mixed_executors()), loaded.put(seeded).put(voiced)
+        ends.heard(boxed(registry)),
+        railed(mixed_executors()),
+        loaded.put(seeded).put(voiced),
     )
+    return keeper, setup
+
+
+def served(port: int, invite: str | None = None, /) -> Served:
+    registry = discover(ritmelli.features)
+    data_folder = folder.found(folder.base())
+    token = remote_token(data_folder)
+    keeper, setup = keeper_of(registry, data_folder)
     hosts: set[str] = set()
-    role_of = by_address(keeper, token)
-    made = app(keeper, contract(registry), role_of, hosts, online(keeper))
-    runner = web.AppRunner(made, shutdown_timeout=2.0)
+    made = app(
+        keeper, contract(registry), by_address(keeper, token), hosts, online(keeper)
+    )
+    runner = web.AppRunner(made, shutdown_timeout=REPLY_WAIT)
     loop = asyncio.new_event_loop()
     given = loop.run_until_complete(_opened(runner, port))
     hosts.update({f"{HOST}:{given}", f"localhost:{given}"})
     closing: asyncio.Future[None] = loop.create_future()
-    serving = _closed(runner, closing)
     thread = threading.Thread(
-        target=loop.run_until_complete, args=(serving,), daemon=True
+        target=loop.run_until_complete, args=(_closed(runner, closing),), daemon=True
     )
     stop_sound = sound.start(keeper.post, setup)
     keeper.post(SoundStarted())
     keeper.post(VoiceSoundStarted())
-    print("sound started at music level", loaded[MixState].volume, flush=True)
+    print(
+        "sound started at music level",
+        keeper.snapshot().state[MixState].volume,
+        flush=True,
+    )
     keeper.start()
     gc.freeze()
+    stop_health = health.start(keeper.snapshot, meter, data_folder)
     keeper.post(CoversDue())
+    if invite is not None:
+        keeper.submit("offer_session", {"invite": invite}, Role.PC, "")
     thread.start()
+    stop_stall_watch = stall_watch.start()
 
     def close() -> None:
         if not keeper.snapshot().state[WindowState].closing:
@@ -213,6 +249,8 @@ def served(port: int, /) -> Served:
         thread.join()
         loop.close()
         keeper.stop()
+        stop_stall_watch()
+        stop_health()
         voice_changer.stop()
         stop_sound()
         children.close()
@@ -285,24 +323,48 @@ async def at_home(running: Served, /) -> None:
         await sleep(HOME_EVERY)
 
 
-@uncaught.heard()
 def main(args: Sequence[str]) -> int:
     if args:
         print("--run takes no argument", file=sys.stderr)
         return UNKNOWN
+    return opened(None)
+
+
+def opened(invite: str | None, /) -> int:
     if single_instance.claim(INSTANCE) is None:
-        if not single_instance.bring_forward(PORT):
+        taken = invite is None or single_instance.offer(PORT, invite, INSTANCE)
+        if taken and not single_instance.bring_forward(PORT):
             webbrowser.open(f"http://{HOST}:{PORT}{PAGE}")
-        return 0
+        if taken is not None:
+            return 0
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
+    built, unread = _built()
+    with journal(data_folder / "logs", built):
+        if unread:
+            diagnostics.fault(unread, "build")
+        _shown_until_closed(data_folder, invite)
+    return 0
+
+
+def _built() -> tuple[dict[str, str], Exception | None]:
+    """Nothing from the source. The error, when a file of the build cannot be read."""
+    try:
+        made = build()
+    except (OSError, ValueError) as error:
+        return {}, error
+    return made._asdict() if made else {}, None
+
+
+@uncaught.heard()
+def _shown_until_closed(data_folder: Path, invite: str | None, /) -> None:
     print(
         "in memory:",
         ", ".join(name.rpartition(".")[2] for name in MEMORY),
         flush=True,
     )
-    running = served(PORT)
+    running = served(PORT, invite)
     watch = asyncio.run_coroutine_threadsafe(at_home(running), running.loop)
     try:
         page = f"http://{HOST}:{running.port}{PAGE}"
@@ -310,4 +372,3 @@ def main(args: Sequence[str]) -> int:
     finally:
         watch.cancel()
         running.close()
-    return 0

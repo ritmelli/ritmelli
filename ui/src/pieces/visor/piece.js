@@ -1,9 +1,9 @@
 import { notice } from "../../notice.js";
-import { AFTER_S, deckSecond, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
+import { AFTER_S, deckSecond, deckStatus, inverse, liveTransition, nextOnAir, outgoing, outputAt, untilCross, untilSilent } from "../deck/air.js";
 import { seen } from "../seen.js";
 import { bandsOf } from "./colors.js";
 import { AXIS, CAP_W_PX, PIN_H_PX, PIN_W_PX, ZOOM_S, overview } from "./overview.js";
-import { STEP_S, ask, hush, onWave, waveOf } from "./waves.js";
+import { STEP_S, ask, hush, isKept, onWave, waveOf } from "./waves.js";
 
 /** @import { EffectsGrid, EffectsPlan } from "../../contract.js" */
 /** @import { Tools } from "../../main.js" */
@@ -314,10 +314,10 @@ export function mount(root, tools, summary) {
           if (going.seconds > mix.end) break;
           const shape = waveOf(mix.out.ref);
           if (!shape) break;
-          const at = behind(mix.plan, going.seconds - mix.plan.start);
-          const [fall, rise] = gains(mix.plan, at);
-          const old = { shape, seconds: outgoing(mix.plan, at), gain: fall, base: prior[i].gone };
-          if (at >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
+          const mixAt = behind(mix.plan, going.seconds - mix.plan.start);
+          const [fall, rise] = gains(mix.plan, mixAt);
+          const old = { shape, seconds: outgoing(mix.plan, mixAt), gain: fall, base: prior[i].gone };
+          if (mixAt >= 0) return [old, { ...going, gain: rise, base: prior[i].back }];
           going = old;
         }
         return [going, going];
@@ -333,10 +333,10 @@ export function mount(root, tools, summary) {
      * @param {boolean} played
      * @param {number} direction
      */
-    const half = ({ shape, seconds, gain, base }, x, played, direction) => {
+    const half = ({ shape, seconds, gain, base: tones }, x, played, direction) => {
       const i = Math.floor(seconds / STEP_S + 1e-6);
       if (!shape || i < 0 || i >= shape.count) return;
-      const colors = palette(base, gain)[played ? 1 : 0];
+      const colors = palette(tones, gain)[played ? 1 : 0];
       const tall = (0.7 + 0.3 * gain) * (axis - ROOM_PX);
       const [low, mid, high] = [0, 1, 2].map((band) => Math.round(shape.height[shape.bytes[3 * i + band]] * tall));
       [Math.max(low, mid, high), mid, high].forEach((size, band) => {
@@ -471,7 +471,7 @@ export function mount(root, tools, summary) {
   function sync() {
     const deck = mirror.state.playback;
     const anchored = `${deck?.starting} ${deck?.anchor?.frame} ${deck?.anchor?.seconds}`;
-    const go = deck?.status === "playing" && !deck.starting;
+    const go = deckStatus(mirror) === "playing" && !deck?.starting;
     const repeat = Boolean(deck?.repeat);
     if (anchored !== mark) {
       clearDrag();
@@ -483,13 +483,15 @@ export function mount(root, tools, summary) {
     [running, looping] = [go, repeat];
     const coming = mirror.state.transition?.coming;
     const live = liveNow();
-    const queued = coming ? mirror.state.queue?.items[0]?.ref : "";
+    const next = mirror.state.queue?.items[0]?.ref ?? "";
+    // A jump drops the plan until it is made again. A record of the shelf, drawn whole from its file, stays kept.
+    const queued = coming || (next.startsWith("shelf:") && isKept(next)) ? next : "";
     const gone = live && live.plan !== coming ? live.out?.ref : "";
     if (repeat && mirror.state.transition?.stage !== "overlap") mixes.length = 0;
     // Widening the desk can bring the last beats back into view after the old stream has closed.
-    const earlier = mixes.map((mix) => mix.out.ref).filter((ref) => waveOf(ref));
+    const earlier = mixes.map((mix) => mix.out.ref).filter(isKept);
     if (phone && !live && !coming) hush();
-    else ask(tools, queued ?? "", gone ?? "", ...earlier);
+    else ask(tools, queued, gone ?? "", ...earlier);
     wake();
   }
 

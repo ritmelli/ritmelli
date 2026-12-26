@@ -211,7 +211,7 @@ def test_the_handover_comes_at_its_block_and_the_meter_runs_on_into_b(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     told, b = Told(), Gate(tone(3.5, 0.5), 351)
-    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * 400), 100)
+    polls, a = Polls(monkeypatch, told), Gate(music(*[0.25] * 400), 0)
     with rigged(text, told, opener(a, b), messages.DeckGain(0, 6.0)) as (s, device):
         assert a.allow(100)
         s.prepare(next_track(2, "https://b"), (-17.0, None), told)

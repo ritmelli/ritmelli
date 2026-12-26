@@ -2,8 +2,12 @@ import ast
 from pathlib import Path
 
 import no_reply_skips_what_a_refusal_does as rule
+import pytest
+from run_test import read
 
 SENDER = "ui/src/send.js"
+LOCAL = "ui/src/transports/local.js"
+REMOTE = "ui/src/transports/remote.js"
 TEXTS = "ui/src/texts.js"
 DECK = "ui/src/pieces/deck/piece.js"
 REJECTING = """\
@@ -56,7 +60,13 @@ def flagged(path: str, first: int, source: str) -> list[tuple[int, str]]:
 
 def test_it_flags_the_fetch_of_the_send_js_each_occurrence_waited_on() -> None:
     sent = flagged(SENDER, 1, REJECTING)
-    assert sent == [(14, rule.UNCAUGHT)], "the send.js of #788 and #1015"
+    assert sent == [(14, rule.ELSEWHERE)], "the send.js of #788 and #1015"
+
+
+@pytest.mark.parametrize("transport", [LOCAL, REMOTE])
+def test_a_transport_fetches_only_in_a_try(transport: str) -> None:
+    assert flagged(transport, 1, REJECTING) == [(14, rule.UNCAUGHT)]
+    assert [line for line, _ in flagged(transport, 1, TRIED)] == [7, 9, 14]
 
 
 def test_a_piece_that_fetches_by_itself_is_flagged_even_in_a_try() -> None:
@@ -66,16 +76,12 @@ def test_a_piece_that_fetches_by_itself_is_flagged_even_in_a_try() -> None:
     assert flagged(DECK, 1, tried) == [(2, rule.ELSEWHERE)]
 
 
-def test_the_texts_pass_and_a_fetch_past_a_try_does_not() -> None:
+def test_the_texts_pass() -> None:
     assert flagged(TEXTS, 9, TEXTS_LOAD) == []
-    assert [line for line, _ in flagged(SENDER, 1, TRIED)] == [7, 9, 14]
 
 
 def test_it_reads_send_js_and_each_piece_and_no_script_outside_src(
     tmp_path: Path,
 ) -> None:
-    for path in (SENDER, DECK, "ui/eslint.config.js"):
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).touch()
-    read = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.glob(rule.FILES))
-    assert read == [DECK, SENDER]
+    planted = (SENDER, DECK, "ui/eslint.config.js")
+    assert read(rule.FILES, tmp_path, planted) == [DECK, SENDER]

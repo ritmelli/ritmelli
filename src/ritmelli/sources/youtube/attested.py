@@ -3,7 +3,9 @@ sends /api/stats/atr for the VISITOR_DATA of the page. YouTube trusts it only wi
 mouse and a user agent that does not say HeadlessChrome: Edge shows its user agent,
 then plays with Chrome in place of HeadlessChrome. Every child shares it through one
 file, since a child lives at most an hour. A thread attests, since a child answers one
-request after the other; one a killed child left running starts again past TIMEOUT."""
+request after the other; one a killed child left running starts again past TIMEOUT.
+Each one that ends tells how, and a child that can start none, with no Edge or no use
+of the file, tells that once."""
 
 import contextlib
 import os
@@ -14,7 +16,9 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import LiteralString
 
+from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.ports.process.run import run
 from ritmelli.storage import disk
@@ -36,6 +40,7 @@ RETRY = Constant(600, "s", why="Where the attestation fails, Edge runs once in i
 
 place = Path(tempfile.gettempdir()) / "ritmelli-youtube-visitor.json"
 clock = time.time
+told: set[str] = set()
 
 
 def start(work: Callable[[], None]) -> None:
@@ -79,54 +84,81 @@ def visitor() -> str | None:
 
 
 def _sweep() -> None:
-    for left in place.parent.glob(f"{FOLDER_PREFIX}*"):
-        with contextlib.suppress(OSError):
-            if clock() - left.stat().st_mtime > TIMEOUT:
-                shutil.rmtree(left)
+    with contextlib.suppress(OSError):
+        for left in place.parent.glob(f"{FOLDER_PREFIX}*"):
+            with contextlib.suppress(OSError):
+                if clock() - left.stat().st_mtime > TIMEOUT:
+                    shutil.rmtree(left)
+
+
+def _play(program: Path, folder: str) -> tuple[str | None, LiteralString]:
+    """The visitor, only when the player attested it, and the code of how it ended."""
+    log = Path(folder, "net.json")
+    browser = [str(program), *HEADLESS, f"--user-data-dir={folder}"]
+    shown = AGENT.search(run([*browser, SHOW_AGENT], TIMEOUT / 2)[1])
+    if shown is None:
+        return None, "youtube.attest_no_agent"
+    argv = [
+        *browser,
+        "--mute-audio",
+        "--autoplay-policy=no-user-gesture-required",
+        f"--blink-settings={POINTER}",
+        f"--user-agent={shown[0].replace('HeadlessChrome', 'Chrome')}",
+        f"--log-net-log={log}",
+        f"--virtual-time-budget={int(BUDGET)}",
+        PAGE,
+    ]
+    found = VISITOR_DATA.search(run(argv, TIMEOUT / 2)[1])
+    if found is None:
+        return None, "youtube.attest_no_visitor"
+    if ATTESTATION not in log.read_bytes():
+        return None, "youtube.attest_not_played"
+    return found[1], "youtube.attested"
 
 
 def attest(program: Path) -> None:
     _sweep()
-    with tempfile.TemporaryDirectory(
-        prefix=FOLDER_PREFIX, dir=place.parent, ignore_cleanup_errors=True
-    ) as folder:
-        log = Path(folder, "net.json")
-        browser = [str(program), *HEADLESS, f"--user-data-dir={folder}"]
+    began = time.monotonic()
+    with contextlib.ExitStack() as folders:
         try:
-            shown = AGENT.search(run([*browser, SHOW_AGENT], TIMEOUT / 2)[1])
-            agent = shown[0].replace("HeadlessChrome", "Chrome") if shown else ""
-            argv = [
-                *browser,
-                "--mute-audio",
-                "--autoplay-policy=no-user-gesture-required",
-                f"--blink-settings={POINTER}",
-                f"--user-agent={agent}",
-                f"--log-net-log={log}",
-                f"--virtual-time-budget={int(BUDGET)}",
-                PAGE,
-            ]
-            page = run(argv, TIMEOUT / 2)[1] if agent else ""
+            made = tempfile.TemporaryDirectory(
+                prefix=FOLDER_PREFIX, dir=place.parent, ignore_cleanup_errors=True
+            )
+            folder = folders.enter_context(made)
+            found, code = _play(program, folder)
+        except TimeoutError:
+            found, code = None, "youtube.attest_late"
         except OSError:
-            page = ""
-        found = VISITOR_DATA.search(page)
-        played = log.is_file() and ATTESTATION in log.read_bytes()
-        if found and played:
-            _write(found.group(1), clock(), running=False)
+            found, code = None, "youtube.attest_not_run"
+        if found is not None:
+            if not _write(found, clock(), running=False):
+                code = "youtube.attest_file_held"
         elif visitor() is None:
             _write(None, clock(), running=False)
+        diagnostics.reason(code, took_seconds=time.monotonic() - began)
+
+
+def _tell_once(code: LiteralString) -> None:
+    if code not in told:
+        told.add(code)
+        diagnostics.reason(code)
 
 
 def refresh() -> None:
     program = edge()
+    if program is None:
+        _tell_once("youtube.attest_no_edge")
+        return
     kept = _read()
-    if program is None or isinstance(kept, disk.Unreadable):
-        return
-    found, at, running = kept
-    wait = TIMEOUT if running else TRUST if found is not None else RETRY
-    if clock() - at < wait:
-        return
-    if _write(None, clock(), running=True):
-        start(lambda: attest(program))
+    if not isinstance(kept, disk.Unreadable):
+        found, at, running = kept
+        wait = TIMEOUT if running else TRUST if found is not None else RETRY
+        if clock() - at < wait:
+            return
+        if _write(None, clock(), running=True):
+            start(lambda: attest(program))
+            return
+    _tell_once("youtube.attest_file_held")
 
 
 def forget(asked: str | None) -> None:

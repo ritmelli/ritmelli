@@ -1,6 +1,6 @@
 """Rename a record of the shelf, give it a short title for the phone or an icon for the
-quick sounds, or put it in the quick sounds by hand or take it out. The deck shows the
-new title at once when it plays that record. A record that left the shelf refuses.
+quick sounds, or put it in the quick sounds by hand or take it out. The deck, the queue
+and the history take its new name at once. A record that left the shelf refuses.
 While the shelf file did not open, the shelf is read only, and an edit refuses. The
 title and the quick sounds are as the PATCH /api/library/{iid} in
 `server.py:2078-2088` of `v0.7.0`, which had no short title and no icon, and left the
@@ -12,7 +12,7 @@ from ritmelli.features.library.ops.icon import icon
 from ritmelli.features.library.ops.read_only import read_only
 from ritmelli.features.library.ops.short_title import short_title
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.playback.ops.renamed import renamed
+from ritmelli.features.queue.ops.renamed import renamed
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.storage.effects import SaveShelf
 
@@ -62,5 +62,4 @@ class Edit(Command):
         )
         shelf = tuple(edited if each.id == self.id else each for each in library.shelf)
         saved = state.put(replace(library, shelf=shelf))
-        deck = renamed(saved, f"shelf:{self.id}", title)
-        return Outcome(deck, effects=(SaveShelf(shelf),))
+        return Outcome(renamed(saved, edited), effects=(SaveShelf(shelf),))

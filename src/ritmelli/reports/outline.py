@@ -4,6 +4,7 @@ from typing import Any, NamedTuple
 
 import ritmelli.features
 from ritmelli.audio.core.meters import Meter
+from ritmelli.features.playback.ops.origin_of import origin_of
 from ritmelli.features.playback.state import Track
 from ritmelli.features.voice.ops.effects import effects
 from ritmelli.features.voice.ops.pedal import PEDAL
@@ -49,11 +50,8 @@ def _error(error: Message | None) -> str | None:
 def _origin(track: Track | None) -> str | None:
     if track is None:
         return NONE
-    source, _, target = track.ref.partition(":")
-    if source not in ("shelf", "youtube"):
-        return None
-    origin = "link" if "://" in target else source
-    return f"{origin} {'similar' if track.similar else 'chosen'}"
+    origin = origin_of(track)
+    return origin and f"{origin} {'similar' if track.similar else 'chosen'}"
 
 
 RULES: Mapping[str, Rule] = {
@@ -121,9 +119,9 @@ def _sound(meter: Meter | None) -> dict[str, float]:
 
 class Outline(NamedTuple):
     """The state of the app with no content. `fields` holds what RULES lets out, by
-    `<feature>.<field>`. A field with no rule, or with a value its rule does not know,
-    stays out and counts in `left_out`. `sound` is the health of the ring, never a
-    level: the one of the microphone is the voice of the person."""
+    `<feature>.<field>`. Of the fields the pc sees, one with no rule, or with a value
+    its rule does not know, stays out and counts in `left_out`. `sound` is the health of
+    the ring, never a level: the one of the microphone is the voice of the person."""
 
     fields: Mapping[str, FieldValue]
     sound: Mapping[str, float]
