@@ -53,9 +53,10 @@ def did(name: str, was: Any, now: Any, sound: Any) -> dict[str, Any]:
     gap, loud = sound[:99].all() and not sound[-1].any(), abs(sound).max() > 0.9
     apart, held = (sound[:, 0] != sound[:, -1]).any(), len(sound) == rate
     rings = held and heard and not (voice or mixed)
+    tops = abs(sound).reshape(100, -1).max(1) if held else np.zeros(100)
     return {
         effect: held and (effect == "none" or changed),
-        "swell": held and abs(sound[[0, -1]]).max() < abs(sound[rate // 2]).max() / 9,
+        "swell": voice and effect == "none" and tops[[0, -1]].max() * 9 < tops[50],
         "echo": effect == "eco" and rings,
         "beep": effect == "radio-policia" and rings and abs(sound[-1]).max() < 1e-5,
         "raw voice": wrote,
