@@ -61,7 +61,6 @@ def test_a_duck_ramps_down_in_a_block_and_back_at_its_frame_with_no_event() -> N
 def test_a_stronger_duck_goes_down_at_once_and_a_weaker_or_a_zero_one_softly() -> None:
     parts = Parts(MusicGain(0.5), Load(1, 0, 1, 0.0))
     parts.mixer.render()
-    parts.play(0.5)
 
     def db(blocks: int, duck: DuckGame) -> list[float]:
         parts.inbox.append(duck)
