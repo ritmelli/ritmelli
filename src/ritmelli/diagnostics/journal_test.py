@@ -95,14 +95,9 @@ def test_a_record_told_during_another_or_during_the_end_comes_out_or_is_counted(
 
     class Crossed(SimpleQueue[journal.Told | None]):
         @override
-        def qsize(self) -> int:
-            seen = super().qsize()
+        def put(self, item: journal.Told | None, *_: object, **__: object) -> None:
             if before_it_enters:
                 before_it_enters.pop()()
-            return seen
-
-        @override
-        def put(self, item: journal.Told | None, *_: object, **__: object) -> None:
             super().put(item)
             if item is None:
                 collected("during the end")
