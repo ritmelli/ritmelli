@@ -4,11 +4,13 @@
 
 The page is that of the commit this clone is on, made by its code: a change with no
 commit shows only in the --mock of the app. FOLDER must not exist, and its parent must.
-It appears whole, in one move that never replaces a folder, or not at all: the last of
-two runs to it fails, and so does a run on a disk that has no such move. A run that is
-killed, or whose cleanup the system refuses, can leave a ritmelli-page-... folder beside
-it, and the next one works. No bytecode is saved: a full disk would cut it. The version
-is the tag of that commit. The link goes from the page to the app, so it ends in /."""
+It appears whole, in one move that never replaces a folder: the last of two runs to it
+fails, and so does a run on a disk that has no such move. Until it appears, a failure or
+a Ctrl+C leaves nothing. A Ctrl+C right after that leaves the whole page, and the next
+run refuses it. A run that is killed, or whose cleanup the system refuses, can leave a
+ritmelli-page-... folder beside it, and the next one works. No bytecode is saved: a full
+disk would cut it. The version is the tag of that commit. The link goes from the page to
+the app, so it ends in /."""
 
 import argparse
 import ctypes
