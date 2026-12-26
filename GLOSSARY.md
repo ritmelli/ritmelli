@@ -19,6 +19,7 @@ One English name per concept. The Portuguese term is on the left. Use the Englis
 - anotado = noted (one of the last errors the app saw, kept so that a report the person asks for can take it along)
 - aparelho mudo = silent device (one that opens with no error and gives no frame, until its cable is pulled)
 - aquecer = warm (making a source child ready before a request: its libraries imported and its connections fresh)
+- área da voz crua = raw voice area (the memory where the filter writes the raw voice, each block with its microphone and its voice permission; the programs of the person only read it)
 - arquivado = archived (a finding whose issue is closed other than as completed, as the owner's triage closes it as not planned: it stays closed when it comes back)
 - arquivo antigo = old file (a data file that v0.3.0 to v0.7.0 wrote; the new line may read it and never writes it, except `janela.json`, which it writes in the shape of v0.7.0)
 - arranjo = layout (where each piece sits on the page of one role, in `ui/src/layouts/`)
