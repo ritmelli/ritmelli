@@ -75,18 +75,13 @@ def _read(message: WSMessage, /) -> Json:
     return said
 
 
-async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
-    while True:
-        await socket.send_str(await outbox.get())
-
-
 class PageLink:
     def __init__(self, keeper: Keeper, /) -> None:
         self._loop = asyncio.get_running_loop()
         self._numbers = count(1)
         self._passes: set[str] = set()
         self._sockets: weakref.WeakSet[web.WebSocketResponse] = weakref.WeakSet()
-        self._outboxes: weakref.WeakSet[Outbox] = weakref.WeakSet()
+        self._senders: dict[Outbox, asyncio.Task[None]] = {}
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
@@ -101,8 +96,10 @@ class PageLink:
 
     def _hear(self, now: Snapshot, /) -> None:
         self._now = now
-        for outbox in self._outboxes:
-            outbox.put_nowait(_state(now))
+        if self._senders:
+            text = _state(now)
+            for outbox in self._senders:
+                outbox.put_nowait(text)
 
     async def _give(self, _: web.Request, /) -> web.Response:
         given = f"mock-{next(self._numbers)}"
@@ -140,13 +137,18 @@ class PageLink:
         outbox.put_nowait(encode(CAPS))
         outbox.put_nowait(encode({"type": "status", "is": "on"}))
         outbox.put_nowait(_state(self._now))
-        self._outboxes.add(outbox)
-        sending = asyncio.create_task(_sent(socket, outbox))
+        self._senders[outbox] = asyncio.create_task(self._sent(socket, outbox))
         try:
             await socket.receive()
         finally:
-            sending.cancel()
+            outbox.put_nowait("")
         return INVALID
+
+    async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+        with suppress(ConnectionError):
+            while text := await outbox.get():
+                await socket.send_str(text)
+        del self._senders[outbox]
 
     async def _end(self, _: web.Application, /) -> None:
         self._listening.close()
