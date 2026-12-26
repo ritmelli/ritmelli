@@ -1,3 +1,4 @@
+import { box as noticeBox } from "../notice.js";
 import { mount as devices } from "../pieces/devices/piece.js";
 import { mount as dock } from "../pieces/dock/piece.js";
 import { mount as effects } from "../pieces/effects/piece.js";
@@ -51,11 +52,11 @@ await new Promise((done) => {
  * width of the window less 24 px on each side. It measures as it opens, since the keys beside the pill can move it with
  * no change of size, and again as the top or the pill resize. While it is open, the rest of the desk is inert.
  * @param {HTMLElement} place
+ * @param {HTMLElement} pill
  * @param {HTMLElement} panel
  * @param {HTMLElement[]} under
  */
-function lockSearch(place, panel, under) {
-  const pill = /** @type {HTMLElement} */ (place.querySelector(".pill"));
+function lockSearch(place, pill, panel, under) {
   const measure = () => {
     const { left, top, width } = pill.getBoundingClientRect();
     const room = panel.getBoundingClientRect().left - SEARCH_MARGIN;
@@ -249,10 +250,12 @@ export function mount(root, tools) {
     setTimeout(() => (noted = inside = undefined));
   });
   tabsIn(column, tabs, panel, places, tools);
-  devices(places.devices, tools);
-  dock(places.dock, tools);
+  const { open: devicesKey, name: devicesName } = devices(places.devices, tools);
+  devicesKey.classList.add("sheen");
+  devicesName.classList.add("sr");
+  const { opener, nextUp } = dock(places.dock, tools);
   effects(places.effects, tools);
-  hero(places.hero, tools);
+  const { text, outgoingCover } = hero(places.hero, tools);
   const measure = (/** @type {string} */ name, /** @type {HTMLElement} */ place) =>
     document.body.style.setProperty(`--${name}-height`, `${place.offsetHeight}px`);
   for (const [name, place] of Object.entries({ dock: places.dock, queue: places.queue })) {
@@ -269,9 +272,7 @@ export function mount(root, tools) {
   places.queue.className = "glass-floating";
   refract(places.queue, "floating");
   document.addEventListener("ritmelli:open-search", () => places.queue.hidePopover());
-  const [opener, nextUp] = [".queue", ".next-up"].map((name) => /** @type {HTMLButtonElement} */ (places.dock.querySelector(name)));
   opener.popoverTargetElement = nextUp.popoverTargetElement = places.queue;
-  const noticeBox = /** @type {HTMLElement} */ (document.querySelector("#notice"));
   noticeBox.popover = "manual";
   const raise = () => [false, !noticeBox.hidden].forEach((on) => noticeBox.togglePopover(on));
   new MutationObserver(raise).observe(noticeBox, { attributeFilter: ["hidden"], childList: true, subtree: true });
@@ -283,15 +284,11 @@ export function mount(root, tools) {
     opener.setAttribute("aria-expanded", String(places.queue.matches(":popover-open")));
     measure("queue", places.queue);
   });
-  search(places.search, tools);
-  lockSearch(places.search, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
-  shelf(places.shelf, tools);
-  const unread = /** @type {HTMLElement} */ (places.shelf.querySelector("#shelf-unread"));
-  const files = /** @type {HTMLElement} */ (unread.querySelector(".files"));
+  const { pill } = search(places.search, tools);
+  lockSearch(places.search, pill, panel, [...pick(TOP.filter((id) => id !== "search")), column, panel, bottom]);
+  const { unread, files, records } = shelf(places.shelf, tools);
   const alert = places.youtube_down;
-  const text = /** @type {HTMLElement} */ (places.hero.querySelector(".hero-info"));
   const alertWithHeroText = () => !alert.hidden && text.checkVisibility();
-  const records = /** @type {HTMLElement} */ (places.shelf.querySelector(".records"));
   column.prepend(unread);
   const held = [places.hero];
   /** @type {Map<HTMLElement, number>} */
@@ -322,7 +319,6 @@ export function mount(root, tools) {
   usage(places.usage, tools);
   windowControls(places.window, tools);
   youtubeDown(places.youtube_down, tools);
-  const side = /** @type {HTMLElement} */ (places.hero.querySelector(".outgoing .live-cover"));
   const layAlert = () => {
     const withText = alertWithHeroText();
     alert.toggleAttribute("data-over", withText && !COMPACT.matches);
@@ -334,7 +330,7 @@ export function mount(root, tools) {
     places.hero.removeAttribute("data-short");
     const room = places.dock.getBoundingClientRect().top - column.getBoundingClientRect().top - places.hero.offsetTop;
     const short = () => Math.max(0, places.hero.getBoundingClientRect().height - room);
-    places.hero.toggleAttribute("data-short", short() > side.offsetWidth);
+    places.hero.toggleAttribute("data-short", short() > outgoingCover.offsetWidth);
     places.hero.style.setProperty("--live-short", `${short()}px`);
     lay();
   };
@@ -342,9 +338,5 @@ export function mount(root, tools) {
   for (const each of [alert, places.hero, column]) placed.observe(each);
   const shown = new MutationObserver((changes) => changes.some(({ target, oldValue }) => (oldValue === null) === /** @type {HTMLElement} */ (target).hidden) && layAlert());
   for (const each of [places.hero, alert]) shown.observe(each, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
-  for (const key of capsule.querySelectorAll("#devices > .open, #pairing-open")) {
-    key.classList.add("sheen");
-    /** @type {HTMLElement} */ (key.querySelector(":scope > [data-text]")).classList.add("sr");
-  }
   pressUnderFinger(root, PRESSABLE);
 }

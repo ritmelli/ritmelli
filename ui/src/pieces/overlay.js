@@ -1,12 +1,14 @@
 import { popBack, pushBack } from "./back.js";
 
 const STEPS = /** @type {const} */ (["flight", "search", "slide", "pane"]);
+/** The notice, as the sheets write it too. Its box throws as it is made when it does not match. */
+export const NOTICE = "#notice";
 const MODAL = "dialog:modal";
 /**
  * The notice and a record in flight are popovers on the desk only to show over what is open. The notice takes no key,
  * and the record only Esc, through its step, so no key waits for them.
  */
-const COVERS = `${MODAL}, :popover-open:not(#notice, .flying-record)`;
+const COVERS = `${MODAL}, :popover-open:not(${NOTICE}, .flying-record)`;
 /** A card that takes no close request, such as the closing card. */
 const CARD = "dialog[closedby=none]:modal";
 const TYPED = [
