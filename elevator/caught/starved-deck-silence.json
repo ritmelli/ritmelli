@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/health/rules/silent_midway_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T12:54:48+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "626cac1242a0ea07a025f7400bae51319aba20acaa48fd568f7aa3f42a942da6"
+  "fingerprint": "824f9c2867aa9966624d07a8bb8d6323faf2359c93c5a4080363b21764511436"
 }

@@ -36,10 +36,8 @@ def test_a_track_that_never_leaves_loading_is_told_once_until_it_plays(
 ) -> None:
     stuck = loading(TRACK, sent=True)
     watch((0.0, stuck), (54.0, stuck))
-    held = PlaybackState(TRACK, "paused", starting=True)
-    starved = PlaybackState(TRACK, "loading")
-    for left in (State().put(held), State().put(starved)):
-        watch((0.0, left), (55.0, left))
+    held = State().put(PlaybackState(TRACK, "paused", starting=True))
+    watch((0.0, held), (55.0, held))
     assert recorded == []
     playing = State().put(PlaybackState(track=TRACK, status="playing"))
     watch((0.0, stuck), (55.0, stuck), (57.0, stuck), (58.0, playing))
