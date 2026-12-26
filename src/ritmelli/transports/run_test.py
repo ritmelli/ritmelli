@@ -85,6 +85,7 @@ def quiet(monkeypatch: pytest.MonkeyPatch, happened: list[object], /) -> Quiet:
     monkeypatch.setattr(children, "stopped", threading.Event())
     monkeypatch.setattr(sound, "start", started)
     monkeypatch.setattr(run, "pedal_of", no_pedal)
+    monkeypatch.setattr(run, "home_adapters", list)
     return fake
 
 
@@ -109,7 +110,7 @@ def first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[object]:
     monkeypatch.setattr(single_instance, "bring_forward", bring_forward)
     monkeypatch.setattr(webbrowser, "open", done.append)
     monkeypatch.setattr(window, "show", show)
-    monkeypatch.setattr(run, "home_address", lambda: None)
+    monkeypatch.setattr(run, "routed_address", lambda: None)
     return done
 
 
