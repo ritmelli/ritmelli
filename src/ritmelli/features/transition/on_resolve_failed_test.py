@@ -37,6 +37,8 @@ def test_a_failed_lookup_or_plan_lets_the_track_end_with_no_transition(
 ) -> None:
     state = QUEUED.put(TransitionState(stage=stage, qid="q2"))
     assert react(state, event) == Outcome(state.put(TransitionState()))
+    asked = QUEUED.put(TransitionState(stage=stage, qid="q2", burst="asked"))
+    assert react(asked, event) == Outcome(asked.put(TransitionState(burst="asked")))
 
 
 def test_a_failure_that_comes_after_the_transition_left_its_stage_does_nothing() -> (
@@ -61,3 +63,5 @@ def test_a_failure_before_the_queue_change_leaves_the_lookup_active() -> None:
         queue = State().put(QueueState(items=items))
         state = queue.put(TransitionState(stage="finding", qid="q2"))
         assert resolve_failed(state, REFUSED) == Outcome(state)
+        changed = queue.put(TransitionState(stage="finding", qid="q2", burst="changed"))
+        assert resolve_failed(changed, REFUSED) == Outcome(changed)

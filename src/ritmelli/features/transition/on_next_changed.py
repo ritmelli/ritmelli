@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import DropTransition
 from ritmelli.features.transition.ops.find_next import find_next
+from ritmelli.features.transition.ops.once_per_burst import once_per_burst
 from ritmelli.features.transition.ops.prepared import prepared
 from ritmelli.features.transition.ops.upcoming import upcoming
 from ritmelli.features.transition.state import NextChanged, TransitionState
@@ -17,4 +18,5 @@ def next_changed(state: State, event: NextChanged, /) -> Outcome[Result]:
     if found.state[TransitionState].qid == transition.qid and not event.swapped:
         return Outcome(state)
     drop = (DropTransition(),) if prepared(state) else ()
-    return replace(found, effects=(*drop, *found.effects))
+    asked = once_per_burst(found.state, found.effects)
+    return replace(asked, effects=(*drop, *asked.effects))

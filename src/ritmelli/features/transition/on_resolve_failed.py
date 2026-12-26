@@ -8,6 +8,8 @@ from ritmelli.sources.effects import ResolveFailed
 
 @on(ResolveFailed)
 def resolve_failed(state: State, event: ResolveFailed, /) -> Outcome[Result]:
+    if state[TransitionState].burst == "changed":
+        return Outcome(state)
     items = state[QueueState].items
     qid = state[TransitionState].qid
     if not items or items[0].qid != qid or items[0].ref != event.of.ref:
