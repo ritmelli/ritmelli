@@ -55,12 +55,19 @@ class VideoLoudness:
     lufs: float
 
 
+@dataclass(frozen=True)
+class Removed:
+    record: Record
+    before: tuple[str, ...]
+
+
 @slice_
 @dataclass(frozen=True)
 class LibraryState:
     shelf: tuple[Record, ...] = shown((), to={Role.PHONE})
     downloads: tuple[Download, ...] = shown((), to={Role.PHONE})
     unread: tuple[str, ...] = shown((), to={Role.PHONE})
+    unsaved: tuple[str, ...] = shown((), to={Role.PHONE})
     listen_ref: str | None = None
     listen_from: float = 0.0
     listen_left: float = 0.0
@@ -69,6 +76,7 @@ class LibraryState:
     loudness: tuple[VideoLoudness, ...] = unseen(())
     youtube_down: bool = shown(False, to={Role.PHONE})
     channels_asked: tuple[str, ...] = ()
+    removed: tuple[Removed, ...] = unseen(())
 
 
 @dataclass(frozen=True)
