@@ -80,7 +80,7 @@ function Test-Session {
   Open-App
   Start-Sleep 60
   $asked = (Invoke-Relay 'seen').paths
-  if ($asked -or (Get-SessionChild)) { throw "with no link opened, the app asked the relay for '$asked', or started a session child" }
+  if ($asked -or (Get-SessionChild)) { throw "with no link opened, the app asked the relay for '$asked' (nothing expected) and $(@(Get-SessionChild).Count) session children run (0 expected)" }
   'with no link opened, the app asked the relay nothing in 60 s'
 
   Join-Session
@@ -134,13 +134,13 @@ function Test-Session {
   $null = Wait-For 'the offer leaves the screen' 15 { (Read-App).session | Where-Object { -not $_.offer } }
   Start-Sleep 10
   $asked = (Invoke-Relay 'seen').paths | Select-Object -Skip $before
-  if ("$asked" -ne '/session/v1/invite' -or (Get-SessionChild)) { throw "a declined offer asked the relay for '$asked', or started a session child" }
+  if ("$asked" -ne '/session/v1/invite' -or (Get-SessionChild)) { throw "a declined offer asked the relay for '$asked' (one look-up expected) and $(@(Get-SessionChild).Count) session children run (0 expected)" }
   Close-App
   'a declined offer asked the relay for its place and nothing else, and started no session child'
 
   $logs = @(Get-ChildItem -LiteralPath "$data\logs" -Recurse -File)
   $empty = 'run.log', 'run.err', 'run.previous.log', 'run.previous.err' | Where-Object { $_ -notin ($logs | Where-Object Length).Name }
-  if ($empty -or $secrets.Count -ne 9) { throw "no text in '$empty', or $($secrets.Count) texts to look for, not the place, 3 invites, 3 resumes and 2 tokens" }
+  if ($empty -or $secrets.Count -ne 9) { throw "logs with no text: '$empty' (none expected); texts to look for: $($secrets.Count) (9 expected: the place, 3 invites, 3 resumes, 2 tokens)" }
   foreach ($log in $logs) {
     $text = [IO.File]::ReadAllText($log.FullName)
     foreach ($secret in $secrets.Keys) { if ($text.Contains($secret)) { throw "$($log.Name) holds $($secrets[$secret])" } }
