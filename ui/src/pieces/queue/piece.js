@@ -20,6 +20,7 @@ import { splitTitle } from "../title.js";
 
 const DRAWING_PX = 12;
 const EDGE_SPEED = 8;
+const DOUBLE_TAP_MS = 500;
 const SKELETON = `<header><h2></h2><span class="count"></span><label class="autoplay"><span aria-hidden="true"></span></label></header>
 <ol><li class="section" role="none"><h3></h3><button type="button" class="shuffle">${icon("shuffle")}</button><button type="button" class="clear"></button></li><li class="section" role="none"><h3></h3></li></ol>
 <p class="off"></p><p class="empty"></p><div class="first"><p></p><button type="button">${icon("search")}<span></span></button></div>
@@ -146,17 +147,20 @@ function middle(each) {
  * may have put another row under the pointer. A move and a drag count the place of an entry in the whole queue,
  * across the two parts. A dragged row passes a title only together with the entry beyond it, and the title of the
  * similar entries moves to stay after the last entry a person chose, named for the entry under it and hidden with none,
- * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, and
- * Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the similar ones. On the
- * desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what plays next, with a
- * key that opens the search.
+ * so the row shows where it will play. The title of Up next holds Shuffle, with two entries a person chose or more, or
+ * one while it is on, and Clear, which asks in a dialog of glass and takes out the entries a person chose, keeping the
+ * similar ones. On the desk, with the queue and the shelf empty, as on the first open, the queue says how to choose what
+ * plays next, with a key that opens the search.
  * The list is not drawn again while a row is dragged, so a dropped row goes right after the nearest row above it whose
  * entry is still in the queue.
  * Shuffle, Clear and Save show only to a role that may send them. When the last entry leaves with the focus in it, the
  * focus goes to the switch of the similar tracks, or to the name of the queue for a role that does not see the switch.
  * On the phone the queue is named Up next, with no count, as the approved prototype of the phone names it; Shuffle sits
  * beside that name with Repeat, lit while repeat is on, and the title of the entries through the last one a person
- * chose says that a person chose them, with Clear.
+ * chose says that a person chose them, with Clear. A press of Shuffle can hide it, and Repeat moves into its place, where
+ * the second tap of a double tap would turn it on. So with Shuffle hidden, Repeat drops a tap that comes within
+ * DOUBLE_TAP_MS of one on Shuffle, with none between them but those it dropped. An iPhone counts each tap as a single
+ * one, so the time from one to the other tells, and not the click count.
  * A touch removes only on the drawing of Remove, and on the phone Remove goes down only where its click removes, so it
  * shows no press that the click then refuses.
  * However the box around the list scrolls, a dragged row stays under the pointer. Held past an edge of that box, it
@@ -196,9 +200,10 @@ export function mount(root, { send, mirror, t }) {
   let last = "";
   let dragging = false;
   let rows = /** @type {ReturnType<typeof row>[]} */ ([]);
-  let touched = /** @type {PointerEvent | null} */ (null);
+  let press = new PointerEvent("pointerdown");
+  let before = press;
   window.addEventListener("pointerdown", (event) => {
-    touched = event.pointerType === "touch" ? event : null;
+    [before, press] = [press, event];
   }, true);
 
   const showSimilarHead = () => {
@@ -222,7 +227,7 @@ export function mount(root, { send, mirror, t }) {
     const upNamed = phone ? counted(t, chosen, "queue.chosen_one", "queue.chosen_other") : t("queue.title");
     if (upTitle.textContent !== upNamed) upTitle.textContent = upNamed;
     clear.hidden = !mirror.caps.includes("clear");
-    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < 2;
+    shuffle.hidden = !mirror.caps.includes("shuffle") || items.filter((entry) => !entry.similar).length < (mirror.state.queue?.shuffle ? 1 : 2);
     drawShuffle();
     drawRepeat?.();
     off.hidden = on !== false || fresh;
@@ -263,11 +268,11 @@ export function mount(root, { send, mirror, t }) {
     else if (done) noticeDone(done);
     return reply.ok;
   };
-  const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent | null} */ at) => {
+  const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent} */ at) => {
     const drawn = [...pressed.querySelectorAll("svg")].find((each) => seen(each)) ?? pressed;
     const { left, top, width, height } = drawn.getBoundingClientRect();
     const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
-    return at?.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
+    return at.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
   };
   const move = async (/** @type {HTMLElement} */ li, /** @type {number} */ to) => {
     if (!(await told(send("move", { qid: String(li.dataset.qid), to })))) redraw();
@@ -279,7 +284,7 @@ export function mount(root, { send, mirror, t }) {
     const qid = at?.closest("li")?.dataset.qid;
     if (!qid) return;
     if (event.detail < 2 && playsRow(at)) toldStart(send("play_queued", { qid }), mirror);
-    if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, touched))) told(send("remove", { qid }));
+    if (pressed?.classList.contains("remove") && (!event.detail || onDrawing(pressed, press))) told(send("remove", { qid }));
     if (pressed?.classList.contains("save") && pressed.ariaDisabled !== "true") pressSave(pressed, { send, mirror, t });
   });
   if (phone) pressUnderFinger(list, ".remove", true, onDrawing);
@@ -367,6 +372,12 @@ export function mount(root, { send, mirror, t }) {
   });
   asked.addEventListener("close", () => {
     if (asked.returnValue === "yes") told(send("clear", { keep_similar: true }), t("queue.cleared"));
+  });
+  repeat?.addEventListener("click", (event) => {
+    const again = shuffle.contains(/** @type {Node | null} */ (before.target)) && press.timeStamp - before.timeStamp < DOUBLE_TAP_MS;
+    if (!event.detail || !shuffle.hidden || !again) return;
+    press = before;
+    event.stopImmediatePropagation();
   });
   const drawShuffle = turnKey(shuffle, "shuffle", { send, mirror }, told);
   const drawRepeat = repeat && turnKey(repeat, "repeat", { send, mirror }, told);
