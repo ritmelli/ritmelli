@@ -10,6 +10,7 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu } from "../shelf/menu.js";
 import { tempoText } from "../tempo.js";
@@ -528,7 +529,7 @@ export function mount(root, { send, mirror, t }) {
   const clear = pick(".clear");
   clear.title = t("search.clear");
   short.addEventListener("change", () => {
-    if (document.activeElement === clear && !clear.checkVisibility()) input.focus();
+    if (document.activeElement === clear && !seen(clear)) input.focus();
   });
   clear.addEventListener("click", () => {
     clearTimeout(timer);

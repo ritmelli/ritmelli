@@ -8,6 +8,7 @@ import { toldStart, turnKey } from "../play.js";
 import { pressUnderFinger } from "../press.js";
 import { refract } from "../refraction.js";
 import { paintSave, pressSave, saveButton, saveLook, showsSave, videoOn } from "../save/button.js";
+import { seen } from "../seen.js";
 import "../sheen.js";
 import { switchButton } from "../switch.js";
 import { tempoOf } from "../tempo.js";
@@ -236,7 +237,7 @@ export function mount(root, { send, mirror, t }) {
     return reply.ok;
   };
   const onDrawing = (/** @type {Element} */ pressed, /** @type {PointerEvent | null} */ at) => {
-    const drawn = [...pressed.querySelectorAll("svg")].find((each) => each.checkVisibility()) ?? pressed;
+    const drawn = [...pressed.querySelectorAll("svg")].find((each) => seen(each)) ?? pressed;
     const { left, top, width, height } = drawn.getBoundingClientRect();
     const near = (/** @type {number} */ off) => Math.abs(off) <= DRAWING_PX / 2;
     return at?.pointerType !== "touch" || (near(at.clientX - left - width / 2) && near(at.clientY - top - height / 2));
