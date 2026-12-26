@@ -30,13 +30,15 @@ def named(microphone: str) -> bytes:
 
 
 def told(app: Path, recorded: Told, *lines: bytes) -> list[tuple[str, object]]:
-    """The filter writes the lines, and the app opens, reads once and closes."""
+    """The filter writes the lines, and the app opens, reads once and closes. No failure
+    of the filter, alone, is worth a report."""
     log = app / "microfone" / "log" / "micfx.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("ab") as file:
         file.writelines(lines)
     recorded.clear()
     opened(app, None)
+    assert {(each["kind"], each["opens"]) for each in recorded} <= {("reason", False)}
     return [(each["code"], each["numbers"]) for each in recorded]
 
 
@@ -79,6 +81,22 @@ def test_each_failure_the_filter_writes_is_counted_with_its_number(
     ]
 
 
+def test_one_failure_alone_is_told_alone_and_the_last_number_counts_also_when_it_is_0(
+    tmp_path: Path, recorded: Told
+) -> None:
+    direct = ("LockForProcess: ", 2, 48e3, "SEM", -1, "sinc", 1, 1, 9)
+    hosted = ("hospedeiro %d LockForProcess", 0, "sim", 2, 48e3, "ok", 0)
+    no_ring, no_memory = said(*direct, "ok", 512), said(*hosted, "SEM MEMORIA", 0)
+    refused = [said("hospedeiro %d: o fabricante", 0, 0xC1, n) for n in (0x8007007E, 0)]
+    assert told(tmp_path, recorded) == []
+    reads = ([no_ring], [no_memory], refused)
+    assert [told(tmp_path, recorded, *lines) for lines in reads] == [
+        [("filter.locked_without_ring", {"count": 1})],
+        [("filter.no_effect_memory", {"count": 1})],
+        [("filter.vendor_effect_missing", {"count": 2, "winerror": 0})],
+    ]
+
+
 def test_a_line_of_what_went_well_counts_nothing_and_no_text_of_the_log_is_told(
     tmp_path: Path, recorded: Told
 ) -> None:
@@ -111,6 +129,23 @@ def test_the_log_is_read_on_from_its_copy_once_it_starts_again(
     log.replace(log.with_name("micfx.log.1"))
     assert told(tmp_path, recorded, line, line) == [("filter.loaded", {"count": 3})]
     assert told(tmp_path, recorded) == []
+
+
+def test_a_log_that_cannot_be_opened_for_a_moment_keeps_its_place(
+    tmp_path: Path, recorded: Told
+) -> None:
+    """A folder in its place is there and does not open, on Windows and on Linux."""
+    log, line = tmp_path / "microfone" / "log" / "micfx.log", said("carregada")
+    assert told(tmp_path, recorded, line) == []
+    bookmarks = tmp_path / "data/logs/aftermath.json"
+    kept, aside = bookmarks.read_bytes(), log.replace(log.with_name("aside"))
+    log.mkdir()
+    opened(tmp_path, None)
+    assert [each["where"] for each in recorded] == ["aftermath.filter_log"]
+    assert bookmarks.read_bytes() == kept
+    log.rmdir()
+    aside.replace(log)
+    assert told(tmp_path, recorded, line) == [("filter.loaded", {"count": 1})]
 
 
 def test_the_app_that_closes_in_the_middle_tells_nothing_and_counts_it_all_later(
