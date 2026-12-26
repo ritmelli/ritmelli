@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from threading import Event, current_thread
+from threading import Event, Thread, current_thread
 from time import perf_counter
 from typing import Any
 from unittest import mock
@@ -13,6 +13,8 @@ from ritmelli.ports.raw_mic.windows_mute import ReadMute, WindowsMute
 
 class SlowRead:
     """A read that says there is no mute after `late` s, or once `answered`."""
+
+    look = 7
 
     def __init__(self, late: float = 3 * MUTE_POLL_S) -> None:
         self.late, self.thread = late, current_thread()
@@ -31,6 +33,7 @@ class SlowRead:
         close = mute.listen()
         assert self.asked.wait(5)
         began = perf_counter()
+        mute.shut(self.look)
         close()
         return perf_counter() - began
 
@@ -82,6 +85,10 @@ def test_a_read_that_hangs_shuts_and_its_late_answer_is_already_old(
     assert mute.shut(7) is None
     now[0] += 1.01 * MUTE_FRESH_S
     assert mute.shut(7) == "windows_mute"
+    mute.turn(held)
+    assert mute.shut(7) is None
+    now[0] += 0.1001
+    assert mute.shut(7) == "windows_mute"
 
 
 def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
@@ -120,13 +127,19 @@ def test_a_read_counts_for_its_microphone_alone_and_one_that_fails_is_a_mute(
     assert (mute.turn(None), mute.shut(9)) == ((7, read), "windows_mute")
     assert (mute.shut(0), mute.turn(held)) == (None, None)
     assert [each["where"] for each in recorded] == ["hear"] * 2
+    mute.shut(9)
+    read.side_effect = ValueError("NULL COM pointer access")
+    assert (mute.turn((9, read)), mute.shut(9)) == (None, "windows_mute")
+    assert [each["opens"] for each in recorded] == [True] * 3
 
 
 def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
     closed, turns = Event(), list[bool]()
+    threads = list[Thread]()
 
     def read() -> bool:
         turns.append(False)
+        threads.append(current_thread())
         if len(turns) == 3:
             closed.set()
         return False
@@ -140,6 +153,21 @@ def test_its_thread_keeps_one_read_until_it_is_closed() -> None:
     waits = mock.Mock(side_effect=[False, False, False, True])
     mute.keep(mock.Mock(wait=waits))
     assert (len(turns), waits.mock_calls) == (6, [mock.call(MUTE_POLL_S)] * 4)
+    mute = WindowsMute(lambda _target: threads.append(current_thread()) or read)
+    mute.shut(7)
+    waits.side_effect = [False, True]
+    mute.keep(mock.Mock(wait=waits))
+    assert threads == [current_thread()] * 8
+    mics = mock.Mock(side_effect=[None, *[mock.Mock(return_value=False)] * 3])
+    mute = WindowsMute(mics)
+    mute.shut(9)
+    held = mute.turn(None)
+    assert (mute.shut(9), mute.shut(7)) == ("unknown_mic", "windows_mute")
+    held = mute.turn(held)
+    for reason in ("windows_mute", None, None):
+        assert mute.shut(int("2568488199")) == reason
+        held = mute.turn(held)
+    assert mics.call_count == 3
 
 
 def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
@@ -148,6 +176,10 @@ def test_the_close_waits_for_a_slow_answer_and_the_end_of_its_thread() -> None:
     assert not lookup.thread.is_alive()
     read.closed(lambda _target: read)
     assert not read.thread.is_alive()
+    gone = SlowRead()
+    gone.look = 0
+    took = gone.closed(lambda _target: gone)
+    assert (took < MUTE_HANG_S, gone.thread.is_alive()) == (True, False)
 
 
 def test_the_close_leaves_a_read_that_never_answers() -> None:
