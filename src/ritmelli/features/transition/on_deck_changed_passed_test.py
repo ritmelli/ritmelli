@@ -55,6 +55,9 @@ def test_a_link_and_the_record_its_download_brings_are_one_song() -> None:
     sought = _after(_after(state, deck, moved=False), deck)
     twice = PassedOver("youtube:1234567890", 2)
     assert sought[TransitionState].passed == twice
+    live = Track("youtube:https://youtu.be/Aaaaaaaaaaa", "One", video="Aaaaaaaaaaa")
+    same = _after(COUNTED, PlaybackState(live, "playing"))
+    assert same[TransitionState].passed == TWICE
 
 
 def test_a_handover_starts_the_count_over_but_for_the_same_song_again() -> None:

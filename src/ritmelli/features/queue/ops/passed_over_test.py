@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import SimilarAsked
-from ritmelli.features.playback.state import PlaybackState
+from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.ops.passed_over import passed_over
 from ritmelli.features.queue.ops.retire_test import ONE, SHELF, VIDEO
 from ritmelli.features.queue.state import Entry, QueueState
@@ -59,3 +59,11 @@ def test_a_song_a_person_put_there_stays_and_so_does_one_with_no_song_on_air() -
         assert passed_over(ON_AIR.put(QueueState(items=(first, *SIMILAR)))) is None
     stopped = ON_AIR.put(PlaybackState()).put(QueueState(items=SIMILAR))
     assert passed_over(stopped) is None
+
+
+def test_a_pasted_link_on_air_counts_as_the_video_its_stream_gave() -> None:
+    link = "youtube:https://www.youtube.com/live/abcdefghijk"
+    live = PlaybackState(Track(link, "Live", video="abcdefghijk"), "playing")
+    passed = passed_over(ON_AIR.put(live).put(QueueState(items=SIMILAR)))
+    assert passed is not None
+    assert passed.state[TransitionState].passed == PassedOver(VIDEO, 1)
