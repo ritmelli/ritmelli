@@ -11,6 +11,7 @@ from ritmelli.audio.ring import Layout, Ring
 from ritmelli.audio.ring_test import text as text
 from ritmelli.ports.raw_mic import run, windows_mute
 from ritmelli.ports.raw_mic.windows_mute import TargetRead, WindowsMute
+from ritmelli.ports.raw_mic.windows_mute_test import SlowRead
 from ritmelli.ports.shared_memory.filter_ring_test import TARGET, Filter
 
 LOOK_S = 1 / 128
@@ -107,6 +108,9 @@ def test_a_call_that_mutes_drops_what_waits_though_it_unmutes_at_once(pc: Pc) ->
     pc.run(1)
     assert (pc.heard, pc.mic.blocked) == ([], "call_mute")
     generation = pc.waiting()
+    pc.mic.allow(True)
+    pc.run(LOOK_S, takes=False)
+    assert (pc.left(), pc.waiting()) == ((None, 14), generation)
     for on in (False, True, False, True):
         pc.mic.allow(on)
     assert pc.left() == ("call_mute", 0)
@@ -196,8 +200,12 @@ def test_a_ring_that_is_refused_or_breaks_is_let_go_and_opened_again(
     assert (pc.opens.call_count, pc.closes.call_count, len(recorded)) == (8, 3, 2)
     pc.run(0.25)
     assert pc.waiting() == generation + 1
-    enter = mock.Mock()
-    monkeypatch.setattr(run, "sound_thread", enter)
-    pc.mic.listen().close()
+    read, leave, alive = SlowRead(), SlowRead(0.3), list[bool]()
+    monkeypatch.setattr(run, "sound_thread", lambda: leave)
+    pc.closes.side_effect = lambda: alive.append(leave.thread.is_alive())
+    pc.muted.side_effect = read
+    pc.mic.listen()
+    assert read.asked.wait(5)
+    pc.mic.close()
+    assert (alive, read.thread.is_alive()) == ([False], False)
     assert (pc.left(), pc.closes.call_count) == (("no_filter", 0), 4)
-    assert enter.return_value.call_count == 1
