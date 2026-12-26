@@ -1,12 +1,10 @@
 [seed.playback]
 status = "playing"
-track = {ref = "mock:one", title = "One"}
 
 [seed.queue]
-next_qid = 3
 items = [
-    {qid = "q1", ref = "mock:two", title = "Two", similar = true, seed_title = "One"},
-    {qid = "q2", ref = "mock:three", title = "Three", similar = true, seed_title = "One"},
+    {qid = "q1", ref = "mock:two", title = "Two", similar = true},
+    {qid = "q2", ref = "mock:three", title = "Three", similar = true},
 ]
 
 [[step]]
