@@ -26,8 +26,8 @@ class Waveform(Command):
     TIMEOUT = Constant(
         300.0,
         "s",
-        why="The file of a one-hour mix took up to 104 s to read, and the pc and the"
-        " phone that ask at once wait in turn.",
+        why="The file of a one-hour mix took up to 104 s to read, and a screen that"
+        " asks while it is read for the other one waits for a second reading.",
     )
 
     ref: str
