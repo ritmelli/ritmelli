@@ -15,6 +15,8 @@ import { answers, open } from "./transports/local.js";
  *   the phone does not see it.
  * - mirror.rev: the revision of that state; -1 before the first one.
  * - mirror.online: false once the app has been out of reach for 2.5 s with the page in view.
+ * - mirror.current: false on a page back in view until its first new state: the one it shows is of before.
+ * - mirror.away: true while the page is out of view with no connection, so nothing tells it what is on the deck.
  * - mirror.subscribe(fn): fn runs after each change of any of these.
  * - mirror.meter: the last meter of the sound, or null before the first one and with no sound. It is not
  *   state: frame is the frame of the sound it was read at, and seconds the second of the deck at that frame. aired is
@@ -45,6 +47,10 @@ import { answers, open } from "./transports/local.js";
  * A PC that sleeps and a network that dies close no connection, and the browser says nothing for about a minute. So a
  * page in view that hears nothing for SILENT_MS asks the app for a small answer. With the answer, all is well, as with a
  * paused PC with no sound, and the count starts again. With none, the connection is lost, as one that fails.
+ *
+ * Out of view, a page that has a state lets its connection go. A browser opens at most six connections to one address,
+ * so six tabs of a phone that kept theirs would leave none for a command or for the files of the next tab. The page of
+ * the pc keeps its own, so its window shows the state of now as soon as it is back.
  */
 
 /** @import { Commands, State } from "./contract.js" */
@@ -67,6 +73,7 @@ let state = Object.freeze({});
 let rev = -1;
 let run = "";
 let online = true;
+let current = true;
 /** @type {Readonly<Meter> | null} */
 let meter = null;
 let tries = 0;
@@ -86,6 +93,8 @@ export const mirror = Object.freeze({
   get state() { return state; },
   get rev() { return rev; },
   get online() { return online; },
+  get current() { return current; },
+  get away() { return document.hidden && rev >= 0 && role !== "pc"; },
   get meter() { return meter; },
   /** @param {() => void} fn */
   subscribe(fn) { listeners.add(fn); },
@@ -152,6 +161,11 @@ function lost() {
   tries += 1;
 }
 
+function letGo() {
+  clearTimeout(retryTimer);
+  closeTransport?.();
+}
+
 /**
  * What the open transport calls, with each given frozen.
  * @typedef {typeof page} Page
@@ -171,7 +185,9 @@ const page = {
     const seen = Object.entries(given.state).filter(([, slice]) => Object.keys(slice).length);
     ({ rev } = given);
     state = Object.freeze(Object.fromEntries(seen));
+    current = true;
     tell();
+    if (mirror.away) letGo();
   },
   /** @param {Readonly<Meter>} given */
   meter(given) {
@@ -191,7 +207,9 @@ function connect() {
 document.addEventListener("visibilitychange", () => {
   clearTimeout(offlineTimer);
   listen();
+  if (mirror.away) letGo();
   if (document.hidden) return;
+  current = role === "pc" || rev < 0;
   connect();
   if (tries) count();
 });

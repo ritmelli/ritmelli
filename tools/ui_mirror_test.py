@@ -10,13 +10,13 @@ PAGE = """
 const { stringify } = JSON;
 const timers = new Map();
 let [now, last, shown] = [0, 0, () => {}];
-globalThis.setTimeout = (fn, ms) => (timers.set(++last, [now + ms, fn]), last);
+globalThis.setTimeout = (fn, ms, ...given) => (timers.set(++last, [now + ms, () => fn(...given)]), last);
 globalThis.clearTimeout = (id) => timers.delete(id);
 globalThis.location = { reload() { throw Error("the page loaded again"); } };
 globalThis.document = { hidden: false, addEventListener: (_, fn) => { shown = fn; } };
 
 let [alive, closed, every, slow, delay, status] = [true, false, 1000 / 15, 0, 20, 200];
-let [made, streams, asks, sent, heardAt] = [0, 0, 0, 0, 0];
+let [made, streams, asks, sent, heardAt, role] = [0, 0, 0, 0, 0, "phone"];
 globalThis.EventSource = class {
   heard = {};
   up = true;
@@ -33,8 +33,8 @@ globalThis.EventSource = class {
     if (closed) return this.heard.error();
     this.opened = true;
     this.heard.open();
-    this.tell("caps", { role: "phone", commands: [], run: "one" });
-    setTimeout(() => { this.tell("state", { rev: made, state: {} }); this.beat(); }, slow);
+    this.tell("caps", { role, commands: [], run: "one" });
+    setTimeout(() => { this.tell("state", { rev: made, state: { playback: { track: { ref: "youtube:one" } } } }); this.beat(); }, slow);
   }
   beat() {
     if (!this.up) return;
@@ -52,7 +52,7 @@ globalThis.fetch = (path, { method, signal }) => new Promise((done, fail) => {
   setTimeout(function answer() {
     if (!alive) return method === "HEAD" || setTimeout(answer, 500);
     if (closed) return fail(Error());
-    done(new Response(method === "HEAD" ? null : stringify({ ok: true }), { status }));
+    done(new Response(method === "HEAD" ? null : stringify({ ok: true, data: { columns: "AQID" } }), { status }));
   }, delay);
 });
 
@@ -162,7 +162,7 @@ say(await quick, sent);
 
 def test_out_of_view_a_page_asks_nothing_and_an_answer_it_waited_for_is_left() -> None:
     told = ran("""
-every = 0;
+[every, role] = [0, "pc"];
 await pass(1);
 for (const wait of [3, 7]) {
   alive = false;
@@ -177,6 +177,52 @@ for (const wait of [3, 7]) {
 }
 """)
     assert told == [[0, 0, True]] * 2
+
+
+def test_out_of_view_only_the_page_of_the_pc_keeps_its_connection_and_its_ways() -> (
+    None
+):
+    told = ran("""
+const { ask } = await import(process.argv[1] + "/pieces/visor/waves.js");
+const back = async (each) => { [role, slow] = [each, 0]; show(false); show(true); await pass(1); };
+slow = 3000;
+await pass(1);
+show(false);
+await pass(1);
+say(mirror.rev, streams);
+await pass(9);
+say(mirror.rev, streams);
+for (const each of ["phone", "public", "remote", "pc"]) {
+  await back(each);
+  mirror.subscribe(() => ask({ mirror, send }));
+  await pass(1);
+  delay = 5000;
+  const long = press();
+  delay = 20;
+  show(false);
+  await pass(5);
+  const [kept, before] = [streams, sent];
+  await pass(30);
+  const asked = sent - before > 9;
+  slow = 2000;
+  show(true);
+  await pass(1);
+  const early = press();
+  await pass(2);
+  const late = press();
+  await pass(1);
+  say(each, kept, asked, await long, await early, await late);
+}
+""")
+    assert told == [
+        [-1, 1],
+        [1, 0],
+        *[
+            [each, 0, False, "done", "send.no_reply", "done"]
+            for each in ("phone", "public", "remote")
+        ],
+        ["pc", 1, True, "done", "done", "done"],
+    ]
 
 
 def test_in_any_order_of_drops_and_looks_away_the_page_tells_the_truth() -> None:
@@ -195,7 +241,7 @@ function look() {
   if (is !== was) [since, was, had] = [now, is, cards];
   const wait = now - since;
   const bad = (what) => wrong.add(`${what} after ${done.slice(-6)}`);
-  if (streams > 1) bad("it keeps a connection too many");
+  if (streams > (mirror.away ? 0 : 1)) bad("it keeps a connection too many");
   if (document.hidden) return;
   if ((!alive || closed) && wait > 13000 && online) bad("it never says it lost the pc");
   if (alive && !closed && wait > 16000 && (!online || now - heardAt > 4100)) bad("it never comes back");

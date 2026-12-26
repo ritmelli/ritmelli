@@ -16,12 +16,13 @@ export function noReply() {
 
 /**
  * Sends a command, and never rejects. With the app out of reach it sends nothing and says no reply at once: the network
- * would hold the command, and run it when it comes back.
+ * would hold the command, and run it when it comes back. The same goes for a page back in view that still shows the
+ * state of before, where a press on Pause could be on a song that is paused by now.
  * @template {keyof Commands} Name
  * @param {Name} name
  * @param {Commands[Name]["args"]} args
  * @returns {Promise<Reply>}
  */
 export async function send(name, args) {
-  return mirror.online ? command(name, args) : noReply();
+  return mirror.online && mirror.current ? command(name, args) : noReply();
 }

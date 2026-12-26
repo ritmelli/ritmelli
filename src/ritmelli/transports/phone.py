@@ -14,7 +14,7 @@ from ritmelli.transports.http_local import COOKIE, PHONE, REMOTE, Online, RoleOf
 
 SEEN_EVERY = Constant(300, "s", why="Each mark is a new rev that goes to every screen.")
 GONE_AFTER = Constant(
-    3, "s", why="A page back in view closes its stream and at once opens another."
+    3, "s", why="A reload, or a shorter look away, is not a phone that left."
 )
 
 clock = time.monotonic
