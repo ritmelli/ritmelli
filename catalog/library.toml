@@ -33,9 +33,9 @@ unread = {type = "tuple[str, ...]", default = "()", shown = ["phone"]}
 listen_ref = {type = "str | None", default = "None"}
 listen_from = {type = "float", default = "0.0"}
 listen_left = {type = "float", default = "0.0"}
-analyzed = {type = "tuple[str, ...]", default = "()"}
+analyzed = {type = "tuple[str, ...]", default = "()", unseen = true}
 analyzing = {type = "str | None", default = "None"}
-loudness = {type = "tuple[VideoLoudness, ...]", default = "()"}
+loudness = {type = "tuple[VideoLoudness, ...]", default = "()", unseen = true}
 youtube_down = {type = "bool", default = "False", shown = ["phone"]}
 channels_asked = {type = "tuple[str, ...]", default = "()"}
 
