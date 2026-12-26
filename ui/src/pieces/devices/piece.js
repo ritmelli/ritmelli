@@ -1,5 +1,6 @@
 import { said } from "../../texts.js";
 import { bolded } from "../bold.js";
+import { connected, sameDevice } from "../connected.js";
 import { icon } from "../icons.js";
 import { openModal } from "../overlay.js";
 import { partOf } from "../part.js";
@@ -110,12 +111,13 @@ export function mount(root, { send, mirror, t }) {
   }
 
   function heard() {
-    const name = mirror.state.devices?.active_mic;
+    const now = mirror.state.devices ?? NO_DEVICES;
+    const micOpen = connected(now, now.inputs, now.active_mic) !== false;
     const readers = mirror.meter?.readers;
     const reach = readers ? "devices.line_ready" : "devices.line_not_ready";
-    const text = !name ? t("devices.line_used", { name: t("devices.none") }) : readers === undefined ? "" : t(reach);
+    const text = !micOpen ? t("devices.line_used", { name: t("devices.none") }) : readers === undefined ? "" : t(reach);
     if (micState.textContent !== text) micState.textContent = text;
-    const music = !name ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
+    const music = !micOpen ? "off" : readers === undefined ? "" : readers ? "ok" : "warn";
     micDot.dataset.state = music;
     openDot.dataset.state = mirror.state.voice?.muted ? "off" : music || "ok";
     if (dialog.open && !document.hidden) level.style.transform = `scaleX(${share(mirror.meter?.mic ?? 0)})`;
@@ -126,11 +128,11 @@ export function mount(root, { send, mirror, t }) {
    * @param {HTMLElement} line
    * @param {HTMLOptionElement[]} options
    * @param {string} chosen
-   * @param {string | null} used
    * @param {boolean} gone
+   * @param {string | null} used
    * @param {HTMLOptionElement | null} none
    */
-  function choices(select, line, options, chosen, used, gone, none) {
+  function choices(select, line, options, chosen, gone, used, none) {
     const kept = options.every(({ value }) => value !== chosen);
     select.replaceChildren(...options);
     if (kept) {
@@ -138,7 +140,7 @@ export function mount(root, { send, mirror, t }) {
       select.insertBefore(new Option(name, chosen), none);
     }
     select.value = chosen;
-    line.textContent = kept && used && used !== chosen ? t("devices.line_used", { name: used }) : "";
+    line.textContent = kept && used && !sameDevice(used, chosen) ? t("devices.line_used", { name: used }) : "";
   }
 
   /** @param {boolean} on */
@@ -154,20 +156,21 @@ export function mount(root, { send, mirror, t }) {
     if (seen !== drawn) {
       drawn = seen;
       const nothing = t("devices.none");
-      const listed = now.list_read || now.inputs.length + now.outputs.length > 0;
-      const micGone = listed && now.inputs.every((name) => name !== now.chosen_mic);
-      const headphonesGone = listed && now.outputs.every((name) => name !== now.chosen_headphones);
+      const micGone = connected(now, now.inputs, now.chosen_mic) === false;
+      const micNow = connected(now, now.inputs, now.active_mic) ? now.active_mic : null;
+      const headphonesGone = connected(now, now.outputs, now.chosen_headphones) === false;
+      const playing = connected(now, now.outputs, now.active_headphones);
+      const headphonesNow = playing ? now.active_headphones : playing === false ? nothing : null;
       const inputs = now.inputs.filter(real);
       const own = now.default_input && !real(now.default_input) ? inputs[0] : now.default_input;
       const ownMic = new Option(t("devices.windows_default", { name: own ?? nothing }), DEFAULT);
       const mics = [ownMic, ...inputs.map((name) => new Option(name, name))];
-      choices(mic, micUsed, mics, now.chosen_mic, now.active_mic, micGone, null);
+      choices(mic, micUsed, mics, now.chosen_mic, micGone, micNow, null);
       const defaultOut = now.default_output && real(now.default_output) ? now.default_output : nothing;
       const ownOut = new Option(t("devices.windows_default", { name: defaultOut }), DEFAULT);
       const none = new Option(t("devices.no_headphones"), "");
       const outputs = [ownOut, ...now.outputs.filter(real).map((name) => new Option(name, name)), none];
-      const out = now.active_headphones ?? nothing;
-      choices(headphones, headphonesUsed, outputs, now.chosen_headphones, out, headphonesGone, none);
+      choices(headphones, headphonesUsed, outputs, now.chosen_headphones, headphonesGone, headphonesNow, none);
     }
     const autoOn = mirror.state.mix?.auto_level ?? true;
     autoLevel.setAttribute("aria-checked", String(autoOn));
