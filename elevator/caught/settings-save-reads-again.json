@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/disk.py", "rule": "W505", "time": "2026-12-26T19:16:42+00:00", "tool": "ruff check"}
   ],
-  "fingerprint": "b0b54aeabe9a87d2e976e82d48c93ad46c9ed26c9befbd8a352edccbb14c9ab8"
+  "fingerprint": "5ec6974278c3ba6d928f6fd4b9fab7e23117ae528afa20e17101e4152fb0a234"
 }

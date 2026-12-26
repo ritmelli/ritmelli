@@ -28,6 +28,7 @@ class Outside:
 
         patch.setattr(Path, "read_bytes", held)
         patch.setattr(os, "replace", self._swapped)
+        patch.setattr(os, "fsync", Mock())
         patch.setattr(disk.time, "sleep", self._slept)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
