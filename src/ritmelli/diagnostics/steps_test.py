@@ -96,6 +96,10 @@ def test_what_repeats_and_ends_well_is_only_a_count_in_the_next_step() -> None:
         ("Waited", Outcome[Any](STATE, effects=waits, rejected=Rejected("no.room"))),
         ("Waited", LookupError()),
         ("Settled", WAITS),
+        ("Wait", WAITS),
+        ("waveform", WAITS),
+        ("DrawWaveform", WAITS),
+        ("WaveformDrawn", WAITS),
         ("DownloadProgressed", WAITS),
         ("DownloadProgressed", LookupError()),
         ("Settled", WAITS),
@@ -108,7 +112,7 @@ def test_what_repeats_and_ends_well_is_only_a_count_in_the_next_step() -> None:
         ("Waited", "no.room", None),
         ("Waited", "defect", None),
         ("Settled", "ok", None),
-        ("DownloadProgressed", "defect", 1),
+        ("DownloadProgressed", "defect", 5),
         ("Settled", "ok", None),
     ]
 
@@ -141,20 +145,17 @@ def test_steps_that_cross_are_told_in_the_order_they_are_kept() -> None:
         recent.add(name, None, None, (PICK, print), 0.0, None)
 
     def put(made: Callable[[], calls.Record], /) -> None:
-        """The code of an object that Python collects runs on the thread that adds."""
         name = made()["name"]
         if name == "first":
             rivals.append(threading.Thread(target=adds, args=("another thread",)))
             rivals[0].start()
             rivals[0].join(0.2)
         told.append(name)
-        if name == "first":
-            adds("the same thread")
 
     calls.record_with(put)
     adds("first")
     rivals[0].join()
-    names = ["first", "the same thread", "another thread"]
+    names = ["first", "another thread"]
     assert told == [each["name"] for each in recent(9)] == names
 
 

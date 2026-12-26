@@ -74,7 +74,7 @@ class Recent:
     def __init__(self) -> None:
         self._steps = deque[partial[Record]](maxlen=MOST_STEPS)
         self._counted = 0
-        self._door = threading.RLock()
+        self._door = threading.Lock()
 
     def __call__(self, count: int, /) -> list[Record]:
         """From the oldest to the newest. Reads a copy: another thread may add a step

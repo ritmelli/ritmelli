@@ -23,6 +23,7 @@ def test_no_destination_tells_nothing(capsys: pytest.CaptureFixture[str]) -> Non
     told = diagnostics.described(ValueError(), "load")
     assert [diagnostics.kept(told), diagnostics.kept(told)] == [True, True]
     diagnostics.reason("deck.late")
+    calls.tell_later(dict)
     assert capsys.readouterr() == ("", "")
 
 
