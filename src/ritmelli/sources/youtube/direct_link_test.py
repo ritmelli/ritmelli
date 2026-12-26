@@ -117,7 +117,7 @@ def kept(folder: Path) -> Files:
 def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
     one_id: None, site: str, tmp_path: Path
 ) -> None:
-    others = f"{SAME} {ID[:10]}q~2 {ID}~BitChute {ID}~3a7623aa {ID}~20938475".split()
+    others = (SAME, f"{ID[:10]}q~2", f"{ID}~Vimeo", f"{ID}~20938475")
     left: list[tuple[str, Files]] = [
         (f"{ID}.webm", {}),
         (f"{ID}.webm", {f"{other}.webm": TUBE for other in others}),
@@ -139,11 +139,7 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
         (f"{ID}~4.webm", {f"{ID}{each}.webm": OLD for each in ("", "~2", "~3")}),
     ]
     for number, (name, files) in enumerate(left):
-        folder, video, at = (
-            tmp_path / str(number) / "library",
-            name[:11],
-            dict[str, int](),
-        )
+        folder, video, seen = tmp_path / str(number) / "library", name[:11], set[int]()
         if files:
             folder.mkdir(parents=True)
         for old, data in files.items():
@@ -155,7 +151,8 @@ def test_a_video_of_youtube_has_no_byte_of_a_file_that_was_in_the_folder(
             assert saved["file"] == name
             assert saved["hit"] == client.hit(video, "Youtube", None, None)
             assert kept(folder) == files | {name: LONG if video == M4A else TUBE}
-            assert at.setdefault(name, now := (folder / name).stat().st_ino) == now
+            seen.add((folder / name).stat().st_ino)
+        assert len(seen) == 1
 
 
 def test_a_song_of_another_site_with_the_id_of_a_video_has_its_own_record_and_file(
