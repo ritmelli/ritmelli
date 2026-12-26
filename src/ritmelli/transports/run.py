@@ -54,6 +54,7 @@ from ritmelli.sources import children
 from ritmelli.sources.run import download_into
 from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
+from ritmelli.storage.shelf import run as shelf
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
 from ritmelli.transports.run_log import logged
@@ -240,6 +241,8 @@ def served(port: int, invite: str | None = None, /) -> Served:
         stop_health()
         voice_changer.stop()
         stop_sound()
+        for note in shelf.delete_waiting():
+            print(note, file=sys.stderr)
         children.close()
 
     return Served(given, hosts, runner, loop, close, keeper.post)

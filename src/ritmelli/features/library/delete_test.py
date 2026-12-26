@@ -40,12 +40,12 @@ def test_the_deck_holds_the_file_of_its_record_and_an_empty_deck_does_not() -> N
     played = replace(left, played=("youtube:aaaaaaaaaaa",))
     assert run(START, Delete("r1")) == Outcome(
         START.put(LibraryState(shelf=shelf)).put(played),
-        effects=(SaveShelf(shelf), DeleteAudio("r1", in_use=True)),
+        effects=(SaveShelf(shelf, deleted=("r1",)), DeleteAudio("r1", in_use=True)),
         events=(TempoAsked(),),
     )
     assert run(idle, Delete("r1")) == Outcome(
         idle.put(LibraryState(shelf=shelf)).put(left),
-        effects=(SaveShelf(shelf), DeleteAudio("r1", in_use=False)),
+        effects=(SaveShelf(shelf, deleted=("r1",)), DeleteAudio("r1", in_use=False)),
         events=(TempoAsked(),),
     )
 
@@ -54,14 +54,16 @@ def test_a_record_on_top_waits_for_the_sound_and_one_off_both_goes_at_once() -> 
     left = replace(
         QUEUE, items=(SECOND,), built_order=("q2",), history=(Track("shelf:r1", "One"),)
     )
+    on_top = SaveShelf((ONE, THREE), deleted=("r2",))
+    off_both = SaveShelf((ONE, TWO), deleted=("r3",))
     assert run(START, Delete("r2")) == Outcome(
         START.put(LibraryState(shelf=(ONE, THREE))),
-        effects=(SaveShelf((ONE, THREE)), DeleteAudio("r2", in_use=True)),
+        effects=(on_top, DeleteAudio("r2", in_use=True)),
         events=(TempoAsked(),),
     )
     assert run(START, Delete("r3")) == Outcome(
         START.put(LibraryState(shelf=(ONE, TWO))).put(left),
-        effects=(SaveShelf((ONE, TWO)), DeleteAudio("r3", in_use=False)),
+        effects=(off_both, DeleteAudio("r3", in_use=False)),
         events=(NextChanged(), TempoAsked()),
     )
 

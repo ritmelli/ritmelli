@@ -2,7 +2,8 @@
 keeps playing it, or the next deck holds it for a transition, and the file goes when
 the sound lets go of it, unless the record is saved again first or the library of
 v0.7.0 lists the file. The file of a record under analysis waits for the end of the
-analysis first. The record and the entries of its video leave the queue and the
+analysis first. One still there goes as the app closes, or at the next start while
+something else holds it. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck. A record off the
 shelf refuses, and so does a delete while the shelf file did not open. As the
 DELETE /api/library/{iid} in `server.py:2090-2099` of `v0.7.0`."""
@@ -78,7 +79,7 @@ class Delete(Command):
         handed = _tempo_to_video(kept, record)
         ordered = order_by_tempo(handed.state)
         left = ordered.state
-        saved = (SaveShelf(shelf), *handed.effects)
+        saved = (SaveShelf(shelf, deleted=(self.id,)), *handed.effects)
         deleted = DeleteAudio(self.id, in_use(state, ref))
         effects = saved if library.analyzing == self.id else (*saved, deleted)
         if record.lufs is not None and record.youtube_id is not None:

@@ -18,7 +18,7 @@ from ritmelli.storage.effects import (
 from ritmelli.storage.legacy import library
 from ritmelli.storage.legacy.folder import LIBRARY
 from ritmelli.storage.shelf import file
-from ritmelli.storage.shelf.file import Shelf
+from ritmelli.storage.shelf.file import Shelf, Waiting
 
 NAME = "shelf.json"
 OLD = "library.json"
@@ -146,7 +146,7 @@ def opened(folder: Path, state: State, /) -> tuple[State, tuple[str, ...]]:
     files, cited = _files(shelf.records), _names(old)
     memory[:] = [Opened(here, shelf, files, cited, shelf.blocked or note, {})]
     shown = replace(state[LibraryState], shelf=tuple(records), unread=tuple(unread))
-    return state.put(shown), tuple(notes)
+    return state.put(shown), (*notes, *delete_waiting())
 
 
 def _opened() -> Opened:
@@ -155,9 +155,47 @@ def _opened() -> Opened:
     return memory[0]
 
 
+def _seen(path: Path, /) -> Waiting | None:
+    if not path.is_file():
+        return None
+    found = path.stat()
+    return Waiting(path.name, found.st_size, found.st_mtime_ns)
+
+
+def _write(now: Opened, waiting: Iterable[Waiting], /) -> None:
+    back = _names(now.shelf.records)
+    kept = (each for each in waiting if ntpath.normcase(each.file) not in back)
+    now.shelf = replace(now.shelf, waiting=tuple(kept))
+    disk.write(now.here / NAME, file.data(now.shelf))
+
+
 def _delete(now: Opened, path: Path, /) -> None:
-    if ntpath.normcase(path.name) not in now.cited | _names(now.shelf.records):
+    """The file goes only once the disk says that its record left the shelf."""
+    shelf = now.shelf
+    if disk.read(now.here / NAME) != file.data(shelf):
+        _write(now, shelf.waiting)
+    aside = _names(row for row in shelf.aside if isinstance(row, dict))
+    cited = now.cited | _names(shelf.records) | aside
+    left = [each for each in shelf.waiting if each.file == path.name]
+    same = all(each == _seen(path) for each in left)
+    if same and ntpath.normcase(path.name) not in cited:
         path.unlink(missing_ok=True)
+    _write(now, (each for each in shelf.waiting if each not in left))
+
+
+def delete_waiting() -> tuple[str, ...]:
+    """Deletes each file a delete left waiting. It runs while the app holds none: as it
+    opens, and as it closes once the sound stopped."""
+    now = _opened()
+    notes: list[str] = []
+    for each in () if now.undeletable else now.shelf.waiting:
+        path = _audio(now.here, each.file)
+        try:
+            if path:
+                _delete(now, path)
+        except OSError as error:
+            notes.append(f"{LIBRARY}/{each.file} waits for the next start. {error}")
+    return tuple(notes)
 
 
 @runs(SaveShelf, rail="storage")
@@ -173,9 +211,11 @@ def save_shelf(effect: SaveShelf, _emit: Emit, /) -> None:
             )
     names = now.files | {each.record: each.name for each in effect.files}
     rows = [asdict(record) for record in effect.shelf]
-    now.shelf, data = file.written(now.shelf, rows, names)
+    paths = [_audio(now.here, names.get(record)) for record in effect.deleted]
+    left = [seen for path in paths if path and (seen := _seen(path))]
+    now.shelf, _ = file.written(now.shelf, rows, names)
     now.files |= _files(now.shelf.records)
-    disk.write(now.here / NAME, data)
+    _write(now, (*now.shelf.waiting, *left))
 
 
 @runs(FindAudio, rail="storage")
