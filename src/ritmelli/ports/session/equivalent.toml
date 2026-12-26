@@ -3,3 +3,9 @@ file = "src/ritmelli/ports/session/pace.py"
 function = "Pace.allows"
 change = "left[count] + SLACK >= 1 -> left[count] + SLACK > 1"
 why = "Only a count exactly SLACK under one credit tells them apart. SLACK is there for float steps, far smaller than it, and that command passes a moment later."
+
+[[mutant]]
+file = "src/ritmelli/ports/session/voice.py"
+function = "Voice"
+change = "self._clock.now() - since > LASTED_S -> self._clock.now() - since >= LASTED_S"
+why = "Only a look exactly LASTED_S after the reason came tells them apart, and the next look says it LOOK_S later."
