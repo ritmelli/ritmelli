@@ -24,7 +24,7 @@ class RawVoice(Protocol):
     """The raw microphone. The generation goes up each time `blocked` ends. An
     `allow(False)` drops what waits here and starts a new generation, also with an
     `allow(True)` right after it: without that, no voice would come back after a PART.
-    What nobody took in 1 s is gone, since a message holds 1.3 s of sound at most."""
+    What nobody took in 1 s is gone, since a message holds about 1.3 s of sound."""
 
     @property
     def blocked(self) -> Blocked | None: ...
