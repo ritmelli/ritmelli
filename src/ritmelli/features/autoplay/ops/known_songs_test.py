@@ -23,6 +23,6 @@ def test_a_song_is_what_the_list_or_a_similar_entry_says_is_one() -> None:
 
 
 def test_only_a_saved_entry_of_no_known_kind_counts_as_a_song() -> None:
-    assert known(BACK) == {CLIP}
-    for entry, found in ((BACK, (ROW,)), (HEAD, ()), (STREAM, ())):
-        assert known(entry, *found) == set()
+    assert known(BACK) == known(BACK, ROW) == {CLIP}
+    assert known(BACK, replace(ROW, kind="video")) == set()
+    assert known(HEAD) == known(STREAM) == set()

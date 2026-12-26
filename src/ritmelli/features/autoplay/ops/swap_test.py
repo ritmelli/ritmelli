@@ -49,10 +49,11 @@ def test_its_album_track_takes_the_place_of_a_saved_clip_but_not_of_a_song() -> 
     listed = state.put(AutoplayState(found=(clip,)))
     mix = state.put(AutoplayState(found=(replace(clip, kind=None),)))
     known = SAVED.put(QueueState(items=(CASED, replace(back, kind="video"))))
-    for start in (listed, mix, known):
+    for start in (listed, known):
         assert swap(start, CLIP, album)[QueueState].items == (CASED, placed)
     song = state.put(AutoplayState(found=(replace(clip, kind="song"),)))
     assert swap(song, CLIP, album) == song
+    assert swap(mix, CLIP, album) == mix
 
 
 @pytest.mark.parametrize(
