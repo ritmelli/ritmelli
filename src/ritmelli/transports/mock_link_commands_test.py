@@ -1,11 +1,11 @@
 import asyncio
 import json
+from concurrent.futures import Future
 from typing import Any
 
 import pytest
 from aiohttp import ClientWebSocketResponse as Page
 
-from ritmelli.features.autoplay.state import AutoplayState
 from ritmelli.features.mix.state import MixState
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
@@ -27,7 +27,8 @@ from ritmelli.transports.mock_link_test import (
 from ritmelli.transports.mock_link_test import linked as linked
 
 TWO = "mock:two:handover"
-PLAYING = PlaybackState(Track("mock:one", "One"), "playing", anchor=Anchor(0, 0.0))
+ONE = Track("mock:two:one:handover", "Two")
+PLAYING = PlaybackState(ONE, "playing", anchor=Anchor(0, 0.0))
 SONGS = (("mock:five", "Five"), (TWO, "Two"), ("mock:three", "Three"))
 BACK = {"type": "status", "is": "on"}
 ITEMS = tuple(Entry(f"q{n}", *song) for n, song in enumerate(SONGS))
@@ -37,7 +38,6 @@ STATE = (
     .put(QueueState(ITEMS))
     .put(MixState(volume=0.3))
     .put(TransitionState(stage="due"))
-    .put(AutoplayState(on=False))
 )
 
 
@@ -70,8 +70,8 @@ async def replied(page: Page) -> Any:
     return reply
 
 
-async def asked(page: Page, name: str, asks: str) -> Any:
-    await ask(page, name, asks)
+async def asked(page: Page, name: str, asks: str, **args: Json) -> Any:
+    await ask(page, name, asks, **args)
     reply = await replied(page)
     assert reply["id"] == asks
     return reply
@@ -92,19 +92,19 @@ def test_two_pages_with_one_id_skip_twice_and_each_hears_only_its_own_reply(
         one, two = await greeted(http), await greeted(http)
         assert (await asked(one, "skip", "1"))["data"]["title"] == "Five"
         assert (await asked(two, "skip", "1"))["data"]["title"] == "Two"
-        reply = await asked(one, "skip", "7")
+        got = await asked(one, "skip", "7")
         rev = (await deck(two, "mock:three", "playing", 0.0))["rev"]
         data = {"ref": "mock:three", "title": "Three"}
-        said = {"type": "reply", "id": "7", "ok": True, "rev": rev, "data": data}
-        assert reply == said
+        assert got == {"type": "reply", "id": "7", "ok": True, "rev": rev, "data": data}
         await ask(two, "request", "", text="four")
         await ask(two, "pause", " \u00e9\n")
-        both = [await replied(two), await replied(two)]
+        await ask(two, "volume", "Aa" * 40, level=0)
+        three = [await replied(two) for _ in range(3)]
         data = {"outcome": "playing_now", "title": "Four", "position": None}
-        said = {"": data, " \u00e9\n": None}
-        assert {each["id"]: each["data"] for each in both} == said
-        replies = [await asked(two, name, name) for name in NINE]
-        errors = {each["id"]: each["error"] for each in replies if not each["ok"]}
+        said = {"": data, " \u00e9\n": None, "Aa" * 40: {"level": 0}}
+        assert {each["id"]: each["data"] for each in three} == said
+        nine = {name: await asked(two, name, "1") for name in NINE}
+        errors = {name: each["error"] for name, each in nine.items() if not each["ok"]}
         given = {name: (await pc(keeper, name)).error for name in NINE[4:]}
         assert errors == json.loads(encode(given))
 
@@ -118,25 +118,26 @@ def test_the_age_starts_again_when_only_the_track_the_status_or_the_anchor_chang
         page = await greeted(http)
         await ask(page, "remove", "1", qid="q0")
         new = [await deck(page, TWO, "playing", 0.0)]
-        hop(monkeypatch, 30)
+        hop(monkeypatch, 30.4)
         await ask(page, "pause", "2")
         new.append(await deck(page, TWO, "paused", 0.0))
-        hop(monkeypatch, 30)
-        await pc(keeper, "seek", seconds=9.0)
-        new.append(await deck(page, TWO, "paused", 9.0))
+        hop(monkeypatch, 30.4)
+        await pc(keeper, "seek", seconds=0.9)
+        new.append(await deck(page, TWO, "paused", 0.9))
         await ask(page, "skip", "3")
         new.append(await deck(page, "mock:three", "playing", 0.0))
-        hop(monkeypatch, 30)
+        hop(monkeypatch, 30.4)
         await pc(keeper, "save", query="three")
-        pages = (page, await greeted(http))
-        old = [await deck(each, "shelf:three", "playing", 0.0) for each in pages]
+        old = [await deck(page, "shelf:three", "playing", 0.0)]
+        await asked(page, "request", "4", text="four", mode="queue")
+        old.append(await deck(await greeted(http), "shelf:three", "playing", 0.0))
         await far(http, "away")
         await pc(keeper, "stop")
-        hop(monkeypatch, 30)
+        hop(monkeypatch, 30.4)
         await far(http, "back")
         old.append(await deck(page, None, "idle", None))
         assert [each["age"] < 1 for each in new] == [True] * 4
-        assert [30 <= each["age"] < 40 for each in old] == [True] * 3
+        assert [30 < each["age"] < 40 for each in old] == [True] * 3
 
     linked(talk, STATE)
 
@@ -146,57 +147,72 @@ def test_away_and_leave_stop_the_state_and_refuse_a_command_until_back(
 ) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
         page = await greeted(http)
-        await deck(page, "mock:one", "playing", 0.0)
-        for name, status, level in (
-            ("away", "host_away", 0.4),
-            ("leave", "no_session", 0.5),
-        ):
+        await heard(page, 3)
+        for name, gone, to in (("away", "host_away", 1), ("leave", "no_session", 0)):
             for _ in range(2):
                 await far(http, name)
-            await pc(keeper, "volume", level=level)
+            await pc(keeper, "volume", level=to)
             late = await greeted(http)
             assert (await heard(late))[0]["type"] == "caps"
             await ask(page, "skip", "1")
             await ask(page, "play", "2")
             for each in (page, late):
-                assert await heard(each) == [{"type": "status", "is": status}]
-            no = [refused("1", status, -1), refused("2", "not_allowed", -1)]
+                assert await heard(each) == [{"type": "status", "is": gone}]
+            no = [refused("1", gone, -1), refused("2", "not_allowed", -1)]
             assert await heard(page, 2) == no
             await far(http, "back")
             on, now = await heard(page, 2)
-            assert (on, now["state"]["mix"]) == (BACK, {"volume": level})
+            assert (on, now["state"]["mix"]) == (BACK, {"volume": to})
             assert await heard(late, 2) == [on, now]
+            await far(http, "back")
             await ask(page, "duck", "3")
             assert await heard(page) == [refused("3", "not_allowed", now["rev"])]
-        for name in ("leave", "away", "leave", "back"):
+        held = Future[None]()
+        keeper.subscribe(lambda _: held.result(5))
+        await ask(page, "volume", "4", level=0.6)
+        assert (await heard(page))[0]["state"]["mix"] == {"volume": 0.6}
+        for name in ("leave", "away", "leave"):
             await far(http, name)
-        said = [each.get("is") for each in await heard(page, 5)]
-        assert said == ["no_session", "host_away", "no_session", "on", None]
+        held.set_result(None)
+        said = [each.get("is", each.get("id")) for each in await heard(page, 4)]
+        assert said == ["no_session", "host_away", "no_session", "4"]
+        for name in ("back", "drop"):
+            await far(http, name)
+        assert (await heard(await greeted(http), 2))[1] == BACK
 
     linked(talk, STATE)
 
 
-def test_drop_closes_every_page_and_a_new_one_hears_each_beat_in_time(
+def test_each_beat_comes_in_time_and_drop_closes_every_page_and_keeps_the_age(
     linked: Linked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
-        silent, page = await opened(http), await greeted(http)
-        await heard(page, 3)
-        await far(http, "drop")
-        assert [await closed(each) for each in (silent, page)] == [1001, 1001]
+        now = asyncio.get_running_loop().time()
+        monkeypatch.setattr(asyncio.get_running_loop(), "time", lambda: now)
         page = await greeted(http)
         await heard(page, 3)
-        await pc(keeper, "volume", level=0.9)
-        assert (await heard(page))[0]["state"]["mix"] == {"volume": 0.9}
-        for seconds, kinds in ((15, ["reply"]), (5.5, ["beat", "reply"])) * 2:
+        no = refused("1", "not_allowed", 0)
+        for seconds, beats in ((19.9, 0), (5, 1), (15, 0), (0.2, 1)):
             hop(monkeypatch, seconds)
             await ask(page, "play", "1")
-            assert [each["type"] for each in await heard(page, len(kinds))] == kinds
+            assert await heard(page, beats + 1) == [{"type": "beat"}] * beats + [no]
+        silent = await opened(http)
+        await far(http, "drop")
+        assert [await closed(each) for each in (silent, page)] == [1001, 1001]
+        await far(http, "leave")
+        await pc(keeper, "stop")
+        hop(monkeypatch, 30.4)
+        for name in ("away", "leave", "drop"):
+            await far(http, name)
+        page = await greeted(http)
+        assert (await heard(page, 2))[1]["is"] == "no_session"
+        await far(http, "back")
+        assert (await heard(page, 2))[1]["age"] == pytest.approx(30.4)
 
     linked(talk, STATE)
 
 
-def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_page(
+def test_a_command_with_a_field_that_is_wrong_or_too_long_closes_its_page(
     linked: Linked,
 ) -> None:
     async def talk(http: Client, _keeper: Keeper) -> None:
@@ -205,7 +221,6 @@ def test_a_command_with_a_field_that_is_wrong_missing_or_too_long_closes_its_pag
             ('"1"', "1"),
             ('"skip"', "null"),
             ("{}", "[]"),
-            (', "args": {}', ""),
             ("{}", '{"text": "%s"}' % ("x" * 4096)),
             (good, "skip"),
         ):

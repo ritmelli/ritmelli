@@ -9,9 +9,10 @@ GET link/live is a WebSocket with one JSON object in each message. The page says
   is over, host_away when the app does not answer.
 - {"type": "state", "rev": 3, "state": {...}, "age": 1.5}, only while the status is on,
   and one more at each change of the app, also when nothing the page sees changed. age
-  is how many seconds ago the anchor was set, or null until the track, the status or the
-  anchor first changes. A track whose download ends is still the same track.
-- {"type": "beat"}, every 20 s.
+  is how many seconds ago the track, the status or the anchor last changed, or null
+  before the first change. A track whose download ends is still the same track. A song
+  that starts over at the anchor it had is no change: no state goes out and age goes on.
+- {"type": "beat"}, every BEAT seconds.
 
 The page asks with {"type": "command", "id": "7", "name": "skip", "args": {}}. Only it
 hears {"type": "reply", "id": "7", "ok": true, "rev": 4, "data": {...}}, or ok false and
@@ -25,8 +26,8 @@ status is not on, the rev of a refusal is -1.
 The server of a hosted page differs:
 - It sends a state only when what the page sees changed, so a page cannot wait for one
   with the rev of its reply.
-- Its age is null when the deck changed while the app was away. Here age counts from
-  that change.
+- Its age is null in a new session until the deck changes, and after a change while the
+  app was away. Here age counts from the last change, across both.
 - It refuses commands that come too fast, with link.slow_down, and args it does not
   know, with link.not_allowed. This link lets the app answer both.
 - Of data it sends only outcome, title and position, and a long text can come cut. Of an
