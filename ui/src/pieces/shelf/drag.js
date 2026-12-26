@@ -3,9 +3,8 @@
  * deck of its two-deck desk (themes/ritmelli/shelf.js): with the mouse, moving past DRAG_PX lifts the cover; with
  * touch, holding HOLD_MS lifts it with a short vibration, locking shelf scrolling while lifted, cancelling on a quick
  * swipe past TOUCH_PX, suppressing the browser's long-press menu, and putting the cover back when released without
- * moving. Dropping on the dock or on the queue adds the record to the end of the queue, as Add to queue of its menu
- * does; dropping elsewhere or pressing Esc returns the cover to the shelf. The queue stays open wherever a record is
- * dropped.
+ * moving. Dropping on the dock or on the queue does what Add to queue of the menu of the record does; dropping
+ * elsewhere or pressing Esc returns the cover to the shelf. The queue stays open wherever a record is dropped.
  */
 
 import { onEscape } from "../overlay.js";
@@ -21,6 +20,7 @@ const VIBRATE_MS = 12;
 const CONTEXT_MS = 800;
 const RETURN_MS = 200;
 const REDUCED = "(prefers-reduced-motion: reduce)";
+const TAKES_RECORDS = "[data-takes-records]";
 
 /**
  * @typedef {{id: number, touch: boolean, origin: Element, li: HTMLLIElement, cover: HTMLElement,
@@ -59,11 +59,12 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
   }
 
   /**
+   * The piece under a point that takes a dropped record, as each one says with data-takes-records on its root.
    * @param {number} x
    * @param {number} y
    */
   function targetAt(x, y) {
-    const target = document.elementFromPoint(x, y)?.closest("#dock, #queue");
+    const target = document.elementFromPoint(x, y)?.closest(TAKES_RECORDS);
     return target instanceof HTMLElement ? target : null;
   }
 
@@ -159,7 +160,7 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     active.li.classList.add("lifted");
     document.body.classList.add("dragging-record");
     getSelection()?.removeAllRanges();
-    const holder = document.querySelector("#queue:popover-open") ?? records;
+    const holder = document.querySelector(`${TAKES_RECORDS}:popover-open`) ?? records;
     try { holder.setPointerCapture(active.id); } catch { /* pointer left */ }
     if (active.touch) navigator.vibrate?.(VIBRATE_MS);
   }
