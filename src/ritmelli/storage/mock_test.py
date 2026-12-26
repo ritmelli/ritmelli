@@ -51,7 +51,7 @@ def test_the_mock_keeps_each_shelf_with_its_new_files_and_emits_nothing() -> Non
         "fixture0001", "One", 180.0, None, None, None, "2000-01-01T00:00:00"
     )
     files = (AudioFile("fixture0001", "fixture0001.webm"),)
-    shelf = SaveShelf((record,), files, deleted=("fixture0002",))
+    shelf = SaveShelf((record,), files, waiting=("fixture0002",))
     events: list[Event] = []
     save_shelf(shelf, events.append)
     assert (shelves, events) == ([shelf], [])

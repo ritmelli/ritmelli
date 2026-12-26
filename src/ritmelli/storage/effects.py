@@ -23,12 +23,12 @@ class AudioFile:
 
 @dataclass(frozen=True)
 class SaveShelf(Effect):
-    """deleted has the ids a delete took off the shelf: the same write says that their
-    files wait to go."""
+    """waiting has the ids of deleted records whose files something still uses: the same
+    write lists the files, so one the app did not delete goes at the next start."""
 
     shelf: tuple[Record, ...]
     files: tuple[AudioFile, ...] = ()
-    deleted: tuple[str, ...] = ()
+    waiting: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

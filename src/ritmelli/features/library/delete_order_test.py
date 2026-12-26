@@ -62,5 +62,5 @@ def test_the_tempo_of_the_record_takes_the_place_of_the_measure_of_its_video() -
     left = run(start, Delete("r2"))
     rows = (BELOW, VideoTempo(VIDEO, GONE.tempo))
     assert left.state[AutoplayState].analyzed == rows
-    saved = (SaveShelf((FILE,), deleted=("r2",)), SaveTempos(rows))
-    assert left.effects == (*saved, DeleteAudio("r2", in_use=False))
+    saved = (SaveShelf((FILE,)), SaveTempos(rows), DeleteAudio("r2", in_use=False))
+    assert left.effects == saved

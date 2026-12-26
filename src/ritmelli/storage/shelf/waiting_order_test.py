@@ -31,6 +31,7 @@ class Used:
     shelf: dict[str, Record] = field(default_factory=dict[str, Record])
     kept: dict[str, bytes] = field(default_factory=dict[str, bytes])
     deleted: dict[str, bytes] = field(default_factory=dict[str, bytes])
+    times: dict[str, int] = field(default_factory=dict[str, int])
     unsaid: set[str] = field(default_factory=set[str])
     playing: str | None = None
 
@@ -49,8 +50,15 @@ class Used:
         elif action == "delete" and on_shelf:
             del self.shelf[name]
             self.deleted[name] = self.kept.pop(name)
-            self.save(deleted=(name,))
-            run.delete_audio(DeleteAudio(name, name == self.playing), events.append)
+            self.times[name] = path.stat().st_mtime_ns
+            in_use = name == self.playing
+            self.save(waiting=(name,) * in_use)
+            run.delete_audio(DeleteAudio(name, in_use), events.append)
+        elif action == "put back" and name in self.deleted and not on_shelf:
+            if not path.exists() and run.memory[0].saved == run.memory[0].shelf:
+                self.kept[name] = self.deleted[name]
+                path.write_bytes(self.kept[name])
+                os.utime(path, ns=(0, self.times[name]))
         elif action == "play" and self.playing != name:
             released = AudioReleased(str(self.here / f"{self.playing}.webm"))
             self.playing = name if on_shelf else None
@@ -62,15 +70,15 @@ class Used:
             assert left <= told or SHELF in self.held
 
     def save(
-        self, files: tuple[AudioFile, ...] = (), deleted: tuple[str, ...] = ()
+        self, files: tuple[AudioFile, ...] = (), waiting: tuple[str, ...] = ()
     ) -> None:
-        saved = SaveShelf((*self.shelf.values(),), files, deleted)
+        saved = SaveShelf((*self.shelf.values(),), files, waiting)
         with suppress(PermissionError):
             run.save_shelf(saved, events.append)
 
     def open(self) -> None:
         now = run.memory[0]
-        if now.saved is not now.shelf:
+        if now.saved != now.shelf:
             self.unsaid |= self.deleted.keys()
         state, _ = run.opened(self.here.parent, State())
         self.playing = None
@@ -101,7 +109,7 @@ def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
     monkeypatch.setattr(Path, "unlink", unlink)
     monkeypatch.setattr(disk, "write", written)
     monkeypatch.setattr(os, "fsync", unsynced)
-    actions = (*("save", "delete", "play") * 2, "copy by hand", "hold", *ENDS)
+    actions = (*("save", "delete", "play") * 2, "copy by hand", "put back", "hold", *ENDS)
     for turn in range(200):
         app = Used(tmp_path / str(turn) / "library", held)
         app.here.mkdir(parents=True)

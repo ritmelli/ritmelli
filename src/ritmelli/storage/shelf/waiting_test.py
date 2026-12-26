@@ -9,11 +9,12 @@ from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import Event, State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import AudioFile, DeleteAudio, SaveShelf
+from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
 
 IDS = ("fixture0001", "fixture0002", "fixture0003")
 ONE = IDS[0]
+SECOND = 1_000_000_000
 events: list[Event] = []
 
 
@@ -21,11 +22,9 @@ def record(name: str, /) -> Record:
     return Record(name, "T", None, None, None, None, "2000")
 
 
-def _reopened(folder: Path, /) -> None:
+def saved(folder: Path, *names: str) -> None:
+    (folder / "library").mkdir(exist_ok=True)
     run.opened(folder, State())
-
-
-def _saved(folder: Path, *names: str) -> None:
     for name in names:
         audio = folder / "library" / f"{name}.webm"
         audio.write_text(name, "utf-8")
@@ -34,13 +33,27 @@ def _saved(folder: Path, *names: str) -> None:
     run.save_shelf(SaveShelf(tuple(map(record, names)), files), events.append)
 
 
-def left_waiting(folder: Path, /) -> Path:
-    audio = folder / "library" / f"{ONE}.webm"
-    audio.parent.mkdir()
-    _reopened(folder)
-    _saved(folder, ONE)
-    run.save_shelf(SaveShelf((), deleted=(ONE,)), events.append)
-    return audio
+def hold(monkeypatch: pytest.MonkeyPatch, *names: str, code: int = EACCES) -> None:
+    monkeypatch.undo()
+    write = disk.write
+
+    def unlink(path: Path) -> None:
+        if path.name in names:
+            raise OSError(code, "held")
+        os.unlink(path)
+
+    def written(path: Path, data: Json, tries: float = disk.TRIES) -> None:
+        if path.name in names:
+            raise OSError(code, "held")
+        write(path, data, tries)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    monkeypatch.setattr(disk, "write", written)
+
+
+def waiting_of(folder: Path, /) -> list[str]:
+    rows = shelf_file_of(folder).get("waiting")
+    return [name for name in IDS if f"{name}.webm" in str(rows)]
 
 
 def shelf_file_of(folder: Path, /) -> dict[str, Json]:
@@ -54,51 +67,57 @@ def test_only_the_file_that_was_deleted_goes_and_each_other_one_stays(
 ) -> None:
     here = tmp_path / "library"
     names = ("gone", "saved_again", "in_v070", "set_aside", "longer", "newer")
-    old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "IN_V070.webm"}]
-    disk.write(here / "library.json", old)
-    _reopened(tmp_path)
-    _saved(tmp_path, *names, "loose")
-    run.save_shelf(SaveShelf((), deleted=(*names, "no file")), events.append)
+    saved(tmp_path, *names, "loose")
+    (here / "loose.webm").rename(tmp_path / "loose.webm")
+    run.save_shelf(SaveShelf((), waiting=(*names, "loose", "no file")), events.append)
     shelf_file = shelf_file_of(tmp_path)
-    waiting = shelf_file["waiting"]
-    assert isinstance(waiting, list)
-    loose = (here / "loose.webm").rename(tmp_path / "loose.webm").stat()
-    seen: dict[str, Json] = {"size": loose.st_size, "modified": loose.st_mtime_ns}
-    names_seen = ("../loose.webm", "\0", "newer.webm", "newer.webm")
-    unlike = [{"file": name, **seen} for name in names_seen]
-    damaged: list[Json] = ["newer.webm", {"file": "newer.webm"}, *unlike]
+    seen: dict[str, Json] = {"size": 5, "modified": SECOND}
+    waiting: list[Json] = [
+        {"file": f"{name}.webm", "size": len(name), "modified": SECOND}
+        for name in names
+    ]
+    assert shelf_file["waiting"] == waiting
+    unlike = [{"file": name, **seen} for name in ("../loose.webm", "\0")]
+    twice: Json = {"file": "newer.webm", "size": 5, "modified": 1}
+    damaged: list[Json] = ["newer.webm", {"file": "newer.webm"}, *unlike, twice, twice]
     again: Json = {"id": "s", "title": "S", "added": "2000", "file": "Saved_Again.webm"}
     records: Json = [again, {"id": 7, "file": "set_aside.webm"}, "row"]
     edited: Json = {"records": records, "waiting": [*damaged, *waiting]}
     disk.write(here / "shelf.json", shelf_file | edited)
-    at = (here / "longer.webm").stat().st_mtime_ns
+    old: Json = [{"id": "x", "title": "X", "added": "2000", "file": "IN_V070.webm"}]
+    disk.write(here / "library.json", old)
     (here / "longer.webm").write_text("another file", "utf-8")
-    os.utime(here / "longer.webm", ns=(at, at))
-    os.utime(here / "newer.webm", ns=(at, at + 2_000_000_000))
+    os.utime(here / "longer.webm", (1, 1))
+    os.utime(here / "newer.webm", ns=(SECOND, SECOND + 100))
     before = {*tmp_path.rglob("*")}
-    _reopened(tmp_path)
+    run.opened(tmp_path, State())
 
-    assert len(waiting) == len(names)
     assert before - {*tmp_path.rglob("*")} == {here / "gone.webm"}
 
 
 def test_nothing_goes_while_a_shelf_file_does_not_open_and_the_file_still_waits(
     tmp_path: Path,
 ) -> None:
-    audio, shelf_file = left_waiting(tmp_path), shelf_file_of(tmp_path)
+    audio = tmp_path / "library" / f"{ONE}.webm"
+    saved(tmp_path, *IDS[:2])
+    run.save_shelf(SaveShelf((record(IDS[1]),), waiting=(ONE,)), events.append)
+    shelf_file = shelf_file_of(tmp_path)
     stayed: list[bool] = []
     for name, data in (
         ("library.json", {}),
         ("shelf.json", {**shelf_file, "version": 2}),
-        ("shelf.json", {**shelf_file, "waiting": {}}),
+        ("shelf.json", {**shelf_file, "waiting": 5}),
         ("shelf.json", shelf_file),
     ):
         disk.write(audio.with_name(name), data)
-        _reopened(tmp_path)
+        run.opened(tmp_path, State())
         stayed.append(audio.exists())
         audio.with_name("library.json").unlink(missing_ok=True)
 
     assert stayed == [True, True, True, False]
+    disk.write(audio.with_name("library.json"), {})
+    run.opened(tmp_path, State())
+    run.save_shelf(SaveShelf((), waiting=(IDS[1],)), events.append)
     assert shelf_file_of(tmp_path) == {"version": 1, "records": [], "imported": []}
 
 
@@ -106,11 +125,8 @@ def test_nothing_goes_while_a_shelf_file_does_not_open_and_the_file_still_waits(
 def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     code: int, goes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "library").mkdir()
-    _reopened(tmp_path)
-    _saved(tmp_path, *IDS)
+    saved(tmp_path, *IDS)
     tried: list[float] = []
-    steps: list[int] = []
     write, audio = disk.write, tmp_path / "library" / f"{ONE}.webm"
 
     def refused(path: Path, data: Json, tries: float = disk.TRIES, /) -> None:
@@ -121,12 +137,10 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
 
     monkeypatch.setattr(disk, "write", refused)
     with pytest.raises(OSError):
-        run.save_shelf(SaveShelf((), deleted=IDS), events.append)
-    for name in IDS[:2]:
+        run.save_shelf(SaveShelf(()), events.append)
+    for name in IDS:
         with suppress(PermissionError):
             run.delete_audio(DeleteAudio(name, in_use=False), events.append)
-        steps.append(len(tried))
-    assert (audio.exists(), steps) == ((False, [3, 3]) if goes else (True, [2, 3]))
     closed = run.delete_waiting()
     state, notes = run.opened(tmp_path, State())
 
@@ -135,37 +149,61 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
     said = "library/shelf.json is not saved. [Errno 13] refused"
     assert (closed, notes) == (() if goes else (said,), ())
-    assert tried[2:] == ([100, 1, 1] if goes else [100, 1])
+    assert tried == ([100] * 3 if goes else [100, 100, 100, 100, 1])
 
 
 def test_a_file_that_is_held_waits_and_the_others_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "library").mkdir()
-    _reopened(tmp_path)
-    _saved(tmp_path, *IDS)
-    run.save_shelf(SaveShelf((), deleted=IDS), events.append)
-
-    def refused(*_: object) -> None:
-        raise PermissionError(EACCES, "held")
-
-    for held in (IDS[:2], IDS[:1], ()):
-
-        def unlink(path: Path, held: tuple[str, ...] = held) -> None:
-            if path.stem in held:
-                raise PermissionError(EACCES, "held")
-            os.unlink(path)
-
-        monkeypatch.setattr(Path, "unlink", unlink)
+    saved(tmp_path, *IDS)
+    for n, held in enumerate((f"{ONE}.webm", "shelf.json"), 1):
+        hold(monkeypatch, held)
+        with suppress(PermissionError):
+            run.save_shelf(SaveShelf(tuple(map(record, IDS[n:]))), events.append)
+        with pytest.raises(PermissionError):
+            run.delete_audio(DeleteAudio(IDS[n - 1], in_use=False), events.append)
+        assert waiting_of(tmp_path) == [ONE]
+    hold(monkeypatch)
+    run.save_shelf(SaveShelf((), waiting=IDS[2:]), events.append)
+    assert waiting_of(tmp_path) == [*IDS]
+    for left in (IDS[:2], IDS[:1], ()):
+        hold(monkeypatch, *(f"{name}.webm" for name in left))
         _, notes = run.opened(tmp_path, State())
         there = {path.stem for path in (tmp_path / "library").glob("*.webm")}
         said = "waits for the next start. [Errno 13] held"
-        assert there == {*held}
-        assert notes == tuple(f"library/{name}.webm {said}" for name in held)
+        assert (there, waiting_of(tmp_path)) == ({*left}, [*left])
+        assert notes == tuple(f"library/{name}.webm {said}" for name in left)
+    for code in (EACCES, ENOSPC):
+        hold(monkeypatch)
+        saved(tmp_path, ONE)
+        run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
+        hold(monkeypatch, "shelf.json", code=code)
+        _, notes = run.opened(tmp_path, State())
+        assert not (tmp_path / "library" / f"{ONE}.webm").exists()
+        assert notes == (f"library/shelf.json is not saved. [Errno {code}] held",)
 
-    _saved(tmp_path, ONE)
-    run.save_shelf(SaveShelf((), deleted=(ONE,)), events.append)
-    monkeypatch.setattr(disk, "write", refused)
-    _, notes = run.opened(tmp_path, State())
-    assert not (tmp_path / "library" / f"{ONE}.webm").exists()
-    assert notes == ("library/shelf.json is not saved. [Errno 13] held",)
+
+def test_a_file_put_back_or_replaced_and_one_v070_lists_stay_after_a_power_cut(
+    tmp_path: Path,
+) -> None:
+    here, names = tmp_path / "library", (*IDS, "replaced")
+    cited = f"{IDS[2]}.webm"
+    old: Json = [{"id": "x", "title": "X", "added": "2000", "file": cited}]
+    disk.write(here / "library.json", old)
+    saved(tmp_path, *names)
+    for n, name in enumerate(names, 1):
+        in_use = name != ONE
+        shelf = SaveShelf(tuple(map(record, names[n:])), waiting=(name,) * in_use)
+        run.save_shelf(shelf, events.append)
+        run.delete_audio(DeleteAudio(name, in_use), events.append)
+    (here / "replaced.webm").write_text("another file", "utf-8")
+    for name in (IDS[1], "replaced"):
+        run.audio_released(AudioReleased(str(here / f"{name}.webm")), events.append)
+    assert {path.stem for path in here.glob("*.webm")} == {IDS[2], "replaced"}
+    for name in IDS[:2]:
+        (here / f"{name}.webm").write_text(name, "utf-8")
+        os.utime(here / f"{name}.webm", (1, 1))
+    (here / "library.json").unlink()
+    run.opened(tmp_path, State())
+
+    assert {path.stem for path in here.glob("*.webm")} == {*names}

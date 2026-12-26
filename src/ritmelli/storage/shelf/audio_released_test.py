@@ -15,6 +15,7 @@ from ritmelli.storage.effects import (
     SaveShelf,
 )
 from ritmelli.storage.shelf import run
+from ritmelli.storage.shelf.waiting_test import hold
 
 NEW = Record("fixture0001", "New", None, None, None, None, "2000")
 BARE = AudioFile("fixture0001", "fixture0001.webm")
@@ -30,21 +31,18 @@ def test_a_record_deleted_in_use_goes_at_the_release_of_its_own_stream_once(
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     audio.write_text("fixture0001.webm")
     run.find_audio(find, events.append)
-    gone = SaveShelf((), deleted=("fixture0001",))
-    for saved in (gone, SaveShelf((NEW,)), gone):
-        run.save_shelf(saved, events.append)
-    run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     run.save_shelf(SaveShelf(()), events.append)
+    run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     held = audio.exists()
     run.audio_released(AudioReleased(str(audio.with_name("b.webm"))), events.append)
     kept = audio.exists()
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
-    left = audio.exists()
+    gone = not audio.exists()
     audio.write_text("fixture0001.webm")
     run.audio_released(AudioReleased(str(audio).upper()), events.append)
 
     assert events == [AudioFound(find, str(audio))]
-    assert (held, kept, left, audio.exists()) == (True, True, False, True)
+    assert (held, kept, gone, audio.exists()) == (True, True, True, True)
 
 
 def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
@@ -55,7 +53,7 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
     run.opened(tmp_path, State())
     run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     audio.write_text("fixture0001.webm")
-    run.save_shelf(SaveShelf((), deleted=("fixture0001",)), events.append)
+    run.save_shelf(SaveShelf(()), events.append)
     run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
     run.save_shelf(SaveShelf((NEW,)), events.append)
     run.audio_released(AudioReleased(str(audio)), events.append)
@@ -66,23 +64,21 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
 def test_a_record_back_on_a_shelf_that_was_not_saved_keeps_its_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def full(*_: object) -> None:
-        raise OSError(28, "no space left")
-
     audio = tmp_path / "library" / "fixture0001.webm"
     events: list[Event] = []
     run.opened(tmp_path, State())
-    run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
     for _ in range(2):
-        audio.unlink(missing_ok=True)
-        run.save_shelf(SaveShelf((NEW,)), events.append)
+        run.save_shelf(SaveShelf((NEW,), (BARE,)), events.append)
         audio.write_text("fixture0001.webm")
         os.utime(audio, (1, 1))
-        run.save_shelf(SaveShelf((), deleted=("fixture0001",)), events.append)
-    with monkeypatch.context() as held:
-        held.setattr(disk, "write", full)
-        with pytest.raises(OSError):
-            run.save_shelf(SaveShelf((NEW,)), events.append)
+        run.save_shelf(SaveShelf((), waiting=("fixture0001",)), events.append)
+        audio.unlink()
+    audio.write_text("fixture0001.webm")
+    os.utime(audio, (1, 1))
+    hold(monkeypatch, "shelf.json")
+    with pytest.raises(PermissionError):
+        run.save_shelf(SaveShelf((NEW,)), events.append)
+    hold(monkeypatch)
     run.opened(tmp_path, State())
 
     assert audio.read_text("utf-8") == "fixture0001.webm"
