@@ -30,9 +30,14 @@ def _number(version: object, /) -> list[int]:
     return [int(each) for each in re.findall(r"\d+", str(version))]
 
 
-def _no_network(fault: Any, /) -> bool:
-    types = {each["type"] for each in (fault, *fault["causes"])}
-    return CERTIFICATE not in types and not types.isdisjoint(NO_NETWORK)
+def _no_network(found: Any, /) -> bool:
+    """Whether the network is what stopped the round. The download raises an error of
+    its own from the one of the network. Any other error that has the network among its
+    causes came later and took its place, such as a state that could not be written."""
+    fault = found["fault"]
+    types = [each["type"] for each in (fault, *fault["causes"])]
+    stopped = types[: 2 if found["where"] == "download" else 1]
+    return CERTIFICATE not in types and not NO_NETWORK.isdisjoint(stopped)
 
 
 def _on_offer(fault: Any, /) -> bool:
@@ -47,7 +52,7 @@ def _fails(state: dict[str, Any], failures: dict[Any, int], mine: list[int], /) 
     that the person then ran by hand. The round that finds a failed setup offers it
     again, and that write leaves only the count of it."""
     fault, nova = state.get("fault"), state.get("nova") or dict[str, Any]()
-    if fault and not _on_offer(fault):
+    if fault is not None and not _on_offer(fault):
         return True
     offered = nova.get("versao")
     number = _number(offered)
@@ -62,14 +67,17 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
     does. It also has the time of the first round that failed, of those the app read
     since one went well, and the failed setups told last. A round under way, which has
     no error, is neither, nor is one that offers again a setup already told, so both
-    stay. A PC with no network is no reason for a report."""
-    file = opening.app / UPDATE_FOLDER / run_state.NAME
-    if not file.exists():
+    stay. A PC with no network is no reason for a report. Windows refuses the swap of a
+    file open here, so it is measured by what is read, and decoded once it closes."""
+    path = opening.app / UPDATE_FOLDER / run_state.NAME
+    try:
+        found = path.stat()
+        with path.open("rb") as file:
+            told = file.read(MOST_BYTES + 1)
+    except FileNotFoundError:
         return bookmark
-    found = file.stat()
-    if found.st_size > MOST_BYTES:
+    if len(told) > MOST_BYTES:
         raise ValueError
-    told = file.read_bytes()
     digest = hashlib.sha256(told).hexdigest()
     kept = bookmark if isinstance(bookmark, dict) else {}
     if kept.get("seen") == digest:
@@ -87,8 +95,8 @@ def updater(opening: Opening, bookmark: Json, /) -> Json:
         return {"seen": digest}
     first, now = kept.get("since"), int(found.st_mtime)
     since = min(first, now) if isinstance(first, int) else now
-    if fault := state.get("fault"):
-        quiet = {"opens": False} if _no_network(fault["fault"]) else {}
+    if (fault := state.get("fault")) is not None:
+        quiet = {"opens": False} if _no_network(fault) else {}
         if not diagnostics.passed("updater", {**fault, **quiet}):
             raise ValueError
     days, setups_failed = (now - since) // DAY_S, sum(ahead.values())

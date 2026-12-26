@@ -1,0 +1,123 @@
+// The filter bench: the real micfx.cpp, which a test runs block by block with no audio service and no device. The test
+// names the ring and can hold the clock. bench.py is the Python side.
+#define INITGUID  // with it, mmdeviceapi.h gives PKEY_AudioEndpoint_GUID its value
+#include <windows.h>
+#include <string>
+
+static const wchar_t* g_ring = L"";
+static volatile LONGLONG g_clock = -1;
+
+static ULONGLONG BenchTickCount64() {
+    const LONGLONG held = g_clock;
+    return held == -1 ? GetTickCount64() : (ULONGLONG)held;
+}
+
+#define MICFX_MAPA g_ring
+#define GetTickCount64 BenchTickCount64
+#include "../apo/micfx.cpp"
+
+#include <audiomediatype.h>
+#include <ksmedia.h>
+#include <propsys.h>
+
+struct Bench {
+    std::wstring ring;
+    UINT32 max_frames;
+    IAudioMediaType* format;
+    CMicFx* filter;
+};
+
+// A program opens the microphone: the instance opens the ring by its name, and takes a place in it when the app picked
+// this microphone
+extern "C" __declspec(dllexport) HRESULT bench_lock(Bench* bench) {
+    APO_CONNECTION_DESCRIPTOR in = {APO_CONNECTION_BUFFER_TYPE_EXTERNAL, 0, bench->max_frames, bench->format,
+                                    APO_CONNECTION_DESCRIPTOR_SIGNATURE};
+    APO_CONNECTION_DESCRIPTOR out = in;
+    APO_CONNECTION_DESCRIPTOR* ins = &in;
+    APO_CONNECTION_DESCRIPTOR* outs = &out;
+    g_ring = bench->ring.c_str();
+    return bench->filter->LockForProcess(1, &ins, 1, &outs);
+}
+
+// The program closes it: the instance leaves the ring and stays alive, for another bench_lock
+extern "C" __declspec(dllexport) void bench_unlock(Bench* bench) {
+    bench->filter->UnlockForProcess();
+}
+
+extern "C" __declspec(dllexport) void bench_free(Bench* bench) {
+    bench->filter->UnlockForProcess();
+    bench->filter->m_interno.Release();
+    bench->format->Release();
+    delete bench;
+}
+
+// Gives in `made` an instance for a microphone of this rate and channels, open as bench_lock opens it. When Windows
+// refuses the format, or the filter refuses to start, returns the error and leaves nothing behind. With no
+// `microphone`, the GUID as "{...}", the instance does not know which one it is on
+extern "C" __declspec(dllexport) HRESULT bench_make(const wchar_t* ring, float rate, unsigned channels,
+                                                    unsigned max_frames, const wchar_t* microphone, Bench** made) {
+    WAVEFORMATEXTENSIBLE wave = {};
+    wave.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    wave.Format.nChannels = (WORD)channels;
+    wave.Format.nSamplesPerSec = (DWORD)rate;
+    wave.Format.wBitsPerSample = 32;
+    wave.Format.nBlockAlign = (WORD)(4 * channels);
+    wave.Format.nAvgBytesPerSec = wave.Format.nSamplesPerSec * wave.Format.nBlockAlign;
+    wave.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+    wave.Samples.wValidBitsPerSample = 32;
+    wave.dwChannelMask = channels == 1 ? SPEAKER_FRONT_CENTER : (SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT);
+    wave.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+    IAudioMediaType* format = nullptr;
+    const HRESULT created = CreateAudioMediaType(&wave.Format, sizeof(wave), &format);
+    if (FAILED(created)) {
+        return created;
+    }
+    IPropertyStore* endpoint = nullptr;
+    if (microphone) {
+        PROPVARIANT guid = {};
+        guid.vt = VT_LPWSTR;
+        guid.pwszVal = const_cast<LPWSTR>(microphone);
+        PSCreateMemoryPropertyStore(IID_PPV_ARGS(&endpoint));
+        endpoint->SetValue(PKEY_AudioEndpoint_GUID, guid);
+    }
+    APOInitSystemEffects start = {};
+    start.APOInit.cbSize = sizeof(start);
+    start.APOInit.clsid = CLSID_MicFx;
+    start.pAPOEndpointProperties = endpoint;
+    auto* filter = new CMicFx(nullptr);
+    const HRESULT started = filter->Initialize(sizeof(start), reinterpret_cast<BYTE*>(&start));
+    if (endpoint) {
+        endpoint->Release();
+    }
+    auto* bench = new Bench{ring, max_frames, format, filter};
+    const HRESULT opened = FAILED(started) ? started : bench_lock(bench);
+    if (FAILED(opened)) {
+        bench_free(bench);
+        return opened;
+    }
+    *made = bench;
+    return S_OK;
+}
+
+// One block as audiodg.exe gives it, `frames` x channels interleaved. Leaves in `frames` how many the filter says are
+// valid. Gives 1 when it marks them as silence, which the next program then takes for silence whatever the samples are
+extern "C" __declspec(dllexport) int bench_block(Bench* bench, float* in, float* out, unsigned* frames, int silent) {
+    APO_CONNECTION_PROPERTY from = {reinterpret_cast<UINT_PTR>(in), *frames, silent ? BUFFER_SILENT : BUFFER_VALID,
+                                    APO_CONNECTION_PROPERTY_SIGNATURE};
+    APO_CONNECTION_PROPERTY to = {reinterpret_cast<UINT_PTR>(out), 0, BUFFER_INVALID, from.u32Signature};
+    APO_CONNECTION_PROPERTY* froms = &from;
+    APO_CONNECTION_PROPERTY* tos = &to;
+    bench->filter->APOProcess(1, &froms, 1, &tos);
+    *frames = to.u32BufferFlags == BUFFER_INVALID ? 0 : to.u32ValidFrameCount;
+    return to.u32BufferFlags == BUFFER_SILENT;
+}
+
+// How many instances of the filter are alive
+extern "C" __declspec(dllexport) LONG bench_alive() {
+    return g_objetos;
+}
+
+// Holds the clock of every instance at `ms`; -1 gives the real one back
+extern "C" __declspec(dllexport) void bench_clock(LONGLONG ms) {
+    g_clock = ms;
+}
