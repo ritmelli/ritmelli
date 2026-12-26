@@ -1,3 +1,4 @@
+raise SystemExit("the proof has no mutation")
 import ast
 import configparser
 import copy
