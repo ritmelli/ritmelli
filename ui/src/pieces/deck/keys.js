@@ -8,8 +8,7 @@ import { browserKeeps, pageKeyActs } from "../overlay.js";
  * through `toggle`, and Esc stops it, each when `pageKeyActs` lets a key of the page act. Esc also stops a deck left
  * empty by a stream that failed (`queue.play_failed`), since autoplay can be waiting to try the next track, and leaves
  * any other error on the screen. Space keeps the page from scrolling, also held or while the search is open, but not
- * with a Ctrl, Alt or Windows key held, nor while the browser keeps it: a dialog or a popover other than the notice is
- * open, or the key went to a text field.
+ * with a Ctrl, Alt or Windows key held, nor while `browserKeeps` leaves it to the browser.
  * @param {Tools} tools
  * @param {() => void} toggle
  */

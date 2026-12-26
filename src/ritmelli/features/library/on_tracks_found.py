@@ -18,5 +18,5 @@ def tracks_found(state: State, event: TracksFound, /) -> Outcome[Found]:
         return Outcome(state, result=Found(event.hits))
     if not event.hits:
         return Outcome(state, rejected=Rejected("save.not_found"))
-    state, effects = download(state, event.hits[0].ref, event.hits[0].title, False)
+    state, effects = download(state, event.hits[0].ref, event.hits[0].title)
     return Outcome(state, effects=effects)

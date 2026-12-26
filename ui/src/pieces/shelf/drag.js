@@ -141,11 +141,12 @@ export function dragToDock(root, records, { record: find, enqueue, t }) {
     active.phase = "lifted";
     active.dx = active.x0 - box.left;
     active.dy = active.y0 - box.top;
-    const flying = Object.assign(document.createElement("div"), { className: "flying-record" });
+    const flying = Object.assign(document.createElement("div"), { className: "flying-record", popover: "manual" });
     flying.setAttribute("aria-hidden", "true");
     Object.assign(flying.style, { width: `${box.width}px`, height: `${box.height}px` });
     flying.append(active.cover.cloneNode(true));
     document.body.append(flying);
+    flying.showPopover();
     active.flying = flying;
     position(flying, active);
     active.li.classList.add("lifted");
