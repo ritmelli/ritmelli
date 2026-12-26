@@ -29,11 +29,12 @@ def test_a_child_that_never_reads_holds_no_order_and_is_killed_after_the_stop_ti
 ) -> None:
     opened = Opened(monkeypatch)
     run.prepare(SETUP._replace(abi="a" * 100_000), lambda: True)
-    for close in (opened.close, lambda: opened.start(QUIET), run.stop):
+    for close in (opened.close, opened.close, lambda: opened.start(QUIET), run.stop):
         deaf = opened.start(DEAF)
         run.set_session_voice(SetSessionVoice(False), opened.events.put)
         monkeypatch.setattr(deaf, "close", (closed := threading.Event()).set)
         assert (opened.heard(), deaf.wait(0)) == (SessionLinked(ASKED), None)
+        monkeypatch.setattr(run.session_children[0], "over", len(opened) == 2)
         began = time.monotonic()
         close()
         assert 1.9 < time.monotonic() - began < 3
@@ -64,7 +65,7 @@ def test_an_event_or_a_voice_order_overtaken_by_a_close_ends_quietly(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     opened = Opened(monkeypatch)
-    opened.start(QUIET)
+    opened.start(QUIET).wait = lambda timeout=0: 0
     [overtaken] = run.session_children
     close_first = MagicMock()
     close_first.__enter__.side_effect = opened.close
