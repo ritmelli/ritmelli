@@ -1,0 +1,5 @@
+[[mutant]]
+file = "src/ritmelli/ports/session/states.py"
+function = "<module>"
+change = "100000 -> 100001"
+why = "UNOPENED_BYTES only says past which size the JSON is opened. A message of 100,001 bytes has nothing to cut, as 1,001 entries take more than 180,000, so it goes out with the same bytes, opened or not."

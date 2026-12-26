@@ -1,10 +1,12 @@
 import asyncio
 import json
+from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.ports.session.states import UNOPENED_BYTES
 from ritmelli.ports.session.states_test import TICK, Session, message, snapshot
 
 MIB = 1024 * 1024
@@ -57,16 +59,12 @@ def test_a_message_of_1_mib_loses_an_entry_and_one_a_byte_shorter_goes_whole() -
 
 
 @pytest.mark.parametrize(
-    ("size", "opened"), [(99_000, []), (100_000, []), (100_001, ["opened"])]
+    ("size", "opened"),
+    [(99_000, False), (int(UNOPENED_BYTES), False), (int(UNOPENED_BYTES) + 1, True)],
 )
-def test_the_json_is_opened_only_past_100_kb_and_no_byte_changes(
-    monkeypatch: pytest.MonkeyPatch, size: int, opened: list[str]
+def test_only_a_message_past_unopened_bytes_is_opened_and_no_byte_changes(
+    monkeypatch: pytest.MonkeyPatch, size: int, opened: bool
 ) -> None:
-    raw, loads, told = padded(size), json.loads, list[str]()
-
-    def spied(text: str) -> object:
-        told.append("opened")
-        return loads(text)
-
-    monkeypatch.setattr(json, "loads", spied)
-    assert (sent(raw), told) == (message(raw), opened)
+    raw, loads = padded(size), Mock(wraps=json.loads)
+    monkeypatch.setattr(json, "loads", loads)
+    assert (sent(raw), loads.called) == (message(raw), opened)

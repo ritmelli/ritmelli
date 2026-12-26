@@ -9,7 +9,7 @@ from ritmelli.kernel.keeper import Snapshot
 from ritmelli.ports.session.states import States
 from ritmelli.transports.http_local import Encoded
 
-TICK = 0.02
+TICK = 1 / 64
 
 
 def snapshot(rev: int, *parts: object) -> str:
@@ -37,15 +37,17 @@ class Session:
         await self.link_is_free.wait()
 
     async def _sleep(self, seconds: float) -> None:
-        until = round(self.at + seconds, 2)
-        while self.at < until:
+        """Wakes up to a TICK early, as asyncio does on the clock of Windows."""
+        until = self.at + seconds - TICK
+        await asyncio.sleep(0)
+        while self.at <= until:
             await asyncio.sleep(0)
 
     async def passes(self, seconds: float) -> None:
         for _ in range(round(seconds / TICK)):
             for _ in range(5):
                 await asyncio.sleep(0)
-            self.at = round(self.at + TICK, 2)
+            self.at += TICK
 
     @asynccontextmanager
     async def linked(self) -> AsyncGenerator[None]:
@@ -54,7 +56,7 @@ class Session:
         running.cancel()
 
 
-def test_50_revs_in_a_second_send_5_snapshots_in_it_and_then_the_newest() -> None:
+def test_50_revs_in_a_second_send_5_snapshots_and_the_last_is_the_newest() -> None:
     session = Session()
     raws = [snapshot(rev, MixState(volume=rev / 50)) for rev in range(50)]
 
@@ -66,8 +68,8 @@ def test_50_revs_in_a_second_send_5_snapshots_in_it_and_then_the_newest() -> Non
             await session.passes(1)
 
     asyncio.run(slide())
-    expected = [(0.0, 0), (0.2, 10), (0.4, 20), (0.6, 30), (0.8, 40), (1.0, 49)]
-    assert session.sent == [(at, message(raws[rev])) for at, rev in expected]
+    expected = [(0, 0), (13, 13), (26, 26), (39, 39), (52, 49)]
+    assert session.sent == [(n * TICK, message(raws[rev])) for n, rev in expected]
 
 
 def test_an_equal_snapshot_goes_out_only_for_a_reply_that_waits_for_it() -> None:

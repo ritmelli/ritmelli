@@ -31,7 +31,7 @@ type Sleep = Callable[[float], Awaitable[None]]
 
 
 def _cut(message: str) -> str:
-    """Keeps the first entries of the queue, as many as fit.
+    """Keeps the first QUEUE_ITEMS entries of the queue, or as many of them as fit.
 
     json.dumps escapes what is not ASCII, so each letter it gives is one byte.
     """
@@ -80,7 +80,8 @@ class States:
     async def run(self) -> None:
         while True:
             await self._woken.wait()
-            await self._sleep(self._next_at - self._now())
+            while (wait := self._next_at - self._now()) > 0:
+                await self._sleep(wait)
             self._woken.clear()
             later = {rev for rev in self._owed if rev > self._rev}
             if self._newest and (self._newest != self._sent or later != self._owed):
