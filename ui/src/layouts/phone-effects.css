@@ -8,7 +8,7 @@
   width: 100%; height: 52px; padding: 0 14px; border-radius: 14px; font-size: 15px; font-weight: 500;
 }
 #pane-effects > #devices > .open::after {
-  content: ""; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--text-soft);
+  content: ""; width: 10px; height: 10px; margin: 0 4px 0 auto; border: solid var(--text-soft);
   border-width: 2px 2px 0 0; rotate: 45deg;
 }
 #pane-effects > #devices > .open:is(:active, .down) { background: rgb(255 255 255 / 12%); }

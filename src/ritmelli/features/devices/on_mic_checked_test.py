@@ -1,10 +1,16 @@
 import pytest
 
 from ritmelli.features.devices.on_mic_checked import mic_checked
+from ritmelli.features.devices.on_mic_setup_ended import mic_setup_ended
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.state import PlaybackState
 from ritmelli.kernel import Message, Outcome, State
-from ritmelli.ports.sound_device.effects import CheckDevices, MicChecked, RunMicSetup
+from ritmelli.ports.sound_device.effects import (
+    CheckDevices,
+    MicChecked,
+    MicSetupEnded,
+    RunMicSetup,
+)
 
 USB = "Mic (Usb)"
 HEADSET = "Headset (Bluetooth)"
@@ -31,7 +37,19 @@ def test_the_first_mic_found_ready_checks_the_recorded_silent_devices_once() -> 
     assert (first.effects, again) == ((recorded,), Outcome(first.state))
 
 
-def test_the_mic_setup_runs_once_for_each_mic_with_no_filter() -> None:
+def test_a_mic_checked_in_the_middle_of_its_setup_is_not_said_to_have_failed() -> None:
+    unfiltered = MicChecked(USB, False)
+    first = mic_checked(State(), unfiltered)
+    middle = mic_checked(first.state, unfiltered)
+    ended = mic_setup_ended(middle.state, MicSetupEnded(RunMicSetup(USB), None))
+    after = mic_checked(ended.state, unfiltered)
+    error = after.state[PlaybackState].error
+    assert middle == Outcome(first.state)
+    assert error is not None and after.effects == ()
+    assert (error.key, error.params) == ("devices.mic_not_ready", {"name": USB})
+
+
+def test_a_mic_whose_text_left_the_deck_before_the_end_is_prepared_again() -> None:
     state, seen = State(), list[tuple[object, ...]]()
     for mic in (USB, HEADSET, USB):
         done = mic_checked(state, MicChecked(mic, False))
@@ -41,5 +59,5 @@ def test_the_mic_setup_runs_once_for_each_mic_with_no_filter() -> None:
     assert seen == [
         ((RunMicSetup(USB),), "devices.mic_setup_running", {"name": USB}),
         ((RunMicSetup(HEADSET),), "devices.mic_setup_running", {"name": HEADSET}),
-        ((), "devices.mic_not_ready", {"name": USB}),
+        ((RunMicSetup(USB),), "devices.mic_setup_running", {"name": USB}),
     ]

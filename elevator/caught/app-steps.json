@@ -1,5 +1,11 @@
 {
   "caught": [
+    {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/steps_table_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/steps_table_test.py", "rule": "reportUnknownMemberType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/diagnostics/box_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/transports/steps_table_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T17:40:56+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "48482f392d1e53c20e3d5a2732b304646d29b143ea219e6362aa9101af1a5e00"
+  "fingerprint": "014eb68b2332ca7e6af34a2311128f2f025a993e0355f3d31964dcaa31131f6e"
 }

@@ -3,7 +3,8 @@ from dataclasses import replace
 from ritmelli.features.library.edit import Edit
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
-from ritmelli.kernel import Outcome, Rejected, State
+from ritmelli.features.queue.ops.spread_tempo_test import EMPTY
+from ritmelli.kernel import Outcome, Rejected
 from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
@@ -23,7 +24,7 @@ TWO = Record(
 )
 LIBRARY = LibraryState(shelf=(ONE, TWO), unread=("library/library.json",))
 PLAYING = PlaybackState(Track("shelf:r2", "Two"), "playing")
-START = State().put(LIBRARY).put(PLAYING)
+START = EMPTY.put(LIBRARY).put(PLAYING)
 
 
 def test_a_title_renames_the_record_its_album_title_if_any_and_its_deck() -> None:
@@ -31,7 +32,7 @@ def test_a_title_renames_the_record_its_album_title_if_any_and_its_deck() -> Non
     shelf = (ONE, named)
     deck = replace(PLAYING, track=Track("shelf:r2", "Deux"))
     assert run(START, Edit("r2", "Deux", short_title=" Horn ")) == Outcome(
-        State().put(replace(LIBRARY, shelf=shelf)).put(deck),
+        START.put(replace(LIBRARY, shelf=shelf)).put(deck),
         effects=(SaveShelf(shelf),),
     )
     no_album = (replace(ONE, title="Un"), TWO)

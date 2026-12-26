@@ -103,8 +103,12 @@ en = "Loading more results."
 pt = "Carregando mais resultados."
 
 ["search.more_failed"]
-en = "Couldn't load more results. Scroll down to try again."
-pt = "Não foi possível carregar mais resultados. Role a lista para tentar novamente."
+en = "Couldn't load more results."
+pt = "Não foi possível carregar mais resultados."
+
+["search.retry"]
+en = "Try again"
+pt = "Tentar novamente"
 
 ["search.more_failed_short"]
 en = "Couldn't load more. Reopen search to retry."
@@ -158,6 +162,10 @@ pt = "Falha no download"
 en = "Add to queue: {title}"
 pt = "Adicionar à fila: {title}"
 
+["search.result.queued_label"]
+en = "Queued. Add to queue: {title}"
+pt = "Na fila. Adicionar à fila: {title}"
+
 ["search.result.add"]
 en = "+ Queue"
 pt = "+ Fila"
@@ -169,6 +177,10 @@ pt = "Na fila"
 ["search.result.download"]
 en = "Download"
 pt = "Baixar"
+
+["search.result.download_label"]
+en = "Download to the shelf: {title}"
+pt = "Baixar para a prateleira: {title}"
 
 ["search.result.saved"]
 en = "On the shelf"

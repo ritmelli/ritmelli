@@ -119,9 +119,9 @@ def _sound(meter: Meter | None) -> dict[str, float]:
 
 class Outline(NamedTuple):
     """The state of the app with no content. `fields` holds what RULES lets out, by
-    `<feature>.<field>`. A field with no rule, or with a value its rule does not know,
-    stays out and counts in `left_out`. `sound` is the health of the ring, never a
-    level: the one of the microphone is the voice of the person."""
+    `<feature>.<field>`. Of the fields the pc sees, one with no rule, or with a value
+    its rule does not know, stays out and counts in `left_out`. `sound` is the health of
+    the ring, never a level: the one of the microphone is the voice of the person."""
 
     fields: Mapping[str, FieldValue]
     sound: Mapping[str, float]

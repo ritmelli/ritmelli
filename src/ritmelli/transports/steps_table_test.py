@@ -4,13 +4,14 @@ from contextlib import suppress
 from dataclasses import fields
 from pathlib import Path
 from types import NoneType, UnionType
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
 
 import pytest
 
 import ritmelli.features
 from ritmelli.diagnostics import steps
 from ritmelli.diagnostics.box import boxed, railed
+from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.journal import FILE, journal
 from ritmelli.diagnostics.journal_test import lines
 from ritmelli.kernel import Emit, Role, State
@@ -44,40 +45,74 @@ def filled(kind: Any, /) -> Iterator[Any]:
         yield kind(**{name: planted(held[name], SECRET, NUMBER) for name in held})
 
 
+def hinted(kind: Any, name: str, /) -> Any:
+    """The type of the field of kind with that name, or of what its property returns."""
+    made = getattr(kind, name, None)
+    if isinstance(made, property):
+        return get_type_hints(made.fget)["return"]
+    return get_type_hints(kind)[name]
+
+
+def opened(hint: Any, /) -> set[Any]:
+    """What a type lets in, also inside a union, that is not only yes, no or a word of
+    the source. Any other type counts as open, such as a tuple, which has a length."""
+    origin = get_origin(hint)
+    if origin in (Union, UnionType):
+        return set[Any]().union(*map(opened, get_args(hint)))
+    known = origin is Literal or hint in (bool, NoneType)
+    return set() if known else {hint}
+
+
+def idle(*_given: object) -> None:
+    pass
+
+
+def fails(*_given: object) -> None:
+    raise LookupError(SECRET, NUMBER)
+
+
 def test_no_step_has_a_text_or_a_number_that_its_command_event_or_effect_held(
     recorded: list[Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def idle(*_given: object) -> None:
-        pass
-
+    counted = {*steps.QUIET, "Waited"}
     monkeypatch.setattr(steps, "QUIET", frozenset[str]())
-    ran = set[str]()
+    monkeypatch.setattr(steps, "_filled", dict[str, Any])
+    ran = dict[tuple[str, str | None], Any]()
     wrapped = boxed(REGISTRY)
     for name, kind in wrapped.commands.items():
         if apply := getattr(kind, "apply", None):
-            ran.add(name)
+            ran[name, None] = kind
             for given in filled(kind):
                 apply(given, State())
-    for (_, event), react in wrapped.reactions.items():
-        ran.add(event.__name__)
+    for (feature, event), react in wrapped.reactions.items():
+        ran[event.__name__, feature] = event
         for given in filled(event):
             with suppress(Exception):
                 react(State(), given)
     for effect, each in EXECUTORS.items():
-        ran.add(effect.__name__)
-        run = railed({effect: each._replace(run=idle)})[effect].run
-        for given in filled(effect):
-            run(given, print)
-    told = [each() for each in recorded if not isinstance(each, dict)]
-    for step in told:
-        del step["at"], step["up"], step["ms"]
-    text = json.dumps(told)
+        ran[effect.__name__, None] = effect
+        for work in (idle, fails):
+            run = railed({effect: each._replace(run=work)})[effect].run
+            for given in filled(effect):
+                with suppress(LookupError):
+                    run(given, print)
+    records: list[Record] = [e if isinstance(e, dict) else e() for e in recorded]
+    for each in records:
+        del each["at"], each["up"]
+        each.pop("ms", None)
+    text = json.dumps(records)
     assert (SECRET in text, str(NUMBER) in text) == (False, False)
-    assert {step["name"] for step in told} == ran
+    told = [each for each in records if each["kind"] == "step"]
+    assert {(step["name"], step.get("of")) for step in told} == ran.keys()
+    assert counted - {name for name, _ in ran} == set()
     held = {
-        f"{step['name']}.{each}" for step in told for each in step.get("fields", ())
+        f"{step['name']}.{each}": hinted(ran[step["name"], step.get("of")], each)
+        for step in told
+        for each in step["fields"] or ()
     }
-    assert [each for each in STEP_FIELDS if each not in held] == []
+    assert {each: hint for each, hint in held.items() if opened(hint)} == {}
+    named = (*STEP_FIELDS, "DeckAsked.repeat", "VoicePresetTaken.by_app")
+    assert [each for each in named if each not in held] == []
 
 
 def test_a_download_is_a_count_in_the_step_after_it_there_and_in_the_journal(
