@@ -30,7 +30,7 @@ from ritmelli.kernel import Event
 
 
 @pytest.mark.parametrize("keep", [True, False])
-def test_only_a_recommendation_keeps_columns_from_a_complete_file(
+def test_only_a_temporary_download_keeps_columns_from_a_complete_file(
     request: pytest.FixtureRequest, keep: bool
 ) -> None:
     audio = noise(1.2, 7)

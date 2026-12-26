@@ -1,5 +1,6 @@
-"""Keep the upcoming autoplay track off the shelf. A transition and the deck
-can ask for the same audio while it is still being prepared."""
+"""Keep audio off the shelf: the upcoming autoplay track, and a track a person chose
+once its stream is refused. A transition and the deck can ask for the same audio while
+it is still being prepared."""
 
 import contextlib
 import stat
@@ -21,6 +22,11 @@ from ritmelli.sources.effects import PrepareAudio, Resolve, Resolved
 
 KEEP = Constant(3, "tracks", why="The outgoing track, the incoming one and the next.")
 WAIT = Constant(11, "s", why="Leave time to ask for a stream within the deck deadline.")
+BACKUP_WAIT = Constant(
+    15,
+    "s",
+    why="All that the limit of skip leaves after a stream silent for FREEZE_S.",
+)
 PREPARE = Constant(30, "s", why="A transition can wait longer while the deck plays.")
 RECHECK = Constant(
     0.25, "s", why="Release a worker when the queue changes during a download."
@@ -48,11 +54,11 @@ def _release(cache: dict[str, Pending], ref: str, old: Pending) -> None:
             cache.pop(ref).folder.cleanup()
 
 
-def _report(target: str, error: Exception) -> None:
-    print(f"autoplay: {type(error).__name__} preparing {target}", file=sys.stderr)
+def _report(target: str, error: Exception, subject: str = "autoplay") -> None:
+    print(f"{subject}: {type(error).__name__} preparing {target}", file=sys.stderr)
 
 
-def _download(target: str, timeout: float) -> Pending:
+def _download(target: str, timeout: float | None) -> Pending:
     folder = TemporaryDirectory(prefix="ritmelli-next-", ignore_cleanup_errors=True)
     pending = Pending(folder, Future(), Future())
     file = Path(folder.name) / f"{target}.webm" if VIDEO.fullmatch(target) else None
@@ -96,21 +102,25 @@ def _download(target: str, timeout: float) -> Pending:
 def _pending(
     effect: Resolve,
     target: str,
-    timeout: float,
+    timeout: float | None,
     retrying: bool,
     wanted: Callable[[], bool] | None = None,
 ) -> Pending | None:
     with lock:
         if wanted is not None and not wanted():
             return None
-        if retrying:
+        if effect.similar and retrying:
             previous = kept.get(effect.ref)
             return previous if previous and not previous.served else None
         if effect.on_air in kept:
             kept.move_to_end(effect.on_air)
-        if effect.stream_error is not None:
+        if effect.similar and effect.stream_error is not None:
             return kept.get(effect.ref)
         saved = kept.pop(effect.ref, None) or evicted.pop(effect.ref, None)
+        if saved and effect.stream_error is not None and saved.answer.done():
+            if isinstance(saved.answer.result(), children.SourceFailed):
+                saved.folder.cleanup()
+                saved = None
         pending = saved or _download(target, timeout)
         if saved and effect.lane == "deck.load":
             pending = Pending(saved.folder, saved.answer, saved.ready)
@@ -194,12 +204,14 @@ def audio(
     *,
     retrying: bool = False,
 ) -> Resolved | None:
-    timeout = PREPARE if effect.lane == "transition.next" else WAIT
+    recommended = PREPARE if effect.lane == "transition.next" else WAIT
+    timeout = recommended if effect.similar else BACKUP_WAIT
     pending = None
     refused = None
     found = None
     try:
-        download = _pending(effect, target, timeout, retrying)
+        limit = timeout if effect.similar else None
+        download = _pending(effect, target, limit, retrying)
         if download is None:
             return None
         wanted()
@@ -222,16 +234,18 @@ def audio(
             raise answer
         hit = children.hit(answer["hit"])
         file = Path(pending.folder.name) / answer["file"]
-        if hit.ref != effect.ref or file.name != answer["file"]:
+        another = VIDEO.fullmatch(target) and hit.ref != effect.ref
+        if another or file.name != answer["file"]:
             raise children.SourceFailed
         if not file.is_file() or not file.stat().st_size:
             raise FileNotFoundError
     except (OSError, KeyError, TypeError, children.SourceFailed) as error:
         if pending:
             _release(kept, effect.ref, pending)
-        _report(target, error)
+        _report(target, error, "autoplay" if effect.similar else "backup")
         return _fallback(found, refused)
     pending.served = True
+    video = hit.ref.removeprefix("youtube:")
     return Resolved(
-        effect, str(file), target, hit.duration, hit.title, hit.channel, hit.thumb
+        effect, str(file), video, hit.duration, hit.title, hit.channel, hit.thumb
     )

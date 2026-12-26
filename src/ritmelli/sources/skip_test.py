@@ -10,9 +10,10 @@ from ritmelli.sources import children, run, standby
 from ritmelli.sources.effects import Resolved, ResolveFailed
 from ritmelli.sources.run_find_test import SENT, plant_once
 from ritmelli.sources.run_test import STREAM, plant_ask
-from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache
+from ritmelli.sources.standby_test import DECK, NEXT, REF, empty_cache, plant_download
 
 BACKUP = replace(DECK, stream_error="403")
+CHOSEN = replace(BACKUP, similar=False)
 
 
 def delayed(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
@@ -62,6 +63,17 @@ def test_both_failures_report_one_refusal(monkeypatch: pytest.MonkeyPatch) -> No
     run.resolve(DECK, events.append)
     assert events == [ResolveFailed(DECK, "403")]
     assert not Path(calls[0][1]["folder"]).exists()
+
+
+def test_a_chosen_track_refused_twice_reports_its_stream(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    files = plant_download(monkeypatch, None)
+    events: list[Event] = []
+    run.resolve(CHOSEN, events.append)
+    assert events == [ResolveFailed(CHOSEN, "403")]
+    assert len(files) == 1 and not files[0].parent.exists()
+    assert "backup: SourceFailed preparing abcdefghijk" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("prior", ("planning", "canceled", "refused"))
