@@ -44,16 +44,22 @@ jobs:
           shoot() {
             echo "$1 $2 $3"
             # the wait lets the color changes of the page end, so no picture shows a key halfway between two colors
-            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --wait 1000 --out "shots/$1-$2-$3.png" || failed=1
+            uv run python tools/shot.py --seed "ui/shots/$1.json" --role "$2" --size "$3" --wait 1000 "${@:4}" --out "shots/$1-$2-$3.png" || failed=1
           }
           for size in 1366x768 1920x1080 "999x${smallest#*x}" "$smallest"; do
             for seed in desk readme alerts; do shoot "$seed" pc "$size"; done
           done
+          for size in 1366x768 1920x1080; do shoot crossing pc "$size" --expect '#hero[data-live]'; done
+          # in a window this low the hero takes height off its two covers, so its visor ends above the dock: fits does not see the dock over it
+          for size in "999x${smallest#*x}" "$smallest"; do
+            shoot crossing pc "$size" --expect '#hero[data-live][style*="--live-short: "]:not([style*="--live-short: 0px"])'
+          done
           for size in 1366x768 1920x1080 390x844; do
             for seed in phone readme alerts; do shoot "$seed" phone "$size"; done
+            shoot crossing phone "$size" --expect '#player[data-crossing]'
           done
           # with the alert of YouTube hidden, the warning of the unread shelf lies over the hero, of these sizes only at this one
-          shoot unread pc 1920x1080
+          shoot unread pc 1920x1080 --expect '#hero[data-alert]'
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() && steps.paths.outputs.run == 'true' }}
