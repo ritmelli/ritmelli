@@ -191,3 +191,22 @@ def test_a_mic_that_fails_is_looked_up_again_and_no_pointer_outlives_the_thread(
         False,
     )
     assert (pc.log, pc.alive()) == (["enter", *["create"] * 4], 0)
+
+
+def test_a_mic_back_under_the_same_name_has_its_level_written_and_read_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pc = Pc(monkeypatch, {FIRST: 0.5})
+    gone, back, posted = pc.mics[FIRST], Mic(0.25), list[Event]()
+    pc.laps(
+        monkeypatch,
+        lambda: None,
+        lambda: (pc.mics.clear(), setattr(gone, "unplugged", True)),
+        lambda: None,
+        lambda: (pc.mics.update({FIRST: back}), ask(0.75)),
+        lambda: setattr(back, "level", 0.375),
+    )
+    run.start_volume(lambda: FIRST, posted.append)()
+    reads = [MicVolumeRead(level) for level in (0.5, 0.75, 0.375)]
+    log = ["enter", *["create"] * 3]
+    assert (posted, back.written, pc.log) == (reads, [0.75], log)

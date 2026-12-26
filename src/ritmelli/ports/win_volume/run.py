@@ -251,7 +251,7 @@ def start_volume(
         while not stopped.wait(MIC_VOLUME_S):
             level = asked.popleft() if asked else None
             try:
-                if (now := active_mic()) != mic:
+                if (now := active_mic()) != mic or endpoint is None:
                     mic = now
                     endpoint = None if now is None else _endpoint(_enumerator(), now)
                 if endpoint is None:
@@ -260,7 +260,7 @@ def start_volume(
                     endpoint.SetMasterVolumeLevelScalar(level, None)
                 read = endpoint.GetMasterVolumeLevelScalar()
             except COMError:
-                mic = endpoint = None
+                endpoint = None
                 continue
             if (read != seen or level is not None) and not asked:
                 seen = read
