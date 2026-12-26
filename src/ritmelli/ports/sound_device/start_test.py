@@ -124,7 +124,7 @@ def test_a_load_plays_at_the_target_of_the_mic_and_stop_closes_it_after_the_soun
     assert until(lambda: bool(drawn))
     target, voice = int(mapping.record["alvo"][0]), opened.device.voice()
     [(active_mic, post)] = [each.args for each in pc.start_volume.call_args_list]
-    [(read, told)] = [each.args for each in pc.watch.call_args_list]
+    [(read, told, _)] = [each.args for each in pc.watch.call_args_list]
     active, used = active_mic(), list(pc.analysis.mock_calls)
     stop()
     with pytest.raises(RuntimeError, match=r"^the sound is not started$"):

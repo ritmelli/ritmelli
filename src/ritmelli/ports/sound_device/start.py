@@ -1,4 +1,5 @@
 import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -32,7 +33,7 @@ from ritmelli.ports.sound_device.rescan import rescan
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
-from ritmelli.ports.win_volume.run import devices, start_volume
+from ritmelli.ports.win_volume.run import Devices, devices, start_volume
 
 
 class SoundSetup(NamedTuple):
@@ -46,6 +47,7 @@ class SoundSetup(NamedTuple):
 
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
+one_mic_setup = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
 
@@ -84,6 +86,16 @@ def report_filter(post: Emit, mic: str, target: int) -> None:
     filtered = target != 0
     print(f"microphone {mic!a}: filter ready: {filtered}")
     post(MicChecked(mic, filtered))
+
+
+def _report_ended(post: Emit, listed: Devices) -> None:
+    opened = _opened
+    if opened is None or not opened.device.headphones_ended.is_set():
+        return
+    both_listed = opened.mic in listed.inputs and opened.headphones in listed.outputs
+    if both_listed and not one_mic_setup.locked():
+        opened.device.headphones_ended.clear()
+        post(DevicesNotOpened("the headphones stopped playing"))
 
 
 def chain_of() -> Callable[[bytes], Chain | str]:
@@ -139,7 +151,11 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     sound.start()
     analysis.use(setup.ffmpeg, setup.downbeat)
     stop_volume = start_volume(_active_mic, post)
-    stop_watch = watch(devices, lambda listed: post(DeviceListChanged(*listed)))
+    stop_watch = watch(
+        devices,
+        lambda listed: post(DeviceListChanged(*listed)),
+        lambda listed: _report_ended(post, listed),
+    )
 
     def stop() -> None:
         global _opened, _sound

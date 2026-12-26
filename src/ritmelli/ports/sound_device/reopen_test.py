@@ -3,6 +3,7 @@ import threading
 import types
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -10,14 +11,26 @@ import pytest
 from ritmelli.audio.device import Device
 from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
-from ritmelli.ports.sound_device import start
+from ritmelli.ports.sound_device import start, wasapi, watch
+from ritmelli.ports.sound_device.effects import DeviceListChanged, DevicesNotOpened
 from ritmelli.ports.sound_device.start import SoundSetup
 from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Pc, voiced
 from ritmelli.ports.sound_device.wasapi import Opened
+from ritmelli.ports.sound_device.wasapi_test import (
+    HEADSET_MIC,
+    HEADSET_OUT,
+    PortAudioError,
+    Sd,
+    no_com,
+)
+from ritmelli.ports.win_volume.run import Devices
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
 
 REREAD = ("com", "terminate", "initialize")
+BOTH = Devices((HEADSET_MIC,), (HEADSET_OUT,), HEADSET_MIC, HEADSET_OUT)
+NO_HEADPHONES = BOTH._replace(outputs=())
+NO_MIC = BOTH._replace(inputs=())
 
 
 def logged(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -148,3 +161,79 @@ def test_the_sound_takes_the_journal_folder_of_the_setup(
     setup = SoundSetup(UMC, None, FFMPEG, layout, None, None, tmp_path)
     request.addfinalizer(start.start(list[Event]().append, setup))
     assert made.call_args.args[-1] == tmp_path
+
+
+def test_headphones_that_ended_are_told_once_on_an_equal_list_with_both_devices_open(
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    recorded: list[dict[str, Any]],
+) -> None:
+    sd, told, over = Sd(1, 2), [list[Event]()], threading.Event()
+    ended = DevicesNotOpened("the headphones stopped playing")
+
+    def nothing() -> None:
+        pass
+
+    def mic_ends() -> None:
+        sd.streams[-2].end()
+
+    def headphones_end() -> None:
+        sd.streams[-1].end()
+
+    def reopened() -> None:
+        start.reopen("default", "default")
+
+    def refused() -> None:
+        sd.refused = 1
+        with pytest.raises(PortAudioError):
+            reopened()
+
+    laps: list[tuple[Callable[[], object], Devices, list[Event]]] = [
+        (nothing, BOTH, [DeviceListChanged(*BOTH)]),
+        (mic_ends, BOTH, []),
+        (headphones_end, NO_HEADPHONES, [DeviceListChanged(*NO_HEADPHONES)]),
+        (nothing, NO_HEADPHONES, []),
+        (nothing, NO_MIC, [DeviceListChanged(*NO_MIC)]),
+        (nothing, NO_MIC, []),
+        (nothing, BOTH, [DeviceListChanged(*BOTH)]),
+        (nothing, BOTH, [ended]),
+        (nothing, BOTH, []),
+        (reopened, BOTH, []),
+        (start.one_mic_setup.acquire, BOTH, []),
+        (headphones_end, BOTH, []),
+        (start.one_mic_setup.release, BOTH, [ended]),
+        (refused, BOTH, []),
+    ]
+    left = iter(laps)
+
+    def read() -> Devices:
+        if (lap := next(left, None)) is None:
+            over.set()
+            return BOTH
+        before, listed, _ = lap
+        before()
+        told.append([])
+        return listed
+
+    Pc(monkeypatch, None, voiced(lambda: None), 0)
+    no_com(monkeypatch)
+    fakes: dict[str, object] = {
+        "Sound": mock.Mock(),
+        "rescan": mock.Mock(),
+        "open_devices": wasapi.open_devices,
+        "target_of_mic": mock.Mock(return_value=0),
+        "watch": watch.watch,
+        "devices": read,
+    }
+    for name, fake in fakes.items():
+        monkeypatch.setattr(start, name, fake)
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr(watch, "WATCH_S", 0)
+    layout = request.config.rootpath / "filter/abi/ring.layout.json"
+    setup = SoundSetup("default", "default", FFMPEG, layout, None, None, None)
+    stop = start.start(lambda event: told[-1].append(event), setup)
+    ran_every_lap = over.wait(1)
+    stop()
+    assert ran_every_lap
+    assert told[1:] == [expected for *_, expected in laps]
+    assert recorded == []

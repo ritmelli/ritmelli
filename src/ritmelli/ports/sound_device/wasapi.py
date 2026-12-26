@@ -1,6 +1,7 @@
 import contextlib
 from collections import deque
 from collections.abc import Callable
+from threading import Event
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -28,6 +29,7 @@ class Wasapi:
         self._written = 0
         self._played = 0
         self._voice: deque[NDArray[np.float32]] = deque(maxlen=voice_blocks)
+        self.headphones_ended = Event()
 
     def headphones(self, block: NDArray[np.float32]) -> None:
         if self._written - self._played < len(self._queued):
@@ -104,6 +106,7 @@ def open_devices(
                     device=out[0],
                     channels=CHANNELS,
                     callback=device.to_headphones,
+                    finished_callback=device.headphones_ended.set,
                     **shared,
                 )
             )
