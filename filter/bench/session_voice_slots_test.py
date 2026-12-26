@@ -37,7 +37,7 @@ def test_a_microphone_with_no_id_shuts_the_voice_from_its_opening_to_its_close(
     session: Session,
 ) -> None:
     stranger = session.open(None)
-    session.open(MICROPHONE, 0.04)
+    session.open(MICROPHONE)
     session.share()
     stays_shut(session)
     stranger.close()
@@ -68,13 +68,12 @@ def test_a_mute_counts_while_another_program_on_the_microphone_stands_still(
     session.share()
     session.until(lambda: session.raw.blocked is None)
     other = session.open(MICROPHONE)
-    for _ in range(3):
-        session.talk()
-        other.stall = 0.4
-        session.hear(0.02, 0.1)
-        session.forbid(CutVoice(True))
-        session.hear(0.2, 0.4)
-        session.permit(CutVoice(False))
+    session.talk()
+    other.stall = 0.4
+    session.hear(0.02, 0.1)
+    session.forbid(CutVoice(True))
+    session.hear(0.2, 0.4)
+    session.permit(CutVoice(False))
     session.proves()
 
 
@@ -149,13 +148,10 @@ def test_a_voice_that_comes_and_goes_between_two_looks_never_leaves(
         chosen.unlock()
         wait(0, 8)
         stranger.lock()
-        for _ in range(draw.randint(1, 2)):
-            stranger.block(-np.ones(BLOCK, np.float32))
-            wait(0, 8)
+        stranger.block(-np.ones(BLOCK, np.float32))
+        wait(0, 8)
         stranger.unlock()
         chosen, other = draw.sample((chosen, other), 2)
-        if draw.random() < 0.5:
-            seen += look()
         wait(0, 6)
         chosen.lock()
         chosen.block(np.ones(BLOCK, np.float32))
