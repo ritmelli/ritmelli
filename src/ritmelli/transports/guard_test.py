@@ -6,9 +6,10 @@ import pytest
 from aiohttp import web
 
 from ritmelli.kernel import Role
+from ritmelli.transports import page_fault
 from ritmelli.transports.http_local import REMOTE
 from ritmelli.transports.http_local_test import Client, pc, planted, said, served
-from ritmelli.transports.page_fault_test import MAIN, body, frame
+from ritmelli.transports.page_fault_test import body
 
 EVIL = "http://evil.example"
 
@@ -76,12 +77,16 @@ def test_an_error_of_the_page_is_recorded_and_no_body_gets_another_answer(
     monkeypatch: pytest.MonkeyPatch,
     recorded: list[dict[str, Any]],
 ) -> None:
-    sent = body(("TypeError", [f"arrange@{MAIN}:1:1"]))
+    def named(asked: web.Request, /) -> Role:
+        return Role(asked.headers["Role"])
+
+    ready, load = body(("NotReady", []), how="ready"), body(("LoadError", []))
     asked: list[tuple[bytes, dict[str, str]]] = [
-        (sent, {"Content-Type": "text/plain; charset=none"}),
-        (b"{", {}),
-        (sent.ljust(2 << 20), {}),
-        (sent, {"Content-Encoding": "gzip"}),
+        (ready.ljust(2 << 20), {"Role": "pc"}),
+        (ready, {"Role": "pc", "Content-Type": "text/plain; charset=none"}),
+        (ready, {"Role": "public"}),
+        (load, {"Role": "public"}),
+        (ready, {"Role": "pc", "Content-Encoding": "gzip"}),
     ]
 
     async def talk(client: Client) -> list[tuple[int, str]]:
@@ -90,8 +95,8 @@ def test_an_error_of_the_page_is_recorded_and_no_body_gets_another_answer(
             for given, headers in asked
         ]
 
-    replies = served(planted(request, tmp_path, monkeypatch), pc, talk)
+    monkeypatch.setattr(page_fault, "MOST_AN_HOUR", 1)
+    replies = served(planted(request, tmp_path, monkeypatch), named, talk)
     assert replies == [(204, "")] * len(asked)
-    told = [(each["process"], each["where"], each["fault"]) for each in recorded]
-    error = {"type": "TypeError", "frames": [frame("main.js", "arrange", 1)]}
-    assert told == [("screen", "pc.error", {**error, "causes": [], "numbers": {}})]
+    told = [(each["process"], each["where"]) for each in recorded]
+    assert told == [("screen", "pc.ready"), ("screen", "public.ready")]
