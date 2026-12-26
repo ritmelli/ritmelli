@@ -1,0 +1,14 @@
+{
+  "playback": {"track": {"ref": "mock:three", "title": "Artist - Three", "duration": 200.0, "channel": "Artist"}, "status": "playing", "anchor": {"frame": 0, "seconds": 30.0}},
+  "queue": {"items": [
+    {"qid": "q0", "ref": "mock:one", "title": "Artist - One", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q1", "ref": "mock:two", "title": "Artist - Two, whose title goes on past the end of its row on the screen of a phone and of a PC", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q2", "ref": "mock:four", "title": "Artist - Four", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q3", "ref": "mock:five", "title": "Artist - Five", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q4", "ref": "mock:six", "title": "Artist - Six", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q5", "ref": "mock:seven", "title": "Artist - Seven", "duration": 200.0, "channel": "Artist"},
+    {"qid": "q6", "ref": "mock:eight", "title": "Artist - Eight", "duration": 200.0, "channel": "Artist", "similar": true, "seed_title": "Artist - Seven"},
+    {"qid": "q7", "ref": "mock:nine", "title": "Artist - Nine", "duration": 200.0, "channel": "Artist", "similar": true, "seed_title": "Artist - Seven"}
+  ], "next_qid": 8},
+  "mix": {"volume": 0.216}
+}

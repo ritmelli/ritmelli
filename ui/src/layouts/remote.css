@@ -1,0 +1,38 @@
+/* The page of the remote role: the player over the volume at the left, and at the right the field that asks for a song
+   over the queue, which scrolls alone. Below 700 px wide, one column in that order, and the page scrolls. Whoever
+   serves the page may set --inset-top and the other three to the room to keep clear at each side; without them, the
+   page keeps clear of the notch and the home bar. The scroll bars are as faint as the one of the side panel of the
+   desk. */
+[data-role="remote"] {
+  --top: max(16px, var(--inset-top, env(safe-area-inset-top)));
+  --right: max(16px, var(--inset-right, env(safe-area-inset-right)));
+  --bottom: max(16px, var(--inset-bottom, env(safe-area-inset-bottom)));
+  --left: max(16px, var(--inset-left, env(safe-area-inset-left)));
+}
+[data-role="remote"] #app {
+  display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); column-gap: 16px; height: 100dvh;
+  padding: var(--top) var(--right) var(--bottom) var(--left); scrollbar-color: rgb(255 255 255 / 14%) transparent;
+}
+/* A notice lies over the cover, so it covers no key of a page that is not scrolled. */
+[data-role="remote"] #notice { inset: var(--top) 50% auto var(--left); }
+/* The parts of the player stack in the column of the pane, as wide as the column of the phone at most. The cover
+   shrinks down to its small square, then the pane scrolls. */
+#pane-player {
+  display: flex; flex-direction: column; width: 100%; max-width: 480px; margin-inline: auto; overflow-y: auto;
+  container: player / size; --player-gap: 4px;
+}
+#pane-player > #player { display: contents; }
+#pane-player > #mix { margin-inline: 16px; }
+/* The queue keeps room for the focus ring of what it holds, as its list does on the desk. */
+#pane-queue { display: flex; flex-direction: column; gap: 16px; }
+#pane-queue > #queue {
+  display: flex; flex-direction: column; overflow-y: auto; margin: -6px; padding: 6px; scroll-padding-block: 6px;
+}
+/* The player takes the height of the window, up to the one its parts need with the whole cover. #app scrolls, and not
+   the document, so a song held at an edge of the window scrolls it, as the queue scrolls the box around it. */
+@media (max-width: 699.98px) {
+  [data-role="remote"] #app { display: block; overflow-y: auto; scroll-padding-block: 6px; }
+  [data-role="remote"] #notice { right: var(--right); }
+  #pane-player { height: min(100dvh - var(--top), 460px); margin-bottom: 16px; }
+  #pane-queue > #queue { overflow-y: visible; }
+}
