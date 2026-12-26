@@ -4,7 +4,8 @@
     {"file": "src/ritmelli/sources/skip_pending_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T07:48:45+00:00", "tool": "python tools/lint/run.py"},
     {"file": "src/ritmelli/sources/run_similar_test.py", "rule": "uv run pytest", "time": "2026-12-26T07:50:19+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/features/queue/on_deck_stream_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-26T12:28:47+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T14:35:08+00:00", "tool": "lint-imports"}
+    {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T14:35:08+00:00", "tool": "lint-imports"},
+    {"file": "src/ritmelli/health/rules/silent_midway_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:54:15+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "d306841a814f085350116a7810e9c7947150b0282f393db4f34accc7618b7ac6"
+  "fingerprint": "0de162ee5ee6d26a4cd0120b38fd4239a54e87db83076ae15005666cd492ed55"
 }
