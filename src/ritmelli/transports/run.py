@@ -21,7 +21,6 @@ from ritmelli.audio.voice_changer.latency import latency_ms
 from ritmelli.audio.voice_changer.speaker_pitch import hz_or_none
 from ritmelli.diagnostics import uncaught
 from ritmelli.diagnostics.box import boxed, railed
-from ritmelli.diagnostics.journal import journal
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.library.state import CoversDue
 from ritmelli.features.mix.state import MixState, SoundStarted
@@ -38,8 +37,8 @@ from ritmelli.kernel.contract import contract
 from ritmelli.kernel.effect import Executor, executors
 from ritmelli.kernel.keeper import Keeper
 from ritmelli.machine import setup_choice, single_instance
-from ritmelli.machine.build import build
 from ritmelli.machine.installed import VOICES
+from ritmelli.machine.single_instance import INSTANCE
 from ritmelli.ports.graphics import run as graphics
 from ritmelli.ports.sound_device import start as sound
 from ritmelli.ports.sound_device.start import SoundSetup
@@ -55,12 +54,12 @@ from ritmelli.storage import disk, start
 from ritmelli.storage.legacy import folder
 from ritmelli.transports.http_local import app
 from ritmelli.transports.phone import by_address, online
+from ritmelli.transports.run_journal import run_journal
 from ritmelli.transports.run_log import logged
 from ritmelli.transports.screen import PAGE, ui_folder
 
 UNKNOWN = 2
 PORT = 8799
-INSTANCE = r"Local\Ritmelli-8799"
 HOST = "127.0.0.1"
 RUN = ("ritmelli.ports", "ritmelli.storage", "ritmelli.sources", "ritmelli.audio")
 MEMORY: tuple[str, ...] = ()
@@ -298,21 +297,9 @@ def main(args: Sequence[str]) -> int:
     data_folder = folder.found(folder.base())
     if sys.__stdout__ is None:
         logged(data_folder / "logs")
-    built, unread = _built()
-    with journal(data_folder / "logs", built):
-        if unread:
-            diagnostics.fault(unread, "build")
+    with run_journal(data_folder):
         _shown_until_closed(data_folder)
     return 0
-
-
-def _built() -> tuple[dict[str, str], Exception | None]:
-    """Nothing from the source. The error, when a file of the build cannot be read."""
-    try:
-        made = build()
-    except (OSError, ValueError) as error:
-        return {}, error
-    return made._asdict() if made else {}, None
 
 
 @uncaught.heard()

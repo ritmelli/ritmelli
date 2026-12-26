@@ -139,7 +139,10 @@ def _mock(args: Sequence[str]) -> int:
 
 
 def _run(args: Sequence[str]) -> int:
-    from ritmelli.transports import run
+    from ritmelli.transports.unopened import recorded
+
+    with recorded():
+        from ritmelli.transports import run
 
     return run.main(args)
 
