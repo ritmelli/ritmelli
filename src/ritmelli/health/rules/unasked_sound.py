@@ -25,7 +25,8 @@ def sounds_while_paused(now: Look, before: Look, /) -> Wrong | None:
 @rule("playback.sounds_while_stopped", after=UNASKED_SOUND_S)
 def sounds_while_stopped(now: Look, before: Look, /) -> Wrong | None:
     stopped = now.state[PlaybackState].status in ("idle", "ended")
-    return _sounds(now, before) if stopped else None
+    closing = now.state[WindowState].closing
+    return _sounds(now, before) if stopped and not closing else None
 
 
 @rule("playback.sounds_while_closing", after=UNASKED_SOUND_S)
