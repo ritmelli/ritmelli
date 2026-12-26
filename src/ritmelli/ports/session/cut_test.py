@@ -5,7 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.library.state import Tempo
+from ritmelli.features.mix.state import MixState
+from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.keeper import Snapshot
@@ -15,8 +17,13 @@ from ritmelli.transports.http_local import Encoded
 MIB = 1024 * 1024
 LETTER = "\u6b4c"
 LONG = f"1{LETTER * 1000}"
-HUGE = f"1{LETTER * 174_999}"
+HUGE = f'1"\U0001f3b5{LETTER * 996} {LETTER * 174_000}'
 NOW = Track("mock:now", "Now")
+NOT_TEXTS: dict[object, object] = {
+    float | None: 180.5,
+    Tempo | None: Tempo(92.5, None),
+    bool: True,
+}
 
 type Songs = tuple[Track | None, Sequence[Entry]]
 
@@ -29,8 +36,11 @@ SHORT = queued(f"Track {n}" for n in range(1001))
 
 
 def message(track: Track | None, entries: Sequence[Entry]) -> str:
-    playing = PlaybackState(track=track, status="playing")
-    state = State().put(playing).put(QueueState(items=tuple(entries)))
+    playing = PlaybackState(track=track, status="loading")
+    if track and track.duration:
+        playing = PlaybackState(track, "playing", anchor=Anchor(48_000, 1.5))
+    state = State().put(MixState(volume=0.25)).put(playing)
+    state = state.put(QueueState(items=tuple(entries)))
     event = Encoded().state(Snapshot(7, state), Role.REMOTE).decode()
     return '{"type": "state", ' + event.partition("{")[2].strip()
 
@@ -42,9 +52,19 @@ def filled(size: int, track: Track, count: int) -> list[Entry]:
     return queued("x" * (letters + (n < rest)) for n in range(count))
 
 
+def texts_of(song: Track | Entry) -> list[str]:
+    return [each.name for each in fields(song) if each.type in (str, str | None)]
+
+
 def all_huge[Song: (Track, Entry)](song: Song) -> Song:
-    texts = [each.name for each in fields(song) if each.type in (str, str | None)]
-    return replace(song, **dict.fromkeys(texts, HUGE))
+    return replace(song, **dict.fromkeys(texts_of(song), HUGE))
+
+
+def each_huge[Song: (Track, Entry)](song: Song) -> dict[str, Song]:
+    """A song per text: only that one is huge, and what is no text has a value."""
+    texts = texts_of(song)
+    others = {e.name: NOT_TEXTS[e.type] for e in fields(song) if e.name not in texts}
+    return {text: replace(song, **others, **{text: HUGE}) for text in texts}
 
 
 def cut[Song: (Track, Entry)](song: Song) -> Song:
@@ -78,7 +98,15 @@ def test_a_huge_text_is_cut_in_any_field_of_the_track_or_of_an_entry() -> None:
         "the title of the track, with an entry too many": (huge, SHORT),
         "each text of the track": (all_huge(NOW), SHORT[:2]),
         "each text of an entry": (NOW, [all_huge(SHORT[0])]),
+        "the channel of the track, with long titles beside it": (
+            replace(NOW, title=LONG, channel=HUGE, duration=180.5),
+            queued(["Next", LONG, "Last"]),
+        ),
     }
+    for text, track in each_huge(NOW).items():
+        snapshots[f"only the {text} of the track"] = track, []
+    for text, entry in each_huge(SHORT[0]).items():
+        snapshots[f"only the {text} of an entry"] = NOW, [entry]
     assert broken(snapshots) == []
 
 
