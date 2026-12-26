@@ -12,5 +12,5 @@ RAW_KEEP_S = Constant(1.0, "s", why="Who takes the voice this late has stalled."
 AREA_WAIT_S = Constant(
     0.1,
     "s",
-    why="After a mute, only a new block shows that the area is alive, and the microphones seen give one each 10 to 80 ms. The wait ends inside the discard of the gate, so the change to the area cuts no voice that the ring already gives.",
+    why="After a mute, only a new block shows that the area is alive. The filter writes one each 10 ms, and this gives it time for ten. The wait ends inside the discard of the gate, so the change to the area cuts no voice that the ring already gives.",
 )
