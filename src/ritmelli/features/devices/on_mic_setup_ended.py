@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.left import left
+from ritmelli.features.devices.ops.mic_setup_over import mic_setup_over
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.playback.ops.errored import errored
@@ -16,5 +18,7 @@ def mic_setup_ended(state: State, event: MicSetupEnded, /) -> Outcome[Result]:
         checked = replace(ended, silent_checked=True)
         every = CheckDevices(only_recorded=False)
         return Outcome(state.put(checked), effects=(wanted(state), every))
+    if left(devices, event.of.mic):
+        return Outcome(mic_setup_over(state.put(ended)))
     not_ready = message(__name__, "devices.mic_not_ready", name=event.of.mic)
     return Outcome(errored(state.put(ended), not_ready))
