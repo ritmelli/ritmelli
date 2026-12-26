@@ -1,70 +1,52 @@
 import asyncio
 import gc
-import ssl
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
 from aiohttp import web
-from aiohttp.test_utils import BaseTestServer
 
 from ritmelli.features.playback.state import PlaybackState
-from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.queue.state import QueueState
 from ritmelli.kernel import Role, State
 from ritmelli.kernel.command import Registry
 from ritmelli.kernel.contract import contract
 from ritmelli.kernel.keeper import Keeper
-from ritmelli.kernel.keeper_test import Count, started
+from ritmelli.kernel.keeper_test import started
 from ritmelli.kernel.remote_test import Bump
 from ritmelli.ports.session import local_app
 from ritmelli.ports.session.child import Asked, Child
+from ritmelli.ports.session.cut_test import queued
+from ritmelli.ports.session.link import Link
+from ritmelli.ports.session.link_test import until
+from ritmelli.ports.session.local_app import LocalApp
 from ritmelli.ports.session.local_app_test import TOKEN, by_token, planted
 from ritmelli.ports.session.outbound import Outbound
-from ritmelli.ports.session.relay_test import (
-    CAPS,
-    FROM_PC,
-    FROM_SERVER,
-    HELLO,
-    LATER,
-    Relay,
-)
+from ritmelli.ports.session.outbound_test import TLS
+from ritmelli.ports.session.relay_test import CAPS, FROM_PC, FROM_SERVER, HELLO, Relay
 from ritmelli.ports.session.relink_test import Time
-from ritmelli.transports.http_local import RoleOf
 from ritmelli.transports.http_local_test import Client, Planted, served
 
-TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 SKIP: dict[str, Any] = FROM_SERVER["a command with no arguments"]
 STOP = SKIP | {"id": "a5", "name": "stop"}
 
 
-async def until(seen: Callable[[], object]) -> None:
-    while not seen():
-        await asyncio.sleep(0.001)
-
-
-def asked_of(app: Client | BaseTestServer, relay: Relay) -> Asked:
-    port, address = app.make_url("/").port, str(relay.make_url("/").origin())
-    assert port is not None
-    return Asked(address, HELLO["app"], port, TOKEN, HELLO["invite"])
-
-
 class Bench:
-    """A child in this process, between an app and the fake relay. Its clock jumps over
-    each wait."""
+    """A child in this process. Its clock jumps over each wait."""
 
-    def __init__(self, asked: Asked, relay: Relay) -> None:
-        self.relay, self.said = relay, list[str]()
-        self.left = asyncio.Queue[str]()
-        self.ended = asyncio.create_task(self._run(asked))
+    def __init__(self, port: int | None, relay: Relay, sent: list[web.Request]) -> None:
+        self.port, self.relay, self.sent = port, relay, sent
+        self.said, self.left = list[str](), asyncio.Queue[str]()
+        self.ended = asyncio.create_task(self._run())
 
-    async def _run(self, asked: Asked) -> str | None:
+    async def _run(self) -> str | None:
+        port, relay = self.port, str(self.relay.make_url("/").origin())
+        app, invite = HELLO["app"], HELLO["invite"]
+        assert port is not None
+        asked = Asked(relay=relay, app=app, port=port, remote=TOKEN, invite=invite)
         async with Outbound(TLS).opened() as out:
             made = Child(asked, out, self.said.append, Time().clock)
             return await made.run(self.left)
-
-    async def leave(self, reason: str) -> str | None:
-        await self.left.put(reason)
-        return await self.ended
 
     async def ask(self, *messages: dict[str, Any]) -> None:
         for message in messages:
@@ -79,14 +61,18 @@ def between(
     request: pytest.FixtureRequest,
     said: Callable[[Bench], Awaitable[None]],
     given: Planted | None = None,
-    role_of: RoleOf = by_token,
 ) -> None:
     """Fails also when an error of the child reached nobody, or was worth a report."""
     logged, told = map(request.getfixturevalue, ("caplog", "recorded"))
+    sent: list[web.Request] = []
+
+    def role_of(one: web.Request, /) -> Role:
+        sent.append(one)
+        return by_token(one)
 
     async def talk(client: Client) -> None:
         async with (relay := Relay()):
-            bench = Bench(asked_of(client, relay), relay)
+            bench = Bench(client.port, relay, sent)
             try:
                 await said(bench)
             finally:
@@ -98,62 +84,70 @@ def between(
 
 
 def test_the_relay_is_shown_the_app_and_asks_it_until_the_person_ends_the_session(
-    request: pytest.FixtureRequest,
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    posts, ends, goodbye = LocalApp.post, Link.end, asyncio.Event()
+
+    async def post(app: LocalApp, *ask: Any) -> object:
+        if ask[2] == "b3":
+            await goodbye.wait()
+        reply = await posts(app, *ask)
+        return reply | {"rev": 4} if ask[2] == "a2" else reply
+
+    async def end(link: Link, reason: str) -> None:
+        goodbye.set()
+        await until(lambda: False, 1000)
+        await ends(link, reason)
+
     async def said(bench: Bench) -> None:
         messages = await bench.heard(3)
-        state: dict[str, Any] = {"type": "state", "rev": 0}
-        state["state"] = {"keeper_test": {}}
+        state = FROM_PC["nothing playing"] | {"state": {"keeper_test": {}}}
         caps = CAPS | {"commands": ["skip"], "run": messages[1]["run"]}
         assert messages == [HELLO, caps, state]
-        await bench.ask(LATER | {"reason": "later"}, STOP)
-        await bench.heard(5)
+        await bench.ask(FROM_SERVER["the microphone is open in the call"])
+        await bench.ask(SKIP | {"type": "later", "id": "a8"}, STOP)
         refusal = FROM_PC["a name out of the caps"] | {"rev": 0}
-        assert messages[3:] == [refusal, state]
+        assert (await bench.heard(5))[3:] == [refusal, state]
         await bench.ask(SKIP)
-        await bench.heard(7)
-        reply = FROM_PC["a reply with no data"] | {"rev": 1, "data": {"n": 1}}
-        assert messages[5:] == [reply, state | {"rev": 1}]
+        early = FROM_PC["a reply with no data"] | {"rev": 4, "data": {"n": 1}}
+        assert (await bench.heard(6))[5:] == [early]
         await bench.ask(*(SKIP | {"id": f"b{n}"} for n in range(5)))
-        many = FROM_PC["too many commands"]["error"]
-        await until(lambda: [each for each in messages if each.get("error") == many])
-        assert await bench.leave("host_ended") == "host_ended"
-        assert bench.said == ["linked"]
+        await until(lambda: messages[-1] == state | {"rev": 4})
+        bench.left.put_nowait("host_ended")
+        assert (await bench.ended, bench.said) == ("host_ended", ["linked"])
+        assert messages[6] == FROM_PC["too many commands"] | {"id": "b4", "rev": 1}
+        ids = {each["id"] for each in messages[6:] if each["type"] == "reply"}
+        assert ids == {"b0", "b1", "b2", "b4"}
         assert messages[-1] == FROM_PC["the person pressed stop"]
 
+    monkeypatch.setattr(LocalApp, "post", post)
+    monkeypatch.setattr(Link, "end", end)
     between(request, said)
 
 
 def test_an_app_that_is_back_gives_its_caps_and_its_cut_snapshot_on_the_same_link(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    songs = tuple(Entry(f"q{n}", f"mock:{n}", "x" * 1100) for n in range(1001))
-    registry = Registry({"skip": Bump}, (Count, PlaybackState, QueueState), {})
-    state = State().put(Count()).put(PlaybackState()).put(QueueState(items=songs))
+    songs = tuple(queued(["x" * 1100] * 1001))
+    registry = Registry({"skip": Bump, "pause": Bump}, (PlaybackState, QueueState), {})
+    state = State().put(PlaybackState()).put(QueueState(items=songs))
     given = started(request, Keeper(registry, {}, state)), contract(registry)
-    asked: list[web.Request] = []
-
-    def role_of(sent: web.Request, /) -> Role:
-        asked.append(sent)
-        return by_token(sent)
 
     async def said(bench: Bench) -> None:
         await bench.heard(3)
-        socket, _ = bench.relay.open[-1]
-        given[1]["commands"].clear()
-        assert asked[0].transport is not None
-        asked[0].transport.close()
+        given[1]["commands"].pop("skip")
+        assert bench.sent[0].transport is not None
+        bench.sent[0].transport.close()
         _, caps, shown, *again = await bench.heard(5)
-        assert again == [caps | {"commands": []}, shown]
+        assert again == [caps | {"commands": ["pause"]}, shown]
         titles = [each["title"] for each in shown["state"]["queue"]["items"]]
         assert titles == ["x" * 1000] * len(titles) and 500 < len(titles) < 1000
         await bench.ask(SKIP)
         _, *_, reply, _ = await bench.heard(7)
         assert reply["error"]["key"] == "session.not_offered"
-        await bench.ask(FROM_SERVER["the call ended"])
-        assert (await bench.ended, bench.said) == ("call_ended", ["linked"])
-        await until(lambda: socket.closed)
-        assert (socket.close_code, len(bench.relay.messages)) == (1000, 7)
+        bench.left.put_nowait("host_left")
+        assert (await bench.ended, bench.said) == ("host_left", ["linked"])
+        assert bench.relay.messages[7:] == [FROM_PC["the app closed"]]
 
     monkeypatch.setattr(local_app, "sleep", Time().sleep)
-    between(request, said, given, role_of)
+    between(request, said, given)
