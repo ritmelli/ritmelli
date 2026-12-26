@@ -1,0 +1,11 @@
+from ritmelli.kernel import Constant
+
+MUTE_FRESH_S = Constant(
+    0.1, "s", why="Under RAW_HOLD_S: what leaves came before the last read began."
+)
+MUTE_POLL_S = Constant(
+    0.05, "s", why="Two reads fit in MUTE_FRESH_S, so one slow answer stops no voice."
+)
+RAW_LOOK_S = Constant(0.01, "s", why="The filter writes one block this often.")
+RAW_TRY_S = Constant(0.25, "s", why="No ring until a program uses the microphone.")
+RAW_KEEP_S = Constant(1.0, "s", why="Who takes the voice this late has stalled.")

@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Protocol, Self
+from typing import Any, NamedTuple, Protocol, Self
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
@@ -60,6 +60,9 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
+    "voz_dono": "<u4",
+    "voz_batida": "<i8",
+    "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
     "lido": "<i8",
@@ -124,6 +127,23 @@ class Layout:
         )
 
 
+class RawLook(NamedTuple):
+    """One look at the raw voice in the ring. `source` changes each time a copy of the
+    filter on the target opens, closes or takes over the voice. With `stranger`, one
+    that does not know its microphone may write it. Not `whole`, the filter may have
+    written over part of `pcm`, or counted back."""
+
+    permission: int
+    target: int
+    app_ms: int
+    voice_ms: int
+    source: tuple[int, ...]
+    stranger: bool
+    whole: bool
+    rate: int
+    pcm: NDArray[np.float32]
+
+
 class Ring:
     def __init__(
         self, memory: NDArray[np.uint8], layout: Layout, now_ms: Callable[[], int]
@@ -146,6 +166,9 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
+        self._voice_owner: NDArray[np.uint32] = record["voz_dono"]
+        self._voice_heartbeat: NDArray[np.int64] = record["voz_batida"]
+        self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
         self._fx_at = int(self._fx_written[0])
@@ -194,6 +217,38 @@ class Ring:
 
     def target(self, value: int) -> None:
         self._target[0] = value
+
+    def voice_permission(self) -> int:
+        return int(self._permission[0])
+
+    def session_voice(self, permission: int) -> None:
+        self._permission[0] = permission
+
+    def raw_voice(self) -> RawLook:
+        """What each side writes last is read first: new sound never comes with an
+        older owner, nor a new heartbeat of the app with an older permission."""
+        start, end = self._voice_at, int(self._voice_written[0])
+        rate, voice_beat = self.voice_rate(), int(self._voice_heartbeat[0])
+        app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
+        target, owner = int(self._target[0]), int(self._voice_owner[0])
+        pcm = np.concatenate((self._voice[:0], *between(self._voice, start, end)))
+        written, now = int(self._voice_written[0]), self._now_ms()
+        self._voice_at, slots = end, self._slots
+        marks = [int(s["dono"] or s["batida"]) for s in slots if s["ep"] == target]
+        live = [
+            s["ep"] for s in slots if s["dono"] and now - s["batida"] <= self._beat_ms
+        ]
+        return RawLook(
+            permission,
+            target,
+            app_ms=now - app_beat,
+            voice_ms=now - voice_beat,
+            source=(owner, *marks),
+            stranger=0 in live or len(live) == len(slots),
+            whole=start <= end <= written <= start + len(self._voice) // 2,
+            rate=rate,
+            pcm=pcm,
+        )
 
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
@@ -307,6 +362,12 @@ class Chain(Protocol):
     def close(self) -> None: ...
 
 
+class Sharing(NamedTuple):
+    on: bool = False
+    muted: bool = False
+    closings: int = 0
+
+
 class Lap:
     def __init__(
         self,
@@ -321,6 +382,9 @@ class Lap:
         open_live: OpenLive = lambda: None,
     ) -> None:
         self.port: tuple[Device, int] = (Nothing(), 0)
+        self.sharing = Sharing()
+        self._shared: tuple[int, int] | None = None
+        self._permission = 0
         self._open_ring = open_ring
         self._open_live = open_live
         self._live: tuple[LiveInput, Callable[[], None]] | None = None
@@ -369,6 +433,7 @@ class Lap:
             if ring is not None:
                 ring.target(target)
                 self._answer(ring, target)
+                self._share(ring, target)
                 ring.heartbeat(self._mixer.mute or self._voice_by_app)
                 self._listen(ring, target, now)
             else:
@@ -414,6 +479,7 @@ class Lap:
             live[1]()
         if self._opened is not None:
             ring, close_ring = self._opened
+            ring.session_voice(0)
             ring.heartbeat(False)
             ring.target(0)
             close_ring()
@@ -432,7 +498,18 @@ class Lap:
         if self._opened is None and now >= self._retry_at:
             self._retry_at = now + RING_RETRY_S
             self._opened = self._open_ring()
+            if self._opened is not None:
+                found = self._opened[0].voice_permission()
+                self._permission = max(self._permission, found)
         return None if self._opened is None else self._opened[0]
+
+    def _share(self, ring: Ring, target: int) -> None:
+        on, muted, closings = self.sharing
+        shared = (closings, target) if on and not muted and target else None
+        if shared not in (None, self._shared):
+            self._permission = self._permission % 0xFFFFFFFF + 1
+        self._shared = shared
+        ring.session_voice(0 if shared is None else self._permission)
 
     def _take(self) -> tuple[Preset, ByApp] | None:
         preset, self._mixer.preset = self._mixer.preset, None
@@ -563,7 +640,7 @@ class Lap:
         opened, self._opened = self._opened, None
         if opened is not None:
             opened[1]()
-        self._said = self._aimed = None
+        self._said = self._aimed = self._shared = None
         self._voice_track_alive = False
         self._retry_at = now + RING_RETRY_S
         if now >= self._quiet_until:
