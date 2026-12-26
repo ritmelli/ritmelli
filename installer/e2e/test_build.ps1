@@ -20,8 +20,9 @@ function Read-Build([string]$Build) {
   $info, $setup
 }
 
-function Install([string]$File, [int]$Expected, [string]$Log, [string]$Dir) {
-  $argv = $Silent + "/LOG=`"$Log`""
+# $More: more arguments for the setup, each one quoted as the command line takes it.
+function Install([string]$File, [int]$Expected, [string]$Log, [string]$Dir, [string[]]$More = @()) {
+  $argv = $Silent + "/LOG=`"$Log`"" + $More
   if ($Dir) { $argv += "/DIR=`"$Dir`"" }
   $p = Start-Process -FilePath $File -ArgumentList $argv -PassThru
   $null = $p.Handle
