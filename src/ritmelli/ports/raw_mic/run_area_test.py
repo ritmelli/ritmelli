@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ritmelli.audio.raw_voice.area import Area
 from ritmelli.audio.raw_voice.area_test import Bench
 from ritmelli.audio.raw_voice.gate import Gate
 from ritmelli.audio.raw_voice.gate_test import DISCARD, FIRST, HOLD, LOOK_S, NOTHING
@@ -282,17 +281,13 @@ def served(
     ring = mock.Mock(memory=made.record.view(np.uint8), close=made.closes)
     opens = "ritmelli.ports.shared_memory.run.open_existing"
     monkeypatch.setattr(opens, mock.Mock(return_value=ring))
-    for where, name, fake in (
-        (run, "perf_counter", lambda: made.now),
-        (windows_mute, "perf_counter", lambda: made.now),
-        (run, "tick_ms", made.ms),
-        (filter_ring, "tick_ms", made.ms),
-        (run, "trusted", made.trusted),
-        (run, "Thread", mock.Mock()),
-        (windows_mute, "Thread", mock.Mock()),
-        (run, "WindowsMute", mock.Mock(return_value=made.windows)),
-    ):
-        monkeypatch.setattr(where, name, fake)
+    for where in (run, windows_mute):
+        monkeypatch.setattr(where, "perf_counter", lambda: made.now)
+        monkeypatch.setattr(where, "Thread", mock.Mock())
+    for where in (run, filter_ring):
+        monkeypatch.setattr(where, "tick_ms", made.ms)
+    monkeypatch.setattr(run, "trusted", made.trusted)
+    monkeypatch.setattr(run, "WindowsMute", mock.Mock(return_value=made.windows))
     made.start(run.RawMic.open(abi, made.mute_of))
     return made
 
@@ -372,17 +367,15 @@ def test_a_live_beat_with_no_block_loses_the_voice_and_a_long_mute_does_not(
     served.copy, served.writes = 4, True
     assert served.comes() == ("area", 4, 67)
 
-    looks = Area.raw_voice
-
-    def after_more_sound(area: Area) -> RawLook:
+    def more_sound_after_each_look() -> int:
         served.say(9, served.ms())
-        return looks(area)
+        return served.ms()
 
-    monkeypatch.setattr(Area, "raw_voice", after_more_sound)
+    monkeypatch.setattr(filter_ring, "tick_ms", more_sound_after_each_look)
     layout = Layout.parse(text)
     voice, _ = run.opened_voice(layout, served.bench.layout) or pytest.fail()
     served.writes, start = False, served.written()
     heard = [voice.raw_voice().pcm for _ in range(9)]
-    assert np.concatenate(heard).tolist() == [*range(start, start + 8 * 9)]
+    assert np.concatenate(heard).tolist() == [*range(start, start + 8 * 18)]
     monkeypatch.setattr(run, "opened_ring", mock.Mock(return_value=None))
     assert run.opened_voice(layout, None) is None

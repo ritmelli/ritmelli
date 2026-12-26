@@ -14,6 +14,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.raw_voice.area import Area, AreaLayout
 from ritmelli.audio.raw_voice.gate import Blocked, Gate, Look, RawBlock
 from ritmelli.audio.ring import Layout, RawLook, Ring
+from ritmelli.machine.protected_folder import OWNER_SECURITY_INFORMATION
 from ritmelli.ports.raw_mic.tuning import (
     AREA_STOPPED_MS,
     AREA_WAIT_S,
@@ -27,7 +28,6 @@ from ritmelli.ports.shared_memory.filter_ring import opened_ring
 from ritmelli.ports.shared_memory.run import Mapped, open_read_only, tick_ms
 
 FROM_AREA = -1
-OWNER_SECURITY_INFORMATION = 1
 DESCRIPTOR = struct.Struct("<2BH4I68s")
 LOCAL_SYSTEM = bytes.fromhex("01 01 000000000005 12000000")
 LOCAL_SERVICE = bytes.fromhex("01 01 000000000005 13000000")
@@ -135,10 +135,10 @@ def trusted(name: str, size: int) -> Mapped | None:
         _winapi.CloseHandle(_winapi.OpenFileMapping(access, False, name))
     except OSError as error:
         denied = error.winerror == _winapi.ERROR_ACCESS_DENIED
-    if not (denied and made_by_windows(mapped.handle)):
-        mapped.close()
-        return None
-    return mapped
+    if denied and made_by_windows(mapped.handle):
+        return mapped
+    mapped.close()
+    return None
 
 
 def area_layout(abi: Path) -> AreaLayout | None:
