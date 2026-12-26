@@ -1,59 +1,77 @@
-import errno
-import itertools
 import os
-import runpy
+import shutil
+import signal
+import subprocess
 import sys
 from collections.abc import Iterator
-from functools import partial
 from pathlib import Path
+from unittest import mock
 
 import page
 import pytest
-from check import git
+from check_test import committed, git, planted
 
-import ritmelli.features
-from ritmelli.kernel.command import discover
-from ritmelli.kernel.contract import contract
-from ritmelli.transports import screen
-from ritmelli.transports.hosted import files
-from ritmelli.transports.hosted_test import planted
+from ritmelli.transports import hosted_test
 
-TOOL = Path(__file__).with_name("page.py")
+pytestmark = pytest.mark.timeout(10)
 OPTIONS = ("--version", "1.2.3", "--link", "link/")
-TOP = ["1.2.3", "LICENSE", "SOURCE.txt", "index.html"]
+HOSTED = """\
+import os
+def files(contract, ui, version, link):
+    for name in (".git", "src", "ui"): os.rename(name, f"{name} no more")
+    held = [path for path in ui.parent.rglob("*") if path.is_file()]
+    page = {path.relative_to(ui.parent).as_posix(): path.read_bytes() for path in held}
+    beside = f"{ui.is_absolute()} {ui.parents[2].name}/{ui.parents[1].name[:14]}"
+    return {"index.html": f"{contract} {version} {link} {beside}".encode(), **page}
+"""
+SOURCES = {
+    "src/ritmelli/__init__.py": "",
+    "src/ritmelli/features/messages.toml": "",
+    "src/ritmelli/kernel/command.py": "def discover(package): return package.__name__",
+    "src/ritmelli/kernel/contract.py": "contract = str.upper",
+    "src/ritmelli/transports/hosted.py": HOSTED,
+}
+SETTINGS = {".gitattributes": "* -text", ".gitignore": "__pycache__/\ndist/\n*.d.ts"}
+STRAY = ("src/a.toml", "ui/src/texts.toml", "ui/src/dist/a.js", "ui/src/__pycache__/a")
+CHANGED = ("LICENSE", "ui/index.html", "ui/src/deck/texts.toml", *SOURCES, *STRAY)
 REFUSED = (
-    ("'full' is not an empty folder", ["full", *OPTIONS]),
-    ("'full/a' is not an empty folder", ["full/a", *OPTIONS]),
-    ("'v1.2.3'", ["new", "--version", "v1.2.3", "--link", "link/"]),
+    ("'full' already exists", ["full", *OPTIONS]),
+    ("'full/a' already exists", ["full/a", *OPTIONS]),
+    ("'empty' already exists", ["empty", *OPTIONS]),
+    ("'empty/missing/..' already exists", ["empty/missing/..", *OPTIONS]),
+    ("'new/far/deep' is in a folder that does not", ["new/far/deep", *OPTIONS]),
+    ("'full/a/new' is in a folder that does not", ["full/a/new", *OPTIONS]),
+    ("'v1.2.3' is not three", ["new", "--version", "v1.2.3", "--link", "link/"]),
+    ("'1.2' is not three", ["new", "--version", "1.2", "--link", "link/"]),
+    ("'1.2.3/4' is not three", ["new", "--version", "1.2.3/4", "--link", "link/"]),
     ("'link' does not end in /", ["new", "--version", "1.2.3", "--link", "link"]),
-    ("--version", ["new", "--link", "link/"]),
-    ("--link", ["new", "--version", "1.2.3"]),
+    ("required: --version", ["new", "--link", "link/"]),
+    ("required: --link", ["new", "--version", "1.2.3"]),
 )
+NAMES = ("index.html", "LICENSE", "SOURCE.txt", "1.2.3/a/b.js", "1.2.3/texts/en.json")
+PAGE = {name: name.encode() + b"\xff\x00" for name in NAMES}
+ANOTHER = {"index.html": b"another", "12.34.56/src/main.js": b""}
 
 
 @pytest.fixture
-def ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    clone = tmp_path / "clone"
-    source = planted(clone)
-    (clone / "src/queue/__pycache__").mkdir(parents=True)
-    for name in ("messages.toml", "__pycache__/state.pyc"):
-        (clone / "src/queue" / name).write_bytes(b"")
-    (clone / ".gitignore").write_bytes(b"__pycache__/\nui/src/contract.d.ts\n")
-    git(clone, "init", "-q")
-    git(clone, "add", "ui", "src")
-    (tmp_path / "empty").mkdir(0o700)
-    for module in (screen, page):
-        monkeypatch.setattr(module, "ui_folder", lambda: source)
+def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.chdir(tmp_path)
-    return source
+    tmp_path.chmod(0o2750)
+    handler, umask = signal.getsignal(signal.SIGINT), os.umask(0o002)
+    root = hosted_test.planted(tmp_path / "clone").parent
+    git(root, "init", "-q")
+    git(root, "config", "core.attributesFile", str(root / ".git/of_the_person"))
+    planted(root, {".git/of_the_person": "*.js export-ignore\n"})
+    committed(root, SOURCES | SETTINGS)
+    monkeypatch.setattr(page, "ROOT", root)
+    monkeypatch.setattr(page, "built", mock.Mock(return_value=PAGE))
+    yield root
+    os.umask(umask)
+    signal.signal(signal.SIGINT, handler)
 
 
-def whole(ui: Path) -> dict[str, bytes]:
-    return files(contract(discover(ritmelli.features)), ui, "1.2.3", "link/")
-
-
-def held(out: Path) -> dict[str, bytes]:
-    found = [path for path in out.rglob("*") if path.is_file()]
+def held(out: str) -> dict[str, bytes]:
+    found = [path for path in Path(out).rglob("*") if path.is_file()]
     return {path.relative_to(out).as_posix(): path.read_bytes() for path in found}
 
 
@@ -62,118 +80,116 @@ def folders_and_files() -> dict[Path, tuple[int, int]]:
     return {path: (stat.st_ino, stat.st_mode) for path, stat in found.items()}
 
 
-def rename_all_but(name: str, old: Path, new: Path) -> None:
-    if new.name == name:
-        raise PermissionError(errno.EACCES, "it failed")
-    os.replace(old, new)
-
-
-def rename_until_served(old: Path, new: Path) -> None:
-    os.replace(old, new)
-    served = os.listdir(os.path.commonpath([old, new]))
-    if "index.html" in served:
-        assert {*TOP} <= {*served}
-        raise KeyboardInterrupt("it failed")
-
-
-@pytest.mark.timeout(10)
-def test_it_writes_each_file_of_the_page_to_a_new_or_an_empty_folder(
-    ui: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def failed(*argv: str) -> str:
     before = folders_and_files()
-    outs = [Path("new/far/deep"), Path("empty")]
-    for text, out in zip(("new/far/deep", "empty/missing/.."), outs, strict=True):
-        assert page.folder(text) == out.absolute()
-        monkeypatch.setattr(sys, "argv", [str(TOOL), text, *OPTIONS])
-        runpy.run_path(str(TOOL), run_name="__main__")
-    assert [held(out) for out in outs] == [whole(ui)] * 2
-    assert [sorted(os.listdir(out)) for out in outs] == [TOP] * 2
-    assert folders_and_files()[outs[1]] == before[outs[1]]
+    with pytest.raises((SystemExit, OSError, ValueError, KeyboardInterrupt)) as done:
+        page.main([*argv])
+    assert folders_and_files() == before
+    return str(done.value)
 
 
-@pytest.mark.timeout(10)
-def test_a_source_that_git_ignores_or_that_is_missing_is_named_and_nothing_is_written(
-    ui: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_page_is_the_one_of_the_commit_in_a_folder_like_one_made_by_hand(
+    clone: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    scandir = os.scandir
-
-    def list_no_deck(folder: Path) -> Iterator[os.DirEntry[str]]:
-        if folder.name == "deck":
-            raise PermissionError(folder)
-        return scandir(folder)
-
-    def named() -> list[str]:
-        with pytest.raises(SystemExit) as done:
-            page.main(["new", *OPTIONS])
-        assert not Path("new").exists()
-        return str(done.value).splitlines()[1:]
-
-    monkeypatch.chdir(ui.parent)
-    lost = "tracked by git but not found: "
-    for old, new in (
-        ("ui/src/main.js", "ui/src/__pycache__/index.html"),
-        ("ui/src/deck/texts.toml", "ui/src/dist/texts.toml"),
-        ("src/queue/messages.toml", "src/queue/draft.toml"),
-    ):
-        Path(new).parent.mkdir(exist_ok=True)
-        Path(old).rename(new)
-        assert named() == [lost + old, f"not tracked by git: {new}"]
-        Path(new).rename(old)
-    monkeypatch.setattr(os, "scandir", list_no_deck)
-    assert named() == [lost + "ui/src/deck/face.woff2", lost + "ui/src/deck/texts.toml"]
+    git(clone, "worktree", "add", "-q", "../tree")
+    app = "RITMELLI.FEATURES 1.2.3 link/ True site/ritmelli-page-"
+    whole = held("tree") | {"index.html": app.encode()}
+    del whole[".git"], whole[".gitignore"], whole[".gitattributes"]
+    planted(Path(), {"site/by_hand/file": ""})
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    for root in (clone.with_name("tree"), clone):
+        git(root, "sparse-checkout", "set", "--no-cone", "/*", "!/ui/src/deck/")
+        (root / "ui/src/main.js").unlink()
+        planted(root, dict.fromkeys(CHANGED, "changed("))
+        git(root, "add", "LICENSE", "src", "ui/index.html")
+        script = shutil.copy(Path(__file__).with_name("page.py"), root / "src")
+        argv = [sys.executable, script, f"../site/{root.name}", *OPTIONS]
+        subprocess.run(argv, cwd=root, check=True, timeout=10)
+        assert held(f"site/{root.name}") == whole
+    modes = {(path.is_file(), path.stat().st_mode) for path in Path("site").rglob("*")}
+    assert len(modes) == 2
 
 
-@pytest.mark.timeout(10)
-def test_a_run_that_fails_midway_leaves_the_folder_as_it_was_and_the_next_one_fills_it(
-    ui: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_run_that_fails_or_that_a_ctrl_c_stops_at_any_step_leaves_nothing_of_its_own(
+    clone: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    before = folders_and_files()
-    write, mkdir = Path.write_bytes, os.mkdir
+    mkdir, write = os.mkdir, Path.write_bytes
 
-    def write_to_a_full_disk(file: Path, content: bytes) -> int:
-        if file.name != "en.json":
-            return write(file, content)
-        raise OSError(errno.ENOSPC, "it failed")
-
-    def stop_after_the_folder_new(folder: Path, mode: int) -> None:
-        if folder.name != "new" and folder.parent.exists():
-            raise KeyboardInterrupt("it failed")
+    def mkdir_and_fail(folder: Path, mode: int) -> None:
         mkdir(folder, mode)
+        raise error
 
-    def stop_after_the_last_removal(folder: Path) -> None:
-        os.rmdir(folder)
-        if "index.html" in os.listdir(folder.parent):
-            raise KeyboardInterrupt("it failed")
+    def write_a_part_and_fail(file: Path, content: bytes) -> None:
+        write(file, content[:1])
+        raise error
 
-    failures = (
-        (Path, "write_bytes", write_to_a_full_disk),
-        (os, "mkdir", stop_after_the_folder_new),
-        (os, "rename", rename_until_served),
-        (Path, "rmdir", stop_after_the_last_removal),
-        *((os, "rename", partial(rename_all_but, name)) for name in TOP),
-    )
-    stops = (OSError, KeyboardInterrupt)
-    outs = ("new/deep", "empty")
-    for out, failure in itertools.product(outs, failures):
-        with monkeypatch.context() as broken, pytest.raises(stops, match="it failed"):
-            broken.setattr(*failure)
-            page.main([out, *OPTIONS])
-        assert folders_and_files() == before
-    for out in outs:
-        page.main([out, *OPTIONS])
-        assert held(Path(out)) == whole(ui)
+    def press_ctrl_c_and_clean(folder: Path, ignore_errors: bool) -> None:
+        signal.raise_signal(signal.SIGINT)
+        shutil.rmtree(folder, ignore_errors)
+
+    for kind in (OSError, ValueError, KeyboardInterrupt):
+        error = kind("it failed")
+        fail = mock.Mock(side_effect=error)
+        for step in (
+            (os, "mkdir", fail),
+            (os, "mkdir", mkdir_and_fail),
+            (page, "built", fail),
+            (Path, "write_bytes", write_a_part_and_fail),
+            (os, "rename", fail),
+        ):
+            with mock.patch.object(*step):
+                assert failed("new", *OPTIONS) == "it failed"
+    fail = mock.Mock(side_effect=KeyboardInterrupt)
+    with mock.patch.object(signal, "signal", fail), pytest.raises(KeyboardInterrupt):
+        page.main(["stopped", *OPTIONS])
+    monkeypatch.setattr(page, "rmtree", press_ctrl_c_and_clean)
+    page.main(["new", *OPTIONS])
+    assert [held("new"), held("stopped")] == [PAGE] * 2
+    assert sorted(os.listdir()) == ["clone", "new", "stopped"]
 
 
-def test_it_refuses_a_folder_a_version_or_a_link_that_it_cannot_use(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_a_run_leaves_the_page_that_another_one_wrote_meanwhile_as_it_is(
+    clone: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(tmp_path)
-    Path("full").mkdir()
-    Path("full/a").write_bytes(b"a")
-    refused: list[tuple[int | str | None, bool]] = []
+    rename, seen = os.rename, dict[Path, tuple[int, int]]()
+
+    def rename_after_another_run(old: Path, new: Path) -> None:
+        monkeypatch.setattr(os, "rename", rename)
+        monkeypatch.setattr(page, "built", mock.Mock(return_value=ANOTHER))
+        page.main([str(new), *OPTIONS])
+        seen.update(folders_and_files())
+        if new.name == "stopped":
+            raise KeyboardInterrupt
+        rename(old, new)
+
+    for out in ("new", "stopped"):
+        monkeypatch.setattr(os, "rename", rename_after_another_run)
+        with pytest.raises((OSError, KeyboardInterrupt)):
+            page.main([out, *OPTIONS])
+        theirs = {p: seen[p] for p in seen if "ritmelli-page-" not in p.parts[0]}
+        assert (folders_and_files(), held(out)) == (theirs, ANOTHER)
+
+
+def test_it_says_in_one_line_what_it_cannot_use_or_read_and_writes_nothing(
+    clone: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    Path("empty").mkdir()
+    planted(Path(), {"full/a": "a"})
+    refused: list[tuple[str, bool]] = []
     for text, argv in REFUSED:
-        with pytest.raises(SystemExit) as done:
-            page.main(argv)
-        last = capsys.readouterr().err.splitlines()[-1]
-        refused.append((done.value.code, text in last))
-    assert refused == [(2, True)] * len(REFUSED)
+        code = failed(*argv)
+        refused.append((code, text in capsys.readouterr().err.splitlines()[-1]))
+    assert refused == [("2", True)] * len(REFUSED)
+    with mock.patch.dict(os.environ, {"PATH": ""}):
+        told = [failed("new", *OPTIONS)]
+    (clone / ".git").rename("aside")
+    told.append(failed("new", *OPTIONS))
+    git(Path(), "init", "-q")
+    committed(Path(), {})
+    told.append(failed("new", *OPTIONS))
+    git(clone, "init", "-q")
+    told.append(failed("new", *OPTIONS))
+    needs = "no page written: it comes from the commit that this clone is on, and git"
+    assert told.pop(0) == f"{needs} is not on this PC"
+    assert [line.startswith(f"{needs} gives none: ") for line in told] == [True] * 3
+    assert "\n" not in "".join(told)
