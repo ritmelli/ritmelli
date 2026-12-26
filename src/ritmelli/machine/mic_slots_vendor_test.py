@@ -37,12 +37,13 @@ def test_a_vendor_effect_counts_on_the_single_slot_on_the_list_and_inside_a_host
         {EFX: [LAPTOP_EFX], MFX_LIST: 5},
         {EFX: "", SFX: LAPTOP_EFX},
         {EFX: LAPTOP_EFX, EFX_LIST: 0, MFX: 5, MFX_LIST: [ECHO_MFX]},
+        {EFX: LAPTOP_EFX, EFX_LIST: [FILTER_CLSID], MFX_LIST: [FILTER_CLSID, ECHO_MFX]},
     ]
     names = [str(number) for number in range(len(slots))]
     for name, each in zip(names, slots, strict=True):
         reg.mic(each, name)
     none, both = (False, False), (True, True)
-    vendor = [none, (True, False), (False, True), both, none, none, none, both]
+    vendor = [none, (True, False), (False, True), both, none, none, none, both, both]
     reg.opened.clear()
     assert [mic_slots.vendor_effects(name) for name in names] == vendor
     assert mic_slots.hosts_in_use() == 0

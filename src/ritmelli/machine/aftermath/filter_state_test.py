@@ -124,15 +124,16 @@ def test_the_next_turn_tells_each_change_also_one_back_from_the_middle_of_a_setu
         reg.SetValueEx(key, "DeviceState", 0, DWORD, 2)
     reg.DeleteValue(reg.OpenKey("HKLM", SAVED_KEY), f"{mic_slots.HOSTED}1")
     app.turn()
-    for built in (dll(PDB), dll(PDB).replace(b"\x33\x22\x11\x00", bytes(4))):
+    other = dll(PDB).replace(b"\x33\x22\x11\x00", bytes(4))
+    for built in (dll(PDB), other, dll()):
         (folder / "micfx.dll").write_bytes(built)
         app.turn()
     after, inactive = COUNTS | {"with_filter": 6}, dict.fromkeys(COUNTS, 0)
     middle, one_host = after | {"with_vendor_efx": 3}, inactive | {"hosts": 1}
     counts = [told["numbers"] for told in recorded[:5]]
     assert counts == [COUNTS, middle, after, COUNTS, one_host]
-    ids = [told["debug_id"] for told in recorded[5:]]
-    assert ids == [DEBUG_ID, f"00000000{DEBUG_ID[8:]}"]
+    ids = [(told["numbers"]["size"], told.get("debug_id")) for told in recorded[5:]]
+    assert ids == [(SIZE, each) for each in (DEBUG_ID, f"00000000{DEBUG_ID[8:]}", None)]
 
 
 def test_a_count_that_windows_refuses_is_left_out_until_it_can_be_read(

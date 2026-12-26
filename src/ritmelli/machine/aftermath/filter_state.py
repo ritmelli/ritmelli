@@ -24,11 +24,11 @@ def _tell(_opening: Opening, debug_id: str | None, /, **numbers: int) -> None:
 @reads("filter_state")
 def filter_state(opening: Opening, _bookmark: Json, /) -> None:
     """It tells when the app opens, and at each turn that finds another DLL or count: a
-    turn can fall in the middle of a mic setup, and the next one puts it right. It keeps
-    no bookmark, since a report has the numbers of the run that is open. With no DLL, or
-    a damaged one, only the counts are told. A count is left out when Windows refuses
-    it, or when `has_filter` breaks on a list of another type. An app with no folder of
-    the filter next to it, such as one run from the source, tells nothing."""
+    turn can fall inside a mic setup, and the next one puts it right. It keeps no
+    bookmark, since a report has the numbers of the open run. With no DLL, or a damaged
+    one, only the counts are told. A microphone that Windows refuses is not counted. A
+    count of effects or of hosts is left out when it refuses one, or when `has_filter`
+    breaks on a list of another type. With no folder of the filter, nothing is told."""
     dll = opening.app / FILTER_DLL
     if not dll.parent.is_dir():
         return
