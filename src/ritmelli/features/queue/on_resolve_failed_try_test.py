@@ -12,6 +12,7 @@ from ritmelli.kernel import Outcome, Rejected, Result, State, message
 from ritmelli.sources.effects import Resolve, ResolveFailed
 
 OFFLINE = ResolveFailed(Resolve(DROPPED.ref, lane="deck.load"), "offline")
+ONE = Track("youtube:bbbbbbbbbbb", "One")
 SIMILAR = State().put(replace(LOADING, track=replace(DROPPED, similar=True)))
 NEXT = tuple(
     Entry(f"q{n}", f"youtube:similar000{n}", f"Similar {n}", similar=True)
@@ -41,12 +42,11 @@ def test_a_failed_try_with_another_left_asks_it_on_the_lane_and_keeps_the_reply(
 
 
 def test_the_third_similar_track_that_fails_in_a_row_stops_the_deck_and_waits() -> None:
-    one = Track("mock:one", "One")
-    start = SIMILAR.put(QueueState(items=NEXT, history=(one,)))
+    start = SIMILAR.put(QueueState(items=NEXT, history=(ONE,), played=(ONE.ref,)))
     first = resolve_failed(start, OFFLINE).state
     second = resolve_failed(first, OFFLINE).state
-    played = (DROPPED.ref, NEXT[0].ref, NEXT[1].ref)
-    left = QueueState(items=NEXT[2:], history=(one,), played=played)
+    played = (ONE.ref, DROPPED.ref, NEXT[0].ref, NEXT[1].ref)
+    left = QueueState(items=NEXT[2:], history=(ONE,), played=played)
     after = State().put(left).put(AutoplayState(last_similar=NEXT[1].ref))
     assert resolve_failed(second, OFFLINE) == waits(after, "Similar 3")
 
@@ -66,10 +66,9 @@ def test_the_track_tried_after_the_wait_waits_again_when_it_fails() -> None:
 
 
 def test_a_song_passed_over_while_a_link_played_counts_once_on_the_deck() -> None:
-    one = Track("youtube:bbbbbbbbbbb", "One")
     link = Track("youtube:https://soundcloud.com/artist/track", "Link")
     on_air = State().put(PlaybackState(link, "playing"))
-    for history, before in (((one,), (one.ref,)), ((), ())):
+    for history, before in (((ONE,), (ONE.ref,)), ((), ())):
         queue = QueueState(items=NEXT, history=history, played=before)
         passed = passed_over(on_air.put(queue))
         assert passed is not None
