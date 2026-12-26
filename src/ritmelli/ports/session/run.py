@@ -1,7 +1,9 @@
 import contextlib
 import json
 import sys
+import threading
 from collections.abc import Callable
+from queue import SimpleQueue
 from typing import NamedTuple, get_args
 
 from ritmelli import diagnostics
@@ -55,36 +57,44 @@ class SessionChild:
         self.effect = effect
         self.emit = emit
         self.over = False
+        self.emitting = threading.Lock()
+        self.unsent = SimpleQueue[str | None]()
         self.child = open_child(app_argv("--session"), self.heard, said, None)
+        threading.Thread(target=self.write, daemon=True).start()
 
     def heard(self, line: str | None) -> None:
-        if self.over:
-            return
         match ["ended", "crashed"] if line is None else line.split():
             case ["linked"]:
-                self.emit(SessionLinked(self.effect))
+                event = SessionLinked(self.effect)
             case ["lost"]:
-                self.emit(SessionLost(self.effect))
+                event = SessionLost(self.effect)
             case ["voice", "open"]:
-                self.emit(SessionVoiceChanged(self.effect, None))
+                event = SessionVoiceChanged(self.effect, None)
             case ["voice", blocked]:
-                self.emit(SessionVoiceChanged(self.effect, blocked))
+                event = SessionVoiceChanged(self.effect, blocked)
             case ["ended", reason]:
-                self.over = True
-                self.emit(SessionEnded(self.effect, REASONS.get(reason, "failed")))
+                event = SessionEnded(self.effect, REASONS.get(reason, "failed"))
             case _:
                 log_unknown_line()
+                return
+        with self.emitting:
+            if not self.over:
+                self.over = isinstance(event, SessionEnded)
+                self.emit(event)
 
-    def tell(self, line: str) -> None:
-        """A child that already quit is not told: the end of its output says so."""
+    def write(self) -> None:
+        """The only thread that writes to the child or closes its input: one that does
+        not read holds both. A child that quit is not told: its output already ended."""
         with contextlib.suppress(OSError):
-            self.child.send(line)
+            while (line := self.unsent.get()) is not None:
+                self.child.send(line)
+        self.child.close()
 
     def leave(self, *orders: str) -> None:
-        self.over = True
-        for order in orders:
-            self.tell(order)
-        self.child.close()
+        with self.emitting:
+            self.over = True
+        for order in (*orders, None):
+            self.unsent.put(order)
         if self.child.wait(SESSION_STOP_S) is None:
             self.child.kill()
             self.child.wait(SESSION_STOP_S)
@@ -126,7 +136,7 @@ def open_session(effect: OpenSession, emit: Emit, /) -> None:
         emit(SessionEnded(effect, "crashed"))
         raise
     asked = {"invite": effect.invite, "voice": effect.voice}
-    session_child.tell(json.dumps({**given[0]._asdict(), **asked}))
+    session_child.unsent.put(json.dumps({**given[0]._asdict(), **asked}))
     session_children.append(session_child)
     if prepared is None:
         leave()
@@ -140,4 +150,4 @@ def close_session(_effect: CloseSession, _emit: Emit, /) -> None:
 @runs(SetSessionVoice, rail="general")
 def set_session_voice(effect: SetSessionVoice, _emit: Emit, /) -> None:
     for session_child in session_children:
-        session_child.tell("voice on" if effect.on else "voice off")
+        session_child.unsent.put("voice on" if effect.on else "voice off")
