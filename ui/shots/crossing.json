@@ -1,0 +1,23 @@
+{
+  "library": {"youtube_down": true, "unread": ["library/shelf.json"], "shelf": [
+    {"id": "r1", "title": "One", "duration": 237.52, "youtube_id": null, "thumb": null, "channel": "First", "added": "2026-01-01T00:00:00+00:00"},
+    {"id": "r2", "title": "Two", "duration": 193.14, "youtube_id": null, "thumb": null, "channel": "Second", "added": "2026-01-01T00:00:00+00:00"},
+    {"id": "r3", "title": "Three", "duration": 200.0, "youtube_id": null, "thumb": null, "channel": "Third", "added": "2026-01-01T00:00:00+00:00"}
+  ]},
+  "playback": {"track": {"ref": "shelf:r2", "title": "Two", "channel": "Second", "duration": 193.14}, "status": "playing", "anchor": {"frame": 0, "seconds": 104.14}},
+  "queue": {
+    "items": [{"qid": "q2", "ref": "shelf:r3", "title": "Three", "channel": "Third", "duration": 200.0}],
+    "history": [{"ref": "shelf:r1", "title": "One", "channel": "First", "duration": 237.52}],
+    "next_qid": 3
+  },
+  "transition": {"stage": "overlap", "done": {
+    "beat": true, "at": 235.55864, "start": 103.12, "cross": 235.55, "speed": 1.016669332906735, "held": 2.0003125,
+    "ramp": 16.667416666666668, "lift": 0.016670463999616913, "fade_out": 2.01, "fade_in": 0.008645833333333333,
+    "hold_out": 0.008645833333333333, "in_level": 0.5, "full_at": 0.25866666666666666, "bass": [0.008645833333333333, 0.25866666666666666],
+    "grid_out": {"bpm": 119.98080307150856, "period": 0.50008, "phase": 231.91266666666667, "start": 217.09, "end": 237.09},
+    "grid_in": {"bpm": 118.01359516616314, "period": 0.508416, "phase": 103.48057872340426, "start": 103.12, "end": 123.12},
+    "reason": null
+  }},
+  "telemetry": {"choice": "off", "text_version": "2"},
+  "window": {"chromeless": true}
+}

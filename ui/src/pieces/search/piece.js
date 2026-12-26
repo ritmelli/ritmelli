@@ -10,7 +10,7 @@ import { pressUnderFinger } from "../press.js";
 import { noticeQueued } from "../queue/queued.js";
 import { quick, short as shortSound } from "../quick/piece.js";
 import { refract } from "../refraction.js";
-import { paintSave, pressSave, saveButton, saveLook, videoOf, videoOn } from "../save/button.js";
+import { downloadOf, paintSave, pressSave, saveButton, saveLook, videoOf } from "../save/button.js";
 import { seen } from "../seen.js";
 import "../sheen.js";
 import { askRecordMenu, HAS_MENU } from "../shelf/menu.js";
@@ -398,8 +398,24 @@ export function mount(root, { send, mirror, t }) {
     return true;
   }
 
+  /**
+   * The song a ref plays, by one text for a row, the deck and the queue. A ref of the shelf names its record, whose id
+   * is the id of its video. Any other plays its resolved video, or with none the video or link it names, and one that
+   * was downloaded gives the id of the record it brought, also after the record is deleted.
+   * @param {string} ref
+   * @param {string | null} [video]
+   */
+  function songOf(ref, video) {
+    if (ref.startsWith("shelf:")) return ref.slice("shelf:".length);
+    const named = video || videoOf(ref);
+    return downloadOf(mirror.state, named)?.record_id ?? named;
+  }
+
+  /** A row is on the deck when the deck names its video or its link, or plays its song. */
   function mark() {
     const deck = mirror.state.playback;
+    const track = deck?.track;
+    const playing = track && songOf(track.ref, track.video);
     for (const save of /** @type {NodeListOf<HTMLButtonElement>} */ (list.querySelectorAll(".save"))) {
       const { video = "", title = "" } = save.dataset;
       const { look: saveState, percent } = saveLook(mirror.state, video);
@@ -409,8 +425,9 @@ export function mount(root, { send, mirror, t }) {
       const li = /** @type {HTMLElement} */ (save.parentElement);
       const line = /** @type {HTMLElement} */ (li.querySelector(".line"));
       const from = /** @type {HTMLElement} */ (li.querySelector(".from"));
-      const rowStatus =
-        deck?.track && (deck.track.video === video || deck.track.ref === `youtube:${video}`) ? deck.status : "ended";
+      const ref = `youtube:${video}`;
+      const same = track?.video === video || track?.ref === ref || songOf(ref) === playing;
+      const rowStatus = deck && same ? deck.status : "ended";
       const failed = saveState === "retry";
       li.toggleAttribute("data-on-deck", rowStatus !== "ended");
       li.toggleAttribute("data-loading", rowStatus === "loading");
@@ -443,9 +460,9 @@ export function mount(root, { send, mirror, t }) {
     const items = mirror.state.queue?.items ?? [];
     for (const queue of /** @type {NodeListOf<HTMLElement>} */ (roll.querySelectorAll(".queue"))) {
       const { ref = "", title = "" } = queue.dataset;
-      const video = videoOn(mirror.state, ref);
+      const song = songOf(ref);
       const same = (/** @type {(typeof items)[number]} */ each) =>
-        each.ref === ref || (video !== "" && videoOn(mirror.state, each.ref, each.video) === video);
+        each.ref === ref || songOf(each.ref, each.video) === song;
       const queued = items.some(same);
       queue.toggleAttribute("data-queued", queued);
       queue.setAttribute("aria-label", t(queued ? "search.result.queued_label" : "search.result.queue", { title }));
