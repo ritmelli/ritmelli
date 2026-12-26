@@ -128,7 +128,8 @@ def test_a_state_swapped_for_a_bigger_one_as_it_opens_is_held_to_the_limit(
 ) -> None:
     """Windows refuses the swap of an open file, so it closes before the decoding."""
     bigger, next_ = tmp_path / "bigger", tmp_path / "next"
-    small, app = caused("LookupError"), Opening(tmp_path, mock.Mock())
+    small = state(tmp_path, LookupError(), nova={"versao": "x", "notas": "x"}, log="x")
+    app = Opening(tmp_path, mock.Mock())
     opened(tmp_path, None)
     for file in (tmp_path / "atualizacao" / run_state.NAME, next_):
         file.write_bytes(small)
