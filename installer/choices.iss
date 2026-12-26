@@ -1,8 +1,8 @@
 ﻿; The page with the whole privacy policy, included by ritmelli.iss: after the license of the voices,
 ; and only for reading. The text is the one of PRIVACIDADE.md, without the Markdown and with each
 ; link as its address: choices_test.py compares the two. The e-mail of the contact stays only in
-; PRIVACIDADE.md, and the page links to it. In silence, as the update task runs the setup, there is
-; no page.
+; PRIVACIDADE.md, and the page links to it. In silence, as the update task runs the setup, Inno
+; shows no page.
 
 ; the sections of the page, in order: <name>Title and <name>Text of [CustomMessages]. In a text, %n
 ; starts a paragraph, and "%n- " an item of a list
@@ -39,7 +39,7 @@ pt.InternetText=O Ritmelli é executado no seu computador, e o seu celular se co
   pasta do Ritmelli), que preveem a coleta de dados de uso pela Microsoft.
 pt.UsageDataTitle=Dados de uso e relatórios de erro
 pt.UsageDataText=A tela do Ritmelli pergunta e guarda localmente a sua escolha sobre o envio de dados de uso e \
-  relatórios de erro (que você pode alterar depois em Microfone e fone). \
+  relatórios de erro (que você pode alterar depois em Dispositivos de áudio). \
   %nA partir da versão 1.0.0, o Ritmelli não envia dados de uso nem relatórios de erro, mesmo com a escolha ligada. \
   Quando o envio voltar, este texto será atualizado antes, na mesma versão. \
   %nAs versões até a 0.7.0 enviavam, com a escolha ligada, dados anônimos de uso (como uso diário, efeitos de voz, \
@@ -76,7 +76,7 @@ en.InternetText=Ritmelli runs on your computer, and your phone talks to it direc
   the Ritmelli folder), which provide for Microsoft collecting usage data.
 en.UsageDataTitle=Usage data and error reports
 en.UsageDataText=Ritmelli's interface asks and saves your choice about sending usage data and error reports locally \
-  (you can change it later in Mic and headphones). \
+  (you can change it later in Audio devices). \
   %nFrom version 1.0.0, Ritmelli does not send usage data or error reports, even when that option is turned on. When \
   sending returns, this policy will be updated first, in the same version. \
   %nVersions up to 0.7.0 sent, when that option was turned on, anonymous usage data (such as daily use, voice effects, \
@@ -131,8 +131,6 @@ var
   Rtf: String;
   I: Integer;
 begin
-  if WizardSilent then
-    Exit;
   Rtf := '{\rtf1\ansi\deff0{\fonttbl{\f0 ' + WizardForm.Font.Name + ';}}\f0';
   Sections := StringSplit('{#PolicySections}', [';'], stExcludeEmpty);
   for I := 0 to GetArrayLength(Sections) - 1 do

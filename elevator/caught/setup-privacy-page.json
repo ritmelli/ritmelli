@@ -2,5 +2,5 @@
   "caught": [
     {"file": "installer/choices_test.py", "rule": "uv run pytest", "time": "2026-12-26T14:07:57+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "c2c0666777494836e0be4efe187012f4506a90bbc71056c8696c2245bdb7a48f"
+  "fingerprint": "e6a8f3ff9a04a57701313d9987e9b9e4f701b624fc26eedabf33afbd4871059c"
 }
