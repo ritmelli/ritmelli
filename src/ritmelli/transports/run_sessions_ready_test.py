@@ -3,11 +3,13 @@ from collections.abc import Callable, Iterator
 from http.client import HTTPResponse
 from pathlib import Path
 from queue import SimpleQueue
-from typing import Any
+from typing import Any, get_args
 from unittest.mock import Mock
 
 import pytest
 
+from ritmelli.audio.raw_voice.gate import Blocked
+from ritmelli.features.session.on_session_voice_changed_test import SAID
 from ritmelli.ports.invite import run as invite
 from ritmelli.ports.invite.run_test import GOOD, INVITE, Relay
 from ritmelli.ports.process.child import app_argv
@@ -91,3 +93,7 @@ def test_nothing_the_settings_file_holds_of_a_session_comes_in(
     empty = {"offer": None, "current": None, "ended": None}
     assert now["state"]["session"] == {"ready": True, "voice_ready": True, **empty}
     assert (now["state"]["mix"]["volume"], capsys.readouterr().err) == (0.25, "")
+
+
+def test_the_alert_has_an_answer_to_each_reason_of_the_gate_and_to_no_other() -> None:
+    assert {*get_args(Blocked)} == {*SAID} - {"of_a_newer_version", None}

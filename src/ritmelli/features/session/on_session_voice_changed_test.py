@@ -2,8 +2,9 @@ from dataclasses import replace
 
 from ritmelli.features.session.on_session_ended_test import OPEN, QUIET, because
 from ritmelli.features.session.on_session_voice_changed import session_voice_changed
+from ritmelli.features.session.session_voice_test import talking
 from ritmelli.features.session.state import Current, Offer, SessionState
-from ritmelli.kernel import Message, Outcome, Result, State, message
+from ritmelli.kernel import Outcome, Result, State, message
 from ritmelli.ports.session.effects import SessionVoiceChanged
 
 SAID = {
@@ -19,10 +20,6 @@ SAID = {
 }
 
 
-def on(voice: bool, text: Message | None) -> State:
-    return State().put(SessionState(current=Current("Here", "on", voice, text)))
-
-
 def after(start: State) -> list[Outcome[Result]]:
     events = [SessionVoiceChanged(OPEN, blocked) for blocked in SAID]
     return [session_voice_changed(start, event) for event in events]
@@ -30,9 +27,9 @@ def after(start: State) -> list[Outcome[Result]]:
 
 def test_only_a_reason_the_person_can_fix_is_said_in_place_of_the_one_before() -> None:
     texts = SAID.values()
-    muted = on(False, because("windows_mute"))
-    assert after(on(True, None)) == [Outcome(on(True, text)) for text in texts]
-    assert after(muted) == [Outcome(on(False, text)) for text in texts]
+    goes, muted = talking(True, False), talking(False, False, because("windows_mute"))
+    assert after(goes) == [Outcome(talking(True, False, text)) for text in texts]
+    assert after(muted) == [Outcome(talking(False, False, text)) for text in texts]
 
 
 def test_the_rest_of_the_session_stays_as_it_is() -> None:
