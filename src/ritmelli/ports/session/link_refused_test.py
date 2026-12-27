@@ -1,5 +1,6 @@
 import json
 from operator import methodcaller
+from unittest.mock import patch
 
 from ritmelli.ports.session.from_server import Welcome
 from ritmelli.ports.session.from_server_test import GIVEN, LATER, LATER_END
@@ -29,7 +30,8 @@ def test_a_message_that_breaks_the_protocol_ends_the_session() -> None:
         assert told(text, WELCOME) == ["refused", 4400]
         assert told(WELCOME, text, END) == [UP, "refused", 4400]
     wrong = {b'\x82\x0d{"type": "a"}': 4400, b"\x81\x01\xff": 1007, b"\xf1\x00": 1002}
-    for frame, code in [*wrong.items()]:
+    wrong[b"\x81\x7e" + (8193).to_bytes(2)] = 1009
+    for frame, code in wrong.items():
         assert told(WELCOME, methodcaller("write", frame)) == [UP, "refused", code]
 
 
@@ -40,8 +42,6 @@ def test_a_message_past_the_limit_of_bytes_ends_the_session() -> None:
         for long in (text.ljust(8193), text.ljust(9 * 1024)):
             assert told(long, WELCOME, packs=packs) == ["refused", 1009]
             assert told(WELCOME, long, END, packs=packs) == [UP, "refused", 1009]
-    past = methodcaller("write", b"\x81\x7e" + (8193).to_bytes(2))
-    assert told(WELCOME, past) == [UP, "refused", 1009]
 
 
 def test_an_end_of_the_relay_is_final_before_and_after_its_welcome() -> None:
@@ -51,7 +51,8 @@ def test_an_end_of_the_relay_is_final_before_and_after_its_welcome() -> None:
         assert told(WELCOME, text, END) == [*heard, 1000]
         framed = b"\x81\x7e" + len(text).to_bytes(2) + text.encode()
         for last in (framed, PING * 2 + framed):
-            assert told(last=last)[:1] == [due]
+            with patch("aiohttp.ClientWebSocketResponse.send_str", side_effect=OSError):
+                assert told(last=last)[:1] == [due]
             assert told(WELCOME, last=last)[:3] == heard
 
 

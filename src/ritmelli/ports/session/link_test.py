@@ -60,12 +60,11 @@ class Scripted(RawTestServer):
 def use(relay: RawTestServer | Relay, used: Callable[[New], Awaitable[None]]) -> None:
     async def connect(asked: ClientRequest, send: ClientHandlerType) -> ClientResponse:
         assert asked.ssl is True
-        reply = await send(asked)
+        conn = (reply := await send(asked)).connection
         if isinstance(relay, Scripted) and relay.frames == STALLED:
-            out = reply.connection and reply.connection.protocol
-            assert out is not None and out.transport
-            out.transport.set_write_buffer_limits(2**26)
-            out.pause_writing()
+            assert conn and conn.protocol is not None and conn.transport
+            conn.transport.set_write_buffer_limits(2**26)
+            conn.protocol.pause_writing()
         return reply
 
     async def served() -> None:
