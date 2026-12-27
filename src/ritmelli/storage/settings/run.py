@@ -73,11 +73,17 @@ def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
             return {}, {}
 
 
-def _theirs(held: disk.Held, seen: disk.Held, theirs: Settings, /) -> Settings:
-    """What another program has in the file: the settings of held, once it opens and is
-    not what the run saw last."""
-    settings = theirs if held == seen else _settings(held)
-    return theirs if isinstance(settings, disk.Unreadable) else settings
+def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
+    """What another program has in the file, after the looks of a save. A look that is
+    refused, one that finds what the look before it found, or the bytes the run knows,
+    and a file that does not open change nothing."""
+    theirs = now.theirs
+    read = (held for held in looks if not isinstance(held, disk.Unreadable))
+    for seen, held in pairwise((now.known, *read)):
+        settings = theirs if held == seen else _settings(held)
+        if not isinstance(settings, disk.Unreadable):
+            theirs = settings
+    return theirs
 
 
 def opened(
@@ -147,10 +153,8 @@ def save_settings(effect: SaveSettings, _emit: Emit, /) -> None:
         )
     now.values[effect.name] = effect.value
     held = [disk.contents(now.path)]
-    theirs = _theirs(held[0], now.known, now.theirs)
+    theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
     disk.write_bytes(now.path, data, lambda: held.append(disk.contents(now.path)))
-    for seen, each in pairwise(held):
-        theirs = _theirs(each, seen, theirs)
-    memory[0] = now._replace(known=data, theirs=theirs)
+    memory[0] = now._replace(known=data, theirs=_theirs(now, held))
