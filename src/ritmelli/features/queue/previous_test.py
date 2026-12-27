@@ -6,6 +6,7 @@ from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.ops.went_back import WentBack
 from ritmelli.features.queue.previous import Previous
 from ritmelli.features.queue.state import Entry, QueueState
+from ritmelli.features.transition.ops.no_burst_test import BACK, only_after_mark
 from ritmelli.features.transition.state import DeckChanged
 from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
@@ -57,6 +58,7 @@ def test_a_record_on_the_deck_reads_its_second_or_with_no_history_starts_over() 
         effects=(SeekDeck(0.0),),
         result=WentBack("start"),
     )
+    only_after_mark(run(BACK, Previous()), SeekDeck(0.0))
 
 
 def test_while_it_loads_it_goes_back_up_to_3_s_and_otherwise_starts_over() -> None:

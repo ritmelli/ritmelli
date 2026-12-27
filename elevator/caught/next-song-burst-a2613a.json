@@ -6,5 +6,5 @@
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-26T21:49:50+00:00", "tool": "lint-imports"},
     {"file": "", "rule": "uv run python tools/proof/prove.py", "time": "2026-12-27T18:59:25+00:00", "tool": "python tools/proof/prove.py"}
   ],
-  "fingerprint": "ccd085e84099953aefcf02a90817c3db4c4ca5c864c9b7d6644d4133fcad520f"
+  "fingerprint": "36e2df091dab931b46fbcc2b8ef7c7650fee7b3733a6158cd7f07baaea8586d6"
 }

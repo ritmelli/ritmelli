@@ -8,6 +8,6 @@ def no_burst(state: State, /) -> State:
     transition = state[TransitionState]
     if transition.burst is None:
         return state
-    if transition.burst == "changed":
-        transition = replace(transition, stage="due", qid=None)
+    if transition.stage in ("due", "finding"):
+        transition = replace(transition, stage="idle", qid=None)
     return state.put(replace(transition, burst=None))
