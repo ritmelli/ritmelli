@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/features/library/delete.py", "rule": "W505", "time": "2026-12-27T01:48:28+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "85f4bf01da185eac1eb5f031b650d67d15442dd69d9d4f0e3d85d4e9d9481909"
+}
