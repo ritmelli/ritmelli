@@ -13,8 +13,6 @@ from ritmelli.ports.sound_device.effects import DeviceListChanged
 @on(DeviceListChanged)
 def device_list_changed(state: State, event: DeviceListChanged, /) -> Outcome[Result]:
     done = _listed(state, event)
-    if not event.inputs:
-        return done
     devices = done.state[DevicesState]
     after, effects = done.state.put(replace(devices, mics_waiting=())), done.effects
     for mic in devices.mics_waiting:
