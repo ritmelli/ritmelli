@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from ritmelli.features.library.state import LibraryState
-from ritmelli.features.playback.ops.filled import untitled
+from ritmelli.features.playback.ops.filled import filled
 from ritmelli.features.playback.state import Track
 from ritmelli.features.queue.ops.retire import VIDEO_KEY
 from ritmelli.features.queue.ops.video_of import video_of
@@ -18,13 +18,6 @@ def as_record[T: (Entry, Track)](state: State, each: T, /) -> T:
         saved = f"youtube:{record.youtube_id}"
         by_link = record.id in brought and VIDEO_KEY.fullmatch(saved)
         if saved == video or by_link:
-            return replace(
-                each,
-                ref=f"shelf:{record.id}",
-                title=record.title if untitled(each) else each.title,
-                duration=each.duration or record.duration,
-                channel=each.channel or record.channel,
-                thumb=each.thumb or record.thumb,
-                tempo=each.tempo or record.tempo,
-            )
+            tempo = each.tempo or record.tempo
+            return replace(filled(each, record), ref=f"shelf:{record.id}", tempo=tempo)
     return each

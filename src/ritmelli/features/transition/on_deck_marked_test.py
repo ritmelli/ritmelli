@@ -6,6 +6,7 @@ from ritmelli.audio.effects import DeckMarked, MarkDeck
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.on_audio_found import audio_found
+from ritmelli.features.transition.on_deck_handed_over_test import THREE
 from ritmelli.features.transition.on_deck_marked import deck_marked
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import Effect, Outcome, State
@@ -49,10 +50,9 @@ def test_a_mark_that_comes_after_the_transition_left_waiting_does_nothing() -> N
 @pytest.mark.parametrize("similar", [False, True])
 def test_a_saved_song_is_prepared_from_its_file_as_its_record(similar: bool) -> None:
     two = Entry("q2", "youtube:bbbbbbbbbbb", "Two", 180.0, similar=similar)
-    three = Entry("q3", "mock:three", "Three")
     record, find = replace(two, ref="shelf:r2"), FindAudio("r2", lane="transition.next")
-    marked = deck_marked(SAVED.put(QueueState(items=(two, three))), MARKED)
-    found = SAVED.put(QueueState(items=(record, three)))
+    marked = deck_marked(SAVED.put(QueueState(items=(two, THREE))), MARKED)
+    found = SAVED.put(QueueState(items=(record, THREE)))
     finding = TransitionState(stage="finding", qid="q2")
     assert marked == Outcome(found.put(finding), effects=(find,))
     prepared = audio_found(marked.state, AudioFound(find, "memory:shelf:r2")).state
