@@ -177,9 +177,11 @@ def test_close_ends_every_child_tells_no_request_it_cuts_and_lets_a_later_one_op
 
     monkeypatch.setattr(sys, "stderr", SimpleNamespace(write=write))
     children.once("fake", HANG, None, told.append, told.append)
+    children.ask("fake", ECHO, OPENS_S)
+    assert hangs.acquire(timeout=OPENS_S)
     asking = threading.Thread(target=ask, daemon=True)
     asking.start()
-    assert all(hangs.acquire(timeout=OPENS_S) for _ in ("once", "ask"))
+    assert hangs.acquire(timeout=1.0)
     kill, ends_heard = Child.kill, list[bool]()
 
     def killed(child: Child, cause: Any = "app") -> None:
