@@ -86,7 +86,7 @@ const tell = EventSource.prototype.tell;
 EventSource.prototype.tell = function(name, data) {
   if (name === "state") {
     data.rev = ref === "shelf:one" ? 1 : 2;
-    data.state.playback = { track: { ref }, status: "paused", starting: false };
+    data.state.playback = { track: { ref }, starting: false };
   }
   tell.call(this, name, data);
 };
@@ -96,13 +96,13 @@ function read(cmd, args) {
 }
 let before;
 mirror.subscribe(() => {
-  if (!mirror.online) before = mirror.state;
   if (before && mirror.online === releaseOnline) gate.resolve();
   ask({ mirror, send: read });
 });
 await pass(1);
+before = mirror.state;
 closed = true;
-await pass(4);
+await pass(outage);
 say(mirror.online, sent);
 ref = back;
 slow = 200;
@@ -112,9 +112,15 @@ await other;
 say(mirror.online, sent, waveOf(ref)?.count);
 """
     for back in ("shelf:one", "shelf:two"):
-        for online in ("false", "true"):
-            setup = f'const back = "{back}", releaseOnline = {online};'
-            assert ran(setup + scenario) == [[False, 0], [back, True], [True, 1, 1]]
+        for outage, online in ((4, "false"), (4, "true"), (0.5, "true")):
+            setup = (
+                f'const back = "{back}", outage = {outage}, releaseOnline = {online};'
+            )
+            assert ran(setup + scenario) == [
+                [outage == 0.5, 0],
+                [back, True],
+                [True, 1, 1],
+            ]
 
 
 def test_a_returning_record_needs_one_read_and_a_queued_stream_keeps_growing() -> None:
