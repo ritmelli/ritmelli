@@ -3,15 +3,17 @@ import os
 import random
 from contextlib import suppress
 from dataclasses import dataclass, field
+from errno import ENOSPC
 from pathlib import Path
 
 import pytest
 
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.kernel import State
+from ritmelli.storage import disk
 from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
-from ritmelli.storage.shelf.waiting_test import IDS, ONE, events, hold, record
+from ritmelli.storage.shelf.waiting_test import IDS, ONE, events, hold, record, saved
 
 ENDS = ("close", "cut the power")
 
@@ -72,9 +74,9 @@ class Used:
     def save(
         self, files: tuple[AudioFile, ...] = (), waiting: tuple[str, ...] = ()
     ) -> None:
-        saved = SaveShelf((*self.shelf.values(),), files, waiting)
+        effect = SaveShelf((*self.shelf.values(),), files, waiting)
         with suppress(PermissionError):
-            run.save_shelf(saved, events.append)
+            run.save_shelf(effect, events.append)
 
     def open(self) -> None:
         now = run.memory[0]
@@ -130,3 +132,19 @@ def test_any_order_of_actions_deletes_only_what_the_app_deleted_and_all_of_it(
             assert app.there().keys() - app.kept.keys() <= app.unsaid
             ended += not app.unsaid
     assert ended > 100
+
+
+@pytest.mark.parametrize("missing", [0, 1])
+def test_on_a_full_disk_a_file_goes_first_only_when_the_list_fits_in_its_room(
+    missing: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    audio = tmp_path / "library" / f"{ONE}.webm"
+    saved(tmp_path, ONE)
+    after = disk.encoded({"version": 1, "records": [], "imported": []})
+    audio.write_bytes(after[missing:])
+    run.save_shelf(SaveShelf((), waiting=(ONE,)), events.append)
+    run.delete_audio(DeleteAudio(ONE, in_use=True), events.append)
+    hold(monkeypatch, run.NAME, code=ENOSPC)
+    with pytest.raises(OSError):
+        run.audio_released(AudioReleased(str(audio)), events.append)
+    assert audio.exists() == bool(missing)

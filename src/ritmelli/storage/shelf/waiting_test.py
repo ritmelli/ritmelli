@@ -113,16 +113,13 @@ def test_a_file_waits_while_a_shelf_file_does_not_open(tmp_path: Path) -> None:
     assert shelf_file_of(tmp_path) == {"version": 1, "records": [], "imported": []}
 
 
-@pytest.mark.parametrize(
-    ("code", "long", "goes"),
-    [(ENOSPC, 99, True), (ENOSPC, 1, False), (EACCES, 99, False)],
-)
+@pytest.mark.parametrize(("code", "goes"), [(ENOSPC, True), (EACCES, False)])
 def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
-    code: int, long: int, goes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    code: int, goes: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     saved(tmp_path, *IDS)
     for name in IDS:
-        (tmp_path / "library" / f"{name}.webm").write_text(name * long, "utf-8")
+        (tmp_path / "library" / f"{name}.webm").write_text(name * 99, "utf-8")
     tried: list[float] = []
     write, audio = disk.write, tmp_path / "library" / f"{ONE}.webm"
 
@@ -145,7 +142,7 @@ def test_a_file_goes_before_the_disk_says_its_record_left_only_to_make_room(
     left = () if goes else IDS
     assert tuple(each.id for each in state[LibraryState].shelf) == left
     assert {each.stem for each in audio.parent.glob("*.webm")} == {*left}
-    said = f"library/shelf.json is not saved. [Errno {code}] refused"
+    said = "library/shelf.json is not saved. [Errno 13] refused"
     assert (closed, notes) == (() if goes else (said,), ())
     assert tried == [disk.TRIES] * (5 if goes else 3) + [1] + [disk.TRIES] * goes
 
