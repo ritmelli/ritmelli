@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/commands_property_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-26T21:38:26+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "2c29fd8934d065d511ba778ab255ddd63c5d6a999cfb2c72560808f6cc074dc7"
+}

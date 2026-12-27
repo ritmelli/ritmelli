@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/ports/session/child_relink_test.py", "rule": "uv run pytest", "time": "2026-12-26T17:53:18+00:00", "tool": "pytest"}
+  ],
+  "fingerprint": "2ed5535657fe9f89a3733d543c7e20e8c85730b6831a222ec497614d532729dc"
+}

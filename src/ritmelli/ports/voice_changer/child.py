@@ -1,5 +1,4 @@
 import json
-import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict
@@ -17,6 +16,7 @@ from ritmelli.audio.voice_changer.speaker_pitch import (
     semitone_shift,
 )
 from ritmelli.audio.voice_changer.writer import Measuring, Writer
+from ritmelli.ports.process.stdout import say
 from ritmelli.ports.realtime.run import high_priority, sound_thread, trim_memory
 from ritmelli.ports.shared_memory.filter_ring import OpenedRing, opened_ring
 from ritmelli.ports.voice_changer import models
@@ -31,10 +31,6 @@ class Wiring(NamedTuple):
     open_ring: Callable[[], OpenedRing | None]
     load: Callable[[], tuple[Reference, Models]]
     not_on_the_card: type[Exception]
-
-
-def say(line: str) -> None:
-    os.write(sys.stdout.fileno(), f"{line}\n".encode("ascii", "backslashreplace"))
 
 
 def listen(lines: Iterable[str], stopped: Event) -> None:
