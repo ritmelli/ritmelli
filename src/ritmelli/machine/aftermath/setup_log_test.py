@@ -95,6 +95,7 @@ def test_the_app_that_closes_in_the_middle_of_a_log_tells_it_only_in_a_whole_rea
     waits = [start.FIRST_S, readers.PAUSE_S, start.EVERY_S]
     assert [*opened(tmp_path, named()), *recorded] == waits[:2]
     assert (opened(tmp_path, *[named()] * 2), len(recorded)) == (waits, 1)
+    assert opened(tmp_path, named()) == waits[::2]
 
 
 def test_a_name_that_is_not_the_one_of_a_setup_log_reads_nothing(

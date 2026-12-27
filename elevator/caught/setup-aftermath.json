@@ -5,5 +5,5 @@
     {"file": "src/ritmelli/machine/aftermath/mic_setup_test.py", "rule": "uv run pytest", "time": "2026-12-27T19:39:13+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/machine/aftermath/setup_log_test.py", "rule": "uv run pytest", "time": "2026-12-27T19:39:13+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "25bdb77476a2e8cb2f52e8e670330056ad44259adf3812d97689b6b096aee850"
+  "fingerprint": "f641debd77eca7298476d5e16508a14871d4760b2bfe919fe5c40c30c5117a34"
 }

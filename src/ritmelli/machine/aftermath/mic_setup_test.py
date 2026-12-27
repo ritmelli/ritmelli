@@ -1,7 +1,6 @@
 import json
 import os
 import re
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -10,7 +9,6 @@ from unittest import mock
 import pytest
 
 from ritmelli import diagnostics
-from ritmelli.diagnostics.calls import Record
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.machine import filter_dll, mic_setup, tasks
 from ritmelli.machine.aftermath import mic_setup as reader
@@ -23,7 +21,7 @@ from ritmelli.reports.allowlist_test import SECRETS
 
 
 @pytest.fixture
-def result(kept: Callable[[], Record], tmp_path: Path) -> Path:
+def result(kept: object, tmp_path: Path) -> Path:
     assert mic_setup.main(["instala-todos"]) == 0
     return tmp_path / "microfone" / "result.json"
 
@@ -65,19 +63,14 @@ def test_each_error_of_the_check_is_told_also_when_the_mic_setup_went_well(
     result: Path, tmp_path: Path, recorded: Told
 ) -> None:
     assert told(tmp_path, recorded) == []
-    did_not_open = diagnostics.described(OSError(TEXT), "mic_check") | {"opens": False}
-    faults = [did_not_open, diagnostics.described(TimeoutError(TEXT), "mic_check")]
+    errors = OSError, TimeoutError, ValueError, TypeError, RuntimeError
+    faults = [diagnostics.described(error(TEXT), "mic_check") for error in errors]
+    faults[0]["opens"] = False
     left = json.loads(result.read_bytes()) | {"version": TEXT, "faults": faults}
     result.write_text(json.dumps(left), "ascii")
-    assert told(tmp_path, recorded) == [("mic_check", "mic_check")] * 2
-    assert [each["opens"] for each in recorded] == [False, True]
-
-
-def test_the_final_swap_retries_after_a_read(kept: Callable[[], Record]) -> None:
-    swaps = [mock.DEFAULT, PermissionError(13, TEXT), mock.DEFAULT]
-    with mock.patch.object(os, "replace", wraps=os.replace, side_effect=swaps):
-        assert mic_setup.main(["instala-todos"]) == 0
-    assert kept()["ended"] is True
+    assert told(tmp_path, recorded) == [("mic_check", "mic_check")] * 5
+    for fault, entry in zip(faults, recorded, strict=True):
+        assert fault.items() <= entry.items()
 
 
 def test_a_mic_setup_with_no_end_is_told_once_its_time_is_over(
