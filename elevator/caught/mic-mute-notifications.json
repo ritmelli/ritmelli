@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/ports/win_volume/mute_notifications_test.py", "rule": "packed-module-constants", "time": "2026-12-27T23:25:44+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "be3963c17f38a3cdacfb135fa48bf725cb3f58f48de86907d005efd75b218dd6"
+  "fingerprint": "432b7a8f36995cb595d349fc3ab691fe6f8810f5fd86f81afa67406ddf5caef0"
 }

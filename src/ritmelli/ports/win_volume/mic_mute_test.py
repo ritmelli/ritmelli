@@ -78,10 +78,10 @@ class Mic:
         if self.unplugged or method == self.failing:
             raise ReturnHRESULT(UNPLUGGED, "unplugged")
 
-    def mute(self, *states: bool) -> None:
+    def mute(self, *states: bool, level: float = 0.5) -> None:
         for state in states:
             self.muted = state
-            in_a_thread(self.notify, state)
+            in_a_thread(self.notify, state, level)
 
     def notify(self, state: bool, level: float = 0.5) -> None:
         told = Notification(tuple(self.context), state, level, 1, (level,))

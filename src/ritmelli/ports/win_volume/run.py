@@ -131,12 +131,15 @@ def core_audio() -> SimpleNamespace:
 
     class MuteNotifications(COMObject):
         _com_interfaces_: ClassVar[list[Any]] = [callback]
-        state: tuple[object, object | None] = object(), None
+        state = 0, True
+
+        @staticmethod
+        def after(state: tuple[int, bool], muted: int) -> tuple[int, bool]:
+            mutes, unmuted = state
+            return (mutes + unmuted, False) if muted else (mutes, True)
 
         def OnNotify(self, notification: Any) -> None:
-            muted = notification.contents.muted
-            pending, latest = self.state
-            self.state = (pending, pending) if muted else (object(), latest)
+            self.state = self.after(self.state, notification.contents.muted)
 
     described = GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}")
     return SimpleNamespace(
@@ -253,9 +256,8 @@ class _Registration:
         self.endpoint = _timed_endpoint(target)
         if self.endpoint is None:
             return
-        audio = core_audio()
-        self._mutes, self._seen, self._polled = audio.MuteNotifications(), None, None
-        self._listener = audio.Listener()
+        audio, self._seen = core_audio(), None
+        self._mutes, self._listener = audio.MuteNotifications(), audio.Listener()
         try:
             source = audio.Listener.from_param(self._mutes)
             CopyComPointer(source, ctypes.byref(self._listener))
@@ -274,13 +276,12 @@ class _Registration:
             del self._listener, self.endpoint
 
     def muted(self) -> bool:
-        pending = self._mutes.state[0]
+        last, before = self._seen, self._mutes.state
         now = bool(self.endpoint.GetMute())
-        latest = self._mutes.state[1]
-        last, self._seen = self._seen, latest
-        if now:
-            self._polled = pending
-        return now or latest not in (last, self._polled)
+        polled = self._mutes.after(max(last, before) if last else before, now)
+        self._seen = max(polled, self._mutes.state)
+        self._mutes.__dict__.setdefault("state", polled)
+        return now or self._seen[0] > (last[0] if last else 0)
 
 
 _own = local()
