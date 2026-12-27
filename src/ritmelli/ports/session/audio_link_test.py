@@ -2,7 +2,7 @@ import asyncio
 import ssl
 from asyncio import StreamReader, StreamWriter
 from collections.abc import Awaitable, Callable
-from typing import get_args, override
+from typing import Any, get_args, override
 from unittest.mock import AsyncMock
 
 import pytest
@@ -25,9 +25,8 @@ class Voice:
     """Gives each message once, then nothing. An error in its place is raised."""
 
     def __init__(self, *messages: bytes | Exception) -> None:
-        self.left = [*messages]
+        self.left, self.spent = [*messages], asyncio.Event()
         self.steps: list[object] = []
-        self.spent = asyncio.Event()
 
     def part(self) -> bytes:
         self.steps.append("part")
@@ -58,14 +57,15 @@ class Slow(Relay):
     def __init__(self) -> None:
         super().__init__()
         self.reads = asyncio.Event()
-        self.taken = asyncio.Queue[Held]()
+        self.taken, self.ended = asyncio.Queue[Held](), asyncio.Queue[Any]()
 
     @override
     async def served(self, request: web.Request) -> web.StreamResponse:
         if self.audio_answer in (403, 404, 500, 502, 503):
             await self.reads.wait()
             return web.Response(status=self.audio_answer)
-        return await super().served(request)
+        self.ended.put_nowait(answer := await super().served(request))
+        return answer
 
     @override
     async def listen(self, held: Held) -> None:
@@ -136,7 +136,7 @@ def test_each_message_leaves_whole_in_the_step_it_was_due_and_a_part_is_the_last
         running = started(link, voice := Voice(*sent), relay.resume)
         await voice.spent.wait()
         running.cancel()
-        await asyncio.wait((running,))
+        await asyncio.wait((running, asyncio.create_task(relay.ended.get())))
         steps: list[object] = ["opened"]
         for turn, each in enumerate(sent):
             steps += [b"heard"] * (turn % TURNS_PER_PING == 0)
@@ -184,8 +184,7 @@ def test_each_answer_of_the_relay_says_when_to_open_again_and_none_shows_the_res
         assert given == set(get_args(After))
         assert relay.resume not in "".join([caplog.text, *capfd.readouterr()])
 
-    given: set[After] = set()
-    greetings: list[bytes] = []
+    given, greetings = set[After](), list[bytes]()
     caplog.set_level("DEBUG")
     played(said, 5)
 
@@ -270,7 +269,7 @@ def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
         for times, wrong in enumerate((ZeroDivisionError(), OSError(22, "lost")), 1):
             with pytest.raises(type(wrong)):
                 await started(link, Voice(SOUND, wrong), relay.resume)
-            socket, _ = await relay.taken.get()
+            socket = await relay.ended.get()
             assert (relay.frames, socket.close_code) == ([SOUND, PART] * times, 1000)
 
     played(said, 5)
@@ -278,14 +277,16 @@ def test_an_error_of_the_voice_ends_the_link_and_is_raised() -> None:
 
 def test_a_relay_that_never_answers_holds_neither_the_start_nor_the_end() -> None:
     async def said(link: AudioLink, relay: Slow) -> None:
+        failing = started(link, Voice(wrong := ZeroDivisionError()), relay.resume)
         ending = started(link, voice := Voice(SOUND), relay.resume)
         await voice.spent.wait()
         ending.cancel()
         relay.audio_answer = 503
         opening = started(link, Voice(), relay.resume)
-        for seconds, over in ((0.5, 0), (0.7, 1), (8.2, 1), (0.7, 2)):
+        for seconds, over in ((0.5, 0), (0.7, 2), (8.2, 2), (0.7, 3)):
             await later(seconds)
-            assert ending.done() + opening.done() == over
+            assert failing.done() + ending.done() + opening.done() == over
         assert (ending.cancelled(), opening.result()) == (True, "again")
+        assert failing.exception() is wrong
 
     played(said, 15)

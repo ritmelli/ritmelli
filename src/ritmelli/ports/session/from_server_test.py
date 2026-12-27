@@ -1,6 +1,8 @@
 import json
 import logging
+import sys
 from typing import Any, get_args
+from unittest.mock import Mock
 
 import pytest
 
@@ -29,7 +31,9 @@ def test_a_code_of_a_close_ends_the_session_or_only_drops_the_link() -> None:
     assert not issubclass(Refused, OSError)
 
 
-def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
+def test_a_message_that_breaks_the_protocol_closes_with_4400(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     broken = [each["text"] for each in SHARED["refused_from_server"][:2]]
     broken += ["", "null", '"welcome"', '{"on": true}', '{"type": null}']
     numbers = "NaN", "Infinity", "-Infinity", "1" * 5000
@@ -48,12 +52,14 @@ def test_a_message_that_breaks_the_protocol_closes_with_4400() -> None:
     for each in FROM_SERVER.values():
         broken += [json.dumps(each | {"later_field": float(n)}) for n in numbers[:3]]
     broken.append(json.dumps(WELCOME | {"resume": "B" * 65}))
-    assert {text: read(text) for text in broken} == dict.fromkeys(broken, 4400)
-    nested: object = object()
-    for _ in range(2000):
-        nested = [nested]
-    few_calls_left = json.dumps(nested, default=lambda _: read("[" * 8192))
-    assert few_calls_left.strip("[]") == "4400"
+    digits_before = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(4300)
+    try:
+        assert {text: read(text) for text in broken} == dict.fromkeys(broken, 4400)
+    finally:
+        sys.set_int_max_str_digits(digits_before)
+    monkeypatch.setattr(json, "loads", Mock(side_effect=RecursionError))
+    assert read(json.dumps(WELCOME)) == 4400
 
 
 def test_a_message_past_the_limit_of_bytes_closes_with_1009() -> None:
