@@ -1,5 +1,4 @@
-"""Sends the voice of a session to the relay, on a link of its own. It opens one link,
-and says when another may open. The wait and the next try are for its caller."""
+"""Send session audio on a separate link. The caller waits and tries again."""
 
 import asyncio
 from asyncio import sleep
@@ -24,8 +23,7 @@ After = Literal["again", "next_link", "never"]
 
 
 class Frames(Protocol):
-    """`part` is the frame that tells the relay to drop the speech that is not text yet.
-    `due` is the whole frames to send now, in one message, or nothing."""
+    """One message of whole frames per turn. A part discards untranscribed speech."""
 
     def part(self) -> bytes: ...
     def due(self) -> bytes: ...
@@ -39,10 +37,8 @@ class AudioLink:
     async def run(
         self, resume: str, frames: Frames, opened: Callable[[], None]
     ) -> After:
-        """When another link may open: after a wait, with the resume of the next link of
-        the session, or never. Cancelled, it sends a part and says goodbye first, also
-        when it is cancelled again meanwhile. The error of a refused link never leaves
-        here: its repr shows the resume."""
+        """Return when to retry. Cancellation waits for shutdown even if repeated.
+        Keep handshake errors here because their repr shows the resume."""
         try:
             async with asyncio.timeout(OPEN_S):
                 socket = await self._session.ws_connect(
@@ -73,13 +69,12 @@ async def _carried(socket: Dialed, frames: Frames) -> After:
                 cancel = asked
         if cancel:
             raise cancel
-    return "again" if answer.cancelled() else answer.result()
+    after = "again" if answer.cancelled() else answer.result()
+    return "never" if socket.close_code == REFUSED else after
 
 
 async def _send(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """A cancel of `run` lands in the sleep, before the next `due`. Nothing waits after
-    `due`, so what goes out is still due. The answer ends this, also when a send waits.
-    A lost link is for the answer to tell."""
+    """Check for a reply before each read. The callback interrupts a blocked send."""
 
     def stop(_: object) -> None:
         with suppress(RuntimeError):
@@ -90,13 +85,14 @@ async def _send(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> 
             answer.add_done_callback(stop)
             while True:
                 await sleep(SEND_EVERY_S)
+                if answer.done():
+                    return
                 if sound := frames.due():
                     await socket.send_bytes(sound)
 
 
 async def _end(socket: Dialed, frames: Frames, answer: asyncio.Task[After]) -> None:
-    """One limit for all of it. `close` leaves the goodbye to the answer when something
-    of the relay comes in the same pass. Past the limit, nothing waits for the relay."""
+    """One limit for part and goodbye. Either the reader or `close` gets the reply."""
     try:
         with suppress(TimeoutError):
             async with asyncio.timeout(CLOSE_S):
