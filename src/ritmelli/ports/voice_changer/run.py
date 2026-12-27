@@ -6,10 +6,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import get_args
 
-from ritmelli.audio.ring import Layout, Ring
+from ritmelli.audio.ring import Layout
 from ritmelli.kernel import Emit, runs
 from ritmelli.ports.process.child import Child, open_child
-from ritmelli.ports.shared_memory.run import open_existing, tick_ms
+from ritmelli.ports.shared_memory.filter_ring import opened_ring
 from ritmelli.ports.voice_changer.effects import (
     ChildReason,
     StartVoiceChanger,
@@ -72,12 +72,12 @@ def argv(config: str) -> list[str]:
 
 
 def voice_track_off(layout: Path) -> None:
-    parsed = Layout.parse(layout.read_text("utf-8"))
-    mapped = open_existing(parsed.map, parsed.size)
-    if mapped is None:
+    opened = opened_ring(Layout.parse(layout.read_text("utf-8")))
+    if opened is None:
         return
-    Ring(mapped.memory, parsed, tick_ms).voice_track_on(False)
-    mapped.close()
+    ring, close_ring = opened
+    ring.voice_track_on(False)
+    close_ring()
 
 
 @runs(StartVoiceChanger, rail="general")

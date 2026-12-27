@@ -83,4 +83,4 @@ def check(library: LibraryState, data_folder: Path, /) -> None:
         return
     diagnostics.reason("library.opened", **counts)
     if gone:
-        diagnostics.health("library.shelf_gone", opens=False, **counts)
+        diagnostics.health("library.shelf_gone", opens=True, **counts)
