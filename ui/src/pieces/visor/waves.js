@@ -45,6 +45,7 @@ const listeners = new Set();
 /** @type {Promise<unknown>} */
 let asking = Promise.resolve();
 let onDeck = "";
+let visit = 0;
 /** @type {Wave | null} */
 let ofStream = null;
 /** @type {Set<string>} */
@@ -150,8 +151,9 @@ function waveform({ send, mirror }, ref) {
  * @param {string} ref
  */
 function follow(tools, ref) {
+  const atStart = visit;
   waveform(tools, ref).then((wave) => {
-    if (ref !== onDeck || !asked || ref.startsWith("shelf:")) return;
+    if (atStart !== visit || ref !== onDeck || !asked || ref.startsWith("shelf:")) return;
     if (wave) retries = 0;
     else if (++retries > RETRIES) return;
     again = setTimeout(follow, AGAIN_MS, tools, ref);
@@ -166,6 +168,7 @@ export function ask(tools, ...refs) {
   const { playback: deck, library } = tools.mirror.state;
   const ref = deck?.track?.ref ?? "";
   if (ref !== onDeck) {
+    visit++;
     clearTimeout(again);
     const brought = library?.downloads.some((each) => each.id === onDeck && `shelf:${each.record_id}` === ref);
     ofStream = brought ? waveOf(onDeck) : null;
