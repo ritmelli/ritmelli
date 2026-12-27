@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from ritmelli.features.devices.ops.is_listed import is_listed
 from ritmelli.features.devices.ops.wanted import wanted
 from ritmelli.features.devices.state import DevicesState
 from ritmelli.features.devices.tuning import READER_AGAIN_S, READER_REOPENS
@@ -28,8 +29,8 @@ def _lost_reader_waited(state: State, /) -> Outcome[Result]:
         return Outcome(state)
     counted = replace(devices, reader_reopens=devices.reader_reopens + 1)
     asked = replace(wanted(state), lane="devices.reader_reopen")
-    headphones_play_with_no_mic = (
-        not devices.inputs and devices.active_headphones in devices.outputs
+    headphones_play_with_no_mic = not devices.inputs and is_listed(
+        devices.active_headphones, devices.outputs
     )
     reopen = () if headphones_play_with_no_mic else (asked,)
     if counted.reader_reopens >= READER_REOPENS:
