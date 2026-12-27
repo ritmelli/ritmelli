@@ -14,6 +14,7 @@ from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
 from ritmelli.storage.disk_before_test import REFUSED, Outside
 from ritmelli.storage.effects import SaveSettings, SaveTurned
+from ritmelli.storage.saves_test import SETTINGS
 from ritmelli.storage.settings import run
 
 SLICES = (AutoplayState, DevicesState, MixState)
@@ -25,7 +26,7 @@ def whole(values: dict[str, Json], /, **other: Json) -> bytes:
 
 
 def opened(folder: Path, /) -> Path:
-    path = folder / "library" / run.NAME
+    path = folder / SETTINGS
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(whole(CHOSEN, later=7))
     run.opened(folder, SLICES, State())
@@ -57,9 +58,7 @@ def test_a_whole_file_put_there_meanwhile_gives_what_the_run_lacks(
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
-def test_a_file_cut_since_the_opening_is_saved_with_every_choice_of_the_run(
-    tmp_path: Path,
-) -> None:
+def test_a_cut_file_is_replaced_with_the_runs_choices(tmp_path: Path) -> None:
     path = opened(tmp_path)
     path.write_bytes(b"{\n")
     save("mix.volume", 0.3)
@@ -71,6 +70,7 @@ def test_a_file_cut_since_the_opening_is_saved_with_every_choice_of_the_run(
 def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    disk.write(tmp_path / "library" / "config.json", {"volume_auto": False})
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
     path.write_bytes(whole({"autoplay.on": False}))
@@ -78,22 +78,27 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     outside.swaps = True
     with pytest.raises(PermissionError):
         run.save_settings(SaveSettings("mix.volume", 0.4), events.append)
-    assert events == [SaveTurned("library/settings.json", True)]
+    assert events == [SaveTurned(SETTINGS, True)]
+    failed = run.memory[0]
     outside.swaps = False
     path.write_bytes(whole({"autoplay.on": True}))
     run.save_settings(SaveSettings("devices.chosen_mic", "Desk mic"), events.append)
 
-    assert events[1:] == [SaveTurned("library/settings.json", False)]
+    assert events[1:] == [SaveTurned(SETTINGS, False)]
     values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", "autoplay.on": True}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
+    assert failed.theirs == ({}, {})
     path.write_bytes(whole({"autoplay.on": False, "mix.auto_level": "bad"}))
     save("mix.volume", 0.4)
     outside.fsync.side_effect = OSError(28, "No space left on device")
-    for on in (False, True):
-        with pytest.raises(OSError, match="No space left"):
-            run.save_settings(SaveSettings("autoplay.on", on), events.append)
-        assert events[2:] == ([SaveTurned("library/settings.json", True)] if on else [])
+    for name, saved in (("autoplay.on", False), ("mix.auto_level", True)):
+        for value, expected in ((saved, None), (not saved, True), (saved, False)):
+            events.clear()
+            with pytest.raises(OSError, match="No space left"):
+                run.save_settings(SaveSettings(name, value), events.append)
+            wanted = [] if expected is None else [SaveTurned(SETTINGS, expected)]
+            assert events == wanted
 
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(

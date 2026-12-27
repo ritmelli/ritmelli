@@ -78,8 +78,7 @@ def write(path: Path, data: Json, /) -> None:
 def write_bytes(
     path: Path, data: bytes, /, before: Callable[[], object] = lambda: None
 ) -> None:
-    """Each try of the swap calls before first, so that a caller can look at what the
-    swap goes over."""
+    """Call before on every try so the caller can see what the swap replaces."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         prefix=f"{path.name}.", suffix=".tmp", dir=path.parent

@@ -77,10 +77,8 @@ def test_each_try_of_the_swap_looks_first_and_a_refused_look_is_a_try_too(
     assert [each.name for each in tmp_path.iterdir()] == ["settings.json"]
 
 
-def test_a_refused_file_is_unreadable_with_no_second_try(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_no_retry_on_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     refused = Mock(side_effect=REFUSED)
     monkeypatch.setattr(Path, "read_bytes", refused)
-    assert disk.read(tmp_path) == disk.Unreadable("[Errno 13] Permission denied")
+    assert disk.read(tmp_path) == disk.Unreadable(str(REFUSED))
     refused.assert_called_once_with()

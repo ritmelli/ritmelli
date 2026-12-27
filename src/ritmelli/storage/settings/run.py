@@ -164,8 +164,7 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     for name in (theirs[0].keys() - now.values.keys()) & now.fields.keys():
         kind, at = now.fields[name]
         fitted = decode(kind, {at: values[name]})
-        if not isinstance(fitted, Rejected):
-            gets[name] = getattr(fitted, at)
+        gets[name] = getattr(kind() if isinstance(fitted, Rejected) else fitted, at)
     with now.saves.saving(gets, emit):
         disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))
