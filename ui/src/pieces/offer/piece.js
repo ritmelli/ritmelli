@@ -26,10 +26,9 @@ function apart(name) {
  * The box starts clear for each lookup, outside the form so Enter cannot answer. The dialog grows up as the place
  * arrives. On failure the box and Join leave their room empty, so a press on its way there cannot dismiss the error.
  *
- * `ask` changes on a new lookup (even the same link after a failure) and when a refusal reopens the dialog.
- * After an answer, wait for the revision of the reply before asking about that link again. A late close event can
- * find a new offer already open. An offer left open behind the offline card asks anew upon return, as a lookup
- * could have failed and started again while the app was out of reach. No offer shows during shutdown.
+ * Two revisions can hide a failure or withdrawal and start another lookup of the same link. Three can bring its
+ * result too. Renew `ask` when a retry could be hidden, also after the offline card. Wait for the revision of an
+ * answer before asking again. A late close event can find the next offer already open.
  * @param {HTMLElement} root
  * @param {Tools} tools
  * @param {() => boolean} offlineCard
@@ -51,6 +50,7 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
   yes.textContent = t("offer.join");
   refract(dialog, "floating");
   let ask = { invite: "", until: -1, failed: false, old: false };
+  let seen = -1;
   let press = { part: /** @type {Element | null} */ (null), ask };
 
   /**
@@ -83,6 +83,11 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     const same = invite === ask.invite;
     const failed = Boolean(error);
     if (same && mirror.rev < ask.until) return;
+    const gap = mirror.rev - seen;
+    seen = mirror.rev;
+    const looking = !place && !failed;
+    const missed = gap > (looking || ask.failed ? 1 : 2);
+    const restarted = looking && !yes.disabled;
     if (error) title.textContent = t("offer.failed");
     else title.textContent = place ? t("offer.title", { by: apart(by ?? ""), place: apart(place) }) : t("offer.looking");
     what.textContent = error ? said(error) : t("offer.what");
@@ -95,7 +100,7 @@ export function mount(root, { send, mirror, t }, offlineCard, queueOpener) {
     label.style.visibility = yes.style.visibility = error ? "hidden" : "";
     yes.disabled = !place;
     no.textContent = t(error ? "offer.close" : "offer.not_now");
-    const anew = (ask.old && dialog.open) || (ask.failed && !failed);
+    const anew = (ask.old && dialog.open) || (ask.failed && !failed) || restarted || missed;
     if (same && ask.until < 0 && !anew) {
       ask.failed = failed;
       return;

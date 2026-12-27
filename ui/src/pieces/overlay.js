@@ -42,16 +42,9 @@ document.addEventListener("beforetoggle", (event) => {
 }, true);
 let watched = 0;
 let openings = 0;
-/**
- * The last press: its place and time, the openings and the count of open dialogs it found, and whether it was stray:
- * the second one of a double click, over what a dialog showed, or one that follows a stray press as fast and as near. A
- * pointerdown brings no count of clicks, so the place and the time tell both.
- */
+/** A pointerdown has no click count. Its time and place tell whether it follows a press across a change of dialogs. */
 let last = { x: 0, y: 0, at: -Infinity, dialogs: "", stray: false };
-/**
- * Whether a dialog opened or closed between the last press and the one before it, or that one was stray and the last
- * one follows it as fast and as near: each later click of a fast run is dropped too.
- */
+/** Drop each later click of a fast run too, even if the stray press before it lost its click. */
 let changed = false;
 let touchTimer = 0;
 let onNotice = false;
@@ -212,13 +205,18 @@ function watch(dialog) {
   return open;
 }
 
+/** The Enter that answered a dialog must not repeat on the button that gets focus back. */
+let enterAnswered = false;
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (event.repeat) {
+  if (event.key === "Enter" && !event.repeat) {
+    enterAnswered = event.target instanceof HTMLButtonElement && event.target.form?.method === "dialog";
+  }
+  if (event.repeat && (event.key === "Escape" || (event.key === "Enter" && enterAnswered))) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
   }
+  if (event.key !== "Escape") return;
   const native = document.querySelector(COVERS);
   const walked = STEPS.filter((name) => !native || name === "flight");
   const dialogs = [...opened].filter((each) => each.open);
