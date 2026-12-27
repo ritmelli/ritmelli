@@ -21,7 +21,9 @@ ASKED = FindSimilar(VIDEO, 50, 60.0, 600.0, lane="autoplay.similar")
 
 
 def test_off_takes_the_similar_entries_out_and_saves_it_off() -> None:
-    start = State().put(QUEUE).put(AutoplayState(refused=("mock:gone",)))
+    moved = replace(SIMILAR, qid="q3", ref="mock:three", pinned=True)
+    queue = QueueState(items=(SIMILAR, MINE, moved))
+    start = State().put(queue).put(AutoplayState(refused=("mock:gone",)))
     assert run(start, Autoplay(on=False)) == Outcome(
         State()
         .put(QueueState(items=(MINE,)))
