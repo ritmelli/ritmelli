@@ -6,7 +6,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
-from threading import Event, Lock
+from threading import Event, Lock, get_ident
 from typing import LiteralString
 
 import webview
@@ -58,6 +58,7 @@ FAILURES = {
 }
 
 windows: list[webview.Window] = []
+handle_threads: list[tuple[int, int]] = []
 close_asked = Event()
 
 
@@ -351,15 +352,37 @@ def show(url: str, title: str, folder: Path, post: Emit, /) -> None:
 
 
 def _listed(window: webview.Window, /) -> None:
-    """Keeps the list windows. It also hears why the window closes, from before_show
-    on, the first moment its form can be reached."""
+    """Lists the window once it shows, with its handle and its thread for hung(). Both
+    come from before_show, since shown and closed run on threads of their own. So shown
+    can come after closed, or in the middle of it, and then leaves hung() nothing. It
+    also hears why the window closes, from before_show on, the first moment its form can
+    be reached."""
+    own: list[tuple[int, int]] = []
 
     def before_show() -> None:
         window.native.FormClosed += _closed
+        own.append((window.native.Handle.ToInt64(), get_ident()))
+
+    def closed() -> None:
+        own.clear()
+        handle_threads.clear()
 
     window.events.before_show += before_show
     window.events.shown += lambda: windows.append(window)
+    window.events.shown += lambda: handle_threads.extend(own)
+    window.events.closed += closed
     window.events.closed += windows.clear
+
+
+def hung() -> int | None:
+    """The ident of the thread of a window that Windows says does not respond. Windows
+    answers for the window, so this never waits for it."""
+    stuck = (
+        thread
+        for handle, thread in handle_threads
+        if ctypes.windll.user32.IsHungAppWindow(ctypes.c_void_p(handle))
+    )
+    return next(stuck, None)
 
 
 def _remember(

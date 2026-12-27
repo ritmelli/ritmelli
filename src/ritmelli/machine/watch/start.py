@@ -2,6 +2,7 @@
 goes on, and records one that does not. It also records a sleep, a suspension and a
 held interpreter. It only reads, and restarts nothing."""
 
+import asyncio
 import time
 from collections import defaultdict
 from collections.abc import Callable, Sequence
@@ -68,9 +69,10 @@ class StallWatch:
         before = self._before
         real = max(now.real, before.real + now.awake - before.awake)
         self._before = now._replace(real=real)
-        turn, real, worked = map(sub, self._before, before)
+        exact, real, worked = map(sub, self._before, before)
+        turn, real = round(exact, 3), round(real, 3)
         asleep, held = real - turn, turn >= LONG_TURN_S and not last
-        if held and worked >= turn * WORKED:
+        if held and worked >= exact * WORKED:
             stall = partial(diagnostics.stall, opens=True, thread=None, seconds=turn)
             self._tell(stall, "stall.interpreter", turn)
         elif held:
@@ -93,7 +95,7 @@ class StallWatch:
             self._quiet_until[code] = awake() + QUIET_S
 
 
-def start() -> Callable[[], None]:
+def start(loop: asyncio.AbstractEventLoop, /) -> Callable[[], None]:
     """Gives what stops it. A turn that breaks leaves a fault, and the next one runs.
     The first read of the clocks is kept, since no other shows a hold right after it.
     But when the time awake went on in it, the hold came between two of the clocks."""
@@ -102,7 +104,7 @@ def start() -> Callable[[], None]:
     def watch() -> None:
         began, first = awake(), _read()
         now = clocks() if first.awake - began >= TORN_S else first
-        watching, last = StallWatch(parts(now.awake), now), False
+        watching, last = StallWatch(parts(loop, now.awake), now), False
         while not last:
             last = stopped.wait(TURN_S)
             try:
