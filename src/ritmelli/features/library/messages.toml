@@ -22,6 +22,10 @@ pt = "Este disco não está mais na prateleira."
 en = "The shelf can't change: its file didn't open, and Ritmelli keeps it as it was."
 pt = "A prateleira não pode mudar: o arquivo dela não abriu, e o Ritmelli o mantém como estava."
 
+["delete.closing"]
+en = "Ritmelli is closing. Open it again to delete the record."
+pt = "O Ritmelli está fechando. Abra de novo para apagar o disco."
+
 ["restore.too_late"]
 en = "It's too late to undo: the app no longer has that record. Save the song again."
 pt = "Não dá mais para desfazer: o app não tem mais este disco. Salve a música de novo."

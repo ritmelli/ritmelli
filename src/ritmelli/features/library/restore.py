@@ -1,13 +1,11 @@
 """Put back a record that a delete took off the shelf, whole and in its place, with
-nothing to download. The app keeps it for a while after the delete. Saved again in
-that time, the record of before takes the place of the new one, on the shelf and in
-the names of the queue and the deck. With no record kept, this answers ok and changes
-nothing while the song is on the shelf: an undo pressed on two pages, or one pressed
-past that time with the song saved again. With the song off the shelf too, it refuses.
-Neither its entries of the queue nor those of the history come back."""
+nothing to download. The app keeps it for a while after the delete; past that, this
+refuses unless the song is already on the shelf. A save in the meantime gives
+way to the old record. Queue and history entries stay gone."""
 
 from dataclasses import dataclass, replace
 
+from ritmelli.features.library.ops.let_go import Expired
 from ritmelli.features.library.ops.played import played
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.ops.renamed import renamed
@@ -26,7 +24,7 @@ class Restore(Command):
         library, on_shelf = state[LibraryState], played(state, f"shelf:{self.id}")
         same = (each for each in library.removed if each.record.id == self.id)
         back = next(same, None)
-        if back is None:
+        if back is None or isinstance(back, Expired):
             refused = None if on_shelf else Rejected("restore.too_late")
             return Outcome(state, rejected=refused)
         others = tuple(each for each in library.shelf if each.id != self.id)
@@ -42,4 +40,6 @@ class Restore(Command):
         restored = state.put(library)
         if on_shelf:
             restored = renamed(restored, back.record)
-        return Outcome(restored, effects=(SaveShelf(shelf),))
+        video = back.record.youtube_id
+        ended = (f"youtube:{video}",) if video is not None else ()
+        return Outcome(restored, effects=(SaveShelf(shelf, ended=ended),))

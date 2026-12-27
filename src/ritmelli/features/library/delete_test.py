@@ -7,9 +7,10 @@ from ritmelli.features.library.state import LibraryState, Record, Removed
 from ritmelli.features.playback.state import PlaybackState, QuickSound, Track
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import NextChanged
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.ports.clock.effects import Wait, Waited
-from ritmelli.storage.effects import DeleteAudio, SaveShelf
+from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run
 
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00")
@@ -78,10 +79,15 @@ def test_a_record_on_top_waits_for_the_sound_and_each_keeps_its_place() -> None:
     again = replace(LIBRARY, removed=(Removed(replace(TWO, title="Old"), ()),))
     assert run(START.put(again), Delete("r2")).state == second.state
     ended = waited(second.state, Waited(held("r2"), AT))
-    assert ended.effects[-1] == DeleteAudio("r2", in_use=True)
+    assert ended.effects == (held("r2"),)
+    saved = replace(ended.state[LibraryState], shelf=LIBRARY.shelf)
+    assert run(START.put(saved), Delete("r2")) == second
 
 
 def test_a_record_off_the_shelf_or_a_shelf_file_that_did_not_open_refuses() -> None:
+    closing = START.put(WindowState(closing=True))
+    refused = Rejected("delete.closing")
+    assert run(closing, Delete("r1")) == Outcome(closing, rejected=refused)
     blocked = START.put(replace(LIBRARY, unread=("library/shelf.json",)))
     assert run(START, Delete("r4")) == Outcome(
         START, rejected=Rejected("library.missing")

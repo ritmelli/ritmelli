@@ -2,7 +2,9 @@ from dataclasses import replace
 
 from ritmelli.audio.effects import ReadPosition
 from ritmelli.features.autoplay.state import AutoplayState
-from ritmelli.features.library.state import LibraryState, Record, Removed
+from ritmelli.features.library.ops.let_go import Expired
+from ritmelli.features.library.ops.lufs_of_test import ONE, TWO
+from ritmelli.features.library.state import LibraryState, Removed
 from ritmelli.features.playback.ops.stopped_test import STOP
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.window.shutdown import Shutdown
@@ -35,9 +37,8 @@ def test_a_record_that_plays_has_its_second_read_before_the_window_closes() -> N
 
 
 def test_the_file_of_a_deleted_record_goes_too_but_the_one_measured_stays() -> None:
-    one = Record("r1", "One", 200.0, None, None, None, "2000-01-01T00:00:00")
-    kept = LibraryState(analyzing="r2", removed=(Removed(replace(one, id="r2"), ()),))
-    held = replace(kept, removed=(Removed(one, ()), *kept.removed))
+    kept = LibraryState(analyzing="r2", removed=(Expired(TWO, ()),))
+    held = replace(kept, removed=(Removed(ONE, ()), Removed(TWO, ())))
     left = SILENT.put(WindowState(closing=True)).put(kept)
     gone = DeleteAudio("r1", in_use=False)
     assert run(held, Shutdown()) == Outcome(left, effects=(gone, *LAST))

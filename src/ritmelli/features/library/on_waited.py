@@ -26,8 +26,7 @@ def waited(state: State, event: Waited, /) -> Outcome[Result]:
     library, deck = state[LibraryState], state[PlaybackState]
     for each in library.removed:
         if event.of.lane == f"library.removed:{each.record.id}":
-            gone = let_go(state, (each,))
-            return replace(gone, effects=(event.of,)) if gone.state == state else gone
+            return let_go(state, (each, event.of))
     kept = tuple(
         each for each in library.analyzed if event.of.lane != f"library.failed:{each}"
     )

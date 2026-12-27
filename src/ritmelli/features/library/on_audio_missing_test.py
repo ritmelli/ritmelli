@@ -17,17 +17,18 @@ MISSING = AudioMissing(FindAudio("r1", lane="library.analyze"))
 
 
 @pytest.mark.parametrize(
-    ("shelf", "effects"),
+    ("shelf", "effect"),
     [
-        ((ONE,), (Wait(600.0, lane="library.failed:r1"),)),
-        ((), ()),
+        ((ONE,), Wait(600.0, lane="library.failed:r1")),
+        ((), None),
     ],
 )
 def test_a_missing_file_with_no_video_waits_ten_minutes_unless_it_left_the_shelf(
-    shelf: tuple[Record, ...], effects: tuple[Effect, ...]
+    shelf: tuple[Record, ...], effect: Effect | None
 ) -> None:
     start = State().put(LibraryState(shelf, analyzed=("r3",), analyzing="r1"))
     after = State().put(LibraryState(shelf, analyzed=("r3", "r1")))
+    effects = (effect,) if effect else ()
     assert audio_missing(start, MISSING) == Outcome(after, effects=effects)
 
 

@@ -1,6 +1,6 @@
 """Delete a record from the shelf, and its file. The deck, or a quick sound on top,
 keeps playing it, or the next deck holds it for a transition, and the file goes when
-the sound lets go of it, unless the record is saved again first or the library of
+the timer finds it free, unless the record is saved again first or the library of
 v0.7.0 lists the file. The file of a record under analysis waits for the end of the
 analysis first. The record and the entries of its video leave the queue and the
 history; the record stays out of both when it leaves the deck, unless it plays from
@@ -9,7 +9,7 @@ so does a delete while the shelf file did not open. As the DELETE /api/library/{
 in `server.py:2090-2099` of `v0.7.0`. For a while before the
 file goes, restore puts the record back; a download that runs, which may have found
 the file, holds it for as long again. The app that closes in that time lets it go,
-unless a download runs or the analysis reads it."""
+unless a download runs or the analysis reads it. A delete while closing refuses."""
 
 from dataclasses import dataclass, replace
 
@@ -28,6 +28,7 @@ from ritmelli.features.queue.ops.next_changed import next_changed
 from ritmelli.features.queue.ops.retire import played_with
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.state import QueueState
+from ritmelli.features.window.state import WindowState
 from ritmelli.kernel import Command, Outcome, Rejected, Result, Role, State, command
 from ritmelli.ports.clock.effects import Wait
 from ritmelli.storage.effects import SaveLoudness, SaveShelf
@@ -77,6 +78,8 @@ class Delete(Command):
 
     def apply(self, state: State, /) -> Outcome[Result]:
         library = state[LibraryState]
+        if state[WindowState].closing:
+            return Outcome(state, rejected=Rejected("delete.closing"))
         if read_only(state):
             return Outcome(state, rejected=Rejected("library.read_only"))
         shelf = tuple(each for each in library.shelf if each.id != self.id)
