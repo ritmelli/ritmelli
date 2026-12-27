@@ -87,6 +87,6 @@ def _wait(state: State, waiting: Waiting, reason: str, /) -> Outcome[Result]:
         return play_failed(no_retries(left), "queue.play_failed", detail=reason)
     held = replace(waiting, tries=tries + 1)
     queue = replace(state[QueueState], retrying=None, retries=0, waiting=held)
-    kept = state.put(queue).put(replace(deck, error=None, load_sent=False))
+    kept = state.put(queue).put(replace(deck, error=None, load_sent=False, backup=()))
     again = Wait(min(FIRST_WAIT * 2**tries, LONGEST_WAIT), lane="deck.load")
     return Outcome(kept, effects=() if deck.status == "paused" else (again,))

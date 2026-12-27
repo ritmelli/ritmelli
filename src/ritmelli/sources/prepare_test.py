@@ -111,8 +111,7 @@ def test_a_chosen_song_and_its_recommendation_share_no_failed_download(
         for request in requests:
             assert not standby.audio(request, HEAD.ref[8:], stopped, start=lambda: None)
         calls[-1][-1](children.SourceFailed("403"))
-    folders = [Path(call[1]["folder"]) for call in calls]
-    assert [folder.exists() for folder in folders] == [False, False, True]
+    assert [Path(call[1]["folder"]).exists() for call in calls] == [False, False, True]
     assert not standby.audio(CHOSEN, HEAD.ref[8:], stopped, start=lambda: None)
     standby.kept.clear()
     standby.prepare(EARLY, lambda: True)

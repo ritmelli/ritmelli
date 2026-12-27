@@ -38,8 +38,7 @@ def test_the_deck_on_the_stream_goes_on_from_the_file_with_its_anchor(
     status: Literal["playing", "loading"], similar: bool, seed: str | None
 ) -> None:
     stream = replace(STREAM, similar=similar, seed_title=seed)
-    backup = (Resolve(stream.ref),)
-    start = _start(PlaybackState(stream, status, anchor=AT, backup=backup))
+    start = _start(PlaybackState(stream, status, anchor=AT, backup=(Resolve("two"),)))
     track = Track(
         "shelf:two",
         "Two",

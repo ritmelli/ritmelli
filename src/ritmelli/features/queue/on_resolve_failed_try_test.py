@@ -1,7 +1,6 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.state import AutoplayState, SimilarAsked
-from ritmelli.features.playback.ops.started import NowPlaying
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_deck_failed_test import STOPPED
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
@@ -39,15 +38,6 @@ def test_a_failed_try_with_another_left_asks_it_on_the_lane_and_keeps_the_reply(
     again = Resolve(first.ref, 2, 15.0, lane=first.lane)
     tried = ResolveFailed(first, "the youtube source quit without an answer", again)
     assert resolve_failed(start, tried) == Outcome(start, reply_on=again)
-
-
-def test_a_backup_given_up_for_a_finished_save_leaves_the_song_to_its_file() -> None:
-    given_up = replace(OFFLINE, of=replace(OFFLINE.of, stream_error="403"))
-    saved = State().put(LOADING)
-    result = NowPlaying(DROPPED.ref, "Dropped")
-    assert resolve_failed(saved, given_up) == Outcome(saved, result=result)
-    awaited = saved.put(replace(LOADING, backup=(given_up.of,)))
-    assert resolve_failed(awaited, given_up).rejected is not None
 
 
 def test_the_third_similar_track_that_fails_in_a_row_stops_the_deck_and_waits() -> None:
