@@ -1,5 +1,7 @@
+import os
 import tomllib
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -8,7 +10,7 @@ from ritmelli.features.mix.state import MixState
 from ritmelli.kernel import State
 from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.disk_rewrite_test import WAITS, Outside
+from ritmelli.storage.disk_before_test import WAITS, Outside
 from ritmelli.storage.settings import run
 from ritmelli.storage.settings.run_joined_test import CHOSEN, SLICES, save, whole
 from ritmelli.storage.settings.run_kept_test import FIRST, beside
@@ -61,10 +63,23 @@ def test_a_save_that_fails_keeps_its_choice_and_the_file_put_there_next_too(
     assert len(outside.waits) == WAITS
     outside.reads = False
     assert (path.read_bytes(), beside(path)) == (CUT, {})
-    path.write_bytes(WHOLE)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
+        outside.fsync.side_effect = [None, OSError(28, "No space left on device")]
+        with pytest.raises(OSError, match="No space left"):
+            save("mix.volume", 0.3)
+    assert (path.read_bytes(), beside(path)) == (CUT, {FIRST: CUT})
+
+    def repaired(_: int) -> None:
+        path.write_bytes(WHOLE)
+
+    outside.fsync.side_effect = repaired
+    with pytest.raises(PermissionError, match="changed or was held as it was saved"):
+        save("mix.volume", 0.3)
+    assert path.read_bytes() == WHOLE
     save("autoplay.on", False)
 
-    assert beside(path) == {FIRST: WHOLE}
+    assert beside(path) == {FIRST: CUT, "settings.unopened-2.json": WHOLE}
     values = {**CHOSEN, "mix.volume": 0.3, "autoplay.on": False}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 

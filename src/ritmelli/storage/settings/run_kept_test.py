@@ -1,12 +1,11 @@
 import os
-from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 
 from ritmelli.storage import disk
-from ritmelli.storage.disk_rewrite_test import Outside
+from ritmelli.storage.disk_before_test import Outside
 from ritmelli.storage.settings.run_joined_test import CHOSEN, opened, save, whole
 
 FIRST = "settings.unopened-1.json"
@@ -47,23 +46,13 @@ def test_a_file_no_one_can_read_is_kept_once_and_saved_over_with_no_wait(
     save("mix.volume", 0.3)
     path.write_bytes(b"cut again")
     save("mix.volume", 0.4)
-    path.write_bytes(b"no link")
-    monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
-    clock = outside[-1]
-
-    def slow(_: int) -> None:
-        clock.now += 1.2
-
-    clock.fsync.side_effect = slow
-    save("mix.volume", 0.5)
     for each in outside:
         each.reads = False
 
-    assert clock.waits == []
-    names = [f"settings.unopened-{n}.json" for n in range(1, 4)]
-    kept = (b"cut", b"cut again", b"no link")
-    assert beside(path) == dict(zip(names, kept, strict=True))
-    values = {**CHOSEN, "mix.volume": 0.5}
+    assert [each.waits for each in outside] == [[], []]
+    second = "settings.unopened-2.json"
+    assert beside(path) == {FIRST: b"cut", second: b"cut again"}
+    values = {**CHOSEN, "mix.volume": 0.4}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
 
@@ -72,10 +61,10 @@ def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_se
 ) -> None:
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
-    outside.swaps = True
+    outside.holds(True)
     with pytest.raises(PermissionError):
         save("mix.volume", 0.4)
-    outside.swaps = False
+    outside.holds(False)
     save("mix.volume", 0.5)
     assert beside(path) == {}
 
@@ -87,35 +76,25 @@ def test_a_refused_save_leaves_no_copy_of_the_file_of_the_run_and_a_held_copy_se
     assert beside(path) == {FIRST: b"cut"}
 
 
-def test_a_slow_disk_or_a_refused_read_loses_no_choice_and_what_changed_is_kept(
+def test_with_no_links_the_choice_goes_first_and_the_copy_once_the_file_can_be_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = opened(tmp_path)
     outside = Outside(path, monkeypatch)
-    theirs = whole({"mix.volume": 0.9})
+    monkeypatch.setattr(os, "link", Mock(side_effect=OSError(95, "Not supported")))
+    full, none = OSError(28, "No space left on device"), dict[str, bytes]()
     rows = (
-        (0.3, 80, False, b""),
-        (0.98, 5, False, b""),
-        (1.2, 5, False, b""),
-        (0.1, 0, True, b""),
-        (1.2, 0, True, b""),
-        (1.2, 0, False, theirs),
+        (b"cut", False, [None, full], none),
+        (b"cut", False, [None, None], {FIRST: b"cut"}),
+        (b"cut again", True, [None], {FIRST: b"cut"}),
     )
-
-    def written(cost: float, waits: int, data: bytes, _: int) -> None:
-        outside.now += cost
-        outside.holds(waits > 0)
-        if data:
-            path.write_bytes(data)
-
-    for n, (cost, waits, refused, data) in enumerate(rows):
-        assert beside(path) == {}
-        outside.now, outside.reads = 0.0, refused
-        outside.at[len(outside.waits) + waits] = lambda: outside.holds(False)
-        outside.fsync.side_effect = partial(written, cost, waits, data)
+    for n, (data, refused, fsyncs, kept) in enumerate(rows):
+        path.write_bytes(data)
+        outside.reads, outside.fsync.side_effect = refused, fsyncs
         save("mix.volume", n / 10)
+        outside.reads = False
+        assert beside(path) == kept
         values = {**CHOSEN, "mix.volume": n / 10}
         assert disk.read(path) == {"version": 1, "values": values, "later": 7}
-        assert outside.now == pytest.approx(cost + waits * disk.STEP)
 
-    assert (beside(path), outside.fsync.call_count) == ({FIRST: theirs}, len(rows))
+    assert outside.waits == []
