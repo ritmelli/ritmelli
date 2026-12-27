@@ -3,7 +3,9 @@
     {"file": "src/ritmelli/features/queue/ops/trial.py", "rule": "ARG004", "time": "2026-12-27T18:37:56+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/features/queue/ops/trial.py", "rule": "ARG002", "time": "2026-12-27T18:37:56+00:00", "tool": "ruff check"},
     {"file": "", "rule": "uv run lint-imports", "time": "2026-12-27T18:38:20+00:00", "tool": "lint-imports"},
-    {"file": "src/ritmelli/features/queue/ops/keep_trying_history_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T19:58:56+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/features/queue/ops/keep_trying_history_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T19:58:56+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/features/queue/ops/trial_test.py", "rule": "command-cases-packed", "time": "2026-12-27T23:04:17+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "tools/lint/command_cases_packed_test.py", "rule": "uv run pytest", "time": "2026-12-27T23:06:03+00:00", "tool": "pytest"}
   ],
-  "fingerprint": "02cca30b1ec40551882ddb2a6c1468acf6522f91713998867f64ead35b1836f3"
+  "fingerprint": "f31e1de4f9f3ce21099051efdfe089848443435b5eae8766b934e3d50107b1ce"
 }

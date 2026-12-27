@@ -58,7 +58,7 @@ def test_a_recommendation_that_fails_leaves_all_but_the_wait_as_before() -> None
         assert tried is not None and tried.events == MOVED
         after = start.put(replace(queue, waiting=replace(WAITS, track=song)))
         was, now = (change_copies(each, lambda _: NEW) for each in (tried.state, after))
-        for ref in (NEAR.ref, SIMILAR.ref, PLACED.track.ref):
+        for ref in (NEAR.ref, SIMILAR.ref, PLACED.track.ref, song.ref):
             done = keep_trying(forget(was, ref), DOWN)
             assert done == Outcome(forget(now, ref), effects=AGAIN, events=MOVED)
         deck, left = tried.state[PlaybackState], tried.state[QueueState]
@@ -79,7 +79,7 @@ def test_a_saved_song_goes_in_ahead_and_a_queued_one_waits_in_the_queue() -> Non
     left = QueueState(items=(MINE,), history=(DROPPED,), played=(VIDEO,))
     both = alone.put(replace(waiting, items=(OTHER, SAVED)))
     pinned = replace(SIMILAR, pinned=True)
-    queued = replace(RETRYING, items=(pinned, OTHER))
+    queued = replace(RETRYING, items=(pinned,))
     tried = keep_trying(State().put(LOADING).put(queued), DOWN)
     assert tried is not None
     came = replace(tried.state[QueueState], items=(OTHER, SAVED))

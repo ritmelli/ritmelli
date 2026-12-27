@@ -22,10 +22,17 @@ from ritmelli.features.queue.on_waited_test import ENDED
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.change_copies import change_copies
 from ritmelli.features.queue.ops.forget import forget
-from ritmelli.features.queue.ops.keep_trying_test import AGAIN, DOWN, NEAR, NEW, SIMILAR
+from ritmelli.features.queue.ops.keep_trying_test import (
+    AGAIN,
+    DOWN,
+    MINE,
+    NEAR,
+    NEW,
+    SIMILAR,
+)
 from ritmelli.features.queue.ops.retry_test import DROPPED, RESOLVE
 from ritmelli.features.queue.previous import Previous
-from ritmelli.features.queue.state import QueueState, StreamAsked
+from ritmelli.features.queue.state import QueueState, StreamAsked, Waiting
 from ritmelli.kernel import Rejected, State
 from ritmelli.kernel.codec import encode
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
@@ -106,7 +113,7 @@ def test_previous_reaches_the_oldest_of_50_tracks_again_after_recovery() -> None
     assert back[QueueState].played == before.played
     _previous(back, before.history)
     same = replace(SIMILAR, ref=SONG.ref)
-    queued = replace(before, items=(same,), played=(*before.played[1:], SONG.ref))
+    queued = replace(before, items=(same, MINE), played=(*before.played[1:], SONG.ref))
     resumed = _recovered(queued)
     assert resumed[QueueState].played == queued.played
     _previous(resumed, queued.history)
@@ -140,6 +147,7 @@ def test_a_recommendation_that_plays_trims_both_lists() -> None:
         tried[QueueState],
         history=(*before.history[1:], SONG),
         played=(*before.played[1:], SONG.ref),
+        waiting=Waiting(SONG, 32.0, entry=SIMILAR),
     )
     assert encode(tried[QueueState]) == encode(pending)
 

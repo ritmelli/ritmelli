@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import takewhile
 
 from ritmelli.features.queue.ops.draw import draw
 from ritmelli.features.queue.state import Entry, QueueState
@@ -18,9 +19,12 @@ def after_chosen(queue: QueueState, /) -> int:
     return _after(tuple(item.qid for item in queue.items), queue.items)
 
 
-def place(state: State, entry: Entry, first: bool, /) -> tuple[State, int]:
+def place(
+    state: State, entry: Entry, first: bool, /, *, behind: frozenset[str] = frozenset()
+) -> tuple[State, int]:
     queue = state[QueueState]
-    ahead = tuple(e for e in queue.items if not (e.similar and entry.similar))
+    earlier = takewhile(lambda e: e.qid not in behind, queue.items)
+    ahead = tuple(e for e in earlier if not (e.similar and entry.similar))
     at = end = 0 if first else _after(tuple(e.qid for e in queue.items), ahead)
     seed = queue.seed
     if queue.shuffle and not (first or entry.similar):
