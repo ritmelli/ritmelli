@@ -59,6 +59,34 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
     assert audio.read_text("utf-8") == "fixture0001.webm"
 
 
+@pytest.mark.parametrize("released_first", (True, False))
+def test_a_song_saved_again_under_another_name_plays_whenever_the_old_file_goes(
+    tmp_path: Path, released_first: bool
+) -> None:
+    here, events = tmp_path / "library", list[Event]()
+
+    def save(name: str) -> None:
+        (here / name).write_text(name)
+        files = (AudioFile("fixture0001", name),)
+        run.save_shelf(SaveShelf((NEW,), files), events.append)
+
+    run.opened(tmp_path, State())
+    here.mkdir()
+    save("1.webm")
+    run.save_shelf(SaveShelf(()), events.append)
+    run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
+    if not released_first:
+        save("2.webm")
+    run.audio_released(AudioReleased(str(here / "1.webm")), events.append)
+    if released_first:
+        save("2.webm")
+    save("3.webm")
+    run.find_audio(FindAudio("fixture0001"), events.append)
+
+    assert events == [AudioFound(FindAudio("fixture0001"), str(here / "2.webm"))]
+    assert [each.name for each in here.glob("*.webm")] == ["2.webm"]
+
+
 def test_a_delete_in_use_raises_at_once_when_the_shelf_file_did_not_open(
     tmp_path: Path,
 ) -> None:
