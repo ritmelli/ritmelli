@@ -3,3 +3,9 @@ file = "src/ritmelli/ports/sound_device/start.py"
 function = "_RingOfEachOpening"
 change = "_seen_before: bool | None = None -> pass"
 why = "Each lap calls target, which sets it, before it calls readers, which reads it. The line is there for reportUninitializedInstanceVariable of pyright."
+
+[[mutant]]
+file = "src/ritmelli/ports/sound_device/start.py"
+function = "_RingOfEachOpening"
+change = "_asks: tuple[int, ...] = () -> pass"
+why = "The lap asks for the state of a preset only after it called preset, which sets it. The line is there for reportUninitializedInstanceVariable of pyright."

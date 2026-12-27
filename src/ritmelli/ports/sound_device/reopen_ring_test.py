@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.effects import (
     FilterReaderBack,
     FilterReaderLost,
@@ -19,7 +18,6 @@ from ritmelli.audio.messages import BLOCK, RATE, AudioEvent
 from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.run import meter, mute_voice, on_event, send_voice_preset
-from ritmelli.audio.sound import Sound
 from ritmelli.kernel import Event
 from ritmelli.ports.sound_device import start
 from ritmelli.ports.sound_device.effects import (
@@ -142,7 +140,6 @@ def test_a_loss_counted_in_a_reopen_is_not_told_after_it_and_a_later_one_is(
             mapping.record["leitor"][0]["dono"][0] = next(reads, False)
             beat(ring, mute)
 
-        filters_give_a_block(mapping)
         with monkeypatch.context() as patched:
             patched.setattr(Ring, "heartbeat", beats)
             for _lap in range(laps + 2):
@@ -195,34 +192,17 @@ def test_a_reader_back_in_a_try_is_told_once_it_opens_and_not_when_it_fails(
 def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, mapping: Mapping
 ) -> None:
-    log, pump, use = logged(monkeypatch), Pump(monkeypatch, mapping), Sound.use
+    log, pump = logged(monkeypatch), Pump(monkeypatch, mapping)
     post, readers = pump.posted.append, mapping.record["leitor"][0]
-    in_a_lap, aim, held = threading.Barrier(2, timeout=1), Ring.target, False
-
-    def used_in_a_lap(sound: Sound, device: Device, target: int) -> None:
-        filters_give_a_block(mapping)
-        if not isinstance(device, Nothing):
-            in_a_lap.wait()
-        use(sound, device, target)
-
-    def aimed(ring: Ring, target: int) -> None:
-        nonlocal held
-        readers["batida"] += held
-        held = in_a_lap.n_waiting > 0
-        if held:
-            in_a_lap.wait()
-            in_a_lap.wait()
-        aim(ring, target)
-
+    closes = partial(filters_give_a_block, mapping)
+    monkeypatch.setattr(sys.modules["sounddevice"], "_initialize", closes)
     readers["ep"][0] = 0
     outcomes, targets = [closing(log, n) for n in range(3)], [0, 1, 789]
     started(monkeypatch, request, log, outcomes, targets, mapping, post)
-    monkeypatch.setattr(Sound, "use", used_in_a_lap)
-    monkeypatch.setattr(Ring, "target", aimed)
     filters_give_a_block(mapping, True, True)
+    assert mapping.closed == 0
     readers["ep"][0] = 123
     open_devices(ASKED, post)
-    in_a_lap.wait()
     filters_give_a_block(mapping, first=2)
     assert pump.told() == [DevicesOpened]
     filters_give_a_block(mapping, True, True, True, first=2)
@@ -232,7 +212,6 @@ def test_a_move_tells_the_loss_of_the_new_mic_and_none_of_the_old_one(
     filters_give_a_block(mapping, True, True)
     assert pump.told() == [BACK]
     open_devices(ASKED, post)
-    in_a_lap.wait()
     filters_give_a_block(mapping)
     assert pump.told() == [DevicesOpened]
 
@@ -267,5 +246,17 @@ def test_with_an_effect_on_the_voice_is_heard_in_an_opening_that_no_filter_reads
         open_devices(ASKED, post)
         assert until(partial(is_heard, opened))
         assert until(lambda: MicRateChanged(RATE) in posted)
+    posted.clear()
+    send_voice_preset(echo, post)
+    asked = list[int]()
+    for ms in (0, 49, 1, *[50] * 19):
+        ring["leitor"][0]["batida"] += ms
+        for _lap in range(3):
+            a_lap_runs(mapping)
+        asked.append(int(ring["preset_seq"][0] - ring["preset_feito"][0]))
+    assert asked == [2, 2, *range(4, 41, 2), 40]
+    assert ring["preset"][0][: ring["preset_n"][0]].tobytes() == b"echo"
+    ring["preset_feito"] = ring["preset_seq"]
+    assert until(lambda: VoicePresetTaken(echo, 0, "none") in posted)
     stop()
     assert ring["alvo"][0] == 0

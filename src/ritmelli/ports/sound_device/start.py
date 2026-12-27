@@ -1,6 +1,6 @@
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -28,6 +28,7 @@ from ritmelli.ports.sound_device.effects import (
     MicChecked,
 )
 from ritmelli.ports.sound_device.rescan import rescan
+from ritmelli.ports.sound_device.tuning import PRESET_AGAIN_MS, PRESET_ASKS
 from ritmelli.ports.sound_device.wasapi import Opened, open_devices, target_of_mic
 from ritmelli.ports.sound_device.watch import watch
 from ritmelli.ports.voice_dll.run import voice_dll
@@ -105,31 +106,42 @@ def chain_of() -> Callable[[bytes], Chain | str]:
 
 class _RingOfEachOpening(Ring):
     _opening: Opened | None = None
-    _began_ms: int | None = None
+    _there: Sequence[object] = ()
     _seen: tuple[int, ...] | None = None
     _seen_before: bool | None = None
+    _asks: tuple[int, ...] = ()
 
     def target(self, value: int) -> None:
         super().target(_last_target)
-        seen, self._seen, self._seen_before = bool(self._seen), None, None
         opening = _opened
-        if opening is not self._opening:
-            self._opening, self._began_ms = opening, None
-        elif self._began_ms is None:
-            self._began_ms = self._now_ms()
-        elif value > 0 and opening is not _read_in:
-            self._seen_before = seen
+        unread = value > 0 and opening is not _read_in
+        self._seen_before, self._seen = unread and bool(self._seen), None
+        if unread and opening is not self._opening:
+            self._opening, self._there = opening, self._slots.tolist()
 
     def readers(self) -> tuple[int, ...]:
         global _read_in
         if self._seen is None:
             slots = self._slots[self._alive()]
             self._seen = tuple(map(int, slots["dono"]))
-            unread = self._seen_before is not None
-            if unread and any(slots["batida"] > self._began_ms):
+            if any(slot not in self._there for slot in slots.tolist()):
                 _read_in = self._opening
                 self._seen = () if self._seen_before else self._seen
         return self._seen
+
+    def preset(self, data: bytes) -> int:
+        self._asks = (self._now_ms(),)
+        return super().preset(data)
+
+    def preset_state(self) -> tuple[int, int]:
+        done, error = super().preset_state()
+        now, asks = self._now_ms(), len(self._asks)
+        if done == self._seq[0]:
+            return done - 2 * (asks - 1), error
+        if asks < PRESET_ASKS and now - self._asks[-1] >= PRESET_AGAIN_MS:
+            self._asks = (*self._asks, now)
+            super().preset(bytes(self._preset[: self._preset_size[0]]))
+        return done, error
 
 
 def _readers_of_this_opening(post: Emit) -> Emit:
@@ -227,8 +239,8 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    _sound.use(opened.device, target)
     _last_target, _opened = target, opened
+    _sound.use(opened.device, target)
     return opened, target
 
 
