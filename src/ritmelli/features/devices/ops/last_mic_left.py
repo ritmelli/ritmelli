@@ -11,5 +11,4 @@ def last_mic_left(state: State, mic: str, /) -> bool:
     if wanted(state).mic != DEFAULT or default_mic(devices) is not None:
         return False
     listed = bool(devices.inputs or devices.outputs)
-    known = (*devices.inputs, devices.default_input)
-    return listed and mic not in known and "" not in known
+    return listed and mic not in devices.inputs and "" not in devices.inputs

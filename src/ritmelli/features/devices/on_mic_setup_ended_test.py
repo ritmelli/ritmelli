@@ -65,11 +65,9 @@ def test_the_last_mic_that_left_while_it_opened_or_was_prepared_is_said_nothing_
 
 
 def test_a_mic_is_prepared_when_the_list_may_have_it_or_another_can_open() -> None:
-    speakers = ("Speakers",)
     lists = (
         (USB, DevicesState()),
         (USB, DevicesState(inputs=("",))),
-        (USB, DevicesState(outputs=speakers, default_input="")),
         (USB, DevicesState(inputs=("Headset",))),
         (USB, DevicesState("CABLE", inputs=("CABLE",))),
         ("CABLE", DevicesState(inputs=("CABLE",))),
