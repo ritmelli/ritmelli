@@ -109,13 +109,15 @@ def test_installing_the_offer_by_hand_ends_the_streak(pc: Pc) -> None:
         pc.version, pc.bookmark = "1.2.0", None
         left: dict[str, object] = {"nova": offer, "falhas": {"1.11.0": 1}}
         if install == "1.12.0":
-            left = {"nova": None, "falhas": {"1.10.1": 1}}
+            left = {"nova": None, "falhas": {"1.10.1": 1, "1.11.0": 1}}
             pc.round_ends(1, **left)
-            pc.reads("days")
+            assert pc.reads("days") == [0]
+            pc.version = "1.10.1"
             pc.round_ends(2, **left, erro="x", fault=check)
+            assert pc.reads("days") == [1]
         else:
             pc.round_ends(1, **left, erro="x", fault=download)
-        pc.reads("days")
+            pc.reads("days")
         pc.version = install
         if install != "1.11.0":
             pc.recorded.clear()
