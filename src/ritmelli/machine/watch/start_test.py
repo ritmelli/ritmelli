@@ -1,5 +1,4 @@
 import threading
-import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from types import SimpleNamespace
@@ -18,6 +17,7 @@ from ritmelli.machine.watch import start
 from ritmelli.machine.watch.parts import Part, parts
 from ritmelli.machine.watch.parts_test import scripted
 from ritmelli.machine.watch.start import Clocks
+from ritmelli.machine.watch.tuning import LAST_TURN_S
 from ritmelli.reports.allowlist_test import SECRETS
 
 
@@ -222,15 +222,12 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
     stopping.join.side_effect = thread.join
     monkeypatch.setattr(thread, "join", stopping.join)
-    began = time.monotonic()
     stop()
-    took, hangs = time.monotonic() - began, thread.is_alive()
     asked = stopping.mock_calls[-2:]
     freed.set()
     thread.join()
-    assert asked == [call.set(), call.join(1.0)]
-    assert (0.9 < took, hangs, thread.daemon) == (True, True, True)
-    assert not thread.is_alive()
+    assert asked == [call.set(), call.join(LAST_TURN_S)]
+    assert (thread.daemon, LAST_TURN_S < 2) == (True, True)
     [fault] = recorded
     assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")

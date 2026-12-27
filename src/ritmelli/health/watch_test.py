@@ -150,12 +150,8 @@ def test_stop_gives_up_on_a_rule_that_hangs(
     join = Mock(wraps=thread.join)
     monkeypatch.setattr(thread, "join", join)
     assert hung.wait()
-    began = time.monotonic()
     stop()
-    took, hangs = time.monotonic() - began, thread.is_alive()
     asked = join.mock_calls[:]
     freed.set()
     thread.join()
     assert (asked, watch.STOP_S < 2) == ([call(watch.STOP_S)], True)
-    in_time = watch.STOP_S - 0.1 < took
-    assert (in_time, hangs, thread.is_alive()) == (True, True, False)

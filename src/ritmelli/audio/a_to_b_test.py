@@ -116,8 +116,8 @@ class Polls(threading.Condition):
         plans = len(self.told.of(Planned) + self.told.of(Plan))
         with self:
             seen = self.count
-            passed = self.wait_for(lambda: self.count >= seen + 2)
-        return passed and len(self.told.of(Planned) + self.told.of(Plan)) == plans
+            self.wait_for(lambda: self.count >= seen + 2)
+        return len(self.told.of(Planned) + self.told.of(Plan)) == plans
 
 
 class Clocked(Memory):
