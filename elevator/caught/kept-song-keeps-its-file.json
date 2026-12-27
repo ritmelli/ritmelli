@@ -3,5 +3,5 @@
     {"file": "src/ritmelli/features/conformance_test.py", "rule": "uv run pytest", "time": "2026-12-27T02:08:02+00:00", "tool": "pytest"},
     {"file": "src/ritmelli/storage/shelf/downloaded_again_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T02:35:09+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "3233ab54572a4f0a6209d0805a53e21dfc7050f2707cd078ff029c2b1053cc84"
+  "fingerprint": "c5dc14e7fa3af2469335b67685d4b03601d87f6bc048d0e6ce18a4c704493a3b"
 }

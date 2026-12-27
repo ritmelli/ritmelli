@@ -64,6 +64,7 @@ def test_a_song_whose_file_is_gone_or_has_no_good_name_takes_the_new_one(
     for file in (None, "gone.webm", r"..\x.webm"):
         records: list[Json] = [ROW | {"file": file}]
         disk.write(shelf, {"version": 1, "records": records, "imported": []})
+        (shelf.parent / r"..\x.webm").write_text("x")
         run.opened(tmp_path, State())
         download(tmp_path, "new.webm")
         run.opened(tmp_path, State())
