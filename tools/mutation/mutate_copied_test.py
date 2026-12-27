@@ -5,13 +5,13 @@ import subprocess
 import sys
 from ctypes import Array, c_uint32
 from pathlib import Path
+from typing import IO
 from unittest import mock
 from unittest.mock import call
 
 import mutate
 import pytest
-from mutate_stopped_test import KINDS, PYTEST_INI
-from mutate_test import TOOL
+from mutate_test import TOOL, every_change
 
 FILES = {
     ".gitignore": "filter/apo/saida/\nfilter/bench/out/\nbuild/\n",
@@ -41,56 +41,58 @@ def test_a_built_dll_goes_to_the_copy_and_another_ignored_file_does_not(
 def test_a_stop_during_launch_or_exit_ends_the_group_before_it_escapes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at_launch: bool
 ) -> None:
-    process = mock.MagicMock(pid=321)
-    process.__enter__.return_value = process
-    process.communicate.return_value = (b"", None)
-
-    def interrupt(**_: object) -> None:
-        handler = signal.getsignal(signal.SIGINT)
-        assert callable(handler)
-        handler(signal.SIGINT, None)
+    process = mock.Mock()
 
     def starting(command: list[str], **options: int) -> object:
         assert command[:4] == [sys.executable, "-B", str(TOOL), "--pytest"]
         assert (options["start_new_session"], options["creationflags"]) == (True, 0)
         if at_launch:
-            interrupt()
+            signal.raise_signal(signal.SIGINT)
         return process
 
     process.wait.return_value = -signal.SIGTERM
     if not at_launch:
-        process.terminate.side_effect = interrupt
+        process.terminate.side_effect = lambda: signal.raise_signal(signal.SIGINT)
     monkeypatch.setattr(subprocess, "Popen", starting)
     monkeypatch.setattr(sys, "platform", "linux")
     with pytest.raises(KeyboardInterrupt):
         mutate.failure(tmp_path, [tmp_path / "test.py"])
-    assert process.communicate.called is not at_launch
     process.terminate.assert_called_once_with()
-    process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
-    process.terminate.side_effect = None
-    for code in (0, mutate.TEST_FAILED):
-        process.wait.return_value = code
-        mutate.finish(process, None)
-    process.wait.return_value = 1
-    with pytest.raises(RuntimeError, match="pytest supervision failed"):
-        mutate.finish(process, None)
+    stop = call(timeout=60)
+    expected = [stop] if at_launch else [call(timeout=120), stop]
+    assert process.wait.call_args_list == expected
+    if at_launch:
+        for code in (0, mutate.TEST_FAILED):
+            process.wait.return_value = code
+            mutate.finish(process, None)
+        process.wait.return_value = 1
+        with pytest.raises(RuntimeError, match="pytest supervision failed"):
+            mutate.finish(process, None)
+    else:
+        monkeypatch.setattr(mutate, "terminate", kill := mock.Mock())
+        process = mock.Mock(pid=321)
+        process.wait.side_effect = [subprocess.TimeoutExpired("pytest", 120)] * 2 + [-9]
+        with pytest.raises(subprocess.TimeoutExpired):
+            mutate.failure(tmp_path, [tmp_path / "test.py"])
+        kill.assert_called_once_with(-321)
+        assert process.wait.call_args_list == [call(timeout=120), stop, stop]
 
 
 def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    libc, calls = mock.Mock(), mock.MagicMock()
+    calls = mock.MagicMock()
+    libc = calls.load.return_value
     worker = calls.open.return_value.__enter__.return_value
     worker.wait.side_effect = lambda: signal.raise_signal(signal.SIGINT)
     worker.returncode = -9
     libc.prctl.return_value = 0
-    calls.load.return_value = libc
     monkeypatch.setattr(ctypes, "CDLL", calls.load)
     monkeypatch.setattr(subprocess, "Popen", calls.open)
     monkeypatch.setattr(os, "waitpid", calls.wait)
     monkeypatch.setattr(mutate, "terminate", calls.end)
     children = mock.Mock()
-    children.read_text.side_effect = ["318 712 ", "819 ", "", ""]
+    children.read_text.side_effect = ["318 712 ", "819 ", "", "215 ", ""]
     monkeypatch.setattr(mutate, "Path", path := mock.Mock(return_value=children))
     args = ["--pytest", "test"]
     assert ctypes.c_ubyte(mutate.run(args)).value == mutate.TEST_FAILED
@@ -106,6 +108,7 @@ def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
     worker.wait.side_effect = None
     worker.returncode = 0
     assert mutate.run(args) == 0
+    assert calls.mock_calls[-2:] == [call.end(215), call.wait(215, 0)]
     libc.prctl.return_value = -1
     with pytest.raises(OSError, match="cannot adopt"):
         mutate.run(args)
@@ -114,46 +117,42 @@ def test_the_linux_supervisor_reaps_each_generation_even_on_a_stop(
 def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    process = mock.MagicMock(pid=321, returncode=1)
-    process.__enter__.return_value = process
-    process.communicate.return_value = (b"failed", None)
-    opened = mock.Mock(return_value=process)
-    job = mock.Mock(spec=mutate.WindowsJob, handle=123)
-    steps = mock.Mock()
-    steps.job.return_value = job
+    steps, process = mock.Mock(), mock.Mock(pid=321, returncode=1)
+    job = steps.job.return_value
+    job.handle = 123
+
+    def opened(command: list[str], stdout: IO[bytes], **options: int) -> object:
+        assert options["creationflags"] == mutate.CREATE_SUSPENDED
+        assert command[:3] == [sys.executable, "-B", "-m"]
+        stdout.write(b"failed")
+        return process
 
     def query(h: int, kind: int, counts: Array[c_uint32], size: int, out: None) -> int:
         assert (h, kind, len(counts), size, out) == (123, 1, 12, 48, None)
         counts[10] = next(left)
         return 1
 
-    kernel = mock.Mock()
-    kernel.QueryInformationJobObject.side_effect = query
-    load = mock.Mock(return_value=kernel)
-    clock = mock.Mock()
-    left = iter([2, 1])
-    clock.monotonic.side_effect = [0.0, mutate.TESTS_TIMEOUT - 1, mutate.TESTS_TIMEOUT]
+    load, clock = mock.Mock(), mock.Mock()
+    query_job = load.return_value.QueryInformationJobObject
+    query_job.side_effect = query
+    left = iter([0, 2, 1])
+    clock.monotonic.side_effect = [0, 0, 119, 120, 0]
     monkeypatch.setattr(mutate, "time", clock)
     monkeypatch.setattr(subprocess, "Popen", opened)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(mutate, "windows_job", steps.job)
     monkeypatch.setattr(mutate, "let_run", steps.resume)
     monkeypatch.setattr(ctypes, "WinDLL", load, raising=False)
-    with pytest.raises(TimeoutError, match="programs started by pytest"):
-        mutate.failure(tmp_path, [tmp_path / "test.py"])
-    assert opened.call_args.kwargs["creationflags"] == mutate.CREATE_SUSPENDED
-    assert opened.call_args.args[0][:3] == [sys.executable, "-B", "-m"]
-    process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
-    [pause] = clock.sleep.call_args_list
-    assert 0 < pause.args[0] < 1
+    assert mutate.failure(tmp_path, [tmp_path / "test.py"]) == b"failed"
+    assert process.wait.call_args_list == [call(timeout=120)] * 2
     assert steps.mock_calls == [call.job(321), call.resume(321), call.job().end()]
     load.assert_called_once_with("kernel32")
-    clock.monotonic.side_effect = None
-    clock.monotonic.return_value = 0
-    left = iter([0])
-    mutate.finish(process, job)
-    kernel.QueryInformationJobObject.side_effect = None
-    kernel.QueryInformationJobObject.return_value = 0
+    with pytest.raises(TimeoutError, match="programs started by pytest"):
+        mutate.finish(process, job)
+    [pause] = clock.sleep.call_args_list
+    assert 0 < pause.args[0] < 1
+    query_job.side_effect = None
+    query_job.return_value = 0
     monkeypatch.setattr(ctypes, "WinError", OSError, raising=False)
     with pytest.raises(OSError):
         mutate.finish(process, job)
@@ -163,16 +162,13 @@ def test_the_windows_job_holds_pytest_before_it_runs_and_reports_who_is_left(
 def test_a_syntax_error_shows_what_its_tests_say_before_it_stops_the_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config = tmp_path / "pytest.ini"
-    config.write_bytes(PYTEST_INI.read_bytes())
-    (tmp_path / "kinds.toml").write_text(KINDS, "utf-8")
-    (tmp_path / "values_test.py").touch()
-    (tmp_path / "values.py").write_text("A =\n", "utf-8")
-    (tmp_path / "conftest.py").write_text("import values\n", "utf-8")
-    assert mutate.survivors(tmp_path, "values.py", {1}, set()) == [
-        "values.py: the tests the check runs for it fail with no change"
-    ]
+    (tmp_path / "planted_test.py").touch()
+    (tmp_path / "conftest.py").write_text("import planted\n", "utf-8")
+    assert every_change(tmp_path, "A =\n") == (
+        "planted.py: the tests the check runs for it fail with no change\n"
+    )
     assert "SyntaxError" in capsys.readouterr().err
+    config = tmp_path / "pytest.ini"
     config.write_text("[pytest]\npython_files = *_measure.py\n", "utf-8")
     with pytest.raises(SyntaxError):
-        mutate.survivors(tmp_path, "values.py", {1}, set())
+        mutate.survivors(tmp_path, "planted.py", {1}, set())

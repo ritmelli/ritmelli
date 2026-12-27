@@ -295,20 +295,28 @@ def isolate(process: subprocess.Popen[bytes]) -> WindowsJob:
         return job
     except BaseException:
         process.kill()
+        process.wait(timeout=TESTS_TIMEOUT)
         raise
 
 
 def finish(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
     if job is None:
         process.terminate()
-        if process.wait(timeout=TESTS_TIMEOUT) not in (0, TEST_FAILED, -signal.SIGTERM):
+        grace = TESTS_TIMEOUT / 2
+        try:
+            code = process.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            terminate(-process.pid)
+            process.wait(timeout=grace)
+            raise
+        if code not in (0, TEST_FAILED, -signal.SIGTERM):
             raise RuntimeError("pytest supervision failed")
         return
+    deadline = time.monotonic() + TESTS_TIMEOUT
     job.end()
     process.wait(timeout=TESTS_TIMEOUT)
     counts = (ctypes.c_uint32 * 12)()
     query = ctypes.WinDLL("kernel32").QueryInformationJobObject
-    deadline = time.monotonic() + TESTS_TIMEOUT
     while query(job.handle, JOB_ACCOUNTING, counts, ctypes.sizeof(counts), None):
         if not counts[ACTIVE_PROCESSES]:
             return
@@ -323,29 +331,26 @@ def failure(root: Path, tests: list[Path]) -> bytes | None:
         return None
     pytest = [sys.executable, "-B", "-m", "pytest", "-x", "--timeout=10", *tests]
     windows = sys.platform == "win32"
-    command = (
-        pytest if windows else [sys.executable, "-B", __file__, "--pytest", *pytest]
-    )
-    with (
-        defer_interrupt() as allow,
-        subprocess.Popen(
-            command,
+    supervisor = [] if windows else [sys.executable, "-B", __file__, "--pytest"]
+    with defer_interrupt() as allow, tempfile.TemporaryFile() as output:
+        process = subprocess.Popen(
+            [*supervisor, *pytest],
             cwd=root,
-            stdout=subprocess.PIPE,
+            stdout=output,
             stderr=subprocess.STDOUT,
             start_new_session=not windows,
             creationflags=CREATE_SUSPENDED if windows else 0,
-        ) as process,
-    ):
+        )
         job = isolate(process) if windows else None
         try:
             with allow():
-                output, _ = process.communicate(timeout=TESTS_TIMEOUT)
+                process.wait(timeout=TESTS_TIMEOUT)
         except subprocess.TimeoutExpired:
             return f"the tests ran past {TESTS_TIMEOUT:.0f} s\n".encode()
         finally:
             finish(process, job)
-        return output if process.returncode else None
+        output.seek(0)
+        return output.read() if process.returncode else None
 
 
 def shown(line: str) -> str:

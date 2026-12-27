@@ -241,12 +241,13 @@ def test_each_change_on_a_changed_line_is_shown_unless_listed(
     monkeypatch.chdir(planted[0])
     before = signal.getsignal(signal.SIGTERM)
     with pytest.raises(SystemExit) as done:
-        runpy.run_path(str(TOOL), run_name="__main__")
-    code = done.value.code
-    assert signal.signal(signal.SIGTERM, before) is signal.default_int_handler
+        try:
+            runpy.run_path(str(TOOL), run_name="__main__")
+        finally:
+            assert signal.signal(signal.SIGTERM, before) is signal.default_int_handler
     assert [*tmp_path.iterdir()] == []
     failing = "bad/calls.py: the tests the check runs for it fail with no change\n"
-    assert (written.getvalue().decode(), code) == (failing + SHOWN, 1)
+    assert (written.getvalue().decode(), done.value.code) == (failing + SHOWN, 1)
     out, err = capfd.readouterr()
     assert (out, "FAILED bad/calls_measure.py::test_run" in err) == ("", True)
     assert (planted[0] / "src/pkg/mod.py").read_bytes() == AFTER.encode()

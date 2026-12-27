@@ -24,14 +24,10 @@ PATHS = (
 SAME = "def same(a, b):\n    for equal in [a == b]:\n        return int(equal)\n"
 HOLDER = """import socket, sys, time
 with socket.socket() as sock:
-    try:
-        sock.bind(("127.0.0.1", int(sys.argv[1])))
-    except OSError:
-        print("busy", flush=True)
-    else:
-        sock.listen()
-        print(sock.getsockname()[1], flush=True)
-        time.sleep(30)
+    sock.bind(("127.0.0.1", int(sys.argv[1])))
+    sock.listen()
+    print(sock.getsockname()[1], flush=True)
+    time.sleep(30)
 """
 READS = f"""import subprocess, sys, values
 from pathlib import Path
@@ -101,8 +97,10 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
     values = tmp_path / "values.py"
     values.write_text("READS = 2\n", "utf-8")
     ready = tmp_path / "ready"
+    wait = subprocess.Popen[bytes].wait
 
     def timed_out(process: subprocess.Popen[bytes], timeout: float) -> None:
+        monkeypatch.setattr(subprocess.Popen, "wait", wait)
         assert timeout == mutate.TESTS_TIMEOUT
         until = time.monotonic() + 10
         while not ready.exists() and time.monotonic() < until:
@@ -110,10 +108,8 @@ def test_a_timed_out_test_releases_its_childs_lock_before_the_retry(
         assert ready.exists()
         raise subprocess.TimeoutExpired(process.args, timeout)
 
-    with monkeypatch.context() as patch:
-        patch.setattr(subprocess.Popen, "communicate", timed_out)
-        caught = mutate.failure(tmp_path, [test])
-        assert caught == f"the tests ran past {mutate.TESTS_TIMEOUT:.0f} s\n".encode()
+    monkeypatch.setattr(subprocess.Popen, "wait", timed_out)
+    assert mutate.failure(tmp_path, [test]) == b"the tests ran past 120 s\n"
     values.write_text("pass\n", "utf-8")
     assert mutate.failure(tmp_path, [test]) is None
 
@@ -126,17 +122,12 @@ def test_a_stop_during_cleanup_waits_for_the_copy_and_restores_the_handlers(
     before = signal.getsignal(sent)
     folders: list[Path] = []
 
-    def stop() -> None:
-        handler = signal.getsignal(sent)
-        assert callable(handler)
-        handler(sent, None)
-
     def during_run(*_: object) -> None:
         with pytest.raises(KeyboardInterrupt):
-            stop()
+            signal.raise_signal(sent)
 
     def interrupt(folder: tempfile.TemporaryDirectory[str]) -> None:
-        stop()
+        signal.raise_signal(sent)
         cleanup(folder)
         folders.append(Path(folder.name))
 
@@ -159,3 +150,4 @@ def test_a_refused_job_stops_pytest(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(OSError, match="Windows refused the job for pytest"):
         mutate.isolate(process)
     process.kill.assert_called_once_with()
+    process.wait.assert_called_once_with(timeout=mutate.TESTS_TIMEOUT)
