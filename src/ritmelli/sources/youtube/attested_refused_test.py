@@ -3,22 +3,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from yt_dlp.utils import locked_file
 
 from ritmelli.sources.youtube import address, attested
+from ritmelli.sources.youtube import attested_test as edge
 from ritmelli.sources.youtube.address_test import slept as slept
-from ritmelli.sources.youtube.attested_test import (
-    FAST,
-    NOT_A_BOT,
-    PAGE,
-    PLAYED,
-    PROGRAM,
-    USUAL,
-    VIDEO,
-    WATCH,
-    edge_run,
-    kept,
-    plant,
-)
 from ritmelli.sources.youtube.fakes_test import attested_apart as attested_apart
 from ritmelli.sources.youtube.fakes_test import plant_youtube_dl
 
@@ -29,15 +18,15 @@ START = 50_000.0
 def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     at = [START]
     monkeypatch.setattr(attested, "clock", lambda: at[0])
-    monkeypatch.setattr(attested, "edge", lambda: PROGRAM)
+    monkeypatch.setattr(attested, "edge", lambda: edge.PROGRAM)
     return at
 
 
 def youtube(
     monkeypatch: pytest.MonkeyPatch,
     *trusted: str,
-    other: object = NOT_A_BOT,
-    usual: Callable[[], object] = lambda: USUAL,
+    other: object = edge.NOT_A_BOT,
+    usual: Callable[[], object] = lambda: edge.USUAL,
 ) -> list[str]:
     asked: list[str] = []
 
@@ -47,66 +36,67 @@ def youtube(
             return usual()
         [visitor] = options["extractor_args"]["youtube"]["visitor_data"]
         asked.append(visitor)
-        return FAST if visitor in trusted else other
+        return edge.FAST if visitor in trusted else other
 
-    plant_youtube_dl(monkeypatch, {WATCH: answer})
+    plant_youtube_dl(monkeypatch, {edge.WATCH: answer})
     return asked
 
 
 def streams(songs: int) -> set[object]:
-    return {address.resolve(VIDEO)["stream"] for _ in range(songs)}
+    return {address.resolve(edge.VIDEO)["stream"] for _ in range(songs)}
 
 
 def test_a_refusal_and_a_run_of_edge_that_end_in_any_order_leave_the_new_visitor(
-    monkeypatch: pytest.MonkeyPatch,
-    now: list[float],
-    attested_apart: list[Callable[[], None]],
+    monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
-    monkeypatch.setattr(attested, "run", edge_run([], PAGE, PLAYED))
-    read = attested.disk.read
+    monkeypatch.setattr(attested, "run", edge.edge_run([], edge.PAGE, edge.PLAYED))
+    swap = attested.os.replace
 
-    def edge_ends_before(path: Path) -> object:
-        attested_apart.pop()()
-        return read(path)
+    def retry(source: str, target: Path) -> None:
+        if target == attested.refusal_place:
+            if attested_apart:
+                attested_apart.pop()()
+                raise PermissionError
+            lock = str(target.with_suffix(".lock"))
+            with pytest.raises(BlockingIOError), locked_file(lock, "a", block=False):
+                pass
+        swap(source, target)
 
-    def edge_ends_after(path: Path) -> object:
-        found = read(path)
-        attested_apart.pop()()
-        return found
-
-    for reading, counts in ((edge_ends_before, False), (edge_ends_after, True)):
+    for counts in (False, True):
         attested.refresh()
-        assert kept()["running"]
+        assert edge.kept()["running"]
+        if not counts:
+            attested_apart.pop()()
         with monkeypatch.context() as meanwhile:
-            meanwhile.setattr(attested.disk, "read", reading)
+            meanwhile.setattr(attested.os, "replace", retry)
             attested.forget("visitor-1")
-        assert (kept()["visitor"], kept()["running"]) == ("attested-1", False)
+        assert attested.visitor() == "attested-1" and not edge.kept()["running"]
         assert not attested.refusal_stands()
+        attested.refused_here = attested.NEVER
         now[0] += attested.TRUST
         assert attested.refusal_stands() == counts
         now[0] += attested.REFUSAL
     for age, counts in ((attested.TRUST - 1, False), (attested.TRUST, True)):
-        plant("attested-2", now[0] - age)
+        edge.plant("attested-2", now[0] - age)
         attested.forget("visitor-1")
         now[0] += 1
         assert attested.refusal_stands() == counts
-    plant("attested-3", now[0])
+    edge.plant("attested-3", now[0])
     for refused in ("attested-3", "visitor-1"):
         attested.forget(refused)
+        attested.refused_here = attested.NEVER
         assert attested.visitor() is None
 
 
 def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_run(
-    monkeypatch: pytest.MonkeyPatch,
-    now: list[float],
-    attested_apart: list[Callable[[], None]],
+    monkeypatch: pytest.MonkeyPatch, now: list[float], attested_apart: edge.Begun
 ) -> None:
     asked = youtube(monkeypatch)
     clock_back = (10_800, 10_810, 0, 10, 20)
     for program, songs, edges, fast in (
-        (PROGRAM, (0, 10, 3608, 3620, 3650, 3700), [0, 3608], [0, 10, 3620]),
-        (PROGRAM, range(0, 1801, 180), [0, 720, 1440], [0, 180, 900, 1620]),
-        (PROGRAM, clock_back, [10_800, 10], [10_800, 10_810, 0, 20]),
+        (edge.PROGRAM, (0, 10, 3608, 3620, 3650, 3700), [0, 3608], [0, 10, 3620]),
+        (edge.PROGRAM, range(0, 1801, 180), [0, 720, 1440], [0, 180, 900, 1620]),
+        (edge.PROGRAM, clock_back, [10_800, 10], [10_800, 10_810, 0, 20]),
         (None, (0, 3599, 3600, 3610), [], [0, 3600]),
     ):
         monkeypatch.setattr(attested, "edge", lambda program=program: program)
@@ -116,12 +106,13 @@ def test_where_each_visitor_is_refused_edge_waits_ten_minutes_from_the_end_of_a_
         for at in songs:
             now[0] = start + at
             asked.clear()
-            assert streams(1) == {USUAL["url"]}
+            assert streams(1) == {edge.USUAL["url"]}
             fast_asked += [at] * (len(asked) - 1)
             while attested_apart:
                 ran.append(at)
                 now[0] += 6
-                page = PAGE.replace("-1", f"-{now[0]}")
-                monkeypatch.setattr(attested, "run", edge_run([], page, PLAYED))
+                page = edge.PAGE.replace("-1", f"-{now[0]}")
+                run = edge.edge_run([], page, edge.PLAYED)
+                monkeypatch.setattr(attested, "run", run)
                 attested_apart.pop()()
         assert (ran, fast_asked) == (edges, fast)

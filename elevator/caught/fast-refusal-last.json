@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/sources/youtube/attested.py", "rule": "reportMatchNotExhaustive", "time": "2026-12-27T18:55:58+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "5cf69a0e35840a3a67d889f477afadd1e5b9e69cad721203f45319db4aaa4358"
+  "fingerprint": "b75703f78c7962f143bf7730b895277fe9315ccb35d39231fd625c2fcb023c8a"
 }

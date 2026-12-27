@@ -249,7 +249,7 @@ def test_edge_in_either_folder_and_nothing_starts_without_it_or_with_a_held_file
     plant(None, 0.0)
     attested.refresh()
     names = sorted(path.name for path in tmp_path.iterdir())
-    assert names == ["plain", "visitor.json", "x86"]
+    assert names == ["plain", "refusal.lock", "visitor.json", "x86"]
     monkeypatch.setattr(attested.os, "replace", swap)
     attested.place.write_text("{", encoding="utf-8")
     attested.forget("attested-1")

@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import LiteralString
 
+from yt_dlp.utils import locked_file
+
 from ritmelli import diagnostics
 from ritmelli.kernel import Constant
 from ritmelli.ports.process.run import run
@@ -186,14 +188,15 @@ def refresh() -> None:
 
 
 def forget(asked: str) -> None:
-    """Keeps that YouTube refused this visitor, unless the file of the visitor has
-    another one that did not expire."""
+    """Serialize writers from the visitor check through the last rename attempt."""
     global refused_here
-    kept, now = _read(), clock()
-    if not isinstance(kept, disk.Unreadable):
-        found, at, _ = kept
-        if found not in (None, asked) and now - at < TRUST:
-            return
-    refused_here = now, asked
-    with contextlib.suppress(OSError):
+    now = clock()
+    lock = str(refusal_place.with_suffix(".lock"))
+    with contextlib.suppress(OSError), locked_file(lock, "a"):
+        kept = _read()
+        if not isinstance(kept, disk.Unreadable):
+            found, at, _ = kept
+            if found not in (None, asked) and now - at < TRUST:
+                return
         disk.write(refusal_place, {"visitor": asked, "at": now})
+    refused_here = now, asked
