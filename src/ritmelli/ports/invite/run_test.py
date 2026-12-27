@@ -107,8 +107,8 @@ def answer(status: int, body: bytes, *fields: int | str) -> tuple[Any, Event]:
 
 def test_the_invite_goes_in_the_body_and_its_place_and_who_made_it_come_back() -> None:
     for Relay.early in (HINT, HINT * 2, HINT * 10, HINT.replace(b"103", b"102"), b""):
-        sent, event = answer(200, GOOD)
-        assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
+        for sent, event in (answer(200, GOOD), answer(200, GOOD, len(GOOD))):
+            assert event == InviteFound(sent, place="Turma do sábado / Geral", by="Ana")
     body = b'{"invite": "_Saturday-0123456789_aBcDeFgHiJkLmNoPqRsTuVwXyZ-"}'
     assert Relay.asked == [("/session/v1/invite", "application/json", body)]
 
