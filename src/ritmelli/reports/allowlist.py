@@ -40,6 +40,8 @@ PLACES = (
     " hear tell expire setup keep close run_until_complete <lambda> _ask_channel"
     " _check_apart _copy _decode _expire _reserve _tell aftermath.updater stall-watch"
     " aftermath"
+    " aftermath.filter_log"
+    " aftermath.filter_state"
     " aftermath.bookmarks"
     " aftermath.updater_silent"
     " ritmelli-reports"
