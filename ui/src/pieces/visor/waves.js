@@ -7,11 +7,10 @@
  * - ask(tools, ...refs) follows the track on the deck and keeps its waveform. It asks for the waveform of each of refs
  *   that the call before did not name, unless the page keeps it, and keeps the waveforms of refs until a call that does
  *   not name them. Once the track on the deck has started, it asks for its waveform. A record of the shelf, drawn whole
- *   from its file, is asked once, and not at all when the page kept its waveform when it came on the deck. Any other
- *   track is asked again every 2 s for as long as it stays on the deck, whether its waveform grew or not: the deck
- *   reads its stream, and a jump back fills what a jump ahead skipped. After a failure, it is asked again every 2 s up
- *   to five times in a row, and then no more while it stays on the deck. A page out of view does not wait for its
- *   turn behind another tab: it gives up that request, keeps the waveforms it has, and the next ask makes it again.
+ *   from its file, is asked once unless the page already has its waveform. Any other track is asked again after
+ *   AGAIN_MS even when its waveform did not grow. The deck reads its stream, and a jump back fills what a jump ahead
+ *   skipped. After a failure the page tries up to RETRIES more times in a row while the track stays on the deck.
+ *   A page out of view gives up its place in line, keeps the waveforms it has and can try again on the next ask.
  * - hush() stops following the track on the deck and names no ref, so nothing is asked, and no reply is kept, until the
  *   next ask.
  * - waveOf(ref) gives the waveform kept for ref, or null. For a record that ask saw replace its own stream on the
@@ -98,21 +97,32 @@ function wanted(ref) {
 }
 
 /**
- * Runs send in the turn of this page, which lasts until the reply. mine is false for a page out of view with the turn
- * at another tab, and for one that left the view while it waited. A page that asked out of view, and is back in view
- * when it hears that the turn is at another tab, waits for its turn. With no locks, send runs at once.
+ * Hiding or leaving the page cancels its wait. Once the lock is granted, abort only removes the listeners and the
+ * page holds the lock until the reply. A hidden page asks only for a free turn. If it is back in view by the time
+ * it hears of a refusal, it waits. A skipped turn calls send(false). With no locks, send(true) runs at once.
  * @param {(mine: boolean) => Promise<Reply> | Reply} send
  * @returns {Promise<Reply>}
  */
 async function inTurn(send) {
   const away = document.hidden;
+  const turn = new AbortController();
+  const { signal } = turn;
+  if (!away) {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) turn.abort();
+    }, { signal });
+    addEventListener("pagehide", () => turn.abort(), { signal });
+  }
   try {
-    return await navigator.locks.request("waveform", { ifAvailable: away }, (lock) => {
+    return await navigator.locks.request("waveform", away ? { ifAvailable: true } : { signal }, (lock) => {
+      turn.abort();
       if (!lock && !document.hidden) return inTurn(send);
       return send(away ? lock !== null : !document.hidden);
     });
   } catch {
-    return send(true);
+    return send(!signal.aborted);
+  } finally {
+    turn.abort();
   }
 }
 
@@ -126,7 +136,10 @@ function waveform({ send, mirror }, ref) {
   const pending = waiting.get(ref);
   if (pending) return pending;
   const reply = asking.then(() => inTurn((mine) => {
-    if (mine && !mirror.away && mirror.current) return wanted(ref) ? alone(() => send("waveform", { ref })) : noReply();
+    const started = ref === onDeck && !mirror.state.playback?.starting;
+    if (mine && mirror.online && !mirror.away && mirror.current && (started || named.has(ref))) {
+      return alone(() => send("waveform", { ref }));
+    }
     named.delete(ref);
     asked &&= ref !== onDeck;
     return noReply();
@@ -172,11 +185,11 @@ export function ask(tools, ...refs) {
     clearTimeout(again);
     const brought = library?.downloads.some((each) => each.id === onDeck && `shelf:${each.record_id}` === ref);
     ofStream = brought ? waveOf(onDeck) : null;
-    [onDeck, asked, retries] = [ref, ref.startsWith("shelf:") && waves.has(ref), 0];
+    [onDeck, asked, retries] = [ref, false, 0];
   }
   if (ref && !asked && !deck?.starting) {
     asked = true;
-    follow(tools, ref);
+    if (!ref.startsWith("shelf:") || !waves.has(ref)) follow(tools, ref);
   }
   const before = named;
   named = new Set(refs.filter(Boolean));
