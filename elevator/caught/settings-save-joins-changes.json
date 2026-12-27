@@ -2,5 +2,5 @@
   "caught": [
     {"file": "src/ritmelli/storage/settings/run_joined_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T02:26:03+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "84e8b4a3c9cb8670f4246fde143506ae7f37cd623e3191021405fad23068b1fb"
+  "fingerprint": "4d07e043c552067705eb78a9c17b52b7af569cc62852e9d2cf9500ecc0a68bae"
 }
