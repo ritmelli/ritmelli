@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "filter/bench/session_voice_test.py", "rule": "W505", "time": "2026-12-26T23:44:38+00:00", "tool": "ruff check"}
+  ],
+  "fingerprint": "ce9737d8970035e336f8c77981d9e4089f5d498dd65d9f123ec9648044820d94"
+}

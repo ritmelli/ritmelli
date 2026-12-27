@@ -11,6 +11,7 @@ from filter_test import now as now
 from filter_test import opened as opened
 from numpy.typing import NDArray
 from session_voice_test import Session
+from session_voice_test import opens as opens
 from session_voice_test import session as session
 
 from ritmelli.audio.messages import BLOCK, RATE, CutVoice
