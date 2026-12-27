@@ -1,3 +1,4 @@
+import asyncio
 import threading
 import time
 from typing import override
@@ -33,6 +34,12 @@ def test_a_stall_is_told_when_it_is_due_and_when_it_is_over(recorded: Told) -> N
     assert said == [("stall", "stall.sound", True), ("health", "stall.sound", False)]
     numbers = [each["numbers"] for each in recorded]
     assert numbers == [{"seconds": 3.0}, {"over": True, "lasted_seconds": 8.0}]
+    for third, fourth, seconds in ((256.001, 257.001, 3.0), (256.0, 257.0006, 4.0)):
+        recorded.clear()
+        part = scripted("xxxx", 253.001)
+        for now in (254.001, 255.001, third, fourth):
+            part.see(now)
+        assert [each["numbers"] for each in recorded] == [{"seconds": seconds}]
 
 
 def test_a_part_that_comes_and_goes_for_5_min_leaves_two_lines_a_minute_at_most(
@@ -73,4 +80,44 @@ def test_a_sound_stuck_in_a_driver_is_told_from_its_first_block_with_its_line(
     assert (stuck["stuck"], over["numbers"]["over"]) == (True, True)
     lines = [each["function"] for each in stuck["frames"]]
     assert lines[lines.index("voice") :][:2] == ["voice", "held"]
+    assert not [each for each in SECRETS if each in str(recorded)]
+
+
+def test_a_connection_held_by_a_request_is_told_and_one_that_ended_or_closed_is_not(
+    recorded: Told, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loop, entered, left = asyncio.new_event_loop(), threading.Event(), threading.Event()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    part = Part("stall.connection", 1.0, parts.connection(loop), 0.0)
+
+    async def request(*_names: str) -> None:
+        entered.set()
+        left.wait()
+
+    def see_once_it_answered(now: float) -> None:
+        asyncio.run_coroutine_threadsafe(asyncio.sleep(0), loop).result(1)
+        part.see(now)
+
+    thread.start()
+    see_once_it_answered(1.0)
+    asyncio.run_coroutine_threadsafe(request(*SECRETS), loop)
+    assert entered.wait(1)
+    for now in (3.0, 4.0):
+        part.see(now)
+    left.set()
+    see_once_it_answered(6.0)
+    loop.call_soon_threadsafe(loop.stop)
+    thread.join(1)
+    for now in (71.0, 72.0, 73.0):
+        part.see(now)
+    loop.close()
+    for now in (81.0, 82.0):
+        part.see(now)
+    monkeypatch.setattr(loop, "is_running", lambda: True)
+    part.see(83.0)
+    [stall, over] = recorded
+    assert stall["numbers"] == {"seconds": 1.0}
+    assert over["numbers"] == {"over": True, "lasted_seconds": 3.0}
+    stuck = stall["threads"][0]
+    assert (stuck["stuck"], stuck["name"]) == (True, thread.name)
     assert not [each for each in SECRETS if each in str(recorded)]
