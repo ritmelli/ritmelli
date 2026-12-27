@@ -222,12 +222,13 @@ def test_a_turn_that_breaks_leaves_a_fault_and_stop_does_not_wait_out_one_that_h
     [thread] = [each for each in threading.enumerate() if each.name == start.NAME]
     stopping.join.side_effect = thread.join
     monkeypatch.setattr(thread, "join", stopping.join)
+    before = len(stopping.mock_calls)
     stop()
-    asked = stopping.mock_calls[-2:]
+    asked = stopping.mock_calls[before:]
     freed.set()
     thread.join()
     assert asked == [call.set(), call.join(LAST_TURN_S)]
-    assert (thread.daemon, LAST_TURN_S < 2) == (True, True)
+    assert (thread.daemon, 0.9 < LAST_TURN_S <= 1.0) == (True, True)
     [fault] = recorded
     assert fault["opens"]
     assert (fault["where"], fault["fault"]["type"]) == ("stall-watch", "LookupError")
