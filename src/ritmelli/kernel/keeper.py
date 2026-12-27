@@ -17,6 +17,8 @@ from ritmelli.kernel.state import State
 
 type Line = SimpleQueue[Callable[[], None] | None]
 
+ASKS_OUTSIDE = "sources"
+
 
 class Snapshot(NamedTuple):
     rev: int
@@ -85,17 +87,26 @@ class Keeper:
     def start(self) -> None:
         for line in (self._inbox, *self._lines):
             thread = threading.Thread(target=_drain, args=(line,), daemon=True)
-            self._threads.append(thread)
+            if line is not self._rails[ASKS_OUTSIDE]:
+                self._threads.append(thread)
             thread.start()
 
     def stop(self) -> None:
-        for line in (self._inbox, *self._lines):
-            line.put(None)
+        """Drains the inbox and waits for the rails to finish their work.
+        A queued effect whose lane moved on is skipped even during shutdown.
+        Only the rail that asks the outside is not waited for: its answer would reach
+        nobody."""
+        self._inbox.put(self._end_rails)
+        self._inbox.put(None)
         for thread in self._threads:
             thread.join()
         missed, self._unawaited = self._unawaited, []
         for note in missed:
             warnings.warn(note, UnawaitedEffect, stacklevel=2)
+
+    def _end_rails(self) -> None:
+        for line in self._lines:
+            line.put(None)
 
     def submit(
         self, name: str, args: Mapping[str, Json], role: Role, request_id: str, /
@@ -187,8 +198,10 @@ class Keeper:
     def _send(self, feature: str, effect: Effect) -> None:
         if effect.lane is not None:
             superseded = message("ritmelli.kernel", "kernel.superseded")
-            self._fail(self._lanes.get(effect.lane), superseded)
+            previous = self._lanes.get(effect.lane)
             self._lanes[effect.lane] = effect
+            self._emitted.pop(id(previous), None)
+            self._fail(previous, superseded)
         if (feature, type(effect)) in self._awaited:
             self._emitted[id(effect)] = (effect, feature)
         elif type(effect) in self._answered:
@@ -203,8 +216,14 @@ class Keeper:
         else:
             self._rails[executor.rail].put(partial(self._run, executor.run, effect))
 
+    def _superseded(self, effect: object) -> bool:
+        lane = getattr(effect, "lane", None)
+        return lane is not None and self._lanes.get(lane) is not effect
+
     def _run(self, run: Callable[[Any, Emit], None], effect: Effect) -> None:
         try:
+            if self._superseded(effect):
+                return
             run(effect, self.post)
         except Exception as error:
             reason = f"{type(effect).__name__}: {error!r}"
@@ -215,8 +234,7 @@ class Keeper:
     def _arrive(self, event: Event) -> None:
         of = getattr(event, "of", None)
         emitter = self._emitted.pop(id(of), (None, ""))[1]
-        lane = getattr(of, "lane", None)
-        if lane is not None and self._lanes.get(lane) is not of:
+        if self._superseded(of):
             return
         reply = self._replies.take(of)
         feature = event.feature or emitter

@@ -1,0 +1,7 @@
+{
+  "caught": [
+    {"file": "tools/ui_presses_test.py", "rule": "reportUnknownVariableType", "time": "2026-12-27T01:05:04+00:00", "tool": "pyright"},
+    {"file": "tools/ui_presses_test.py", "rule": "reportGeneralTypeIssues", "time": "2026-12-27T01:05:04+00:00", "tool": "pyright"}
+  ],
+  "fingerprint": "8ab77ff84c674ef5dc8cc3102972f90bdf8e06a9fedd9cd3344ae4e07a5a6699"
+}

@@ -5,7 +5,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Protocol, Self
+from typing import Any, NamedTuple, Protocol, Self
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
@@ -14,7 +14,7 @@ from ritmelli import diagnostics
 from ritmelli.audio.core.meters import Headroom, Laps, Levels
 from ritmelli.audio.core.mixer import Mixer
 from ritmelli.audio.core.voice import To48k
-from ritmelli.audio.device import Device, Nothing
+from ritmelli.audio.device import Device, NoMicrophone, Nothing
 from ritmelli.audio.effects import NO_FILTER
 from ritmelli.audio.live_input import LiveInput, OpenLive
 from ritmelli.audio.messages import (
@@ -60,6 +60,7 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
+    "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
     "lido": "<i8",
@@ -146,6 +147,7 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
+        self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
         self._fx_at = int(self._fx_written[0])
@@ -163,7 +165,7 @@ class Ring:
         self._voice_track_read: NDArray[np.int64] = record["pista_lido"][0]
         self._voice_track_at = int(self._voice_track_written[0])
         self._voice_track_beat_ms = layout.constants["MICFX_PISTA_MS"]
-        self._now_ms = now_ms
+        self.now_ms = now_ms
 
     def readers(self) -> tuple[int, ...]:
         return tuple(int(self._slots[index]["dono"]) for index in self._alive())
@@ -188,12 +190,18 @@ class Ring:
         self._written[0] += count
         return count
 
-    def heartbeat(self, mute: bool) -> None:
-        self._heartbeat[0] = self._now_ms()
+    def heartbeat(self, mute: bool, at: int | None = None) -> None:
+        self._heartbeat[0] = self.now_ms() if at is None else at
         self._mute[0] = mute
 
     def target(self, value: int) -> None:
         self._target[0] = value
+
+    def voice_permission(self) -> int:
+        return int(self._permission[0])
+
+    def session_voice(self, permission: int) -> None:
+        self._permission[0] = permission
 
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
@@ -229,7 +237,7 @@ class Ring:
         self._voice_track_on[0] = on
 
     def voice_track_heartbeat(self) -> None:
-        self._voice_track_heartbeat[0] = self._now_ms()
+        self._voice_track_heartbeat[0] = self.now_ms()
 
     def voice_track_write(self, samples: NDArray[np.float32]) -> int:
         frames = len(self._voice_track)
@@ -260,11 +268,11 @@ class Ring:
     def voice_track_alive(self) -> bool:
         beat = int(self._voice_track_heartbeat[0])
         return bool(self._voice_track_on[0]) and (
-            self._now_ms() - beat < self._voice_track_beat_ms
+            self.now_ms() - beat < self._voice_track_beat_ms
         )
 
     def _alive(self) -> list[int]:
-        now, target = self._now_ms(), self._target[0]
+        now, target = self.now_ms(), self._target[0]
         return [
             index
             for index, slot in enumerate(self._slots)
@@ -307,6 +315,12 @@ class Chain(Protocol):
     def close(self) -> None: ...
 
 
+class Sharing(NamedTuple):
+    on: bool = False
+    muted: bool = False
+    closings: int = 0
+
+
 class Lap:
     def __init__(
         self,
@@ -321,6 +335,9 @@ class Lap:
         open_live: OpenLive = lambda: None,
     ) -> None:
         self.port: tuple[Device, int] = (Nothing(), 0)
+        self.sharing = Sharing()
+        self._shared: tuple[int, int] | None = None
+        self._permission = 0
         self._open_ring = open_ring
         self._open_live = open_live
         self._live: tuple[LiveInput, Callable[[], None]] | None = None
@@ -362,14 +379,16 @@ class Lap:
         lap = 0.0 if self._top is None else now - self._top
         self._top = now
         self._laps.add(lap)
-        device, target = self.port
         try:
             self._connect_live(now)
             ring = self._ring(now)
+            beat = ring.now_ms() if ring is not None else None
+            device, target = self.port
             if ring is not None:
                 ring.target(target)
                 self._answer(ring, target)
-                ring.heartbeat(self._mixer.mute or self._voice_by_app)
+                self._share(ring, target)
+                ring.heartbeat(self._mixer.mute or self._voice_by_app, beat)
                 self._listen(ring, target, now)
             else:
                 self._answer_alone()
@@ -414,6 +433,7 @@ class Lap:
             live[1]()
         if self._opened is not None:
             ring, close_ring = self._opened
+            ring.session_voice(0)
             ring.heartbeat(False)
             ring.target(0)
             close_ring()
@@ -432,7 +452,18 @@ class Lap:
         if self._opened is None and now >= self._retry_at:
             self._retry_at = now + RING_RETRY_S
             self._opened = self._open_ring()
+            if self._opened is not None:
+                found = self._opened[0].voice_permission()
+                self._permission = max(self._permission, found)
         return None if self._opened is None else self._opened[0]
+
+    def _share(self, ring: Ring, target: int) -> None:
+        on, muted, closings = self.sharing
+        shared = (closings, target) if on and not muted and target else None
+        if shared not in (None, self._shared):
+            self._permission = self._permission % 0xFFFFFFFF + 1
+        self._shared = shared
+        ring.session_voice(0 if shared is None else self._permission)
 
     def _take(self) -> tuple[Preset, ByApp] | None:
         preset, self._mixer.preset = self._mixer.preset, None
@@ -548,7 +579,8 @@ class Lap:
     def _block(self, device: Device) -> NDArray[np.float32]:
         if self._live is not None:
             self._mixer.live(self._live[0].take(BLOCK))
-        self._mixer.voice(self._voice_block(), self._voice_by_app)
+        monitored = not isinstance(device, NoMicrophone)
+        self._mixer.voice(self._voice_block(), self._voice_by_app, monitored)
         game, headphones = self._mixer.render()
         if headphones is not None:
             device.headphones(headphones)
@@ -563,7 +595,7 @@ class Lap:
         opened, self._opened = self._opened, None
         if opened is not None:
             opened[1]()
-        self._said = self._aimed = None
+        self._said = self._aimed = self._shared = None
         self._voice_track_alive = False
         self._retry_at = now + RING_RETRY_S
         if now >= self._quiet_until:

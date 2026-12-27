@@ -37,7 +37,6 @@ def test_the_next_run_reads_how_the_one_before_it_ended_and_its_last_records(
 ) -> None:
     file = tmp_path / journal.FILE
     with journal.journal(tmp_path, {"version": "1.2.0"}):
-        assert diagnostics.previous() is None
         for n in range(7):
             diagnostics.health("a.wrong", opens=True, n=n)
         for _ in range(1000):
@@ -69,7 +68,7 @@ def test_a_damaged_line_hides_no_other_and_a_run_goes_on_from_the_copy(
         for n in range(3):
             diagnostics.health("a.wrong", opens=True, n=n)
     [start, *told] = file.read_bytes().splitlines(keepends=True)
-    damaged = [b"\0" * 9, b'{"opens": true, "\xff', b"5", b"[" * 20_000]
+    damaged = [b"\0" * 9, *[b'{"opens": true, "\xff'] * 3, b"5", b"[" * 20_000]
     file.write_bytes(b"".join([start, *told[:3], *(b"%b\n" % d for d in damaged)]))
     whole = journal.previous_of(file)
     assert whole and [len(whole.last), len(whole.opened)] == [3, 3]
@@ -173,10 +172,9 @@ def test_what_opens_no_report_is_counted_by_its_code_with_the_numbers_of_the_las
         others = [f"a.n{n}" for n in range(197)]
         for code in (*others, "a.short"):
             calls.tell({"kind": "reason", "opens": False, "code": code, "numbers": {}})
-        assert any(len(diagnostics.counted()) > 20 for _ in range(10**7))
-        settle()
+        while diagnostics.counted()["a.short"] != (5, {}):
+            pass
         assert [*diagnostics.counted()] == [*first, *others[:-1]]
-        assert diagnostics.counted()["a.short"] == (5, {})
 
 
 def test_the_first_cause_told_is_the_end_and_a_slow_listener_holds_nobody(

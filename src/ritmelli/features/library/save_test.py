@@ -1,7 +1,9 @@
 from ritmelli.features.library.save import Save
 from ritmelli.features.library.state import Download, LibraryState, Record
+from ritmelli.features.library.state import DownloadAsked as Asked
 from ritmelli.kernel import Outcome, Rejected, State
 from ritmelli.sources.effects import DownloadAudio, SearchTracks
+from ritmelli.storage.effects import SaveShelf
 from ritmelli.testing import run, sent
 
 ONE = Record("r1", "One", 200.0, "aaaaaaaaaaa", None, None, "2000-01-01T00:00:00")
@@ -17,18 +19,22 @@ def _downloading(ref: str, label: str, /) -> State:
 
 def test_an_id_or_a_link_downloads_once_and_a_video_on_the_shelf_does_not() -> None:
     saving = _downloading(TWO, "Two")
+    saved = SaveShelf((ONE,), asked=(Asked(TWO, "Two"),))
     assert run(START, Save(youtube_id=" bbbbbbbbbbb ", title="Two")) == Outcome(
-        saving, effects=(DownloadAudio(TWO, TWO),)
+        saving, effects=(saved, DownloadAudio(TWO, TWO))
     )
-    assert run(saving, Save(url="https://youtu.be/bbbbbbbbbbb")) == Outcome(saving)
+    assert run(saving, Save(url="https://youtu.be/bbbbbbbbbbb")) == Outcome(
+        saving, effects=(saved,)
+    )
     watch = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
     assert run(START, Save(url=watch)) == Outcome(START)
 
 
 def test_another_link_downloads_as_itself_and_any_other_text_searches_first() -> None:
     ref = f"youtube:{LINK}"
+    saved = SaveShelf((ONE,), asked=(Asked(ref, LINK),))
     assert run(START, Save(url=LINK)) == Outcome(
-        _downloading(ref, LINK), effects=(DownloadAudio(ref, ref),)
+        _downloading(ref, LINK), effects=(saved, DownloadAudio(ref, ref))
     )
     http = run(START, Save(url="http://example.com/three")).state[LibraryState]
     assert http.downloads[0].id == "youtube:http://example.com/three"

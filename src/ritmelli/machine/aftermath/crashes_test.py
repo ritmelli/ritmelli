@@ -14,8 +14,9 @@ from ritmelli.kernel.codec import Json
 from ritmelli.machine.aftermath import crashes
 from ritmelli.machine.aftermath.readers import Opening, readers
 from ritmelli.machine.protected_folder_refusal_test import ME
-from ritmelli.machine.protected_folder_test import APP, SY
+from ritmelli.machine.protected_folder_test import APP, EXE, SY
 from ritmelli.machine.windows_log import Logged
+from ritmelli.machine.windows_log_test import Wevtapi, read, xml
 from ritmelli.reports.allowlist_test import SECRETS
 
 T = 1_798_000_000.0
@@ -30,13 +31,14 @@ class PC:
 
     def __init__(self, recorded: Told, patch: pytest.MonkeyPatch) -> None:
         self.log, self.recorded, self.bookmark = list[Logged](), recorded, "null"
+        self.windows: Wevtapi | None = None
         self.patch = patch
         patch.setattr(crashes.time, "time", lambda: NOW)
         patch.setattr(crashes.windows_log, "events", self.events)
 
     def events(self, source: str, number: int, stopped: Event) -> Iterator[Logged]:
         assert (source, number, stopped.is_set()) == ("Application Error", 1000, False)
-        yield from reversed(self.log)
+        yield from read(self.windows, stopped) if self.windows else reversed(self.log)
 
     def crash(
         self,
@@ -70,9 +72,7 @@ def pc(recorded: Told, monkeypatch: pytest.MonkeyPatch) -> PC:
     return PC(recorded, monkeypatch)
 
 
-def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new_log(
-    pc: PC,
-) -> None:
+def test_each_crash_is_told_once_even_after_a_clock_or_log_reset(pc: PC) -> None:
     assert pc.turn() == []
     pc.crash("0x2134", T, "ritmelli.exe")
     pc.crash("2d84", T, "AUDIODG.EXE")
@@ -91,7 +91,23 @@ def test_each_crash_from_now_on_is_told_once_also_past_a_clock_put_back_or_a_new
     assert [pc.turn(), pc.turn()] == [[("app", 6, True)] * 3, []]
 
 
-def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
+def test_retry_after_a_render_error(pc: PC) -> None:
+    data = "<Data>ritmelli.exe</Data>" + "<Data/>" * 5 + "<Data>c0000005</Data><Data/>"
+
+    def event(record: int) -> str:
+        return xml(record, f"{data}<Data>{record:x}</Data><Data/><Data>{EXE}</Data>")
+
+    pc.windows = log = Wevtapi(event(10))
+    assert pc.turn() == []
+    log.told.update({2: None, 3: event(12)})
+    with pytest.raises(OSError, match=r"^5$"):
+        pc.turn()
+    assert pc.recorded == []
+    log.told[2] = event(11)
+    assert [pc.turn(), pc.turn()] == [[("app", 11, True), ("app", 12, True)], []]
+
+
+def test_with_no_good_bookmark_only_crashes_since_the_run_before_are_told(
     pc: PC,
 ) -> None:
     def first_turn(start: Record, *last_alive: float) -> list[int]:
@@ -114,15 +130,11 @@ def test_with_no_bookmark_a_crash_is_new_from_the_start_of_the_run_before(
             pc.crash(f"{pid}", at, "ritmelli.exe")
         assert first_turn(start, last_alive) == [1, 2], last_alive
 
-
-def test_a_damaged_bookmark_tells_again_only_what_came_since_the_run_before(
-    pc: PC,
-) -> None:
-    pc.ran_before({"at": BEGAN.isoformat()})
+    pc.log.clear()
     pc.crash("0x1", T - 1, "ritmelli.exe")
     pc.crash("0x2", T, "ritmelli.exe")
+    assert first_turn(start) == [2]
     since = [("app", 2, True)]
-    assert pc.turn() == since
     record, at, total = json.loads(pc.bookmark)
     numbers: list[Json] = [[0, at, total], [record, -5.0, total]]
     for damaged in (*numbers, [str(record), at, total], [record, str(at), total], 7):
@@ -157,9 +169,7 @@ def test_a_crash_says_which_program_it_was_and_a_task_apart(pc: PC) -> None:
     assert pc.turn() == [*named, ("ffmpeg", 3, False), ("deno", 3, False)]
 
 
-def test_no_text_of_an_event_gets_out(
-    pc: PC, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_no_event_text_gets_out(pc: PC, capsys: pytest.CaptureFixture[str]) -> None:
     pc.turn()
     for secret in SECRETS:
         for pid, name in (("1", "audiodg.exe"), ("2", "ritmelli.exe"), ("3", secret)):

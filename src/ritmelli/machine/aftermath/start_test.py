@@ -12,7 +12,7 @@ from ritmelli.diagnostics import calls
 from ritmelli.diagnostics.calls_test import Told
 from ritmelli.kernel.codec import Json
 from ritmelli.machine import aftermath, windows_log
-from ritmelli.machine.aftermath import readers, start
+from ritmelli.machine.aftermath import filter_state, readers, start
 from ritmelli.machine.aftermath.readers import Opening, Reader, lines
 from ritmelli.storage import disk
 from ritmelli.update import client, run_state
@@ -26,8 +26,7 @@ def state(folder: Path, error: Exception, /, **others: object) -> bytes:
 
 def opened(app: Path, *states: bytes | None) -> list[float | None]:
     """The app opens, reads each state in a turn of its own, None for no file, and
-    closes. No wait is real, and the log of Windows is empty. Gives how long each wait
-    is."""
+    closes. No wait is real. Gives how long each one is."""
     file, waits = app / "atualizacao" / run_state.NAME, list[float | None]()
     file.parent.mkdir(exist_ok=True)
 
@@ -44,6 +43,7 @@ def opened(app: Path, *states: bytes | None) -> list[float | None]:
         patch.setattr(calls, "AGAIN_S", 0.0)
         patch.setattr(start, "STOP_S", 9.0)
         patch.setattr(windows_log, "events", mock.Mock(return_value=iter(())))
+        patch.setattr(filter_state, "FILTER_DLL", "no filter/micfx.dll")
         patch.setattr(sys, "executable", str(app / "ritmelli.exe"))
         patch.setattr(start, "Event", type("Paced", (threading.Event,), {"wait": wait}))
         patch.setattr(start.Event, "is_set", bool)
@@ -74,8 +74,9 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
     waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
     assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
-    monkeypatch.delitem(readers.readers, "odd")
-    opens = [*[mock.DEFAULT] * 3, PermissionError(13, "x"), *[mock.DEFAULT] * 3]
+    only = {"updater": readers.readers["updater"]}
+    monkeypatch.setattr(start, "readers", only)
+    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
     monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
     assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]

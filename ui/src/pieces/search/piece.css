@@ -60,23 +60,19 @@
 #search ul { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 #search li { display: grid; grid-template-columns: minmax(0, 1fr) 36px 44px; align-items: center; column-gap: 2px; }
 #search .line {
-  display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: 72px; grid-column: 1 / 2; gap: 14px;
+  display: grid; grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; grid-column: 1 / 2; gap: 12px;
   align-items: center; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; text-align: left;
 }
 #search div.line { grid-column: 1 / -1; }
 #search .cover {
-  grid-area: 1 / 1; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 3px;
-  background: var(--glass-opaque); box-shadow: 4px 3px 10px rgba(0, 0, 0, .4); container-type: inline-size;
+  grid-area: 1 / 1; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 4px;
+  background: var(--glass-opaque); box-shadow: 2px 2px 6px rgba(0, 0, 0, .4); container-type: inline-size;
   clip-path: inset(0 -14px 0 0 round 6px 0 0 6px);
-}
-#search .line > .time {
-  grid-area: 1 / 1; place-self: end; position: relative; margin: 4px; padding: 1px 5px; border-radius: 3px;
-  background: color-mix(in srgb, var(--glass-opaque) 85%, transparent); font-size: .75rem;
 }
 #search .words { min-width: 0; }
 #search .title {
   display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
-  font-size: .9375rem; font-weight: 600; line-height: 1.25;
+  font-size: .9375rem; font-weight: 600; line-height: 1.22;
 }
 #search [data-on-deck] .title { color: var(--accent); }
 #search .sub {
@@ -100,8 +96,7 @@
 @keyframes search-blink { 50% { opacity: .25; } }
 #search .from { overflow: hidden; text-overflow: ellipsis; }
 #search .failed { color: var(--ruby); }
-#search .sub .time { display: none; }
-#search :is(.save, .queue, .options) {
+#search :is(.save, .queue, .options, .quick-sounds) {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none;
 }
@@ -128,14 +123,6 @@
    them it would land past the end of the screen of the phone. */
 #search .more .retry { flex: none; }
 #search:not(.desk *) .more .retry { min-height: 44px; }
-@media (min-width: 900px) { #search .roll { max-height: 60vh; overflow-y: auto; } }
-@media (max-width: 720px) {
-  #search .line { grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: 60px; gap: 12px; }
-  #search .cover { border-radius: 4px; box-shadow: 2px 2px 6px rgba(0, 0, 0, .4); }
-  #search .title { line-height: 1.22; }
-  #search .line > .time { display: none; }
-  #search .sub .time { display: inline; }
-}
 /* On the phone the records of the shelf come first, then YouTube, each group under its title, as the approved
    prototype draws them. The line of the YouTube search, while it runs or when it fails, sits between the two groups,
    at their distance, so the records keep their place as it comes and goes. The piece draws a row for both panes of the
@@ -214,9 +201,10 @@
 }
 /* On the desk the results are the rows of the prototype: a YouTube group, its first row lit, then records of the
    shelf. A row is its cover, with a play mark on hover, its title over its channel and length, then on its right the
-   save key and + Queue last. The save key holds Download, the ring of the download with the percent inside, and On
-   the shelf, one over the other, and shows the one of its look: it keeps the width of the widest, so no look moves
-   it. A search that finds nothing says so under a magnifier. */
+   save key, or the key of the quick sounds for a record of the shelf, and + Queue last. The save key holds Download, the
+   ring of the download with the percent inside, and On the shelf, one over the other, and shows the one of its look: it
+   keeps the width of the widest, so no look moves it. The bolt of a quick sound is filled, on a light disc where a press
+   takes it out. A search that finds nothing says so under a magnifier. */
 .desk #search .group { margin: 5px 14px 7px; font-size: 14px; font-weight: 600; color: rgb(255 255 255 / 88%); }
 /* When both groups show, the last line of YouTube shares the shelf heading's row. Keep the padding for focus
    outlines inside the card's own padding. */
@@ -250,13 +238,10 @@
 }
 .desk #search .play svg { filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%)); }
 .desk #search .roll > ul > li:first-child .play { opacity: 1; }
-.desk #search .line > .time { display: none; }
 .desk #search .title {
-  display: block; color: white; font-size: 16.5px; font-weight: 500; line-height: 1.22; white-space: nowrap;
-  text-overflow: ellipsis;
+  display: block; color: white; font-size: 16.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis;
 }
 .desk #search .sub { color: rgb(245 248 255 / 80%); font-size: 14px; }
-.desk #search .sub .time { display: inline; }
 .desk #search [data-on-deck] .title { color: var(--accent); }
 .desk #search :is(.save, .queue) { flex: none; width: auto; height: auto; border-radius: 999px; font-size: 14px; }
 .desk #search .queue {
@@ -264,10 +249,18 @@
   background: var(--glass-key-fill);
   box-shadow: inset 0 1px rgb(255 255 255 / 7%);
 }
+.desk #search .quick-sounds { width: 36px; height: 36px; }
+.desk #search .quick-sounds[aria-pressed="true"] svg { fill: currentColor; }
+.desk #search .quick-sounds[aria-pressed="true"]:enabled { background: rgb(255 255 255 / 18%); }
+@media (forced-colors: active) {
+  .desk #search .quick-sounds[aria-pressed="true"] {
+    outline-color: CanvasText; background: Highlight !important; color: HighlightText !important;
+  }
+}
 .desk #search .save { justify-items: end; background: none; }
 .desk #search .queue > * { grid-area: 1 / 1; }
 .desk #search :is(.get, .kept) { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
-.desk #search :is(.get, .percent) { color: rgb(242 246 255 / 90%); }
+.desk #search :is(.get, .percent, .quick-sounds) { color: rgb(242 246 255 / 90%); }
 .desk #search .get { padding: 6px 8px; }
 .desk #search .kept {
   padding: 6px 14px; border: 1px solid rgb(255 255 255 / 20%); background: rgb(255 255 255 / 10%);
@@ -281,7 +274,7 @@
 @media (hover: hover) {
   .desk #search li:hover { background: rgb(255 255 255 / 8%); }
   .desk #search li:hover .play { opacity: 1; }
-  .desk #search .save:hover > :is(.get, .kept), .desk #search .queue:hover {
+  .desk #search .save:hover > :is(.get, .kept), .desk #search :is(.queue, .quick-sounds:enabled):hover {
     background: rgb(255 255 255 / 20%); color: white;
   }
 }

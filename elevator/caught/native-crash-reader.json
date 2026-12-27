@@ -1,5 +1,8 @@
 {
   "caught": [
+    {"file": "src/ritmelli/machine/aftermath/crashes_test.py", "rule": "RUF043", "time": "2026-12-27T18:53:21+00:00", "tool": "ruff check"},
+    {"file": "src/ritmelli/machine/aftermath/crashes_test.py", "rule": "reportUnknownArgumentType", "time": "2026-12-27T18:54:05+00:00", "tool": "pyright"},
+    {"file": "src/ritmelli/machine/aftermath/crashes_test.py", "rule": "reportUnknownLambdaType", "time": "2026-12-27T18:54:05+00:00", "tool": "pyright"}
   ],
-  "fingerprint": "19e0400272d704f47f83daa9140b32c2666773535b3c7bf77ac6d4c85f8e290b"
+  "fingerprint": "1d17e98510c83bc5d2f2369d203e19a4b78a00da1b74f1e7af11f40c636c0945"
 }
