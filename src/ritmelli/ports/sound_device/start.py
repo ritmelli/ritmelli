@@ -1,13 +1,15 @@
 import sys
 import threading
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from ritmelli import diagnostics
 from ritmelli.audio import live_input
-from ritmelli.audio.device import Nothing
+from ritmelli.audio.device import Device, Nothing
 from ritmelli.audio.effects import FilterReaderBack, FilterReaderLost
 from ritmelli.audio.live_input import LiveInput
 from ritmelli.audio.messages import RATE, AudioEvent, ReadersChanged
@@ -38,20 +40,28 @@ from ritmelli.ports.win_volume.run import Devices, devices, start_volume
 
 @dataclass(frozen=True)
 class _Reader(AudioEvent):
-    opening: Opened | None
+    opening: int
     event: FilterReaderBack | FilterReaderLost
 
 
 class Sound(BaseSound):
-    last_target = 0
+    _openings = count()
+    opening = last_target = next(_openings)
+    mapping = threading.Lock()
     snapshot: Callable[[], None] | None = None
-    _reading: Opened | None = None
+    _reading: int | None = None
 
-    def reading(self, opening: Opened | None) -> None:
-        if opening is not self._reading:
-            event = FilterReaderLost() if opening is None else FilterReaderBack()
-            self._outbox.append(_Reader(opening or self._reading, event))
-            self._reading = opening
+    def use(self, device: Device, target: int) -> None:
+        if not isinstance(device, Nothing):
+            self.opening = target and next(self._openings)
+            self.last_target = target
+        super().use(device, self.opening)
+
+    def reading(self, opening: int, active: bool) -> None:
+        if active != (opening == self._reading):
+            self._reading = opening if active else None
+            event = FilterReaderBack() if active else FilterReaderLost()
+            self._outbox.append(_Reader(opening, event))
 
 
 class SoundSetup(NamedTuple):
@@ -65,10 +75,8 @@ class SoundSetup(NamedTuple):
 
 
 LIVE_INPUT = r"Local\RitmelliLiveInput"
-TARGET_WHILE_CLOSED = -1
 one_mic_setup = threading.Lock()
 _one_open = threading.Lock()
-_mapping = threading.Lock()
 _opened: Opened | None = None
 _sound: Sound | None = None
 
@@ -123,23 +131,16 @@ def chain_of() -> Callable[[bytes], Chain | str]:
     return chain
 
 
-def deliver(event: AudioEvent, post: Emit) -> None:
-    if isinstance(event, _Reader):
-        opening = _opened
-        if opening is event.opening:
-            post(event.event)
-        elif opening is None and isinstance(event.event, FilterReaderBack):
-            post(event.event)
-            post(FilterReaderLost())
-    elif not isinstance(event, ReadersChanged):
-        on_event(event)
-
-
-class _PresetRing(Ring):
+class _FilterRing(Ring):
     _request: tuple[int, ...] = ()
 
+    def active(self) -> tuple[tuple[int, ...], list[Any]]:
+        self._slots = self._slots.copy()
+        rows = self._slots[self._alive()]
+        return tuple(map(int, rows["dono"])), rows.tolist()
+
     def preset(self, data: bytes) -> int:
-        self._request = super().preset(data), self._now_ms(), 1
+        self._request = super().preset(data), tick_ms(), 1
         return self._request[0]
 
     def preset_state(self) -> tuple[int, int]:
@@ -147,7 +148,7 @@ class _PresetRing(Ring):
         first, sent, asks = self._request
         if done == self._seq[0]:
             return first, error
-        now = self._now_ms()
+        now = tick_ms()
         if asks < PRESET_ASKS and now - sent >= PRESET_AGAIN_MS:
             self._request = first, now, asks + 1
             super().preset(bytes(self._preset[: self._preset_size[0]]))
@@ -155,8 +156,7 @@ class _PresetRing(Ring):
 
 
 def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | None:
-    class _RingOfEachOpening(_PresetRing):
-        _lap: tuple[Opened | None, set[object] | None] | None = None
+    class _RingOfEachOpening(_FilterRing):
         _seen: tuple[int, ...] | None = None
         _there: set[object] | None = None
 
@@ -164,21 +164,19 @@ def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | Non
             self._there = set(self._slots.tolist())
 
         def target(self, value: int) -> None:
-            super().target(sound.last_target)
-            self._lap = (_opened, self._there) if value > 0 else None
+            super().target(sound.last_target if value else 0)
             self._seen = None
 
         def readers(self) -> tuple[int, ...]:
             if self._seen is None:
-                slots = self._slots[self._alive()]
-                self._seen = tuple(map(int, slots["dono"]))
-                if self._lap is not None:
-                    opening, before = self._lap
+                opening, before = sound.opening, self._there
+                self._seen, rows = copy(self).active()
+                if _opened is not None and opening:
                     if before:
-                        if before.issuperset(slots.tolist()):
+                        if before.issuperset(rows):
                             return self._seen
                         before.clear()
-                    sound.reading(opening if self._seen else None)
+                    sound.reading(opening, bool(self._seen))
             return self._seen
 
     mapped = open_mapped(
@@ -192,9 +190,9 @@ def _ring(sound: Sound, layout: Layout) -> tuple[Ring, Callable[[], None]] | Non
     sound.snapshot = ring.snapshot
 
     def close() -> None:
-        with _mapping:
+        with sound.mapping:
             sound.snapshot = None
-        unmap()
+            unmap()
 
     return ring, close
 
@@ -203,6 +201,16 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     global _opened, _sound
     above_normal()
     layout = Layout.parse(setup.layout.read_text("utf-8"))
+
+    def deliver(event: AudioEvent) -> None:
+        if isinstance(event, _Reader):
+            if event.opening == sound.opening:
+                post(event.event)
+                if _opened is None:
+                    sound.reading(event.opening, False)
+        elif not isinstance(event, ReadersChanged):
+            on_event(event)
+
     sound = _sound = Sound(
         lambda: _ring(sound, layout),
         chain_of(),
@@ -210,7 +218,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         waveform_decoder(setup.ffmpeg),
         int(WAVE_RATE),
         sound_thread,
-        lambda event: deliver(event, post),
+        deliver,
         setup.m1_log,
         setup.journal,
         open_live=open_live,
@@ -223,7 +231,7 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         diagnostics.fault(error, "devices_at_start")
         post(DevicesNotOpened(str(error)))
     else:
-        _opened, sound.last_target = opened, target
+        _opened = opened
         sound.use(opened.device, target)
         post(DevicesOpenedAtStart(opened.mic, opened.headphones))
         report_filter(post, opened.mic, target)
@@ -243,7 +251,6 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
         global _opened, _sound
         stop_watch()
         stop_volume()
-        sound.last_target = 0
         sound.stop()
         loudness.stop()
         analysis.close()
@@ -254,15 +261,15 @@ def start(post: Emit, setup: SoundSetup) -> Callable[[], None]:
     return stop
 
 
-def started() -> bool:
-    return _sound is not None
+def started() -> Sound | None:
+    return _sound
 
 
 def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
     global _opened
     if _sound is None:
         raise RuntimeError("the sound is not started")
-    _sound.use(Nothing(), TARGET_WHILE_CLOSED)
+    _sound.use(Nothing(), 0)
     old, _opened = _opened, None
     if old is not None:
         old.close()
@@ -270,10 +277,11 @@ def _reopen(mic: str, headphones: str | None) -> tuple[Opened, int]:
 
     rescan(sd)
     opened, target = _open(sd, mic, headphones)
-    with _mapping:
-        if _sound.snapshot is not None:
-            _sound.snapshot()
-    _sound.last_target, _opened = target, opened
+    if target:
+        with _sound.mapping:
+            if _sound.snapshot is not None:
+                _sound.snapshot()
+    _opened = opened
     _sound.use(opened.device, target)
     return opened, target
 

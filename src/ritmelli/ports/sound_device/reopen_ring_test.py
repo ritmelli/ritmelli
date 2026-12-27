@@ -1,7 +1,6 @@
-import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import create_autospec, patch
 
 import numpy as np
 import pytest
@@ -12,15 +11,13 @@ from ritmelli.audio.ring import Ring
 from ritmelli.audio.ring_test import NOW
 from ritmelli.audio.run import meter, mute_voice, send_test_tone, send_voice_preset
 from ritmelli.kernel import Event
-from ritmelli.ports.sound_device import effects, start
-from ritmelli.ports.sound_device.reopen_test import closing, logged
-from ritmelli.ports.sound_device.run import open_devices
-from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc
+from ritmelli.ports.sound_device import run, start
+from ritmelli.ports.sound_device.effects import OpenDevices
+from ritmelli.ports.sound_device.start_test import FFMPEG, UMC, Mapping, Pc, voiced
 from ritmelli.ports.sound_device.start_test import layout as layout
+from ritmelli.ports.sound_device.tuning import PRESET_AGAIN_MS, PRESET_ASKS
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows audio devices")
-
-REFUSED = OSError("Error opening OutputStream: Device unavailable")
+REFUSED = "Error opening OutputStream: Device unavailable"
 BACK = fx.FilterReaderBack()
 LOST = fx.FilterReaderLost()
 
@@ -42,48 +39,54 @@ class Steps(start.Sound):
 
 
 class Game(Mapping):
+    request = OpenDevices(UMC, None)
+
     def __init__(self, patch: pytest.MonkeyPatch, layout: Path) -> None:
         super().__init__(layout, 0)
-        self.patch, self.log = patch, logged(patch)
         self.posted = list[Event]()
         self.slots = self.record["leitor"][0]
         self.slots["batida"], self.slots["ep"][:2] = NOW, (123, 1)
         self.owners = self.slots["dono"]
-        self.opened = closing(self.log, 0)
+        self.opened = voiced(lambda: None)
         self.pc = Pc(patch, self, self.opened, 123)
         self.setup = start.SoundSetup(UMC, None, FFMPEG, layout, None, None, None)
         self.sounds = list[Steps]()
         self.stop: Callable[[], None] = lambda: None
         patch.setattr(start, "tick_ms", lambda: int(self.slots["batida"].max()))
         patch.setattr(start, "Sound", Steps)
+        patch.setattr(start, "voice_dll", lambda: None)
+        record = create_autospec(Steps.start, side_effect=self.sounds.append)
+        patch.setattr(Steps, "start", record)
 
-        def started(sound: Steps) -> None:
-            self.sounds.append(sound)
-            sound.lap()
-
-        patch.setattr(Steps, "start", started)
+    def close(self) -> None:
+        assert self.sounds[0].mapping.locked()
+        super().close()
 
     def begin(self, target: int = 123) -> None:
         self.pc.target_of_mic.side_effect = [target]
         self.stop = start.start(self.posted.append, self.setup)
+        self.posted.clear()
+        self.lap()
 
     def lap(self, *reading: int) -> int:
         self.owners[: len(reading)] = reading
         return self.sounds[0].lap()
 
-    def reopen(self, during: Callable[[], object], target: int | None = 123) -> None:
-        self.opened = closing(self.log, 1)
-        self.pc.open_devices.side_effect = [REFUSED if target is None else self.opened]
-        self.pc.target_of_mic.side_effect = [target]
-        self.patch.setattr(sys.modules["sounddevice"], "_initialize", during)
-        open_devices(effects.OpenDevices(UMC, None), self.posted.append)
-        result = effects.DevicesFailed if target is None else effects.MicChecked
-        assert isinstance(self.posted[-1], result)
+    def reopen(self, scan: Callable[[], object], target: int | None = 123) -> None:
+        def rescan(sd: object) -> None:
+            scan()
 
-    def told(self) -> Sequence[Event]:
+        outcome = OSError(REFUSED) if target is None else self.opened
+        self.pc.open_devices.side_effect = [outcome]
+        self.pc.target_of_mic.side_effect = [target]
+        with patch.object(start, "rescan", rescan):
+            run.open_devices(self.request, list[Event]().append)
+
+    def told(self, *reading: int) -> list[Event]:
+        if reading:
+            self.lap(*reading)
         self.sounds[0].pump()
-        news = fx.FilterReaderBack | fx.FilterReaderLost | fx.ToneSent
-        told = [e for e in self.posted if isinstance(e, news)]
+        told = self.posted.copy()
         self.posted.clear()
         return told
 
@@ -92,53 +95,44 @@ class Game(Mapping):
 def game(monkeypatch: pytest.MonkeyPatch, layout: Path) -> Iterator[Game]:
     made = Game(monkeypatch, layout)
     yield made
-    if not made.closed:
-        made.stop()
+    made.stop()
+    assert made.sounds[0].snapshot is None
     assert made.closed == 1 and made.record["alvo"][0] == 0
 
 
 @pytest.mark.parametrize("during", [False, True])
 def test_muted_as_a_game_joins_before_or_during_a_try(game: Game, during: bool) -> None:
-    game.pc.open_devices.side_effect = [REFUSED]
+    game.pc.open_devices.side_effect = [OSError(REFUSED)]
     game.begin()
     mute_voice(fx.MuteVoice(on=True), game.posted.append)
     heard = list[tuple[int, int]]()
 
     def read() -> None:
-        game.lap()
-        heard.append((int(game.record["alvo"][0]), int(game.record["sem_voz"][0])))
-
-    def initialize() -> None:
         if during:
             game.lap()
-            game.owners[0] = 1
-        read()
+        game.lap(1)
+        heard.append((int(game.record["alvo"][0]), int(game.record["sem_voz"][0])))
 
     for target in (123, None, 0):
         assert game.lap(0) == 0
         game.owners[0] = not during
-        game.reopen(initialize, target)
+        game.reopen(read, target)
         read()
     assert heard == [(0, 1), *[(123, 1)] * 4, (0, 1)]
 
 
 def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
     game.begin()
-    game.lap(1)
-    assert game.told() == [BACK]
-    game.reopen(lambda: game.lap(0))
-    assert game.told() == []
-    beat = Ring.heartbeat
 
-    def joins(ring: Ring, mute: bool) -> None:
+    def joins(*_: object) -> None:
         game.owners[0] = 2
-        beat(ring, mute)
 
-    with game.patch.context() as patch:
-        patch.setattr(Ring, "heartbeat", joins)
+    with patch.object(Ring, "heartbeat", joins):
         assert game.lap() == 1
+    assert game.told() == [BACK]
     game.lap(0)
-    assert game.told() == [BACK, LOST]
+    game.reopen(game.lap)
+    assert game.told() == []
     game.lap(3)
 
     def last_block_before_open() -> None:
@@ -146,7 +140,14 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
         game.slots["batida"][0] += 1
 
     game.reopen(last_block_before_open)
-    assert game.lap() == 1
+
+    def release(ring: Ring) -> list[int]:
+        game.owners[0] = 0
+        return [0]
+
+    with patch.object(Ring, "_alive", release):
+        assert game.lap() == 1
+    game.lap()
     assert game.told() == []
     assert game.lap(5) == 1
     tone = fx.SendTestTone()
@@ -154,100 +155,94 @@ def test_only_readers_active_after_opening_start_recovery(game: Game) -> None:
     game.lap(0)
     game.lap()
     assert game.told() == [BACK, LOST, fx.ToneSent(tone, 0)]
-    game.lap(6)
-    game.lap(0)
-    game.lap(7)
+    assert game.told(6) == [BACK]
+    game.request = OpenDevices(UMC, None, lane="devices.reader_reopen")
     game.reopen(game.lap, None)
-    assert game.told() == [BACK, LOST, BACK, LOST]
+    assert game.told(0) == [LOST]
 
 
 def test_a_block_after_opening_counts_once_even_with_a_tone(game: Game) -> None:
     game.begin()
-    game.reopen(lambda: game.lap(1), None)
-    game.lap(0)
-    assert game.told() == []
+    game.lap(2)
+    game.reopen(game.lap, None)
+    assert game.told() == [BACK, LOST]
     game.reopen(lambda: game.lap(1))
     game.slots["batida"][1:] += 1
     game.lap()
     assert game.told() == []
-    count, queued = list[int](), Ring.queued
+    tone, queued = fx.SendTestTone(), Ring.queued
 
-    def a_tone_after_the_count(ring: Ring) -> int:
+    def join(ring: Ring) -> int:
+        game.slots["lido"][:] = game.record["escrito"][0]
         game.owners[2] = 2
-        count.append(len(ring.readers()))
-        game.owners[2] = 0
         return queued(ring)
 
-    game.patch.setattr(Ring, "queued", a_tone_after_the_count)
     game.slots["batida"][0] += 1
-    game.lap()
-    assert count and set(count) == {1}
-    assert game.told() == [BACK]
+    send_test_tone(tone, game.posted.append)
+    with patch.object(Ring, "queued", join):
+        game.lap()
+    assert game.told() == [BACK, fx.ToneSent(tone, 1)]
 
 
 def test_a_move_tells_only_the_loss_on_the_new_mic(game: Game) -> None:
-    guard = MagicMock()
-    game.patch.setattr(start, "_mapping", guard, raising=False)
     game.begin(0)
+    sound = game.sounds[0]
+    snapshot = sound.snapshot
+    assert snapshot is not None
+
+    def checked() -> None:
+        assert sound.mapping.locked()
+        snapshot()
+
+    sound.snapshot = checked
     game.slots["ep"][0] = 0
-    game.lap(1, 1)
-    assert game.closed == 0 and game.told() == []
+    assert game.told(1, 1) == [] and game.closed == 0
     game.slots["ep"][0] = 123
     game.reopen(game.lap, 1)
     game.slots["batida"][2:] += 1
     game.lap()
     assert game.told() == []
-    game.lap(1, 1, 2)
-    assert game.told() == [BACK]
-    game.lap(1, 0, 0)
-    assert game.told() == [LOST]
-    game.lap(1, 1)
-    assert game.told() == [BACK]
-    game.reopen(game.lap, 789)
+    assert game.told(1, 1, 2) == [BACK]
+    assert game.told(1, 0, 0) == [LOST]
+    assert game.told(1, 1) == [BACK]
+    sound.snapshot = pytest.fail
+    game.reopen(game.lap, 0)
     game.lap()
     assert game.told() == []
-    game.stop()
-    assert guard.__enter__.call_count == 3 and game.sounds[0].snapshot is None
 
 
 def test_an_effect_retries_and_monitoring_survives_a_move(game: Game) -> None:
     ring, echo = game.record, fx.SendVoicePreset(b"echo", b"")
     ring["voz_taxa"] = RATE
     game.begin()
-
-    def effect_is_asked() -> None:
-        game.lap()
-        send_voice_preset(echo, game.posted.append)
-        game.lap()
-        game.lap()
-        if ring["alvo"][0] == 123:
-            ring["preset_feito"] = ring["preset_seq"]
-        game.lap()
-        game.sounds[0].pump()
-
-    effect_is_asked()
-    assert fx.VoicePresetTaken(echo, 0, "none") in game.posted
-    for target in [0, 123, 123]:
-        game.reopen(effect_is_asked, target)
-        game.posted.clear()
+    assert game.told(1) == [fx.MicRateChanged(RATE), BACK]
+    for _ in range(2):
+        game.reopen(game.lap, None)
+    send_voice_preset(echo, game.posted.append)
+    game.slots["lido"][0] = ring["escrito"][0]
+    game.lap()
+    game.lap()
+    ring["preset_feito"] = ring["preset_seq"]
+    assert game.told(0) == [fx.VoicePresetTaken(echo, 0, "none")]
+    for target in (0, 123, 123):
+        game.reopen(game.lap, target)
         for _ in range(8):
             game.opened.device.from_mic(np.ones((BLOCK, 1), np.float32))
             game.lap()
-        game.sounds[0].pump()
         assert (now := meter()) is not None and now.mic > 0.5
-        assert fx.MicRateChanged(RATE) in game.posted
-    game.posted.clear()
+        assert game.told() == [fx.MicRateChanged(RATE)]
     ring["preset_seq"] = ring["preset_feito"] = 0xFFFFFFFC
     send_voice_preset(echo, game.posted.append)
     game.lap()
     asked = list[int]()
-    for ms in (0, 49, 1, *[50] * 19):
+    gap, window = int(PRESET_AGAIN_MS), game.layout.constants["MICFX_APP_MS"]
+    for ms in (0, gap - 1, 1, *[gap] * (window // gap - 1)):
         game.slots["batida"] += ms
         game.lap()
         asked.append(int(ring["preset_seq"][0]))
-    assert asked == [0xFFFFFFFE, 0xFFFFFFFE, *range(2, 39, 2), 38]
+    last = 2 * (int(PRESET_ASKS) - 1)
+    assert asked == [0xFFFFFFFE, 0xFFFFFFFE, *range(2, last + 1, 2), last]
     assert ring["preset"][0][: ring["preset_n"][0]].tobytes() == b"echo"
-    ring["preset_feito"] = ring["preset_seq"]
+    ring["preset_erro"], ring["preset_feito"] = 3, ring["preset_seq"]
     game.lap()
-    game.sounds[0].pump()
-    assert fx.VoicePresetTaken(echo, 0, "none") in game.posted
+    assert game.told() == [fx.VoicePresetTaken(echo, 3, "none")]
