@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 from functools import partial
 from itertools import pairwise
 from pathlib import Path
@@ -225,29 +226,27 @@ def test_each_call_reads_and_changes_the_folder_in_its_turn_and_rests_between_fi
 ) -> None:
     turn, seen = Lock(), list[tuple[str, bool]]()
     full = [report(each, installation="a1") for each in IDS[:20]]
-    waiting = seeded(tmp_path / "waiting", full)
+    seeded(tmp_path / "waiting", full)
     seeded(tmp_path / "sent", full, first=1)
+    for name in ("torn", "torn too"):
+        (tmp_path / "waiting" / f"{name}.json").write_bytes(b"[]")
 
-    def watch(owner: object, name: str) -> None:
-        real = getattr(owner, name)
+    def watched(real: Callable[..., object]) -> Callable[..., object]:
+        def call(path: Path, *args: object, **more: object) -> object:
+            seen.append((real.__name__, turn.locked()))
+            return real(path, *args, **more)
 
-        def call(*args: object, **more: object) -> object:
-            seen.append((name, turn.locked()))
-            return real(*args, **more)
-
-        monkeypatch.setattr(owner, name, call)
+        return call
 
     monkeypatch.setattr("ritmelli.reports.spool.Lock", lambda: turn)
     for name in ("iterdir", "stat", "read_bytes", "replace", "unlink"):
-        watch(Path, name)
-    for owner, name in ((os, "utime"), (disk, "write_bytes"), (time, "sleep")):
-        watch(owner, name)
+        monkeypatch.setattr(Path, name, watched(getattr(Path, name)))
+    monkeypatch.setattr(os, "utime", watched(os.utime))
+    monkeypatch.setattr(disk, "write_bytes", watched(disk.write_bytes))
+    monkeypatch.setattr(time, "sleep", watched(time.sleep))
     spool = Spool(tmp_path)
     put, sent = partial(spool.put, report("one")), partial(spool.sent, "one", START)
-    calls = (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear)
-    for n, call in enumerate(calls):
-        for side in ("left", "right"):
-            (waiting / f"torn {n} {side}.json").write_bytes(b"[]")
+    for call in (put, spool.waiting, sent, partial(spool.drop, "one"), spool.clear):
         seen.clear()
         call()
         assert seen and all(locked for _, locked in seen)

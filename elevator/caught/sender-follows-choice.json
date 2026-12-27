@@ -1,5 +1,6 @@
 {
   "caught": [
+    {"file": "src/ritmelli/reports/sender_test.py", "rule": "local-hides-module-function", "time": "2026-12-27T00:05:11+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "95c9f14fb3e8a85ce5de169eb55c5d1eb460b016574f2a32c29c0c0d47ef82f6"
+  "fingerprint": "80e59d19936cd955ed764adb2cfa993b14f26bfaf5b9e9f63d720f90d8bad1a3"
 }

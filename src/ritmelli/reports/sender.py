@@ -4,7 +4,7 @@ journal counts it, and a report the server may still take waits on disk."""
 
 import math
 from collections.abc import Callable
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic, time
 from typing import NamedTuple
 
@@ -16,6 +16,7 @@ from ritmelli.reports.installation import Installation
 from ritmelli.reports.post import Server, Withdrawn
 from ritmelli.reports.report import Report
 from ritmelli.reports.spool import Spool
+from ritmelli.storage import disk
 
 NAME = "ritmelli-reports"
 RETRIES = tuple(
@@ -32,14 +33,12 @@ LONGEST_ASKED = Constant(
 
 
 class LastChoice(NamedTuple):
-    """What the person chose last, and how many times in this run it was not a yes. Each
-    of them still counts after the yes that follows it."""
+    """What the person chose last, and how many choices of this run ended the code from
+    before them: each no, and each yes to the usage text the app shows. They count
+    whatever comes next, so a yes that goes and comes back is another choice."""
 
     made: TelemetryState
-    noes: int
-
-    def then(self, made: TelemetryState, /) -> "LastChoice":
-        return LastChoice(made, self.noes + (made.choice != "on"))
+    ended: int = 0
 
 
 class Sender:
@@ -62,7 +61,8 @@ class Sender:
         self._installation = installation
         self._shown = shown
         self._may = may
-        self._choice = self._settled = LastChoice(TelemetryState(), 0)
+        self._choice = self._settled = self._drawn_for = LastChoice(TelemetryState())
+        self._drawing = Lock()
         self._woken = Event()
         self._stopped = False
         self._failures = 0
@@ -71,15 +71,16 @@ class Sender:
     def start(self, telemetry: TelemetryState, /) -> None:
         """telemetry is the choice the app opens with. With no yes in it, the code that
         another run left goes first, with the reports that carry it."""
-        self._settled = LastChoice(telemetry, 0)
-        self._choice = self._choice.then(telemetry)
+        self._choice = LastChoice(telemetry, int(telemetry.choice != "on"))
+        self._settled = self._drawn_for = LastChoice(telemetry)
         Thread(target=self._run, name=NAME, daemon=True).start()
 
     def follow(self, telemetry: TelemetryState, /) -> None:
         """For each state of the app, on the kernel thread: it only keeps the choice and
         wakes the thread, which does the rest."""
         if telemetry != self._choice.made:
-            self._choice = self._choice.then(telemetry)
+            ends = telemetry.choice != "on" or agreed(telemetry, self._shown)
+            self._choice = LastChoice(telemetry, self._choice.ended + ends)
             self._woken.set()
 
     def wake(self) -> None:
@@ -88,12 +89,15 @@ class Sender:
 
     def stop(self) -> None:
         """Does not wait for the network: what did not leave stays on disk. The next run
-        knows only the last choice, so one that the thread, held in a post, did not see
-        takes the code back here. So does a code the disk refused to delete or to write.
-        After a yes, the app then asks the person again."""
+        may open with an older choice, so a code that is not for the last one goes here,
+        also one the disk refused to delete. After a yes, the app then asks the person
+        again. No draw begins once this runs, and one that writes ends first, unless the
+        disk holds it for longer than a write tries."""
         self._stopped = True
         self._woken.set()
-        if self._settled != self._choice or self._installation.id is None:
+        if self._drawn_for != self._choice or self._installation.id is None:
+            if self._drawing.acquire(timeout=disk.TRIES * disk.STEP):
+                self._drawing.release()
             self._take_back()
 
     def _run(self) -> None:
@@ -127,11 +131,13 @@ class Sender:
         """A yes of this run to the usage text the app shows draws another code, also
         with no no before it: what happened while that text had no answer comes before
         the code."""
-        if choice.noes > self._settled.noes:
+        if choice.ended > self._settled.ended:
             self._take_back()
-        due = self._installation.id is None or choice.made != self._settled.made
-        if due and agreed(choice.made, self._shown):
-            self._installation.draw()
+        if self._installation.id is None and agreed(choice.made, self._shown):
+            with self._drawing:
+                if not self._stopped:
+                    self._installation.draw()
+                    self._drawn_for = choice
         self._settled = choice
 
     def _take_back(self) -> None:
