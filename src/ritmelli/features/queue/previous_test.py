@@ -1,7 +1,9 @@
 from dataclasses import replace
 
 from ritmelli.audio.effects import ReadPosition, SeekDeck
+from ritmelli.features.library.ops.download_test import retried_link
 from ritmelli.features.library.state import LibraryState, Tempo
+from ritmelli.features.playback.ops.record_track import record_track
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.queue.on_audio_missing import audio_missing
 from ritmelli.features.queue.ops.track_video_test import GOT, LINK, LINKED
@@ -38,15 +40,21 @@ def test_an_empty_deck_plays_the_last_record_or_refuses_with_none_or_closing() -
     )
     assert run(stopped, Previous()) == previous
     assert run(stopped, Previous(track=True)) == previous
-    failed = replace(GOT, status="error", record_id=None)
-    shelf = LibraryState(shelf=(LINKED,), downloads=(failed,))
-    saved = Track(f"shelf:{LINKED.id}", LINKED.title, video=LINK)
-    back = run(stopped.put(shelf).put(QueueState(history=(saved,))), Previous())
+    shelf = stopped.put(LibraryState(shelf=(LINKED,), downloads=(GOT,)))
+    saved = record_track(shelf, LINKED)
+    assert saved.video == LINK
+    failed, moved = retried_link(shelf.put(QueueState(history=(saved,))))
+    back = run(failed, Previous())
     find = FindAudio(LINKED.id, lane="deck.load")
     assert back.effects == (find,)
     assert audio_missing(back.state, AudioMissing(find)).reply_on == Resolve(
         GOT.id, lane="deck.load"
     )
+    back = run(moved, Previous())
+    assert back.effects == (find,)
+    missing = audio_missing(back.state, AudioMissing(find))
+    assert missing.rejected == Rejected("queue.audio_missing", title=LINKED.title)
+    assert missing.reply_on is None
     closing = stopped.put(WindowState(closing=True))
     late = Rejected("queue.closing")
     assert run(closing, Previous()) == Outcome(closing, rejected=late)

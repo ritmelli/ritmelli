@@ -40,6 +40,9 @@ def test_the_track_on_the_deck_goes_to_the_history_and_the_start_is_cut() -> Non
     assert deck_asked(playing, asked) == Outcome(
         after, effects=(read, FIND), events=MOVED
     )
+    record = Record("r1", "One", 200.0, None, None, None, "")
+    library = LibraryState(shelf=(record,))
+    assert deck_asked(playing.put(library), asked).state == after.put(library)
 
 
 @pytest.mark.parametrize("ref", ("youtube:aaaaaaaaaaa", "shelf:r1", LINK))
@@ -53,6 +56,8 @@ def test_the_song_on_the_deck_asked_again_stays_out_of_the_history(ref: str) -> 
     asked = deck_asked(start, DeckAsked(one, 5.0, False))
     read = ReadPosition(f"save:{ref}")
     assert asked == Outcome(start.put(deck), effects=(read, FIND), events=MOVED)
+    replay = DeckAsked(Track(LINK, "One"), 0.0, False)
+    assert deck_asked(start, replay).state[QueueState] == QueueState()
 
 
 def test_a_new_video_takes_the_similar_out_and_the_last_video_or_a_link_not() -> None:
@@ -63,3 +68,6 @@ def test_a_new_video_takes_the_similar_out_and_the_last_video_or_a_link_not() ->
     asked = [deck_asked(State().put(q), DeckAsked(t, 0.0, False)) for q, t in starts]
     left = [each.state[QueueState] for each in asked]
     assert left == [QueueState(), stopped, similar]
+    playing = State().put(similar).put(PlaybackState(video, "playing"))
+    again = deck_asked(playing, DeckAsked(video, 0.0, False))
+    assert again.state[QueueState] == similar

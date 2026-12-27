@@ -39,9 +39,12 @@ def test_another_link_downloads_as_itself_and_any_other_text_searches_first() ->
     )
     linked = LibraryState(shelf=(LINKED,), downloads=(GOT,))
     retry = run(linked, Save(url=LINK))
-    failed = download_failed(
-        retry.state, DownloadFailed(DownloadAudio(ref, ref), "offline")
-    )
+    saved, audio = retry.effects
+    assert saved == SaveShelf(linked.shelf, asked=(Asked(ref, LINK),))
+    assert isinstance(audio, DownloadAudio) and audio == DownloadAudio(ref, ref)
+    (running,) = retry.state[LibraryState].downloads
+    assert (running.status, running.record_id) == ("running", LINKED.id)
+    failed = download_failed(retry.state, DownloadFailed(audio, "offline"))
     (job,) = failed.state[LibraryState].downloads
     assert (job.status, job.record_id) == ("error", LINKED.id)
     http = run(START, Save(url="http://example.com/three")).state[LibraryState]

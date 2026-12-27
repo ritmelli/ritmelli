@@ -4,6 +4,7 @@ import pytest
 
 from ritmelli.features.library.on_audio_missing import audio_missing
 from ritmelli.features.library.on_resolved import resolved
+from ritmelli.features.library.ops.tuning import FAILED_AGAIN_AFTER
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.queue.ops.track_video_test import GOT, LINKED
 from ritmelli.kernel import Effect, Outcome, State
@@ -49,5 +50,5 @@ def test_analysis_of_a_missing_file_uses_its_link_and_never_its_storage_id() -> 
     assert audio_missing(linked, missing) == Outcome(linked, effects=(resolve,))
     reopened = State().put(library)
     assert audio_missing(reopened, missing).effects == (
-        Wait(600.0, lane=f"library.failed:{LINKED.id}"),
+        Wait(FAILED_AGAIN_AFTER, lane=f"library.failed:{LINKED.id}"),
     )

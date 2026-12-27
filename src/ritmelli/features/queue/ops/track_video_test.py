@@ -22,7 +22,18 @@ def test_a_video_is_its_id_or_link_and_a_record_s_download_goes_first() -> None:
     assert [track_video(shelf, each) for each in refs] == videos
 
 
-def test_a_link_on_the_record_itself_plays_without_a_download() -> None:
+def test_a_link_on_the_record_or_track_plays_without_a_download() -> None:
     record = replace(LINKED, youtube_id=LINK)
     state = State().put(LibraryState(shelf=(record,)))
-    assert as_stream(state, Track("shelf:r3", "Three")) == Track(GOT.id, "Three")
+    track = Track("shelf:r3", "Three")
+    assert as_stream(state, track) == Track(GOT.id, "Three")
+    retained = replace(track, video=LINK)
+    shelf = State().put(LibraryState(shelf=(LINKED,)))
+    assert as_stream(shelf, retained) == replace(retained, ref=GOT.id)
+
+
+def test_a_download_with_a_storage_id_cannot_replace_the_link_of_the_record() -> None:
+    stored = replace(GOT, id=f"youtube:{LINKED.youtube_id}")
+    library = LibraryState(shelf=(LINKED,), downloads=(stored, GOT))
+    track = Track("shelf:r3", "Three")
+    assert as_stream(State().put(library), track) == Track(GOT.id, "Three")
