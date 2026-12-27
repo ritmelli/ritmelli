@@ -1,5 +1,4 @@
 import ntpath
-import os
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from dataclasses import asdict, dataclass, fields, replace
@@ -180,7 +179,7 @@ def _delete_copy(now: Opened, copy: Path, /) -> None:
 
 def _found(now: Opened, record: str, /) -> Path | None:
     path = _audio(now.here, _files(now.shelf.records).get(record))
-    return path if path and os.path.isfile(path) else None
+    return path if path and path.is_file() else None
 
 
 @runs(SaveShelf, rail="storage")

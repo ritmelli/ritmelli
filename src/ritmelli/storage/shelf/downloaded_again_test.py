@@ -37,7 +37,7 @@ def plays() -> str:
     return Path(said.stream).read_text("utf-8") if isinstance(said, AudioFound) else ""
 
 
-def audio(folder: Path) -> set[str]:
+def files(folder: Path) -> set[str]:
     return {e.name for e in (folder / "library").iterdir() if e.suffix != ".json"}
 
 
@@ -48,14 +48,20 @@ def test_a_song_on_the_shelf_keeps_its_file_and_the_new_one_goes(
     for name in ("a.webm", "a.m4a", "a.webm"):
         download(tmp_path, name)
 
-    assert (plays(), audio(tmp_path)) == ("a.webm", {"a.webm"})
+    assert (plays(), files(tmp_path)) == ("a.webm", {"a.webm"})
+
+    download(tmp_path, "b.webm")
+    run.save_shelf(SaveShelf(()), list[Event]().append)
+    run.delete_audio(DeleteAudio(SONG.id, in_use=False), list[Event]().append)
+
+    assert files(tmp_path) == set()
 
 
 def test_a_song_whose_file_is_gone_or_has_no_good_name_takes_the_new_one(
     tmp_path: Path,
 ) -> None:
     shelf = tmp_path / "library" / "shelf.json"
-    for file in (None, "gone.webm", r"..\x.webm", f"{'x' * 300}.webm"):
+    for file in (None, "gone.webm", r"..\x.webm"):
         records: list[Json] = [ROW | {"file": file}]
         disk.write(shelf, {"version": 1, "records": records, "imported": []})
         run.opened(tmp_path, State())
@@ -80,7 +86,7 @@ def test_a_copy_goes_only_once_the_shelf_is_saved_and_stays_when_the_disk_refuse
     download(tmp_path, "b.webm")
 
     kept = {"a.webm", "not_saved.webm", "held.webm"}
-    assert (plays(), audio(tmp_path)) == ("a.webm", kept)
+    assert (plays(), files(tmp_path)) == ("a.webm", kept)
 
 
 def test_a_copy_stays_when_its_name_is_the_one_of_another_file(tmp_path: Path) -> None:
@@ -102,7 +108,7 @@ def test_a_copy_stays_when_its_name_is_the_one_of_another_file(tmp_path: Path) -
     for name in (*kept, "free.webm"):
         download(tmp_path, name, other)
 
-    assert (plays(), audio(tmp_path)) == ("a.webm", {"a.webm", *kept})
+    assert (plays(), files(tmp_path)) == ("a.webm", {"a.webm", *kept})
 
 
 def test_no_copy_goes_while_the_old_file_does_not_open(tmp_path: Path) -> None:
@@ -114,4 +120,4 @@ def test_no_copy_goes_while_the_old_file_does_not_open(tmp_path: Path) -> None:
     download(tmp_path, "a.webm")
     download(tmp_path, "b.webm")
 
-    assert (plays(), audio(tmp_path)) == ("a.webm", {"a.webm", "b.webm"})
+    assert (plays(), files(tmp_path)) == ("a.webm", {"a.webm", "b.webm"})

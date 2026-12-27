@@ -14,6 +14,7 @@ from ritmelli.storage.effects import (
     SaveShelf,
 )
 from ritmelli.storage.shelf import run
+from ritmelli.storage.shelf.downloaded_again_test import SONG, download, files, plays
 
 NEW = Record("fixture0001", "New", None, None, None, None, "2000")
 BARE = AudioFile("fixture0001", "fixture0001.webm")
@@ -63,28 +64,20 @@ def test_a_record_back_on_the_shelf_before_the_release_keeps_its_file(
 def test_a_song_saved_again_under_another_name_plays_whenever_the_old_file_goes(
     tmp_path: Path, released_first: bool
 ) -> None:
-    here, events = tmp_path / "library", list[Event]()
-
-    def save(name: str) -> None:
-        (here / name).write_text(name)
-        files = (AudioFile("fixture0001", name),)
-        run.save_shelf(SaveShelf((NEW,), files), events.append)
-
+    released = AudioReleased(str(tmp_path / "library" / "1.webm"))
+    emit = list[Event]().append
     run.opened(tmp_path, State())
-    here.mkdir()
-    save("1.webm")
-    run.save_shelf(SaveShelf(()), events.append)
-    run.delete_audio(DeleteAudio("fixture0001", in_use=True), events.append)
+    download(tmp_path, "1.webm")
+    run.save_shelf(SaveShelf(()), emit)
+    run.delete_audio(DeleteAudio(SONG.id, in_use=True), emit)
     if not released_first:
-        save("2.webm")
-    run.audio_released(AudioReleased(str(here / "1.webm")), events.append)
+        download(tmp_path, "2.webm")
+    run.audio_released(released, emit)
     if released_first:
-        save("2.webm")
-    save("3.webm")
-    run.find_audio(FindAudio("fixture0001"), events.append)
+        download(tmp_path, "2.webm")
+    download(tmp_path, "3.webm")
 
-    assert events == [AudioFound(FindAudio("fixture0001"), str(here / "2.webm"))]
-    assert [each.name for each in here.glob("*.webm")] == ["2.webm"]
+    assert (plays(), files(tmp_path)) == ("2.webm", {"2.webm"})
 
 
 def test_a_delete_in_use_raises_at_once_when_the_shelf_file_did_not_open(
