@@ -60,6 +60,7 @@ RING: dict[str, DTypeLike] = {
     "pista_escrito": "<i8",
     "pista_batida": "<i8",
     "pista_inicio": "<i8",
+    "pista_reservado": "<u4",
 }
 READER: dict[str, DTypeLike] = {
     "lido": "<i8",
@@ -146,6 +147,7 @@ class Ring:
         self._voice_written: NDArray[np.int64] = record["voz_escrito"]
         self._voice_rate: NDArray[np.uint32] = record["voz_taxa"]
         self._voice_at = int(self._voice_written[0])
+        self._permission: NDArray[np.uint32] = record["pista_reservado"]
         self._voice_fx: NDArray[np.float32] = record["voz_fx"][0]
         self._fx_written: NDArray[np.int64] = record["fx_escrito"]
         self._fx_at = int(self._fx_written[0])
@@ -194,6 +196,9 @@ class Ring:
 
     def target(self, value: int) -> None:
         self._target[0] = value
+
+    def voice_permission(self) -> int:
+        return int(self._permission[0])
 
     def voice(self) -> tuple[tuple[NDArray[np.float32], ...], int]:
         start, self._voice_at = self._voice_at, int(self._voice_written[0])
