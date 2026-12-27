@@ -26,7 +26,8 @@ from ritmelli.kernel import Constant, Role
 from ritmelli.kernel.codec import Json, encode
 from ritmelli.kernel.keeper import Keeper, Snapshot
 
-HELLO = Constant(5, "s", why="A page says hello as soon as its socket opens.")
+HELLO = Constant(5, "s", why="A page says hello, or answers a close, in far less.")
+STOP = Constant(0.5, "s", why="A page that reads takes the close in far less.")
 MAX_BYTES = 4096
 INVALID = 4400
 NOT_KNOWN = 4401
@@ -64,13 +65,19 @@ def _read(message: WSMessage, /) -> Json:
     return said
 
 
+async def _sent(socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
+    with suppress(ConnectionError):
+        while text := await outbox.get():
+            await socket.send_str(text)
+
+
 class PageLink:
     def __init__(self, keeper: Keeper, /) -> None:
         self._loop = asyncio.get_running_loop()
         self._numbers = count(1)
         self._passes: set[str] = set()
-        self._sockets: weakref.WeakSet[web.WebSocketResponse] = weakref.WeakSet()
-        self._senders: dict[Outbox, asyncio.Task[None]] = {}
+        self._pages = weakref.WeakKeyDictionary[web.WebSocketResponse, web.Request]()
+        self._outboxes: set[Outbox] = set()
         self._listening = ExitStack()
         self._listening.callback(keeper.subscribe(self._changed))
         self._now = keeper.snapshot()
@@ -86,9 +93,9 @@ class PageLink:
 
     def _hear(self, now: Snapshot, /) -> None:
         self._now = now
-        if self._senders:
+        if self._outboxes:
             text = _state(now)
-            for outbox in self._senders:
+            for outbox in self._outboxes:
                 outbox.put_nowait(text)
 
     async def _give(self, _: web.Request, /) -> web.Response:
@@ -97,9 +104,10 @@ class PageLink:
         return web.json_response({"pass": given})
 
     async def _live(self, request: web.Request, /) -> web.WebSocketResponse:
-        socket = web.WebSocketResponse(max_msg_size=0)
+        limit = STOP if self._stopped else HELLO
+        socket = web.WebSocketResponse(timeout=limit, max_msg_size=0)
         await socket.prepare(request)
-        self._sockets.add(socket)
+        self._pages[socket] = request
         await socket.close(code=self._stopped or await self._greeted(socket))
         return socket
 
@@ -127,22 +135,22 @@ class PageLink:
         outbox.put_nowait(encode(CAPS))
         outbox.put_nowait(encode({"type": "status", "is": "on"}))
         outbox.put_nowait(_state(self._now))
-        self._senders[outbox] = sender = asyncio.create_task(self._sent(socket, outbox))
+        self._outboxes.add(outbox)
+        sender = asyncio.create_task(_sent(socket, outbox))
         try:
             await socket.receive()
         finally:
+            self._outboxes.remove(outbox)
             outbox.put_nowait("")
         await asyncio.wait([sender])
         return INVALID
 
-    async def _sent(self, socket: web.WebSocketResponse, outbox: Outbox, /) -> None:
-        with suppress(ConnectionError):
-            while text := await outbox.get():
-                await socket.send_str(text)
-        del self._senders[outbox]
-
     async def _end(self, _: web.Application, /) -> None:
         self._stopped = WSCloseCode.GOING_AWAY
         self._listening.close()
-        for socket in [*self._sockets]:
-            await socket.close(code=self._stopped)
+        pages = dict(self._pages)
+        with suppress(TimeoutError):
+            async with asyncio.timeout(STOP):
+                await asyncio.gather(*(s.close(code=self._stopped) for s in pages))
+        for transport in [r.transport for r in pages.values() if r.transport]:
+            transport.abort()

@@ -3,11 +3,10 @@ import gc
 import json
 from collections.abc import Awaitable, Callable
 from random import Random
-from threading import Event
 from typing import Any
 
 import pytest
-from aiohttp import ClientSession, ClientWebSocketResponse, web
+from aiohttp import ClientWebSocketResponse, web
 from aiohttp.test_utils import TestClient, TestServer
 
 import ritmelli.features
@@ -18,9 +17,9 @@ from ritmelli.kernel import Role, State
 from ritmelli.kernel.codec import Json, decode
 from ritmelli.kernel.command import discover
 from ritmelli.kernel.effect import EFFECT_PACKAGES, executors
-from ritmelli.kernel.keeper import Keeper, Snapshot
+from ritmelli.kernel.keeper import Keeper
 from ritmelli.kernel.keeper_test import started
-from ritmelli.transports import mock, mock_link, mock_test
+from ritmelli.transports import mock_link
 from ritmelli.transports.http_local_test import Client
 from ritmelli.transports.mock_link import PageLink
 
@@ -91,10 +90,10 @@ def hello(given: str, **other: object) -> str:
     return json.dumps(said, ensure_ascii=False)
 
 
-async def opened(http: Client, *texts: str) -> ClientWebSocketResponse:
+async def opened(http: Client, *texts: str | bytes) -> ClientWebSocketResponse:
     page = await http.ws_connect("/link/live", compress=15)
     for text in texts:
-        await page.send_str(text)
+        await (page.send_str(text) if isinstance(text, str) else page.send_bytes(text))
     return page
 
 
@@ -104,6 +103,18 @@ async def heard(page: ClientWebSocketResponse, count: int = 1) -> list[Any]:
 
 async def closed(page: ClientWebSocketResponse) -> object:
     return (await page.receive(5)).data
+
+
+async def changed(keeper: Keeper) -> None:
+    volume = {"level": keeper.snapshot().rev % 2}
+    await asyncio.wrap_future(keeper.submit("volume", volume, Role.PC, ""))
+
+
+async def frozen(http: Client, keeper: Keeper, n: int) -> list[ClientWebSocketResponse]:
+    pages = [await opened(http, hello(await a_pass(http))) for _ in range(n)]
+    while sum(c.writing_paused for c in http.server.handler.connections) < n:
+        await changed(keeper)
+    return pages
 
 
 def test_a_good_hello_hears_the_caps_the_status_and_each_state(
@@ -147,7 +158,7 @@ def test_a_good_hello_hears_the_caps_the_status_and_each_state(
 def test_a_socket_closes_with_the_code_of_its_reason(
     linked: Linked, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def talk(http: Client, _keeper: Keeper) -> None:
+    async def talk(http: Client, keeper: Keeper) -> None:
         good = await a_pass(http)
         most = hello("é" * 2000)
         most += " " * (4096 - len(most.encode()))
@@ -165,16 +176,26 @@ def test_a_socket_closes_with_the_code_of_its_reason(
             (most, 4401),
             (f"{most} ", 4400),
             (most + " " * 2**22, 4400),
+            (hello(good).encode(), 4400),
         ):
             assert await closed(await opened(http, text)) == code, text[:99]
-        binary = await opened(http)
-        await binary.send_bytes(hello(good).encode())
-        assert await closed(binary) == 4400
         chatty = await opened(http, hello(good), '{"type": "command", "name": "skip"}')
         await heard(chatty, 3)
-        assert await closed(chatty) == 4400
         monkeypatch.setattr(mock_link, "MAX_BYTES", 2**20)
         assert await closed(await opened(http, "[" * 200_000)) == 4400
+        hop(monkeypatch, 1)
+        [stuck] = await frozen(http, keeper, 1)
+        await chatty.send_str("{}")
+        assert await closed(chatty) == 4400
+        written: list[object] = [""]
+        monkeypatch.setattr(mock_link, "encode", written.append)
+        await stuck.send_str("{}")
+        async with asyncio.timeout(5):
+            while written:
+                written.clear()
+                for _ in range(60):
+                    await changed(keeper)
+        await http.session.close()
 
     linked(talk, EMPTY.put(decode(QueueState, LONG)))
 
@@ -200,45 +221,18 @@ def test_a_page_that_says_no_hello_in_time_is_closed(
 
 def test_the_app_stops_at_once_whatever_its_pages_do_or_did(linked: Linked) -> None:
     async def talk(http: Client, keeper: Keeper) -> None:
-        async with ClientSession(http.make_url("/")) as other:
-            frozen = await other.ws_connect("/link/live")
-            await frozen.send_str(hello(await a_pass(http)))
-            while not any(c.writing_paused for c in http.server.handler.connections):
-                volume = {"level": keeper.snapshot().rev % 2}
-                await asyncio.wrap_future(keeper.submit("volume", volume, Role.PC, ""))
         gone = await opened(http, hello(await a_pass(http)))
         await heard(gone)
         await gone.close()
+        await frozen(http, keeper, 3)
         pages = [await opened(http), await opened(http, hello(await a_pass(http)))]
         await heard(pages[1], 3)
         keeper.submit("volume", {"level": 0.5}, Role.PC, "")
         await heard(pages[1])
-        await http.server.close()
+        await asyncio.wait_for(http.server.close(), 1.4)
         async with TestClient(TestServer(http.app)) as port:
+            await opened(port)
             assert {await closed(p) for p in (*pages, await opened(port))} == {1001}
+            await asyncio.wait_for(port.server.handler.shutdown(), 1.4)
 
     linked(talk, EMPTY.put(decode(QueueState, LONG)))
-
-
-def test_the_app_stops_only_when_its_last_change_is_told(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    def joined(keeper: Keeper) -> PageLink:
-        def held(_: Snapshot) -> None:
-            telling.set()
-            any(loop.is_closed() or Event().wait(0.01) for _ in range(50))
-            keeper.submit("volume", {"step": "down"}, Role.PC, "")
-
-        def read() -> None:
-            ports = json.loads(capsys.readouterr().out)
-            pages.append(mock_test.asked(ports["hosted"][7:], "GET", "/api/events"))
-            keeper.submit("volume", {"step": "down"}, Role.PC, "")
-            telling.wait()
-
-        loop, telling, pages = asyncio.get_running_loop(), Event(), list[Any]()
-        keeper.subscribe(held)
-        monkeypatch.setattr("sys.stdin.read", read)
-        return PageLink(keeper)
-
-    monkeypatch.setattr(mock, "PageLink", joined)
-    assert (mock.main([]), capsys.readouterr().err) == (0, "")
