@@ -1,16 +1,8 @@
+import filter_test as apo
 import numpy as np
 import pytest
 from bench import Bench, clock, dll
-from filter_test import (
-    ANOTHER,
-    APO_LOCKED,
-    FORMAT_NOT_SUPPORTED,
-    MICROPHONE,
-    NOW,
-    Open,
-    noise,
-    raw,
-)
+from filter_test import ANOTHER, MICROPHONE, NOW, Open, noise, raw
 from filter_test import layout as layout
 from filter_test import now as now
 from filter_test import opened as opened
@@ -64,6 +56,17 @@ def halving(rate: int, late: bytes = b"") -> bytes:
 
 def tone(rate: int, frames: int) -> NDArray[np.float32]:
     return TENTH * np.sin(np.arange(frames) * 880 * np.pi / rate).astype(np.float32)
+
+
+def check_mono_mix(ring: Ring, host: Bench, voice: NDArray[np.float32]) -> None:
+    track = tone(RATE, 2 * BLOCK)
+    ring.voice_track_write(np.tile(track, 2))
+    ring.write(np.column_stack([track, np.zeros_like(track)]))
+    ring.write(np.column_stack([track, track * HALF]))
+    heard = np.array(host.block(voice)[0], np.float32)
+    expected = tone(44100, 441)[70:]
+    assert_allclose(heard[70:441], 1.5 * expected, atol=1e-4)
+    assert_allclose(heard[2 * 441 + 70 :], 1.75 * expected, atol=1e-4)
 
 
 def test_the_vendor_runs_and_then_come_the_voice_effect_the_mute_and_the_music(
@@ -166,8 +169,8 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     assert [each.answers() for each in (efx, host)] == [0b0010000, 0b1000000]
     assert dll().bench_alive() == 3
     for call, error in (
-        (host.lock, APO_LOCKED),
-        (lambda: opened(MICROPHONE, host=True, rate=1), FORMAT_NOT_SUPPORTED),
+        (host.lock, apo.APO_LOCKED),
+        (lambda: opened(MICROPHONE, host=True, rate=1), apo.FORMAT_NOT_SUPPORTED),
     ):
         with pytest.raises(OSError) as refused:
             call()
@@ -192,10 +195,7 @@ def test_a_host_passes_for_its_vendor_lets_go_of_it_and_adds_nothing_elsewhere(
     assert_array_equal(np.hstack(ring.voice_fx()), quiet.ravel())
     _, unaware = opened(None, host=True, rate=44100)
     ring.heartbeat(False)
-    ring.voice_track_write(tone(RATE, 2 * BLOCK))
-    ring.write(np.column_stack([tone(RATE, 2 * BLOCK), quiet.ravel()]))
-    heard = np.array(unaware.block(voice[2].ravel()[:441])[0], np.float32)
-    assert_allclose(heard[70:], 1.5 * tone(44100, 441)[70:], atol=1e-4)
+    check_mono_mix(ring, unaware, voice.ravel()[: 3 * 441])
     ring.target(target_of(MICROPHONE))
     plays(ring, host, voice[2], quiet, mute=True)
     assert ring.preset_state() == (seq, 3)
