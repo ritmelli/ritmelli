@@ -99,7 +99,7 @@ def laid_out(struct: Any, kinds: dict[str, DTypeLike]) -> np.dtype[np.void]:
 class RawVoiceState(NamedTuple):
     """What the ring says of the raw voice, with no sound in it. The ages are of the
     last heartbeat of the app and of the last voice the filter wrote. With `stranger`,
-    a live copy of the filter does not know its microphone."""
+    a live reader does not know its microphone."""
 
     permission: int
     target: int
@@ -228,7 +228,7 @@ class Ring:
     def voice_state(self) -> RawVoiceState:
         """Reads each heartbeat before what its writer had written ahead of it. A new
         one of the app never comes with an older permission, nor a new one of the voice
-        without the slot its copy already held."""
+        without the slot its reader took before it, while that slot is alive."""
         app_beat, permission = int(self._heartbeat[0]), self.voice_permission()
         target, voice_beat = int(self._target[0]), int(self._voice_heartbeat[0])
         now = self._now_ms()

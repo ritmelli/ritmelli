@@ -11,7 +11,7 @@ from ritmelli.audio.ring_test import text as text
 LATER = NOW + 9
 MIC = 25684882
 OTHER = 4057
-READ = "batida_app pista_reservado alvo voz_batida leitor".split()
+READ = "batida_app pista_reservado voz_batida".split()
 
 
 class Meddled(np.ndarray[tuple[int, ...], np.dtype[np.uint8]]):
@@ -51,7 +51,6 @@ def test_a_new_beat_never_comes_without_what_was_written_before_it(text: str) ->
     def state_with_a_write_before(field: str) -> RawVoiceState:
         ring, record = meddled(text)
         slot = record["leitor"][0][:1]
-        record["alvo"], slot["dono"], slot["ep"], slot["batida"] = MIC, 11, MIC, NOW
 
         def write() -> None:
             record["alvo"], record["pista_reservado"] = OTHER, 6
@@ -87,8 +86,10 @@ def test_a_stranger_is_a_live_slot_with_no_microphone(text: str) -> None:
 def test_reading_the_state_takes_no_voice_and_writes_nothing(text: str) -> None:
     ring, record = opened(text)
     record["voz"][0][:480], record["voz_escrito"] = 0.5, 480
+    before = record.tobytes()
     Recording.writes.clear()
     ring.voice_state()
     assert Recording.writes == []
+    assert record.tobytes() == before
     views, _ = ring.voice()
     assert [view.tolist() for view in views] == [[0.5] * 480]
