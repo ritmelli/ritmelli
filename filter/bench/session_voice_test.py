@@ -120,9 +120,9 @@ class Session:
             time.sleep(0.002)
 
     def until(self, done: Callable[[], bool]) -> None:
-        """Hear until it is so. A busy PC shuts the gate more often, so it gets 20 s. One
-        that stalls as a permission begins leaves the raw voice area until the next, and
-        with it, a ring that a microphone with no id shuts: a mute gives the next."""
+        """Hear until it is so. A busy PC shuts the gate more often, so it gets 20 s. As
+        it stalls, RawMic may leave the raw voice area until the next permission, and a
+        mute undone at once gives one."""
         late = time.perf_counter() + 20
         while not done():
             assert time.perf_counter() < late, (self.raw.blocked, self.heard())

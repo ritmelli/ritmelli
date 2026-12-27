@@ -52,9 +52,9 @@ def opens(
 
     def on_the_area(*microphones: str | None) -> tuple[Ring, *tuple[Bench, ...]]:
         allow(area, access + ANYONE)
-        ring, *programs = opened(*microphones)
+        made = opened(*microphones)
         allow(area, access)
-        return ring, *programs
+        return made
 
     clock(-1)
     ring, unaware = opened(None)
@@ -96,11 +96,13 @@ def test_a_microphone_with_no_id_and_every_slot_taken_do_not_shut_the_voice(
     slots = layout.constants["MICFX_LEITORES"]
     [ring] = opened()
     unaware, *_ = ring.raw_voice().source
+    now[0] = tick_ms()
+    clock(now[0])
     for _ in range(slots):
         session.open(MICROPHONE)
-    session.share()
-    session.until(lambda: session.heard()[0] > 0)
-    now[0] = tick_ms()
+    session.hear(0.05)
     assert len(ring.readers()) == slots
     assert ring.raw_voice().source[0] == unaware != 0
+    clock(-1)
+    session.share()
     session.proves()
