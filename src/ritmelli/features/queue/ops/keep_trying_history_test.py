@@ -2,11 +2,18 @@ from dataclasses import replace
 
 import pytest
 
-from ritmelli.audio.effects import DeckEnded, DeckStarted, LoadDeck
+from ritmelli.audio.effects import (
+    DeckEnded,
+    DeckStarted,
+    LoadDeck,
+    PositionRead,
+    ReadPosition,
+)
 from ritmelli.features.playback.state import PlaybackState, Track
 from ritmelli.features.queue.on_deck_ended import deck_ended
 from ritmelli.features.queue.on_deck_ended_test import DROPPED_LOAD
 from ritmelli.features.queue.on_deck_started import deck_started
+from ritmelli.features.queue.on_position_read import position_read
 from ritmelli.features.queue.on_resolve_failed import resolve_failed
 from ritmelli.features.queue.on_resolved import resolved
 from ritmelli.features.queue.on_stream_asked import stream_asked
@@ -15,29 +22,28 @@ from ritmelli.features.queue.on_waited_test import ENDED
 from ritmelli.features.queue.ops.advance import advance
 from ritmelli.features.queue.ops.forget import forget
 from ritmelli.features.queue.ops.keep_trying_test import AGAIN, DOWN, NEAR, SIMILAR
-from ritmelli.features.queue.ops.retire import retire
-from ritmelli.features.queue.ops.stream_failed_test import DROPPED
+from ritmelli.features.queue.ops.retry_test import DROPPED, RESOLVE
+from ritmelli.features.queue.previous import Previous
 from ritmelli.features.queue.state import QueueState, StreamAsked
-from ritmelli.kernel import State
+from ritmelli.kernel import Rejected, State
+from ritmelli.kernel.codec import encode
 from ritmelli.sources.effects import Resolve, Resolved, ResolveFailed
+from ritmelli.testing import run
 
 SONG = replace(DROPPED, duration=210.0)
-STREAM = Resolve(SONG.ref, lane="deck.load")
 TRIAL = Resolve(SIMILAR.ref, similar=True, lane="deck.load")
 
 
 def _queue(count: int) -> QueueState:
-    state = State().put(QueueState(items=(SIMILAR, NEAR)))
-    for n in range(count):
-        track = Track(f"youtube:{n:011d}", str(n))
-        state, _ = retire(state.put(PlaybackState(track, "playing")))
-    return state[QueueState]
+    played = tuple(f"youtube:{n:011d}" for n in range(count))
+    history = tuple(Track(ref, ref) for ref in played[-50:])
+    return QueueState((SIMILAR, NEAR), history, played=played, next_qid=6)
 
 
 def _trial(queue: QueueState) -> State:
     playing = State().put(queue).put(PlaybackState(SONG, "playing"))
     dropped = deck_ended(playing, DeckEnded(DROPPED_LOAD, 1, 32.0))
-    tried = resolve_failed(dropped.state, ResolveFailed(STREAM, DOWN))
+    tried = resolve_failed(dropped.state, ResolveFailed(RESOLVE, DOWN))
     assert tried.effects == (TRIAL,)
     return tried.state
 
@@ -48,12 +54,12 @@ def _recovered(queue: QueueState) -> State:
     elapsed = waited(failed.state, replace(ENDED, of=AGAIN[0]))
     assert elapsed.events == (StreamAsked(),)
     retry = stream_asked(elapsed.state, StreamAsked())
-    assert retry.effects == (STREAM,)
-    found = resolved(retry.state, Resolved(STREAM, DROPPED_LOAD.stream))
+    assert retry.effects == (RESOLVE,)
+    found = resolved(retry.state, Resolved(RESOLVE, DROPPED_LOAD.stream))
     load = found.reply_on
     assert isinstance(load, LoadDeck) and load.start == 32.0
     back = deck_started(found.state, DeckStarted(load, 2, load.start)).state
-    assert back[PlaybackState].track == SONG
+    assert back[PlaybackState].status == "playing"
     assert back[QueueState].items == queue.items
     return back
 
@@ -65,12 +71,38 @@ def _started(tried: State) -> QueueState:
     return deck_started(found.state, DeckStarted(load, 2, 0.0)).state[QueueState]
 
 
-@pytest.mark.parametrize("count", (49, 50, 2000))
+def _previous(state: State, history: tuple[Track, ...]) -> None:
+    previous = Previous(track=True)
+    for track in reversed(history):
+        done = run(state, previous)
+        if isinstance(done.reply_on, ReadPosition):
+            done = position_read(state, PositionRead(done.reply_on, 32.0))
+        state = done.state
+        assert state[PlaybackState].track == track
+    assert run(state, previous).rejected == Rejected("queue.no_previous")
+
+
+def full_history() -> tuple[QueueState, State, State]:
+    before = _queue(2000)
+    return before, _trial(before), _recovered(before)
+
+
+@pytest.mark.parametrize("count", (49, 50))
 def test_a_failed_trial_keeps_every_track_and_video_after_recovery(count: int) -> None:
     before = _queue(count)
+    if count == 49:
+        pending = _trial(before)[QueueState]
+        assert type(pending.history) is tuple and type(pending.played) is tuple
     after = _recovered(before)[QueueState]
     assert after.played == before.played
     assert after.history == before.history
+
+
+def test_previous_reaches_the_oldest_of_50_tracks_again_after_recovery() -> None:
+    before, tried, back = full_history()
+    _previous(tried, (*before.history[1:], SONG))
+    assert back[QueueState].played == before.played
+    _previous(back, before.history)
 
 
 def test_a_real_advance_after_recovery_drops_only_the_oldest_track_and_video() -> None:
@@ -97,7 +129,15 @@ def test_a_video_already_last_stays_there_when_the_trial_fails_or_plays() -> Non
 def test_a_recommendation_that_plays_trims_both_lists() -> None:
     before = _queue(2000)
     tried = _trial(before)
+    pending = replace(
+        tried[QueueState],
+        history=(*before.history[1:], SONG),
+        played=(*before.played[1:], SONG.ref),
+    )
+    assert encode(tried[QueueState]) == encode(pending)
     for state in (tried, forget(tried, SIMILAR.ref)):
         after = _started(state)
-        assert after.history == (*before.history[1:], SONG)
-        assert after.played == (*before.played[1:], SONG.ref)
+        assert after.history == tried[QueueState].history
+        assert after.played == tried[QueueState].played
+        assert type(after.history) is tuple and type(after.played) is tuple
+        assert after.waiting is None

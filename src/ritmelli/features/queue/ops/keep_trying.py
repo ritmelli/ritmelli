@@ -7,6 +7,7 @@ from ritmelli.features.queue.ops.no_retries import no_retries
 from ritmelli.features.queue.ops.place import place
 from ritmelli.features.queue.ops.play_failed import play_failed
 from ritmelli.features.queue.ops.retire import retire
+from ritmelli.features.queue.ops.trial import in_trial, trial
 from ritmelli.features.queue.ops.video_of import video_of
 from ritmelli.features.queue.ops.went_on import went_on
 from ritmelli.features.queue.state import Entry, QueueState, Waiting
@@ -60,19 +61,16 @@ def _saved(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 
 
 def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
-    deck, queue = state[PlaybackState], state[QueueState]
+    deck, items = state[PlaybackState], state[QueueState].items
     stays = waiting.tries or waiting.entry or deck.repeat or deck.status == "paused"
-    if stays or not (queue.items and queue.items[0].similar):
+    if stays or not (items and items[0].similar and (tried := went_on(state))):
         return None
-    tried = went_on(state.put(replace(queue, history=(), played=())))
-    if tried is None:
-        return None
-    advanced = tried.state[QueueState]
+    before, advanced = state[QueueState], tried.state[QueueState]
     left = replace(
         advanced,
-        history=queue.history + advanced.history,
-        played=queue.played + advanced.played,
-        waiting=replace(waiting, entry=queue.items[0]),
+        history=trial(advanced.history, before.history),
+        played=trial(advanced.played, before.played),
+        waiting=replace(waiting, entry=items[0]),
     )
     return replace(tried, state=tried.state.put(left).put(state[AutoplayState]))
 
@@ -80,10 +78,12 @@ def _first_similar(state: State, waiting: Waiting, /) -> Outcome[Result] | None:
 def _put_back(state: State, waiting: Waiting, /) -> State:
     queue, deck, track = state[QueueState], state[PlaybackState], waiting.track
     history, played = queue.history, queue.played
-    if [each.ref for each in history[-1:]] == [track.ref]:
+    if in_trial(history):
+        history = history.before
+    elif [each.ref for each in history[-1:]] == [track.ref]:
         history = history[:-1]
     if played[-1:] == (video_of(state, track.ref, track.video),):
-        played = played[:-1]
+        played = played.before if in_trial(played) else played[:-1]
     left = state.put(replace(queue, history=history, played=played))
     back, _ = load(_in_queue(left, waiting.entry), track, waiting.seconds, deck.repeat)
     return back.put(replace(back[PlaybackState], status=deck.status))

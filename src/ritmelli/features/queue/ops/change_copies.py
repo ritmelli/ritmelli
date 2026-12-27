@@ -2,6 +2,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 from ritmelli.features.playback.state import PlaybackState, Track
+from ritmelli.features.queue.ops.trial import edit_history
 from ritmelli.features.queue.state import Entry, QueueState
 from ritmelli.features.transition.state import TransitionState
 from ritmelli.kernel import State
@@ -16,7 +17,7 @@ def change_copies(
     queue, deck = state[QueueState], state[PlaybackState]
     transition = state[TransitionState]
     items = tuple(map(changed, queue.items))
-    history = tuple(map(changed, queue.history))
+    history = edit_history(queue.history, lambda tracks: tuple(map(changed, tracks)))
     track = None if deck.track is None else changed(deck.track)
     on_arm = transition.armed
     armed = None if on_arm is None else replace(on_arm, entry=changed(on_arm.entry))
