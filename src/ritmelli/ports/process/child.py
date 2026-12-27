@@ -187,7 +187,7 @@ def _listen(
             child.kill("late")
 
     teller = threading.Thread(target=tell, daemon=True)
-    others = (hear,) if timeout is None else (hear, expire)
+    others = (hear,) if timeout is None else (expire, hear)
     child.follow(teller, *(threading.Thread(target=t, daemon=True) for t in others))
     return child
 
