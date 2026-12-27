@@ -162,7 +162,7 @@ def test_a_block_of_another_permission_or_microphone_stays_out(bench: Bench) -> 
 
 
 def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
-    bench: Bench,
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def said(look: RawLook) -> tuple[object, ...]:
         assert look.ring[:3] == look[:3]
@@ -204,6 +204,11 @@ def test_what_the_app_says_comes_from_the_ring_and_the_rest_from_the_area(
     bench.now += 9
     bench.meanwhile = [bench.everything_changes]
     assert said(bench.area.raw_voice()) == (7, MIC, 76, 7, (3,), False, 480, 1029, True)
+    bench.app["alvo"], bench.app["pista_reservado"] = MIC, 7
+    bench.write(441)
+    read, changes = bench.ring.voice_state, bench.everything_changes
+    monkeypatch.setattr(bench.ring, "voice_state", lambda: (read(), changes())[0])
+    assert said(bench.area.raw_voice()) == (7, MIC, 7, 7, (3,), False, 441, 1036, True)
 
 
 def test_a_look_is_whole_until_the_filter_may_have_come_round_to_it(

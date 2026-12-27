@@ -14,14 +14,6 @@ AREA: dict[str, DTypeLike] = {
     "owner": "<u4",
     "written": "<i8",
 }
-BLOCK: dict[str, DTypeLike] = {
-    "start": "<i8",
-    "beat": "<i8",
-    "permission": "<u4",
-    "microphone": "<u4",
-    "rate": "<u4",
-    "frames": "<u4",
-}
 
 
 class Block(NamedTuple):
@@ -35,6 +27,11 @@ class Block(NamedTuple):
     @property
     def end(self) -> int:
         return self.start + self.frames
+
+
+BLOCK: dict[str, DTypeLike] = {
+    name: "<i8" if name in ("start", "beat") else "<u4" for name in Block._fields
+}
 
 
 class RawLook(NamedTuple):
