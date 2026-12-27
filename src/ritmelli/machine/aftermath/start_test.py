@@ -74,8 +74,9 @@ def test_what_breaks_leaves_one_fault_until_it_goes_well_and_stops_no_other_read
     torn = [b"[]", b'{"fault": {}}', b'{"fault": 5}']
     waits = opened(tmp_path, refused, refused, *torn, wrong, b"", wrong)
     assert (waits, turns) == ([20, *[600] * 8], [None] * 8)
-    monkeypatch.delitem(readers.readers, "odd")
-    opens = [*[mock.DEFAULT] * 3, PermissionError(13, "x"), *[mock.DEFAULT] * 3]
+    only = {"updater": readers.readers["updater"]}
+    monkeypatch.setattr(start, "readers", only)
+    opens = [*[mock.DEFAULT] * 2, PermissionError(13, "x"), *[mock.DEFAULT] * 4]
     monkeypatch.setattr(io, "open", mock.Mock(wraps=io.open, side_effect=opens))
     assert opened(tmp_path, wrong, wrong + b" ") == [20, 600, 600]
     told = [(each["process"], each["where"], each["opens"]) for each in recorded]
