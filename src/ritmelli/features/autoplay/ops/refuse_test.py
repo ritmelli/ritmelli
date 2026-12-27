@@ -2,10 +2,11 @@ from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.refuse import refuse, refuse_with_songs
 from ritmelli.features.autoplay.ops.swap_test import CLIP, HEAD, RECORD, SAVED
-from ritmelli.features.autoplay.state import AutoplayState
+from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import LibraryState
 from ritmelli.features.queue.state import Entry
 from ritmelli.kernel import State
+from ritmelli.sources.effects import AlbumTrack
 
 COMMON = Entry("q1", "mock:one", "One")
 SIMILAR = Entry("q2", "mock:two", "Two", similar=True)
@@ -17,8 +18,11 @@ def test_a_common_entry_is_not_refused() -> None:
 
 
 def test_a_ref_already_refused_stays_once_and_a_new_one_goes_after_it() -> None:
-    start = State().put(AutoplayState(refused=("mock:three",)))
-    refused = AutoplayState(refused=("mock:three", "mock:two"))
+    album = AlbumTrack("mock:album", "Two", None, None, None)
+    rows = (VideoAlbumTrack("mock:two", album),)
+    start = State().put(AutoplayState(refused=("mock:three",), looked_up=rows))
+    refs = ("mock:three", "mock:two", "mock:album")
+    refused = AutoplayState(refused=refs, looked_up=rows)
     assert refuse(start, (SIMILAR, REFUSED)) == State().put(refused)
 
 

@@ -9,6 +9,7 @@ from ritmelli.features.transition.on_deck_handed_over import deck_handed_over
 from ritmelli.features.transition.on_deck_handed_over_test import (
     HANDED,
     ONE,
+    SIMILAR,
     THREE,
     TWO,
 )
@@ -48,3 +49,11 @@ def test_a_clip_on_air_stays_a_clip_when_its_album_track_took_its_entry() -> Non
         handed = deck_handed_over(saved.put(queue).put(armed), HANDED).state
         assert handed[PlaybackState].track == playing
         assert handed[QueueState].items == (THREE,)
+
+
+def test_a_moved_similar_entry_stays_between_two_chosen_as_the_first_comes_in() -> None:
+    moved = replace(SIMILAR, qid="q5", pinned=True)
+    queue = QueueState(items=(TWO, moved, THREE, SIMILAR))
+    armed = replace(ARMED, armed=Armed(TWO, PLAN))
+    handed = deck_handed_over(PLAYING.put(queue).put(armed), HANDED).state
+    assert handed[QueueState].items == (moved, THREE)
