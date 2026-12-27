@@ -91,9 +91,7 @@ def test_a_chosen_record_takes_its_moved_video_out_and_leaves_another_one() -> N
     assert taken and taken[0][QueueState].items == (other,)
 
 
-def test_a_chosen_clip_takes_only_its_own_video_and_album_track_out_of_the_moved() -> (
-    None
-):
+def test_a_chosen_clip_takes_its_video_and_album_track_out_of_the_moved() -> None:
     clip, album = "youtube:aBcD234-x_Y", "youtube:eFgH567-z_W"
     track = AlbumTrack(album, "One", None, None, None)
     known = AutoplayState(looked_up=(VideoAlbumTrack(clip, track),))

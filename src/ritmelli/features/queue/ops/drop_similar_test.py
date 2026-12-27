@@ -62,9 +62,7 @@ def test_a_moved_similar_entry_stays_put_unless_it_is_the_video_that_plays() -> 
     assert dropped == shelf.put(left)
 
 
-def test_a_moved_similar_entry_leaves_as_a_video_of_the_same_album_track_plays() -> (
-    None
-):
+def test_a_moved_similar_entry_leaves_as_a_video_of_its_album_track_plays() -> None:
     clip, album = "youtube:-bCdEfGhIjk", "youtube:dDdDd-1234d"
     other, near = "youtube:-bCdEfGhIjK", "youtube:dDdDd-1234D"
     lyrics = "youtube:eeeeeeeeee_"

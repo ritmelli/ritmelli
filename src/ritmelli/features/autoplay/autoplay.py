@@ -11,7 +11,8 @@ becomes the list, unless the list is that radio already. One radio is asked at a
 and after a failed one the queue can run out. On fills the room the same way; off takes
 the similar entries out, and the one a skip waits for no longer plays by itself. It is
 saved, and a new install starts with it on.
-The room takes no album track that the lookups so far give a video that stays out.
+The room takes no album track that the lookups so far give a video that stays out, nor
+another video with its title once that video started or a person took it out.
 See `automatico.py:76-83` of `v0.7.0`, `automatico.py:114-129` of `v0.7.0`,
 `automatico.py:210-238` of `v0.7.0`, `server.py:588-589` of `v0.7.0` and
 `server.py:2240-2242` of `v0.7.0`.

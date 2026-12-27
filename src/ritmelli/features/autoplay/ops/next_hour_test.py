@@ -1,7 +1,8 @@
 from dataclasses import replace
 
 from ritmelli.features.autoplay.ops.next_hour import left_to_add
-from ritmelli.features.autoplay.ops.refuse import refuse
+from ritmelli.features.autoplay.ops.refuse import refuse, refuse_with_songs
+from ritmelli.features.autoplay.ops.songs import leave_out_songs
 from ritmelli.features.autoplay.state import AutoplayState, VideoAlbumTrack
 from ritmelli.features.library.state import LibraryState, Record
 from ritmelli.features.playback.state import PlaybackState, Track
@@ -30,7 +31,7 @@ def test_the_album_track_known_of_a_clip_held_played_or_refused_stays_out() -> N
         Similar(Hit(ref, f"Song {n}", 200.0, None, None), "song")
         for n, ref in enumerate(refs)
     )
-    track = AlbumTrack(album, "Song", None, None, None)
+    track = AlbumTrack(album, "Song", "2", None, None)
     rows = (
         VideoAlbumTrack("youtube:bbbbbbbbbbb", None),
         VideoAlbumTrack(clip.lower(), replace(track, ref=album.lower())),
@@ -54,3 +55,10 @@ def test_the_album_track_known_of_a_clip_held_played_or_refused_stays_out() -> N
     ):
         assert [each.ref for each in left_to_add(state)] == [*refs[2:]]
     assert [each.ref for each in left_to_add(start.put(listed))] == [*refs]
+    link = Track("youtube:link", "Clip", video=clip[8:])
+    for state, left in (
+        (refuse_with_songs(shelf, (saved,)), [other]),
+        (refuse_with_songs(shelf, (replace(moved[1], ref=deleted),)), [album]),
+        (leave_out_songs(shelf, (link,)), [album, other]),
+    ):
+        assert [each.ref for each in left_to_add(state)] == [*left, refs[3]]
