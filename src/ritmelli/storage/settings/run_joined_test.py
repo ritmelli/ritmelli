@@ -87,6 +87,14 @@ def test_a_failed_save_keeps_its_choice_and_nothing_of_what_the_file_had(
     values = {"mix.volume": 0.4, "devices.chosen_mic": "Desk mic", "autoplay.on": True}
     assert disk.read(path) == {"version": 1, "values": values, "later": 7}
 
+    path.write_bytes(whole({"autoplay.on": False, "mix.auto_level": "bad"}))
+    save("mix.volume", 0.4)
+    outside.fsync.side_effect = OSError(28, "No space left on device")
+    for on in (False, True):
+        with pytest.raises(OSError, match="No space left"):
+            run.save_settings(SaveSettings("autoplay.on", on), events.append)
+        assert events[2:] == ([SaveTurned("library/settings.json", True)] if on else [])
+
 
 def test_a_change_made_during_a_save_goes_in_with_the_next_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

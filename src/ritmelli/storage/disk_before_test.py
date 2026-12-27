@@ -12,32 +12,26 @@ WAITS = int(disk.TRIES) - 1
 
 
 class Outside:
-    """Another program: it holds path, always or until a time, and acts at one of the
-    waits of the save. Each read of path takes the time of slow."""
-
     def __init__(self, path: Path, patch: pytest.MonkeyPatch, /) -> None:
         self.reads = self.swaps = False
         self.waits: list[float] = []
         self.now = self.until = self.slow = 0.0
         self.fsync = Mock()
         self.at: dict[int, Callable[[], object]] = {}
-        self._path, self._read, self._replace = path, Path.read_bytes, os.replace
+        self._path, read, self._replace = path, Path.read_bytes, os.replace
 
         def contents(each: Path) -> bytes:
-            return self._contents(each)
+            if each == path:
+                self.now += self.slow
+                if self.reads and each.exists():
+                    raise REFUSED
+            return read(each)
 
         patch.setattr(Path, "read_bytes", contents)
         patch.setattr(os, "replace", self._swapped)
         patch.setattr(os, "fsync", self.fsync)
         patch.setattr(disk.time, "sleep", self._slept)
         patch.setattr(disk.time, "monotonic", lambda: self.now)
-
-    def _contents(self, each: Path, /) -> bytes:
-        if each == self._path:
-            self.now += self.slow
-            if self.reads and each.exists():
-                raise REFUSED
-        return self._read(each)
 
     def _swapped(self, source: Path, target: Path, /) -> None:
         held = self.swaps or self.now < self.until

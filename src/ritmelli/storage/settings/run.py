@@ -76,10 +76,8 @@ def _settings(held: disk.Held, /) -> Settings | disk.Unreadable:
 
 
 def _theirs(now: Opened, looks: Sequence[disk.Held], /) -> Settings:
-    """What another program has in the file, after the looks of a save. Each look is
-    compared with the last one that worked, and the first with the bytes the run knows.
-    One that finds the same, one that is refused and a file that does not open change
-    nothing."""
+    """Compare each successful read with the previous one, starting with the
+    bytes the run knows. Ignore files that do not open."""
     theirs = now.theirs
     read = (held for held in looks if not isinstance(held, disk.Unreadable))
     for seen, held in pairwise((now.known, *read)):
@@ -162,6 +160,12 @@ def save_settings(effect: SaveSettings, emit: Emit, /) -> None:
     theirs = _theirs(now, held)
     values, unknown = {**theirs[0], **now.values}, {**theirs[1], **now.unknown}
     data = disk.encoded({**unknown, "version": VERSION, "values": values})
-    with now.saves.saving({**now.used}, emit):
+    gets = now.used.copy()
+    for name in (theirs[0].keys() - now.values.keys()) & now.fields.keys():
+        kind, at = now.fields[name]
+        fitted = decode(kind, {at: values[name]})
+        if not isinstance(fitted, Rejected):
+            gets[name] = getattr(fitted, at)
+    with now.saves.saving(gets, emit):
         disk.write_bytes(path, data, lambda: held.append(disk.contents(path)))
     memory[0] = now._replace(known=data, theirs=_theirs(now, held))
