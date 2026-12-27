@@ -46,7 +46,7 @@ def test_a_microphone_that_is_back_as_a_choice_opens_is_opened_again_by_its_answ
 
 
 def test_a_list_during_a_choice_of_no_headphones_opens_nothing_more() -> None:
-    listed = DeviceListChanged(OPEN.inputs, ("Speakers",), None, None)
+    listed = DeviceListChanged(OPEN.inputs, ("Speakers",), "Mic", "Speakers")
     waiting = device_list_changed(State().put(OPEN), listed)
     silent = replace(BUDS, headphones=None)
     answered = devices_opened(waiting.state, DevicesOpened(silent, "Usb", None))
