@@ -2,7 +2,8 @@
   "caught": [
     {"file": "src/ritmelli/features/library/delete.py", "rule": "W505", "time": "2026-12-27T01:48:28+00:00", "tool": "ruff check"},
     {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T03:05:47+00:00", "tool": "python tools/lint/run.py"},
-    {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "packed-module-constants", "time": "2026-12-27T19:41:21+00:00", "tool": "python tools/lint/run.py"}
+    {"file": "src/ritmelli/storage/shelf/waiting_test.py", "rule": "packed-module-constants", "time": "2026-12-27T19:41:21+00:00", "tool": "python tools/lint/run.py"},
+    {"file": "src/ritmelli/storage/shelf/downloaded_again_test.py", "rule": "scenarios-past-the-file-limit", "time": "2026-12-27T21:37:43+00:00", "tool": "python tools/lint/run.py"}
   ],
-  "fingerprint": "fc659666923a1f38f8bfdeb53bbc667e36540a24209cc185fa04b3a12261e460"
+  "fingerprint": "5787a682c33675a44b694b6f2f10ab0bc79136e00f3f6ccc02cbfb116df544f5"
 }

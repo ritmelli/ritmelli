@@ -235,11 +235,18 @@ def _keep_unsaid(now: Opened, named: set[str], asked: Sequence[str], /) -> None:
                     now.shelf = replace(now.shelf, waiting=tuple(rows))
 
 
-def _delete_copy(now: Opened, copy: Path, /) -> None:
+def _delete_copy(
+    now: Opened, copy: Path, named: set[str], waiting: dict[str, WaitingFile], /
+) -> None:
     """A copy that the disk refuses to delete stays, and nothing fails."""
     waits = ntpath.normcase(copy) in now.pending
-    if not (now.undeletable or waits or ntpath.normcase(copy.name) in _named(now)):
-        with suppress(OSError):
+    name = ntpath.normcase(copy.name)
+    if now.undeletable or waits or name in named:
+        return
+    with suppress(OSError):
+        if entry := waiting.get(name):
+            _let_go(now, named, entry)
+        else:
             copy.unlink()
 
 
@@ -266,14 +273,14 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
     asked = [asdict(each) for each in effect.asked]
     now.shelf, data = file.written(now.shelf, rows, now.files, asked, effect.ended)
     now.files |= _files(now.shelf.records)
-    waiting = {each.file: each for each in now.shelf.waiting}
+    waiting = {ntpath.normcase(each.file): each for each in now.shelf.waiting}
     for record in effect.waiting:
         path = _audio(now.here, now.files.get(record))
         with suppress(OSError):
             if path and (seen := _seen(path)):
-                waiting.setdefault(path.name, seen)
+                waiting.setdefault(ntpath.normcase(path.name), seen)
     named = _named(now)
-    kept = tuple(e for e in waiting.values() if ntpath.normcase(e.file) not in named)
+    kept = tuple(e for name, e in waiting.items() if name not in named)
     now.shelf = replace(now.shelf, waiting=kept)
     if kept:
         data["waiting"] = [asdict(each) for each in kept]
@@ -286,7 +293,7 @@ def save_shelf(effect: SaveShelf, emit: Emit, /) -> None:
         raise
     now.refused, now.on_disk = None, kept
     for each in copies:
-        _delete_copy(now, now.here / each.name)
+        _delete_copy(now, now.here / each.name, named, waiting)
 
 
 @runs(FindAudio, rail="storage")

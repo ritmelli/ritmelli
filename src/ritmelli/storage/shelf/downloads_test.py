@@ -2,12 +2,17 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from ritmelli.features.library.state import DownloadAsked
 from ritmelli.kernel import Event, State
+from ritmelli.kernel.codec import Json
 from ritmelli.storage import disk
-from ritmelli.storage.effects import SaveShelf
+from ritmelli.storage.effects import AudioFile, AudioReleased, DeleteAudio, SaveShelf
 from ritmelli.storage.shelf import run
+from ritmelli.storage.shelf.downloaded_again_test import SONG, plays
 from ritmelli.storage.shelf.file import STARTS
+from ritmelli.storage.shelf.waiting_test import deleted, unheard
 
 ASKED = (DownloadAsked("b", "B"), DownloadAsked("c", "C"), DownloadAsked("a", "A"))
 
@@ -57,3 +62,38 @@ def test_a_row_of_another_shape_is_left_out_and_the_shelf_opens(tmp_path: Path) 
     assert opened(tmp_path) == (DownloadAsked("youtube:a", "A"),)
     save()
     assert held(tmp_path) == [{**good, "starts": 2}]
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+def test_only_the_original_copy_goes_when_a_download_ends(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replaced: bool
+) -> None:
+    old = deleted(tmp_path, SONG.id) / f"{SONG.id}.webm"
+    video = DownloadAsked(f"youtube:{SONG.id}", "T")
+    link = DownloadAsked(f"youtube:https://www.youtube.com/live/{SONG.id}", "T")
+    run.delete_audio(DeleteAudio(SONG.id, in_use=True), unheard)
+    save(video, link)
+    run.audio_released(AudioReleased(str(old)), unheard)
+    other = old.with_suffix(".m4a")
+    other.write_bytes(b"audio")
+    saved = SaveShelf((SONG,), (AudioFile(SONG.id, other.name),), ended=(link.ref,))
+    run.save_shelf(saved, unheard)
+    assert old.read_text("utf-8") == SONG.id
+
+    write = disk.write
+
+    def swap(path: Path, data: Json) -> None:
+        write(path, data)
+        if replaced:
+            new = tmp_path / "replacement"
+            new.write_bytes(b"replacement")
+            new.replace(old)
+
+    monkeypatch.setattr(disk, "write", swap)
+    copy = SaveShelf((SONG,), (AudioFile(SONG.id, old.name),), ended=(video.ref,))
+    run.save_shelf(copy, unheard)
+    assert (old.exists(), plays()) == (replaced, "audio")
+    assert opened(tmp_path) == ()
+    assert (old.exists(), plays()) == (replaced, "audio")
+    if replaced:
+        assert old.read_bytes() == b"replacement"
