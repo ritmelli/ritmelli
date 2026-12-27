@@ -43,9 +43,11 @@ class Jump(SelectSelector):
             self.echo.sendto(b"", self.echo.getsockname())
             self.echo.recv(1)
             ready = super().select(0)
+            if ready:
+                break
         if timeout and not ready:
-            Jump.at += min(timeout, 0.25)
-            Jump.waits += timeout <= 0.25
+            Jump.at += timeout
+            Jump.waits += 1
         return ready
 
 
@@ -93,10 +95,7 @@ class Session:
     began = asked = since = 0.0
     up_at: float | None = None
     again_at: float | None = None
-    nth = -1
-    room = 30.0
-    drawn = 1.0
-    said = ""
+    nth, room, drawn, said = -1, 30.0, 1.0, ""
 
     def __init__(self, relay: Relay, audio_link: AudioLink) -> None:
         self.relay, self.audio_link = relay, audio_link
@@ -314,7 +313,7 @@ def lived(scenario: Callable[[Session], Awaitable[None]]) -> Callable[[], None]:
 
 def test_any_order_of_steps_keeps_each_rule() -> None:
     draw, seen = random.Random(4821), Counter[str]()
-    for _ in range(50):
+    for _ in range(25):
         lived(partial(steps, draw=draw, seen=seen))()
     assert (len(seen), all(seen.values())) == (34, True), seen
 

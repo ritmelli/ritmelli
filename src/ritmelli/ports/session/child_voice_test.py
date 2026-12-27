@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from ritmelli.ports.session import relay_test
 from ritmelli.ports.session.child_process_test import Started, until
 from ritmelli.ports.session.child_test import SKIP
 from ritmelli.ports.session.local_app_test import by_token, planted
@@ -9,14 +10,14 @@ from ritmelli.ports.session.relay_test import AUDIO, LATER, LINK, MUTED, Relay
 from ritmelli.ports.session.voice_test import tags
 from ritmelli.transports.http_local_test import Client, served
 
-OPEN = MUTED | {"on": True}
+pytestmark = pytest.mark.timeout(20)
+OPEN = relay_test.FROM_SERVER["the microphone is open in the call"]
 WITH_A_MIC = """
 from ritmelli.ports.session.voice_test import Raw
 child.Voice = lambda _, *others, made=child.Voice: made(Raw, *others)
 """
 
 
-@pytest.mark.timeout(20)
 def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
     request: pytest.FixtureRequest,
 ) -> None:
@@ -66,7 +67,6 @@ def test_the_voice_goes_out_on_one_link_and_its_end_leaves_the_session(
     served(planted(request), by_token, talk)
 
 
-@pytest.mark.timeout(20)
 def test_a_stop_ends_a_link_as_the_other_hangs(request: pytest.FixtureRequest) -> None:
     hangs = "from ritmelli.ports.session import audio_link, link\n"
     hangs += "audio_link.CLOSE_S = link.CLOSE_S = 60"
