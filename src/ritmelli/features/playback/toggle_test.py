@@ -3,6 +3,7 @@ from ritmelli.features.playback.ops.paused_test import QUIET
 from ritmelli.features.playback.ops.started import started
 from ritmelli.features.playback.state import Anchor, PlaybackState, Track
 from ritmelli.features.playback.toggle import Toggle
+from ritmelli.features.queue.state import StreamAsked
 from ritmelli.kernel import Outcome, State
 from ritmelli.testing import run
 
@@ -28,7 +29,7 @@ def test_a_record_toggled_twice_while_it_loads_starts_playing_at_its_second() ->
     stop_old = (StopDeck(), QUIET)
     assert pause == Outcome(State().put(held), effects=stop_old)
     resume = run(pause.state, Toggle())
-    assert resume == Outcome(loading)
+    assert resume == Outcome(loading, events=(StreamAsked(),))
     done = started(resume.state, 7, 30.0)
     playing = PlaybackState(ONE, "playing", anchor=Anchor(7, 30.0))
     assert (done.state[PlaybackState], done.effects) == (playing, ())

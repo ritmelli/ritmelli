@@ -53,7 +53,7 @@ function drawn(rows) {
 /**
  * The pairing of the pc, in a dialog of floating glass: the QR code, the code in two blocks of three digits, and the
  * address of the app on the home network, which a click copies. Under them, the paired phones, each with Disconnect, and
- * a green dot with Connected now on each phone whose page is open now. A blocked code hides the hint, the QR code, the
+ * a green dot with Connected now on each phone whose page is in view now. A blocked code hides the hint, the QR code, the
  * code and the address, and shows the button for a new code; the focus on the address or on that button moves to the
  * other as they swap, and to the close button when the pc leaves the home network and both hide. A pressed Disconnect
  * keeps the focus while it waits. As the list of phones is drawn again, the focus on a Disconnect stays on the row of

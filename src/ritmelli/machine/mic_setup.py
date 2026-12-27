@@ -12,7 +12,7 @@ from ritmelli import diagnostics
 from ritmelli.diagnostics.calls import Record
 from ritmelli.machine import filter_dll, mic_check, mic_slots, protected_folder, tasks
 from ritmelli.machine.build import build
-from ritmelli.machine.installed import MIC_ACTIONS, MIC_MODE, MIC_TASK
+from ritmelli.machine.installed import FILTER_DLL, MIC_ACTIONS, MIC_MODE, MIC_TASK
 
 RESULT = "result.json"
 
@@ -39,7 +39,7 @@ def devices_of(names: Sequence[str]) -> list[str]:
 
 
 def _folder() -> Path:
-    return Path(sys.executable).with_name("microfone")
+    return (Path(sys.executable).parent / FILTER_DLL).parent
 
 
 def _put_on_all(
@@ -47,7 +47,7 @@ def _put_on_all(
 ) -> mic_check.Report | None:
     """The error of each microphone that refuses the filter goes in refused, and a check
     that ended goes in done. The caller still has both when this raises."""
-    dll = Path(sys.executable).parent / "_internal" / "microfone" / "micfx.dll"
+    dll = Path(sys.executable).parent / "_internal" / FILTER_DLL
     replaced = filter_dll.place(str(dll), str(_folder()))
     changed = False
     failures: list[str] = []
