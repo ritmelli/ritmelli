@@ -10,7 +10,7 @@ ROBOTS = "https://www.youtube.com/robots.txt"
 def warm() -> None:
     client.music()
     try:
-        chosen = address.stream_options(not address.fast_off())
+        chosen = address.stream_options(not address.usual_first())
     except RuntimeError:
         chosen = address.stream_options(False)
     answer = client.ydl(chosen).urlopen(cast(Any, Request(ROBOTS, method="HEAD")))

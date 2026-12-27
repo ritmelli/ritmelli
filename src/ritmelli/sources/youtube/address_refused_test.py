@@ -23,7 +23,7 @@ def test_a_song_that_the_usual_stream_fails_plays_at_once_through_the_fast_one(
     asked = youtube(monkeypatch, "visitor-2", other=FORBIDDEN, usual=lambda: error)
     assert streams(1) == {edge.FAST["url"]}
     assert asked == ["usual", "visitor-1", "usual", "visitor-2"]
-    assert slept == [1.0]
+    assert slept == [address.PAUSE]
     assert attested.refused_here == (START, "visitor-0")
 
 
@@ -58,19 +58,20 @@ def test_a_song_refused_on_the_fast_stream_asks_it_once_also_when_a_new_visitor_
         assert streams(1) == {edge.FAST["url"]}
         assert asked[4:] == ["attested-1"]
         now[0] += attested.REFUSAL
-    assert slept == [1.0] * 4
+    assert slept == [address.PAUSE] * 4
     asked = youtube(monkeypatch, usual=lambda: UNAVAILABLE)
     attested.forget("visitor-0")
     with pytest.raises(RuntimeError, match="Video unavailable"):
         streams(1)
     assert asked == ["usual", "visitor-2"]
-    assert slept == [1.0] * 4
+    assert slept == [address.PAUSE] * 4
 
 
 def test_a_child_refused_with_the_file_held_or_broken_does_not_ask_twice(
     monkeypatch: pytest.MonkeyPatch, now: list[float]
 ) -> None:
     asked = youtube(monkeypatch)
+    attested.refused_here = START - attested.REFUSAL, "expired"
     attested.place.write_text("{", encoding="utf-8")
     assert streams(2) == {edge.USUAL["url"]}
     edge.plant("attested-1", now[0])

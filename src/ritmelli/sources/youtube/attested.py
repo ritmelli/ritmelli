@@ -171,13 +171,14 @@ def refresh() -> None:
     if program is None:
         _tell_once("youtube.attest_no_edge")
         return
-    if visitor() is not None:
-        return
     kept = _read()
     if not isinstance(kept, disk.Unreadable):
-        _, at, running = kept
-        wait = TIMEOUT if running else RETRY
-        if 0 <= clock() - at < wait:
+        found, at, running = kept
+        if found == _refusal()[1]:
+            found = None
+        wait = TIMEOUT if running else TRUST if found is not None else RETRY
+        age = clock() - at
+        if age < wait and (found is not None or age >= 0):
             return
         if _write(None, clock(), running=True):
             start(lambda: attest(program))
@@ -193,10 +194,13 @@ def forget(asked: str) -> None:
         with contextlib.suppress(OSError):
             held = stack.enter_context(locked_file(lock, "a"))
         kept, now = _read(), clock()
-        if not isinstance(kept, disk.Unreadable):
-            found, at, _ = kept
-            if found not in (None, asked) and now - at < TRUST:
-                return
+        if isinstance(kept, disk.Unreadable):
+            if now - _refusal()[0] >= REFUSAL:
+                refused_here = now, asked
+            return
+        found, at, _ = kept
+        if found not in (None, asked) and now - at < TRUST:
+            return
         refused_here = now, asked
         if held is not None:
             disk.write(refusal_place, {"visitor": asked, "at": now})

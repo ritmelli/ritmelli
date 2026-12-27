@@ -49,8 +49,7 @@ def test_the_fast_stream_is_told_with_the_visitor_it_sent_though_dropped_or_with
         plant(None, attested.clock())
         return visitor
 
-    monkeypatch.setattr(attested, "refresh", lambda: None)
-    monkeypatch.setattr(address, "fast_off", lambda: False)
+    monkeypatch.setattr(address, "usual_first", lambda: False)
     monkeypatch.setattr(attested, "visitor", dropped_once_read)
     made = plant_youtube_dl(monkeypatch, {WATCH: INFO})
     assert address.resolve(VIDEO)["stream"] == STREAM
