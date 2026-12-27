@@ -1,0 +1,6 @@
+{
+  "caught": [
+    {"file": "src/ritmelli/reports/allowlist_test.py", "rule": "collection-literal-concatenation", "time": "2026-12-26T22:37:08+00:00", "tool": "python tools/lint/run.py"}
+  ],
+  "fingerprint": "873ce5167c895d9571af3adebd4d3c82b4e9800da19560955db138a84e69bf0a"
+}
